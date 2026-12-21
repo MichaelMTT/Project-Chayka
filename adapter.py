@@ -7,7 +7,7 @@ from dataclasses import asdict
 from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).parent / "vendor/editor"))
-from nhl27_profile import NHL27Document, check_header_crcs, check_data_crcs
+from nhl27_profile import NHL27Document as BaseDocument, check_header_crcs, check_data_crcs
 from nhl27_stats import stat_table, player_offset, derive
 from profiles import Bio,profile
 
@@ -15,6 +15,42 @@ from franchise import Overview, overview
 
 from season import Injury, Move, injury
 import struct
+
+from nhl27_team_records import set_bits
+
+class NHL27Document(BaseDocument):
+    def assignment(self,offset):
+        team=self.team_ids(offset)[0]
+        if self.registered_team(offset)!=team:return None
+        pid=struct.unpack_from("<H",self.stream,offset+0x8C)[0]
+        index,row=self._registered_rows[pid]
+        table=self.roster_table()
+        return team,index,table.fields["sVRt"].read_int(row)
+
+    def ensure_number(self,offset,value):
+        assignment=self.assignment(offset)
+        if not assignment or self.roster_number(offset)!=assignment[2]:
+            raise ValueError("No unambiguous matching jersey assignment.")
+        if type(value)!=int or not 1<=value<=98:raise ValueError("Select a number from 1 to 98.")
+        team,index,_=assignment
+        t=self.roster_table()
+        for i in t.active_indices():
+            if i==index:continue
+            row=t.row(i)
+            if t.fields["dXSB"].read_int(row)==team and t.fields["sVRt"].read_int(row)==value:
+                raise ValueError("This number is already assigned on this team.")
+        return index
+
+    def apply_team_changes(self,streams):
+        super().apply_team_changes(streams)
+        for (offset,key),value in self.pending.items():
+            if key!="roster_number":continue
+            index=self.ensure_number(offset,value)
+            t=self.roster_table()
+            f=t.fields["sVRt"]
+            data=streams.setdefault(self.team_frame,bytearray(self.inner[self.team_frame].decoded))
+            start=t.offset+t.row_start+index*t.row_size
+            data[start:start+t.row_size]=set_bits(data[start:start+t.row_size],f.bit,f.width,value)
 
 class Player(BaseModel):
     bio: Bio

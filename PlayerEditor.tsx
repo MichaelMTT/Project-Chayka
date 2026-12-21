@@ -145,7 +145,7 @@ export default function PlayerEditor({
           {group === "Attributes" && (
             <p>
               Ratings use the selected position’s field map. Stored overall is
-              separate. The game may recalculate ratings.
+              separate. Overall and category stars can stay unchanged after edits. Trade value and development effects are unverified.
             </p>
           )}
           {group === "Role" && (

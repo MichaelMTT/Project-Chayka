@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 if ($Slot -notmatch '^BeAGM[0-9]+$') {throw 'Invalid slot'}
 $source=if($FaceoffRoot){$FaceoffRoot}else{Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CrossCrease/Faceoff'}
 if(!$SaveRoot){$SaveRoot="$source/_SaveData/PPSA34063"}
-$game=if($GameRoot){$GameRoot}else{(Get-Content -LiteralPath "$source/game_path.txt" -Raw).Trim()}
+$game=if($GameRoot){$GameRoot}else{(Get-Content -LiteralPath "$source/game_path.txt" -Encoding UTF8 -Raw).Trim()}
 if (!(Test-Path -LiteralPath "$game/eboot.bin")) {throw 'Game path unavailable'}
 $build=Join-Path $source 'builds/rc15'
 $pipe='blueline-'+[guid]::NewGuid().ToString('N')

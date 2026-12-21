@@ -62,6 +62,10 @@ def fields(doc,offset):
     if not goalie and offset+964 in doc.players and offset-964 in doc.players and len(doc.inner)==11 :
         groups["Equipment"]=[k for k,f in GEAR.items() if doc.original(offset,k) in f.choices]
     result={}
+    if doc.team_frame is not None and doc.contract_status(offset)==0:
+        assignment=doc.assignment(offset)
+        if assignment and assignment[2]==doc.roster_number(offset) and 1<=assignment[2]<=98:
+            result["roster_number"]=dict(group="Biography",label="Assigned jersey number (experimental)",value=assignment[2],choices=None,min=1,max=98,step=1)
     for group,keys in groups.items():
         if group=="Contract" and (doc.contract_status(offset)!=0 or doc.team_ids(offset)[1] not in verified_teams(doc)):
             continue
@@ -98,7 +102,10 @@ def stage(doc,offset,values):
         if k=="heal":changes.update(HEAL_VALUES)
         else:changes[k]=v
     if not changes:raise ValueError("Change at least one field.")
+    number=changes.pop("roster_number",None)
+    if number is not None:doc.ensure_number(offset,number)
     doc.stage(offset,changes)
+    if number is not None:doc._set_pending({**doc.pending,(offset,"roster_number"):number})
     if not doc.pending:raise ValueError("No changes.")
     if doc.position(offset)!=4 and any(k in ATTRIBUTE_KEYS for k in changes):
         doc.growth_shifts()
@@ -188,13 +195,20 @@ def export_copy(doc,root,review,version):
     job.mkdir()
     stage_dir=job/"pending"
     if not doc.slot_name.startswith("BeAGM") or not doc.slot_name[5:].isdigit():raise ValueError("Unexpected slot name.")
-    try:output,report=doc.export(stage_dir,confirm_expand=lambda _:False)
+    # Allow only the verified single-number case. Never opt into unknown INDEX extras.
+    jersey_only=len(doc.pending)==1 and next(iter(doc.pending))[1]=="roster_number"
+    def approve_growth(size):
+        return (jersey_only and len(doc.inner)==11 and 0<size<4096
+                and not getattr(doc,"index_extras_preserved",False))
+    try:output,report=doc.export(stage_dir,confirm_expand=approve_growth)
     except ExportCancelled as exc:raise ValueError("Changes would increase the save size. Try a smaller batch or another checkpoint. No copy was exported.") from exc
     checked=[]
     league=read(stage_dir,capture=checked.append)
     decoded=checked[0]
     if league.slot!=doc.slot_name or any(decoded.original(off,k)!=v for (off,k),v in doc.pending.items()):
         raise ValueError("Independent field validation failed.")
+    for (off,key),value in doc.pending.items():
+        if key=="roster_number" and decoded.assignment(off)[2]!=value:raise ValueError("Jersey registration did not persist.")
     if any(k=="roster_team" for _,k in doc.pending):
         for off,values in doc.roster_plan().player_values.items():
             if decoded.registered_team(off)!=values["roster_team"] or decoded.roster_number(off)!=values["roster_number"] or decoded.team_ids(off)[1]!=doc.team_ids(off)[1]:
