@@ -32,11 +32,36 @@ export type Player = {
 };
 export type League = {
   version: string;
+  activity:
+    | {
+        name: string;
+        kind: string;
+        source: number;
+        destination: number;
+        day: string;
+      }[]
+    | null;
   moves: { name: string; before: string; after: string; observed: string }[];
   baseline: string | null;
   overview: {
     season: {
-      games: { day: string; teams: [number, number]; preseason: boolean }[];
+      records: {
+        team: number;
+        wins: number;
+        losses: number;
+        otl: number;
+        points: number;
+        gf: number;
+        ga: number;
+        rw: number;
+        row: number;
+      }[];
+      games: {
+        result: { home: number; away: number; finish: string } | null;
+        day: string;
+        teams: [number, number];
+        preseason: boolean;
+      }[];
       openingTeams: number[];
       regularStart: string | null;
     };

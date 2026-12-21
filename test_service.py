@@ -62,3 +62,25 @@ def test_snapshot_moves():
     assert changes(before,after)[0].after=="South"
     assert changes(before,snapshot(2,"Other"))==[]
     assert changes(before,before)==[]
+
+def test_result_accounting():
+    from datetime import date
+    from events import standings,Result
+    from season import Game
+    day=date(2030,10,1)
+    def fixture(h,a,finish,pre=False):
+        return Game(day=day,teams=(0,1),preseason=pre,result=Result(home=h,away=a,finish=finish))
+    games=[fixture(1,3,'REG',True),fixture(4,1,'REG'),fixture(2,3,'SO'),fixture(2,1,'OT')]
+    home,away=standings(games,day)
+    assert (home.wins,home.otl,home.points,home.gf,home.ga,home.rw,home.row)==(2,1,5,8,4,1,2)
+    assert (away.wins,away.losses,away.otl,away.row,away.gf)==(1,1,1,0,4)
+    games[1].result=None
+    assert not standings(games,date(2030,10,2))
+
+def test_feed(monkeypatch):
+    import events
+    from types import SimpleNamespace as NS
+    doc=NS(team_records={0,1,33},team_league=lambda team:int(team==33))
+    players=[NS(playerId=4,name='Sample')]
+    monkeypatch.setattr(events,'rows',lambda *_:[(47000,0,32772,1,2,0),(47000,6,32772,1,34,1),(47000,16,32772,1,2,2)])
+    assert [(a.kind,a.source,a.destination) for a in events.activity(doc,players)]==[('Trade',1,0),('Call-up',33,0)]

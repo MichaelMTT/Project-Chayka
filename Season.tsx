@@ -21,10 +21,12 @@ export function Schedule({ data: d }: { data: League }) {
     (g) =>
       mode === "All" ||
       (mode === "Next"
-        ? g.day >= (d.overview.simulationDate || "")
-        : mode === "Preseason"
-          ? g.preseason
-          : !g.preseason),
+        ? !g.result && g.day >= (d.overview.simulationDate || "")
+        : mode === "Results"
+          ? !!g.result
+          : mode === "Preseason"
+            ? g.preseason
+            : !g.preseason),
   );
   return (
     <>
@@ -35,9 +37,11 @@ export function Schedule({ data: d }: { data: League }) {
           value={mode}
           onChange={(e) => set(e.target.value)}
         >
-          {["Next", "All", "Preseason", "Regular season"].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
+          {["Next", "Results", "All", "Preseason", "Regular season"].map(
+            (v) => (
+              <option key={v}>{v}</option>
+            ),
+          )}
         </select>
       </div>
       <div className="scrollbox">
@@ -45,9 +49,16 @@ export function Schedule({ data: d }: { data: League }) {
           <div className="fixture" key={g.day}>
             <time>{stamp(g.day)}</time>
             <strong>
+              {g.teams[0] === d.controlledTeam ? "vs " : "@ "}
               {d.teams[g.teams.find((t) => t !== d.controlledTeam)!]}
             </strong>
-            <span>{g.preseason ? "Preseason" : "Regular"}</span>
+            <span>
+              {g.result
+                ? score(g.result, g.teams[0] === d.controlledTeam)
+                : g.preseason
+                  ? "Preseason"
+                  : "Regular"}
+            </span>
           </div>
         ))}
         {!visible.length && <p>No matching dates.</p>}
@@ -55,54 +66,69 @@ export function Schedule({ data: d }: { data: League }) {
     </>
   );
 }
+function score(
+  r: { home: number; away: number; finish: string },
+  home: boolean,
+) {
+  const [a, b] = home ? [r.home, r.away] : [r.away, r.home];
+  return (
+    (a > b ? "W " : "L ") +
+    a +
+    "–" +
+    b +
+    (r.finish === "REG" ? "" : " " + r.finish)
+  );
+}
 export function Standings({ data: d, browse }: Props) {
   const s = d.overview.season;
-  if (!s.openingTeams.length)
-    return (
-      <p>
-        Live standings unavailable. Completed game results have not been mapped.
-      </p>
-    );
+  const own = s.records.find((r) => r.team === d.controlledTeam);
+  if (!own)
+    return <p>Standings unavailable. The results could not be verified.</p>;
   return (
     <>
       <p>
-        Regular season starts {stamp(s.regularStart)} · opening records derived
-        from schedule
+        {own.wins}–{own.losses}–{own.otl} · {own.points} pts · {own.gf} GF /{" "}
+        {own.ga} GA
       </p>
       <div className="scrollbox">
         <table>
           <thead>
             <tr>
-              <th>Team</th>
+              <th>NHL</th>
               <th>GP</th>
               <th>W–L–OTL</th>
               <th>PTS</th>
+              <th>RW</th>
+              <th>ROW</th>
             </tr>
           </thead>
           <tbody>
-            {[...s.openingTeams]
-              .sort(
-                (a, b) =>
-                  Number(b === d.controlledTeam) -
-                    Number(a === d.controlledTeam) ||
-                  d.teams[a].localeCompare(d.teams[b]),
-              )
-              .map((t) => (
-                <tr
-                  key={t}
-                  className={t === d.controlledTeam ? "selected" : ""}
-                >
-                  <td>
-                    <button onClick={() => browse(t)}>{d.teams[t]}</button>
-                  </td>
-                  <td>0</td>
-                  <td>0–0–0</td>
-                  <td>0</td>
-                </tr>
-              ))}
+            {s.records.map((t) => (
+              <tr
+                key={t.team}
+                className={t.team === d.controlledTeam ? "selected" : ""}
+              >
+                <td>
+                  <button onClick={() => browse(t.team)}>
+                    {d.teams[t.team]}
+                  </button>
+                </td>
+                <td>{t.wins + t.losses + t.otl}</td>
+                <td>
+                  {t.wins}–{t.losses}–{t.otl}
+                </td>
+                <td>{t.points}</td>
+                <td>{t.rw}</td>
+                <td>{t.row}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
+      <p>
+        Calculated from regular-season scores. Tied teams may appear in a
+        different order in-game.
+      </p>
     </>
   );
 }
@@ -139,8 +165,9 @@ export function Injuries({ data: d, browse }: Props) {
                 {p.name} · {d.teams[p.team]}
               </strong>
               <br />
-              {types[p.injury!.kind] || "Type " + p.injury!.kind} ·{" "}
-              {p.injury!.days} days left · Return {stamp(p.injury!.back)}
+              {types[p.injury!.kind] || "Diagnosis unconfirmed"} ·{" "}
+              {p.injury!.days} days stored · Estimated return{" "}
+              {stamp(p.injury!.back)}
             </button>
           ))
         ) : (
@@ -153,7 +180,29 @@ export function Injuries({ data: d, browse }: Props) {
 export function Transactions({ data: d }: { data: League }) {
   return (
     <>
-      <p>Roster changes between imports · game transaction log unavailable</p>
+      <p>Saved activity · player trades and call-ups</p>
+      <div className="scrollbox">
+        {d.activity === null ? (
+          <p>Activity feed unavailable.</p>
+        ) : d.activity.some((m) =>
+            [m.source, m.destination].includes(d.controlledTeam!),
+          ) ? (
+          d.activity
+            .filter((m) =>
+              [m.source, m.destination].includes(d.controlledTeam!),
+            )
+            .map((m, i) => (
+              <div className="event" key={i}>
+                <strong>{m.name}</strong> · {m.kind} · {stamp(m.day)}
+                <br />
+                {d.teams[m.source]} → {d.teams[m.destination]}
+              </div>
+            ))
+        ) : (
+          <p>No matching entries in the saved feed.</p>
+        )}
+      </div>
+      <h3>Roster comparison</h3>
       {!d.baseline ? (
         <p>
           Baseline saved. Reload this slot after a roster move to compare team

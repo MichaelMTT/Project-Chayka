@@ -19,13 +19,17 @@ def injury(field):
     return Injury(kind=kind,severity=field("injury_severity"),start=day_to_date(start),
                   back=day_to_date(field("injury_return")),days=field("injury_days"))
 
+from events import results, standings, Record, Result
+
 class Game(BaseModel):
     day:date
     teams:tuple[int,int]
     preseason:bool
+    result:Result|None=None
 
 class Season(BaseModel):
     games:list[Game]=[]
+    records:list[Record]=[]
     openingTeams:list[int]=[]
     regularStart:date|None=None
 
@@ -41,13 +45,15 @@ def calendar(doc, year, today):
     if len(found)!=1:
         return Season()
     table=found[0]
-    keys=("KWpX","Kswi","xMjj","JKLp","Yhkq","vMOr")
+    keys=("KWpX","Kswi","xMjj","JKLp","Yhkq","vMOr","vfEq")
     if any(k not in table.fields or table.fields[k].kind!=3 or table.fields[k].width!=w
-           for k,w in zip(keys,(4,5,3,4,8,8))):
+           for k,w in zip(keys,(4,5,3,4,8,8,13))):
         return Season()
+    scores=results(doc)
+    seen=set()
     games=[]
     for i in table.active_indices():
-        kind,day,tier,month,a,b=(table.fields[k].read_int(table.row(i)) for k in keys)
+        kind,day,tier,month,a,b,key=(table.fields[k].read_int(table.row(i)) for k in keys)
         if kind not in (0,9) or doc.team_league(a)!=0:
             continue
         if a==b or doc.team_league(b)!=0 or tier!=0:
@@ -56,7 +62,9 @@ def calendar(doc, year, today):
             when=game_date(year,month,day)
         except ValueError:
             return Season()
-        games.append(Game(day=when,teams=(a,b),preseason=kind==9))
+        if key in seen:return Season()
+        seen.add(key)
+        games.append(Game(result=(scores or {}).get(key),day=when,teams=(a,b),preseason=kind==9))
     return summarize(games,today)
 
 def summarize(games,today):
@@ -67,7 +75,7 @@ def summarize(games,today):
     if len({(g.day,t) for g in games for t in g.teams})!=2*len(games):
         return Season()
     start=min(g.day for g in regular)
-    return Season(games=sorted(games,key=lambda g:g.day),regularStart=start,
+    return Season(records=standings(games,today),games=sorted(games,key=lambda g:g.day),regularStart=start,
                   openingTeams=sorted(counts) if today<start else [])
 
 class Move(BaseModel):

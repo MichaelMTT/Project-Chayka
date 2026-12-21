@@ -18,7 +18,7 @@ def verify(folder):
         assert service.League.model_validate_json(zlib.decompress(payload)) == league
         out = Path("exports")
         out.mkdir(exist_ok=True)
-        file = out / (folder.name+"-season-"+league.version[:12]+".json")
+        file = out / (folder.name+"-results-"+league.version[:12]+".json")
         if not file.exists():
             with file.open("x", encoding="utf8") as stream:
                 stream.write(league.model_dump_json(indent=2))

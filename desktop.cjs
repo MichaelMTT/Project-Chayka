@@ -97,7 +97,7 @@ app
         "Faceoff",
         "_SaveData",
         "PPSA34063",
-        "BeAGM0",
+        process.argv.includes("--october") ? "BeAGM8" : "BeAGM0",
       );
     }
     await win.loadFile("dist/index.html", {
@@ -109,7 +109,12 @@ app
       for(let i=0;i<600;i++){
         await new Promise(r=>setTimeout(r,100))
         if(document.querySelector('.dashboard')){
-          if(!['Ottawa Senators','September 16, 2026','$96,920,000','$7,080,000','Belleville Senators','Detroit Red Wings','88 games','No injury flags found','Roster changes between imports','opening records'].every(v=>document.body.innerText.includes(v)))return false
+          if(!['Ottawa Senators','October 22, 2026','Belleville Senators','Stephen Halliday','88 games','6–3–1','Anton Wahlberg','Carter Yakemchuk'].every(v=>document.body.innerText.includes(v)))return false
+          const range=document.querySelector('select[aria-label="Schedule range"]')
+          range.value='Results'
+          range.dispatchEvent(new Event('change',{bubbles:true}))
+          await new Promise(r=>setTimeout(r,200))
+          if(!['W 8–3','W 4–2','L 2–3 SO','W 5–4 OT'].every(v=>document.body.innerText.includes(v)))return false
           if(document.querySelectorAll('.recharts-bar-rectangle').length===0)continue
           const first=document.querySelector('.person')
           const name=first.querySelector('strong').innerText
@@ -136,5 +141,6 @@ app
     console.error(e);
     app.exit(1);
   });
+
 
 

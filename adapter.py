@@ -30,7 +30,10 @@ class Player(BaseModel):
     typeCode: int
     stats: list[dict] = []
 
+from events import Activity, activity
+
 class League(BaseModel):
+    activity:list[Activity]|None=None
     moves: list[Move] = []
     baseline: date | None = None
     overview: Overview
@@ -76,8 +79,9 @@ def read(folder: Path) -> League:
             continue
         players[key].stats.append(asdict(line))
     team, summary = overview(doc)
+    feed=activity(doc,list(players.values()))
     doc.check_source()
-    return League(overview=summary, controlledTeam=team, slot=doc.slot_name, frames=len(doc.inner), headers=headers, checksums=checksums,
+    return League(activity=feed,overview=summary, controlledTeam=team, slot=doc.slot_name, frames=len(doc.inner), headers=headers, checksums=checksums,
         version=doc.source_file_hash+"."+hashlib.sha256(doc.index).hexdigest(),
         teams={k:doc.team_name(k) if k>=0 else "Unassigned" for k in sorted(teams)},
         players=list(players.values()), statsError=error)

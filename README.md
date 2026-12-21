@@ -25,7 +25,9 @@ Confirmed against the initial BeAGM0 screen on 16 September 2026. Read a unique 
 
 
 ## Season mapping
-- Tested on the initial BeAGM0. qnvy uses KWpX 9/0 for preseason/regular, xMjj 0 for NHL, Yhkq and vMOr for the team pair. Home/away order is unconfirmed. Infer dates using zero-based Kswi and JKLp with season year IGRW type 25 and January rollover. Calendar validated structurally only. Suppress inconsistent slates.
-- Opening records are derived only before the first regular fixture. Rankings and game results are unavailable. Do not extrapolate a zero record into the season.
-- Injury flags follow the upstream player date/type check. The current save has no flagged players. Positive cases tested synthetically.
-- Transactions shows observed assignment changes since the previous distinct import for this folder, slot and controlled team. Match unique roster ID plus name and city. Missed intermediate moves, identity changes and slot reuse limit accuracy. This is not a native transaction history. Validating results and transaction records needs a separate advanced save and known game outcomes and moves.
+Launch October.cmd opens BeAGM8. Launch.cmd retains BeAGM0. The --smoke --home --october Electron check expects the October 22 test checkpoint and default widgets.
+
+- DB08 qnvy uses KWpX 9/0 for preseason/regular, xMjj 0 for NHL, Yhkq home and vMOr away. Dates use zero-based Kswi and JKLp with IGRW type 25 and January rollover. Validated September and October against the calendar. Later seasons untested.
+- Join OYPk by vfEq. zmTO and kHFP are home and away goals. hZcU marks extra time, CBgE with MHrI marks shootouts. Regular-season standings omit shootout deciding goals in GF/GA. Checked all Atlantic records against the October 22 screen. Standings are computed, without full native tiebreaks. No playoff support.
+- Activity reads jnbu type SxMf 0 and 6 only. YGzl minus 32768 is the player ID. dXSB and khYJ minus one identify destination and source. HBfc uses the save calendar. The feed may omit manual assignments. Compare distinct imports of the same folder separately using unique roster IDs, name and city. Slot reuse and intermediate moves may affect comparisons.
+- Injury dates are stored estimates. In-game clearance may occur earlier. Unknown diagnoses remain unconfirmed.
