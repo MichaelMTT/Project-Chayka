@@ -21,4 +21,11 @@ Vendor code from https://github.com/Bobic1983/nhl27-savegame-editor at 998e69b06
 
 
 ## Dashboard
-Confirmed against the initial BeAGM0 screen on 16 September 2026. Read a unique IGRW table by its DB08 fields ZBjI (tier), toWX (key), SbfX (value biased by 2^31), ZpXz (type). Validate key = 7 x type + tier. Type 5 identifies NHL and affiliate teams at tiers 0 and 1. Tier 0 type 0 uses the upstream injury calendar epoch. Only this starting date has been confirmed in-game. Types 30, 31 and 120 provide floor, cap and enable flag. Require agreement between MuLx and core payroll. Remaining space is calculated. Commitments assume flat annual salaries and no roster changes. Standings, game schedule, transactions and injuries are not in this dashboard. Widget visibility is local to this device.
+Confirmed against the initial BeAGM0 screen on 16 September 2026. Read a unique IGRW table by its DB08 fields ZBjI (tier), toWX (key), SbfX (value biased by 2^31), ZpXz (type). Validate key = 7 x type + tier. Type 5 identifies NHL and affiliate teams at tiers 0 and 1. Tier 0 type 0 uses the upstream injury calendar epoch. Only this starting date has been confirmed in-game. Types 30, 31 and 120 provide floor, cap and enable flag. Require agreement between MuLx and core payroll. Remaining space is calculated. Commitments assume flat annual salaries and no roster changes. See season mapping below. Widget visibility is local to this device.
+
+
+## Season mapping
+- Tested on the initial BeAGM0. qnvy uses KWpX 9/0 for preseason/regular, xMjj 0 for NHL, Yhkq and vMOr for the team pair. Home/away order is unconfirmed. Infer dates using zero-based Kswi and JKLp with season year IGRW type 25 and January rollover. Calendar validated structurally only. Suppress inconsistent slates.
+- Opening records are derived only before the first regular fixture. Rankings and game results are unavailable. Do not extrapolate a zero record into the season.
+- Injury flags follow the upstream player date/type check. The current save has no flagged players. Positive cases tested synthetically.
+- Transactions shows observed assignment changes since the previous distinct import for this folder, slot and controlled team. Match unique roster ID plus name and city. Missed intermediate moves, identity changes and slot reuse limit accuracy. This is not a native transaction history. Validating results and transaction records needs a separate advanced save and known game outcomes and moves.

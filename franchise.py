@@ -5,7 +5,10 @@ from nhl_db_schema import tables
 from nhl27_stats import day_to_date
 from nhl27_payroll import stored_totals
 
+from season import Season, calendar
+
 class Overview(BaseModel):
+    season: Season = Season()
     simulationDate: date | None = None
     affiliate: int | None = None
     payroll: int | None = None
@@ -43,7 +46,9 @@ def overview(doc):
     active = values.get((0,120))
     stored = stored_totals(doc).get(team)
     valid = cap and floor and 0 < floor < cap
+    today=day_to_date(day) if day and 40000 < day < 80000 else None
     return team, Overview(
+        season=calendar(doc,values.get((0,25)),today),
         simulationDate=day_to_date(day) if day and 40000 < day < 80000 else None,
         affiliate=farm if farm in doc.team_records and doc.team_league(farm)==1 else None,
         cap=cap if valid else None, floor=floor if valid else None,

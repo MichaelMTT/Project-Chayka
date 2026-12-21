@@ -109,7 +109,7 @@ app
       for(let i=0;i<600;i++){
         await new Promise(r=>setTimeout(r,100))
         if(document.querySelector('.dashboard')){
-          if(!['Ottawa Senators','September 16, 2026','$96,920,000','$7,080,000','Belleville Senators'].every(v=>document.body.innerText.includes(v)))return false
+          if(!['Ottawa Senators','September 16, 2026','$96,920,000','$7,080,000','Belleville Senators','Detroit Red Wings','88 games','No injury flags found','Roster changes between imports','opening records'].every(v=>document.body.innerText.includes(v)))return false
           if(document.querySelectorAll('.recharts-bar-rectangle').length===0)continue
           const first=document.querySelector('.person')
           const name=first.querySelector('strong').innerText
@@ -136,4 +136,5 @@ app
     console.error(e);
     app.exit(1);
   });
+
 

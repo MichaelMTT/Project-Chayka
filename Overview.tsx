@@ -19,7 +19,12 @@ const dollars = (n: number | null) =>
         maximumFractionDigits: 0,
       });
 const sum = (players: Player[]) => players.reduce((s, p) => s + p.salary, 0);
+import { Schedule, Standings, Injuries, Transactions } from "./Season";
 const widgets = [
+  "Schedule",
+  "Standings",
+  "Injuries",
+  "Transactions",
   "Commitments",
   "Roster depth",
   "Expiring contracts",
@@ -83,6 +88,10 @@ export default function Overview({
     );
   }
   const panels = [
+    <Schedule data={d} />,
+    <Standings data={d} browse={browse} />,
+    <Injuries data={d} browse={browse} />,
+    <Transactions data={d} />,
     <>
       <p>
         Current roster salaries by remaining term · excludes future signings
@@ -210,7 +219,7 @@ export default function Overview({
         </button>
       </div>
       {editing && (
-        <div className="flex gap-5 mb-4">
+        <div className="flex flex-wrap gap-5 mb-4">
           {widgets.map((w) => (
             <label key={w}>
               <input

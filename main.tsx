@@ -12,6 +12,13 @@ import "./style.css";
 
 import Overview from "./Overview";
 export type Player = {
+  injury: {
+    kind: number;
+    severity: number;
+    start: string | null;
+    back: string | null;
+    days: number;
+  } | null;
   offset: number;
   name: string;
   city: string;
@@ -25,7 +32,14 @@ export type Player = {
 };
 export type League = {
   version: string;
+  moves: { name: string; before: string; after: string; observed: string }[];
+  baseline: string | null;
   overview: {
+    season: {
+      games: { day: string; teams: [number, number]; preseason: boolean }[];
+      openingTeams: number[];
+      regularStart: string | null;
+    };
     simulationDate: string | null;
     affiliate: number | null;
     payroll: number | null;

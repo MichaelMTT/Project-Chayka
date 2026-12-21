@@ -1,4 +1,5 @@
 """Read-only adapter for the pinned Bobic1983 profile."""
+from datetime import date
 import hashlib
 import sys
 from pathlib import Path
@@ -11,7 +12,12 @@ from nhl27_stats import stat_table, player_offset
 
 from franchise import Overview, overview
 
+from season import Injury, Move, injury
+import struct
+
 class Player(BaseModel):
+    playerId: int
+    injury: Injury | None
     offset: int
     name: str
     city: str
@@ -25,6 +31,8 @@ class Player(BaseModel):
     stats: list[dict] = []
 
 class League(BaseModel):
+    moves: list[Move] = []
+    baseline: date | None = None
     overview: Overview
     controlledTeam: int | None
     slot: str
@@ -56,7 +64,7 @@ def read(folder: Path) -> League:
         teams.add(team)
         def field(key):
             return doc.original(offset, key)
-        players[offset] = Player(offset=offset, name=p.full_name, city=p.city,
+        players[offset] = Player(playerId=struct.unpack_from('<H',doc.stream,offset+0x8C)[0],injury=injury(field),offset=offset, name=p.full_name, city=p.city,
             team=team, owner=owner, position=dict(enumerate(["C","LW","RW","LD","RD","G"])).get(field("position"),"—"),
             salary=field("salary"), term=field("term"), statusCode=doc.contract_status(offset),
             typeCode=field("contract_type"))

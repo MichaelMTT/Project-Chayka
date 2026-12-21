@@ -31,3 +31,34 @@ def test_state_descriptors():
     assert league_values(table)[0,5] is None
     del fields["SbfX"]
     assert league_values(table)=={}
+
+def test_calendar_and_opening_records():
+    from season import game_date, Game, summarize
+    from datetime import date
+    assert game_date(2026,11,30)==date(2026,12,31)
+    assert game_date(2026,0,0)==date(2027,1,1)
+    start=date(2026,10,2)
+    games=[Game(day=start,teams=(i,i+1),preseason=False) for i in range(0,32,2)]
+    assert len(summarize(games,date(2026,9,7)).openingTeams)==32
+    assert not summarize(games,start).openingTeams
+    assert not summarize(games+games,start).games
+
+def test_injury_flags():
+    from season import injury
+    assert injury(lambda key:0) is None
+    values=dict(injury_type=17,injury_date=46401,injury_return=46405,injury_days=4,injury_severity=2)
+    flag=injury(values.get)
+    assert str(flag.start)=="2027-01-16" and flag.days==4
+
+def test_snapshot_moves():
+    from types import SimpleNamespace as NS
+    from datetime import date
+    from season import changes
+    def snapshot(team,name):
+        return NS(players=[NS(playerId=3,city="Test",name=name,team=team)],
+                  teams={1:"North",2:"South"},overview=NS(simulationDate=date.today()))
+    before=snapshot(1,"Sample")
+    after=snapshot(2,"Sample")
+    assert changes(before,after)[0].after=="South"
+    assert changes(before,snapshot(2,"Other"))==[]
+    assert changes(before,before)==[]
