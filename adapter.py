@@ -9,6 +9,8 @@ sys.path.insert(0, str(Path(__file__).parent / "vendor/editor"))
 from nhl27_profile import NHL27Document, check_header_crcs, check_data_crcs
 from nhl27_stats import stat_table, player_offset
 
+from franchise import Overview, overview
+
 class Player(BaseModel):
     offset: int
     name: str
@@ -23,6 +25,7 @@ class Player(BaseModel):
     stats: list[dict] = []
 
 class League(BaseModel):
+    overview: Overview
     controlledTeam: int | None
     slot: str
     version: str
@@ -64,10 +67,12 @@ def read(folder: Path) -> League:
         except ValueError:
             continue
         players[key].stats.append(asdict(line))
+    team, summary = overview(doc)
     doc.check_source()
-    return League(controlledTeam=doc.user_team, slot=doc.slot_name, frames=len(doc.inner), headers=headers, checksums=checksums,
+    return League(overview=summary, controlledTeam=team, slot=doc.slot_name, frames=len(doc.inner), headers=headers, checksums=checksums,
         version=doc.source_file_hash+"."+hashlib.sha256(doc.index).hexdigest(),
         teams={k:doc.team_name(k) if k>=0 else "Unassigned" for k in sorted(teams)},
         players=list(players.values()), statsError=error)
+
 
 

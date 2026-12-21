@@ -18,14 +18,15 @@ def verify(folder):
         assert service.League.model_validate_json(zlib.decompress(payload)) == league
         out = Path("exports")
         out.mkdir(exist_ok=True)
-        file = out / (folder.name+"-"+league.version[:12]+".json")
+        file = out / (folder.name+"-phase2-"+league.version[:12]+".json")
         if not file.exists():
             with file.open("x", encoding="utf8") as stream:
                 stream.write(league.model_dump_json(indent=2))
         assert service.League.model_validate_json(file.read_bytes()) == league
-        print(file,league.teams.get(league.controlledTeam),len(league.players),league.checksums,flush=True)
+        print(league.overview,file,league.teams.get(league.controlledTeam),len(league.players),league.checksums,flush=True)
 
 if __name__ == "__main__":
     for arg in sys.argv[1:]:
         verify(Path(arg))
+
 

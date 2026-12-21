@@ -22,7 +22,7 @@ def load(request: Request, authorization: str = Header("")) -> League:
         raise HTTPException(422, "Cannot verify this slot. "+str(exc)) from exc
     with sqlite3.connect(os.environ["ICE_DB"]) as db:
         db.execute("CREATE TABLE IF NOT EXISTS snapshots(folder TEXT, version TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP, payload BLOB, PRIMARY KEY(folder,version))")
-        db.execute("INSERT OR IGNORE INTO snapshots(folder,version,payload) VALUES(?,?,?)",
+        db.execute("INSERT INTO snapshots(folder,version,payload) VALUES(?,?,?) ON CONFLICT(folder,version) DO UPDATE SET payload=excluded.payload",
             (str(request.folder.resolve()),league.version,zlib.compress(league.model_dump_json().encode())))
     return league
 
@@ -39,5 +39,6 @@ if __name__ == "__main__":
     sock.listen()
     print(sock.getsockname()[1],flush=True)
     uvicorn.Server(uvicorn.Config(app,log_level="warning")).run(sockets=[sock])
+
 
 

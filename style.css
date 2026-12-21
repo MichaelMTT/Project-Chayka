@@ -1,20 +1,173 @@
 @import "tailwindcss";
 @source inline("flex grid");
-body{background:linear-gradient(125deg,#102337,#08111c 60%);min-height:100vh;color:#b8cce0;font:15px/1.55 'Segoe UI',sans-serif}
-header{background:#081321;border-bottom:1px solid #25394c;padding:18px 4%}
-b,small{color:#74d4ff;letter-spacing:2px;font-weight:700}
-main{padding:3% 4%}
-section,input,select,button{border:1px solid #294056;border-radius:9px;background:#101f30}
-section{overflow:hidden}
-input,select,button{padding:9px 14px;color:#ecf7ff}
-button,tr{cursor:pointer}
-button:disabled{opacity:.4;cursor:default}
-button:hover,.selected,tr:hover{background:#1a3953}
-.primary{background:#86d9ff;color:#062139;font-weight:700}
-h1,h2{font-size:36px;font-weight:650;color:white;letter-spacing:-1px;margin:6px 0 20px}
-h2{font-size:25px;margin-bottom:6px}
-table{width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-td,th{padding:10px;text-align:left;border-bottom:1px solid #213549}
-th{background:#162b41}
-table button{background:transparent;padding:0;border:none;text-align:left}
-hr{margin:20px 0;border-color:#294056}
+body {
+  background: linear-gradient(125deg, #102337, #08111c 60%);
+  min-height: 100vh;
+  color: #b8cce0;
+  font:
+    15px/1.55 "Segoe UI",
+    sans-serif;
+}
+header {
+  background: #081321;
+  border-bottom: 1px solid #25394c;
+  padding: 18px 4%;
+}
+b,
+small {
+  color: #74d4ff;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+main {
+  padding: 3% 4%;
+}
+section,
+input,
+select,
+button {
+  border: 1px solid #294056;
+  border-radius: 9px;
+  background: #101f30;
+}
+section {
+  overflow: hidden;
+}
+input,
+select,
+button {
+  padding: 9px 14px;
+  color: #ecf7ff;
+}
+button,
+tr {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button:hover,
+.selected,
+tr:hover {
+  background: #1a3953;
+}
+.primary {
+  background: #86d9ff;
+  color: #062139;
+  font-weight: 700;
+}
+h1,
+h2 {
+  font-size: 36px;
+  font-weight: 650;
+  color: white;
+  letter-spacing: -1px;
+  margin: 6px 0 20px;
+}
+h2 {
+  font-size: 25px;
+  margin-bottom: 6px;
+}
+table {
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+td,
+th {
+  padding: 10px;
+  text-align: left;
+  border-bottom: 1px solid #213549;
+}
+th {
+  background: #162b41;
+}
+table button {
+  background: transparent;
+  padding: 0;
+  border: none;
+  text-align: left;
+}
+hr {
+  margin: 20px 0;
+  border-color: #294056;
+}
+.dashboard {
+  max-width: 1540px;
+  margin: auto;
+  padding-top: 24px;
+}
+.dashboard h1 {
+  margin: 2px 0 14px;
+}
+.dashboard h3 {
+  font-size: 19px;
+  color: white;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+.dashboard p {
+  color: #a1b7ce;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 20px 24px;
+  gap: 16px;
+  background: linear-gradient(115deg, #17324b, #0e1c2c);
+}
+.summary h2 {
+  margin: 0;
+  font-size: clamp(20px, 2vw, 32px);
+}
+.summary > div:nth-child(3) h2 {
+  color: #84e2cb;
+}
+.meter {
+  height: 7px;
+  background: #30455b;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.meter div {
+  height: 100%;
+  background: linear-gradient(90deg, #308aea, #80e4f9);
+}
+.person,
+.depth {
+  display: grid;
+  grid-template-columns: 38px 1fr 48px 94px;
+  align-items: center;
+  text-align: right;
+  width: 100%;
+  padding: 13px 0;
+  border: none;
+  border-bottom: 1px solid #25384a;
+  border-radius: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.person strong,
+.depth strong {
+  text-align: left;
+  color: white;
+}
+.person span:first-child {
+  color: #79cdf6;
+  text-align: left;
+}
+.person span,
+.summary span {
+  color: #9eb6ce;
+  font-size: 13px;
+}
+.depth {
+  grid-template-columns: 1fr 95px 110px;
+}
+header {
+  flex-wrap: wrap;
+}
