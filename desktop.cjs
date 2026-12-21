@@ -35,9 +35,14 @@ app
       snapshot,
       folder,
     }));
+    const archive = require("./progress.cjs").archive(
+      path.join(app.getPath("userData"), "checkpoints"),
+    );
+    ipcMain.handle("history", () => archive.list());
     require("./trial.cjs").install(
       require("electron"),
       () => ({ snapshot, folder }),
+      archive,
       async (dir, league) => {
         const res = await fetch("http://127.0.0.1:" + port + "/trial", {
           method: "POST",
@@ -54,6 +59,24 @@ app
         });
         const result = await res.json();
         if (!res.ok) throw Error(String(result.detail));
+        const finalGames = new Map(
+          result.overview.season.games
+            .filter((g) => g.result)
+            .map((g) => [g.day + ":" + g.teams.join(","), g.result]),
+        );
+        for (const game of league.overview.season.games) {
+          if (
+            game.result &&
+            JSON.stringify(game.result) !==
+              JSON.stringify(
+                finalGames.get(game.day + ":" + game.teams.join(",")),
+              )
+          )
+            throw Error(
+              "A previously completed game differs. Check the trial slot.",
+            );
+        }
+        await archive.save(dir, result, league.version);
         const prior = new Set(
           league.overview.season.games
             .filter((g) => g.result)
@@ -84,16 +107,16 @@ app
           path.join(dir, "../../../trial-results.json"),
           JSON.stringify(result, null, 2),
         );
-        return (
-          "Test copy verified through " +
-          result.overview.simulationDate +
-          ". " +
-          games.length +
-          " new NHL results. " +
-          (summary || "No new game for your team.") +
-          " Test slot: " +
-          dir
-        );
+        return {
+          next: result.version,
+          message:
+            "Test copy verified through " +
+            result.overview.simulationDate +
+            ". " +
+            games.length +
+            " new NHL results. " +
+            (summary || "No new game for your team."),
+        };
       },
     );
     ipcMain.handle("edit", async (_, action, payload) => {
@@ -128,22 +151,26 @@ app
       return result;
     });
     ipcMain.handle("open", async (_, refresh) => {
-      const dir = refresh
-        ? folder
-        : process.argv.includes("--smoke")
-          ? process.argv.at(-1)
-          : (
-              await dialog.showOpenDialog({
-                defaultPath: path.join(
-                  app.getPath("documents"),
-                  "CrossCrease",
-                  "Faceoff",
-                  "_SaveData",
-                  "PPSA34063",
-                ),
-                properties: ["openDirectory"],
-              })
-            ).filePaths[0];
+      const target =
+        typeof refresh === "string" ? await archive.verify(refresh) : null;
+      const dir = target
+        ? target.folder
+        : refresh
+          ? folder
+          : process.argv.includes("--smoke")
+            ? process.argv.at(-1)
+            : (
+                await dialog.showOpenDialog({
+                  defaultPath: path.join(
+                    app.getPath("documents"),
+                    "CrossCrease",
+                    "Faceoff",
+                    "_SaveData",
+                    "PPSA34063",
+                  ),
+                  properties: ["openDirectory"],
+                })
+              ).filePaths[0];
       if (!dir) return;
       const response = await fetch("http://127.0.0.1:" + port + "/import", {
         method: "POST",
@@ -155,11 +182,17 @@ app
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.detail);
+      if (target && target.id !== data.version)
+        throw Error("Checkpoint changed during read");
       folder = dir;
       data.isTestCopy = path
         .relative(path.join(__dirname, "trials"), dir)
         .split(path.sep)[0]
         .startsWith("blueline-");
+      data.isTestCopy ||=
+        !!target ||
+        path.dirname(path.dirname(dir)) ===
+          path.join(app.getPath("userData"), "checkpoints");
       snapshot = data;
       return data;
     });

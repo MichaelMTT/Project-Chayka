@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-table";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import "./franchise.css";
 import { Avatar, Shell, Photos, Results } from "./Workspace";
 
 import Overview from "./Overview";
@@ -106,7 +107,8 @@ declare global {
       trial: (action: string) => Promise<string>;
       photos: (action: string, offset?: number) => Promise<string | null>;
       status: () => Promise<string>;
-      open(refresh: boolean): Promise<League | undefined>;
+      history(): Promise<import("./Progress").Checkpoint[]>;
+      open(refresh: boolean | string): Promise<League | undefined>;
       save(): Promise<string | undefined>;
     };
   }
@@ -118,13 +120,13 @@ const useStore = create<{
   message: string;
 }>(() => ({ busy: false, message: "" }));
 const money = (x: number) => "$" + x.toLocaleString("en-US");
-async function run(action: "open" | "refresh" | "export") {
+async function run(action: "open" | "refresh" | "export", checkpoint?: string) {
   useStore.setState({ busy: true, message: "" });
   try {
     if (action === "export")
       useStore.setState({ message: (await window.ice.save()) || "" });
     else {
-      const league = await window.ice.open(action === "refresh");
+      const league = await window.ice.open(checkpoint ?? action === "refresh");
       if (league)
         useStore.setState((s) => ({
           league,
@@ -375,6 +377,8 @@ function App() {
           <Photos d={league} />
         ) : page === "Results" ? (
           <Results
+            key={league.version}
+            resume={(id) => run("refresh", id)}
             d={league}
             previous={previous}
             status={status}

@@ -19,6 +19,7 @@ import {
 import type { League, Player } from "./main";
 import { matches } from "./Hockey";
 
+import { Managers, readBoard, type Checkpoint } from "./Progress";
 const media = create<{ rev: number }>(() => ({ rev: 0 }));
 export function Avatar({ p, large = false }: { p: Player; large?: boolean }) {
   const rev = media((s) => s.rev);
@@ -65,6 +66,7 @@ export function PhotoControls({ p }: { p?: Player }) {
   const [msg, set] = useState("");
   async function change(action: string) {
     try {
+      if (action === "game") set("Reading local game portraits...");
       const result = await window.ice.photos(action, p?.offset);
       if (result) {
         media.setState((s) => ({ rev: s.rev + 1 }));
@@ -85,6 +87,7 @@ export function PhotoControls({ p }: { p?: Player }) {
         </>
       ) : (
         <>
+          <button onClick={() => change("game")}>Scan NHL 27 portraits</button>
           <button onClick={() => change("folder")}>
             <Images size={17} /> Link photo folder
           </button>
@@ -276,6 +279,7 @@ export function Photos({ d }: { d: League }) {
 }
 type Game = League["overview"]["season"]["games"][number];
 export function Results({
+  resume,
   d,
   previous,
   status,
@@ -283,6 +287,7 @@ export function Results({
   busy,
 }: {
   d: League;
+  resume: (id: string) => void;
   previous?: League;
   status: string;
   reload: () => void;
@@ -290,12 +295,28 @@ export function Results({
 }) {
   const id = d.controlledTeam;
   const [all, set] = useState(false);
+  const [rows, history] = useState<Checkpoint[]>([]);
+  const current = rows.find((r) => r.id === d.version);
+  const line = current?.line ?? d.version;
+  const [blocked, block] = useState(true);
+  const [loaded, ready] = useState(false);
+  async function refresh() {
+    const entries = await window.ice.history();
+    const key = entries.find((r) => r.id === d.version)?.line ?? d.version;
+    block(readBoard(key, d.version).some((s) => !s.ready));
+    history(entries);
+    ready(true);
+  }
+  useEffect(() => {
+    refresh().catch((e) => setTrial(String(e)));
+  }, []);
   const [trial, setTrial] = useState("");
   const [running, wait] = useState(false);
   async function action(command: string) {
     wait(true);
     try {
       setTrial(await window.ice.trial(command));
+      await refresh();
     } catch (e) {
       setTrial(String(e));
     } finally {
@@ -305,7 +326,9 @@ export function Results({
   const games = d.overview.season.games;
   const same =
     previous &&
-    previous.slot === d.slot &&
+    (current
+      ? current.parent === previous.version
+      : previous.slot === d.slot) &&
     previous.controlledTeam === id &&
     previous.overview.year === d.overview.year &&
     String(previous.overview.simulationDate) <=
@@ -324,8 +347,35 @@ export function Results({
     <main className="work">
       <small>Save synchronization</small>
       <h1>Simulation results</h1>
+      {rows.length > 0 && (
+        <section className="guide">
+          <h2>Save progression</h2>
+          <p>
+            Open a verified checkpoint to continue in a new isolated session.
+            Each result keeps its starting save.
+          </p>
+          {rows.map((r) => (
+            <div className="tools" key={r.id}>
+              <strong>
+                {r.club} · {r.date}
+              </strong>
+              <span>{r.score}</span>
+              <span>
+                {r.slot} · {r.id.slice(0, 8)}{" "}
+                {r.parent ? "from " + r.parent.slice(0, 8) : "starting save"}
+              </span>
+              <button
+                disabled={busy || running || r.id === d.version}
+                onClick={() => resume(r.id)}
+              >
+                {r.id === d.version ? "Current" : "Open checkpoint"}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
       <section className="guide">
-        <h2>One-day trial</h2>
+        <h2>Advance the franchise</h2>
         <p>
           Starts a separate RC15 emulator with a copied franchise. In the test
           window, load the only franchise and highlight Advance Day. Leave it
@@ -340,7 +390,7 @@ export function Results({
           ].map(([cmd, label]) => (
             <button
               key={cmd}
-              disabled={busy || running}
+              disabled={busy || running || (cmd === "advance" && blocked)}
               onClick={() => action(cmd)}
             >
               {label}
@@ -355,9 +405,11 @@ export function Results({
         <div className="notice" role="status">
           {running
             ? "Working on the trial..."
-            : trial || "Experimental. One advance per trial."}
+            : trial ||
+              "After importing, open the new checkpoint and highlight Advance Day again to keep playing in the same trial."}
         </div>
       </section>
+      {loaded && <Managers d={d} line={line} block={block} />}
       <section className="guide">
         <div className="flex justify-between items-center">
           <h2>
@@ -374,8 +426,9 @@ export function Results({
           </button>
         </div>
         <p>
-          Advance inside NHL 27 and save to {d.slot}. Once saving finishes,
-          reload to verify the pair and compare results.
+          {current
+            ? "Archived progress is read-only. Start a trial to play the next day."
+            : "Reload after saving in NHL 27 to compare results."}
         </p>
       </section>
       <div className="tools">

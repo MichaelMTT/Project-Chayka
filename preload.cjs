@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("ice", {
+  history: () => ipcRenderer.invoke("history"),
   open: (refresh) => ipcRenderer.invoke("open", refresh),
   save: () => ipcRenderer.invoke("export"),
   photos: (action, offset) => ipcRenderer.invoke("photos", action, offset),

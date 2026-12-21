@@ -1,0 +1,129 @@
+/* Ottawa franchise hub */
+:root {
+  --line: #443d47;
+  --ice: #ffe0ac;
+}
+body:has(.management) {
+  background:
+    radial-gradient(ellipse at 28% -12%, #920016, #3c0710 32%, transparent 67%),
+    linear-gradient(120deg, #210911, #090b11 80%);
+  background-attachment: fixed;
+  color: #eee9ef;
+}
+.management {
+  background: linear-gradient(110deg, #890519, #380911 65%, #190b11);
+  border-color: #ffffff24;
+}
+.management nav {
+  background: linear-gradient(155deg, #a3001a, #47000b 33%, #180911 86%);
+  border-color: #ffffff20;
+  padding-inline: 0;
+}
+.management nav button {
+  color: #f9e6e9;
+  border-radius: 0;
+  padding-inline: 20px;
+  font:
+    700 18px/1.15 "Arial Narrow",
+    "Segoe UI",
+    sans-serif;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.4px;
+}
+.management nav button:hover {
+  background: #ffffff1a;
+}
+.management nav button[aria-current],
+button.primary,
+.tools button[aria-pressed="true"] {
+  background: linear-gradient(105deg, #f00931, #bc0627);
+  color: white;
+  box-shadow: inset 4px 0 white;
+}
+.management nav .club,
+.management .brand {
+  margin-inline: 16px;
+  border-color: #ffffff38;
+}
+.brand i {
+  background: white;
+  box-shadow:
+    9px 0 #fa6174,
+    18px 0 #cc9c5b;
+}
+.management .crumb,
+.management .safety,
+small,
+.dashboard small {
+  color: #efcfd2;
+}
+.management .quick,
+.management .toolbar button {
+  background: #14070d88;
+  border-color: #ffffff38;
+}
+.management .quick section button {
+  background: #181923;
+}
+.management .quick section button:hover {
+  background: #611020;
+}
+section,
+.profile,
+.guide {
+  background: #15151ef7;
+  border-color: #ffffff21;
+  border-radius: 5px;
+}
+h1,
+.dashboard h3,
+.guide h2,
+.club strong {
+  font-family: "Arial Narrow", "Segoe UI", sans-serif;
+  font-weight: 900;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.2px;
+  color: white;
+}
+.dashboard h1,
+.work h1 {
+  font-size: clamp(32px, 3vw, 52px);
+  line-height: 1.02;
+  margin-bottom: 16px;
+}
+.dashboard h3,
+.guide h2,
+.club strong {
+  font-size: 21px;
+}
+.summary {
+  background: linear-gradient(115deg, #77071caa, #270d16 80%);
+  border-top: 3px solid #ea0731;
+}
+.nextGame {
+  background: linear-gradient(105deg, #b30728, #490718);
+  border-radius: 3px;
+  border-color: white;
+}
+.nextGame small,
+.record strong {
+  color: white;
+}
+.sheet th,
+.sheet th:first-child,
+th {
+  background: #32222c;
+}
+.sheet td:first-child {
+  background: #1b1921;
+}
+.sheet tr:hover td,
+tr:hover {
+  background: #511123;
+}
+.avatar {
+  background: #391823;
+}
+.tools {
+  flex-wrap: wrap;
+}

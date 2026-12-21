@@ -53,6 +53,7 @@ async function version(folder) {
 function install({ app, dialog, ipcMain, nativeImage }, current) {
   const root = path.join(app.getPath("userData"), "local-photos");
   const settings = path.join(root, "source.json");
+  let scanning = false;
   let catalog = new Map(),
     cached = new Map(),
     players = new Map(),
@@ -100,6 +101,53 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
     if (!snapshot) return;
     if (session !== snapshot) ready = index(snapshot).catch(() => {});
     await ready;
+    if (action === "game") {
+      if (scanning) throw Error("Portrait scan already running");
+      scanning = true;
+      try {
+        const game = (
+          await fs.readFile(
+            path.join(
+              app.getPath("documents"),
+              "CrossCrease",
+              "Faceoff",
+              "game_path.txt",
+            ),
+            "utf8",
+          )
+        ).trim();
+        const ids = [
+          ...new Set(
+            snapshot.players
+              .filter((p) => p.portraitEnabled && p.portraitId > 0)
+              .map((p) => p.portraitId),
+          ),
+        ];
+        const count = await new Promise((resolve, reject) => {
+          const child = require("node:child_process").execFile(
+            "py",
+            [
+              path.join(__dirname, "portraits.py"),
+              game,
+              path.join(root, "game"),
+            ],
+            { windowsHide: true, timeout: 300000 },
+            (err, out) => (err ? reject(err) : resolve(out.trim())),
+          );
+          child.stdin.on("error", reject);
+          child.stdin.end(JSON.stringify(ids));
+        });
+        cached.clear();
+        return (
+          count +
+          " game portraits matched across " +
+          ids.length +
+          " enabled IDs."
+        );
+      } finally {
+        scanning = false;
+      }
+    }
     if (action === "unlink") {
       await fs.rm(settings, { force: true });
       cached.clear();
@@ -155,6 +203,15 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
       if (catalog.has(id))
         bytes = await read(catalog.get(id)).catch(() => null);
     }
+    if (
+      !bytes &&
+      player.portraitEnabled &&
+      Number.isSafeInteger(player.portraitId) &&
+      player.portraitId > 0
+    )
+      bytes = await fs
+        .readFile(path.join(root, "game", player.portraitId + ".png"))
+        .catch(() => null);
     const result = bytes
       ? "data:image/png;base64," + bytes.toString("base64")
       : null;

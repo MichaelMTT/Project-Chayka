@@ -12,7 +12,14 @@ async function script(file, ...args) {
   );
   return stdout.trim();
 }
-function install({ app, ipcMain }, current, readTrial) {
+function install(
+  { app, ipcMain },
+  current,
+  archive,
+  readTrial,
+  execute = script,
+  trialRoot = path.join(__dirname, "trials"),
+) {
   let trial,
     busy = false;
   ipcMain.handle("trial", async (_, action) => {
@@ -27,25 +34,43 @@ function install({ app, ipcMain }, current, readTrial) {
         "_SaveData",
         "PPSA34063",
       );
+      const checkpoint =
+        snapshot &&
+        (await archive.list()).find((c) => c.id === snapshot.version);
       if (
         !snapshot ||
         !/^BeAGM\d+$/.test(snapshot.slot) ||
-        path.resolve(folder).toLowerCase() !==
-          path.join(base, snapshot.slot).toLowerCase() ||
+        (!snapshot.isTestCopy &&
+          !checkpoint &&
+          path.resolve(folder).toLowerCase() !==
+            path.join(base, snapshot.slot).toLowerCase()) ||
         !snapshot.overview.simulationDate
       )
         throw Error("Open an original CrossCrease slot to start a trial.");
       if (action === "start") {
         if ((await version(folder)) !== snapshot.version)
           throw Error("The source changed. Reload before starting.");
-        const dir = await script("trial.ps1", "-Slot", snapshot.slot);
+        const entry = await archive.save(folder, snapshot);
+        const dir = await execute(
+          "trial.ps1",
+          "-Slot",
+          snapshot.slot,
+          "-Checkpoint",
+          entry.folder,
+        );
         const id = path.basename(dir);
         if (
           !/^blueline-[a-f0-9]{32}$/.test(id) ||
-          path.dirname(dir) !== path.join(__dirname, "trials")
+          path.dirname(dir) !== trialRoot
         )
           throw Error("Invalid test path.");
-        trial = { dir, id, original: snapshot.version, sent: false };
+        trial = {
+          dir,
+          id,
+          original: snapshot.version,
+          sent: false,
+          used: new Set([snapshot.slot]),
+        };
         if ((await version(path.join(dir, "baseline"))) !== trial.original) {
           trial = undefined;
           throw Error("Trial copy changed.");
@@ -56,7 +81,19 @@ function install({ app, ipcMain }, current, readTrial) {
         throw Error("Start a new isolated trial first.");
       if (action === "advance") {
         if (trial.sent) throw Error("Already requested. Save the test result.");
-        await script("advance.ps1", "-Trial", trial.id);
+        if (trial.used.size >= 12)
+          throw Error(
+            "Manual slots full. Start a new isolated trial from this checkpoint.",
+          );
+        const active = path.join(
+          trial.dir,
+          "_SaveData",
+          "PPSA34063",
+          snapshot.slot,
+        );
+        if ((await version(active)) !== snapshot.version)
+          throw Error("Trial source changed. Start a fresh session.");
+        await execute("advance.ps1", "-Trial", trial.id);
         trial.sent = true;
         return "Requested Advance Day once. Resolve prompts in the test window and save as a new file.";
       }
@@ -67,15 +104,29 @@ function install({ app, ipcMain }, current, readTrial) {
         (f) =>
           f.isDirectory() &&
           /^BeAGM(?:[0-9]|1[01])$/.test(f.name) &&
-          f.name !== snapshot.slot,
+          !trial.used.has(f.name),
       );
       if (dirs.length !== 1)
         throw Error(
           "Expected one new manual test slot. Use Save File > Create New File.",
         );
       const dir = path.join(root, dirs[0].name);
-      const result = await readTrial(dir, snapshot);
-      return result;
+      const { message, next } = await readTrial(dir, snapshot);
+      if ((await version(dir)) !== next)
+        throw Error("Trial changed while importing.");
+      await fs.rename(
+        path.join(trial.dir, "advance.lock"),
+        path.join(trial.dir, "verified-" + trial.used.size + ".lock"),
+      );
+      trial.used.add(dirs[0].name);
+      trial.original = next;
+      trial.sent = false;
+      return (
+        message +
+        " Open checkpoint " +
+        next.slice(0, 8) +
+        " to continue in the running trial."
+      );
     } finally {
       busy = false;
     }

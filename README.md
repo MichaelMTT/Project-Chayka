@@ -11,7 +11,7 @@ Launch.cmd opens the CrossCrease Faceoff BeAGM0 under Documents. Use Open franch
 ## Compatibility
 - Tested with CrossCrease Faceoff BeAGM0 and BeAGM12, 8 inner frames. INDEX spans, outer and nested LZ4, DB08 header/data CRCs and source change checks use Bobic1983's parser. Stale CRCs reject import. Other layouts untested.
 - Tested read-only team and player browsing, search, salary and remaining term, API and snapshot round trip. Team labels may use upstream fallback names. Salary is a stored field, not computed payroll. Contract status codes and raw statistics need more validation. Player offsets identify rows within one snapshot only.
-- Copy-only player exports and assisted simulation in isolated trials are available. Live-slot writes, unattended simulation, historical browsing, an installer and multiplayer are unsupported.
+- Copy-only player exports and assisted simulation in isolated trials are available. Live-slot writes, unattended simulation, an installer and networked multiplayer are unsupported.
 
 Run npm test for synthetic rejection tests. For optional integration use .venv/Scripts/python verify.py "path-to-slot" to export local JSON under ignored exports/. See the October workspace check below.
 
@@ -48,10 +48,10 @@ Results monitors SHA-256 of both files in the open slot every five seconds. Adva
 
 The trial requires the existing Documents/CrossCrease/Faceoff RC15 installation, its game_path.txt, Profile0, PowerShell 7 (pwsh), py with Pillow, and tesseract on PATH. One trial uses roughly 1.1 GB for its isolated emulator, cache and saves. Trials remain under trials/ after the game exits.
 
-1. Open the original CrossCrease slot. In Results choose Start isolated trial. A new emulator launches with copies of the selected slot and Profile0 in its own working directory.
+1. Open the original CrossCrease slot or a verified checkpoint. In Results choose Start isolated trial. A new emulator launches with copies of the selected slot and Profile0 in its own working directory.
 2. Load the copied franchise inside the test emulator. Highlight Advance Day without selecting it. Switch back to Blue Line and click Advance one day. The helper checks the session process, captures only its client window, uses OCR and highlight checks, and sends Cross once to the trial pipe. This is an experimental English UI workflow. Unsupported layouts may be refused.
 3. Handle waiver, lineup and other prompts inside the trial. Verify the new date. Use Save File and choose Create New File once. Wait for save completion. Do not use the live emulator for this step.
-4. Import test results in Blue Line. The new manual slot is read separately. The app checks team, internal slot and exactly one calendar day before reporting new games and writing trial-results.json to the trial directory. It does not merge the trial into the original. Close the test emulator when finished. Trial controls retain the session until Blue Line exits or another trial starts.
+4. Import test results in Blue Line. The new manual slot is read separately. The app checks team, internal slot and exactly one calendar day before reporting new games and writing trial-results.json to the trial directory. It does not merge the trial into the original. Open the new checkpoint in Results. To continue in the running emulator, highlight Advance Day again, send the next advance and save into another new manual slot. After closing Faceoff or filling manual slots, start another isolated session from any checkpoint. Close the test emulator when finished. Trial controls retain the session until Blue Line exits or another trial starts.
 
 The installed build supports KYTY_INPUT_PIPE and KYTY_INPUT_FILE. Its shot command returns unsupported, so the app uses PrintWindow. No direct franchise API was found. The isolated test produced different outcomes across two runs. No game prompt is resolved automatically by the desktop app.
 
@@ -67,3 +67,13 @@ Open a profile, choose Edit a copy, change fields, review and export. The curren
 - Attributes use the upstream base, growth and shown-overall logic. For relevant skater edits an unidentified growth row blocks export. In-game ratings may be recalculated. Preferred number is not the authoritative roster number.
 - Editable groups depend on player and verified layout. Salary changes require a verified payroll team. Role changes, contract terms and contract type are experimental. A health action clears the upstream injury fields together. No free-form career, trade, roster ownership, or draft edits are exposed.
 - Experimental equipment is limited to recognized 11-frame skater saves with matching adjacent record strides and known values. Jersey tuck at record-relative 0x300 uses 0/1/2 (none/left/right), and shoulder pads at 0x358 use 0/1 (small/big). Verified using controlled changes and an in-game reload on one Ottawa skater. No assumption of coverage for other layouts. Other equipment is locked.
+
+## Local progression and GM planning
+
+The Results page archives DATA, INDEX, NAME and sce_sys in the Electron userData checkpoints folder. The two game files identify each checkpoint. A parent ID links the result to its start. Reopening checks the hashes and performs a full import. A result must keep the team and previous scores and advance one calendar day. The displayed score belongs to the day just played. Two isolated October 22 simulations ended at October 23 with different results. The repeated-day session logic has automated coverage using a simulated transport. A full consecutive-day emulator run remains unverified.
+
+GM assignments share a local browser profile across one checkpoint family. Plans and readiness are per checkpoint. This is a single-computer coordination tool. Readiness controls the Results button only. No networking, authentication, automatic plan application or change of game team ownership is included. The verified save reader resolves one NHL club and one affiliate.
+
+## Game portraits
+
+Photos > Scan NHL 27 portraits reads the configured local Faceoff installation with py and Pillow. The reader matches named player portrait resources to adjacent BC3 chunks by stored digest in package 00 archives 06 through 10. It supports the observed 512 by 340 format. It caches local PNGs under userData/local-photos/game. Individual selections and linked photos take priority. Unlink affects the linked folder only. No game assets are distributed. The separate licensed head texture path for Tim Stutzle was observed in package 05 archive 02. A 3D model viewer is still unimplemented.

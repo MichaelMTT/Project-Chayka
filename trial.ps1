@@ -1,4 +1,4 @@
-param([string]$Slot="BeAGM8",[string]$Edited="",[string]$Template="")
+param([string]$Slot="BeAGM8",[string]$Edited="",[string]$Template="",[string]$Checkpoint="")
 $ErrorActionPreference='Stop'
 if ($Slot -notmatch '^BeAGM[0-9]+$') {throw 'Invalid slot'}
 $source=Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CrossCrease/Faceoff'
@@ -9,7 +9,9 @@ $pipe='blueline-'+[guid]::NewGuid().ToString('N')
 $work=Join-Path $PSScriptRoot "trials/$pipe"
 $save=Join-Path $work '_SaveData/PPSA34063'
 New-Item -ItemType Directory -Path $save | Out-Null
-foreach($folder in @($build,"$source/_SaveData/PPSA34063/Profile0","$source/_SaveData/PPSA34063/$Slot")){
+$franchise=if($Checkpoint){$Checkpoint}else{"$source/_SaveData/PPSA34063/$Slot"}
+if((Split-Path $franchise -Leaf) -ne $Slot){throw 'Checkpoint slot mismatch'}
+foreach($folder in @($build,"$source/_SaveData/PPSA34063/Profile0",$franchise)){
  if ((Get-Item -LiteralPath $folder).LinkType -or (Get-ChildItem -LiteralPath $folder -Recurse -Attributes ReparsePoint)){throw 'Linked source not allowed'}
 }
 Copy-Item -LiteralPath $build -Destination "$work/rc15" -Recurse
@@ -24,9 +26,10 @@ foreach($slotName in @('Profile0',$Slot)){
   Copy-Item -LiteralPath "$Template/NAME","$Template/sce_sys" -Destination "$save/$Slot" -Recurse
   continue
  }
- Copy-Item -LiteralPath "$source/_SaveData/PPSA34063/$slotName" -Destination $save -Recurse
+ $inputFolder=if($slotName -eq $Slot){$franchise}else{"$source/_SaveData/PPSA34063/$slotName"}
+ Copy-Item -LiteralPath $inputFolder -Destination $save -Recurse
  foreach($name in 'DATA','INDEX'){
-  if((Get-FileHash -LiteralPath "$save/$slotName/$name").Hash -ne (Get-FileHash -LiteralPath "$source/_SaveData/PPSA34063/$slotName/$name").Hash){throw 'Copy changed'}
+  if((Get-FileHash -LiteralPath "$save/$slotName/$name").Hash -ne (Get-FileHash -LiteralPath "$inputFolder/$name").Hash){throw 'Copy changed'}
  }
 }
 Copy-Item -LiteralPath "$save/$Slot" -Destination "$work/baseline" -Recurse
