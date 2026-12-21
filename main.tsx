@@ -11,7 +11,20 @@ import {
 import "./style.css";
 
 import Overview from "./Overview";
+import {
+  Roster,
+  Statistics,
+  Contracts,
+  Profile,
+  matches,
+  signed,
+  type Bio,
+  type Stat,
+} from "./Hockey";
 export type Player = {
+  bio: Bio;
+  owner: number;
+  playerId: number;
   injury: {
     kind: number;
     severity: number;
@@ -28,7 +41,7 @@ export type Player = {
   term: number;
   statusCode: number;
   typeCode: number;
-  stats: Record<string, unknown>[];
+  stats: Stat[];
 };
 export type League = {
   version: string;
@@ -44,6 +57,8 @@ export type League = {
   moves: { name: string; before: string; after: string; observed: string }[];
   baseline: string | null;
   overview: {
+    minimum: number | null;
+    year: number | null;
     season: {
       records: {
         team: number;
@@ -107,16 +122,22 @@ async function run(action: "open" | "refresh" | "export") {
   }
 }
 type View = { team?: number; player?: Player };
-function Browser({ data: d, view }: { data: League; view: View }) {
+function Browser({
+  data: d,
+  view,
+  open,
+}: {
+  data: League;
+  view: View;
+  open: (p: Player) => void;
+}) {
   const [query, setQuery] = useState("");
   const [team, setTeam] = useState(String(view.team ?? ""));
   const [picked, pick] = useState<Player | undefined>(view.player);
   const players = React.useMemo(
     () =>
       d.players.filter(
-        (p) =>
-          (!team || String(p.team) === team) &&
-          p.name.toLowerCase().includes(query.toLowerCase().trim()),
+        (p) => (!team || String(p.team) === team) && matches(p.name, query),
       ),
     [query, team, d],
   );
@@ -125,6 +146,7 @@ function Browser({ data: d, view }: { data: League; view: View }) {
       { accessorKey: "name", header: "Player" },
       { id: "club", accessorFn: (p) => d.teams[p.team], header: "Team" },
       { accessorKey: "position", header: "Pos" },
+      { id: "overall", accessorFn: (p) => p.bio.overall, header: "OVR" },
       { accessorKey: "salary", header: "Annual salary" },
       { accessorKey: "term", header: "Years" },
     ],
@@ -203,8 +225,9 @@ function Browser({ data: d, view }: { data: League; view: View }) {
                   </td>
                   <td>{d.teams[r.team]}</td>
                   <td>{r.position}</td>
-                  <td>{money(r.salary)}</td>
-                  <td>{r.term}</td>
+                  <td>{r.bio.overall ?? "—"}</td>
+                  <td>{signed(r) ? money(r.salary) : "—"}</td>
+                  <td>{signed(r) ? r.term : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -241,15 +264,18 @@ function Browser({ data: d, view }: { data: League; view: View }) {
             City　{p.city || "Unavailable"}
             <hr />
             <small>ANNUAL SALARY</small>
-            <h2>{money(p.salary)}</h2>
-            {p.term} years remaining
-            <br />
-            {["One-way", "Two-way"][p.typeCode] || "Type unavailable"} · Status
-            code {p.statusCode}
+            <h2>{signed(p) ? money(p.salary) : "—"}</h2>
+            {signed(p)
+              ? p.term + " years remaining"
+              : p.statusCode === 1
+                ? "Unsigned"
+                : "Contract unavailable"}
             <hr />
-            {d.statsError
-              ? "Statistics unavailable"
-              : p.stats.length + " stat records in export"}
+            {p.bio.overall ?? "—"} OVR / {p.bio.potential ?? "—"}
+            <hr />
+            <button className="primary" onClick={() => open(p)}>
+              Full profile
+            </button>
           </section>
         )}
       </div>
@@ -259,7 +285,14 @@ function Browser({ data: d, view }: { data: League; view: View }) {
 function App() {
   const { league, busy, message } = useStore();
   const [view, show] = useState<View | null>(null);
-  React.useEffect(() => show(null), [league]);
+  const [page, setPage] = useState("Overview");
+  const [profile, open] = useState<Player>();
+  const navigate = (page: string, view: View | null = null) => {
+    show(view);
+    setPage(page);
+    open(undefined);
+  };
+  React.useEffect(() => navigate("Overview"), [league]);
   return (
     <>
       <header className="flex items-center gap-4">
@@ -267,8 +300,17 @@ function App() {
         <small>READ ONLY</small>
         {league && (
           <>
-            <button onClick={() => show(null)}>Overview</button>
-            <button onClick={() => show({})}>League</button>
+            {["Overview", "Roster", "League", "Statistics", "Salary cap"].map(
+              (tab) => (
+                <button
+                  key={tab}
+                  className={page === tab ? "selected" : ""}
+                  onClick={() => navigate(tab, tab === "League" ? {} : null)}
+                >
+                  {tab}
+                </button>
+              ),
+            )}
             <button disabled={busy} onClick={() => run("refresh")}>
               Reload
             </button>
@@ -286,17 +328,29 @@ function App() {
           {busy ? "Working…" : message}
         </div>
       )}
+      {league && profile && (
+        <Profile p={profile} d={league} close={() => open(undefined)} />
+      )}
       {league ? (
-        view ? (
+        page === "Roster" ? (
+          <Roster key={league.version} d={league} open={open} />
+        ) : page === "Statistics" ? (
+          <Statistics key={league.version} d={league} open={open} />
+        ) : page === "Salary cap" ? (
+          <Contracts key={league.version} d={league} open={open} />
+        ) : view ? (
           <Browser
             data={league}
+            open={open}
             view={view}
             key={league.version + String(view.team)}
           />
         ) : (
           <Overview
             data={league}
-            browse={(team, player) => show({ team, player })}
+            browse={(team, player) =>
+              player ? open(player) : navigate("League", { team })
+            }
           />
         )
       ) : (

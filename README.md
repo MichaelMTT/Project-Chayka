@@ -13,7 +13,7 @@ Launch.cmd opens the CrossCrease Faceoff BeAGM0 under Documents. Use Open franch
 - Tested read-only team and player browsing, search, salary and remaining term, API and snapshot round trip. Team labels may use upstream fallback names. Salary is a stored field, not computed payroll. Contract status codes and raw statistics need more validation. Player offsets identify rows within one snapshot only.
 - Writing, historical browsing, simulation, installer and multiplayer unsupported.
 
-Run npm test for synthetic rejection tests. For optional integration use .venv/Scripts/python verify.py "path-to-slot" to export local JSON under ignored exports/. Run node_modules/.bin/electron.cmd . --smoke "path-to-slot" for the Granlund search check on the initial franchise.
+Run npm test for synthetic rejection tests. For optional integration use .venv/Scripts/python verify.py "path-to-slot" to export local JSON under ignored exports/. See the October workspace check below.
 
 ## Sources
 Vendor code from https://github.com/Bobic1983/nhl27-savegame-editor at 998e69b0664958894d61022b85b0e735d7ed9f10. MIT and notices in vendor. No upstream GUI launched. Reference review covered repository trees and README files for MyMaddenFranchiseRelease, madden-franchise-editor, madden-franchise, nhl27-pc-faceoff and KytyPS5-nhl. Keep the parser independent of Electron and restrict local access to main-process IPC. No emulator control assumed.
@@ -21,7 +21,7 @@ Vendor code from https://github.com/Bobic1983/nhl27-savegame-editor at 998e69b06
 
 
 ## Dashboard
-Confirmed against the initial BeAGM0 screen on 16 September 2026. Read a unique IGRW table by its DB08 fields ZBjI (tier), toWX (key), SbfX (value biased by 2^31), ZpXz (type). Validate key = 7 x type + tier. Type 5 identifies NHL and affiliate teams at tiers 0 and 1. Tier 0 type 0 uses the upstream injury calendar epoch. Only this starting date has been confirmed in-game. Types 30, 31 and 120 provide floor, cap and enable flag. Require agreement between MuLx and core payroll. Remaining space is calculated. Commitments assume flat annual salaries and no roster changes. See season mapping below. Widget visibility is local to this device.
+Confirmed against the initial BeAGM0 screen on 16 September 2026. Read a unique IGRW table by its DB08 fields ZBjI (tier), toWX (key), SbfX (value biased by 2^31), ZpXz (type). Validate key = 7 x type + tier. Type 5 identifies NHL and affiliate teams at tiers 0 and 1. Tier 0 type 0 uses the upstream injury calendar epoch. The starting date and October checkpoints were confirmed in-game. Types 30, 31 and 120 provide floor, cap and enable flag. Require agreement between MuLx and core payroll. The dashboard uses the annual estimate described below. Commitments assume flat annual salaries and no roster changes. See season mapping below. Widget visibility is local to this device.
 
 
 ## Season mapping
@@ -31,3 +31,11 @@ Launch October.cmd opens BeAGM8. Launch.cmd retains BeAGM0. The --smoke --home -
 - Join OYPk by vfEq. zmTO and kHFP are home and away goals. hZcU marks extra time, CBgE with MHrI marks shootouts. Regular-season standings omit shootout deciding goals in GF/GA. Checked all Atlantic records against the October 22 screen. Standings are computed, without full native tiebreaks. No playoff support.
 - Activity reads jnbu type SxMf 0 and 6 only. YGzl minus 32768 is the player ID. dXSB and khYJ minus one identify destination and source. HBfc uses the save calendar. The feed may omit manual assignments. Compare distinct imports of the same folder separately using unique roster IDs, name and city. Slot reuse and intermediate moves may affect comparisons.
 - Injury dates are stored estimates. In-game clearance may occur earlier. Unknown diagnoses remain unconfirmed.
+
+## October workspace
+Use Launch October.cmd for CrossCrease BeAGM8. Run npm run build and then node_modules/.bin/electron.cmd . --smoke --home --october to test against the October 22 checkpoint. The Electron smoke test uses a temporary storage partition for local assignments.
+
+- Roster planner covers the controlled organization, including affiliates, unsigned rights, injuries and local assignment scenarios. Plans use the exact paired file digest. Reset plan clears them. No waiver, lineup or game legality checks are performed.
+- Open a profile from the roster, dashboard, league, contracts or stats. Position-specific attributes come from the upstream editor. Unknown nationalities and unverified draft details are suppressed. Stored potential may differ from in-game scouting or age-adjusted labels. Career history outside the parsed season lines is unavailable.
+- Statistics exposes individual team lines, with separate NHL and AHL filters. Rates and goalie wins follow nhl27_stats.derive. NHL team splits use regular-season results without shootout deciding goals in GF/GA.
+- Salary cap shows signed contracts and projects current annual salaries at a flat rate. The estimate follows nhl27_payroll.contribution with the saved league minimum plus $375,000 of one-way relief. Unadjusted room excludes retention, buyouts, daily accrual, extensions and future cap changes. It cannot certify compliance. The raw stored payroll can be prorated in season and is not used as annual spend.

@@ -1,3 +1,4 @@
+import { payroll as estimate } from "./Hockey";
 import React, { useState } from "react";
 import {
   BarChart,
@@ -49,8 +50,8 @@ export default function Overview({
         <button onClick={() => browse()}>Explore league</button>
       </main>
     );
-  const { simulationDate, affiliate, payroll, cap, floor, capEnabled } =
-    d.overview;
+  const { simulationDate, affiliate, cap, floor, capEnabled } = d.overview;
+  const payroll = estimate(d);
   const active = d.players
     .filter((p) => p.team === id)
     .sort((a, b) => b.salary - a.salary);
@@ -188,9 +189,9 @@ export default function Overview({
       </div>
       <section className="summary">
         {[
-          ["Stored payroll", dollars(payroll)],
+          ["Est. team hit", dollars(payroll)],
           ["Salary cap", capEnabled === false ? "Disabled" : dollars(cap)],
-          ["Calculated space", dollars(space)],
+          ["Before adjustments", dollars(space)],
           ["NHL roster", active.length + " players"],
         ].map(([label, value]) => (
           <div key={label}>
@@ -207,7 +208,10 @@ export default function Overview({
             </div>
             <div className="flex justify-between">
               <span>Floor {dollars(floor)}</span>
-              <span>{((100 * payroll) / cap).toFixed(1)}% of cap used</span>
+              <span>
+                {((100 * payroll) / cap).toFixed(1)}% before retention, buyouts
+                and accrual
+              </span>
             </div>
           </div>
         )}

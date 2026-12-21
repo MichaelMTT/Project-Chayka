@@ -84,3 +84,24 @@ def test_feed(monkeypatch):
     players=[NS(playerId=4,name='Sample')]
     monkeypatch.setattr(events,'rows',lambda *_:[(47000,0,32772,1,2,0),(47000,6,32772,1,34,1),(47000,16,32772,1,2,2)])
     assert [(a.kind,a.source,a.destination) for a in events.activity(doc,players)]==[('Trade',1,0),('Call-up',33,0)]
+
+def test_profile_position_and_missing_fields():
+    from types import SimpleNamespace
+    from profiles import profile
+    doc=SimpleNamespace(position=lambda _:4,roster_number=lambda _:30,
+                        field_enabled=lambda _,k:k in {"active_deking","active_agility"})
+    fields={"active_deking":82,"active_agility":91,"potential":8,"active_overall":85,
+            "secondary_position":255,"birth_year":2003,"birth_month":2,"birth_day":30}
+    bio=profile(doc,0,lambda k:fields.get(k,0))
+    assert bio.attributes=={"Glove low":82,"Agility":91}
+    assert bio.potential=="Starter" and bio.birth is None and bio.draft is None
+    assert bio.secondary is None and bio.overall==85
+
+def test_goalie_rates_and_empty_denominators():
+    from nhl27_stats import derive
+    line=dict(gp=3,losses=1,otl=1,goals_against=6,shots_against=60,toi=7200)
+    v=derive(line,True)
+    assert (v["wins"],v["save_pct"],v["gaa"])==(1,0.9,3.0)
+    line.update(goals_against=0,shots_against=0,toi=0)
+    v=derive(line,True)
+    assert v["save_pct"] is None and v["gaa"] is None

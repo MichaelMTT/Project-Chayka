@@ -8,6 +8,8 @@ from nhl27_payroll import stored_totals
 from season import Season, calendar
 
 class Overview(BaseModel):
+    minimum: int|None=None
+    year: int|None=None
     season: Season = Season()
     simulationDate: date | None = None
     affiliate: int | None = None
@@ -48,6 +50,7 @@ def overview(doc):
     valid = cap and floor and 0 < floor < cap
     today=day_to_date(day) if day and 40000 < day < 80000 else None
     return team, Overview(
+        minimum=values.get((0,27)),year=values.get((0,25)),
         season=calendar(doc,values.get((0,25)),today),
         simulationDate=day_to_date(day) if day and 40000 < day < 80000 else None,
         affiliate=farm if farm in doc.team_records and doc.team_league(farm)==1 else None,
