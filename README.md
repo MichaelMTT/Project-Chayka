@@ -1,12 +1,12 @@
 # Blue Line · Windows franchise companion
 
-## Using the 1.1 development build
+## Using Blue Line 1.1.1
 
 1. Open Settings and verify three independent locations. Faceoff contains builds/rc15, the game contains eboot.bin and Data, and the save container directly contains Profile0 and BeAGM folders. Change the folders independently for portable or secondary-drive setups. Inspect a slot to populate its verified card. Refresh to discover changes.
 2. To commit a reviewed player edit, open the **active manual slot**, export a verified copy, close all game and trial processes and open Results → Apply latest export. Check the slot and export ID. The confirmation writes the current session’s latest export only. Wait for verification before starting Faceoff. Restart and use Franchise → Load. Continue may select another slot. Do not rename slot folders.
 3. To undo, open the same slot and select Results → View backups. Choose a UTC backup, confirm, and restart the game. A restore also creates a backup. Backups are local under the app data folder in slot-backups. Never start the game during a write.
-4. Simulation and roster deployments stay separate. Use Results → Check connection to probe an isolated session. Simulate and save validates and archives the next day. If the process dies after input, import its saved result or start a fresh trial from the last verified checkpoint. The app does not install trial checkpoints over active slots.
-5. Private updates require authenticated GitHub CLI in Program Files with read access to MichaelMTT/blue-line. Startup checks for published stable releases. Settings checks manually and shows notes and download progress. The installer is unsigned. Confirm the installer and choose Open to restart. Existing builds and app data remain available if the update fails. The manual GitHub Actions workflow creates drafts only. Review TESTING.md and KNOWN_ISSUES.md before publishing.
+4. Play or simulate in NHL 27. Save in the same slot and choose Results → Reload results. For a different slot use the save picker. Blue Line does not advance days.
+5. Private updates check GitHub on startup and every six hours. For manual checks use Settings → Check for updates. Sign in with Git for Windows or GitHub CLI in Program Files using an account with repository access. Choose Download, then Install and restart. Blue Line verifies the installer digest and requests confirmation before closing. The installer is unsigned. Choose Open during setup. Older installations remain available.
 
 ## Windows desktop installation
 
@@ -14,11 +14,11 @@ Blue-Line-Setup.exe is an unsigned x64 Windows per-user installer. Extracting th
 
 ## Peer GM sessions
 
-1. Open the franchise on the host. In Online choose the club and create a unique invitation for that GM. A pending invitation reserves the team and blocks simulation. Send the invitation privately. Network addresses can be included.
+1. Open the franchise on the host. In Online choose the club and create a unique invitation for that GM. A pending invitation reserves the team. Send the invitation privately. Network addresses can be included.
 2. The guest opens Join online league without a save, pastes the invitation and shares the generated response privately with the host. The host checks the sender and accepts the response. No account service is used. Invitations and responses are for a single connection.
 3. With no ICE server, peers need a direct route, typically a LAN or VPN. For other networks configure your own STUN or TURN service on both ends before generating codes. Network policies may require a relay. Never share relay passwords in chat.
 4. The guest sees only their assigned club's roster and can set a 20-player depth chart, propose a speed change and send instructions. The host validates the roster and save version before receiving plans. The host can review a proposal and export a separate copy. Depth charts are plans and do not rewrite the game's lines.
-5. Host simulation is one day per turn. All invited clubs must be ready. Release a disconnected club before continuing. Automatic daily imports refresh the roster and clear readiness. Opening another save closes host connections. The host keeps the full save. Guest sessions do not change the native game GM.
+5. Host and guests coordinate readiness. Play in NHL 27 and reopen the updated save to refresh results.
 
 # Blue Line
 Windows development build. Use Launch.cmd on this machine. For a fresh checkout install Python 3.12 and Node 24, then run in PowerShell
@@ -71,15 +71,15 @@ Use Launch October.cmd for CrossCrease BeAGM8. Run npm run build and then node_m
 ## Photos and navigation
 Use Ctrl+K to find a player on any page. Photos links one local folder. Use unique full names (accent-insensitive) or positive enabled portrait IDs, for example Tim Stutzle.jpg or 20377.png on the tested October checkpoint. Matching uses direct children only. Relink or reload to rescan. PNG and JPEG files up to 12 MB are supported. A profile override stores a resized PNG in Electron userData/local-photos. Reset photo removes that override. Unlink folder forgets the folder without deleting the originals. No photos are packaged or included in JSON.
 
-## Emulator-assisted trial
-Results monitors SHA-256 of both files in the open slot every five seconds. Advance manually in NHL 27, save to that slot and wait for saving to finish. Reload to run full validation. Newly completed games are highlighted against the previous distinct in-session snapshot on refresh, with matching team, year, slot and nondecreasing date. Opening another slot starts a new comparison. A changed hash alone cannot prove that saving is finished.
+## Optional roster copy
+Results monitors both save files. Reload to compare completed games after saving in NHL 27.
 
 Development trials require a configured Faceoff RC15 installation, local game, Profile0, PowerShell 7 (pwsh), py with Pillow, and tesseract on PATH. One trial uses roughly 1.1 GB for its isolated emulator, cache and saves. Trials remain under trials/ after the game exits.
 
-1. Open the original CrossCrease slot or a verified checkpoint. In Results choose Manual start for the manual workflow. A new emulator launches with copies of the selected slot and Profile0 in its own working directory.
-2. Load the copied franchise inside the test emulator. Highlight Advance Day without selecting it. Switch back to Blue Line and click Advance one day. The helper checks the session process, captures only its client window, uses OCR and highlight checks, and sends Cross once to the trial pipe. This is an experimental English UI workflow. Unsupported layouts may be refused.
-3. Handle waiver, lineup and other prompts inside the trial. Verify the new date. Use Save File and choose Create New File once. Wait for save completion. Do not use the live emulator for this step.
-4. Import test results in Blue Line. The new manual slot is read separately. The app checks team, internal slot and exactly one calendar day before reporting new games and writing trial-results.json to the trial directory. It does not merge the trial into the original. Open the new checkpoint in Results. To continue in the running emulator, highlight Advance Day again, send the next advance and save into another new manual slot. After closing Faceoff or filling manual slots, start another isolated session from any checkpoint. Close the test emulator when finished. Trial controls retain the session until Blue Line exits or another trial starts.
+1. Choose Results → Open roster copy in Faceoff. This launches a separate game session.
+2. Load the copied franchise and make roster changes without advancing the date.
+3. Choose Save File → Create New File in the isolated window.
+4. Click Import same-day edits to verify the date and team and archive a checkpoint.
 
 The installed build supports KYTY_INPUT_PIPE and KYTY_INPUT_FILE. Its shot command returns unsupported, so the app uses PrintWindow. No direct franchise API was found. The isolated test produced different outcomes across two runs. The manual workflow leaves decisions to you. Auto mode is described below.
 
@@ -98,22 +98,14 @@ Open a profile, choose Edit a copy, change fields, review and export. The curren
 
 ## Local progression and GM planning
 
-The Results page archives DATA, INDEX, NAME and sce_sys in the Electron userData checkpoints folder. The two game files identify each checkpoint. A parent ID links the result to its start. Reopening checks the hashes and performs a full import. A result must keep the team and previous scores and advance one calendar day. The displayed score belongs to the day just played. Two isolated October 22 simulations ended at October 23 with different results. The repeated-day session logic has automated coverage using a simulated transport. The RC15 test advanced October 22 through November 2 in eleven verified steps with pauses during recognition development. The last two days ran consecutively from one button press.
+Results keeps verified checkpoints under the app data folder. Each includes DATA, INDEX, NAME and sce_sys. Opening a checkpoint verifies the file hashes and reimports the saved franchise. Existing histories remain available.
 
-GM assignments share a local browser profile across one checkpoint family. Plans and readiness are per checkpoint. This is a single-computer coordination tool. Readiness controls the Results button only. The Online page is separate from the local GM board. No automatic plan application or change of native team ownership is included. The verified save reader resolves one NHL club and one affiliate.
+GM plans and readiness are local to each checkpoint. Online clubs use a separate board. No automatic plan application or native ownership transfer is included.
 
 ## Game portraits
 
 Photos > Scan game media reads the configured local Faceoff installation with py and Pillow. The reader matches named player portrait resources to adjacent BC3 chunks by stored digest in package 00 archives 06 through 10. It supports the observed 512 by 340 format. It caches local PNGs under userData/local-photos/game. Individual selections and linked photos take priority. Unlink affects the linked folder only. No game assets are distributed. The separate licensed head texture path for Tim Stutzle was observed in package 05 archive 02. A 3D model viewer is still unimplemented.
 
-
-## Automatic day progression
-
-1. In Settings select the directory containing Data and eboot.bin, then the parent of the BeAGM slots and Profile0. Choose the Faceoff root containing builds/rc15. For a different PC use a local checkout outside the installation and save folders. Do not transfer Electron caches, checkpoints, trial folders or game files with the code.
-2. Choose Start and load franchise to automatically launch the isolated emulator and stop at Advance Day. Simulate and save can launch and load a fresh session directly. Manual start is available as a fallback. Leave the isolated game running on the English franchise hub.
-3. Select up to 11 days in a fresh trial or pick a stop date. Next game selects the game date and leaves that day unplayed. The optional injury stop runs after each verified daily import. Choose policies before pressing Simulate and save. Recognized waiver and trade offers default to Decline. Recognized roster prompts default to Best Lines. Either category can pause for manual decisions. The recognition helper checks selected text and highlight before confirmation. Unexpected menus stop the attempt. Resolve the prompt and return to Advance Day before resuming. The pending day counts toward the new run. If you already created a new manual save, use Import test results instead.
-4. Blue Line checks prior scores, date and team, archives the new manual file and reloads its verified copy before continuing. Use Stop after this day to finish the current import. With GMs assigned, turns last one day. Once manual slots fill, close Faceoff and start a new trial from the latest checkpoint. An emulator exit or app restart ends the session.
-5. If OCR stalls, inspect auto.jpg and actions.log in the isolated trial. These contain local franchise data. Never point automation at the live emulator.
 
 ## Studio
 

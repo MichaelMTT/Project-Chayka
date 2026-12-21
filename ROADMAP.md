@@ -4,7 +4,7 @@ See [testing](TESTING.md) for evidence, [issues](KNOWN_ISSUES.md) for release ga
 
 |Priority|Work|Status|Evidence and next gate|
 |---|---|---|---|
-|P0|Reconnect isolated sessions|PASS — Verified in-game|Replaced stale PID and advanced through two dates. Repeat with full desktop restart.|
+|P0|Remove game-driven advancement|PASS — Verified programmatically only|Removed controls and rejected old IPC requests. Preserve manual reload and roster copies.|
 |P0|Apply, back up and recover|PARTIAL|Disposable API round trip and rollback tests. Pending in-game Load through desktop apply.|
 |P0|Discover game, RC15 and saves|PARTIAL|Local and fixture paths. Test second PC.|
 |P0|Franchise authority|PASS — Verified programmatically only|Slot-backed edits and roster reads. Repeat traded player check after game reload.|
@@ -13,7 +13,7 @@ See [testing](TESTING.md) for evidence, [issues](KNOWN_ISSUES.md) for release ga
 |P1|Derived ratings|FAIL|24 overall mismatches in sample. Do not deploy fitted equations.|
 |P1|Existing editor fields|PARTIAL|Re-run full skater and goalie matrix in game.|
 |P2|Private source and draft workflow|PARTIAL|Local package tests. Hosted workflow pending.|
-|P2|Private stable updates|BLOCKED|Requires two published test versions in a separate channel and authorized CLI.|
+|P2|Private stable updates|PARTIAL|Live release check and verified download passed. Full install and restart test pending.|
 |P3|Media discovery|PARTIAL|Local portrait and crest scan. Check alternate installations and missing IDs.|
 |P3|Yearly clauses|BLOCKED|No verified per-year record.|
 |P3|X-Factors|PARTIAL|Elite Edges Specialist to Elite verified after reload. Other arrangements remain blocked.|

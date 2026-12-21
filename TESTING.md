@@ -1,6 +1,13 @@
 # Verification log • Windows RC15
 
-## Automated checks
+## 1.1.1
+
+- PASS — Verified programmatically only. 104 Python and 10 Node tests. Legacy boot, auto, advance and result IPC requests are rejected without running a helper. Same-day imports and archived checkpoint hash checks remain covered.
+- PASS — Verified programmatically only. Retrieved the private latest release and downloaded the published v1.1.0 asset using Git for Windows credentials. Its size and SHA-256 digest matched GitHub. The staged 1.1.1 updater correctly reported up to date. No installer was launched by this check. Full version-to-version update remains NOT TESTED.
+- Historical baseline only. Before removal, a packaged Electron test selected two days via Results and reopened November 3 and November 4 checkpoints. All 39 monitored live hashes stayed unchanged. The old simulation steps below no longer apply to 1.1.1.
+- PASS — Verified programmatically only. Installer extraction and packaged viewer smoke succeeded. A separate Electron test opened a temporary November 3 slot, substituted the next game-generated DATA and INDEX in the temporary folder, detected the new save and clicked Reload results. The synchronized snapshot showed November 4 without launching Faceoff. Verify final scores on a second computer.
+
+## 1.1.0 automated checks
 
 Run npm ci, npm run build and node --test *.test.cjs. Install requirements.txt in a Python 3.12 virtual environment. Install Pillow and tesserocr into release/extra as in the Windows workflow and set PYTHONPATH to release/extra before python -m pytest -q.
 
