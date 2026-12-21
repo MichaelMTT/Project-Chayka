@@ -30,7 +30,7 @@ function matchFolder(players, files) {
   for (const p of players) {
     const n = normal(p.name);
     const file =
-      (names.get(n) === 1 && available.get(n)) ||
+      (n && names.get(n) === 1 && available.get(n)) ||
       (p.portraitId > 0 &&
         p.portraitEnabled &&
         available.get(String(p.portraitId)));

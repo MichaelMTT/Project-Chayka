@@ -24,6 +24,8 @@ test("portable RC15, installation metadata and independent save override", async
   ])
     await file(f);
   await fs.writeFile(path.join(root, "game_path.txt"), "Game");
+  assert.equal(await valid("saves", path.join(root, "Slots")), false);
+  await fs.writeFile(path.join(root, "Slots/BeAGM0/NAME"), "BeAGM0\0");
   assert.deepEqual(
     await discover(
       { saves: path.join(root, "Slots"), game: "bad" },

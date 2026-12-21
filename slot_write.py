@@ -20,7 +20,8 @@ def idle():
     from ctypes import wintypes
     exe=Path(os.environ['SystemRoot'])/'System32/tasklist.exe'
     listing=subprocess.check_output([str(exe),'/FO','CSV','/NH'],timeout=8,creationflags=subprocess.CREATE_NO_WINDOW)
-    check(b'.exe' in listing.lower() and b'kyty_emulator' not in listing.lower(),'Close Faceoff and all trial games before writing.')
+    names={line.split(b',',1)[0].strip(b'"').lower() for line in listing.splitlines()}
+    check(any(n.endswith(b'.exe') for n in names) and not names.intersection({b'faceoff.exe',b'kyty_emulator.exe'}),'Close Faceoff and all trial games before writing.')
 
 def unlocked(slot):
     import ctypes

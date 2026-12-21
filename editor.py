@@ -94,6 +94,8 @@ def fields(doc,offset):
     return result
 
 def stage(doc,offset,values):
+    if "active_overall" in values:
+        raise ValueError("Stored overall is read-only.")
     spec=fields(doc,offset)
     changes={}
     review=[]
@@ -113,7 +115,12 @@ def stage(doc,offset,values):
         else:changes[k]=v
     if not changes:raise ValueError("Change at least one field.")
     number=changes.pop("roster_number",None)
-    if number is not None:doc.ensure_number(offset,number)
+    if number is not None:
+        doc.ensure_number(offset,number)
+        for (other,key),pending in doc.pending.items():
+            if (key=="roster_number" and other!=offset and pending==number
+                    and doc.registered_team(other)==doc.registered_team(offset)):
+                raise ValueError("Jersey number already proposed for a teammate.")
     doc.stage(offset,changes)
     if number is not None:doc._set_pending({**doc.pending,(offset,"roster_number"):number})
     if not doc.pending:raise ValueError("No changes.")
