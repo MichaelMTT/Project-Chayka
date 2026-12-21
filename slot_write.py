@@ -62,7 +62,7 @@ def replace(slot,source,expected,output,root):
             shutil.copyfile(source/key,candidate/key)
         after=digest(candidate)
         check(read(candidate).version==output,'Modified save verification failed.')
-        audit=dict(original=expected,output=output,slot=slot.name,manifest=before)
+        audit=dict(path=str(slot.resolve()),original=expected,output=output,slot=slot.name,manifest=before)
         (job/'backup.json').write_text(json.dumps(audit),encoding='utf8')
         idle()
         unlocked(slot)
@@ -88,3 +88,30 @@ def jobs(root,slot):
         if (job/'verified').is_file() and (job/slot).is_dir():
             yield job.name
 
+
+def recover(container,root):
+    """Recover only the exact missing directory of a locally journaled write."""
+    import msvcrt
+    if not root.exists():return []
+    recovered=[]
+    with (root/'write.lock').open('a+b') as lock:
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+        for stage in container.glob('.blue-*'):
+            stamp=stage.name[6:]
+            if not re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]{10}',stamp):continue
+            job=root/stamp
+            if not (job/'backup.json').is_file() or (job/'verified').exists():continue
+            audit=json.loads((job/'backup.json').read_text(encoding='utf8'))
+            name=audit['slot']
+            if not re.fullmatch(r'BeAGM(?:[0-9]|10|11)',name):continue
+            slot=container/name
+            prior=stage/'prior'/name
+            if slot.exists() or str(slot.resolve())!=audit.get('path') or not prior.exists():continue
+            check(prior.resolve()==container.resolve()/stage.name/'prior'/name,'Invalid recovery path.')
+            safe_tree(prior)
+            check(digest(prior)==audit['manifest'] and read(prior).version==audit['original'],'Recovery verification failed.')
+            idle()
+            prior.rename(slot)
+            recovered.append(name)
+    return recovered

@@ -89,3 +89,57 @@ test("two advances require separate verified saves and preserve their parent", a
   await fs.writeFile(path.join(entry.folder, "INDEX"), "changed");
   await assert.rejects(archive.verify(initial), /changed/);
 });
+
+test("stale sessions are recreated only before input, never replay a pending day", async () => {
+  const root = await fs.mkdtemp(
+    path.join(require("os").tmpdir(), "blue-reconnect-"),
+  );
+  const folder = path.join(root, "BeAGM1");
+  await fs.mkdir(folder);
+  for (const f of ["DATA", "INDEX"])
+    await fs.writeFile(path.join(folder, f), f);
+  const snapshot = {
+    isTestCopy: true,
+    slot: "BeAGM1",
+    version: await version(folder),
+    overview: { simulationDate: "2026-11-02" },
+  };
+  let action,
+    launches = 0,
+    presses = 0;
+  const execute = async (file) => {
+    if (file === "trial.ps1") {
+      const dir = path.join(
+        root,
+        "blueline-" + String(++launches).padStart(32, "0"),
+      );
+      await fs.mkdir(dir);
+      await fs.cp(folder, path.join(dir, "baseline"), { recursive: true });
+      await fs.cp(folder, path.join(dir, "_SaveData/PPSA34063/BeAGM1"), {
+        recursive: true,
+      });
+      return dir;
+    }
+    if (file === "probe.ps1") return "lost";
+    if (file === "advance.ps1") presses++;
+  };
+  execute.probe = true;
+  require("./trial.cjs").install(
+    {
+      app: { getPath: () => root },
+      ipcMain: { handle: (_, fn) => (action = (a) => fn(null, a)) },
+    },
+    () => ({ snapshot, folder }),
+    { list: async () => [], save: async () => ({ folder }) },
+    () => assert.fail(),
+    execute,
+    root,
+  );
+  await action("boot");
+  const advancing = action("advance");
+  await assert.rejects(action("advance"), /already running/);
+  await advancing;
+  assert.equal(launches, 2);
+  await assert.rejects(action("auto"), /No second request/);
+  assert.equal(presses, 1);
+});

@@ -8,3 +8,11 @@ release/
 exports/
 trials/
 Launch Test Result.cmd
+**/BeAGM*/
+_SaveData/
+.env*
+*.dmp
+*.key
+*.pfx
+.pytest_cache/
+.DS_Store

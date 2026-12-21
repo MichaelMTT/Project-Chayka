@@ -52,3 +52,19 @@ def test_reject(save,case,monkeypatch):
         assert (slot/'external').exists()
         (slot/'external').unlink()
     assert sw.digest(slot)==before
+
+def test_interrupted_directory_swap(save):
+    import json
+    slot,_,_,_,root=save
+    root.mkdir()
+    stamp='20261221-123456-123456abcd'
+    job=root/stamp
+    job.mkdir()
+    journal=dict(slot=slot.name,original='old',manifest=sw.digest(slot),path=str(slot.resolve()))
+    (job/'backup.json').write_text(json.dumps(journal))
+    prior=slot.parent/('.blue-'+stamp)/'prior'/slot.name
+    prior.parent.mkdir(parents=True)
+    slot.rename(prior)
+    assert sw.recover(slot.parent,root)==[slot.name]
+    assert sw.digest(slot)==journal['manifest']
+    assert sw.recover(slot.parent,root)==[]

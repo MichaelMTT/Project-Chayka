@@ -65,12 +65,39 @@ function install(
     busy = true;
     try {
       const { snapshot, folder, locations } = current();
+      if (locations && !snapshot)
+        throw Error(
+          "Wait for the save operation to finish and reopen the franchise.",
+        );
       if (
         locations &&
         (!locations.faceoff || !locations.saves || !locations.game)
       )
         throw Error("Select the Faceoff, game and save folders in Settings.");
-      if (trial && execute === script && ["advance", "auto"].includes(action)) {
+      if (action === "connection") {
+        if (!trial)
+          return "No isolated game attached. Start and load a franchise.";
+        if (snapshot.version !== trial.original)
+          return "Open the trial checkpoint to reconnect.";
+        const status = await execute(
+          "probe.ps1",
+          "-Trial",
+          trial.id,
+          "-Screen",
+        );
+        if (status === "lost")
+          return "Trial closed. Start from the latest verified checkpoint.";
+        if (status === "ready" && !trial.sent)
+          return "Connected · Advance Day highlighted";
+        return trial.sent
+          ? "Connected · Waiting for a saved day"
+          : "Game detected · Advance Day not verified";
+      }
+      if (
+        trial &&
+        (execute === script || execute.probe) &&
+        ["advance", "auto"].includes(action)
+      ) {
         const state = await execute("probe.ps1", "-Trial", trial.id);
         if (state === "lost") {
           const pending =
