@@ -31,6 +31,10 @@ app
         .once("line", resolve);
     });
     if (!/^\d+$/.test(port)) throw Error("Invalid service port");
+    require("./media.cjs").install(require("electron"), () => ({
+      snapshot,
+      folder,
+    }));
     ipcMain.handle("open", async (_, refresh) => {
       const dir = refresh
         ? folder
@@ -118,7 +122,7 @@ app
           if(!['W 8–3','W 4–2','L 2–3 SO','W 5–4 OT'].every(v=>document.body.innerText.includes(v)))return false
           if(document.querySelectorAll('.recharts-bar-rectangle').length===0)continue
           const first=document.querySelector('.person')
-          const name=first.querySelector('strong').innerText
+          const name=first.querySelector('strong').lastChild.textContent
           first.click()
           await new Promise(r=>setTimeout(r,300))
           const pause=()=>new Promise(r=>setTimeout(r,300))
@@ -129,9 +133,13 @@ app
           check('profile',document.querySelector('dialog h1')?.innerText===name)
           document.querySelector('dialog button').click()
           await pause()
+          await tab('Photos')
+          check('photos',has('Link photo folder')&&document.querySelectorAll('.preview .avatar').length===23)
+          await tab('Results')
+          check('completed games',has('Save matches this snapshot')&&document.querySelectorAll('main tbody tr').length===14)
           await tab('Roster')
           check('NHL',document.querySelectorAll('main tbody tr').length===23)
-          const tim=Array.from(document.querySelectorAll('tbody button')).find(el=>el.innerText.startsWith('Tim St'))
+          const tim=Array.from(document.querySelectorAll('tbody button')).find(el=>el.innerText.includes('Tim St'))
           tim.click()
           await pause()
           check('details',has('Playmaker')&&has('Deking')&&has('Germany')&&has('Elite potential'))
@@ -164,7 +172,7 @@ app
           check('Ottawa scoring',document.querySelector('main tbody tr').innerText.includes('Tim St'))
           Array.from(document.querySelectorAll('header button')).find(b=>b.innerText==='League').click()
           await new Promise(r=>setTimeout(r,300))
-          const input=document.querySelector('input')
+          const input=document.querySelector('main input')
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Granlund')
           input.dispatchEvent(new Event('input',{bubbles:true}))
           await new Promise(r=>setTimeout(r,300))

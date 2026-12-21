@@ -8,7 +8,9 @@ import {
   getPaginationRowModel,
   ColumnDef,
 } from "@tanstack/react-table";
+import "@fontsource-variable/manrope";
 import "./style.css";
+import { Avatar, Shell, Photos, Results } from "./Workspace";
 
 import Overview from "./Overview";
 import {
@@ -22,6 +24,8 @@ import {
   type Stat,
 } from "./Hockey";
 export type Player = {
+  portraitId: number;
+  portraitEnabled: boolean;
   bio: Bio;
   owner: number;
   playerId: number;
@@ -97,14 +101,19 @@ export type League = {
 declare global {
   interface Window {
     ice: {
+      photos: (action: string, offset?: number) => Promise<string | null>;
+      status: () => Promise<string>;
       open(refresh: boolean): Promise<League | undefined>;
       save(): Promise<string | undefined>;
     };
   }
 }
-const useStore = create<{ league?: League; busy: boolean; message: string }>(
-  () => ({ busy: false, message: "" }),
-);
+const useStore = create<{
+  league?: League;
+  previous?: League;
+  busy: boolean;
+  message: string;
+}>(() => ({ busy: false, message: "" }));
 const money = (x: number) => "$" + x.toLocaleString("en-US");
 async function run(action: "open" | "refresh" | "export") {
   useStore.setState({ busy: true, message: "" });
@@ -113,7 +122,16 @@ async function run(action: "open" | "refresh" | "export") {
       useStore.setState({ message: (await window.ice.save()) || "" });
     else {
       const league = await window.ice.open(action === "refresh");
-      if (league) useStore.setState({ league });
+      if (league)
+        useStore.setState((s) => ({
+          league,
+          previous:
+            action === "refresh"
+              ? league.version === s.league?.version
+                ? s.previous
+                : s.league
+              : undefined,
+        }));
     }
   } catch (e) {
     useStore.setState({ message: String(e) });
@@ -221,7 +239,10 @@ function Browser({
                   onClick={() => pick(r)}
                 >
                   <td>
-                    <button>{r.name}</button>
+                    <button>
+                      <Avatar p={r} />
+                      {r.name}
+                    </button>
                   </td>
                   <td>{d.teams[r.team]}</td>
                   <td>{r.position}</td>
@@ -283,7 +304,22 @@ function Browser({
   );
 }
 function App() {
-  const { league, busy, message } = useStore();
+  const { league, previous, busy, message } = useStore();
+  const [status, setStatus] = useState("checking");
+  React.useEffect(() => {
+    if (!league) return;
+    let alive = true;
+    const poll = async () => {
+      const next = await window.ice.status().catch(() => "unavailable");
+      if (alive) setStatus(next);
+    };
+    poll();
+    const timer = setInterval(poll, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [league]);
   const [view, show] = useState<View | null>(null);
   const [page, setPage] = useState("Overview");
   const [profile, open] = useState<Player>();
@@ -292,47 +328,57 @@ function App() {
     setPage(page);
     open(undefined);
   };
-  React.useEffect(() => navigate("Overview"), [league]);
+  React.useEffect(() => {
+    if (page !== "Results") navigate("Overview");
+    else open(undefined);
+  }, [league]);
   return (
     <>
-      <header className="flex items-center gap-4">
-        <b className="mr-auto">///　BLUE LINE</b>
-        <small>READ ONLY</small>
-        {league && (
-          <>
-            {["Overview", "Roster", "League", "Statistics", "Salary cap"].map(
-              (tab) => (
-                <button
-                  key={tab}
-                  className={page === tab ? "selected" : ""}
-                  onClick={() => navigate(tab, tab === "League" ? {} : null)}
-                >
-                  {tab}
-                </button>
-              ),
-            )}
-            <button disabled={busy} onClick={() => run("refresh")}>
-              Reload
-            </button>
-            <button disabled={busy} onClick={() => run("export")}>
-              Export JSON
-            </button>
-          </>
-        )}
-        <button className="primary" disabled={busy} onClick={() => run("open")}>
-          Open franchise
-        </button>
-      </header>
+      {league ? (
+        <Shell
+          d={league}
+          page={page}
+          busy={busy}
+          status={status}
+          run={run}
+          open={open}
+          navigate={(tab) => navigate(tab, tab === "League" ? {} : null)}
+        />
+      ) : (
+        <header className="flex justify-between items-center">
+          <div className="brand">
+            <i />
+            Blue Line
+          </div>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => run("open")}
+          >
+            Open franchise
+          </button>
+        </header>
+      )}
       {(message || busy) && (
         <div role="status" className="p-4 bg-slate-800">
-          {busy ? "Working…" : message}
+          {busy ? "Verifying save and loading franchise…" : message}
         </div>
       )}
       {league && profile && (
         <Profile p={profile} d={league} close={() => open(undefined)} />
       )}
       {league ? (
-        page === "Roster" ? (
+        page === "Photos" ? (
+          <Photos d={league} />
+        ) : page === "Results" ? (
+          <Results
+            d={league}
+            previous={previous}
+            status={status}
+            busy={busy}
+            reload={() => run("refresh")}
+          />
+        ) : page === "Roster" ? (
           <Roster key={league.version} d={league} open={open} />
         ) : page === "Statistics" ? (
           <Statistics key={league.version} d={league} open={open} />

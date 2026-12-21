@@ -1,3 +1,4 @@
+import { Avatar, PhotoControls } from "./Workspace";
 import React, { useState, useEffect, useRef } from "react";
 import type { League, Player } from "./main";
 
@@ -128,6 +129,7 @@ export function Profile({
         <button onClick={() => dialog.current?.close()}>Close ×</button>
       </div>
       <div className="flex items-center gap-5">
+        <Avatar p={p} large />
         <strong className="ovr">
           {b.overall ?? "—"}
           <small>OVR</small>
@@ -144,6 +146,12 @@ export function Profile({
             .join(" · ")}
         </div>
       </div>
+      <PhotoControls p={p} />
+      <small>
+        {p.portraitEnabled && p.portraitId > 0
+          ? "Portrait ID " + p.portraitId
+          : "No enabled portrait ID"}
+      </small>
       <div className="facts">
         {[
           [
@@ -420,7 +428,10 @@ export function Statistics({ d, open }: Props) {
                 {visible.map(({ p, s }, i) => (
                   <tr key={i}>
                     <td>
-                      <button onClick={() => open(p)}>{p.name}</button>
+                      <button onClick={() => open(p)}>
+                        <Avatar p={p} />
+                        {p.name}
+                      </button>
                     </td>
                     <td>{d.teams[s.team]}</td>
                     {cols.map(([k]) => (
@@ -607,6 +618,7 @@ export function Roster({ d, open }: Props) {
               <tr key={p.offset} className={plan[p.playerId] ? "selected" : ""}>
                 <td>
                   <button onClick={() => open(p)}>
+                    <Avatar p={p} />
                     {p.name}
                     {p.injury ? " ✚" : ""}
                   </button>
@@ -745,7 +757,10 @@ export function Contracts({ d, open }: Props) {
               return (
                 <tr key={p.offset}>
                   <td>
-                    <button onClick={() => open(p)}>{p.name}</button>
+                    <button onClick={() => open(p)}>
+                      <Avatar p={p} />
+                      {p.name}
+                    </button>
                   </td>
                   <td>{["One-way", "Two-way"][p.typeCode] ?? "—"}</td>
                   <td>{h === null ? "—" : cash(h)}</td>

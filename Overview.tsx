@@ -1,3 +1,4 @@
+import { Avatar } from "./Workspace";
 import { payroll as estimate } from "./Hockey";
 import React, { useState } from "react";
 import {
@@ -79,7 +80,10 @@ export default function Overview({
           onClick={() => browse(id ?? undefined, p)}
         >
           <span>{p.position}</span>
-          <strong>{p.name}</strong>
+          <strong>
+            <Avatar p={p} />
+            {p.name}
+          </strong>
           <span>{p.term} yr</span>
           {dollars(p.salary)}
         </button>
@@ -166,6 +170,10 @@ export default function Overview({
       {list(signed.slice(0, 5))}
     </>,
   ];
+  const next = d.overview.season.games.find(
+    (g) => g.teams.includes(id) && !g.result && g.day >= (simulationDate || ""),
+  );
+  const record = d.overview.season.records.find((r) => r.team === id);
   return (
     <main className="dashboard">
       <div className="flex justify-between items-center">
@@ -174,6 +182,12 @@ export default function Overview({
             {d.slot}　 /　 {d.checksums} TABLE CHECKSUMS PASSED
           </small>
           <h1>{d.teams[id]}</h1>
+          {record && (
+            <div className="record">
+              {record.wins} W / {record.losses} L / {record.otl} OTL{" "}
+              <strong>{record.points} pts</strong>
+            </div>
+          )}
         </div>
         <div className="text-right">
           <small>SIMULATION DATE</small>
@@ -187,6 +201,16 @@ export default function Overview({
           </h2>
         </div>
       </div>
+      {next && (
+        <div className="nextGame">
+          <small>Next game</small>
+          <strong>
+            {next.teams[0] === id ? "vs" : "@"}{" "}
+            {d.teams[next.teams[0] === id ? next.teams[1] : next.teams[0]]}
+          </strong>
+          <span>{next.day}</span>
+        </div>
+      )}
       <section className="summary">
         {[
           ["Est. team hit", dollars(payroll)],

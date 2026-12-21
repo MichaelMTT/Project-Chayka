@@ -1,0 +1,381 @@
+import { useEffect, useState, useRef } from "react";
+import { create } from "zustand";
+import {
+  LayoutDashboard,
+  Users,
+  Database,
+  ChartNoAxesCombined,
+  Wallet,
+  CalendarDays,
+  FolderOpen,
+  RefreshCw,
+  Download,
+  Images,
+  Search,
+  Camera,
+  ChevronRight,
+  ShieldCheck,
+} from "lucide-react";
+import type { League, Player } from "./main";
+import { matches } from "./Hockey";
+
+const media = create<{ rev: number }>(() => ({ rev: 0 }));
+export function Avatar({ p, large = false }: { p: Player; large?: boolean }) {
+  const rev = media((s) => s.rev);
+  const [src, set] = useState<string | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    set(null);
+    let valid = true;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      window.ice
+        .photos("get", p.offset)
+        .then((url) => {
+          if (valid) set(url || null);
+        })
+        .catch(() => {});
+    });
+    observer.observe(ref.current!);
+    return () => {
+      valid = false;
+      observer.disconnect();
+    };
+  }, [p, rev]);
+  return (
+    <span
+      aria-hidden
+      ref={ref}
+      className={"avatar" + (large ? " heroPhoto" : "")}
+    >
+      {src ? (
+        <img alt="" src={src} />
+      ) : (
+        p.name
+          .split(/\s+/)
+          .map((x) => x[0])
+          .join("")
+          .slice(0, 2)
+      )}
+    </span>
+  );
+}
+export function PhotoControls({ p }: { p?: Player }) {
+  const [msg, set] = useState("");
+  async function change(action: string) {
+    try {
+      const result = await window.ice.photos(action, p?.offset);
+      if (result) {
+        media.setState((s) => ({ rev: s.rev + 1 }));
+        set(result);
+      }
+    } catch (e) {
+      set(String(e));
+    }
+  }
+  return (
+    <div className="photoTools">
+      {p ? (
+        <>
+          <button onClick={() => change("choose")}>
+            <Camera size={15} /> Choose photo
+          </button>
+          <button onClick={() => change("reset")}>Reset photo</button>
+        </>
+      ) : (
+        <>
+          <button onClick={() => change("folder")}>
+            <Images size={17} /> Link photo folder
+          </button>
+          <button onClick={() => change("unlink")}>Unlink folder</button>
+        </>
+      )}
+      {msg && <span role="status">{msg}</span>}
+    </div>
+  );
+}
+const tabs = [
+  ["Overview", LayoutDashboard],
+  ["Roster", Users],
+  ["League", Database],
+  ["Statistics", ChartNoAxesCombined],
+  ["Salary cap", Wallet],
+  ["Results", CalendarDays],
+  ["Photos", Images],
+] as const;
+type Props = {
+  d: League;
+  page: string;
+  navigate: (page: string) => void;
+  open: (p: Player) => void;
+  run: (a: "open" | "refresh" | "export") => void;
+  busy: boolean;
+  status: string;
+};
+export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
+  const [q, set] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const found = q.trim()
+    ? d.players.filter((p) => matches(p.name, q)).slice(0, 7)
+    : [];
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const pick = (p: Player) => {
+    open(p);
+    set("");
+  };
+  return (
+    <header className="management">
+      <nav>
+        <div className="brand">
+          <i />
+          Blue Line
+        </div>
+        <div className="club">
+          <small>Franchise</small>
+          <strong>
+            {d.controlledTeam === null ? d.slot : d.teams[d.controlledTeam]}
+          </strong>
+        </div>
+        {tabs.map(([name, Icon]) => (
+          <button
+            key={name}
+            title={name}
+            aria-label={name}
+            aria-current={page === name ? "page" : undefined}
+            onClick={() => {
+              set("");
+              navigate(name);
+            }}
+          >
+            <Icon size={18} />
+            <span>{name}</span>
+          </button>
+        ))}
+        <div className="bottom">
+          <button
+            disabled={busy}
+            onClick={() => run("export")}
+            title="Export JSON"
+          >
+            <Download size={18} />
+            <span>Export JSON</span>
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => run("open")}
+            title="Open franchise"
+          >
+            <FolderOpen size={18} />
+            <span>Open franchise</span>
+          </button>
+          <div className="safety">
+            <ShieldCheck size={15} /> Read only
+          </div>
+        </div>
+      </nav>
+      <div className="toolbar">
+        <div className="crumb">
+          {d.slot} <ChevronRight size={14} /> <strong>{page}</strong>
+        </div>
+        <div className="quick">
+          <Search size={16} />
+          <input
+            ref={input}
+            value={q}
+            placeholder="Find player    Ctrl K"
+            aria-label="Search all players"
+            onChange={(e) => set(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") set("");
+              if (e.key === "Enter" && found[0]) pick(found[0]);
+            }}
+          />
+          {q.trim() && (
+            <section>
+              {found.length ? (
+                found.map((p) => (
+                  <button key={p.offset} onClick={() => pick(p)}>
+                    <Avatar p={p} />
+                    {p.name}
+                    <span>
+                      {p.position} · {d.teams[p.team]}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <p>No matching players</p>
+              )}
+            </section>
+          )}
+        </div>
+        <time>{d.overview.simulationDate}</time>
+        <button
+          className={status === "changed" ? "primary" : "sync"}
+          disabled={busy}
+          onClick={() => run("refresh")}
+          title="Read the current DATA and INDEX again"
+        >
+          <RefreshCw size={16} />
+          {status === "changed"
+            ? "Save changed · Reload"
+            : status === "unavailable"
+              ? "Retry save"
+              : "Reload"}
+        </button>
+      </div>
+    </header>
+  );
+}
+export function Photos({ d }: { d: League }) {
+  return (
+    <main className="work">
+      <small>Local library</small>
+      <h1>Player photos</h1>
+      <section className="guide">
+        <h2>Link a portrait folder</h2>
+        <p>
+          Choose a folder containing PNG or JPEG files. Blue Line reads them
+          locally. Keep the folder in place.
+        </p>
+        <PhotoControls />
+        <h2>Match by name or portrait ID</h2>
+        <p>
+          Use a unique full player name, such as <b>Tim Stutzle.jpg</b>, or the
+          numeric portrait ID shown on a profile. Names ignore accents.
+          Ambiguous names and disabled portrait IDs are skipped.
+        </p>
+        <p>
+          For a single player, open their profile and choose a photo. That local
+          copy takes priority over the linked folder.
+        </p>
+      </section>
+      <h2>Roster preview</h2>
+      <div className="preview">
+        {d.players
+          .filter((p) => p.team === d.controlledTeam)
+          .map((p) => (
+            <div key={p.offset}>
+              <Avatar p={p} large />
+              <strong>{p.name}</strong>
+            </div>
+          ))}
+      </div>
+    </main>
+  );
+}
+type Game = League["overview"]["season"]["games"][number];
+export function Results({
+  d,
+  previous,
+  status,
+  reload,
+  busy,
+}: {
+  d: League;
+  previous?: League;
+  status: string;
+  reload: () => void;
+  busy: boolean;
+}) {
+  const id = d.controlledTeam;
+  const [all, set] = useState(false);
+  const games = d.overview.season.games;
+  const same =
+    previous &&
+    previous.slot === d.slot &&
+    previous.controlledTeam === id &&
+    previous.overview.year === d.overview.year &&
+    String(previous.overview.simulationDate) <=
+      String(d.overview.simulationDate);
+  const key = (g: Game) => [g.day, ...g.teams].join("/");
+  const pending = new Set(
+    same
+      ? previous.overview.season.games.filter((g) => !g.result).map(key)
+      : [],
+  );
+  const played = games
+    .filter((g) => g.result && (all || (id !== null && g.teams.includes(id))))
+    .reverse();
+  const fresh = played.filter((g) => pending.has(key(g)));
+  return (
+    <main className="work">
+      <small>Save synchronization</small>
+      <h1>Simulation results</h1>
+      <section className="guide">
+        <div className="flex justify-between items-center">
+          <h2>
+            {status === "synced"
+              ? "Save matches this snapshot"
+              : status === "changed"
+                ? "A new save is available"
+                : status === "unavailable"
+                  ? "Save pair unavailable"
+                  : "Checking save"}
+          </h2>
+          <button className="primary" disabled={busy} onClick={reload}>
+            Reload results
+          </button>
+        </div>
+        <p>
+          Advance inside NHL 27 and save to {d.slot}. Once saving finishes,
+          reload to verify the pair and compare results. Blue Line cannot
+          advance the game directly.
+        </p>
+      </section>
+      <div className="tools">
+        <h2 className="mr-auto">
+          {same ? fresh.length + " new results" : "Completed games"}
+        </h2>
+        <button onClick={() => set(!all)}>
+          {all ? "My team" : "All NHL teams"}
+        </button>
+      </div>
+      <section className="sheet">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Away</th>
+              <th>Score</th>
+              <th>Home</th>
+              <th>Finish</th>
+              <th>Stage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {played.map((g) => (
+              <tr
+                key={key(g)}
+                className={pending.has(key(g)) ? "selected" : ""}
+              >
+                <td>
+                  {g.day} {pending.has(key(g)) && <b>New</b>}
+                </td>
+                <td>{d.teams[g.teams[1]]}</td>
+                <td>
+                  <b>
+                    {g.result!.away} – {g.result!.home}
+                  </b>
+                </td>
+                <td>{d.teams[g.teams[0]]}</td>
+                <td>{g.result!.finish}</td>
+                <td>{g.preseason ? "Preseason" : "Regular season"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!played.length && <p>No verified results in this selection.</p>}
+      </section>
+    </main>
+  );
+}

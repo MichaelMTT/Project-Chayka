@@ -18,6 +18,8 @@ import struct
 
 class Player(BaseModel):
     bio: Bio
+    portraitId: int
+    portraitEnabled: bool
     playerId: int
     injury: Injury | None
     offset: int
@@ -69,7 +71,7 @@ def read(folder: Path) -> League:
         teams.add(team)
         def field(key):
             return doc.original(offset, key)
-        players[offset] = Player(bio=profile(doc,offset,field),playerId=struct.unpack_from('<H',doc.stream,offset+0x8C)[0],injury=injury(field),offset=offset, name=p.full_name, city=p.city,
+        players[offset] = Player(portraitId=p.portrait_id,portraitEnabled=bool(p.portrait_flag),bio=profile(doc,offset,field),playerId=struct.unpack_from('<H',doc.stream,offset+0x8C)[0],injury=injury(field),offset=offset, name=p.full_name, city=p.city,
             team=team, owner=owner, position=dict(enumerate(["C","LW","RW","LD","RD","G"])).get(field("position"),"—"),
             salary=field("salary"), term=field("term"), statusCode=doc.contract_status(offset),
             typeCode=field("contract_type"))
@@ -87,6 +89,7 @@ def read(folder: Path) -> League:
         version=doc.source_file_hash+"."+hashlib.sha256(doc.index).hexdigest(),
         teams={k:doc.team_name(k) if k>=0 else "Unassigned" for k in sorted(teams)},
         players=list(players.values()), statsError=error)
+
 
 
 

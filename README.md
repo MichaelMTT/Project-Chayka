@@ -39,3 +39,16 @@ Use Launch October.cmd for CrossCrease BeAGM8. Run npm run build and then node_m
 - Open a profile from the roster, dashboard, league, contracts or stats. Position-specific attributes come from the upstream editor. Unknown nationalities and unverified draft details are suppressed. Stored potential may differ from in-game scouting or age-adjusted labels. Career history outside the parsed season lines is unavailable.
 - Statistics exposes individual team lines, with separate NHL and AHL filters. Rates and goalie wins follow nhl27_stats.derive. NHL team splits use regular-season results without shootout deciding goals in GF/GA.
 - Salary cap shows signed contracts and projects current annual salaries at a flat rate. The estimate follows nhl27_payroll.contribution with the saved league minimum plus $375,000 of one-way relief. Unadjusted room excludes retention, buyouts, daily accrual, extensions and future cap changes. It cannot certify compliance. The raw stored payroll can be prorated in season and is not used as annual spend.
+
+## Photos and navigation
+Use Ctrl+K to find a player on any page. Photos links one local folder. Use unique full names (accent-insensitive) or positive enabled portrait IDs, for example Tim Stutzle.jpg or 20377.png on the tested October checkpoint. Matching uses direct children only. Relink or reload to rescan. PNG and JPEG files up to 12 MB are supported. A profile override stores a resized PNG in Electron userData/local-photos. Reset photo removes that override. Unlink folder forgets the folder without deleting the originals. No photos are packaged or included in JSON.
+
+## Simulation feasibility
+Results monitors SHA-256 of both files in the open slot every five seconds. Advance manually in NHL 27, save to that slot and wait for saving to finish. Reload to run full validation. Newly completed games are highlighted against the previous distinct in-session snapshot on refresh, with matching team, year, slot and nondecreasing date. Opening another slot starts a new comparison. A changed hash alone cannot prove that saving is finished.
+
+The installed RC15 executable contains KYTY_INPUT_PIPE and KYTY_INPUT_FILE. Faceoff's inputPipe.cpp documents controller input and frame capture, and hostInput.cpp initializes the optional test hooks. No dedicated franchise advance command was identified. No emulator controls are enabled or sent. Controller automation still requires a disposable test franchise, positive menu detection, prompt handling and a verified save/reload cycle before use.
+
+- https://github.com/MatusRiedl/nhl27-pc-faceoff/blob/HEAD/src/graphics/presentation/window/inputPipe.cpp
+- https://github.com/MatusRiedl/nhl27-pc-faceoff/blob/HEAD/src/graphics/presentation/window/hostInput.cpp
+
+Run node --test media.test.cjs for filename matching and save pair changes. The media test mocks the native image decoder. The October Electron check verifies the roster preview and 14 finished Ottawa games.
