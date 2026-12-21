@@ -158,8 +158,8 @@ const units = [
   "G G",
   "LW C RW LD RD",
   "LW C RW LD RD",
-  "C RW LD RD",
-  "C RW LD RD",
+  "C LW LD RD",
+  "C LW LD RD",
 ];
 const labels = [
   "Line 1",
@@ -178,12 +178,77 @@ const labels = [
 const role = (p: string) =>
   p === "G" ? "G" : p === "LD" || p === "RD" ? "D" : "F";
 const group = (i: number) => (i < 8 ? 0 : i < 10 ? 1 : 2);
+export function ScratchMove({ d, p }: { d: League; p: Player }) {
+  const [slot, select] = useState(""),
+    [incoming, choose] = useState("");
+  const options = d.players.filter(
+    (t) =>
+      t.team === p.team &&
+      t.playerId !== p.playerId &&
+      t.owner === d.controlledTeam &&
+      t.statusCode === 0 &&
+      !t.injury &&
+      t.position !== "G",
+  );
+  return (
+    <section className="guide">
+      <h2>Scratch {p.name}</h2>
+      <p>
+        Choose the current lineup slot and a healthy scratch to dress. The game
+        must confirm a substitution. Each change creates its own checkpoint.
+      </p>
+      <div className="tools">
+        <select
+          value={slot}
+          aria-label="Outgoing skater slot"
+          onChange={(e) => select(e.target.value)}
+        >
+          <option value="">Current slot</option>
+          {units.slice(0, 7).flatMap((u, i) =>
+            u.split(" ").map((pos, j) => (
+              <option key={i + "-" + j} value={i + "-" + j}>
+                {labels[i]} · {pos}
+              </option>
+            )),
+          )}
+        </select>
+        <select
+          value={incoming}
+          aria-label="Dress healthy scratch"
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">Replacement</option>
+          {options.map((t) => (
+            <option key={t.playerId} value={t.playerId}>
+              {t.name} · {t.position}
+            </option>
+          ))}
+        </select>
+        {slot && incoming && (
+          <Deploy
+            label="Swap in isolated game"
+            request={{
+              version: d.version,
+              scratch: {
+                slot,
+                outgoing: p.playerId,
+                incoming: Number(incoming),
+              },
+            }}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
 export function LinePlan({
   version,
+  ahl,
   storage,
   players,
 }: {
-  version?: string;
+  version: string;
+  ahl: boolean;
   storage: string;
   players: Player[];
 }) {
@@ -228,7 +293,7 @@ export function LinePlan({
   }
   const lines = Object.fromEntries(
     Object.entries(active)
-      .filter(([k]) => parseInt(k) < 7)
+
       .map(([k, id]) => [k, Number(id)]),
   );
   return (
@@ -237,18 +302,20 @@ export function LinePlan({
       <p>
         Local plan for this checkpoint. Injured and scratched players are
         unavailable. Selecting a teammate already on another line swaps their
-        places within that group. Only dressed NHL forwards and defense pairs
-        deploy automatically. Leave unneeded slots empty. Goalies, special teams
-        and affiliate lines stay local. Close any previous trial first.
+        places within that group. Swap dressed players within each unit. For PP
+        and PK, choose players already on that unit. Auto-fill suggests a plan
+        and can include unavailable players. Leave unrelated slots empty. Select
+        one club per checkpoint. Close any previous trial first.
       </p>
       <div className="tools">
         {version && Object.keys(lines).length > 0 && (
           <Deploy
-            request={{ version, lines }}
+            request={{ version, lines, ahl }}
             label={
               "Deploy " +
               Object.keys(lines).length +
-              " even-strength slots in isolated game"
+              (ahl ? " AHL" : " NHL") +
+              " slots in isolated game"
             }
           />
         )}
@@ -280,7 +347,11 @@ export function LinePlan({
                 >
                   <option value="">Open</option>
                   {pool
-                    .filter((p) => role(p.position) === role(pos))
+                    .filter((p) =>
+                      i >= 8
+                        ? p.position !== "G"
+                        : role(p.position) === role(pos),
+                    )
                     .map((p) => (
                       <option key={p.playerId} value={p.playerId}>
                         {p.name} · {p.position} {p.bio.overall}

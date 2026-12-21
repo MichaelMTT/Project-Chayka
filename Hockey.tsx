@@ -1,4 +1,4 @@
-import { NativeBatch, LinePlan } from "./Native";
+import { NativeBatch, LinePlan, ScratchMove } from "./Native";
 import { Avatar, PhotoControls } from "./Workspace";
 import React, { useState, useEffect, useRef } from "react";
 import type { League, Player } from "./main";
@@ -575,8 +575,18 @@ export function Roster({ d, open }: Props) {
       <p className="notice">
         Local plan for this snapshot. Scratches stay on payroll. Waivers and
         game eligibility are unchecked. Review call-ups and send-downs in Plan.
-        Scratches stay local and the game may rebuild lines.
+        Choose a replacement for each planned scratch in Plan. The game may
+        rebuild lines.
       </p>
+      {tab === "Plan" &&
+        org
+          .filter(
+            (p) =>
+              p.team === id &&
+              p.position !== "G" &&
+              plan[p.playerId] === "Scratch",
+          )
+          .map((p) => <ScratchMove key={p.playerId} d={d} p={p} />)}
       {tab === "Plan" && moves.length > 0 && (
         <NativeBatch
           key={JSON.stringify(moves)}
@@ -605,7 +615,8 @@ export function Roster({ d, open }: Props) {
       </div>
       {(tab === "NHL" || tab === "AHL") && (
         <LinePlan
-          version={tab === "NHL" ? d.version : undefined}
+          version={d.version}
+          ahl={tab === "AHL"}
           key={d.version + tab}
           storage={"lines:" + d.version + ":" + tab}
           players={targets[tab].filter((p) => plan[p.playerId] !== "Scratch")}

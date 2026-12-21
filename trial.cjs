@@ -20,7 +20,7 @@ async function script(file, ...args) {
       {
         cwd: __dirname,
         windowsHide: true,
-        timeout: file === "manage.ps1" ? 420000 : 125000,
+        timeout: file === "manage.ps1" ? 1200000 : 125000,
         stdio: ["ignore", "pipe", "pipe"],
         env: process.env.BLUE_POWERSHELL
           ? {

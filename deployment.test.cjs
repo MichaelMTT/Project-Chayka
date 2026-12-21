@@ -56,8 +56,46 @@ test("line deployment rejects duplicate, unmatched and unsupported slots", () =>
     {},
     { "1-0": 5, "0-1": 5 },
     { "4-0": 5 },
-    { "8-0": 5 },
+    { "8-5": 5 },
     { "1-2": 4 },
   ])
     assert.throws(() => apply(bad));
+});
+test("alternate units, goalie positions, scratch identity and affiliate stay scoped", () => {
+  const game = {
+    ...d,
+    players: [
+      ...d.players,
+      {
+        ...player,
+        team: 20,
+        position: "G",
+        name: "Linus Ullmark",
+        playerId: 6,
+      },
+      { ...player, team: 20, name: "Shane Pinto", playerId: 7 },
+    ],
+  };
+  const apply = (request) => deployment(game, { version: "base", ...request });
+  assert.deepEqual(apply({ ahl: true, lines: { "0-1": 4 } }), {
+    ahl: true,
+    lines: [[0, 1, "HALLIDAY"]],
+  });
+  assert.deepEqual(apply({ lines: { "7-0": 6, "8-1": 5, "10-1": 5 } }).lines, [
+    [7, 0, "ULLMARK"],
+    [8, 1, "STUTZLE"],
+    [10, 1, "STUTZLE"],
+  ]);
+  assert.deepEqual(
+    apply({ scratch: { slot: "2-1", outgoing: 5, incoming: 7 } }).scratch,
+    [2, 1, "STUTZLE", "SPINTO", "PINTO"],
+  );
+  for (const request of [
+    { lines: { "7-1": 5 } },
+    { lines: { "1-0": 6 } },
+    { lines: { "9-0": 5, "8-1": 5 } },
+    { ahl: true, lines: { "1-0": 5 } },
+    { scratch: { slot: "1-1", outgoing: 5, incoming: 5 } },
+  ])
+    assert.throws(() => apply(request));
 });
