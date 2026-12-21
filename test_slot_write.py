@@ -68,3 +68,11 @@ def test_interrupted_directory_swap(save):
     assert sw.recover(slot.parent,root)==[slot.name]
     assert sw.digest(slot)==journal['manifest']
     assert sw.recover(slot.parent,root)==[]
+
+@pytest.mark.parametrize("name", ["Faceoff.exe", "KYTY_EMULATOR.EXE", ""])
+def test_idle_blocks_game_or_empty_listing(monkeypatch, name):
+    monkeypatch.setenv("SystemRoot", "C:/Windows")
+    monkeypatch.setattr(sw.subprocess, "CREATE_NO_WINDOW", 0, raising=False)
+    monkeypatch.setattr(sw.subprocess, "check_output", lambda *a, **kw: f'"{name}","1"'.encode())
+    with pytest.raises(ValueError, match="Close Faceoff"):
+        sw.idle()
