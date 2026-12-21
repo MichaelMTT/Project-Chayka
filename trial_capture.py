@@ -28,20 +28,6 @@ finally:
     g.DeleteDC(mem)
     u.ReleaseDC(hwnd,dc)
 if len(sys.argv)>4 and sys.argv[4]=="advance":
-    import subprocess
-    if image.width<image.height*1.76:
-        raise RuntimeError("Unsupported screen size")
-    left=round((image.width-image.height*16/9)/2)
-    import io
-    def selected(top):
-        scale=image.height/318
-        crop=image.crop((left+round(21*scale),round(top*scale),left+round(138*scale),round((top+16)*scale))).resize((117,16))
-        red=sum(r>120 and r>g*2 and r>b*1.5 for r,g,b in crop.getdata())
-        bright=sum(min(pixel)>190 for pixel in crop.getdata())
-        if red<900 or bright<100:
-            return False
-        from recognize import read
-        action=read(crop.resize((702,96)))
-        return action=="ADVANCE DAY"
-    if not any(selected(y) for y in [78,66]):
+    from sim_screen import classify
+    if classify(image)!="hub":
         raise RuntimeError("Advance Day not highlighted. No input sent.")

@@ -16,6 +16,10 @@ if((Split-Path $franchise -Leaf) -ne $Slot){throw 'Checkpoint slot mismatch'}
 foreach($folder in @($build,"$SaveRoot/Profile0",$franchise)){
  if ((Get-Item -LiteralPath $folder).LinkType -or (Get-ChildItem -LiteralPath $folder -Recurse -Attributes ReparsePoint)){throw 'Linked source not allowed'}
 }
+$metadata=if($Edited){$Template}else{$franchise}
+if(!(Test-Path -LiteralPath "$metadata/NAME" -PathType Leaf) -or !(Test-Path -LiteralPath "$metadata/sce_sys/param.bin" -PathType Leaf)){
+ throw "Startup paused. Open a complete slot with NAME and sce_sys."
+}
 Copy-Item -LiteralPath $build -Destination "$work/rc15" -Recurse
 foreach($slotName in @('Profile0',$Slot)){
  if($Edited -and $slotName -eq $Slot){

@@ -2,14 +2,32 @@
 import io, subprocess, sys
 from PIL import Image
 
-def league_selected(crop):
-    return all(sum(r>155 and r>g*2 and r>b*1.5 for r,g,b in crop(223,y,30,4).getdata())>90
-               for y in (58,66))
+def viewport(im):
+    w,h=im.size
+    if w<320 or h<180:return None
+    if w/h<1.76:
+        top=round((h-w*9/16)/2)
+        edge=max(1,top-2)
+        if top<1 or any(max(b for a,b in band.getextrema())>35 for band in
+                        [im.crop((0,0,w,edge)),im.crop((0,h-edge,w,h))]):
+            return None
+        im=im.crop((0,top,w,h-top))
+    left=max(0,round((im.width-im.height*16/9)/2))
+    return im.crop((left,0,im.width-left,im.height)).resize((566,318))
+
+def selected_row(row):
+    # Require large bright centered letters, then check exact OCR.
+    # Team colours vary. Inactive menu labels are small and dim.
+    mask=row.convert("L").point(lambda v:255 if v>187 else 0)
+    area=mask.getbbox()
+    if not area:return False
+    x,y,right,bottom=area
+    return (x<12 and right-x>=36 and bottom-y>=8 and y<=5 and bottom>=11
+            and 95<=mask.histogram()[255]<=1050)
 
 def classify(im):
-    left=round((im.width-im.height*16/9)/2)
-    if left<0:return 'unknown'
-    im=im.crop((left,0,im.width-left,im.height)).resize((566,318))
+    im=viewport(im)
+    if im is None:return "unknown"
     def crop(x,y,w,h):
         return im.crop((x-117,y-h//2,x-117+w,y+h//2))
     def text(img,sx=6,sy=6):
@@ -35,11 +53,8 @@ def classify(im):
         if status=='decline' and 'WAIVERS' not in text(crop(181,156,439,16)):continue
         return status
     for y,word,status in [(110,'SAVE FILE','save'),(62,'ACTIVITY FEED','league'),(86,'ADVANCE DAY','hub'),(74,'ADVANCE DAY','hub'),(62,'SIM TO NEXT GAME','top'),(62,'PLAY NEXT GAME','play')]:
-        # A red menu background can bleed into the preceding row. Require
-        # the selection bar on both sides of the Activity Feed centreline.
-        if status=="league" and not league_selected(crop):continue
         row=crop(137,y,120,16)
-        if sum(r>120 and r>g*2 and r>b*1.5 for r,g,b in row.getdata())>900 and text(row)==word:return status
+        if selected_row(row) and text(row)==word:return status
     return 'unknown'
 
 if __name__=='__main__':

@@ -622,9 +622,7 @@ export function Online({ d }: { d?: League }) {
         </p>
         <p>
           Guests get their team roster and can set a depth chart and submit
-          plans and a speed change for review. Only the host can export or
-          advance. Each connected club must be ready for the next day. Release
-          disconnected clubs to continue.
+          plans and a speed change for review. Only the host can export. Play or simulate in NHL 27, then reload the saved results.
         </p>
         <details>
           <summary>Network settings</summary>

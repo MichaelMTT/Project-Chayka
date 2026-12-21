@@ -13,7 +13,7 @@ def build():
     app=root/'resources/app'
     app.mkdir()
     for f in list(Path('.').glob('*.cjs'))+list(Path('.').glob('*.py'))+list(Path('.').glob('*.ps1')):
-        if f.name.startswith('test_') or f.name.endswith('.test.cjs') or f.name in ('package_windows.py','peer-smoke.cjs'):continue
+        if f.name.startswith('test_') or f.name.endswith('.test.cjs') or f.name in ('package_windows.py','peer-smoke.cjs','advance.ps1'):continue
         shutil.copy2(f,app)
     for f in ['package.json','README.md']:shutil.copy2(f,app)
     for directory in ['dist','vendor']:copy(directory,app/directory)

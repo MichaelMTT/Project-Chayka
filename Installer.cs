@@ -14,7 +14,7 @@ class Setup {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Blue Line", "build-"+Assembly.GetExecutingAssembly().ManifestModule.ModuleVersionId.ToString("N").Substring(0,10));
         var exe=Path.Combine(dir,"BlueLine.exe");
         try {
-            if(!check && MessageBox.Show("Install Blue Line for this Windows account?\n\n"+dir+"\n\nA Start menu shortcut will be created. Faceoff RC15 and NHL 27 are required separately for simulation. Your game and saves will stay in place.","Blue Line Setup",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return 0;
+            if(!check && MessageBox.Show("Install Blue Line for this Windows account?\n\n"+dir+"\n\nA Start menu shortcut will be created. Faceoff RC15 and NHL 27 are required separately for in-game roster tools. Your game and saves will stay in place.","Blue Line Setup",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return 0;
             var window=new Form{Text="Installing Blue Line",Width=440,Height=118,ControlBox=false,StartPosition=FormStartPosition.CenterScreen};
             var label=new Label{Text="Preparing the desktop app…",Left=18,Top=12,Width=390};
             var bar=new ProgressBar{Left=18,Top=42,Width=390};

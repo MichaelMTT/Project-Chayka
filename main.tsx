@@ -130,10 +130,6 @@ declare global {
       ) => Promise<{ saves: string; game: string; faceoff: string }>;
       gallery: (id?: string) => Promise<unknown>;
       crest: (id: number) => Promise<string | null>;
-      auto: (policy: {
-        lines: boolean;
-        offers: boolean;
-      }) => Promise<{ next: string; message: string }>;
       trial: (action: string, request?: unknown) => Promise<string>;
       photos: (action: string, offset?: number) => Promise<string | null>;
       status: () => Promise<string>;
@@ -167,64 +163,6 @@ async function run(action: "open" | "refresh" | "export", checkpoint?: string) {
                 : s.league
               : undefined,
         }));
-    }
-  } catch (e) {
-    useStore.setState({ message: String(e) });
-  } finally {
-    useStore.setState({ busy: false });
-  }
-}
-let stopping = false;
-async function simulate(
-  days: number,
-  policy: { lines: boolean; offers: boolean; injuries: boolean },
-) {
-  stopping = false;
-  useStore.setState({ busy: true, message: "" });
-  try {
-    for (let day = 1; day <= days; day++) {
-      useStore.setState({
-        message:
-          "Running day " +
-          day +
-          " of " +
-          days +
-          " · Waiting for Faceoff and checking the new save",
-      });
-      const { next, message } = await window.ice.auto({
-        lines: policy.lines,
-        offers: policy.offers,
-      });
-      const league = await window.ice.open(next);
-      if (!league || league.version !== next)
-        throw Error("Reopen the verified checkpoint in Results.");
-      const previous = useStore.getState().league;
-      const injured =
-        policy.injuries && league.controlledTeam !== null
-          ? league.players.filter(
-              (p) =>
-                p.owner === league.controlledTeam &&
-                p.injury &&
-                !previous?.players.some(
-                  (q) =>
-                    q.playerId === p.playerId &&
-                    q.injury &&
-                    q.injury.start === p.injury?.start,
-                ),
-            )
-          : [];
-      syncOnline(league, previous);
-      useStore.setState((s) => ({
-        league,
-        previous: s.league,
-        message: injured.length
-          ? message +
-            " · Paused for injury · " +
-            injured.map((p) => p.name).join(", ")
-          : message,
-      }));
-      if (injured.length) break;
-      if (stopping) break;
     }
   } catch (e) {
     useStore.setState({ message: String(e) });
@@ -416,6 +354,24 @@ function App() {
   const [view, show] = useState<View | null>(null);
   const [page, setPage] = useState("Overview");
   const [profile, open] = useState<Player>();
+  const [newVersion, setNewVersion] = useState<string>();
+  React.useEffect(() => {
+    if (!league) return;
+    let active = true;
+    const poll = () =>
+      window.ice
+        .updates("status")
+        .then((r) => {
+          if (active) setNewVersion(r.available);
+        })
+        .catch(() => {});
+    poll();
+    const timer = setInterval(poll, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [league]);
   const navigate = (page: string, view: View | null = null) => {
     show(view);
     setPage(page);
@@ -458,21 +414,17 @@ function App() {
           </button>
         </header>
       )}
+      {league && newVersion && page !== "Settings" && (
+        <div className="tools p-3 bg-slate-800" role="status">
+          Blue Line {newVersion} is available
+          <button disabled={busy} onClick={() => navigate("Settings")}>
+            Review update
+          </button>
+        </div>
+      )}
       {(message || busy) && (
         <div role="status" className="p-4 bg-slate-800">
           {message || "Verifying save and loading franchise…"}
-          {busy && message.startsWith("Running day") && (
-            <button
-              onClick={() => {
-                stopping = true;
-                useStore.setState({
-                  message: "Stopping after the current day…",
-                });
-              }}
-            >
-              Stop after this day
-            </button>
-          )}
         </div>
       )}
       {league && profile && (
@@ -498,7 +450,6 @@ function App() {
           <Photos d={league} />
         ) : page === "Results" ? (
           <Results
-            simulate={simulate}
             key={league.version}
             resume={(id) => run("refresh", id)}
             d={league}

@@ -20,7 +20,12 @@ async function script(file, ...args) {
       {
         cwd: __dirname,
         windowsHide: true,
-        timeout: file === "manage.ps1" ? 1200000 : 125000,
+        timeout:
+          file === "manage.ps1"
+            ? 1200000
+            : file === "boot.ps1"
+              ? 265000
+              : 125000,
         stdio: ["ignore", "pipe", "pipe"],
         env: process.env.BLUE_POWERSHELL
           ? {
@@ -75,8 +80,7 @@ function install(
       )
         throw Error("Select the Faceoff, game and save folders in Settings.");
       if (action === "connection") {
-        if (!trial)
-          return "No isolated game attached. Start and load a franchise.";
+        if (!trial) return "No roster copy attached.";
         if (snapshot.version !== trial.original)
           return "Open the trial checkpoint to reconnect.";
         const status = await execute(
@@ -87,32 +91,7 @@ function install(
         );
         if (status === "lost")
           return "Trial closed. Start from the latest verified checkpoint.";
-        if (status === "ready" && !trial.sent)
-          return "Connected · Advance Day highlighted";
-        return trial.sent
-          ? "Connected · Waiting for a saved day"
-          : "Game detected · Advance Day not verified";
-      }
-      if (
-        trial &&
-        (execute === script || execute.probe) &&
-        ["advance", "auto"].includes(action)
-      ) {
-        const state = await execute("probe.ps1", "-Trial", trial.id);
-        if (state === "lost") {
-          const pending =
-            trial.sent ||
-            (await fs.stat(path.join(trial.dir, "advance.lock")).then(
-              () => true,
-              () => false,
-            ));
-          if (pending)
-            throw Error(
-              "Connection lost after a day request. Import the saved result or start a new trial from the verified checkpoint. No second request sent.",
-            );
-          trial = undefined;
-        } else if (state !== "connected")
-          throw Error("The trial is starting. Wait for the franchise hub.");
+        return "Connected to the isolated roster copy.";
       }
       const base =
         locations?.saves ??
@@ -140,13 +119,7 @@ function install(
         action === "deploy"
           ? require("./deployment.cjs").deployment(snapshot, policy)
           : null;
-      if (plan && trial?.sent) throw Error("Finish the pending day first.");
-      if (
-        plan ||
-        action === "start" ||
-        action === "boot" ||
-        ((action === "auto" || action === "advance") && !trial)
-      ) {
+      if (plan || action === "start") {
         if ((await version(folder)) !== snapshot.version)
           throw Error("The source changed. Reload before starting.");
         const entry = await archive.save(folder, snapshot);
@@ -177,7 +150,7 @@ function install(
           dir,
           id,
           original: snapshot.version,
-          sent: false,
+
           used: new Set([snapshot.slot]),
         };
         if ((await version(path.join(dir, "baseline"))) !== trial.original) {
@@ -185,40 +158,14 @@ function install(
           throw Error("Trial copy changed.");
         }
         if (action === "start")
-          return "Isolated emulator started. Load the copied franchise and highlight Advance Day.";
-        await execute("boot.ps1", "-Trial", trial.id);
-        if (action === "boot")
-          return "Franchise loaded. Advance Day is highlighted.";
+          return "Open the copied franchise in Faceoff. Save roster changes as a new file on the same date.";
+        const answer = await execute("boot.ps1", "-Trial", trial.id);
+        if (answer?.startsWith("PAUSE "))
+          throw Error("Roster deployment paused. " + answer.slice(6));
+        if (answer !== "Ready") throw Error("Could not verify the roster hub.");
       }
       if (!trial || trial.original !== snapshot.version)
         throw Error("Start a new isolated trial first.");
-      if (action === "advance" || (action === "auto" && !trial.sent)) {
-        if (trial.sent) throw Error("Already requested. Save the test result.");
-        if (trial.used.size >= 12)
-          throw Error(
-            "Manual slots full. Start a new isolated trial from this checkpoint.",
-          );
-        const active = path.join(
-          trial.dir,
-          "_SaveData",
-          "PPSA34063",
-          snapshot.slot,
-        );
-        if ((await version(active)) !== snapshot.version)
-          throw Error("Trial source changed. Start a fresh session.");
-        await execute("advance.ps1", "-Trial", trial.id);
-        trial.sent = true;
-        if (action === "advance")
-          return "Requested Advance Day once. Resolve prompts in the test window and save as a new file.";
-      }
-      if (action === "auto" && trial.sent)
-        await execute(
-          "autosave.ps1",
-          "-Trial",
-          trial.id,
-          ...(policy.offers ? ["-PauseOffers"] : []),
-          ...(policy.lines ? ["-PauseLines"] : []),
-        );
       if (plan) {
         await fs.writeFile(
           path.join(trial.dir, "management.json"),
@@ -227,11 +174,6 @@ function install(
         );
         await execute("manage.ps1", "-Trial", trial.id);
       }
-      const management = action === "management" || !!plan;
-      if (management && trial.sent)
-        throw Error("Finish importing the advanced day first.");
-      if (!management && (!["result", "auto"].includes(action) || !trial.sent))
-        throw Error("Request a day advance first.");
       const root = path.join(trial.dir, "_SaveData", "PPSA34063");
       const dirs = (await fs.readdir(root, { withFileTypes: true })).filter(
         (f) =>
@@ -244,22 +186,12 @@ function install(
           "Expected one new manual test slot. Use Save File > Create New File.",
         );
       const dir = path.join(root, dirs[0].name);
-      const { message, next } = await readTrial(
-        dir,
-        snapshot,
-        management,
-        plan,
-      );
+      const { message, next } = await readTrial(dir, snapshot, true, plan);
       if ((await version(dir)) !== next)
         throw Error("Trial changed while importing.");
-      if (!management)
-        await fs.rename(
-          path.join(trial.dir, "advance.lock"),
-          path.join(trial.dir, "verified-" + trial.used.size + ".lock"),
-        );
       trial.used.add(dirs[0].name);
       trial.original = next;
-      trial.sent = false;
+
       if (plan) {
         trial = undefined;
         return (
@@ -268,18 +200,25 @@ function install(
           ". Close the trial and open that checkpoint before continuing."
         );
       }
-      if (action === "auto") return { next, message };
       return (
         message +
         " Open checkpoint " +
         next.slice(0, 8) +
-        " to continue in the running trial."
+        " to review the changes."
       );
     } finally {
       busy = false;
     }
   };
   ipcMain.handle("trial", async (...args) => {
+    if (!["start", "deploy", "connection", "management"].includes(args[1]))
+      return {
+        failure: {
+          code: "UNSUPPORTED",
+          message:
+            "Play or simulate in NHL 27, then reload your save in Results.",
+        },
+      };
     if (execute !== script) return guarded(...args);
     try {
       return await guarded(...args);

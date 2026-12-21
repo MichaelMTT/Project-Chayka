@@ -443,7 +443,7 @@ app
           await tab('Photos')
           check('photos',has('Link photo folder')&&document.querySelectorAll('.preview .avatar').length===23)
           await tab('Results')
-          check('simulation controls',document.querySelector('select[aria-label="Days to simulate"]')?.options.length===11&&document.body.textContent.includes('Import same-day edits'))
+          check('roster controls',!has('Advance one day')&&!has('Simulate and save')&&has('Import same-day edits'))
           check('completed games',has('Save matches this snapshot')&&document.querySelectorAll('main tbody tr').length===14)
           await tab('Roster')
           check('NHL',document.querySelectorAll('main tbody tr').length===23)

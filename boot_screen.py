@@ -4,9 +4,10 @@ from recognize import read
 from sim_screen import classify
 
 def screen(im):
-    left=round((im.width-im.height*16/9)/2)
-    if left<0:return 'wait'
-    frame=im.crop((left,0,im.width-left,im.height)).resize((566,318))
+    from sim_screen import viewport
+    frame=viewport(im)
+    if frame is None:return "aspect"
+    if max(b for a,b in frame.getextrema())<14:return "blank"
     def box(x,y,w,h):
         return frame.crop((x-117,y,x-117+w,y+h))
     def label(x,y,w,h,psm=7):
@@ -16,8 +17,11 @@ def screen(im):
     for y in (129,137):
         if lit(321,y+52,158,14) and label(299,y-10,202,20)=='SIGN IN REQUIRED' and label(321,y+52,158,14)=='OK':
             return 'offline'
-    if lit(280,248,69,12) and label(134,67,111,17)=='FRANCHISE MODE' and label(290,247,50,14,8)=='CONTINUE':
-        return 'continue'
+    if lit(280,248,69,12) and label(134,67,111,17)=='FRANCHISE MODE':
+        action=label(290,247,50,14,8)
+        if action=='CONTINUE':return 'continue'
+        if 'START CAREER' in label(275,245,90,18):return 'missing'
+        return 'menu'
     return classify(im)
 
 if __name__=='__main__':

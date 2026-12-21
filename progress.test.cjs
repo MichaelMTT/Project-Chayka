@@ -3,7 +3,7 @@ const test = require("node:test"),
   fs = require("node:fs/promises"),
   path = require("node:path");
 const { version } = require("./media.cjs");
-test("two advances require separate verified saves and preserve their parent", async () => {
+test("same-day imports preserve history and reject removed simulation commands", async () => {
   const root = await fs.mkdtemp(
     path.join(require("os").tmpdir(), "blue-test-"),
   );
@@ -23,12 +23,11 @@ test("two advances require separate verified saves and preserve their parent", a
         controlledTeam: 20,
         teams: { 20: "Ottawa" },
         slot: path.basename(folder),
-        overview: { simulationDate: "2026-10-2" + n, season: { games: [] } },
+        overview: { simulationDate: "2026-10-20", season: { games: [] } },
       },
     };
   }
-  let paused = false,
-    launches = 0;
+  let launches = 0;
   let current = await slot(0),
     action,
     next;
@@ -41,105 +40,39 @@ test("two advances require separate verified saves and preserve their parent", a
     },
     () => current,
     archive,
-    async (folder, d) => {
+    async (folder, d, sameDay) => {
+      assert.equal(sameDay, true);
       assert.equal(folder, next.folder);
       await archive.save(folder, next.snapshot, d.version);
       return { next: next.snapshot.version, message: "done" };
     },
     async (f) => {
-      if (f === "trial.ps1") return dir;
-      if (f === "boot.ps1") {
+      if (f === "trial.ps1") {
         launches++;
-        return "Ready";
+        return dir;
       }
-      if (f === "autosave.ps1") {
-        if (!paused) {
-          paused = true;
-          throw Error("Decision required");
-        }
-        next = await slot(3);
-        return;
-      }
-      await fs.writeFile(path.join(dir, "advance.lock"), "1", { flag: "wx" });
+      assert.fail(f);
     },
     root,
   );
-  await action("boot");
+  for (const old of ["boot", "auto", "advance", "result"]) {
+    assert.equal((await action(old)).failure.code, "UNSUPPORTED");
+  }
+  assert.equal(launches, 0);
+  const start = action("start");
+  await assert.rejects(action("start"), /already running/);
+  await start;
   assert.equal(launches, 1);
-  for (let n = 1; n < 3; n++) {
-    await action("advance");
-    await assert.rejects(action("advance"), /Already/);
-    await assert.rejects(action("management"), /advanced day/);
-    await assert.rejects(action("result"), /Expected/);
+  await assert.rejects(action("management"), /Expected/);
+  for (let n = 1; n <= 2; n++) {
     next = await slot(n);
-    await action("result");
-    await assert.rejects(action("advance"), /Start/);
+    await action("management");
     current = next;
   }
-  await assert.rejects(action("auto"), /Decision required/);
-  const result = await action("auto");
-  assert.equal(result.next, next.snapshot.version);
-  current = next;
-  next = await slot(4);
-  await action("management");
   const rows = await archive.list();
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 3);
   assert.ok(rows.every((r) => r.line === initial));
   const entry = await archive.verify(initial);
   await fs.writeFile(path.join(entry.folder, "INDEX"), "changed");
   await assert.rejects(archive.verify(initial), /changed/);
-});
-
-test("stale sessions are recreated only before input, never replay a pending day", async () => {
-  const root = await fs.mkdtemp(
-    path.join(require("os").tmpdir(), "blue-reconnect-"),
-  );
-  const folder = path.join(root, "BeAGM1");
-  await fs.mkdir(folder);
-  for (const f of ["DATA", "INDEX"])
-    await fs.writeFile(path.join(folder, f), f);
-  const snapshot = {
-    isTestCopy: true,
-    slot: "BeAGM1",
-    version: await version(folder),
-    overview: { simulationDate: "2026-11-02" },
-  };
-  let action,
-    launches = 0,
-    presses = 0;
-  const execute = async (file) => {
-    if (file === "trial.ps1") {
-      const dir = path.join(
-        root,
-        "blueline-" + String(++launches).padStart(32, "0"),
-      );
-      await fs.mkdir(dir);
-      await fs.cp(folder, path.join(dir, "baseline"), { recursive: true });
-      await fs.cp(folder, path.join(dir, "_SaveData/PPSA34063/BeAGM1"), {
-        recursive: true,
-      });
-      return dir;
-    }
-    if (file === "probe.ps1") return "lost";
-    if (file === "advance.ps1") presses++;
-  };
-  execute.probe = true;
-  require("./trial.cjs").install(
-    {
-      app: { getPath: () => root },
-      ipcMain: { handle: (_, fn) => (action = (a) => fn(null, a)) },
-    },
-    () => ({ snapshot, folder }),
-    { list: async () => [], save: async () => ({ folder }) },
-    () => assert.fail(),
-    execute,
-    root,
-  );
-  await action("boot");
-  const advancing = action("advance");
-  await assert.rejects(action("advance"), /already running/);
-  await advancing;
-  assert.equal(launches, 2);
-  await assert.rejects(action("auto"), /No second request/);
-  assert.equal(presses, 1);
 });

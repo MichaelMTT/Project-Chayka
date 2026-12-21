@@ -60,7 +60,7 @@ export function Managers({
       <p>
         Share this computer to review teams and leave instructions for the host.
         The game still controls {d.teams[d.controlledTeam ?? -1]}. Plans stay in
-        Blue Line. Mark every GM ready before advancing.
+        Blue Line. Use ready status to coordinate before playing in NHL 27.
       </p>
       <form
         className="tools"

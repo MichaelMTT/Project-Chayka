@@ -21,7 +21,6 @@ import {
 import type { League, Player } from "./main";
 import { matches } from "./Hockey";
 
-import { useOnline } from "./Online";
 import { Managers, readBoard, type Checkpoint } from "./Progress";
 const media = create<{ rev: number }>(() => ({ rev: 0 }));
 export function Avatar({ p, large = false }: { p: Player; large?: boolean }) {
@@ -298,7 +297,6 @@ export function Photos({ d }: { d: League }) {
 }
 type Game = League["overview"]["season"]["games"][number];
 export function Results({
-  simulate,
   resume,
   d,
   previous,
@@ -307,10 +305,6 @@ export function Results({
   busy,
 }: {
   d: League;
-  simulate: (
-    days: number,
-    policy: { lines: boolean; offers: boolean; injuries: boolean },
-  ) => void;
   resume: (id: string) => void;
   previous?: League;
   status: string;
@@ -362,21 +356,7 @@ export function Results({
   const [rows, history] = useState<Checkpoint[]>([]);
   const current = rows.find((r) => r.id === d.version);
   const line = current?.line ?? d.version;
-  const [offers, setOffers] = useState(
-    () => localStorage.getItem("sim.offers") === "true",
-  );
-  const [lines, setLines] = useState(
-    () => localStorage.getItem("sim.lines") === "true",
-  );
-  const hosts = useOnline((s) => s.links).filter((l) => l.host);
-  const waiting = hosts.filter(
-    (l) =>
-      l.status !== "Connected" ||
-      !l.plan?.ready ||
-      l.plan.version !== d.version,
-  );
-  const [days, setDays] = useState(1);
-  const [blocked, block] = useState(true);
+  const [, block] = useState(true);
   const [loaded, ready] = useState(false);
   async function refresh() {
     const entries = await window.ice.history();
@@ -402,22 +382,6 @@ export function Results({
     }
   }
   const games = d.overview.season.games;
-  const [injuries, setInjuries] = useState(false);
-  const turn = !!hosts.length || !!readBoard(line, d.version).length;
-  const today = d.overview.simulationDate;
-  const after = (n: number) =>
-    today
-      ? new Date(Date.parse(today) + 86400000 * n).toISOString().slice(0, 10)
-      : "";
-  const distance = (date: string) =>
-    Math.round((Date.parse(date) - Date.parse(today ?? "")) / 86400000);
-  const nextGame =
-    today && id !== null
-      ? games
-          .filter((g) => !g.result && g.day >= today && g.teams.includes(id))
-          .sort((a, b) => a.day.localeCompare(b.day))[0]
-      : undefined;
-  const until = nextGame ? distance(nextGame.day) : 0;
   const same =
     previous &&
     (current
@@ -440,7 +404,7 @@ export function Results({
   return (
     <main className="work">
       <small>Save synchronization</small>
-      <h1>Simulation results</h1>
+      <h1>Franchise results</h1>
       {!d.isTestCopy && /^BeAGM(?:[0-9]|10|11)$/.test(d.slot) && (
         <section className="guide">
           <h2>Active save · {d.slot}</h2>
@@ -479,8 +443,8 @@ export function Results({
         <section className="guide">
           <h2>Save progression</h2>
           <p>
-            Open a verified checkpoint to continue in a new isolated session.
-            Each result keeps its starting save.
+            Open a verified checkpoint to review an earlier save. Each result
+            keeps its starting save.
           </p>
           {rows.map((r) => (
             <div className="tools" key={r.id}>
@@ -503,152 +467,32 @@ export function Results({
         </section>
       )}
       <section className="guide">
-        <h2>Advance the franchise</h2>
-        {hosts.length > 0 && (
-          <p role="status">
-            {waiting.length
-              ? "Waiting for " + waiting.map((l) => l.club?.club).join(", ")
-              : "Online GMs ready · One day per turn"}
-          </p>
-        )}
-        <div className="tools">
-          <select
-            aria-label="Days to simulate"
-            disabled={turn}
-            value={turn ? 1 : days}
-            onChange={(e) => setDays(Number(e.target.value))}
-          >
-            {Array.from({ length: 11 }, (_, i) => i + 1).map((n) => (
-              <option value={n} key={n}>
-                {n} day{n > 1 ? "s" : ""}
-              </option>
-            ))}
-          </select>
-          {today && !turn && (
-            <>
-              <label>
-                Stop on{" "}
-                <input
-                  type="date"
-                  value={after(days)}
-                  min={after(1)}
-                  max={after(11)}
-                  onChange={(e) => {
-                    const n = distance(e.target.value);
-                    if (n >= 1 && n <= 11) setDays(n);
-                  }}
-                />
-              </label>
-              {nextGame && (
-                <button
-                  disabled={until < 1 || until > 11}
-                  onClick={() => setDays(until)}
-                >
-                  {until === 0 ? "Game today" : "Next game · " + nextGame.day}
-                </button>
-              )}
-              <label>
-                <input
-                  type="checkbox"
-                  checked={injuries}
-                  onChange={(e) => setInjuries(e.target.checked)}
-                />{" "}
-                Stop after a new organization injury
-              </label>
-            </>
-          )}
-          <button
-            className="primary"
-            disabled={!!waiting.length || blocked || busy || running || !loaded}
-            onClick={() =>
-              simulate(
-                hosts.length || readBoard(line, d.version).length ? 1 : days,
-                {
-                  lines,
-                  offers,
-                  injuries: !turn && injuries,
-                },
-              )
-            }
-          >
-            Simulate and save
-          </button>
-        </div>
-        <div className="tools">
-          <label>
-            Trade and waiver offers{" "}
-            <select
-              value={String(offers)}
-              onChange={(e) => {
-                localStorage.setItem("sim.offers", e.target.value);
-                setOffers(e.target.value === "true");
-              }}
-            >
-              <option value="false">Decline</option>
-              <option value="true">Pause for decision</option>
-            </select>
-          </label>
-          <label>
-            Roster prompts{" "}
-            <select
-              value={String(lines)}
-              onChange={(e) => {
-                localStorage.setItem("sim.lines", e.target.value);
-                setLines(e.target.value === "true");
-              }}
-            >
-              <option value="false">Best Lines</option>
-              <option value="true">Pause for decision</option>
-            </select>
-          </label>
-        </div>
+        <h2>Same-day roster edits</h2>
         <p>
-          Auto mode saves to a new slot and opens the verified result each day.
-          Resolve unfamiliar prompts in Faceoff, highlight Advance Day and click
-          Simulate and save to finish the pending day. Assigned GMs play one day
-          per turn.
-        </p>
-        <p>
-          Simulate and save starts Faceoff automatically for a fresh session.
-          Choose Start and load franchise to pause at Advance Day first. Manual
-          start leaves navigation to you. To change lines, equipment or
-          assignments in the game, edit in the isolated franchise without
-          advancing, then use Save File → Create New File and Import same-day
-          edits.
+          Optional · Opens Faceoff with a separate copy. Edit the roster without
+          advancing the date, then choose Save File → Create New File and import
+          the changes here.
         </p>
         <div className="tools">
           {[
+            ["start", "Open roster copy in Faceoff"],
             ["connection", "Check connection"],
-            ["boot", "Start and load franchise"],
-            ["start", "Manual start"],
-            ["advance", "Advance one day"],
-            ["result", "Import test results"],
             ["management", "Import same-day edits"],
           ].map(([cmd, label]) => (
             <button
               key={cmd}
-              disabled={
-                busy ||
-                running ||
-                (cmd === "advance" && (blocked || !!waiting.length))
-              }
+              disabled={busy || running || saving}
               onClick={() => action(cmd)}
             >
               {label}
             </button>
           ))}
         </div>
-        <p>
-          In manual mode, use Advance one day, resolve prompts, then select Save
-          File and Create New File inside the trial. Import checks the date and
-          team without replacing the current franchise.
-        </p>
-        <div className="notice" role="status">
-          {running
-            ? "Working on the trial..."
-            : trial ||
-              "After importing, open the new checkpoint and highlight Advance Day again to keep playing in the same trial."}
-        </div>
+        {(running || trial) && (
+          <div className="notice" role="status">
+            {running ? "Checking the roster copy…" : trial}
+          </div>
+        )}
       </section>
       {loaded && <Managers d={d} line={line} block={block} />}
       <section className="guide">
@@ -668,7 +512,7 @@ export function Results({
         </div>
         <p>
           {current
-            ? "Archived progress is read-only. Start a trial to play the next day."
+            ? "Archived progress is read-only. Open your active save to import newer results."
             : "Reload after saving in NHL 27 to compare results."}
         </p>
       </section>
@@ -794,6 +638,11 @@ export function Settings() {
       {update && (
         <>
           <h2>Blue Line {update.current}</h2>
+          <p>
+            Checks private GitHub releases at startup and every six hours. Sign
+            in with Git for Windows or GitHub CLI using an account with
+            repository access.
+          </p>
           <p>
             {update.info} {update.available && " · " + update.available}{" "}
             {update.info.startsWith("Downloading") && update.percent + "%"}
