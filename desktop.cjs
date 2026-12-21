@@ -155,8 +155,26 @@ app
         };
       },
     );
+    let operations = 0;
+    const operation = (key, fn) =>
+      ipcMain.handle(key, async (...args) => {
+        if (writing) throw Error("Save replacement in progress.");
+        operations++;
+        try {
+          return await fn(...args);
+        } finally {
+          operations--;
+        }
+      });
+    app.on("before-quit", (event) => {
+      if (writing) event.preventDefault();
+    });
+    require("./updates.cjs").install(
+      require("electron"),
+      () => writing || operations > 0 || trialBusy(),
+    );
     ipcMain.handle("slot", async (_, action, version, job) => {
-      if (writing || trialBusy())
+      if (writing || operations || trialBusy())
         throw Error("A franchise operation is running.");
       if (
         !snapshot ||
@@ -213,7 +231,7 @@ app
         writing = false;
       }
     });
-    ipcMain.handle("edit", async (_, action, payload) => {
+    operation("edit", async (_, action, payload) => {
       if (writing) throw Error("Save replacement in progress.");
       if (
         !snapshot ||
@@ -250,7 +268,7 @@ app
         );
       return result;
     });
-    ipcMain.handle("open", async (_, refresh) => {
+    operation("open", async (_, refresh) => {
       if (writing || trialBusy())
         throw Error("Finish the current operation before switching saves.");
       const target =
@@ -292,7 +310,7 @@ app
       snapshot = data;
       return data;
     });
-    ipcMain.handle("export", async () => {
+    operation("export", async () => {
       if (!snapshot) return;
       const { filePath } = await dialog.showSaveDialog({
         defaultPath: "league.json",

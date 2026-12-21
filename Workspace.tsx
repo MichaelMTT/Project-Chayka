@@ -745,6 +745,14 @@ export function Crest({
   return src ? <img className="crest" alt="" src={src} /> : null;
 }
 export function Settings() {
+  const [update, setUpdate] =
+    useState<Awaited<ReturnType<typeof window.ice.updates>>>();
+  useEffect(() => {
+    const poll = () => window.ice.updates("status").then(setUpdate);
+    poll();
+    const handle = setInterval(poll, 1000);
+    return () => clearInterval(handle);
+  }, []);
   const [paths, set] = useState({ game: "", saves: "", faceoff: "" });
   const [error, warn] = useState("");
   async function change(key?: string) {
@@ -782,6 +790,37 @@ export function Settings() {
       <button onClick={() => change("defaults")}>
         Restore Faceoff defaults
       </button>
+      {update && (
+        <>
+          <h2>Blue Line {update.current}</h2>
+          <p>
+            {update.info} {update.available && " · " + update.available}{" "}
+            {update.info.startsWith("Downloading") && update.percent + "%"}
+          </p>
+          <div className="tools">
+            <button onClick={() => window.ice.updates("check").then(setUpdate)}>
+              Check for updates
+            </button>
+            {update.available && (
+              <button
+                onClick={() =>
+                  window.ice
+                    .updates(update.ready ? "install" : "download")
+                    .then(setUpdate)
+                }
+              >
+                {update.ready ? "Install and restart" : "Download"}
+              </button>
+            )}
+          </div>
+          {update.notes && (
+            <details>
+              <summary>Release notes</summary>
+              <p>{update.notes}</p>
+            </details>
+          )}
+        </>
+      )}
       <p role="alert">{error}</p>
     </section>
   );

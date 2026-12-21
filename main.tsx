@@ -108,6 +108,16 @@ declare global {
   interface Window {
     ice: {
       edit: (action: string, payload: unknown) => Promise<unknown>;
+      updates: (
+        key: string,
+      ) => Promise<{
+        current: string;
+        available?: string;
+        info: string;
+        notes?: string;
+        ready?: boolean;
+        percent: number;
+      }>;
       slot: (action: string, version: string, job?: string) => Promise<any>;
       locations: (
         key?: string,

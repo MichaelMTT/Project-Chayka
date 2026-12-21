@@ -1,0 +1,54 @@
+name: Windows release candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: npm ci
+      - run: npm run build
+      - run: node --test *.test.cjs
+      - run: python -m venv .venv
+      - run: .venv/Scripts/python.exe -m pip install -r requirements.txt
+      - run: .venv/Scripts/python.exe -m pytest -q
+      - run: .venv/Scripts/python.exe -m pip install --target release/extra --only-binary=:all: pillow==13.0.0 tesserocr==2.13.0
+      - run: choco install tesseract -y --no-progress
+      - run: .venv/Scripts/python.exe package_windows.py
+      - name: Generate metadata
+        run: |
+          $version=(Get-Content package.json -Raw|ConvertFrom-Json).version
+          $hash=(Get-FileHash release/Blue-Line-Setup.exe -Algorithm SHA256).Hash.ToLower()
+          @{version=$version;sha256=$hash}|ConvertTo-Json|Set-Content -Encoding utf8NoBOM release/update.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate
+          path: |
+            release/Blue-Line-Setup.exe
+            release/update.json
+  draft:
+    needs: verify
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+          path: release
+      - name: Create private draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version=(Get-Content release/update.json -Raw|ConvertFrom-Json).version
+          gh release create "v$version" release/Blue-Line-Setup.exe release/update.json --target "$env:GITHUB_SHA" --draft --notes-file CHANGELOG.md
