@@ -132,8 +132,7 @@ export default function PlayerEditor({
           {group === "Equipment" && (
             <p>
               Experimental skater equipment. Only tested options are available.
-              Gloves, sticks, skates and other unmapped gear remain
-              locked.
+              Gloves, sticks, skates and other unmapped gear remain locked.
             </p>
           )}
           {group === "Contract" && (
@@ -263,7 +262,8 @@ export default function PlayerEditor({
       {done && (
         <p role="status">
           Verified {done.checksums} table checksums. Export and paired backup
-          saved in {done.folder}. No game files replaced.
+          saved in {done.folder}. The active slot is unchanged. For an active
+          manual slot, use Results → Apply latest export.
         </p>
       )}
     </section>

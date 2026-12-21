@@ -57,9 +57,11 @@ app
       path.join(app.getPath("userData"), "checkpoints"),
     );
     ipcMain.handle("history", () => archive.list());
-    require("./trial.cjs").install(
+    let writing = false,
+      exportJob;
+    const trialBusy = require("./trial.cjs").install(
       require("electron"),
-      () => ({ snapshot, folder, locations }),
+      () => ({ snapshot: writing ? null : snapshot, folder, locations }),
       archive,
       async (dir, league, sameDay = false, plan) => {
         const res = await fetch("http://127.0.0.1:" + port + "/trial", {
@@ -153,7 +155,66 @@ app
         };
       },
     );
+    ipcMain.handle("slot", async (_, action, version, job) => {
+      if (writing || trialBusy())
+        throw Error("A franchise operation is running.");
+      if (
+        !snapshot ||
+        snapshot.version !== version ||
+        !folder ||
+        !locations.saves ||
+        path.resolve(folder).toLowerCase() !==
+          path.resolve(locations.saves, snapshot.slot).toLowerCase()
+      )
+        throw Error("Open a manual slot from the configured save folder.");
+      if (action === "apply" && (!exportJob || exportJob.version !== version))
+        throw Error("Export a verified copy first.");
+      writing = true;
+      try {
+        if (action !== "list") {
+          const confirmation = await dialog.showMessageBox({
+            type: "warning",
+            buttons: [
+              "Cancel",
+              action === "apply" ? "Apply verified export" : "Restore backup",
+            ],
+            cancelId: 0,
+            defaultId: 0,
+            message: "Replace " + snapshot.slot + "?",
+            detail:
+              (action === "apply"
+                ? "Export " + exportJob.job
+                : "Backup " + job) +
+              ". Close the game first. Blue Line will back up the current slot and verify the replacement. Reopen the franchise through Load afterwards.",
+          });
+          if (!confirmation.response) return null;
+        }
+        const response = await fetch("http://127.0.0.1:" + port + "/slot", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            folder,
+            version,
+            action,
+            job: action === "apply" ? exportJob.job : job || "",
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw Error(data.detail);
+        if (action !== "list") {
+          exportJob = null;
+          snapshot = null;
+        }
+        return data;
+      } finally {
+        writing = false;
+      }
+    });
     ipcMain.handle("edit", async (_, action, payload) => {
+      if (writing) throw Error("Save replacement in progress.");
       if (
         !snapshot ||
         !["fields", "preview", "export"].includes(action) ||
@@ -178,6 +239,11 @@ app
             ? result.detail
             : "Invalid player edits",
         );
+      if (action === "export")
+        exportJob = {
+          job: path.basename(path.dirname(result.folder)),
+          version: payload.version,
+        };
       if (action === "export" && !process.argv.includes("--smoke"))
         require("electron").shell.showItemInFolder(
           path.join(result.folder, "DATA"),
@@ -185,6 +251,8 @@ app
       return result;
     });
     ipcMain.handle("open", async (_, refresh) => {
+      if (writing || trialBusy())
+        throw Error("Finish the current operation before switching saves.");
       const target =
         typeof refresh === "string" ? await archive.verify(refresh) : null;
       const dir = target

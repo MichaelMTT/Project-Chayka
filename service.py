@@ -84,6 +84,45 @@ def trial(req:TrialCheck,authorization:str=Header("")):
     except Exception as exc:
         raise HTTPException(422,str(exc)) from exc
 
+class SlotOperation(BaseModel):
+    version:str
+    folder:Path
+    action:str
+    job:str=""
+
+@app.post("/slot")
+def slot_operation(req:SlotOperation,authorization:str=Header("")):
+    import slot_write,json
+    if not token or not secrets.compare_digest(authorization,"Bearer "+token):raise HTTPException(401)
+    base=Path(os.environ["ICE_DB"]).parent
+    backups=base/"slot-backups"
+    slot=req.folder
+    try:
+        with editor.lock:
+            if not editor.source or req.version!=editor.version or slot.resolve()!=editor.source.source.parent:
+                raise ValueError("Reopen the active save first.")
+            if req.action=="list":return list(slot_write.jobs(backups,slot.name))
+            editor.source.check_source()
+            if req.action=="apply":
+                job=base/"exports"/req.job
+                if job.parent!=base/"exports" or job.resolve()!=job:raise ValueError("Invalid export.")
+                audit=json.loads((job/"audit.json").read_text(encoding="utf8"))
+                if audit["source"]!=req.version or audit["slot"]!=slot.name:raise ValueError("Export source changed.")
+                target=audit["output"]
+            elif req.action=="restore" and req.job in slot_write.jobs(backups,slot.name):
+                job=backups/req.job
+                audit=json.loads((job/"backup.json").read_text(encoding="utf8"))
+                if slot_write.digest(job/slot.name)!=audit["manifest"]:raise ValueError("Backup changed.")
+                target=audit["original"]
+            else:raise ValueError("Unknown backup or action.")
+            result=slot_write.replace(slot,job/slot.name,req.version,target,backups)
+            editor.source=None
+            editor.preview=None
+            return result
+    except OSError as exc:
+        raise HTTPException(422,"Save access failed. Close the game, check permissions and verify the slot before retrying.") from exc
+    except Exception as exc:raise HTTPException(422,str(exc)) from exc
+
 if __name__ == "__main__":
     if not token:
         sys.exit("Launch through Electron")
@@ -97,7 +136,7 @@ if __name__ == "__main__":
                 time.sleep(0.5)
         else:
             sys.stdin.buffer.read()
-        os._exit(0)
+        with editor.lock:os._exit(0)
     threading.Thread(target=watch_parent, daemon=True).start()
     sock = socket.socket()
     sock.bind(("127.0.0.1",0))

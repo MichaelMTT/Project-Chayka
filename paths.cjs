@@ -2,43 +2,42 @@ const path = require("node:path"),
   fs = require("node:fs/promises");
 async function setup({ app, ipcMain, dialog }) {
   const config = path.join(app.getPath("userData"), "locations.json");
-  const faceoff = path.join(app.getPath("documents"), "CrossCrease", "Faceoff");
-  const defaults = {
-    saves: path.join(faceoff, "_SaveData", "PPSA34063"),
-    game: (
-      await fs
-        .readFile(path.join(faceoff, "game_path.txt"), "utf8")
-        .catch(() => "")
-    ).trim(),
+  const { valid, discover } = require("./discovery.cjs");
+  const saved = await fs
+    .readFile(config, "utf8")
+    .then(JSON.parse)
+    .catch(() => ({}));
+  const paths = await discover(saved ?? {}, app.getPath("documents"));
+  const persist = async () => {
+    await fs.writeFile(config + ".tmp", JSON.stringify(paths));
+    await fs.rename(config + ".tmp", config);
   };
-  const paths = {
-    ...defaults,
-    ...JSON.parse(await fs.readFile(config, "utf8").catch(() => "{}")),
-  };
+  if (Object.values(paths).every(Boolean)) await persist();
   ipcMain.handle("locations", async (_, key) => {
-    if (key === "defaults") Object.assign(paths, defaults);
-    else if (["game", "saves"].includes(key)) {
+    if (key === "defaults")
+      Object.assign(paths, await discover({}, app.getPath("documents")));
+    else if (["game", "saves", "faceoff"].includes(key)) {
       const [folder] = (
         await dialog.showOpenDialog({
-          defaultPath: paths[key],
+          defaultPath: paths[key] || undefined,
           properties: ["openDirectory"],
         })
       ).filePaths;
       if (!folder) return paths;
-      const files = await fs.readdir(folder);
-      if (
-        key === "game"
-          ? !files.includes("Data") || !files.includes("eboot.bin")
-          : !files.some((n) => /^BeAGM\d+$/.test(n))
-      )
+      if (!(await valid(key, folder)))
         throw Error(
-          key === "game"
-            ? "Choose the folder containing Data and eboot.bin."
-            : "Choose the parent folder containing BeAGM slots.",
+          {
+            game: "Choose the folder with Data and eboot.bin.",
+            faceoff:
+              "Choose the Faceoff root with builds/rc15 and cfgGlobal.json.",
+            saves: "Choose the folder with complete BeAGM or Profile0 slots.",
+          }[key],
         );
       paths[key] = folder;
+      if (key === "faceoff")
+        Object.assign(paths, await discover(paths, app.getPath("documents")));
     } else return paths;
-    await fs.writeFile(config, JSON.stringify(paths));
+    await persist();
     return paths;
   });
   ipcMain.handle("crest", async (_, id) => {

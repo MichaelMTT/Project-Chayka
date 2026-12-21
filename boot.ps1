@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Trial)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/session.ps1"
 if($Trial -notmatch '^blueline-[a-f0-9]{32}$'){throw 'Unknown trial'}
 $w=Join-Path $PSScriptRoot "trials/$Trial"
 $session=Get-Content "$w/session.json"|ConvertFrom-Json
@@ -11,8 +12,7 @@ $moved=$false
 $watch=[Diagnostics.Stopwatch]::StartNew()
 while($watch.Elapsed.TotalSeconds -lt 105){
  Start-Sleep -Milliseconds 800
- $p=Get-Process -Id $session.pid
- if($session.pipe -ne $Trial -or $p.Path -ne "$w\rc15\kyty_emulator.exe"){throw 'Trial inactive'}
+ $p=Resolve-TrialProcess $Trial
  if(!$p.MainWindowHandle){continue}
  py "$PSScriptRoot/trial_capture.py" $p.MainWindowHandle $p.Id "$w/startup.jpg"
  if($LASTEXITCODE){continue}

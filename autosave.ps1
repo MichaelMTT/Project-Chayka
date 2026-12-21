@@ -1,13 +1,13 @@
 param([Parameter(Mandatory)][string]$Trial,[switch]$PauseOffers,[switch]$PauseLines,[switch]$Management)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/session.ps1"
 if($Trial -notmatch '^blueline-[a-f0-9]{32}$'){throw 'Unknown trial'}
 $w=Join-Path $PSScriptRoot "trials/$Trial"
 $session=Get-Content "$w/session.json"|ConvertFrom-Json
 if($Management -and (Test-Path "$w/advance.lock")){throw "Advance pending"}
 if(!$Management -and !(Test-Path "$w/advance.lock")){throw 'No advance pending'}
 function Read-TrialScreen {
- $proc=Get-Process -Id $session.pid
- if($session.pipe -ne $Trial -or $proc.Path -ne "$w\rc15\kyty_emulator.exe"){throw 'Trial inactive'}
+ $proc=Resolve-TrialProcess $Trial
  py "$PSScriptRoot/trial_capture.py" $proc.MainWindowHandle $proc.Id "$w/auto.jpg"
  if($LASTEXITCODE){throw 'Cannot capture trial'}
  $screen=py "$PSScriptRoot/sim_screen.py" "$w/auto.jpg"

@@ -60,11 +60,33 @@ function install(
 ) {
   let trial,
     busy = false;
-  ipcMain.handle("trial", async (_, action, policy = {}) => {
+  const guarded = async (_, action, policy = {}) => {
     if (busy) throw Error("A trial operation is already running.");
     busy = true;
     try {
       const { snapshot, folder, locations } = current();
+      if (
+        locations &&
+        (!locations.faceoff || !locations.saves || !locations.game)
+      )
+        throw Error("Select the Faceoff, game and save folders in Settings.");
+      if (trial && execute === script && ["advance", "auto"].includes(action)) {
+        const state = await execute("probe.ps1", "-Trial", trial.id);
+        if (state === "lost") {
+          const pending =
+            trial.sent ||
+            (await fs.stat(path.join(trial.dir, "advance.lock")).then(
+              () => true,
+              () => false,
+            ));
+          if (pending)
+            throw Error(
+              "Connection lost after a day request. Import the saved result or start a new trial from the verified checkpoint. No second request sent.",
+            );
+          trial = undefined;
+        } else if (state !== "connected")
+          throw Error("The trial is starting. Wait for the franchise hub.");
+      }
       const base =
         locations?.saves ??
         path.join(
@@ -96,7 +118,7 @@ function install(
         plan ||
         action === "start" ||
         action === "boot" ||
-        (action === "auto" && !trial)
+        ((action === "auto" || action === "advance") && !trial)
       ) {
         if ((await version(folder)) !== snapshot.version)
           throw Error("The source changed. Reload before starting.");
@@ -108,7 +130,14 @@ function install(
           "-Checkpoint",
           entry.folder,
           ...(locations
-            ? ["-SaveRoot", locations.saves, "-GameRoot", locations.game]
+            ? [
+                "-SaveRoot",
+                locations.saves,
+                "-GameRoot",
+                locations.game,
+                "-FaceoffRoot",
+                locations.faceoff,
+              ]
             : []),
         );
         const id = path.basename(dir);
@@ -222,6 +251,45 @@ function install(
     } finally {
       busy = false;
     }
+  };
+  ipcMain.handle("trial", async (...args) => {
+    if (execute !== script) return guarded(...args);
+    try {
+      return await guarded(...args);
+    } catch (e) {
+      const raw = String(e.message);
+      const code =
+        raw.match(/SESSION_[A-Z]+/)?.[0] ??
+        (/already running/.test(raw)
+          ? "BUSY"
+          : /paused|expected|verify Advance/i.test(raw)
+            ? "NOT_READY"
+            : "TRIAL_FAILED");
+      const message =
+        code === "SESSION_LOST"
+          ? "The isolated game closed. Reopen the last verified checkpoint and retry."
+          : code.startsWith("SESSION_")
+            ? "Unable to verify the isolated controller. Start a fresh trial."
+            : /\.ps1|CategoryInfo|FullyQualifiedErrorId|timed out/i.test(raw)
+              ? (raw.match(
+                  /(?:Offer paused|Lineup paused|Could not verify|Paused at|Startup paused)[^\r\n|]+/,
+                )?.[0] ??
+                "Trial paused. Check the game window, paths and session before retrying.")
+              : raw;
+      await fs
+        .appendFile(
+          path.join(app.getPath("userData"), "trial.log"),
+          JSON.stringify({
+            time: new Date(),
+            code,
+            action: args[1],
+            detail: raw.replace(/[A-Z]:[^\r\n]+/gi, "[local path]"),
+          }) + "\n",
+        )
+        .catch(() => {});
+      return { failure: { code, message } };
+    }
   });
+  return () => busy;
 }
 module.exports = { install };

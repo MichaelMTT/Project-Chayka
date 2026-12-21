@@ -319,6 +319,46 @@ export function Results({
 }) {
   const id = d.controlledTeam;
   const [all, set] = useState(false);
+  const [backups, setBackups] = useState<string[]>([]);
+  const [saveMessage, tellSave] = useState("");
+  const [saving, setSaving] = useState(false);
+  async function commitSlot(action: string, job?: string) {
+    setSaving(true);
+    tellSave(
+      action === "list"
+        ? "Checking backups…"
+        : "Checking save and backup. Keep Blue Line open.",
+    );
+    try {
+      const result = await window.ice.slot(action, d.version, job);
+      if (!result) {
+        tellSave("Canceled.");
+        return;
+      }
+      if (action === "list") {
+        setBackups(result);
+        tellSave(
+          result.length
+            ? "Choose a backup to restore."
+            : "No verified backups yet.",
+        );
+        return;
+      }
+      tellSave(
+        "Verified " +
+          d.slot +
+          ". Backup " +
+          result.backup +
+          ". Restart the game and use Franchise → Load.",
+      );
+      setBackups([]);
+      reload();
+    } catch (e) {
+      tellSave(String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
   const [rows, history] = useState<Checkpoint[]>([]);
   const current = rows.find((r) => r.id === d.version);
   const line = current?.line ?? d.version;
@@ -401,6 +441,40 @@ export function Results({
     <main className="work">
       <small>Save synchronization</small>
       <h1>Simulation results</h1>
+      {!d.isTestCopy && /^BeAGM(?:[0-9]|10|11)$/.test(d.slot) && (
+        <section className="guide">
+          <h2>Active save · {d.slot}</h2>
+          <p>
+            Close the game first. Applying the latest verified player export
+            replaces only this slot and keeps a dated backup. Local plans and
+            trial checkpoints are separate.
+          </p>
+          <div className="tools">
+            <button
+              disabled={busy || running || saving}
+              onClick={() => commitSlot("apply")}
+            >
+              Apply latest export
+            </button>
+            <button
+              disabled={busy || running || saving}
+              onClick={() => commitSlot("list")}
+            >
+              View backups
+            </button>
+            {backups.map((id) => (
+              <button
+                key={id}
+                disabled={busy || running || saving}
+                onClick={() => commitSlot("restore", id)}
+              >
+                Restore {id} UTC
+              </button>
+            ))}
+          </div>
+          <p role="status">{saveMessage}</p>
+        </section>
+      )}
       {rows.length > 0 && (
         <section className="guide">
           <h2>Save progression</h2>
@@ -671,7 +745,7 @@ export function Crest({
   return src ? <img className="crest" alt="" src={src} /> : null;
 }
 export function Settings() {
-  const [paths, set] = useState({ game: "", saves: "" });
+  const [paths, set] = useState({ game: "", saves: "", faceoff: "" });
   const [error, warn] = useState("");
   async function change(key?: string) {
     try {
@@ -691,10 +765,16 @@ export function Settings() {
         Choose the game installation for media and the parent of your BeAGM
         slots. Reopen your save and rescan media after changing folders.
       </p>
-      {(["game", "saves"] as const).map((k) => (
+      {(["faceoff", "game", "saves"] as const).map((k) => (
         <div key={k} className="tools">
           <button onClick={() => change(k)}>
-            Choose {k === "game" ? "game" : "save"} folder
+            Choose{" "}
+            {k === "faceoff"
+              ? "Faceoff (RC15)"
+              : k === "game"
+                ? "game"
+                : "save"}{" "}
+            folder
           </button>
           <code>{paths[k] || "Not set"}</code>
         </div>

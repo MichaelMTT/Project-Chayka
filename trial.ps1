@@ -1,8 +1,8 @@
-param([string]$Slot="BeAGM8",[string]$Edited="",[string]$Template="",[string]$Checkpoint="",[string]$SaveRoot="",[string]$GameRoot="")
+param([string]$Slot="BeAGM8",[string]$Edited="",[string]$Template="",[string]$Checkpoint="",[string]$SaveRoot="",[string]$GameRoot="",[string]$FaceoffRoot="")
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
 if ($Slot -notmatch '^BeAGM[0-9]+$') {throw 'Invalid slot'}
-$source=Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CrossCrease/Faceoff'
+$source=if($FaceoffRoot){$FaceoffRoot}else{Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CrossCrease/Faceoff'}
 if(!$SaveRoot){$SaveRoot="$source/_SaveData/PPSA34063"}
 $game=if($GameRoot){$GameRoot}else{(Get-Content -LiteralPath "$source/game_path.txt" -Raw).Trim()}
 if (!(Test-Path -LiteralPath "$game/eboot.bin")) {throw 'Game path unavailable'}

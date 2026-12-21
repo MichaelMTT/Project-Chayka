@@ -108,7 +108,10 @@ declare global {
   interface Window {
     ice: {
       edit: (action: string, payload: unknown) => Promise<unknown>;
-      locations: (key?: string) => Promise<{ saves: string; game: string }>;
+      slot: (action: string, version: string, job?: string) => Promise<any>;
+      locations: (
+        key?: string,
+      ) => Promise<{ saves: string; game: string; faceoff: string }>;
       gallery: (id?: string) => Promise<unknown>;
       crest: (id: number) => Promise<string | null>;
       auto: (policy: {
