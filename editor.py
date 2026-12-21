@@ -7,10 +7,12 @@ import hashlib, json, secrets, struct, threading
 from pydantic import BaseModel, StrictInt, StrictStr, ConfigDict
 from adapter import NHL27Document, read
 from profiles import GOALIE, COUNTRIES, STYLES, POSITIONS, POTENTIAL
+from nhl27_profile import ExportCancelled
 from nhl27_fields import FIELD_MAP, NHL27Field
 # Per-record fields in the verified 964-byte skater layout only. The editor
 # still handles encoding, compressed stream reconstruction and verification.
 GEAR={
+ "helmet":NHL27Field("helmet","Helmet",0x31C,4,choices={23:"CCM FitLite",32:"Bauer RE-AKT 155"}),
  "jersey_tuck":NHL27Field("jersey_tuck","Jersey tuck",0x300,4,maximum=2,choices={0:"No tuck",1:"Left tuck",2:"Right tuck"}),
  "shoulder_pads":NHL27Field("shoulder_pads","Shoulder pads",0x358,4,maximum=1,choices={0:"Small",1:"Big"}),
 }
@@ -33,6 +35,8 @@ class Edit(BaseModel):
     values:dict[str,StrictInt|StrictStr]={}
     ticket:str|None=None
     batch:list[Target]=[]
+    mode:StrictStr='ratings'
+    year:StrictInt|None=None
 
 GROUPS={
  "Biography":"first_name last_name birthplace birth_year birth_month birth_day nationality height weight shoots jersey",
@@ -55,9 +59,8 @@ def fields(doc,offset):
              "potential":dict(enumerate(levels,1))}
     groups={k:v.split() for k,v in GROUPS.items()}
     groups["Attributes"]=[k for k in FIELD_MAP if k.startswith("active_") and doc.field_enabled(offset,k)]
-    if not goalie and offset+964 in doc.players and offset-964 in doc.players and len(doc.inner)==11 and all(
-            doc.original(offset,key) in f.choices for key,f in GEAR.items()):
-        groups["Equipment"]=list(GEAR)
+    if not goalie and offset+964 in doc.players and offset-964 in doc.players and len(doc.inner)==11 :
+        groups["Equipment"]=[k for k,f in GEAR.items() if doc.original(offset,k) in f.choices]
     result={}
     for group,keys in groups.items():
         if group=="Contract" and (doc.contract_status(offset)!=0 or doc.team_ids(offset)[1] not in verified_teams(doc)):
@@ -134,7 +137,23 @@ class Editor:
                     for row in req.batch:
                         if row.offset not in doc.players or struct.unpack_from("<H",doc.stream,row.offset+0x8C)[0]!=row.playerId:
                             raise ValueError("Batch player no longer matches this snapshot.")
-                        if any(not key.startswith("active_") or key=="active_overall" for key in row.values):
+                        name=doc.players[row.offset].full_name
+                        if req.mode=="roster":
+                            if set(row.values)!={"roster_team"}:raise ValueError("Invalid roster request.")
+                            target=row.values["roster_team"]
+                            team,owner=doc.team_ids(row.offset)
+                            parent,farm=doc.roster_system(team)
+                            if owner!=parent or doc.contract_status(row.offset)!=0 or target==team or target not in (parent,farm) or doc.registered_team(row.offset)!=team:
+                                raise ValueError("Select a signed, registered player within one organization.")
+                            doc.stage_roster_move(row.offset,target)
+                            changes.append(dict(player=name,label="Assignment",before=doc.team_name(team),after=doc.team_name(target)))
+                            continue
+                        if req.mode=="prospects":
+                            if not req.year or doc.original(row.offset,"draft_year")!=req.year or doc.original(row.offset,"draft_round") or doc.team_ids(row.offset)[1]!=-1 or doc.contract_status(row.offset)!=1:
+                                raise ValueError("Only undrafted players from the chosen year are eligible.")
+                            if set(row.values)!={"first_name","last_name","shoots","portrait_flag"} or row.values["portrait_flag"]!=0:
+                                raise ValueError("Invalid prospect profile.")
+                        elif req.mode!="ratings" or any(not key.startswith("active_") or key=="active_overall" for key in row.values):
                             raise ValueError("Only individual ratings are allowed in bulk.")
                         name=doc.players[row.offset].full_name
                         try:
@@ -142,6 +161,12 @@ class Editor:
                         except ValueError as exc:
                             raise ValueError(f"{name} - {exc}") from exc
                         changes.extend({**item,"player":name} for item in review["changes"])
+                    if req.mode=="roster":
+                        plan=doc.roster_plan()
+                        for row,change in zip(req.batch,changes):
+                            number=plan.player_values[row.offset]["roster_number"]
+                            change["after"]+=f" · #{number}"
+                        review=dict(payroll=len(doc.payroll_plan()),base=0,growth=0,mirrors=0)
                     review["changes"]=changes
                 else:
                     review=stage(doc,req.offset,req.values)
@@ -163,12 +188,17 @@ def export_copy(doc,root,review,version):
     job.mkdir()
     stage_dir=job/"pending"
     if not doc.slot_name.startswith("BeAGM") or not doc.slot_name[5:].isdigit():raise ValueError("Unexpected slot name.")
-    output,report=doc.export(stage_dir,confirm_expand=lambda _:False)
+    try:output,report=doc.export(stage_dir,confirm_expand=lambda _:False)
+    except ExportCancelled as exc:raise ValueError("Changes would increase the save size. Try a smaller batch or another checkpoint. No copy was exported.") from exc
     checked=[]
     league=read(stage_dir,capture=checked.append)
     decoded=checked[0]
     if league.slot!=doc.slot_name or any(decoded.original(off,k)!=v for (off,k),v in doc.pending.items()):
         raise ValueError("Independent field validation failed.")
+    if any(k=="roster_team" for _,k in doc.pending):
+        for off,values in doc.roster_plan().player_values.items():
+            if decoded.registered_team(off)!=values["roster_team"] or decoded.roster_number(off)!=values["roster_number"] or decoded.team_ids(off)[1]!=doc.team_ids(off)[1]:
+                raise ValueError("Native roster registration validation failed.")
     for name,expected in (("DATA",doc.data),("INDEX",doc.index)):
         if (stage_dir/"original"/name).read_bytes()!=expected:raise ValueError("Backup mismatch")
     doc.check_source()

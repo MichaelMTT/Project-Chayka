@@ -157,7 +157,10 @@ function install(
           ...(policy.offers ? ["-PauseOffers"] : []),
           ...(policy.lines ? ["-PauseLines"] : []),
         );
-      if (!["result", "auto"].includes(action) || !trial.sent)
+      const management = action === "management";
+      if (management && trial.sent)
+        throw Error("Finish importing the advanced day first.");
+      if (!management && (!["result", "auto"].includes(action) || !trial.sent))
         throw Error("Request a day advance first.");
       const root = path.join(trial.dir, "_SaveData", "PPSA34063");
       const dirs = (await fs.readdir(root, { withFileTypes: true })).filter(
@@ -171,13 +174,14 @@ function install(
           "Expected one new manual test slot. Use Save File > Create New File.",
         );
       const dir = path.join(root, dirs[0].name);
-      const { message, next } = await readTrial(dir, snapshot);
+      const { message, next } = await readTrial(dir, snapshot, management);
       if ((await version(dir)) !== next)
         throw Error("Trial changed while importing.");
-      await fs.rename(
-        path.join(trial.dir, "advance.lock"),
-        path.join(trial.dir, "verified-" + trial.used.size + ".lock"),
-      );
+      if (!management)
+        await fs.rename(
+          path.join(trial.dir, "advance.lock"),
+          path.join(trial.dir, "verified-" + trial.used.size + ".lock"),
+        );
       trial.used.add(dirs[0].name);
       trial.original = next;
       trial.sent = false;

@@ -1,3 +1,4 @@
+import { DraftMap } from "./Native";
 import { useState } from "react";
 import type { League, Player } from "./main";
 import { Avatar, Crest } from "./Workspace";
@@ -511,6 +512,7 @@ function Classes({ d }: { d: League }) {
           </tbody>
         </table>
       </section>
+      <DraftMap key={year} d={d} year={year} players={players} />
       {form.id && (
         <section className="guide">
           <h2>Adapt a player in a copy</h2>

@@ -63,6 +63,7 @@ def edit(action:str,req:Edit,authorization:str=Header("")):
         raise HTTPException(422,"Edit rejected. "+str(exc)) from exc
 
 class TrialCheck(BaseModel):
+    sameDay:bool=False
     folder:Path
     before:str
     team:int
@@ -77,8 +78,8 @@ def trial(req:TrialCheck,authorization:str=Header("")):
         if not editor.source or editor.version!=req.version:
             raise ValueError("Source snapshot changed.")
         league=read(req.folder)
-        if league.slot!=req.folder.name or league.controlledTeam!=req.team or league.overview.simulationDate!=date.fromisoformat(req.before)+timedelta(days=1):
-            raise ValueError("The test result does not match the requested team, slot and one-day interval.")
+        if league.slot!=req.folder.name or league.controlledTeam!=req.team or league.overview.simulationDate!=date.fromisoformat(req.before)+timedelta(days=0 if req.sameDay else 1):
+            raise ValueError("The test result does not match the requested team, slot and date.")
         return league
     except Exception as exc:
         raise HTTPException(422,str(exc)) from exc

@@ -61,7 +61,7 @@ app
       require("electron"),
       () => ({ snapshot, folder, locations }),
       archive,
-      async (dir, league) => {
+      async (dir, league, sameDay = false) => {
         const res = await fetch("http://127.0.0.1:" + port + "/trial", {
           method: "POST",
           headers: {
@@ -70,6 +70,7 @@ app
           },
           body: JSON.stringify({
             folder: dir,
+            sameDay,
             before: league.overview.simulationDate,
             team: league.controlledTeam,
             version: league.version,
@@ -94,7 +95,7 @@ app
               "A previously completed game differs. Check the trial slot.",
             );
         }
-        await archive.save(dir, result, league.version);
+
         const prior = new Set(
           league.overview.season.games
             .filter((g) => g.result)
@@ -103,6 +104,9 @@ app
         const games = result.overview.season.games.filter(
           (g) => g.result && !prior.has(g.day + ":" + g.teams.join(",")),
         );
+        if (sameDay && games.length)
+          throw Error("Management saves cannot add completed games.");
+        await archive.save(dir, result, league.version);
         const club = games.filter((g) =>
           g.teams.includes(league.controlledTeam),
         );
@@ -292,9 +296,11 @@ app
           await tab('Photos')
           check('photos',has('Link photo folder')&&document.querySelectorAll('.preview .avatar').length===23)
           await tab('Results')
+          check('simulation controls',document.querySelector('select[aria-label="Days to simulate"]')?.options.length===11&&document.body.textContent.includes('Import same-day edits'))
           check('completed games',has('Save matches this snapshot')&&document.querySelectorAll('main tbody tr').length===14)
           await tab('Roster')
           check('NHL',document.querySelectorAll('main tbody tr').length===23)
+          check('line units',document.querySelectorAll('main details select').length===38)
           const tim=Array.from(document.querySelectorAll('tbody button')).find(el=>el.innerText.includes('Tim St'))
           tim.click()
           await pause()

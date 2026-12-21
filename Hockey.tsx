@@ -1,3 +1,4 @@
+import { NativeBatch, LinePlan } from "./Native";
 import { Avatar, PhotoControls } from "./Workspace";
 import React, { useState, useEffect, useRef } from "react";
 import type { League, Player } from "./main";
@@ -547,6 +548,18 @@ export function Roster({ d, open }: Props) {
     });
   const scratch = nhl.filter((p) => plan[p.playerId] === "Scratch").length;
   const total = payroll(d, plan);
+  const moves = org
+    .filter(
+      (p) =>
+        farm !== null &&
+        (plan[p.playerId] === "NHL" || plan[p.playerId] === "AHL") &&
+        assigned(p, d, plan) !== p.team,
+    )
+    .map((p) => ({
+      offset: p.offset,
+      playerId: p.playerId,
+      values: { roster_team: assigned(p, d, plan)! },
+    }));
   return (
     <main className="work">
       <small>
@@ -561,8 +574,17 @@ export function Roster({ d, open }: Props) {
       })}
       <p className="notice">
         Local plan for this snapshot. Scratches stay on payroll. Waivers and
-        game eligibility are unchecked.
+        game eligibility are unchecked. Review call-ups and send-downs in Plan.
+        Scratches stay local and the game may rebuild lines.
       </p>
+      {tab === "Plan" && moves.length > 0 && (
+        <NativeBatch
+          key={JSON.stringify(moves)}
+          d={d}
+          batch={moves}
+          mode="roster"
+        />
+      )}
       <div className="tools">
         {Object.entries(targets).map(([key, players]) => (
           <button
@@ -581,6 +603,13 @@ export function Roster({ d, open }: Props) {
           Reset plan
         </button>
       </div>
+      {(tab === "NHL" || tab === "AHL") && (
+        <LinePlan
+          key={d.version + tab}
+          storage={"lines:" + d.version + ":" + tab}
+          players={targets[tab].filter((p) => plan[p.playerId] !== "Scratch")}
+        />
+      )}
       <div className="tools">
         {search(q, setQ)}
         <Filters

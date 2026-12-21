@@ -132,7 +132,7 @@ export default function PlayerEditor({
           {group === "Equipment" && (
             <p>
               Experimental skater equipment. Only tested options are available.
-              Helmets, gloves, sticks, skates and other unmapped gear remain
+              Gloves, sticks, skates and other unmapped gear remain
               locked.
             </p>
           )}

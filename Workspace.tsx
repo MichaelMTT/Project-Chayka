@@ -307,7 +307,10 @@ export function Results({
   busy,
 }: {
   d: League;
-  simulate: (days: number, policy: { lines: boolean; offers: boolean }) => void;
+  simulate: (
+    days: number,
+    policy: { lines: boolean; offers: boolean; injuries: boolean },
+  ) => void;
   resume: (id: string) => void;
   previous?: League;
   status: string;
@@ -359,6 +362,22 @@ export function Results({
     }
   }
   const games = d.overview.season.games;
+  const [injuries, setInjuries] = useState(false);
+  const turn = !!hosts.length || !!readBoard(line, d.version).length;
+  const today = d.overview.simulationDate;
+  const after = (n: number) =>
+    today
+      ? new Date(Date.parse(today) + 86400000 * n).toISOString().slice(0, 10)
+      : "";
+  const distance = (date: string) =>
+    Math.round((Date.parse(date) - Date.parse(today ?? "")) / 86400000);
+  const nextGame =
+    today && id !== null
+      ? games
+          .filter((g) => !g.result && g.day >= today && g.teams.includes(id))
+          .sort((a, b) => a.day.localeCompare(b.day))[0]
+      : undefined;
+  const until = nextGame ? distance(nextGame.day) : 0;
   const same =
     previous &&
     (current
@@ -421,16 +440,49 @@ export function Results({
         <div className="tools">
           <select
             aria-label="Days to simulate"
-            disabled={!!hosts.length}
-            value={hosts.length ? 1 : days}
+            disabled={turn}
+            value={turn ? 1 : days}
             onChange={(e) => setDays(Number(e.target.value))}
           >
-            {[1, 2, 3, 5, 7].map((n) => (
+            {Array.from({ length: 11 }, (_, i) => i + 1).map((n) => (
               <option value={n} key={n}>
                 {n} day{n > 1 ? "s" : ""}
               </option>
             ))}
           </select>
+          {today && !turn && (
+            <>
+              <label>
+                Stop on{" "}
+                <input
+                  type="date"
+                  value={after(days)}
+                  min={after(1)}
+                  max={after(11)}
+                  onChange={(e) => {
+                    const n = distance(e.target.value);
+                    if (n >= 1 && n <= 11) setDays(n);
+                  }}
+                />
+              </label>
+              {nextGame && (
+                <button
+                  disabled={until < 1 || until > 11}
+                  onClick={() => setDays(until)}
+                >
+                  {until === 0 ? "Game today" : "Next game · " + nextGame.day}
+                </button>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={injuries}
+                  onChange={(e) => setInjuries(e.target.checked)}
+                />{" "}
+                Stop after a new organization injury
+              </label>
+            </>
+          )}
           <button
             className="primary"
             disabled={!!waiting.length || blocked || busy || running || !loaded}
@@ -440,6 +492,7 @@ export function Results({
                 {
                   lines,
                   offers,
+                  injuries: !turn && injuries,
                 },
               )
             }
@@ -484,7 +537,10 @@ export function Results({
         <p>
           Simulate and save starts Faceoff automatically for a fresh session.
           Choose Start and load franchise to pause at Advance Day first. Manual
-          start leaves navigation to you.
+          start leaves navigation to you. To change lines, equipment or
+          assignments in the game, edit in the isolated franchise without
+          advancing, then use Save File → Create New File and Import same-day
+          edits.
         </p>
         <div className="tools">
           {[
@@ -492,6 +548,7 @@ export function Results({
             ["start", "Manual start"],
             ["advance", "Advance one day"],
             ["result", "Import test results"],
+            ["management", "Import same-day edits"],
           ].map(([cmd, label]) => (
             <button
               key={cmd}

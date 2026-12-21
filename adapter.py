@@ -18,6 +18,7 @@ import struct
 
 class Player(BaseModel):
     bio: Bio
+    prospectYear: int|None=None
     portraitId: int
     portraitEnabled: bool
     playerId: int
@@ -72,7 +73,7 @@ def read(folder: Path,capture=None) -> League:
         teams.add(team)
         def field(key):
             return doc.original(offset, key)
-        players[offset] = Player(portraitId=p.portrait_id,portraitEnabled=bool(p.portrait_flag),bio=profile(doc,offset,field),playerId=struct.unpack_from('<H',doc.stream,offset+0x8C)[0],injury=injury(field),offset=offset, name=p.full_name, city=p.city,
+        players[offset] = Player(prospectYear=field("draft_year") if owner==-1 and doc.contract_status(offset)==1 and field("draft_round")==0 and 2026<=field("draft_year")<2155 else None,portraitId=p.portrait_id,portraitEnabled=bool(p.portrait_flag),bio=profile(doc,offset,field),playerId=struct.unpack_from('<H',doc.stream,offset+0x8C)[0],injury=injury(field),offset=offset, name=p.full_name, city=p.city,
             team=team, owner=owner, position=dict(enumerate(["C","LW","RW","LD","RD","G"])).get(field("position"),"—"),
             salary=field("salary"), term=field("term"), statusCode=doc.contract_status(offset),
             typeCode=field("contract_type"))

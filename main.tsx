@@ -27,6 +27,7 @@ import {
   type Stat,
 } from "./Hockey";
 export type Player = {
+  prospectYear: number | null;
   portraitId: number;
   portraitEnabled: boolean;
   bio: Bio;
@@ -157,7 +158,7 @@ async function run(action: "open" | "refresh" | "export", checkpoint?: string) {
 let stopping = false;
 async function simulate(
   days: number,
-  policy: { lines: boolean; offers: boolean },
+  policy: { lines: boolean; offers: boolean; injuries: boolean },
 ) {
   stopping = false;
   useStore.setState({ busy: true, message: "" });
@@ -171,12 +172,39 @@ async function simulate(
           days +
           " · Waiting for Faceoff and checking the new save",
       });
-      const { next, message } = await window.ice.auto(policy);
+      const { next, message } = await window.ice.auto({
+        lines: policy.lines,
+        offers: policy.offers,
+      });
       const league = await window.ice.open(next);
       if (!league || league.version !== next)
         throw Error("Reopen the verified checkpoint in Results.");
-      syncOnline(league, useStore.getState().league);
-      useStore.setState((s) => ({ league, previous: s.league, message }));
+      const previous = useStore.getState().league;
+      const injured =
+        policy.injuries && league.controlledTeam !== null
+          ? league.players.filter(
+              (p) =>
+                p.owner === league.controlledTeam &&
+                p.injury &&
+                !previous?.players.some(
+                  (q) =>
+                    q.playerId === p.playerId &&
+                    q.injury &&
+                    q.injury.start === p.injury?.start,
+                ),
+            )
+          : [];
+      syncOnline(league, previous);
+      useStore.setState((s) => ({
+        league,
+        previous: s.league,
+        message: injured.length
+          ? message +
+            " · Paused for injury · " +
+            injured.map((p) => p.name).join(", ")
+          : message,
+      }));
+      if (injured.length) break;
       if (stopping) break;
     }
   } catch (e) {

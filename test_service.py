@@ -138,3 +138,26 @@ def test_gear_requires_recognized_skater_layout():
             assert field.read(bytes(field.offset)+field.encode(v),0)==v
         with pytest.raises(ValueError):
             field.encode(99)
+
+@pytest.mark.parametrize("same_day,delta,team,accepted",[
+    (True,0,20,True),(True,1,20,False),(True,0,21,False),
+    (False,0,20,False),(False,1,20,True),(False,2,20,False),
+])
+def test_trial_interval(tmp_path,monkeypatch,same_day,delta,team,accepted):
+    from types import SimpleNamespace
+    from datetime import date,timedelta
+    monkeypatch.setattr(service,"token","test")
+    monkeypatch.setattr(service.editor,"source",tmp_path)
+    monkeypatch.setattr(service.editor,"version","base",raising=False)
+    day=date(2026,11,2)
+    league=SimpleNamespace(slot="BeAGM0",controlledTeam=team,
+        overview=SimpleNamespace(simulationDate=day+timedelta(days=delta)))
+    monkeypatch.setattr(service,"read",lambda folder:league)
+    req=service.TrialCheck(folder=tmp_path/"BeAGM0",team=20,before=day.isoformat(),
+        version="base",sameDay=same_day)
+    if accepted:
+        assert service.trial(req,"Bearer test") is league
+    else:
+        with pytest.raises(service.HTTPException) as error:
+            service.trial(req,"Bearer test")
+        assert error.value.status_code==422

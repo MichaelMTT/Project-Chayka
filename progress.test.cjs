@@ -69,6 +69,7 @@ test("two advances require separate verified saves and preserve their parent", a
   for (let n = 1; n < 3; n++) {
     await action("advance");
     await assert.rejects(action("advance"), /Already/);
+    await assert.rejects(action("management"), /advanced day/);
     await assert.rejects(action("result"), /Expected/);
     next = await slot(n);
     await action("result");
@@ -78,8 +79,11 @@ test("two advances require separate verified saves and preserve their parent", a
   await assert.rejects(action("auto"), /Decision required/);
   const result = await action("auto");
   assert.equal(result.next, next.snapshot.version);
+  current = next;
+  next = await slot(4);
+  await action("management");
   const rows = await archive.list();
-  assert.equal(rows.length, 4);
+  assert.equal(rows.length, 5);
   assert.ok(rows.every((r) => r.line === initial));
   const entry = await archive.verify(initial);
   await fs.writeFile(path.join(entry.folder, "INDEX"), "changed");
