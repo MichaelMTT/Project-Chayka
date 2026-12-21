@@ -1,4 +1,28 @@
-# 1.1.2 • release candidate
+# 1.1.3
+
+Blue Line v1.1.3 for Windows includes jsim19's fixes from [#1](https://github.com/MichaelMTT/blue-line/pull/1) and [#2](https://github.com/MichaelMTT/blue-line/pull/2), plus the RC15 test findings in [#3](https://github.com/MichaelMTT/blue-line/pull/3).
+
+## Save protection and recovery
+
+- Blue Line blocks save replacement when Faceoff.exe or the RC15 emulator is running, or when it cannot verify the process list. Close both before choosing Overwrite.
+- After an interrupted replacement, Blue Line can make a hidden backup available again under Results. It verifies the installed slot and original backup against the recorded hashes and revisions. It leaves an existing save untouched.
+- Save folder discovery checks that the internal slot name matches the directory.
+
+## Editor, portraits and updates
+
+- The editor rejects direct changes to stored overall and duplicate pending jersey numbers for teammates.
+- Empty player names no longer match unrelated portrait filenames.
+- The updater rejects missing or invalid installer sizes before downloading.
+
+## Installation
+
+Use Settings > Check for updates, or run Blue-Line-Setup.exe. No uninstall is required. The installer is unsigned. Private updates require an authorized GitHub account.
+
+## Verification and known limits
+
+115 Python and 12 Node tests passed, along with the production build and packaged viewer check. RC15 tests showed that speed changes can leave overall and skating stars unchanged. Automatic recalculation remains unavailable. See [testing](https://github.com/MichaelMTT/blue-line/blob/v1.1.3/TESTING.md) and [known issues](https://github.com/MichaelMTT/blue-line/blob/v1.1.3/KNOWN_ISSUES.md).
+
+# 1.1.2 • published
 
 - Choose Overwrite, Export or Cancel after reviewing a player, batch, roster or host proposal. Overwrite backs up a manual slot and refreshes the open franchise automatically. Faceoff must be closed. Cancel keeps edits available.
 - Results now opens with scores and reload status. Optional roster tools, history and GM planning are grouped below. The Settings page puts updates and folders above the aligned save list.
