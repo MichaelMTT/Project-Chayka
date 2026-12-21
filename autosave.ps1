@@ -1,9 +1,10 @@
-param([Parameter(Mandatory)][string]$Trial,[switch]$PauseOffers,[switch]$PauseLines)
+param([Parameter(Mandatory)][string]$Trial,[switch]$PauseOffers,[switch]$PauseLines,[switch]$Management)
 $ErrorActionPreference='Stop'
 if($Trial -notmatch '^blueline-[a-f0-9]{32}$'){throw 'Unknown trial'}
 $w=Join-Path $PSScriptRoot "trials/$Trial"
 $session=Get-Content "$w/session.json"|ConvertFrom-Json
-if(!(Test-Path "$w/advance.lock")){throw 'No advance pending'}
+if($Management -and (Test-Path "$w/advance.lock")){throw "Advance pending"}
+if(!$Management -and !(Test-Path "$w/advance.lock")){throw 'No advance pending'}
 function Read-TrialScreen {
  $proc=Get-Process -Id $session.pid
  if($session.pipe -ne $Trial -or $proc.Path -ne "$w\rc15\kyty_emulator.exe"){throw 'Trial inactive'}
@@ -27,6 +28,7 @@ function Wait-TrialScreen([string[]]$expected){
 }
 $options=@('hub','decline','trade','save','league','cancel','create','saved','lineup','coach','best')
 $screen=Wait-TrialScreen $options
+if($Management -and $screen -notin 'league','save'){throw 'Expected League menu'}
 for($i=0;$i -lt 5 -and $screen -in 'lineup','coach','best','decline','trade';$i++){
  if($PauseOffers -and $screen -in 'trade','decline'){throw 'Offer paused for your decision. Resolve the offer and resume.'}
  if($PauseLines -and $screen -in 'lineup','coach','best'){throw 'Lineup paused for your decision. Resolve the lineup and resume.'}

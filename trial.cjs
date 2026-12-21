@@ -20,7 +20,7 @@ async function script(file, ...args) {
       {
         cwd: __dirname,
         windowsHide: true,
-        timeout: 125000,
+        timeout: file === "manage.ps1" ? 420000 : 125000,
         stdio: ["ignore", "pipe", "pipe"],
         env: process.env.BLUE_POWERSHELL
           ? {
@@ -87,7 +87,13 @@ function install(
         !snapshot.overview.simulationDate
       )
         throw Error("Open a configured save or checkpoint to start a trial.");
+      const plan =
+        action === "deploy"
+          ? require("./deployment.cjs").deployment(snapshot, policy)
+          : null;
+      if (plan && trial?.sent) throw Error("Finish the pending day first.");
       if (
+        plan ||
         action === "start" ||
         action === "boot" ||
         (action === "auto" && !trial)
@@ -157,7 +163,15 @@ function install(
           ...(policy.offers ? ["-PauseOffers"] : []),
           ...(policy.lines ? ["-PauseLines"] : []),
         );
-      const management = action === "management";
+      if (plan) {
+        await fs.writeFile(
+          path.join(trial.dir, "management.json"),
+          JSON.stringify(plan),
+          { flag: "wx" },
+        );
+        await execute("manage.ps1", "-Trial", trial.id);
+      }
+      const management = action === "management" || !!plan;
       if (management && trial.sent)
         throw Error("Finish importing the advanced day first.");
       if (!management && (!["result", "auto"].includes(action) || !trial.sent))
@@ -174,7 +188,12 @@ function install(
           "Expected one new manual test slot. Use Save File > Create New File.",
         );
       const dir = path.join(root, dirs[0].name);
-      const { message, next } = await readTrial(dir, snapshot, management);
+      const { message, next } = await readTrial(
+        dir,
+        snapshot,
+        management,
+        plan,
+      );
       if ((await version(dir)) !== next)
         throw Error("Trial changed while importing.");
       if (!management)
@@ -185,6 +204,14 @@ function install(
       trial.used.add(dirs[0].name);
       trial.original = next;
       trial.sent = false;
+      if (plan) {
+        trial = undefined;
+        return (
+          "Saved in Results as checkpoint " +
+          next.slice(0, 8) +
+          ". Close the trial and open that checkpoint before continuing."
+        );
+      }
       if (action === "auto") return { next, message };
       return (
         message +

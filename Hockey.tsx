@@ -605,6 +605,7 @@ export function Roster({ d, open }: Props) {
       </div>
       {(tab === "NHL" || tab === "AHL") && (
         <LinePlan
+          version={tab === "NHL" ? d.version : undefined}
           key={d.version + tab}
           storage={"lines:" + d.version + ":" + tab}
           players={targets[tab].filter((p) => plan[p.playerId] !== "Scratch")}

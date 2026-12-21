@@ -15,6 +15,31 @@ type Review = {
     after: string | number;
   }[];
 };
+function Deploy({ request, label }: { request: object; label: string }) {
+  const [busy, wait] = useState(false),
+    [message, tell] = useState("");
+  async function run() {
+    wait(true);
+    tell(
+      "Starting an isolated game. Leave the trial controls untouched until the checkpoint is ready.",
+    );
+    try {
+      tell(await window.ice.trial("deploy", request));
+    } catch (e) {
+      tell(String(e));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="tools">
+      <button className="primary" disabled={busy} onClick={run}>
+        {label}
+      </button>
+      <span role="status">{message}</span>
+    </div>
+  );
+}
 export function NativeBatch({
   d,
   batch,
@@ -73,6 +98,29 @@ export function NativeBatch({
           </button>
         )}
       </div>
+      {mode === "roster" && review && (
+        <>
+          <p>
+            One skater per game checkpoint. Blue Line pauses for waivers and
+            uses Best Lines if the game requires a lineup repair. Close any
+            previous trial first.
+          </p>
+          {batch.length === 1 ? (
+            <Deploy
+              request={{
+                version: d.version,
+                move: {
+                  playerId: batch[0].playerId,
+                  team: batch[0].values.roster_team,
+                },
+              }}
+              label="Apply move in isolated game"
+            />
+          ) : (
+            <p>Choose a single move for game automation.</p>
+          )}
+        </>
+      )}
       {review && (
         <table>
           <thead>
@@ -131,9 +179,11 @@ const role = (p: string) =>
   p === "G" ? "G" : p === "LD" || p === "RD" ? "D" : "F";
 const group = (i: number) => (i < 8 ? 0 : i < 10 ? 1 : 2);
 export function LinePlan({
+  version,
   storage,
   players,
 }: {
+  version?: string;
   storage: string;
   players: Player[];
 }) {
@@ -176,16 +226,32 @@ export function LinePlan({
     );
     save(s);
   }
+  const lines = Object.fromEntries(
+    Object.entries(active)
+      .filter(([k]) => parseInt(k) < 7)
+      .map(([k, id]) => [k, Number(id)]),
+  );
   return (
     <details className="guide">
       <summary>Line combinations · {Object.keys(active).length} / 38</summary>
       <p>
         Local plan for this checkpoint. Injured and scratched players are
         unavailable. Selecting a teammate already on another line swaps their
-        places within that group. Use Edit Lines in the trial and import
-        same-day edits to apply your choices in game.
+        places within that group. Only dressed NHL forwards and defense pairs
+        deploy automatically. Leave unneeded slots empty. Goalies, special teams
+        and affiliate lines stay local. Close any previous trial first.
       </p>
       <div className="tools">
+        {version && Object.keys(lines).length > 0 && (
+          <Deploy
+            request={{ version, lines }}
+            label={
+              "Deploy " +
+              Object.keys(lines).length +
+              " even-strength slots in isolated game"
+            }
+          />
+        )}
         <button onClick={fill}>Fill vacancies by overall</button>
         <button onClick={() => save({})}>Clear lines</button>
       </div>

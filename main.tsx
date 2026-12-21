@@ -115,7 +115,7 @@ declare global {
         lines: boolean;
         offers: boolean;
       }) => Promise<{ next: string; message: string }>;
-      trial: (action: string) => Promise<string>;
+      trial: (action: string, request?: unknown) => Promise<string>;
       photos: (action: string, offset?: number) => Promise<string | null>;
       status: () => Promise<string>;
       history(): Promise<import("./Progress").Checkpoint[]>;

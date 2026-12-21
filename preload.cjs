@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld("ice", {
   save: () => ipcRenderer.invoke("export"),
   photos: (action, offset) => ipcRenderer.invoke("photos", action, offset),
   auto: (policy) => ipcRenderer.invoke("trial", "auto", policy),
-  trial: (action) => ipcRenderer.invoke("trial", action),
+  trial: (action, request) => ipcRenderer.invoke("trial", action, request),
   edit: (action, payload) => ipcRenderer.invoke("edit", action, payload),
   status: () => ipcRenderer.invoke("status"),
 });

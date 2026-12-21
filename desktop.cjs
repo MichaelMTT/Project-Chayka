@@ -61,7 +61,7 @@ app
       require("electron"),
       () => ({ snapshot, folder, locations }),
       archive,
-      async (dir, league, sameDay = false) => {
+      async (dir, league, sameDay = false, plan) => {
         const res = await fetch("http://127.0.0.1:" + port + "/trial", {
           method: "POST",
           headers: {
@@ -106,6 +106,18 @@ app
         );
         if (sameDay && games.length)
           throw Error("Management saves cannot add completed games.");
+        if (
+          plan?.dest != null &&
+          !result.players.some(
+            (p) =>
+              p.playerId === plan.playerId &&
+              p.team === plan.dest &&
+              p.owner === plan.owner,
+          )
+        )
+          throw Error("The saved roster does not contain the requested move.");
+        if (plan && result.version === league.version)
+          throw Error("No save changes detected.");
         await archive.save(dir, result, league.version);
         const club = games.filter((g) =>
           g.teams.includes(league.controlledTeam),
