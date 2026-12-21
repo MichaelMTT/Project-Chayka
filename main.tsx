@@ -48,6 +48,7 @@ export type Player = {
   stats: Stat[];
 };
 export type League = {
+  isTestCopy?: boolean;
   version: string;
   activity:
     | {
@@ -101,6 +102,8 @@ export type League = {
 declare global {
   interface Window {
     ice: {
+      edit: (action: string, payload: unknown) => Promise<unknown>;
+      trial: (action: string) => Promise<string>;
       photos: (action: string, offset?: number) => Promise<string | null>;
       status: () => Promise<string>;
       open(refresh: boolean): Promise<League | undefined>;

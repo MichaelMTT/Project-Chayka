@@ -105,3 +105,36 @@ def test_goalie_rates_and_empty_denominators():
     line.update(goals_against=0,shots_against=0,toi=0)
     v=derive(line,True)
     assert v["save_pct"] is None and v["gaa"] is None
+
+def test_editor_rejects_unreviewed_or_stale(tmp_path):
+    from types import SimpleNamespace
+    from editor import Edit,Editor
+    instance=Editor()
+    request=Edit(version='v1',offset=0,playerId=11)
+    source=SimpleNamespace(players={0:object()},stream=bytes(140)+bytes([11,0]),check_source=lambda:None)
+    instance.bind(source,'v1')
+    with pytest.raises(ValueError,match='Review'):
+        instance.handle('export',request,tmp_path)
+    with pytest.raises(ValueError,match='Snapshot changed'):
+        instance.handle('preview',request.model_copy(update={'version':'v2'}),tmp_path)
+    with pytest.raises(ValueError,match='no longer matches'):
+        instance.handle('fields',request.model_copy(update={'playerId':12}),tmp_path)
+    assert not list(tmp_path.iterdir())
+
+def test_editor_rejects_unknown_and_invalid_changes(monkeypatch):
+    import editor
+    monkeypatch.setattr(editor,'fields',lambda *_:dict(jersey_tuck=dict(
+        min=0,max=2,value=0,step=1,label='Tuck',choices={0:'None',1:'Left',2:'Right'})))
+    for changes in [{'helmet':1},{'jersey_tuck':3},{'jersey_tuck':'1'},{}]:
+        with pytest.raises(ValueError):
+            editor.stage(None,0,changes)
+
+def test_gear_requires_recognized_skater_layout():
+    from editor import GEAR
+    for key,values in [('jersey_tuck',[0,1,2]),('shoulder_pads',[0,1])]:
+        field=GEAR[key]
+        assert list(field.choices)==values
+        for v in values:
+            assert field.read(bytes(field.offset)+field.encode(v),0)==v
+        with pytest.raises(ValueError):
+            field.encode(99)

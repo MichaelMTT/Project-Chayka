@@ -179,12 +179,13 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
             <span>Open franchise</span>
           </button>
           <div className="safety">
-            <ShieldCheck size={15} /> Read only
+            <ShieldCheck size={15} /> Copy only
           </div>
         </div>
       </nav>
       <div className="toolbar">
         <div className="crumb">
+          {d.isTestCopy && <b>Test copy</b>}
           {d.slot} <ChevronRight size={14} /> <strong>{page}</strong>
         </div>
         <div className="quick">
@@ -289,6 +290,18 @@ export function Results({
 }) {
   const id = d.controlledTeam;
   const [all, set] = useState(false);
+  const [trial, setTrial] = useState("");
+  const [running, wait] = useState(false);
+  async function action(command: string) {
+    wait(true);
+    try {
+      setTrial(await window.ice.trial(command));
+    } catch (e) {
+      setTrial(String(e));
+    } finally {
+      wait(false);
+    }
+  }
   const games = d.overview.season.games;
   const same =
     previous &&
@@ -312,6 +325,40 @@ export function Results({
       <small>Save synchronization</small>
       <h1>Simulation results</h1>
       <section className="guide">
+        <h2>One-day trial</h2>
+        <p>
+          Starts a separate RC15 emulator with a copied franchise. In the test
+          window, load the only franchise and highlight Advance Day. Leave it
+          highlighted and return here. Blue Line checks the menu before sending
+          one confirmation.
+        </p>
+        <div className="tools">
+          {[
+            ["start", "Start isolated trial"],
+            ["advance", "Advance one day"],
+            ["result", "Import test results"],
+          ].map(([cmd, label]) => (
+            <button
+              key={cmd}
+              disabled={busy || running}
+              onClick={() => action(cmd)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p>
+          Resolve prompts yourself, then select Save File and Create New File
+          inside the trial. Import checks the date and team without replacing
+          the current franchise.
+        </p>
+        <div className="notice" role="status">
+          {running
+            ? "Working on the trial..."
+            : trial || "Experimental. One advance per trial."}
+        </div>
+      </section>
+      <section className="guide">
         <div className="flex justify-between items-center">
           <h2>
             {status === "synced"
@@ -328,8 +375,7 @@ export function Results({
         </div>
         <p>
           Advance inside NHL 27 and save to {d.slot}. Once saving finishes,
-          reload to verify the pair and compare results. Blue Line cannot
-          advance the game directly.
+          reload to verify the pair and compare results.
         </p>
       </section>
       <div className="tools">

@@ -51,7 +51,7 @@ class League(BaseModel):
     checksums: int
     statsError: str | None
 
-def read(folder: Path) -> League:
+def read(folder: Path,capture=None) -> League:
     for name in ("DATA","INDEX"):
         path = folder / name
         if not path.is_file() or not path.stat().st_size:
@@ -85,11 +85,8 @@ def read(folder: Path) -> League:
     team, summary = overview(doc)
     feed=activity(doc,list(players.values()))
     doc.check_source()
+    if capture:capture(doc)
     return League(activity=feed,overview=summary, controlledTeam=team, slot=doc.slot_name, frames=len(doc.inner), headers=headers, checksums=checksums,
         version=doc.source_file_hash+"."+hashlib.sha256(doc.index).hexdigest(),
         teams={k:doc.team_name(k) if k>=0 else "Unassigned" for k in sorted(teams)},
         players=list(players.values()), statsError=error)
-
-
-
-

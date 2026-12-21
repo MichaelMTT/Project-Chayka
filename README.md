@@ -11,12 +11,12 @@ Launch.cmd opens the CrossCrease Faceoff BeAGM0 under Documents. Use Open franch
 ## Compatibility
 - Tested with CrossCrease Faceoff BeAGM0 and BeAGM12, 8 inner frames. INDEX spans, outer and nested LZ4, DB08 header/data CRCs and source change checks use Bobic1983's parser. Stale CRCs reject import. Other layouts untested.
 - Tested read-only team and player browsing, search, salary and remaining term, API and snapshot round trip. Team labels may use upstream fallback names. Salary is a stored field, not computed payroll. Contract status codes and raw statistics need more validation. Player offsets identify rows within one snapshot only.
-- Writing, historical browsing, simulation, installer and multiplayer unsupported.
+- Copy-only player exports and assisted simulation in isolated trials are available. Live-slot writes, unattended simulation, historical browsing, an installer and multiplayer are unsupported.
 
 Run npm test for synthetic rejection tests. For optional integration use .venv/Scripts/python verify.py "path-to-slot" to export local JSON under ignored exports/. See the October workspace check below.
 
 ## Sources
-Vendor code from https://github.com/Bobic1983/nhl27-savegame-editor at 998e69b0664958894d61022b85b0e735d7ed9f10. MIT and notices in vendor. No upstream GUI launched. Reference review covered repository trees and README files for MyMaddenFranchiseRelease, madden-franchise-editor, madden-franchise, nhl27-pc-faceoff and KytyPS5-nhl. Keep the parser independent of Electron and restrict local access to main-process IPC. No emulator control assumed.
+Vendor code from https://github.com/Bobic1983/nhl27-savegame-editor at 998e69b0664958894d61022b85b0e735d7ed9f10. MIT and notices in vendor. No upstream GUI launched. Reference review covered repository trees and README files for MyMaddenFranchiseRelease, madden-franchise-editor, madden-franchise, nhl27-pc-faceoff and KytyPS5-nhl. Keep the parser independent of Electron and restrict local access to main-process IPC.
 
 
 
@@ -43,12 +43,27 @@ Use Launch October.cmd for CrossCrease BeAGM8. Run npm run build and then node_m
 ## Photos and navigation
 Use Ctrl+K to find a player on any page. Photos links one local folder. Use unique full names (accent-insensitive) or positive enabled portrait IDs, for example Tim Stutzle.jpg or 20377.png on the tested October checkpoint. Matching uses direct children only. Relink or reload to rescan. PNG and JPEG files up to 12 MB are supported. A profile override stores a resized PNG in Electron userData/local-photos. Reset photo removes that override. Unlink folder forgets the folder without deleting the originals. No photos are packaged or included in JSON.
 
-## Simulation feasibility
+## Emulator-assisted trial
 Results monitors SHA-256 of both files in the open slot every five seconds. Advance manually in NHL 27, save to that slot and wait for saving to finish. Reload to run full validation. Newly completed games are highlighted against the previous distinct in-session snapshot on refresh, with matching team, year, slot and nondecreasing date. Opening another slot starts a new comparison. A changed hash alone cannot prove that saving is finished.
 
-The installed RC15 executable contains KYTY_INPUT_PIPE and KYTY_INPUT_FILE. Faceoff's inputPipe.cpp documents controller input and frame capture, and hostInput.cpp initializes the optional test hooks. No dedicated franchise advance command was identified. No emulator controls are enabled or sent. Controller automation still requires a disposable test franchise, positive menu detection, prompt handling and a verified save/reload cycle before use.
+The trial requires the existing Documents/CrossCrease/Faceoff RC15 installation, its game_path.txt, Profile0, PowerShell 7 (pwsh), py with Pillow, and tesseract on PATH. One trial uses roughly 1.1 GB for its isolated emulator, cache and saves. Trials remain under trials/ after the game exits.
+
+1. Open the original CrossCrease slot. In Results choose Start isolated trial. A new emulator launches with copies of the selected slot and Profile0 in its own working directory.
+2. Load the copied franchise inside the test emulator. Highlight Advance Day without selecting it. Switch back to Blue Line and click Advance one day. The helper checks the session process, captures only its client window, uses OCR and highlight checks, and sends Cross once to the trial pipe. This is an experimental English UI workflow. Unsupported layouts may be refused.
+3. Handle waiver, lineup and other prompts inside the trial. Verify the new date. Use Save File and choose Create New File once. Wait for save completion. Do not use the live emulator for this step.
+4. Import test results in Blue Line. The new manual slot is read separately. The app checks team, internal slot and exactly one calendar day before reporting new games and writing trial-results.json to the trial directory. It does not merge the trial into the original. Close the test emulator when finished. Trial controls retain the session until Blue Line exits or another trial starts.
+
+The installed build supports KYTY_INPUT_PIPE and KYTY_INPUT_FILE. Its shot command returns unsupported, so the app uses PrintWindow. No direct franchise API was found. The isolated test produced different outcomes across two runs. No game prompt is resolved automatically by the desktop app.
 
 - https://github.com/MatusRiedl/nhl27-pc-faceoff/blob/HEAD/src/graphics/presentation/window/inputPipe.cpp
 - https://github.com/MatusRiedl/nhl27-pc-faceoff/blob/HEAD/src/graphics/presentation/window/hostInput.cpp
 
 Run node --test media.test.cjs for filename matching and save pair changes. The media test mocks the native image decoder. The October Electron check verifies the roster preview and 14 finished Ottawa games.
+
+## Player editor
+Open a profile, choose Edit a copy, change fields, review and export. The current profile always reflects the loaded source. Reload an exported slot manually to make further edits. Each export uses a new timestamped job under Electron userData/exports containing the original paired backup under the slot, the edited pair, upstream verification and an audit file. Use only successfully verified output. Failed jobs named pending are not import candidates. The app never installs the edited copy over the live save.
+
+- A one-use review ticket binds the exact edits to the player and source hash. Duplicate checks, source rechecks, upstream compression and CRC verification are retained. Data expansion is refused. A separate full read of the output validates the actual field values and slot identity.
+- Attributes use the upstream base, growth and shown-overall logic. For relevant skater edits an unidentified growth row blocks export. In-game ratings may be recalculated. Preferred number is not the authoritative roster number.
+- Editable groups depend on player and verified layout. Salary changes require a verified payroll team. Role changes, contract terms and contract type are experimental. A health action clears the upstream injury fields together. No free-form career, trade, roster ownership, or draft edits are exposed.
+- Experimental equipment is limited to recognized 11-frame skater saves with matching adjacent record strides and known values. Jersey tuck at record-relative 0x300 uses 0/1/2 (none/left/right), and shoulder pads at 0x358 use 0/1 (small/big). Verified using controlled changes and an in-game reload on one Ottawa skater. No assumption of coverage for other layouts. Other equipment is locked.

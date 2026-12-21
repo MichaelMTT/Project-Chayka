@@ -4,6 +4,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 import uvicorn
 from adapter import League, read
+from editor import editor, Edit
 from season import changes
 from pydantic import ValidationError
 
@@ -35,7 +36,8 @@ def load(request: Request, authorization: str = Header("")) -> League:
     if not token or not secrets.compare_digest(authorization,"Bearer "+token):
         raise HTTPException(401)
     try:
-        league = read(request.folder)
+        captured=[]
+        league = read(request.folder,captured.append)
     except Exception as exc:
         logging.exception("Import rejected")
         raise HTTPException(422, "Cannot verify this slot. "+str(exc)) from exc
@@ -47,14 +49,53 @@ def load(request: Request, authorization: str = Header("")) -> League:
         db.execute("INSERT OR REPLACE INTO latest VALUES(?,?)",(str(request.folder.resolve()),league.version))
         db.execute("INSERT INTO snapshots(folder,version,payload) VALUES(?,?,?) ON CONFLICT(folder,version) DO UPDATE SET payload=excluded.payload",
             (str(request.folder.resolve()),league.version,zlib.compress(league.model_dump_json().encode())))
+    editor.bind(captured[0],league.version)
     return league
+
+@app.post("/edit/{action}")
+def edit(action:str,req:Edit,authorization:str=Header("")):
+    if not token or not secrets.compare_digest(authorization,"Bearer "+token):
+        raise HTTPException(401)
+    try:
+        return editor.handle(action,req,Path(os.environ["ICE_DB"]).parent/"exports")
+    except Exception as exc:
+        logging.exception("Edit rejected")
+        raise HTTPException(422,"Edit rejected. "+str(exc)) from exc
+
+class TrialCheck(BaseModel):
+    folder:Path
+    before:str
+    team:int
+    version:str
+
+@app.post("/trial")
+def trial(req:TrialCheck,authorization:str=Header("")):
+    from datetime import date,timedelta
+    if not token or not secrets.compare_digest(authorization,"Bearer "+token):
+        raise HTTPException(401)
+    try:
+        if not editor.source or editor.version!=req.version:
+            raise ValueError("Source snapshot changed.")
+        league=read(req.folder)
+        if league.slot!=req.folder.name or league.controlledTeam!=req.team or league.overview.simulationDate!=date.fromisoformat(req.before)+timedelta(days=1):
+            raise ValueError("The test result does not match the requested team, slot and one-day interval.")
+        return league
+    except Exception as exc:
+        raise HTTPException(422,str(exc)) from exc
 
 if __name__ == "__main__":
     if not token:
         sys.exit("Launch through Electron")
     import threading
     def watch_parent():
-        sys.stdin.buffer.read()
+        if os.name == "nt":
+            # A blocking read can stall Windows workers inheriting stdin.
+            import ctypes, msvcrt, time
+            handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno()))
+            while ctypes.windll.kernel32.PeekNamedPipe(handle, None, 0, None, None, None):
+                time.sleep(0.5)
+        else:
+            sys.stdin.buffer.read()
         os._exit(0)
     threading.Thread(target=watch_parent, daemon=True).start()
     sock = socket.socket()
@@ -62,6 +103,3 @@ if __name__ == "__main__":
     sock.listen()
     print(sock.getsockname()[1],flush=True)
     uvicorn.Server(uvicorn.Config(app,log_level="warning")).run(sockets=[sock])
-
-
-

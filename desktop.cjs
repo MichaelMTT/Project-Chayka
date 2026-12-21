@@ -35,6 +35,98 @@ app
       snapshot,
       folder,
     }));
+    require("./trial.cjs").install(
+      require("electron"),
+      () => ({ snapshot, folder }),
+      async (dir, league) => {
+        const res = await fetch("http://127.0.0.1:" + port + "/trial", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            folder: dir,
+            before: league.overview.simulationDate,
+            team: league.controlledTeam,
+            version: league.version,
+          }),
+        });
+        const result = await res.json();
+        if (!res.ok) throw Error(String(result.detail));
+        const prior = new Set(
+          league.overview.season.games
+            .filter((g) => g.result)
+            .map((g) => g.day + ":" + g.teams.join(",")),
+        );
+        const games = result.overview.season.games.filter(
+          (g) => g.result && !prior.has(g.day + ":" + g.teams.join(",")),
+        );
+        const club = games.filter((g) =>
+          g.teams.includes(league.controlledTeam),
+        );
+        const summary = club
+          .map(
+            (g) =>
+              result.teams[g.teams[1]] +
+              " " +
+              g.result.away +
+              " at " +
+              result.teams[g.teams[0]] +
+              " " +
+              g.result.home +
+              " (" +
+              g.result.finish +
+              ")",
+          )
+          .join(", ");
+        await fs.writeFile(
+          path.join(dir, "../../../trial-results.json"),
+          JSON.stringify(result, null, 2),
+        );
+        return (
+          "Test copy verified through " +
+          result.overview.simulationDate +
+          ". " +
+          games.length +
+          " new NHL results. " +
+          (summary || "No new game for your team.") +
+          " Test slot: " +
+          dir
+        );
+      },
+    );
+    ipcMain.handle("edit", async (_, action, payload) => {
+      if (
+        !snapshot ||
+        !["fields", "preview", "export"].includes(action) ||
+        payload.version !== snapshot.version
+      )
+        throw Error("Reload the current snapshot.");
+      const response = await fetch(
+        "http://127.0.0.1:" + port + "/edit/" + action,
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok)
+        throw Error(
+          typeof result.detail === "string"
+            ? result.detail
+            : "Invalid player edits",
+        );
+      if (action === "export" && !process.argv.includes("--smoke"))
+        require("electron").shell.showItemInFolder(
+          path.join(result.folder, "DATA"),
+        );
+      return result;
+    });
     ipcMain.handle("open", async (_, refresh) => {
       const dir = refresh
         ? folder
@@ -64,6 +156,10 @@ app
       const data = await response.json();
       if (!response.ok) throw Error(data.detail);
       folder = dir;
+      data.isTestCopy = path
+        .relative(path.join(__dirname, "trials"), dir)
+        .split(path.sep)[0]
+        .startsWith("blueline-");
       snapshot = data;
       return data;
     });
@@ -105,7 +201,22 @@ app
         process.argv.includes("--october") ? "BeAGM8" : "BeAGM0",
       );
     }
-    await win.loadFile("dist/index.html", {
+    const testArg = process.argv.find((arg) => arg.startsWith("--trial-slot="));
+    if (testArg) {
+      const relative = testArg.slice("--trial-slot=".length);
+      if (!/^blueline-[a-f0-9]{32}\/BeAGM[0-9]+$/.test(relative))
+        throw Error("Bad trial path");
+      const [trial, slot] = relative.split("/");
+      folder = path.join(
+        __dirname,
+        "trials",
+        trial,
+        "_SaveData",
+        "PPSA34063",
+        slot,
+      );
+    }
+    await win.loadFile(path.join(__dirname, "dist/index.html"), {
       query: { home: folder ? "yes" : "no" },
     });
     if (process.argv.includes("--smoke")) {
@@ -142,6 +253,22 @@ app
           const tim=Array.from(document.querySelectorAll('tbody button')).find(el=>el.innerText.includes('Tim St'))
           tim.click()
           await pause()
+          const editButton=()=>Array.from(document.querySelectorAll('dialog button')).find(b=>b.innerText==='Edit a copy')
+          check('editor button',!!editButton())
+          editButton().click()
+          await pause()
+          const button=label=>Array.from(document.querySelectorAll('dialog button')).find(b=>b.innerText.startsWith(label))
+          for(let i=0;i<10&&!button('Attributes');i++)await pause()
+          check('attributes',!!button('Attributes'))
+          button('Attributes').click()
+          await pause()
+          const speed=Array.from(document.querySelectorAll('.editgrid label')).find(l=>l.innerText.startsWith('Speed')).querySelector('input')
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(speed,'94')
+          speed.dispatchEvent(new Event('input',{bubbles:true}))
+          await pause()
+          button('Review changes').click()
+          for(let i=0;i<20&&!button('Export verified copy');i++)await pause()
+          check('verified preview',!!button('Export verified copy')&&has('1 growth values'))
           check('details',has('Playmaker')&&has('Deking')&&has('Germany')&&has('Elite potential'))
           document.querySelector('dialog button').click()
           await pause()

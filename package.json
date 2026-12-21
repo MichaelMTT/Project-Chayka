@@ -6,7 +6,9 @@
   "scripts": {
     "test": ".venv\\Scripts\\python.exe -m pytest test_service.py",
     "build": "tsc && vite build",
-    "start": "npm run build && electron ."
+    "start": "npm run build && electron .",
+    "trial": "pwsh -NoProfile -File trial.ps1",
+    "advance": "pwsh -NoProfile -File advance.ps1"
   },
   "keywords": [],
   "author": "",

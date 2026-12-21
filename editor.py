@@ -1,0 +1,157 @@
+"""One read-only source per desktop session. All edits are copy-only."""
+from __future__ import annotations
+from copy import copy
+from datetime import datetime, timezone
+from pathlib import Path
+import hashlib, json, secrets, struct, threading
+from pydantic import BaseModel, StrictInt, StrictStr, ConfigDict
+from adapter import NHL27Document, read
+from profiles import GOALIE, COUNTRIES, STYLES, POSITIONS, POTENTIAL
+from nhl27_fields import FIELD_MAP, NHL27Field
+# Per-record fields in the verified 964-byte skater layout only. The editor
+# still handles encoding, compressed stream reconstruction and verification.
+GEAR={
+ "jersey_tuck":NHL27Field("jersey_tuck","Jersey tuck",0x300,4,maximum=2,choices={0:"No tuck",1:"Left tuck",2:"Right tuck"}),
+ "shoulder_pads":NHL27Field("shoulder_pads","Shoulder pads",0x358,4,maximum=1,choices={0:"Small",1:"Big"}),
+}
+FIELD_MAP.update(GEAR)
+from nhl27_stats import HEAL_VALUES
+from nhl27_payroll import verified_teams
+from nhl27_growth import ATTRIBUTE_KEYS
+
+class Edit(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    offset:StrictInt
+    playerId:StrictInt
+    version:str
+    values:dict[str,StrictInt|StrictStr]={}
+    ticket:str|None=None
+
+GROUPS={
+ "Biography":"first_name last_name birthplace birth_year birth_month birth_day nationality height weight shoots jersey",
+ "Role":"position secondary_position player_type fighting_tendency potential precision",
+ "Contract":"salary term contract_type",
+ "Portrait":"portrait_flag portrait_id",
+}
+LABELS={"jersey":"Preferred jersey number","precision":"Potential accuracy","term":"Remaining years","salary":"Annual salary ($)","portrait_flag":"In-game portrait","portrait_id":"Game portrait ID","shoots":"Hand","active_overall":"Stored overall"}
+OPTIONS={"shoots":{0:"Left",1:"Right"},"nationality":COUNTRIES,"portrait_flag":{0:"Disabled",1:"Enabled"},
+ "contract_type":{0:"One-way",1:"Two-way"},"fighting_tendency":dict(enumerate(["Never","Rarely","Sometimes","Often"])),
+ "precision":dict(enumerate(["High","Medium 1","Medium 2","Medium 3","Low 4","Low 5"]))}
+
+def fields(doc,offset):
+    role=doc.position(offset)
+    goalie=role==4
+    levels=POTENTIAL["G" if goalie else "D" if role==3 else "F"]+["Elite","Franchise"]
+    positions={i:v for i,v in enumerate(POSITIONS) if (i==5)==goalie}
+    styles={0:"Stand-up",1:"Hybrid",2:"Butterfly"} if goalie else {k:v for k,v in STYLES.items() if (k<=4)==(role==3)}
+    options={**OPTIONS,"player_type":styles,"position":positions,"secondary_position":{**positions,255:"None"},
+             "potential":dict(enumerate(levels,1))}
+    groups={k:v.split() for k,v in GROUPS.items()}
+    groups["Attributes"]=[k for k in FIELD_MAP if k.startswith("active_") and doc.field_enabled(offset,k)]
+    if not goalie and offset+964 in doc.players and offset-964 in doc.players and len(doc.inner)==11 and all(
+            doc.original(offset,key) in f.choices for key,f in GEAR.items()):
+        groups["Equipment"]=list(GEAR)
+    result={}
+    for group,keys in groups.items():
+        if group=="Contract" and (doc.contract_status(offset)!=0 or doc.team_ids(offset)[1] not in verified_teams(doc)):
+            continue
+        for key in keys:
+            f=doc.field_for(offset,key)
+            value=doc.original(offset,key)
+            label=LABELS.get(key) or (GOALIE.get(key[7:]) if goalie and key.startswith("active_") else None) or key.removeprefix("active_").replace("_"," ").capitalize()
+            choices=options.get(key,f.choices)
+            if choices and value not in choices:
+                continue
+            result[key]=dict(group=group,label=label,value=value,choices=choices,
+                min=max(1,f.minimum) if key.startswith("active_") or key in ("term","salary") else f.minimum,
+                max=f.maximum,step=5000 if key=="salary" else 1)
+    if doc.original(offset,"injury_type") or doc.original(offset,"injury_date"):
+        result["heal"]=dict(group="Health",label="Injury",value=0,choices={0:"Keep injury",1:"Heal injury"},min=0,max=1,step=1)
+    return result
+
+def stage(doc,offset,values):
+    spec=fields(doc,offset)
+    changes={}
+    review=[]
+    for k,v in values.items():
+        if k not in spec:raise ValueError("Unsupported edit: "+k)
+        f=spec[k]
+        if v==f["value"]:continue
+        if type(v)!=type(f["value"]):raise ValueError("Wrong type for "+f["label"])
+        if type(v)==int:
+            if not f["min"]<=v<=f["max"] or v%f["step"] or (f["choices"] and v not in f["choices"]):
+                raise ValueError("Invalid value for "+f["label"])
+        elif k=="birthplace":
+            v=v.strip().upper()
+        options=f["choices"] or {}
+        review.append(dict(label=f["label"],before=options.get(f["value"],f["value"]),after=options.get(v,v)))
+        if k=="heal":changes.update(HEAL_VALUES)
+        else:changes[k]=v
+    if not changes:raise ValueError("Change at least one field.")
+    doc.stage(offset,changes)
+    if not doc.pending:raise ValueError("No changes.")
+    if doc.position(offset)!=4 and any(k in ATTRIBUTE_KEYS for k in changes):
+        doc.growth_shifts()
+        if offset not in (getattr(doc,"_growth_rows",None) or {}):
+            raise ValueError("No verified growth record for this player. Attribute export blocked.")
+    return dict(changes=review,base=len(doc.base_shifts()),growth=len(doc.growth_shifts()),
+                mirrors=len(doc.shown_overall_mirrors()),payroll=len(doc.payroll_plan()))
+
+class Editor:
+    def __init__(self):
+        self.lock=threading.RLock()
+        self.source=None
+        self.preview=None
+
+    def bind(self,doc,version):
+        with self.lock:
+            self.source=doc
+            self.version=version
+            self.preview=None
+
+    def handle(self,action,req,root):
+        with self.lock:
+            if not self.source or self.version!=req.version:
+                raise ValueError("Snapshot changed. Reload the save.")
+            doc=copy(self.source)
+            doc.pending={}
+            doc.check_source()
+            if req.offset not in doc.players or struct.unpack_from("<H",doc.stream,req.offset+0x8C)[0]!=req.playerId:
+                raise ValueError("Player no longer matches this snapshot.")
+            if action=="fields":return fields(doc,req.offset)
+            if action=="preview":
+                review=stage(doc,req.offset,req.values)
+                ticket=secrets.token_hex(24)
+                self.preview=(ticket,req,doc,review)
+                return dict(**review,ticket=ticket)
+            if action!="export" or not self.preview or req.ticket!=self.preview[0] or req.model_copy(update={"ticket":None})!=self.preview[1]:
+                raise ValueError("Review the current changes first.")
+            _,_,staged,review=self.preview
+            self.preview=None
+            return export_copy(staged,root,review,self.version)
+
+def export_copy(doc,root,review,version):
+    root=Path(root).resolve()
+    if root.is_relative_to(doc.source.parent):raise ValueError("Output must be outside the source slot.")
+    root.mkdir(parents=True,exist_ok=True)
+    stamp=datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+    job=root/(stamp+"-"+secrets.token_hex(4))
+    job.mkdir()
+    stage_dir=job/"pending"
+    if not doc.slot_name.startswith("BeAGM") or not doc.slot_name[5:].isdigit():raise ValueError("Unexpected slot name.")
+    output,report=doc.export(stage_dir,confirm_expand=lambda _:False)
+    checked=[]
+    league=read(stage_dir,capture=checked.append)
+    decoded=checked[0]
+    if league.slot!=doc.slot_name or any(decoded.original(off,k)!=v for (off,k),v in doc.pending.items()):
+        raise ValueError("Independent field validation failed.")
+    for name,expected in (("DATA",doc.data),("INDEX",doc.index)):
+        if (stage_dir/"original"/name).read_bytes()!=expected:raise ValueError("Backup mismatch")
+    doc.check_source()
+    audit=dict(slot=league.slot,source=version,output=league.version,checksums=league.checksums,
+               timestamp=stamp,review=review,inGameVerified=False)
+    (job/"audit.json").write_text(json.dumps(audit,indent=2),encoding="utf8")
+    stage_dir.rename(job/league.slot)
+    return dict(folder=str(job/league.slot),checksums=league.checksums,slot=league.slot)
+
+editor=Editor()

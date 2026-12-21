@@ -106,6 +106,7 @@ function fmt(key: string, v: number | null) {
   return String(v);
 }
 export type Props = { d: League; open: (p: Player) => void };
+import PlayerEditor from "./PlayerEditor";
 export function Profile({
   d,
   p,
@@ -146,6 +147,7 @@ export function Profile({
             .join(" · ")}
         </div>
       </div>
+      <PlayerEditor d={d} p={p} />
       <PhotoControls p={p} />
       <small>
         {p.portraitEnabled && p.portraitId > 0
