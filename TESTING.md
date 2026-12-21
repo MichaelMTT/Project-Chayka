@@ -1,5 +1,13 @@
 # Verification log • Windows RC15
 
+## 1.1.2
+
+- PASS — Verified programmatically only. 104 Python and 10 Node tests passed. Production build, installer extraction and packaged viewer smoke passed. Profile and roster previously shared a React key, retaining a stale editor after overwrite. The repeated desktop round trip with distinct keys left one profile open. Reopening its fields sent the new revision b285f3f9, confirmed by the backend, and showed 78. No stale request remained.
+
+- PASS — Verified in-game. In an isolated Electron profile with a disposable manual BeAGM11 slot, reviewed Tim Stützle's assigned number 18 to 78. Cancel kept the proposed value and cleared the review. Reviewed again and chose Overwrite. The original backup matched byte for byte. Independently reparsing the result gave 78 in the player and registration records, 33 checksums and unchanged slot metadata. A fresh RC15 session opened the overwritten slot and displayed 78 in League → Edit Player. All 39 monitored live files retained their hashes. Local evidence in release/VerificationShots/overwrite-card.jpg.
+- PASS — Verified programmatically only. Inspected Overview, Results, Roster, Studio and Settings at 1344 and 1024 pixels wide on BeAGM8. Checked the save reload controls, hidden roster tools, blocked Apply with no export, score list, review actions, pending field indicators and reset. The previous version's simulated day controls remain absent.
+- NOT TESTED. Online host, draft-class and batch overwrites have not been exercised through the full Windows and in-game round trip. Start with a disposable manual slot. Review the proposed values, select Cancel, verify the draft, then review and select Export. Confirm the original slot hash is unchanged. Review again, close all game sessions and choose Overwrite. Confirm the latest backup under Results, reload the slot via Franchise → Load and compare the changed players and a control player. Restore the backup and compare with the original.
+
 ## 1.1.1
 
 - PASS — Verified programmatically only. 104 Python and 10 Node tests. Legacy boot, auto, advance and result IPC requests are rejected without running a helper. Same-day imports and archived checkpoint hash checks remain covered.

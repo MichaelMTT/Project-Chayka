@@ -1,4 +1,10 @@
-# 1.1.1 • release candidate
+# 1.1.2 • release candidate
+
+- Choose Overwrite, Export or Cancel after reviewing a player, batch, roster or host proposal. Overwrite backs up a manual slot and refreshes the open franchise automatically. Faceoff must be closed. Cancel keeps edits available.
+- Results now opens with scores and reload status. Optional roster tools, history and GM planning are grouped below. The Settings page puts updates and folders above the aligned save list.
+- Added pending counts, original values, discard confirmation and read-only overall. Hide import controls until a matching roster session exists. The earlier game-launching Advance Day feature remains removed.
+
+# 1.1.1 • development build
 
 - Removed Advance Day and Simulate and save. Play or simulate in NHL 27, save, then use Results → Reload results for the same slot. Choose a different slot in the picker if needed.
 - Existing checkpoints remain accessible. Opening an isolated game is optional for roster work.
