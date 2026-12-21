@@ -45,3 +45,8 @@ test("private metadata uses latest and CDN downloads do not forward authorizatio
     /Unexpected/,
   );
 });
+
+test("installer metadata must include a positive integer size", () => {
+  for (const size of [undefined, "100", 0.5])
+    assert.throws(() => select([{ tag_name: "v2.0.0", assets: [{ ...asset, size }] }], "1.0.0"), /digest/);
+});

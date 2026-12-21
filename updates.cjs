@@ -19,11 +19,12 @@ function select(releases, version = current) {
       !newer(r.tag_name.slice(1))
     )
       continue;
-    const asset = r.assets.find((a) => a.name === "Blue-Line-Setup.exe");
+    const asset = Array.isArray(r.assets) && r.assets.find((a) => a.name === "Blue-Line-Setup.exe");
     if (
       !asset ||
       !Number.isSafeInteger(asset.id) ||
       !/^sha256:[a-f0-9]{64}$/.test(asset.digest) ||
+      !Number.isSafeInteger(asset.size) ||
       asset.size < 1 ||
       asset.size > 1e9
     )

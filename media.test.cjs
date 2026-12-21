@@ -75,3 +75,9 @@ test("pair status and bounded local portrait import", async (t) => {
   await fs.rmdir(file("local-photos"));
   await fs.rmdir(folder);
 });
+
+test("empty normalized names require an enabled portrait ID", () => {
+  const player = { ...one, name: "---" };
+  assert.equal(matchFolder([player], ["_.png"]).size, 0);
+  assert.deepEqual([...matchFolder([player], ["_.png", "17.jpg"]).values()], ["17.jpg"]);
+});

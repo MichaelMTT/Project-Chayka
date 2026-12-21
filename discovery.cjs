@@ -24,7 +24,7 @@ async function valid(key, dir) {
           if (
             (await file(name + "/DATA")) &&
             (await file(name + "/INDEX")) &&
-            (await file(name + "/NAME")) &&
+            (await fs.readFile(path.join(dir, name, "NAME"))).toString("utf8").replace(/\0+$/, "") === name &&
             (await file(name + "/sce_sys/param.bin"))
           )
             return true;
