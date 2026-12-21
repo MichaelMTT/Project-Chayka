@@ -1,0 +1,55 @@
+import React,{useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {create} from 'zustand'
+import {useReactTable,getCoreRowModel,getSortedRowModel,getPaginationRowModel,ColumnDef} from '@tanstack/react-table'
+import './style.css'
+
+type Player={offset:number,name:string,city:string,team:number,position:string,salary:number,term:number,statusCode:number,typeCode:number,stats:Record<string,unknown>[]}
+type League={slot:string,controlledTeam:number|null,teams:Record<string,string>,players:Player[],checksums:number,statsError:string|null}
+declare global {interface Window{ice:{open(refresh:boolean):Promise<League|undefined>,save():Promise<string|undefined>}}}
+const useStore=create<{league?:League,busy:boolean,message:string}>(()=>({busy:false,message:''}))
+const money=(x:number)=>'$'+x.toLocaleString('en-US')
+async function run(action:'open'|'refresh'|'export'){
+ useStore.setState({busy:true,message:''})
+ try{
+  if(action==='export') useStore.setState({message:await window.ice.save()||''})
+  else{
+   const league=await window.ice.open(action==='refresh')
+   if(league)useStore.setState({league})
+  }
+ }catch(e){useStore.setState({message:String(e)})}
+ finally{useStore.setState({busy:false})}
+}
+function Browser({data:d}:{data:League}){
+ const [query,setQuery]=useState('')
+ const [team,setTeam]=useState('')
+ const [picked,pick]=useState<Player>()
+ const players=React.useMemo(()=>d.players.filter(p=>(!team||String(p.team)===team)&&p.name.toLowerCase().includes(query.toLowerCase().trim())),[query,team,d])
+ const columns=React.useMemo<ColumnDef<Player>[]>(()=>[
+  {accessorKey:'name',header:'Player'},{id:'club',accessorFn:p=>d.teams[p.team],header:'Team'},
+  {accessorKey:'position',header:'Pos'},{accessorKey:'salary',header:'Annual salary'},{accessorKey:'term',header:'Years'}
+ ],[d])
+ const t=useReactTable({data:players,columns,getCoreRowModel:getCoreRowModel(),getSortedRowModel:getSortedRowModel(),getPaginationRowModel:getPaginationRowModel(),initialState:{pagination:{pageIndex:0,pageSize:12}}})
+ const p=picked&&players.includes(picked)?picked:t.getRowModel().rows[0]?.original
+ return <main><small>{d.slot}　 /　 {d.checksums} DATA CHECKSUMS PASSED</small>
+ <h1>League database</h1>
+ <div className="flex gap-3 items-center mb-5"><input type="search" placeholder="Search players" aria-label="Search players" value={query} onChange={e=>setQuery(e.target.value)}/>
+ <select aria-label="Team" value={team} onChange={e=>setTeam(e.target.value)}><option value="">All teams</option>{Object.entries(d.teams).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+ <span>{players.length.toLocaleString()} players</span></div>
+ <div className="grid grid-cols-[1fr_28%] gap-5 items-start"><section>
+ <table><thead><tr>{t.getFlatHeaders().map(h=><th key={h.id}><button onClick={h.column.getToggleSortingHandler()}>{String(h.column.columnDef.header)} {h.column.getIsSorted()==='asc'?'↑':h.column.getIsSorted()?'↓':''}</button></th>)}</tr></thead>
+ <tbody>{t.getRowModel().rows.map(({original:r})=><tr key={r.offset} className={p===r?'selected':''} onClick={()=>pick(r)}><td><button>{r.name}</button></td><td>{d.teams[r.team]}</td><td>{r.position}</td><td>{money(r.salary)}</td><td>{r.term}</td></tr>)}</tbody></table>
+ <footer className="flex justify-between items-center p-3"><button disabled={!t.getCanPreviousPage()} onClick={()=>{pick(undefined);t.previousPage()}}>Previous</button>{players.length?t.getState().pagination.pageIndex+1:0} / {t.getPageCount()}<button disabled={!t.getCanNextPage()} onClick={()=>{pick(undefined);t.nextPage()}}>Next</button></footer></section>
+ {p&&<section className="p-6"><small>PLAYER PROFILE　 /　 {p.position}</small><h2>{p.name}</h2>{d.teams[p.team]}<hr/>City　{p.city||'Unavailable'}<hr/><small>ANNUAL SALARY</small><h2>{money(p.salary)}</h2>{p.term} years remaining<br/>{['One-way','Two-way'][p.typeCode]||'Type unavailable'} · Status code {p.statusCode}<hr/>{d.statsError?'Statistics unavailable':p.stats.length+' stat records in export'}</section>}</div></main>
+}
+function App(){
+ const {league,busy,message}=useStore()
+ return <><header className="flex items-center gap-4"><b className="mr-auto">///　BLUE LINE</b><small>READ ONLY</small>
+ {league&&<><button disabled={busy} onClick={()=>run('refresh')}>Reload</button><button disabled={busy} onClick={()=>run('export')}>Export JSON</button></>}
+ <button className="primary" disabled={busy} onClick={()=>run('open')}>Open franchise</button></header>
+ {(message||busy)&&<div role="status" className="p-4 bg-slate-800">{busy?'Working…':message}</div>}
+ {league?<Browser data={league} key={league.slot}/>:<main className="max-w-3xl mx-auto mt-[12vh]"><small>NHL 27　 /　 FRANCHISE COMPANION</small><h1>Explore your franchise</h1>
+ <section className="p-8"><h2>Select a save slot</h2>Choose a BeAGM folder containing DATA and INDEX. Blue Line verifies the pair and stores a local snapshot. Your game files stay untouched.
+ <div className="mt-7"><button className="primary" disabled={busy} onClick={()=>run('open')}>Choose folder　→</button></div></section></main>}</>
+}
+createRoot(document.getElementById('root')!).render(<App/>)

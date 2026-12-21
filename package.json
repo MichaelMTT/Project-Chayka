@@ -1,0 +1,28 @@
+{
+  "name": "companion",
+  "version": "1.0.0",
+  "description": "",
+  "main": "desktop.cjs",
+  "scripts": {
+    "test": ".venv/Scripts/python.exe -m pytest test_service.py",
+    "build": "tsc && vite build",
+    "start": "npm run build && electron ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-table": "^8.21.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "zustand": "^5.1.0"
+  }
+}

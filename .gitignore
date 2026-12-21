@@ -1,0 +1,8 @@
+refs/
+node_modules/
+.venv/
+dist/
+__pycache__/
+*.db*
+release/
+exports/
