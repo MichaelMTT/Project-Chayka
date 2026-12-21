@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import { create } from "zustand";
 import {
+  Settings2,
+  PencilRuler,
   LayoutDashboard,
   Users,
   Database,
@@ -87,7 +89,7 @@ export function PhotoControls({ p }: { p?: Player }) {
         </>
       ) : (
         <>
-          <button onClick={() => change("game")}>Scan NHL 27 portraits</button>
+          <button onClick={() => change("game")}>Scan game media</button>
           <button onClick={() => change("folder")}>
             <Images size={17} /> Link photo folder
           </button>
@@ -105,6 +107,8 @@ const tabs = [
   ["Statistics", ChartNoAxesCombined],
   ["Salary cap", Wallet],
   ["Results", CalendarDays],
+  ["Studio", PencilRuler],
+  ["Settings", Settings2],
   ["Photos", Images],
 ] as const;
 type Props = {
@@ -144,6 +148,7 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
           Blue Line
         </div>
         <div className="club">
+          {d.controlledTeam !== null && <Crest d={d} team={d.controlledTeam} />}
           <small>Franchise</small>
           <strong>
             {d.controlledTeam === null ? d.slot : d.teams[d.controlledTeam]}
@@ -263,6 +268,18 @@ export function Photos({ d }: { d: League }) {
           copy takes priority over the linked folder.
         </p>
       </section>
+      <Gallery d={d} />
+      <h2>Club artwork</h2>
+      <div className="clubs">
+        {[...new Set(d.overview.season.games.flatMap((g) => g.teams))].map(
+          (t) => (
+            <div key={t}>
+              <Crest team={t} d={d} />
+              {d.teams[t]}
+            </div>
+          ),
+        )}
+      </div>
       <h2>Roster preview</h2>
       <div className="preview">
         {d.players
@@ -279,6 +296,7 @@ export function Photos({ d }: { d: League }) {
 }
 type Game = League["overview"]["season"]["games"][number];
 export function Results({
+  simulate,
   resume,
   d,
   previous,
@@ -287,6 +305,7 @@ export function Results({
   busy,
 }: {
   d: League;
+  simulate: (days: number, policy: { lines: boolean; offers: boolean }) => void;
   resume: (id: string) => void;
   previous?: League;
   status: string;
@@ -298,6 +317,13 @@ export function Results({
   const [rows, history] = useState<Checkpoint[]>([]);
   const current = rows.find((r) => r.id === d.version);
   const line = current?.line ?? d.version;
+  const [offers, setOffers] = useState(
+    () => localStorage.getItem("sim.offers") === "true",
+  );
+  const [lines, setLines] = useState(
+    () => localStorage.getItem("sim.lines") === "true",
+  );
+  const [days, setDays] = useState(1);
   const [blocked, block] = useState(true);
   const [loaded, ready] = useState(false);
   async function refresh() {
@@ -376,11 +402,70 @@ export function Results({
       )}
       <section className="guide">
         <h2>Advance the franchise</h2>
+        <div className="tools">
+          <select
+            aria-label="Days to simulate"
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value))}
+          >
+            {[1, 2, 3, 5, 7].map((n) => (
+              <option value={n} key={n}>
+                {n} day{n > 1 ? "s" : ""}
+              </option>
+            ))}
+          </select>
+          <button
+            className="primary"
+            disabled={blocked || busy || running || !loaded}
+            onClick={() =>
+              simulate(readBoard(line, d.version).length ? 1 : days, {
+                lines,
+                offers,
+              })
+            }
+          >
+            Simulate and save
+          </button>
+        </div>
+        <div className="tools">
+          <label>
+            Trade and waiver offers{" "}
+            <select
+              value={String(offers)}
+              onChange={(e) => {
+                localStorage.setItem("sim.offers", e.target.value);
+                setOffers(e.target.value === "true");
+              }}
+            >
+              <option value="false">Decline</option>
+              <option value="true">Pause for decision</option>
+            </select>
+          </label>
+          <label>
+            Roster prompts{" "}
+            <select
+              value={String(lines)}
+              onChange={(e) => {
+                localStorage.setItem("sim.lines", e.target.value);
+                setLines(e.target.value === "true");
+              }}
+            >
+              <option value="false">Best Lines</option>
+              <option value="true">Pause for decision</option>
+            </select>
+          </label>
+        </div>
         <p>
-          Starts a separate RC15 emulator with a copied franchise. In the test
-          window, load the only franchise and highlight Advance Day. Leave it
-          highlighted and return here. Blue Line checks the menu before sending
-          one confirmation.
+          Auto mode saves to a new slot and opens the verified result each day.
+          Resolve unfamiliar prompts in Faceoff, highlight Advance Day and click
+          Simulate and save to finish the pending day. Assigned GMs play one day
+          per turn.
+        </p>
+        <p>
+          First, start an isolated trial below. In the test window, load the
+          only franchise and highlight Advance Day. Leave it highlighted and
+          return here. Blue Line checks the menu before sending one
+          confirmation.
         </p>
         <div className="tools">
           {[
@@ -398,9 +483,9 @@ export function Results({
           ))}
         </div>
         <p>
-          Resolve prompts yourself, then select Save File and Create New File
-          inside the trial. Import checks the date and team without replacing
-          the current franchise.
+          In manual mode, use Advance one day, resolve prompts, then select Save
+          File and Create New File inside the trial. Import checks the date and
+          team without replacing the current franchise.
         </p>
         <div className="notice" role="status">
           {running
@@ -476,5 +561,133 @@ export function Results({
         {!played.length && <p>No verified results in this selection.</p>}
       </section>
     </main>
+  );
+}
+
+export function Crest({
+  d,
+  team,
+  art,
+}: {
+  d: League;
+  team: number;
+  art?: number;
+}) {
+  const rev = media((s) => s.rev);
+  const [src, set] = useState<string | null>(null);
+  const id = art ?? d.artwork?.[team];
+  useEffect(() => {
+    let alive = true;
+    set(null);
+    if (id !== undefined)
+      window.ice.crest(id).then((v) => {
+        if (alive) set(v);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id, rev]);
+  return src ? <img className="crest" alt="" src={src} /> : null;
+}
+export function Settings() {
+  const [paths, set] = useState({ game: "", saves: "" });
+  const [error, warn] = useState("");
+  async function change(key?: string) {
+    try {
+      warn("");
+      set(await window.ice.locations(key));
+    } catch (e) {
+      warn(String(e));
+    }
+  }
+  useEffect(() => {
+    change();
+  }, []);
+  return (
+    <section className="guide">
+      <h2>Local folders</h2>
+      <p>
+        Choose the game installation for media and the parent of your BeAGM
+        slots. Reopen your save and rescan media after changing folders.
+      </p>
+      {(["game", "saves"] as const).map((k) => (
+        <div key={k} className="tools">
+          <button onClick={() => change(k)}>
+            Choose {k === "game" ? "game" : "save"} folder
+          </button>
+          <code>{paths[k] || "Not set"}</code>
+        </div>
+      ))}
+      <button onClick={() => change("defaults")}>
+        Restore Faceoff defaults
+      </button>
+      <p role="alert">{error}</p>
+    </section>
+  );
+}
+
+type Art = { name: string; id: string; width: number; height: number };
+function Gallery({ d }: { d: League }) {
+  const rev = media((s) => s.rev);
+  const [items, load] = useState<Art[]>([]);
+  const [logos, list] = useState<number[]>([]);
+  const [image, view] = useState("");
+  const [page, turn] = useState(0);
+  const [error, warn] = useState("");
+  useEffect(() => {
+    window.ice
+      .gallery()
+      .then((v) => load(v as Art[]))
+      .catch((e) => warn(String(e)));
+    window.ice.gallery("logos").then((v) => list(v as number[]));
+  }, [rev]);
+  return (
+    <section className="guide">
+      <h2>Game artwork</h2>
+      <div className="tools">
+        {items.map((a) => (
+          <button
+            key={a.name}
+            onClick={async () => {
+              try {
+                view((await window.ice.gallery(a.id)) as string);
+              } catch (e) {
+                warn(String(e));
+              }
+            }}
+          >
+            {a.name} · {a.width} × {a.height}
+          </button>
+        ))}
+      </div>
+      {image && (
+        <img
+          src={image}
+          alt="Selected game artwork"
+          style={{ maxHeight: 440 }}
+        />
+      )}
+      <p>{error}</p>
+      <details>
+        <summary>All decoded crests · {logos.length}</summary>
+        <div className="clubs">
+          {logos.slice(page * 30, page * 30 + 30).map((id) => (
+            <div key={id}>
+              <Crest d={d} team={-1} art={id} />
+              Art {id}
+            </div>
+          ))}
+        </div>
+        <button disabled={!page} onClick={() => turn(page - 1)}>
+          Previous
+        </button>
+        <button
+          disabled={(page + 1) * 30 >= logos.length}
+          onClick={() => turn(page + 1)}
+        >
+          Next
+        </button>
+      </details>
+    </section>
   );
 }

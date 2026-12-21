@@ -8,7 +8,7 @@ async function script(file, ...args) {
   const { stdout } = await run(
     "pwsh.exe",
     ["-NoProfile", "-File", path.join(__dirname, file), ...args],
-    { cwd: __dirname, windowsHide: true, timeout: 60000 },
+    { cwd: __dirname, windowsHide: true, timeout: 120000 },
   );
   return stdout.trim();
 }
@@ -22,18 +22,20 @@ function install(
 ) {
   let trial,
     busy = false;
-  ipcMain.handle("trial", async (_, action) => {
+  ipcMain.handle("trial", async (_, action, policy = {}) => {
     if (busy) throw Error("A trial operation is already running.");
     busy = true;
     try {
-      const { snapshot, folder } = current();
-      const base = path.join(
-        app.getPath("documents"),
-        "CrossCrease",
-        "Faceoff",
-        "_SaveData",
-        "PPSA34063",
-      );
+      const { snapshot, folder, locations } = current();
+      const base =
+        locations?.saves ??
+        path.join(
+          app.getPath("documents"),
+          "CrossCrease",
+          "Faceoff",
+          "_SaveData",
+          "PPSA34063",
+        );
       const checkpoint =
         snapshot &&
         (await archive.list()).find((c) => c.id === snapshot.version);
@@ -46,7 +48,7 @@ function install(
             path.join(base, snapshot.slot).toLowerCase()) ||
         !snapshot.overview.simulationDate
       )
-        throw Error("Open an original CrossCrease slot to start a trial.");
+        throw Error("Open a configured save or checkpoint to start a trial.");
       if (action === "start") {
         if ((await version(folder)) !== snapshot.version)
           throw Error("The source changed. Reload before starting.");
@@ -57,6 +59,9 @@ function install(
           snapshot.slot,
           "-Checkpoint",
           entry.folder,
+          ...(locations
+            ? ["-SaveRoot", locations.saves, "-GameRoot", locations.game]
+            : []),
         );
         const id = path.basename(dir);
         if (
@@ -79,7 +84,7 @@ function install(
       }
       if (!trial || trial.original !== snapshot.version)
         throw Error("Start a new isolated trial first.");
-      if (action === "advance") {
+      if (action === "advance" || (action === "auto" && !trial.sent)) {
         if (trial.sent) throw Error("Already requested. Save the test result.");
         if (trial.used.size >= 12)
           throw Error(
@@ -95,9 +100,18 @@ function install(
           throw Error("Trial source changed. Start a fresh session.");
         await execute("advance.ps1", "-Trial", trial.id);
         trial.sent = true;
-        return "Requested Advance Day once. Resolve prompts in the test window and save as a new file.";
+        if (action === "advance")
+          return "Requested Advance Day once. Resolve prompts in the test window and save as a new file.";
       }
-      if (action !== "result" || !trial.sent)
+      if (action === "auto" && trial.sent)
+        await execute(
+          "autosave.ps1",
+          "-Trial",
+          trial.id,
+          ...(policy.offers ? ["-PauseOffers"] : []),
+          ...(policy.lines ? ["-PauseLines"] : []),
+        );
+      if (!["result", "auto"].includes(action) || !trial.sent)
         throw Error("Request a day advance first.");
       const root = path.join(trial.dir, "_SaveData", "PPSA34063");
       const dirs = (await fs.readdir(root, { withFileTypes: true })).filter(
@@ -121,6 +135,7 @@ function install(
       trial.used.add(dirs[0].name);
       trial.original = next;
       trial.sent = false;
+      if (action === "auto") return { next, message };
       return (
         message +
         " Open checkpoint " +

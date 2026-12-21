@@ -21,7 +21,15 @@ type Review = {
 type Export = { slot: string; folder: string; checksums: number };
 type Values = Record<string, Value>;
 
-export default function PlayerEditor({ d, p }: { d: League; p: Player }) {
+export default function PlayerEditor({
+  d,
+  p,
+  initial,
+}: {
+  d: League;
+  p: Player;
+  initial?: Values;
+}) {
   const [fields, setFields] = useState<Record<string, Field>>();
   const [values, set] = useState<Values>({});
   const [review, show] = useState<Review>();
@@ -40,7 +48,18 @@ export default function PlayerEditor({ d, p }: { d: League; p: Player }) {
         values,
         ticket: review?.ticket,
       });
-      if (action === "fields") setFields(result as Record<string, Field>);
+      if (action === "fields") {
+        const spec = result as Record<string, Field>;
+        setFields(spec);
+        if (initial)
+          set(
+            Object.fromEntries(
+              Object.entries(initial).filter(
+                ([key, value]) => spec[key] && spec[key].value !== value,
+              ),
+            ),
+          );
+      }
       if (action === "preview") show(result as Review);
       if (action === "export") {
         finish(result as Export);

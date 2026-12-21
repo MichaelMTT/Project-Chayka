@@ -1,0 +1,592 @@
+import { useState } from "react";
+import type { League, Player } from "./main";
+import { Avatar, Crest } from "./Workspace";
+import PlayerEditor from "./PlayerEditor";
+
+type Review = {
+  ticket: string;
+  changes: { player: string; label: string; before: number; after: number }[];
+};
+function Bulk({ d }: { d: League }) {
+  const [team, pick] = useState(d.controlledTeam ?? 0),
+    [query, search] = useState(""),
+    [selected, select] = useState<Player[]>([]);
+  const [attr, choose] = useState("Speed"),
+    [value, set] = useState(1),
+    [mode, change] = useState("Adjust");
+  const [review, show] = useState<Review>(),
+    [status, tell] = useState(""),
+    [busy, wait] = useState(false);
+  const rows = d.players.filter(
+    (p) =>
+      p.team === team &&
+      p.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const options = Object.keys(
+    (selected[0] ?? rows[0])?.bio.attributes ?? {},
+  ).filter(
+    (k) =>
+      k !== "Overall" &&
+      (!selected.length || selected.every((p) => k in p.bio.attributes)),
+  );
+  function reset() {
+    show(undefined);
+    tell("");
+  }
+  const after = (p: Player) =>
+    mode === "Set" ? value : p.bio.attributes[attr] + value;
+  const changed = selected.filter((p) => after(p) !== p.bio.attributes[attr]);
+  async function send(action: "preview" | "export") {
+    wait(true);
+    tell("");
+    try {
+      const batch = changed.map((p) => ({
+        offset: p.offset,
+        playerId: p.playerId,
+        values: {
+          ["active_" + attr.toLowerCase().replaceAll(" ", "_")]: after(p),
+        },
+      }));
+      const result = await window.ice.edit(action, {
+        ...batch[0],
+        values: {},
+        version: d.version,
+        batch,
+        ticket: review?.ticket,
+      });
+      if (action === "preview") show(result as Review);
+      else {
+        show(undefined);
+        tell("Verified copy saved in " + (result as { folder: string }).folder);
+      }
+    } catch (e) {
+      show(undefined);
+      tell(String(e));
+    } finally {
+      wait(false);
+    }
+  }
+  const eligible = rows.filter((p) => p.position !== "G");
+  return (
+    <section className="guide">
+      <h2>Mass roster editor</h2>
+      <p>
+        Choose up to 50 skaters. Review every change before exporting a separate
+        copy. For goalie ratings use the player profile.
+      </p>
+      <fieldset disabled={busy}>
+        <div className="tools">
+          <Crest d={d} team={team} />
+          <select
+            aria-label="Editing team"
+            value={team}
+            onChange={(e) => {
+              pick(Number(e.target.value));
+              select([]);
+              reset();
+            }}
+          >
+            {Object.entries(d.teams)
+              .filter(([id]) => d.players.some((p) => p.team === Number(id)))
+              .map(([id, name]) => (
+                <option value={id} key={id}>
+                  {name}
+                </option>
+              ))}
+          </select>
+          <input
+            type="search"
+            placeholder="Filter skaters"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <button
+            disabled={eligible.length > 50}
+            onClick={() => {
+              select(eligible);
+              reset();
+            }}
+          >
+            Select filtered
+          </button>
+          <button
+            onClick={() => {
+              select([]);
+              reset();
+            }}
+          >
+            Clear
+          </button>
+        </div>
+        <div className="tools">
+          <select
+            aria-label="Attribute"
+            value={attr}
+            onChange={(e) => {
+              choose(e.target.value);
+              reset();
+            }}
+          >
+            {options.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Change type"
+            value={mode}
+            onChange={(e) => {
+              change(e.target.value);
+              set(e.target.value === "Set" ? 80 : 1);
+              reset();
+            }}
+          >
+            <option>Adjust</option>
+            <option>Set</option>
+          </select>
+          <input
+            aria-label="Value"
+            type="number"
+            value={value}
+            onChange={(e) => {
+              set(Number(e.target.value));
+              reset();
+            }}
+          />
+          <button
+            className="primary"
+            disabled={
+              !changed.length ||
+              !options.includes(attr) ||
+              !Number.isInteger(value) ||
+              changed.some((p) => after(p) < 1 || after(p) > 99)
+            }
+            onClick={() => send("preview")}
+          >
+            Review {changed.length} changes
+          </button>
+        </div>
+        {review && (
+          <section className="guide">
+            <h2>Confirm changes</h2>
+            {review.changes.map((r, i) => (
+              <p key={i}>
+                {r.player} · {r.label}　{r.before} → {r.after}
+              </p>
+            ))}
+            <button className="primary" onClick={() => send("export")}>
+              Export verified copy
+            </button>
+          </section>
+        )}
+        <p role="status">{busy ? "Checking the save…" : status}</p>
+        <div className="sheet">
+          <table>
+            <thead>
+              <tr>
+                <th>Selected · {selected.length}</th>
+                <th>Pos</th>
+                <th>OVR</th>
+                <th>{attr}</th>
+                <th>Proposed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {eligible.map((p) => (
+                <tr key={p.offset}>
+                  <td>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(p)}
+                        disabled={
+                          selected.length >= 50 && !selected.includes(p)
+                        }
+                        onChange={(e) => {
+                          select(
+                            e.target.checked
+                              ? [...selected, p]
+                              : selected.filter((x) => x !== p),
+                          );
+                          reset();
+                        }}
+                      />
+                      <Avatar p={p} />
+                      {p.name}
+                    </label>
+                  </td>
+                  <td>{p.position}</td>
+                  <td>{p.bio.overall}</td>
+                  <td>{p.bio.attributes[attr] ?? "—"}</td>
+                  <td>{selected.includes(p) ? after(p) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </fieldset>
+    </section>
+  );
+}
+const positions = ["C", "LW", "RW", "LD", "RD", "G"];
+const defaults = {
+  first: "",
+  last: "",
+  birth: "2009-01-01",
+  position: "C",
+  shot: "Left",
+  grade: 75,
+  potential: "Top six",
+  notes: "",
+};
+type Prospect = typeof defaults & { id: string; year: number };
+function Classes({ d }: { d: League }) {
+  const [pool, store] = useState<Prospect[]>(() =>
+    JSON.parse(localStorage.getItem("studio.pool") || "[]"),
+  );
+  const [year, season] = useState(
+    Number(d.overview.simulationDate?.slice(0, 4) ?? 2026) + 1,
+  );
+  const [form, fill] = useState({ ...defaults, id: "" }),
+    [target, link] = useState<Player>(),
+    [filter, search] = useState("");
+  const players = pool
+    .filter((p) => p.year === year)
+    .sort((a, b) => b.grade - a.grade);
+  function update(next: Prospect[]) {
+    localStorage.setItem("studio.pool", JSON.stringify(next));
+    store(next);
+  }
+  function add() {
+    const id = form.id || crypto.randomUUID();
+    update([...pool.filter((p) => p.id !== id), { ...form, id, year }]);
+    fill({ ...defaults, id: "" });
+    link(undefined);
+  }
+  const [notice, notify] = useState("");
+  async function importClass(file: File) {
+    try {
+      if (file.size > 2_000_000)
+        throw Error("Choose a class smaller than 2 MB.");
+      const incoming = JSON.parse(await file.text());
+      const { year: y, players: rows } = incoming;
+      if (
+        !Number.isInteger(y) ||
+        y < 2026 ||
+        y > 2199 ||
+        !Array.isArray(rows) ||
+        !rows.length ||
+        rows.length > 1000
+      )
+        throw Error("Invalid class year or size.");
+      const ids = new Set(pool.map((p) => p.id));
+      const fresh: Prospect[] = [];
+      for (const row of rows) {
+        if (
+          !row ||
+          row.year !== y ||
+          !positions.includes(row.position) ||
+          !["Left", "Right"].includes(row.shot) ||
+          !Number.isInteger(row.grade) ||
+          row.grade < 1 ||
+          row.grade > 99 ||
+          typeof row.id !== "string" ||
+          !row.id ||
+          row.id.length > 80
+        )
+          throw Error("Invalid player details.");
+        for (const k of ["first", "last", "birth", "potential", "notes"])
+          if (
+            typeof row[k] !== "string" ||
+            (k !== "notes" && !row[k].trim()) ||
+            row[k].length > (k === "notes" ? 500 : 24)
+          )
+            throw Error("Invalid prospect text.");
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(row.birth) ||
+          new Date(row.birth).toISOString().slice(0, 10) !== row.birth
+        )
+          throw Error("Invalid birthday.");
+        if (!ids.has(row.id)) {
+          ids.add(row.id);
+          fresh.push({
+            id: row.id,
+            year: y,
+            first: row.first,
+            last: row.last,
+            birth: row.birth,
+            position: row.position,
+            shot: row.shot,
+            grade: row.grade,
+            potential: row.potential,
+            notes: row.notes,
+          });
+        }
+      }
+      update([...pool, ...fresh]);
+      season(y);
+      fill({ ...defaults, id: "" });
+      link(undefined);
+      notify(fresh.length + " players added. Existing IDs skipped.");
+    } catch (e) {
+      notify(String(e));
+    }
+  }
+  function exportClass() {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify({ year, players }, null, 2)], {
+        type: "application/json",
+      }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "Blue-Line-" + year + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const [y, m, day] = form.birth.split("-").map(Number);
+  return (
+    <>
+      <section className="guide">
+        <h2>Create players and draft classes</h2>
+        <p>
+          Classes are stored locally across franchises. Grades, potential and
+          notes are scouting projections. Export the board as JSON or adapt an
+          existing player in a copy. No draft eligibility or new database rows
+          are written.
+        </p>
+        <div className="tools">
+          <label>
+            Draft year{" "}
+            <input
+              type="number"
+              min="2026"
+              max="2199"
+              value={year}
+              onChange={(e) => {
+                season(Number(e.target.value));
+                fill({ ...defaults, id: "" });
+                link(undefined);
+              }}
+            />
+          </label>
+          <button disabled={!players.length} onClick={exportClass}>
+            Export class · {players.length}
+          </button>
+        </div>
+        <label>
+          Import class JSON{" "}
+          <input
+            type="file"
+            accept=".json"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void importClass(f);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <p role="status">{notice}</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+        >
+          <div className="studioForm">
+            {(
+              ["first", "last", "birth", "grade", "potential", "notes"] as const
+            ).map((k) => (
+              <label key={k}>
+                {
+                  {
+                    first: "First name",
+                    last: "Last name",
+                    birth: "Birth date",
+                    grade: "Scouting grade",
+                    potential: "Ceiling",
+                    notes: "Scout notes",
+                  }[k]
+                }
+                <input
+                  required={k !== "notes"}
+                  type={
+                    k === "birth" ? "date" : k === "grade" ? "number" : "text"
+                  }
+                  min={k === "grade" ? 1 : undefined}
+                  max={k === "grade" ? 99 : undefined}
+                  maxLength={k === "notes" ? 500 : 24}
+                  value={form[k]}
+                  onChange={(e) =>
+                    fill({
+                      ...form,
+                      [k]:
+                        k === "grade" ? Number(e.target.value) : e.target.value,
+                    })
+                  }
+                />
+              </label>
+            ))}
+            <label>
+              Position
+              <select
+                value={form.position}
+                onChange={(e) => {
+                  link(undefined);
+                  fill({ ...form, position: e.target.value });
+                }}
+              >
+                {positions.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Shoots or catches
+              <select
+                value={form.shot}
+                onChange={(e) => fill({ ...form, shot: e.target.value })}
+              >
+                <option>Left</option>
+                <option>Right</option>
+              </select>
+            </label>
+          </div>
+          <div className="tools">
+            <button
+              className="primary"
+              disabled={
+                !Number.isInteger(year) ||
+                year < 2026 ||
+                year > 2199 ||
+                !form.first.trim() ||
+                !form.last.trim()
+              }
+            >
+              {form.id ? "Update player" : "Create player"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                fill({ ...defaults, id: "" });
+                link(undefined);
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        </form>
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Player</th>
+              <th>Position</th>
+              <th>Grade</th>
+              <th>Ceiling</th>
+              <th>Profile</th>
+            </tr>
+          </thead>
+          <tbody>
+            {players.map((p, i) => (
+              <tr key={p.id}>
+                <td>{i + 1}</td>
+                <td>
+                  {p.first} {p.last}
+                </td>
+                <td>{p.position}</td>
+                <td>{p.grade}</td>
+                <td>{p.potential}</td>
+                <td>
+                  <button
+                    onClick={() => {
+                      fill(p);
+                      link(undefined);
+                    }}
+                  >
+                    Edit
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      {form.id && (
+        <section className="guide">
+          <h2>Adapt a player in a copy</h2>
+          <p>
+            Select an existing {form.position}. This replaces their name, birth
+            date and handedness and disables the old portrait. Team, player ID,
+            draft history, contract and statistics stay with that record. Review
+            the fields before export.
+          </p>
+          <input
+            placeholder="Find existing player"
+            value={filter}
+            onChange={(e) => {
+              search(e.target.value);
+              link(undefined);
+            }}
+          />
+          <div className="tools">
+            {filter.trim().length >= 2 &&
+              d.players
+                .filter(
+                  (p) =>
+                    p.position === form.position &&
+                    p.name.toLowerCase().includes(filter.toLowerCase()),
+                )
+                .slice(0, 8)
+                .map((p) => (
+                  <button key={p.offset} onClick={() => link(p)}>
+                    {p.name} · {d.teams[p.team]}
+                  </button>
+                ))}
+          </div>
+          {target && (
+            <>
+              <h3>
+                {target.name} → {form.first} {form.last}
+              </h3>
+              <PlayerEditor
+                key={target.offset + JSON.stringify(form)}
+                d={d}
+                p={target}
+                initial={{
+                  first_name: form.first.trim(),
+                  last_name: form.last.trim(),
+                  birth_year: y,
+                  birth_month: m,
+                  birth_day: day,
+                  shoots: form.shot === "Right" ? 1 : 0,
+                  portrait_flag: 0,
+                }}
+              />
+            </>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+export function Studio({ d }: { d: League }) {
+  const [tab, pick] = useState("Ratings");
+  return (
+    <main className="work">
+      <small>Franchise tools</small>
+      <h1>Roster studio</h1>
+      <div className="tools">
+        {["Ratings", "Draft classes"].map((name) => (
+          <button
+            key={name}
+            aria-pressed={name === tab}
+            onClick={() => pick(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {tab === "Ratings" ? <Bulk d={d} /> : <Classes d={d} />}
+    </main>
+  );
+}

@@ -1,4 +1,4 @@
-import { Avatar } from "./Workspace";
+import { Avatar, Crest } from "./Workspace";
 import { payroll as estimate } from "./Hockey";
 import React, { useState } from "react";
 import {
@@ -204,6 +204,10 @@ export default function Overview({
       {next && (
         <div className="nextGame">
           <small>Next game</small>
+          <Crest
+            d={d}
+            team={next.teams[0] === id ? next.teams[1] : next.teams[0]}
+          />
           <strong>
             {next.teams[0] === id ? "vs" : "@"}{" "}
             {d.teams[next.teams[0] === id ? next.teams[1] : next.teams[0]]}

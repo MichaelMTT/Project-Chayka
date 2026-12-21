@@ -27,6 +27,7 @@ test("two advances require separate verified saves and preserve their parent", a
       },
     };
   }
+  let paused = false;
   let current = await slot(0),
     action,
     next;
@@ -46,6 +47,14 @@ test("two advances require separate verified saves and preserve their parent", a
     },
     async (f) => {
       if (f === "trial.ps1") return dir;
+      if (f === "autosave.ps1") {
+        if (!paused) {
+          paused = true;
+          throw Error("Decision required");
+        }
+        next = await slot(3);
+        return;
+      }
       await fs.writeFile(path.join(dir, "advance.lock"), "1", { flag: "wx" });
     },
     root,
@@ -60,8 +69,11 @@ test("two advances require separate verified saves and preserve their parent", a
     await assert.rejects(action("advance"), /Start/);
     current = next;
   }
+  await assert.rejects(action("auto"), /Decision required/);
+  const result = await action("auto");
+  assert.equal(result.next, next.snapshot.version);
   const rows = await archive.list();
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 4);
   assert.ok(rows.every((r) => r.line === initial));
   const entry = await archive.verify(initial);
   await fs.writeFile(path.join(entry.folder, "INDEX"), "changed");

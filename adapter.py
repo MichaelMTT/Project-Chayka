@@ -44,6 +44,7 @@ class League(BaseModel):
     controlledTeam: int | None
     slot: str
     version: str
+    artwork: dict[int,int]={}
     teams: dict[int,str]
     players: list[Player]
     frames: int
@@ -88,5 +89,6 @@ def read(folder: Path,capture=None) -> League:
     if capture:capture(doc)
     return League(activity=feed,overview=summary, controlledTeam=team, slot=doc.slot_name, frames=len(doc.inner), headers=headers, checksums=checksums,
         version=doc.source_file_hash+"."+hashlib.sha256(doc.index).hexdigest(),
+        artwork={k:r.art for k,r in doc.team_records.items() if r.render_art<10000 and r.art==r.render_art},
         teams={k:doc.team_name(k) if k>=0 else "Unassigned" for k in sorted(teams)},
         players=list(players.values()), statsError=error)

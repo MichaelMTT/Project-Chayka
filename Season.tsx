@@ -1,3 +1,4 @@
+import { Crest } from "./Workspace";
 import { useState } from "react";
 import type { League, Player } from "./main";
 type Props = { data: League; browse: (team: number, p?: Player) => void };
@@ -109,7 +110,8 @@ export function Standings({ data: d, browse }: Props) {
                 className={t.team === d.controlledTeam ? "selected" : ""}
               >
                 <td>
-                  <button onClick={() => browse(t.team)}>
+                  <button className="standClub" onClick={() => browse(t.team)}>
+                    <Crest d={d} team={t.team} />
                     {d.teams[t.team]}
                   </button>
                 </td>

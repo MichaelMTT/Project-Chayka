@@ -11,7 +11,8 @@ import {
 import "@fontsource-variable/manrope";
 import "./style.css";
 import "./franchise.css";
-import { Avatar, Shell, Photos, Results } from "./Workspace";
+import { Studio } from "./Studio";
+import { Avatar, Shell, Photos, Results, Settings } from "./Workspace";
 
 import Overview from "./Overview";
 import {
@@ -95,6 +96,7 @@ export type League = {
   };
   slot: string;
   controlledTeam: number | null;
+  artwork: Record<string, number>;
   teams: Record<string, string>;
   players: Player[];
   checksums: number;
@@ -104,6 +106,13 @@ declare global {
   interface Window {
     ice: {
       edit: (action: string, payload: unknown) => Promise<unknown>;
+      locations: (key?: string) => Promise<{ saves: string; game: string }>;
+      gallery: (id?: string) => Promise<unknown>;
+      crest: (id: number) => Promise<string | null>;
+      auto: (policy: {
+        lines: boolean;
+        offers: boolean;
+      }) => Promise<{ next: string; message: string }>;
       trial: (action: string) => Promise<string>;
       photos: (action: string, offset?: number) => Promise<string | null>;
       status: () => Promise<string>;
@@ -137,6 +146,36 @@ async function run(action: "open" | "refresh" | "export", checkpoint?: string) {
                 : s.league
               : undefined,
         }));
+    }
+  } catch (e) {
+    useStore.setState({ message: String(e) });
+  } finally {
+    useStore.setState({ busy: false });
+  }
+}
+let stopping = false;
+async function simulate(
+  days: number,
+  policy: { lines: boolean; offers: boolean },
+) {
+  stopping = false;
+  useStore.setState({ busy: true, message: "" });
+  try {
+    for (let day = 1; day <= days; day++) {
+      useStore.setState({
+        message:
+          "Running day " +
+          day +
+          " of " +
+          days +
+          " · Waiting for Faceoff and checking the new save",
+      });
+      const { next, message } = await window.ice.auto(policy);
+      const league = await window.ice.open(next);
+      if (!league || league.version !== next)
+        throw Error("Reopen the verified checkpoint in Results.");
+      useStore.setState((s) => ({ league, previous: s.league, message }));
+      if (stopping) break;
     }
   } catch (e) {
     useStore.setState({ message: String(e) });
@@ -366,17 +405,38 @@ function App() {
       )}
       {(message || busy) && (
         <div role="status" className="p-4 bg-slate-800">
-          {busy ? "Verifying save and loading franchise…" : message}
+          {message || "Verifying save and loading franchise…"}
+          {busy && message.startsWith("Running day") && (
+            <button
+              onClick={() => {
+                stopping = true;
+                useStore.setState({
+                  message: "Stopping after the current day…",
+                });
+              }}
+            >
+              Stop after this day
+            </button>
+          )}
         </div>
       )}
       {league && profile && (
         <Profile p={profile} d={league} close={() => open(undefined)} />
       )}
       {league ? (
-        page === "Photos" ? (
+        page === "Studio" ? (
+          <Studio key={league.version} d={league} />
+        ) : page === "Settings" ? (
+          <main className="work">
+            <h1>Settings</h1>
+            <Settings />
+            <p>Go to Photos to scan your installation and browse media.</p>
+          </main>
+        ) : page === "Photos" ? (
           <Photos d={league} />
         ) : page === "Results" ? (
           <Results
+            simulate={simulate}
             key={league.version}
             resume={(id) => run("refresh", id)}
             d={league}
@@ -424,6 +484,7 @@ function App() {
               </button>
             </div>
           </section>
+          <Settings />
         </main>
       )}
     </>

@@ -19,6 +19,12 @@ from nhl27_stats import HEAL_VALUES
 from nhl27_payroll import verified_teams
 from nhl27_growth import ATTRIBUTE_KEYS
 
+class Target(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    offset:StrictInt
+    playerId:StrictInt
+    values:dict[str,StrictInt|StrictStr]
+
 class Edit(BaseModel):
     model_config=ConfigDict(extra='forbid')
     offset:StrictInt
@@ -26,6 +32,7 @@ class Edit(BaseModel):
     version:str
     values:dict[str,StrictInt|StrictStr]={}
     ticket:str|None=None
+    batch:list[Target]=[]
 
 GROUPS={
  "Biography":"first_name last_name birthplace birth_year birth_month birth_day nationality height weight shoots jersey",
@@ -120,7 +127,24 @@ class Editor:
                 raise ValueError("Player no longer matches this snapshot.")
             if action=="fields":return fields(doc,req.offset)
             if action=="preview":
-                review=stage(doc,req.offset,req.values)
+                if req.batch:
+                    if len(req.batch)>50 or req.values or len({row.offset for row in req.batch})!=len(req.batch):
+                        raise ValueError("Choose 1 to 50 distinct players.")
+                    changes=[]
+                    for row in req.batch:
+                        if row.offset not in doc.players or struct.unpack_from("<H",doc.stream,row.offset+0x8C)[0]!=row.playerId:
+                            raise ValueError("Batch player no longer matches this snapshot.")
+                        if any(not key.startswith("active_") or key=="active_overall" for key in row.values):
+                            raise ValueError("Only individual ratings are allowed in bulk.")
+                        name=doc.players[row.offset].full_name
+                        try:
+                            review=stage(doc,row.offset,row.values)
+                        except ValueError as exc:
+                            raise ValueError(f"{name} - {exc}") from exc
+                        changes.extend({**item,"player":name} for item in review["changes"])
+                    review["changes"]=changes
+                else:
+                    review=stage(doc,req.offset,req.values)
                 ticket=secrets.token_hex(24)
                 self.preview=(ticket,req,doc,review)
                 return dict(**review,ticket=ticket)

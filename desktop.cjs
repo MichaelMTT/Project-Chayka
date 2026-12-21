@@ -31,8 +31,10 @@ app
         .once("line", resolve);
     });
     if (!/^\d+$/.test(port)) throw Error("Invalid service port");
+    const locations = await require("./paths.cjs").setup(require("electron"));
     require("./media.cjs").install(require("electron"), () => ({
       snapshot,
+      locations,
       folder,
     }));
     const archive = require("./progress.cjs").archive(
@@ -41,7 +43,7 @@ app
     ipcMain.handle("history", () => archive.list());
     require("./trial.cjs").install(
       require("electron"),
-      () => ({ snapshot, folder }),
+      () => ({ snapshot, folder, locations }),
       archive,
       async (dir, league) => {
         const res = await fetch("http://127.0.0.1:" + port + "/trial", {
@@ -161,13 +163,7 @@ app
             ? process.argv.at(-1)
             : (
                 await dialog.showOpenDialog({
-                  defaultPath: path.join(
-                    app.getPath("documents"),
-                    "CrossCrease",
-                    "Faceoff",
-                    "_SaveData",
-                    "PPSA34063",
-                  ),
+                  defaultPath: path.join(locations.saves),
                   properties: ["openDirectory"],
                 })
               ).filePaths[0];
@@ -226,13 +222,13 @@ app
     win.webContents.on("will-navigate", (e) => e.preventDefault());
     if (process.argv.includes("--home")) {
       folder = path.join(
-        app.getPath("documents"),
-        "CrossCrease",
-        "Faceoff",
-        "_SaveData",
-        "PPSA34063",
+        locations.saves,
         process.argv.includes("--october") ? "BeAGM8" : "BeAGM0",
       );
+    }
+    if (process.argv.includes("--latest-checkpoint")) {
+      const [latest] = await archive.list();
+      if (latest) folder = (await archive.verify(latest.id)).folder;
     }
     const testArg = process.argv.find((arg) => arg.startsWith("--trial-slot="));
     if (testArg) {

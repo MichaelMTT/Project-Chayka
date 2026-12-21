@@ -3,15 +3,16 @@ Windows development build. Use Launch.cmd on this machine. For a fresh checkout 
 
     py -3.12 -m venv .venv
     .venv/Scripts/python -m pip install -r requirements.txt
+    py -m pip install Pillow
     npm ci
     npm start
 
-Launch.cmd opens the CrossCrease Faceoff BeAGM0 under Documents. Use Open franchise to choose another BeAGM directory. Reload after the game finishes saving. Export to a new JSON filename. SQLite snapshots in Electron userData/history.db contain player data and paths. They cannot restore game files. Keep game backups separately.
+Set up Blue Line.cmd automates those commands. Launch Latest.cmd opens the most recently archived checkpoint. Launch.cmd opens BeAGM0 in the configured save folder (default Documents/CrossCrease/Faceoff/_SaveData/PPSA34063). Use Open franchise to choose another BeAGM directory. Reload after the game finishes saving. Export to a new JSON filename. SQLite snapshots in Electron userData/history.db contain player data and paths. They cannot restore game files. Keep game backups separately.
 
 ## Compatibility
 - Tested with CrossCrease Faceoff BeAGM0 and BeAGM12, 8 inner frames. INDEX spans, outer and nested LZ4, DB08 header/data CRCs and source change checks use Bobic1983's parser. Stale CRCs reject import. Other layouts untested.
 - Tested read-only team and player browsing, search, salary and remaining term, API and snapshot round trip. Team labels may use upstream fallback names. Salary is a stored field, not computed payroll. Contract status codes and raw statistics need more validation. Player offsets identify rows within one snapshot only.
-- Copy-only player exports and assisted simulation in isolated trials are available. Live-slot writes, unattended simulation, an installer and networked multiplayer are unsupported.
+- Copy-only player exports and assisted simulation in isolated trials are available. Live-slot writes, unattended startup, an installer and networked multiplayer are unsupported.
 
 Run npm test for synthetic rejection tests. For optional integration use .venv/Scripts/python verify.py "path-to-slot" to export local JSON under ignored exports/. See the October workspace check below.
 
@@ -53,7 +54,7 @@ The trial requires the existing Documents/CrossCrease/Faceoff RC15 installation,
 3. Handle waiver, lineup and other prompts inside the trial. Verify the new date. Use Save File and choose Create New File once. Wait for save completion. Do not use the live emulator for this step.
 4. Import test results in Blue Line. The new manual slot is read separately. The app checks team, internal slot and exactly one calendar day before reporting new games and writing trial-results.json to the trial directory. It does not merge the trial into the original. Open the new checkpoint in Results. To continue in the running emulator, highlight Advance Day again, send the next advance and save into another new manual slot. After closing Faceoff or filling manual slots, start another isolated session from any checkpoint. Close the test emulator when finished. Trial controls retain the session until Blue Line exits or another trial starts.
 
-The installed build supports KYTY_INPUT_PIPE and KYTY_INPUT_FILE. Its shot command returns unsupported, so the app uses PrintWindow. No direct franchise API was found. The isolated test produced different outcomes across two runs. No game prompt is resolved automatically by the desktop app.
+The installed build supports KYTY_INPUT_PIPE and KYTY_INPUT_FILE. Its shot command returns unsupported, so the app uses PrintWindow. No direct franchise API was found. The isolated test produced different outcomes across two runs. The manual workflow leaves decisions to you. Auto mode is described below.
 
 - https://github.com/MatusRiedl/nhl27-pc-faceoff/blob/HEAD/src/graphics/presentation/window/inputPipe.cpp
 - https://github.com/MatusRiedl/nhl27-pc-faceoff/blob/HEAD/src/graphics/presentation/window/hostInput.cpp
@@ -70,10 +71,29 @@ Open a profile, choose Edit a copy, change fields, review and export. The curren
 
 ## Local progression and GM planning
 
-The Results page archives DATA, INDEX, NAME and sce_sys in the Electron userData checkpoints folder. The two game files identify each checkpoint. A parent ID links the result to its start. Reopening checks the hashes and performs a full import. A result must keep the team and previous scores and advance one calendar day. The displayed score belongs to the day just played. Two isolated October 22 simulations ended at October 23 with different results. The repeated-day session logic has automated coverage using a simulated transport. A full consecutive-day emulator run remains unverified.
+The Results page archives DATA, INDEX, NAME and sce_sys in the Electron userData checkpoints folder. The two game files identify each checkpoint. A parent ID links the result to its start. Reopening checks the hashes and performs a full import. A result must keep the team and previous scores and advance one calendar day. The displayed score belongs to the day just played. Two isolated October 22 simulations ended at October 23 with different results. The repeated-day session logic has automated coverage using a simulated transport. The RC15 test advanced October 22 through November 2 in eleven verified steps with pauses during recognition development. The last two days ran consecutively from one button press.
 
 GM assignments share a local browser profile across one checkpoint family. Plans and readiness are per checkpoint. This is a single-computer coordination tool. Readiness controls the Results button only. No networking, authentication, automatic plan application or change of game team ownership is included. The verified save reader resolves one NHL club and one affiliate.
 
 ## Game portraits
 
-Photos > Scan NHL 27 portraits reads the configured local Faceoff installation with py and Pillow. The reader matches named player portrait resources to adjacent BC3 chunks by stored digest in package 00 archives 06 through 10. It supports the observed 512 by 340 format. It caches local PNGs under userData/local-photos/game. Individual selections and linked photos take priority. Unlink affects the linked folder only. No game assets are distributed. The separate licensed head texture path for Tim Stutzle was observed in package 05 archive 02. A 3D model viewer is still unimplemented.
+Photos > Scan game media reads the configured local Faceoff installation with py and Pillow. The reader matches named player portrait resources to adjacent BC3 chunks by stored digest in package 00 archives 06 through 10. It supports the observed 512 by 340 format. It caches local PNGs under userData/local-photos/game. Individual selections and linked photos take priority. Unlink affects the linked folder only. No game assets are distributed. The separate licensed head texture path for Tim Stutzle was observed in package 05 archive 02. A 3D model viewer is still unimplemented.
+
+
+## Automatic day progression
+
+1. In Settings select the directory containing Data and eboot.bin, then the parent of the BeAGM slots and Profile0. The isolated emulator still requires Documents/CrossCrease/Faceoff/builds/rc15. For a different PC use a local checkout outside the installation and save folders. Do not transfer Electron caches, checkpoints, trial folders or game files with the code.
+2. In Results choose Start isolated trial. In that window load the copied save and highlight Advance Day. Leave the game running on the English franchise hub.
+3. Select days and policies before pressing Simulate and save. Recognized waiver and trade offers default to Decline. Recognized roster prompts default to Best Lines. Either category can pause for manual decisions. The recognition helper checks selected text and highlight before confirmation. Unexpected menus stop the attempt. Resolve the prompt and return to Advance Day before resuming. The pending day counts toward the new run. If you already created a new manual save, use Import test results instead.
+4. Blue Line checks prior scores, date and team, archives the new manual file and reloads its verified copy before continuing. Use Stop after this day to finish the current import. With GMs assigned, turns last one day. Once manual slots fill, close Faceoff and start a new trial from the latest checkpoint. An emulator exit or app restart ends the session.
+5. If OCR stalls, inspect auto.jpg and actions.log in the isolated trial. These contain local franchise data. Never point automation at the live emulator.
+
+## Studio
+
+Ratings supports up to 50 skaters in one reviewed export. A changed source or unresolved growth record blocks the copy. Use stable checkpoints. The backend reopens exports and verifies the pending fields. In-game recalculation remains possible.
+
+Draft classes are local ranked boards. Year-specific JSON files can be shared and reimported. Repeated IDs are skipped. Adapt a created prospect only by explicitly choosing an existing player of the same position and reviewing the copy. That operation preserves record identity, team, draft history, ratings and contracts unless further supported fields are edited. It does not insert database rows or grant draft eligibility.
+
+## Media
+
+Scan game media decodes supported portrait and medium crest chunks and generates previews for loose images, including DDS. The gallery uses cached local files. Club labels use the save's matching stock art and render IDs. A missing or custom mapping stays blank. Unsupported packed textures and 3D meshes are not rendered. Media and local settings are outside the source distribution.

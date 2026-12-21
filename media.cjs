@@ -105,17 +105,30 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
       if (scanning) throw Error("Portrait scan already running");
       scanning = true;
       try {
-        const game = (
-          await fs.readFile(
-            path.join(
-              app.getPath("documents"),
-              "CrossCrease",
-              "Faceoff",
-              "game_path.txt",
-            ),
-            "utf8",
-          )
-        ).trim();
+        const game = current().locations.game;
+        if (!game) throw Error("Choose the game folder in Settings.");
+        await require("node:util").promisify(
+          require("node:child_process").execFile,
+        )(
+          "py",
+          [
+            path.join(__dirname, "loose_media.py"),
+            game,
+            path.join(app.getPath("userData"), "gallery"),
+          ],
+          { windowsHide: true, timeout: 120000 },
+        );
+        const { stdout } = await require("node:util").promisify(
+          require("node:child_process").execFile,
+        )(
+          "py",
+          [
+            path.join(__dirname, "logos.py"),
+            game,
+            path.join(app.getPath("userData"), "team-art"),
+          ],
+          { windowsHide: true, timeout: 240000 },
+        );
         const ids = [
           ...new Set(
             snapshot.players
@@ -142,7 +155,9 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
           count +
           " game portraits matched across " +
           ids.length +
-          " enabled IDs."
+          " enabled IDs. " +
+          stdout.trim().split(" ")[0] +
+          " team crests loaded."
         );
       } finally {
         scanning = false;
