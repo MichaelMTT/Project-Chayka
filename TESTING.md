@@ -1,5 +1,24 @@
 # Verification log • Windows RC15
 
+## RC15 follow-up on 1.1.2 with PRs #1 and #2
+
+Three isolated Windows sessions used copies of the same manual franchise. The packaged runtime ran with the proposed editor and recovery changes. Both exports passed 33 checksum checks on reparse. All five original slot files retained their baseline hashes.
+
+| Roster field | Control | In-game result on initial load |
+|---|---|---|
+| Parayko speed | 90 | 97, overall stayed 86 |
+| Fowler speed | 86 | 96, overall stayed 83 |
+| Holloway potential | Top 6 F, MED | Franchise, MED |
+| Neighbours accuracy | Top 6 F, MED | Top 6 F, HIGH |
+
+The ratings batch and role edits used separate exports, each serving as the control for the other fields. Role edits used the staging API with one field per player and no biography edits. Parayko’s fighting tendency changed from Rarely to Often in the parsed slot (code 3). Its in-game label and behaviour remain unverified.
+
+Both skaters displayed four skating stars before and after the speed changes. This does not establish how the game rounds or refreshes ratings. RC15 stalled once opening Details. After relaunch, League → Edit Player showed the values in the POT, SPD and SKT columns. Compare named rows because the banner can lag while scrolling.
+
+The packaged session resolver corrected a deliberately stale cached PID using the trial executable path. After that trial closed, its session returned SESSION_LOST while another trial was running. This checks session identity only. Companion-driven advancement remains removed.
+
+**Pending:** Repeat the Details path with an unedited control. Test desktop Overwrite and restore on disposable slots. Save each case in-game to a separate manual slot, quit, reload and compare the same columns. Simulate one day in NHL 27 and compare again, recording any roster changes.
+
 ## 1.1.2
 
 - PASS — Verified programmatically only. 104 Python and 10 Node tests passed. Production build, installer extraction and packaged viewer smoke passed. Profile and roster previously shared a React key, retaining a stale editor after overwrite. The repeated desktop round trip with distinct keys left one profile open. Reopening its fields sent the new revision b285f3f9, confirmed by the backend, and showed 78. No stale request remained.
