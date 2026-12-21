@@ -68,3 +68,33 @@ def test_interrupted_directory_swap(save):
     assert sw.recover(slot.parent,root)==[slot.name]
     assert sw.digest(slot)==journal['manifest']
     assert sw.recover(slot.parent,root)==[]
+
+
+@pytest.mark.parametrize('case',['complete','later_save','metadata','backup','legacy','other_path'])
+def test_crash_after_second_rename(save,monkeypatch,case):
+    import json
+    slot,_,_,_,root=save
+    touch=sw.Path.touch
+    def crash(path,*args,**kwargs):
+        if path.name=='verified':raise OSError('interrupted')
+        return touch(path,*args,**kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(sw.Path,'touch',crash)
+        with pytest.raises(OSError,match='interrupted'):
+            sw.replace(*save)
+    journal,=root.glob('*/backup.json')
+    job=journal.parent
+    audit=json.loads(journal.read_text())
+    if case=='later_save':
+        for key in ('DATA','INDEX'):(slot/key).write_text('later')
+    if case=='metadata':(slot/'sce_sys/param.bin').write_bytes(b'changed')
+    if case=='backup':(job/slot.name/'INDEX').write_text('changed')
+    if case=='legacy':audit.pop('installed')
+    if case=='other_path':audit['path']='another installation'
+    journal.write_text(json.dumps(audit))
+    before=sw.digest(slot)
+    assert list(sw.jobs(root,slot.name))==[]
+    for _ in range(2):
+        assert sw.recover(slot.parent,root)==[]
+        assert sw.digest(slot)==before
+        assert list(sw.jobs(root,slot.name))==([job.name] if case=='complete' else [])

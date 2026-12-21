@@ -62,7 +62,7 @@ def replace(slot,source,expected,output,root):
             shutil.copyfile(source/key,candidate/key)
         after=digest(candidate)
         check(read(candidate).version==output,'Modified save verification failed.')
-        audit=dict(path=str(slot.resolve()),original=expected,output=output,slot=slot.name,manifest=before)
+        audit=dict(path=str(slot.resolve()),original=expected,output=output,slot=slot.name,manifest=before,installed=after)
         (job/'backup.json').write_text(json.dumps(audit),encoding='utf8')
         idle()
         unlocked(slot)
@@ -90,7 +90,7 @@ def jobs(root,slot):
 
 
 def recover(container,root):
-    """Recover only the exact missing directory of a locally journaled write."""
+    """Restore missing slots or verify a completed swap without replacing a live slot."""
     import msvcrt
     if not root.exists():return []
     recovered=[]
@@ -107,7 +107,19 @@ def recover(container,root):
             if not re.fullmatch(r'BeAGM(?:[0-9]|10|11)',name):continue
             slot=container/name
             prior=stage/'prior'/name
-            if slot.exists() or str(slot.resolve())!=audit.get('path') or not prior.exists():continue
+            if str(slot.resolve())!=audit.get('path') or not prior.exists():continue
+            if slot.exists():
+                # A crash after the second rename leaves a valid backup invisible.
+                # Never roll back a present slot or mark a later game save as our output.
+                if not audit.get('installed') or (stage/'next'/name).exists():continue
+                backup=job/name
+                if backup.resolve()!=root.resolve()/stamp/name:continue
+                safe_tree(slot)
+                safe_tree(backup)
+                if digest(slot)!=audit['installed'] or digest(backup)!=audit['manifest']:continue
+                if read(slot).version!=audit['output'] or read(backup).version!=audit['original']:continue
+                (job/'verified').touch(exist_ok=False)
+                continue
             check(prior.resolve()==container.resolve()/stage.name/'prior'/name,'Invalid recovery path.')
             safe_tree(prior)
             check(digest(prior)==audit['manifest'] and read(prior).version==audit['original'],'Recovery verification failed.')
