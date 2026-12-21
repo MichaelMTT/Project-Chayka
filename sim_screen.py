@@ -2,6 +2,10 @@
 import io, subprocess, sys
 from PIL import Image
 
+def league_selected(crop):
+    return all(sum(r>155 and r>g*2 and r>b*1.5 for r,g,b in crop(223,y,30,4).getdata())>90
+               for y in (58,66))
+
 def classify(im):
     left=round((im.width-im.height*16/9)/2)
     if left<0:return 'unknown'
@@ -31,6 +35,9 @@ def classify(im):
         if status=='decline' and 'WAIVERS' not in text(crop(181,156,439,16)):continue
         return status
     for y,word,status in [(110,'SAVE FILE','save'),(62,'ACTIVITY FEED','league'),(86,'ADVANCE DAY','hub'),(74,'ADVANCE DAY','hub'),(62,'SIM TO NEXT GAME','top'),(62,'PLAY NEXT GAME','play')]:
+        # A red menu background can bleed into the preceding row. Require
+        # the selection bar on both sides of the Activity Feed centreline.
+        if status=="league" and not league_selected(crop):continue
         row=crop(137,y,120,16)
         if sum(r>120 and r>g*2 and r>b*1.5 for r,g,b in row.getdata())>900 and text(row)==word:return status
     return 'unknown'

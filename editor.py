@@ -17,6 +17,14 @@ GEAR={
  "shoulder_pads":NHL27Field("shoulder_pads","Shoulder pads",0x358,4,maximum=1,choices={0:"Small",1:"Big"}),
 }
 FIELD_MAP.update(GEAR)
+FIELD_MAP["elite_edges_tier"]=NHL27Field("elite_edges_tier","Elite Edges",0x2F8,4,minimum=1,maximum=3,choices={1:"Specialist",2:"All-Star",3:"Elite"})
+
+def known_edges_layout(stream,offset):
+    # Only the exact second-slot arrangement observed in controlled skater saves.
+    if len(stream)-offset<964:return False
+    values=struct.unpack_from("<6I",stream,offset+0x2E8)
+    return values[:4]==(9,1,11,2) and values[4] in (1,2,3) and values[5]==2
+
 from nhl27_stats import HEAL_VALUES
 from nhl27_payroll import verified_teams
 from nhl27_growth import ATTRIBUTE_KEYS
@@ -44,7 +52,7 @@ GROUPS={
  "Contract":"salary term contract_type",
  "Portrait":"portrait_flag portrait_id",
 }
-LABELS={"jersey":"Preferred jersey number","precision":"Potential accuracy","term":"Remaining years","salary":"Annual salary ($)","portrait_flag":"In-game portrait","portrait_id":"Game portrait ID","shoots":"Hand","active_overall":"Stored overall"}
+LABELS={"elite_edges_tier":"X-Factor - Elite Edges tier (experimental)","jersey":"Preferred jersey number","precision":"Potential accuracy","term":"Remaining years","salary":"Annual salary ($)","portrait_flag":"In-game portrait","portrait_id":"Game portrait ID","shoots":"Hand","active_overall":"Stored overall"}
 OPTIONS={"shoots":{0:"Left",1:"Right"},"nationality":COUNTRIES,"portrait_flag":{0:"Disabled",1:"Enabled"},
  "contract_type":{0:"One-way",1:"Two-way"},"fighting_tendency":dict(enumerate(["Never","Rarely","Sometimes","Often"])),
  "precision":dict(enumerate(["High","Medium 1","Medium 2","Medium 3","Low 4","Low 5"]))}
@@ -60,6 +68,8 @@ def fields(doc,offset):
     groups={k:v.split() for k,v in GROUPS.items()}
     groups["Attributes"]=[k for k in FIELD_MAP if k.startswith("active_") and doc.field_enabled(offset,k)]
     if not goalie and offset+964 in doc.players and offset-964 in doc.players and len(doc.inner)==11 :
+        if known_edges_layout(doc.stream,offset):
+            groups["Role"].append("elite_edges_tier")
         groups["Equipment"]=[k for k,f in GEAR.items() if doc.original(offset,k) in f.choices]
     result={}
     if doc.team_frame is not None and doc.contract_status(offset)==0:
