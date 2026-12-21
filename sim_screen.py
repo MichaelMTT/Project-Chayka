@@ -9,9 +9,8 @@ def classify(im):
     def crop(x,y,w,h):
         return im.crop((x-117,y-h//2,x-117+w,y+h//2))
     def text(img,sx=6,sy=6):
-        data=io.BytesIO()
-        img.resize((img.width*sx,img.height*sy)).save(data,'PNG')
-        return subprocess.check_output(['tesseract','stdin','stdout','--psm','7'],input=data.getvalue(),timeout=5).decode().strip().upper()
+        from recognize import read
+        return read(img.resize((img.width*sx,img.height*sy)))
     trade=crop(321,256,158,14)
     if sum(min(p)>190 for p in trade.getdata())>1500 and text(crop(340,256,120,14),4,5)=='DECLINE TRADE' and text(crop(340,239,120,14),4,5)=='ACCEPT TRADE':
         return 'trade'

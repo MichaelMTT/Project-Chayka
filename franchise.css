@@ -173,3 +173,27 @@ tr:hover {
   margin-right: 7px;
   vertical-align: middle;
 }
+
+.online textarea {
+  display: block;
+  width: 100%;
+  min-height: 78px;
+  resize: vertical;
+  padding: 12px;
+  background: #0c1018;
+  border: 1px solid #464454;
+  color: white;
+  margin: 12px 0;
+  border-radius: 5px;
+}
+.online textarea[readonly] {
+  font:
+    12px/1.5 Consolas,
+    monospace;
+  color: #d6e1ed;
+}
+.online summary {
+  cursor: pointer;
+  margin: 10px 0;
+  color: var(--ice);
+}

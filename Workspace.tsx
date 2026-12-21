@@ -21,6 +21,7 @@ import {
 import type { League, Player } from "./main";
 import { matches } from "./Hockey";
 
+import { useOnline } from "./Online";
 import { Managers, readBoard, type Checkpoint } from "./Progress";
 const media = create<{ rev: number }>(() => ({ rev: 0 }));
 export function Avatar({ p, large = false }: { p: Player; large?: boolean }) {
@@ -107,6 +108,7 @@ const tabs = [
   ["Statistics", ChartNoAxesCombined],
   ["Salary cap", Wallet],
   ["Results", CalendarDays],
+  ["Online", Users],
   ["Studio", PencilRuler],
   ["Settings", Settings2],
   ["Photos", Images],
@@ -323,6 +325,13 @@ export function Results({
   const [lines, setLines] = useState(
     () => localStorage.getItem("sim.lines") === "true",
   );
+  const hosts = useOnline((s) => s.links).filter((l) => l.host);
+  const waiting = hosts.filter(
+    (l) =>
+      l.status !== "Connected" ||
+      !l.plan?.ready ||
+      l.plan.version !== d.version,
+  );
   const [days, setDays] = useState(1);
   const [blocked, block] = useState(true);
   const [loaded, ready] = useState(false);
@@ -402,10 +411,18 @@ export function Results({
       )}
       <section className="guide">
         <h2>Advance the franchise</h2>
+        {hosts.length > 0 && (
+          <p role="status">
+            {waiting.length
+              ? "Waiting for " + waiting.map((l) => l.club?.club).join(", ")
+              : "Online GMs ready · One day per turn"}
+          </p>
+        )}
         <div className="tools">
           <select
             aria-label="Days to simulate"
-            value={days}
+            disabled={!!hosts.length}
+            value={hosts.length ? 1 : days}
             onChange={(e) => setDays(Number(e.target.value))}
           >
             {[1, 2, 3, 5, 7].map((n) => (
@@ -416,12 +433,15 @@ export function Results({
           </select>
           <button
             className="primary"
-            disabled={blocked || busy || running || !loaded}
+            disabled={!!waiting.length || blocked || busy || running || !loaded}
             onClick={() =>
-              simulate(readBoard(line, d.version).length ? 1 : days, {
-                lines,
-                offers,
-              })
+              simulate(
+                hosts.length || readBoard(line, d.version).length ? 1 : days,
+                {
+                  lines,
+                  offers,
+                },
+              )
             }
           >
             Simulate and save
@@ -462,20 +482,24 @@ export function Results({
           per turn.
         </p>
         <p>
-          First, start an isolated trial below. In the test window, load the
-          only franchise and highlight Advance Day. Leave it highlighted and
-          return here. Blue Line checks the menu before sending one
-          confirmation.
+          Simulate and save starts Faceoff automatically for a fresh session.
+          Choose Start and load franchise to pause at Advance Day first. Manual
+          start leaves navigation to you.
         </p>
         <div className="tools">
           {[
-            ["start", "Start isolated trial"],
+            ["boot", "Start and load franchise"],
+            ["start", "Manual start"],
             ["advance", "Advance one day"],
             ["result", "Import test results"],
           ].map(([cmd, label]) => (
             <button
               key={cmd}
-              disabled={busy || running || (cmd === "advance" && blocked)}
+              disabled={
+                busy ||
+                running ||
+                (cmd === "advance" && (blocked || !!waiting.length))
+              }
               onClick={() => action(cmd)}
             >
               {label}

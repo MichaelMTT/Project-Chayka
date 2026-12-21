@@ -27,7 +27,8 @@ test("two advances require separate verified saves and preserve their parent", a
       },
     };
   }
-  let paused = false;
+  let paused = false,
+    launches = 0;
   let current = await slot(0),
     action,
     next;
@@ -47,6 +48,10 @@ test("two advances require separate verified saves and preserve their parent", a
     },
     async (f) => {
       if (f === "trial.ps1") return dir;
+      if (f === "boot.ps1") {
+        launches++;
+        return "Ready";
+      }
       if (f === "autosave.ps1") {
         if (!paused) {
           paused = true;
@@ -59,7 +64,8 @@ test("two advances require separate verified saves and preserve their parent", a
     },
     root,
   );
-  await action("start");
+  await action("boot");
+  assert.equal(launches, 1);
   for (let n = 1; n < 3; n++) {
     await action("advance");
     await assert.rejects(action("advance"), /Already/);

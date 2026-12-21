@@ -2,6 +2,20 @@ const { app, BrowserWindow, dialog, ipcMain } = require("electron");
 const path = require("node:path"),
   fs = require("node:fs/promises");
 const { spawn } = require("node:child_process");
+const runtime = path.join(__dirname, "runtime");
+const portable = require("node:fs").existsSync(
+  path.join(runtime, "python.exe"),
+);
+if (portable) {
+  process.env.PATH = runtime + path.delimiter + process.env.PATH;
+  process.env.BLUE_POWERSHELL = path.join(
+    process.env.SystemRoot,
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
+}
 let child, snapshot, folder;
 app.on("window-all-closed", () => app.quit());
 app.on("will-quit", () => child?.stdin.end());
@@ -10,7 +24,9 @@ app
   .then(async () => {
     const token = require("node:crypto").randomBytes(32).toString("hex");
     child = spawn(
-      path.join(__dirname, ".venv/Scripts/python.exe"),
+      portable
+        ? path.join(runtime, "python.exe")
+        : path.join(__dirname, ".venv/Scripts/python.exe"),
       ["service.py"],
       {
         cwd: __dirname,

@@ -1,5 +1,6 @@
 param([string]$Slot="BeAGM8",[string]$Edited="",[string]$Template="",[string]$Checkpoint="",[string]$SaveRoot="",[string]$GameRoot="")
 $ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
 if ($Slot -notmatch '^BeAGM[0-9]+$') {throw 'Invalid slot'}
 $source=Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'CrossCrease/Faceoff'
 if(!$SaveRoot){$SaveRoot="$source/_SaveData/PPSA34063"}
@@ -35,7 +36,7 @@ foreach($slotName in @('Profile0',$Slot)){
 }
 Copy-Item -LiteralPath "$save/$Slot" -Destination "$work/baseline" -Recurse
 Get-ChildItem "$SaveRoot/*/*" -File | Get-FileHash | ConvertTo-Json | Set-Content "$work/before.json"
-$cfg=(Get-Content "$work/rc15/cfgGlobal.json" -Raw|ConvertFrom-Json).emu
+$cfg=(Get-Content "$work/rc15/cfgGlobal.json" -Encoding UTF8 -Raw|ConvertFrom-Json).emu
 foreach($v in $cfg.env.PSObject.Properties){[Environment]::SetEnvironmentVariable($v.Name,[string]$v.Value,'Process')}
 $env:KYTY_INPUT_PIPE=$pipe
 $env:SDL_AUDIO_DRIVER='dummy'

@@ -40,9 +40,8 @@ if len(sys.argv)>4 and sys.argv[4]=="advance":
         bright=sum(min(pixel)>190 for pixel in crop.getdata())
         if red<900 or bright<100:
             return False
-        buf=io.BytesIO()
-        crop.resize((702,96)).save(buf,"PNG")
-        action=subprocess.check_output(["tesseract","stdin","stdout","--psm","7"],input=buf.getvalue()).decode().strip()
+        from recognize import read
+        action=read(crop.resize((702,96)))
         return action=="ADVANCE DAY"
     if not any(selected(y) for y in [78,66]):
         raise RuntimeError("Advance Day not highlighted. No input sent.")

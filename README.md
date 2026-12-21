@@ -1,3 +1,15 @@
+## Windows desktop installation
+
+Blue-Line-Setup.exe is an unsigned x64 Windows per-user installer. Extracting the setup payload and running the installed app does not require npm, Python, PowerShell 7 or a system Tesseract installation. Use the Start menu shortcut Blue Line. The game and RC15 emulator remain separate. The bundled app uses Windows PowerShell and requires local scripts to be allowed. Each setup build installs to its own folder under LocalAppData/Programs/Blue Line. Checkpoints remain in Electron userData. For development use the source instructions below.
+
+## Peer GM sessions
+
+1. Open the franchise on the host. In Online choose the club and create a unique invitation for that GM. A pending invitation reserves the team and blocks simulation. Send the invitation privately. Network addresses can be included.
+2. The guest opens Join online league without a save, pastes the invitation and shares the generated response privately with the host. The host checks the sender and accepts the response. No account service is used. Invitations and responses are for a single connection.
+3. With no ICE server, peers need a direct route, typically a LAN or VPN. For other networks configure your own STUN or TURN service on both ends before generating codes. Network policies may require a relay. Never share relay passwords in chat.
+4. The guest sees only their assigned club's roster and can set a 20-player depth chart, propose a speed change and send instructions. The host validates the roster and save version before receiving plans. The host can review a proposal and export a separate copy. Depth charts are plans and do not rewrite the game's lines.
+5. Host simulation is one day per turn. All invited clubs must be ready. Release a disconnected club before continuing. Automatic daily imports refresh the roster and clear readiness. Opening another save closes host connections. The host keeps the full save. Guest sessions do not change the native game GM.
+
 # Blue Line
 Windows development build. Use Launch.cmd on this machine. For a fresh checkout install Python 3.12 and Node 24, then run in PowerShell
 
@@ -12,7 +24,7 @@ Set up Blue Line.cmd automates those commands. Launch Latest.cmd opens the most 
 ## Compatibility
 - Tested with CrossCrease Faceoff BeAGM0 and BeAGM12, 8 inner frames. INDEX spans, outer and nested LZ4, DB08 header/data CRCs and source change checks use Bobic1983's parser. Stale CRCs reject import. Other layouts untested.
 - Tested read-only team and player browsing, search, salary and remaining term, API and snapshot round trip. Team labels may use upstream fallback names. Salary is a stored field, not computed payroll. Contract status codes and raw statistics need more validation. Player offsets identify rows within one snapshot only.
-- Copy-only player exports and assisted simulation in isolated trials are available. Live-slot writes, unattended startup, an installer and networked multiplayer are unsupported.
+- Copy-only player exports and assisted simulation in isolated trials are available. Live-slot writes and changing native GM ownership remain unsupported.
 
 Run npm test for synthetic rejection tests. For optional integration use .venv/Scripts/python verify.py "path-to-slot" to export local JSON under ignored exports/. See the October workspace check below.
 
@@ -49,7 +61,7 @@ Results monitors SHA-256 of both files in the open slot every five seconds. Adva
 
 The trial requires the existing Documents/CrossCrease/Faceoff RC15 installation, its game_path.txt, Profile0, PowerShell 7 (pwsh), py with Pillow, and tesseract on PATH. One trial uses roughly 1.1 GB for its isolated emulator, cache and saves. Trials remain under trials/ after the game exits.
 
-1. Open the original CrossCrease slot or a verified checkpoint. In Results choose Start isolated trial. A new emulator launches with copies of the selected slot and Profile0 in its own working directory.
+1. Open the original CrossCrease slot or a verified checkpoint. In Results choose Manual start for the manual workflow. A new emulator launches with copies of the selected slot and Profile0 in its own working directory.
 2. Load the copied franchise inside the test emulator. Highlight Advance Day without selecting it. Switch back to Blue Line and click Advance one day. The helper checks the session process, captures only its client window, uses OCR and highlight checks, and sends Cross once to the trial pipe. This is an experimental English UI workflow. Unsupported layouts may be refused.
 3. Handle waiver, lineup and other prompts inside the trial. Verify the new date. Use Save File and choose Create New File once. Wait for save completion. Do not use the live emulator for this step.
 4. Import test results in Blue Line. The new manual slot is read separately. The app checks team, internal slot and exactly one calendar day before reporting new games and writing trial-results.json to the trial directory. It does not merge the trial into the original. Open the new checkpoint in Results. To continue in the running emulator, highlight Advance Day again, send the next advance and save into another new manual slot. After closing Faceoff or filling manual slots, start another isolated session from any checkpoint. Close the test emulator when finished. Trial controls retain the session until Blue Line exits or another trial starts.
@@ -73,7 +85,7 @@ Open a profile, choose Edit a copy, change fields, review and export. The curren
 
 The Results page archives DATA, INDEX, NAME and sce_sys in the Electron userData checkpoints folder. The two game files identify each checkpoint. A parent ID links the result to its start. Reopening checks the hashes and performs a full import. A result must keep the team and previous scores and advance one calendar day. The displayed score belongs to the day just played. Two isolated October 22 simulations ended at October 23 with different results. The repeated-day session logic has automated coverage using a simulated transport. The RC15 test advanced October 22 through November 2 in eleven verified steps with pauses during recognition development. The last two days ran consecutively from one button press.
 
-GM assignments share a local browser profile across one checkpoint family. Plans and readiness are per checkpoint. This is a single-computer coordination tool. Readiness controls the Results button only. No networking, authentication, automatic plan application or change of game team ownership is included. The verified save reader resolves one NHL club and one affiliate.
+GM assignments share a local browser profile across one checkpoint family. Plans and readiness are per checkpoint. This is a single-computer coordination tool. Readiness controls the Results button only. The Online page is separate from the local GM board. No automatic plan application or change of native team ownership is included. The verified save reader resolves one NHL club and one affiliate.
 
 ## Game portraits
 
@@ -83,7 +95,7 @@ Photos > Scan game media reads the configured local Faceoff installation with py
 ## Automatic day progression
 
 1. In Settings select the directory containing Data and eboot.bin, then the parent of the BeAGM slots and Profile0. The isolated emulator still requires Documents/CrossCrease/Faceoff/builds/rc15. For a different PC use a local checkout outside the installation and save folders. Do not transfer Electron caches, checkpoints, trial folders or game files with the code.
-2. In Results choose Start isolated trial. In that window load the copied save and highlight Advance Day. Leave the game running on the English franchise hub.
+2. Choose Start and load franchise to automatically launch the isolated emulator and stop at Advance Day. Simulate and save can launch and load a fresh session directly. Manual start is available as a fallback. Leave the isolated game running on the English franchise hub.
 3. Select days and policies before pressing Simulate and save. Recognized waiver and trade offers default to Decline. Recognized roster prompts default to Best Lines. Either category can pause for manual decisions. The recognition helper checks selected text and highlight before confirmation. Unexpected menus stop the attempt. Resolve the prompt and return to Advance Day before resuming. The pending day counts toward the new run. If you already created a new manual save, use Import test results instead.
 4. Blue Line checks prior scores, date and team, archives the new manual file and reloads its verified copy before continuing. Use Stop after this day to finish the current import. With GMs assigned, turns last one day. Once manual slots fill, close Faceoff and start a new trial from the latest checkpoint. An emulator exit or app restart ends the session.
 5. If OCR stalls, inspect auto.jpg and actions.log in the isolated trial. These contain local franchise data. Never point automation at the live emulator.
@@ -97,3 +109,15 @@ Draft classes are local ranked boards. Year-specific JSON files can be shared an
 ## Media
 
 Scan game media decodes supported portrait and medium crest chunks and generates previews for loose images, including DDS. The gallery uses cached local files. Club labels use the save's matching stock art and render IDs. A missing or custom mapping stays blank. Unsupported packed textures and 3D meshes are not rendered. Media and local settings are outside the source distribution.
+
+## Rebuilding and checking setup
+
+Build on Windows x64 with the CPython 3.12 directory layout, a populated .venv, .NET Framework 4.x compiler and the English Tesseract model under Program Files/Tesseract-OCR/tessdata. From Companion run the following commands after installing development dependencies.
+
+    npm run build
+    uv pip install --python .venv/Scripts/python.exe --target release/extra --only-binary :all: pillow==13.0.0 tesserocr==2.13.0
+    .venv/Scripts/python.exe package_windows.py
+
+The unsigned installer is release/Blue-Line-Setup.exe. The build also exercises payload extraction in release/Verification without writing a Start menu shortcut. The verified directory is recorded in release/verified.txt. The installer is a local build for testing. Review third-party notices before distribution.
+
+The two-renderer developer smoke test uses the configured October BeAGM8 sample as host and a separate local guest. Run node_modules/.bin/electron.cmd peer-smoke.cjs --home --october after a frontend build. It verifies roster delivery, readiness blocking, depth chart and host instructions on this computer. A connection between unrelated networks was not tested.

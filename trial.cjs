@@ -1,16 +1,54 @@
-const { execFile } = require("node:child_process");
-const run = require("node:util").promisify(execFile);
 const fs = require("node:fs/promises"),
   path = require("node:path");
 const { version } = require("./media.cjs");
 
 async function script(file, ...args) {
-  const { stdout } = await run(
-    "pwsh.exe",
-    ["-NoProfile", "-File", path.join(__dirname, file), ...args],
-    { cwd: __dirname, windowsHide: true, timeout: 120000 },
-  );
-  return stdout.trim();
+  // Windows PowerShell may leave a pipe inherited by the emulator. Wait for
+  // the launcher process to exit, without waiting for the entire game to exit.
+  const exe = process.env.BLUE_POWERSHELL || "pwsh.exe";
+  return new Promise((resolve, reject) => {
+    const proc = require("node:child_process").spawn(
+      exe,
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "RemoteSigned",
+        "-File",
+        path.join(__dirname, file),
+        ...args,
+      ],
+      {
+        cwd: __dirname,
+        windowsHide: true,
+        timeout: 125000,
+        stdio: ["ignore", "pipe", "pipe"],
+        env: process.env.BLUE_POWERSHELL
+          ? {
+              ...process.env,
+              PSModulePath: path.join(path.dirname(exe), "Modules"),
+            }
+          : process.env,
+      },
+    );
+    let out = "",
+      err = "";
+    proc.stdout.on("data", (b) => (out += b));
+    proc.stderr.on("data", (b) => (err += b));
+    proc.once("error", reject);
+    proc.once("exit", (code) =>
+      setTimeout(() => {
+        proc.stdout.destroy();
+        proc.stderr.destroy();
+        if (code !== 0)
+          reject(
+            Error(
+              err.trim().slice(-600) || "Trial helper stopped. Check Faceoff.",
+            ),
+          );
+        else resolve(out.trim());
+      }, 120),
+    );
+  });
 }
 function install(
   { app, ipcMain },
@@ -49,7 +87,11 @@ function install(
         !snapshot.overview.simulationDate
       )
         throw Error("Open a configured save or checkpoint to start a trial.");
-      if (action === "start") {
+      if (
+        action === "start" ||
+        action === "boot" ||
+        (action === "auto" && !trial)
+      ) {
         if ((await version(folder)) !== snapshot.version)
           throw Error("The source changed. Reload before starting.");
         const entry = await archive.save(folder, snapshot);
@@ -80,7 +122,11 @@ function install(
           trial = undefined;
           throw Error("Trial copy changed.");
         }
-        return "Isolated emulator started. Load the copied franchise and highlight Advance Day.";
+        if (action === "start")
+          return "Isolated emulator started. Load the copied franchise and highlight Advance Day.";
+        await execute("boot.ps1", "-Trial", trial.id);
+        if (action === "boot")
+          return "Franchise loaded. Advance Day is highlighted.";
       }
       if (!trial || trial.original !== snapshot.version)
         throw Error("Start a new isolated trial first.");

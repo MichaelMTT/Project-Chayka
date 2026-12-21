@@ -11,6 +11,7 @@ import {
 import "@fontsource-variable/manrope";
 import "./style.css";
 import "./franchise.css";
+import { Online, syncOnline } from "./Online";
 import { Studio } from "./Studio";
 import { Avatar, Shell, Photos, Results, Settings } from "./Workspace";
 
@@ -174,6 +175,7 @@ async function simulate(
       const league = await window.ice.open(next);
       if (!league || league.version !== next)
         throw Error("Reopen the verified checkpoint in Results.");
+      syncOnline(league, useStore.getState().league);
       useStore.setState((s) => ({ league, previous: s.league, message }));
       if (stopping) break;
     }
@@ -373,7 +375,8 @@ function App() {
     open(undefined);
   };
   React.useEffect(() => {
-    if (page !== "Results") navigate("Overview");
+    if (league) syncOnline(league);
+    if (page !== "Results" && page !== "Online") navigate("Overview");
     else open(undefined);
   }, [league]);
   return (
@@ -390,6 +393,11 @@ function App() {
         />
       ) : (
         <header className="flex justify-between items-center">
+          <button
+            onClick={() => navigate(page === "Online" ? "Overview" : "Online")}
+          >
+            {page === "Online" ? "Back" : "Join online league"}
+          </button>
           <div className="brand">
             <i />
             Blue Line
@@ -423,7 +431,9 @@ function App() {
       {league && profile && (
         <Profile p={profile} d={league} close={() => open(undefined)} />
       )}
-      {league ? (
+      {page === "Online" ? (
+        <Online d={league} />
+      ) : league ? (
         page === "Studio" ? (
           <Studio key={league.version} d={league} />
         ) : page === "Settings" ? (
