@@ -16,3 +16,32 @@ test("private stable channel skips unpublished builds and rejects malformed inte
   assert.throws(() => select([{ ...release, assets: [] }], "1.0.0"));
   await assert.rejects(verify(__filename, asset), /integrity/);
 });
+test("private metadata uses latest and CDN downloads do not forward authorization", async () => {
+  const { request } = require("./github.cjs");
+  const auth = async () => "test";
+  await request(null, auth, async (url, options) => {
+    assert.ok(url.endsWith("/releases/latest"));
+    assert.equal(options.headers.Authorization, "Bearer test");
+    return { ok: true };
+  });
+  let n = 0;
+  await request(asset, auth, async (url, options) => {
+    if (++n === 1)
+      return {
+        status: 302,
+        headers: new Headers({
+          location: "https://release-assets.githubusercontent.com/download",
+        }),
+      };
+    assert.equal(options.headers, undefined);
+    return { ok: true };
+  });
+  assert.equal(n, 2);
+  await assert.rejects(
+    request(asset, auth, async () => ({
+      status: 302,
+      headers: new Headers({ location: "https://example.com/other" }),
+    })),
+    /Unexpected/,
+  );
+});

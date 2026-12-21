@@ -1,23 +1,9 @@
 const fs = require("node:fs"),
   path = require("node:path"),
   crypto = require("node:crypto");
-const { execFile, spawn } = require("node:child_process");
-const { pipeline } = require("node:stream/promises");
+const { spawn } = require("node:child_process");
+const { request, download } = require("./github.cjs");
 const current = require("./package.json").version;
-const repo = "repos/MichaelMTT/blue-line/releases";
-const args = (url, type = "application/vnd.github+json") => [
-  "api",
-  "--hostname",
-  "github.com",
-  "-H",
-  "Accept: " + type,
-  url,
-];
-const options = {
-  windowsHide: true,
-  timeout: 30000,
-  env: { ...process.env, GH_PROMPT_DISABLED: "1" },
-};
 function select(releases, version = current) {
   const newer = (v) => {
     const a = v.split(".").map(Number),
@@ -59,11 +45,6 @@ async function verify(file, asset) {
     throw Error("Installer integrity check failed.");
 }
 function install({ app, ipcMain, dialog }, busy) {
-  const gh = path.join(
-    process.env.ProgramFiles || "C:/Program Files",
-    "GitHub CLI",
-    "gh.exe",
-  );
   let release,
     file,
     working = false;
@@ -74,18 +55,7 @@ function install({ app, ipcMain, dialog }, busy) {
     try {
       if (key === "check") {
         state.info = "Checking GitHub…";
-        if (!fs.existsSync(gh))
-          throw Error(
-            "Private updates require GitHub CLI in Program Files and gh auth login with repository access.",
-          );
-        const { stdout } = await require("node:util")
-          .promisify(execFile)(gh, args(repo), options)
-          .catch(() => {
-            throw Error(
-              "Check your connection and GitHub access to the private repository.",
-            );
-          });
-        release = select(JSON.parse(stdout));
+        release = select([await (await request()).json()]);
         file = null;
         Object.assign(state, {
           available: release?.version,
@@ -100,30 +70,10 @@ function install({ app, ipcMain, dialog }, busy) {
           path.join(app.getPath("temp"), "BlueLine-"),
         );
         const candidate = path.join(dir, "Blue-Line-Setup.exe");
-        const child = spawn(
-          gh,
-          args(repo + "/assets/" + asset.id, "application/octet-stream"),
-          { ...options, timeout: 300000, stdio: ["ignore", "pipe", "ignore"] },
-        );
-        let count = 0;
         state.info = "Downloading…";
-        child.stdout.on("data", (b) => {
-          count += b.length;
-          if (count > asset.size) child.kill();
-          state.percent = Math.min(100, Math.floor((100 * count) / asset.size));
+        await download(asset, candidate, (percent) => {
+          state.percent = percent;
         });
-        await Promise.all([
-          pipeline(
-            child.stdout,
-            fs.createWriteStream(candidate, { flags: "wx" }),
-          ),
-          new Promise((resolve, reject) => {
-            child.on("error", reject);
-            child.once("exit", (code) =>
-              code ? reject(Error("Download interrupted. Retry.")) : resolve(),
-            );
-          }),
-        ]);
         await verify(candidate, asset);
         file = candidate;
         state.ready = true;
@@ -163,6 +113,12 @@ function install({ app, ipcMain, dialog }, busy) {
     return state;
   }
   ipcMain.handle("updates", (_, key) => action(key));
-  if (!process.argv.includes("--smoke")) void action("check");
+  if (!process.argv.includes("--smoke")) {
+    const poll = () => {
+      if (!working && !busy() && !state.ready) void action("check");
+    };
+    poll();
+    setInterval(poll, 6 * 60 * 60 * 1000).unref();
+  }
 }
 module.exports = { install, select, verify };
