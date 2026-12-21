@@ -1,8 +1,21 @@
-# Blue Line implementation order
-- [ ] P0 Recover disconnected isolated trials, verify controller identity, serialize requests, validate day changes and rerun packaged sessions.
-- [ ] P0 Resolve independent RC15, game and save roots. Add copy-backed, rollback-capable manual slot replacement and restore. Check franchise authority.
-- [ ] P1 Investigate assigned numbers, potential, tendencies, derived ratings and test matrices.
-- [ ] P2 Prepare clean distribution, gated GitHub releases and updater. No remote configured. Confirm visibility and signing before publication.
-- [ ] P3 Resolve local assets, verify annual clause and ability schemas before writing.
-- [ ] P4 Save picker, editor and connection improvements after integrity gates.
-See TESTING.md for evidence and KNOWN_ISSUES.md for limits.
+# Blue Line development checklist
+
+See [testing](TESTING.md) for evidence, [issues](KNOWN_ISSUES.md) for release gates and [format](SAVE_FORMAT.md) for field scope.
+
+|Priority|Work|Status|Evidence and next gate|
+|---|---|---|---|
+|P0|Reconnect isolated sessions|PASS — Verified in-game|Replaced stale PID and advanced through two dates. Repeat with full desktop restart.|
+|P0|Apply, back up and recover|PARTIAL|Disposable API round trip and rollback tests. Pending in-game Load through desktop apply.|
+|P0|Discover game, RC15 and saves|PARTIAL|Local and fixture paths. Test second PC.|
+|P0|Franchise authority|PASS — Verified programmatically only|Slot-backed edits and roster reads. Repeat traded player check after game reload.|
+|P1|Assigned number|PARTIAL|NHL card and re-save verified. Test affiliate, trade and retired numbers.|
+|P1|Role and tendency|PARTIAL|Real combined save and separate encoding checks. Verify isolated changes individually in game.|
+|P1|Derived ratings|FAIL|24 overall mismatches in sample. Do not deploy fitted equations.|
+|P1|Existing editor fields|PARTIAL|Re-run full skater and goalie matrix in game.|
+|P2|Private source and draft workflow|PARTIAL|Local package tests. Hosted workflow pending.|
+|P2|Private stable updates|BLOCKED|Requires two published test versions in a separate channel and authorized CLI.|
+|P3|Media discovery|PARTIAL|Local portrait and crest scan. Check alternate installations and missing IDs.|
+|P3|Yearly clauses|BLOCKED|No verified per-year record.|
+|P3|X-Factors|PARTIAL|Elite Edges Specialist to Elite verified after reload. Other arrangements remain blocked.|
+|P4|Slot picker|PARTIAL|12 slots discovered. Inspect populates metadata. Verify more seasons.|
+|P4|Connection and editor|PARTIAL|Probe, role warnings and number validation. Further layout changes deferred pending save gates.|
