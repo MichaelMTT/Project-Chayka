@@ -9,6 +9,7 @@ async function trialRequest(...args) {
 }
 contextBridge.exposeInMainWorld("ice", {
   updates: (key) => ipcRenderer.invoke("updates", key),
+  slots: (key) => ipcRenderer.invoke("slots", key),
   slot: (action, version, job) =>
     ipcRenderer.invoke("slot", action, version, job),
   locations: (key) => ipcRenderer.invoke("locations", key),

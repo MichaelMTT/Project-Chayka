@@ -97,4 +97,28 @@ async function discover(saved, docs, active = undefined, env = process.env) {
     ]),
   };
 }
-module.exports = { valid, discover };
+async function mediaKey(game) {
+  if (!game) return "unconfigured";
+  const hash = require("node:crypto")
+    .createHash("sha256")
+    .update(path.resolve(game).toLowerCase());
+  const files = ["eboot.bin"];
+  for (const sub of ["Data", "Patch"]) for (const pkg of ["00","02"]) {
+    const dir = path.join(
+      sub,
+      "Ps5",
+      "superbundlelayout",
+      "nhl_installpackage_" + pkg,
+    );
+    for (const name of (
+      await fs.readdir(path.join(game, dir)).catch(() => [])
+    ).sort())
+      if (name.endsWith(".cas")) files.push(path.join(dir, name));
+  }
+  for (const f of files) {
+    const stat = await fs.stat(path.join(game, f)).catch(() => null);
+    hash.update(JSON.stringify([f, stat?.size, stat?.mtimeMs]));
+  }
+  return hash.digest("hex").slice(0, 24);
+}
+module.exports = { valid, discover, mediaKey };

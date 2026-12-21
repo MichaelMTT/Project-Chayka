@@ -45,6 +45,8 @@ def load(request: Request, authorization: str = Header("")) -> League:
         db.execute("CREATE TABLE IF NOT EXISTS snapshots(folder TEXT, version TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP, payload BLOB, PRIMARY KEY(folder,version))")
         db.execute("CREATE TABLE IF NOT EXISTS latest(folder TEXT PRIMARY KEY,version TEXT)")
         db.execute("BEGIN IMMEDIATE")
+        import catalog
+        catalog.remember(db,league)
         compare_snapshot(db,str(request.folder.resolve()),league)
         db.execute("INSERT OR REPLACE INTO latest VALUES(?,?)",(str(request.folder.resolve()),league.version))
         db.execute("INSERT INTO snapshots(folder,version,payload) VALUES(?,?,?) ON CONFLICT(folder,version) DO UPDATE SET payload=excluded.payload",
@@ -84,6 +86,24 @@ def trial(req:TrialCheck,authorization:str=Header("")):
     except Exception as exc:
         raise HTTPException(422,str(exc)) from exc
 
+class Scan(Request):
+    inspect:str|None=None
+
+@app.post("/slots")
+def slots(req:Scan,authorization:str=Header("")):
+    import catalog
+    if not token or not secrets.compare_digest(authorization,"Bearer "+token):raise HTTPException(401)
+    return list(catalog.scan(req.folder,req.inspect))
+
+@app.post("/recover")
+def recover_slots(req:Request,authorization:str=Header("")):
+    import slot_write
+    if not token or not secrets.compare_digest(authorization,"Bearer "+token):raise HTTPException(401)
+    try:
+        with editor.lock:
+            return slot_write.recover(req.folder,Path(os.environ["ICE_DB"]).parent/"slot-backups")
+    except Exception as exc:raise HTTPException(422,"Interrupted write detected. Close Faceoff and restart Blue Line. Keep the backup intact.") from exc
+
 class SlotOperation(BaseModel):
     version:str
     folder:Path
@@ -101,7 +121,7 @@ def slot_operation(req:SlotOperation,authorization:str=Header("")):
         with editor.lock:
             if not editor.source or req.version!=editor.version or slot.resolve()!=editor.source.source.parent:
                 raise ValueError("Reopen the active save first.")
-            if req.action=="list":return list(slot_write.jobs(backups,slot.name))
+            if req.action=="list":return [name for name in slot_write.jobs(backups,slot.name) if json.loads((backups/name/"backup.json").read_text(encoding="utf8")).get("path")==str(slot.resolve())]
             editor.source.check_source()
             if req.action=="apply":
                 job=base/"exports"/req.job
@@ -112,6 +132,7 @@ def slot_operation(req:SlotOperation,authorization:str=Header("")):
             elif req.action=="restore" and req.job in slot_write.jobs(backups,slot.name):
                 job=backups/req.job
                 audit=json.loads((job/"backup.json").read_text(encoding="utf8"))
+                if audit.get("path")!=str(slot.resolve()):raise ValueError("Backup belongs to another installation.")
                 if slot_write.digest(job/slot.name)!=audit["manifest"]:raise ValueError("Backup changed.")
                 target=audit["original"]
             else:raise ValueError("Unknown backup or action.")

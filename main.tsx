@@ -13,7 +13,14 @@ import "./style.css";
 import "./franchise.css";
 import { Online, syncOnline } from "./Online";
 import { Studio } from "./Studio";
-import { Avatar, Shell, Photos, Results, Settings } from "./Workspace";
+import {
+  Avatar,
+  Shell,
+  Photos,
+  Results,
+  Settings,
+  SlotList,
+} from "./Workspace";
 
 import Overview from "./Overview";
 import {
@@ -108,9 +115,7 @@ declare global {
   interface Window {
     ice: {
       edit: (action: string, payload: unknown) => Promise<unknown>;
-      updates: (
-        key: string,
-      ) => Promise<{
+      updates: (key: string) => Promise<{
         current: string;
         available?: string;
         info: string;
@@ -118,6 +123,7 @@ declare global {
         ready?: boolean;
         percent: number;
       }>;
+      slots: (key?: string) => Promise<import("./Workspace").Card[]>;
       slot: (action: string, version: string, job?: string) => Promise<any>;
       locations: (
         key?: string,
@@ -480,6 +486,11 @@ function App() {
         ) : page === "Settings" ? (
           <main className="work">
             <h1>Settings</h1>
+            <SlotList
+              open={(slot) => run("open", slot)}
+              busy={busy}
+              active={league.slot}
+            />
             <Settings />
             <p>Go to Photos to scan your installation and browse media.</p>
           </main>
@@ -535,6 +546,7 @@ function App() {
               </button>
             </div>
           </section>
+          <SlotList open={(slot) => run("open", slot)} busy={busy} />
           <Settings />
         </main>
       )}

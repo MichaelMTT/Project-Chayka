@@ -39,3 +39,16 @@ test("portable RC15, installation metadata and independent save override", async
   );
   assert.equal(await valid("saves", root), false);
 });
+test("archive and installation changes invalidate the local game cache", async () => {
+  const { mediaKey } = require("./discovery.cjs");
+  const root = await fs.mkdtemp(
+    path.join(require("node:os").tmpdir(), "blue-assets-"),
+  );
+  const before = await mediaKey(root);
+  await fs.writeFile(path.join(root, "eboot.bin"), "local");
+  assert.notEqual(before, await mediaKey(root));
+  assert.notEqual(
+    await mediaKey(root),
+    await mediaKey(path.join(root, "other")),
+  );
+});

@@ -618,6 +618,7 @@ export function Results({
         </p>
         <div className="tools">
           {[
+            ["connection", "Check connection"],
             ["boot", "Start and load franchise"],
             ["start", "Manual start"],
             ["advance", "Advance one day"],
@@ -888,6 +889,144 @@ function Gallery({ d }: { d: League }) {
           Next
         </button>
       </details>
+    </section>
+  );
+}
+export type Card = {
+  slot: string;
+  modified: number;
+  team?: string;
+  record?: string;
+  year?: number;
+  date?: string;
+  games?: number;
+  points?: number;
+  art?: number;
+  state: string;
+};
+function SlotCrest({ art }: { art: number }) {
+  const [src, set] = useState<string | null>(null);
+  useEffect(() => {
+    window.ice.crest(art).then(set);
+  }, [art]);
+  return src ? <img className="crest" alt="" src={src} /> : null;
+}
+export function SlotList({
+  open,
+  busy,
+  active,
+}: {
+  open: (slot: string) => void;
+  busy: boolean;
+  active?: string;
+}) {
+  const [cards, set] = useState<Card[]>([]),
+    [msg, tell] = useState(""),
+    [query, filter] = useState(""),
+    [sort, order] = useState("Recent"),
+    [loading, wait] = useState(false);
+  async function refresh(key?: string) {
+    wait(true);
+    tell(key ? "Checking " + key + "…" : "");
+    try {
+      set(await window.ice.slots(key));
+      tell("");
+    } catch (e) {
+      tell(String(e));
+    } finally {
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    void refresh();
+  }, []);
+  const rows = cards
+    .filter((c) =>
+      (c.slot + " " + (c.team ?? ""))
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+    )
+    .sort((a, b) =>
+      sort === "Recent"
+        ? b.modified - a.modified
+        : sort === "Team"
+          ? (a.team ?? "~").localeCompare(b.team ?? "~")
+          : a.slot.localeCompare(b.slot, undefined, { numeric: true }),
+    );
+  return (
+    <section className="guide">
+      <h2>Franchise saves</h2>
+      <div className="tools">
+        <input
+          aria-label="Filter franchises"
+          placeholder="Team or slot"
+          value={query}
+          onChange={(e) => filter(e.target.value)}
+        />
+        <select
+          aria-label="Sort franchises"
+          value={sort}
+          onChange={(e) => order(e.target.value)}
+        >
+          {["Recent", "Team", "Slot"].map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+        <button disabled={loading || busy} onClick={() => refresh()}>
+          Refresh
+        </button>
+        <button onClick={() => window.ice.slots("reveal")}>Show folder</button>
+      </div>
+      <p role="status">
+        {msg ||
+          (!cards.length
+            ? "Choose the save folder below."
+            : "Inspect a slot to verify it and read franchise details.")}
+      </p>
+      {rows.map((c) => (
+        <div className="tools" key={c.slot}>
+          {c.art != null && <SlotCrest art={c.art} />}
+          <strong>
+            {c.team} {c.slot}
+            {c.slot === active ? " · Open" : ""}
+          </strong>
+          <span>
+            {Number(c.slot.slice(5)) < 12
+              ? "Manual"
+              : Number(c.slot.slice(5)) <= 14
+                ? "Autosave"
+                : "Unknown"}{" "}
+            · {c.state}
+          </span>
+          {c.date && (
+            <span>
+              {c.date}{" "}
+              {c.record &&
+                " · " +
+                  c.record +
+                  " · " +
+                  c.points +
+                  " pts · " +
+                  c.games +
+                  " GP"}
+            </span>
+          )}
+          <small>
+            {c.modified ? new Date(c.modified).toLocaleString() : ""}
+          </small>
+          <button disabled={busy || loading} onClick={() => refresh(c.slot)}>
+            Inspect
+          </button>
+          <button
+            disabled={
+              busy || loading || c.state === "Incomplete or unsupported"
+            }
+            onClick={() => open(c.slot)}
+          >
+            Open {c.slot}
+          </button>
+        </div>
+      ))}
     </section>
   );
 }

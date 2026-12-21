@@ -48,6 +48,28 @@ app
     });
     if (!/^\d+$/.test(port)) throw Error("Invalid service port");
     const locations = await require("./paths.cjs").setup(require("electron"));
+    if (
+      locations.saves &&
+      (await fs.readdir(locations.saves).catch(() => [])).some((n) =>
+        n.startsWith(".blue-"),
+      )
+    ) {
+      const res = await fetch("http://127.0.0.1:" + port + "/recover", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ folder: locations.saves }),
+      });
+      const result = await res.json();
+      if (!res.ok || result.length)
+        await dialog.showMessageBox({
+          message: res.ok
+            ? "Recovered original slots: " + result.join(", ")
+            : result.detail,
+        });
+    }
     require("./media.cjs").install(require("electron"), () => ({
       snapshot,
       locations,
@@ -268,23 +290,50 @@ app
         );
       return result;
     });
+    operation("slots", async (_, inspect) => {
+      if (!locations.saves) return [];
+      if (inspect === "reveal") {
+        await require("electron").shell.openPath(locations.saves);
+        return [];
+      }
+      const response = await fetch("http://127.0.0.1:" + port + "/slots", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ folder: locations.saves, inspect }),
+      });
+      if (!response.ok) throw Error("Check the save folder in Settings.");
+      return response.json();
+    });
     operation("open", async (_, refresh) => {
       if (writing || trialBusy())
         throw Error("Finish the current operation before switching saves.");
+      const selected =
+        locations.saves &&
+        typeof refresh === "string" &&
+        /^BeAGM[0-9]+$/.test(refresh)
+          ? path.join(locations.saves, refresh)
+          : null;
       const target =
-        typeof refresh === "string" ? await archive.verify(refresh) : null;
-      const dir = target
-        ? target.folder
-        : refresh
-          ? folder
-          : process.argv.includes("--smoke")
-            ? process.argv.at(-1)
-            : (
-                await dialog.showOpenDialog({
-                  defaultPath: path.join(locations.saves),
-                  properties: ["openDirectory"],
-                })
-              ).filePaths[0];
+        !selected && typeof refresh === "string"
+          ? await archive.verify(refresh)
+          : null;
+      const dir = selected
+        ? selected
+        : target
+          ? target.folder
+          : refresh
+            ? folder
+            : process.argv.includes("--smoke")
+              ? process.argv.at(-1)
+              : (
+                  await dialog.showOpenDialog({
+                    defaultPath: path.join(locations.saves),
+                    properties: ["openDirectory"],
+                  })
+                ).filePaths[0];
       if (!dir) return;
       const response = await fetch("http://127.0.0.1:" + port + "/import", {
         method: "POST",

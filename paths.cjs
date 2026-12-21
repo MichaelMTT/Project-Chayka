@@ -8,6 +8,10 @@ async function setup({ app, ipcMain, dialog }) {
     .then(JSON.parse)
     .catch(() => ({}));
   const paths = await discover(saved ?? {}, app.getPath("documents"));
+  const scope = async () => {
+    paths.mediaKey = await require("./discovery.cjs").mediaKey(paths.game);
+  };
+  await scope();
   const persist = async () => {
     await fs.writeFile(config + ".tmp", JSON.stringify(paths));
     await fs.rename(config + ".tmp", config);
@@ -37,24 +41,24 @@ async function setup({ app, ipcMain, dialog }) {
       if (key === "faceoff")
         Object.assign(paths, await discover(paths, app.getPath("documents")));
     } else return paths;
+    await scope();
     await persist();
     return paths;
   });
+  const media = () =>
+    path.join(app.getPath("userData"), "media", paths.mediaKey);
   ipcMain.handle("crest", async (_, id) => {
     if (!Number.isInteger(id) || id < 0 || id >= 10000) return null;
     const data = await fs
-      .readFile(path.join(app.getPath("userData"), "team-art", id + ".png"))
+      .readFile(path.join(media(), "team-art", id + ".png"))
       .catch(() => null);
     return data ? "data:image/png;base64," + data.toString("base64") : null;
   });
-  const assets = path.join(app.getPath("userData"), "gallery");
+
   ipcMain.handle("gallery", async (_, id) => {
+    const assets = path.join(media(), "gallery");
     if (id === "logos")
-      return (
-        await fs
-          .readdir(path.join(app.getPath("userData"), "team-art"))
-          .catch(() => [])
-      )
+      return (await fs.readdir(path.join(media(), "team-art")).catch(() => []))
         .filter((s) => /^\d+\.png$/.test(s))
         .map((s) => Number.parseInt(s))
         .sort((a, b) => a - b);

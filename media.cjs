@@ -53,7 +53,8 @@ async function version(folder) {
 function install({ app, dialog, ipcMain, nativeImage }, current) {
   const root = path.join(app.getPath("userData"), "local-photos");
   const settings = path.join(root, "source.json");
-  let scanning = false;
+  let scanning = false,
+    activeKey;
   let catalog = new Map(),
     cached = new Map(),
     players = new Map(),
@@ -99,6 +100,12 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
   ipcMain.handle("photos", async (_, action, offset) => {
     const { snapshot } = current();
     if (!snapshot) return;
+    const source = current().locations?.mediaKey ?? "unconfigured";
+    const media = path.join(app.getPath("userData"), "media", source);
+    if (activeKey !== source) {
+      cached.clear();
+      activeKey = source;
+    }
     if (session !== snapshot) ready = index(snapshot).catch(() => {});
     await ready;
     if (action === "game") {
@@ -114,7 +121,7 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
           [
             path.join(__dirname, "loose_media.py"),
             game,
-            path.join(app.getPath("userData"), "gallery"),
+            path.join(media, "gallery"),
           ],
           { windowsHide: true, timeout: 120000 },
         );
@@ -125,7 +132,7 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
           [
             path.join(__dirname, "logos.py"),
             game,
-            path.join(app.getPath("userData"), "team-art"),
+            path.join(media, "team-art"),
           ],
           { windowsHide: true, timeout: 240000 },
         );
@@ -142,7 +149,7 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
             [
               path.join(__dirname, "portraits.py"),
               game,
-              path.join(root, "game"),
+              path.join(media, "game"),
             ],
             { windowsHide: true, timeout: 300000 },
             (err, out) => (err ? reject(err) : resolve(out.trim())),
@@ -225,7 +232,7 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
       player.portraitId > 0
     )
       bytes = await fs
-        .readFile(path.join(root, "game", player.portraitId + ".png"))
+        .readFile(path.join(media, "game", player.portraitId + ".png"))
         .catch(() => null);
     const result = bytes
       ? "data:image/png;base64," + bytes.toString("base64")
