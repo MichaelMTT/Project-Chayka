@@ -1,3 +1,4 @@
+import { SaveActions, submitEdit, type Choice } from "./SaveActions";
 import { useState } from "react";
 import type { Player, League } from "./main";
 type Value = string | number;
@@ -37,11 +38,11 @@ export default function PlayerEditor({
   const [group, tab] = useState("Biography");
   const [error, fail] = useState("");
   const [done, finish] = useState<Export>();
-  async function request(action: "fields" | "preview" | "export") {
+  async function request(action: "fields" | "preview" | Choice) {
     wait(true);
     fail("");
     try {
-      const result = await window.ice.edit(action, {
+      const result = await submitEdit(action, {
         version: d.version,
         offset: p.offset,
         playerId: p.playerId,
@@ -61,7 +62,7 @@ export default function PlayerEditor({
           );
       }
       if (action === "preview") show(result as Review);
-      if (action === "export") {
+      if (action === "export" || action === "overwrite") {
         finish(result as Export);
         show(undefined);
         set({});
@@ -84,21 +85,23 @@ export default function PlayerEditor({
   }
   const count = Object.keys(values).length;
   return (
-    <section className="editbox">
+    <section className="editbox" data-dirty={!!count} aria-busy={busy}>
       <div className="flex gap-4 items-center justify-between">
-        <strong>Player editor</strong>
+        <strong>Player editor {count > 0 && " · " + count + " pending"}</strong>
         {!fields ? (
           <button
             className="primary"
             disabled={busy}
             onClick={() => request("fields")}
           >
-            Edit a copy
+            Edit player
           </button>
         ) : (
           <button
             disabled={busy}
             onClick={() => {
+              if (count && !window.confirm("Discard pending player edits?"))
+                return;
               show(undefined);
               set({});
               setFields(undefined);
@@ -112,8 +115,7 @@ export default function PlayerEditor({
       {fields && (
         <>
           <p>
-            Changes apply to a new {d.slot} export only. The loaded franchise
-            stays unchanged. Closing this profile discards unexported edits.
+            Review edits before saving to {d.slot} or exporting a separate copy.
           </p>
           <div className="tools">
             {[...new Set(Object.values(fields).map((f) => f.group))].map(
@@ -144,14 +146,16 @@ export default function PlayerEditor({
           )}
           {group === "Attributes" && (
             <p>
-              Ratings use the selected position’s field map. Stored overall is
-              separate. Overall and category stars can stay unchanged after edits. Trade value and development effects are unverified.
+              Stored overall is read-only. Attribute changes may leave overall
+              and category stars unchanged. Trade value and development effects
+              remain unverified.
             </p>
           )}
           {group === "Role" && (
             <p>
-              Position changes are limited to compatible player types. Changing
-              between skater and goalie is blocked.
+              Position changes stay within the same skater or goalie group.
+              Older players may show Exact in the game. Fighting tendency is
+              saved, but its effect on gameplay is unverified.
             </p>
           )}
           {group === "Portrait" && (
@@ -167,6 +171,11 @@ export default function PlayerEditor({
                 return (
                   <label key={k} className={k in values ? "modified" : ""}>
                     {f.label}
+                    {k in values && (
+                      <small>
+                        Saved · {f.choices?.[Number(f.value)] ?? f.value}
+                      </small>
+                    )}
                     {f.choices ? (
                       <select
                         disabled={busy}
@@ -181,7 +190,7 @@ export default function PlayerEditor({
                       </select>
                     ) : (
                       <input
-                        disabled={busy}
+                        disabled={busy || k === "active_overall"}
                         type={typeof f.value === "string" ? "text" : "number"}
                         min={f.min}
                         max={f.max}
@@ -240,13 +249,12 @@ export default function PlayerEditor({
                 {review.growth} growth values · {review.mirrors} overall mirrors
                 · {review.payroll} payroll records
               </p>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => request("export")}
-              >
-                Export verified copy
-              </button>
+              <SaveActions
+                d={d}
+                busy={busy}
+                save={request}
+                cancel={() => show(undefined)}
+              />
             </>
           )}
         </>
@@ -254,7 +262,7 @@ export default function PlayerEditor({
       {busy && (
         <p role="status">
           {review
-            ? "Rebuilding and verifying DATA and INDEX. Keep the app open."
+            ? "Saving and verifying changes. Keep Blue Line open."
             : "Checking save and field mappings…"}
         </p>
       )}

@@ -59,9 +59,11 @@ test("same-day imports preserve history and reject removed simulation commands",
     assert.equal((await action(old)).failure.code, "UNSUPPORTED");
   }
   assert.equal(launches, 0);
+  assert.equal(await action("attached"), "");
   const start = action("start");
   await assert.rejects(action("start"), /already running/);
   await start;
+  assert.equal(await action("attached"), "attached");
   assert.equal(launches, 1);
   await assert.rejects(action("management"), /Expected/);
   for (let n = 1; n <= 2; n++) {

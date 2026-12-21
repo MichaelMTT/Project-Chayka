@@ -354,6 +354,34 @@ function App() {
   const [view, show] = useState<View | null>(null);
   const [page, setPage] = useState("Overview");
   const [profile, open] = useState<Player>();
+  const written = React.useRef<League | null>(null);
+  React.useEffect(() => {
+    const receive = (event: Event) => {
+      const { league: next, backup } = (
+        event as CustomEvent<{ league: League; backup: string }>
+      ).detail;
+      written.current = next;
+      useStore.setState((s) => ({
+        league: next,
+        previous: s.league,
+        message:
+          "Saved and verified " +
+          next.slot +
+          " · Backup " +
+          backup +
+          " · Load this slot in NHL 27.",
+      }));
+      open((old) =>
+        old
+          ? next.players.find(
+              (p) => p.playerId === old.playerId && p.offset === old.offset,
+            )
+          : undefined,
+      );
+    };
+    window.addEventListener("blue-overwritten", receive);
+    return () => window.removeEventListener("blue-overwritten", receive);
+  }, []);
   const [newVersion, setNewVersion] = useState<string>();
   React.useEffect(() => {
     if (!league) return;
@@ -379,6 +407,10 @@ function App() {
   };
   React.useEffect(() => {
     if (league) syncOnline(league);
+    if (league && written.current === league) {
+      written.current = null;
+      return;
+    }
     if (page !== "Results" && page !== "Online") navigate("Overview");
     else open(undefined);
   }, [league]);
@@ -428,7 +460,15 @@ function App() {
         </div>
       )}
       {league && profile && (
-        <Profile p={profile} d={league} close={() => open(undefined)} />
+        <Profile
+          saved={
+            message.startsWith("Saved and verified ") ? message : undefined
+          }
+          key={"profile-"+league.version+"-"+profile.offset}
+          p={profile}
+          d={league}
+          close={() => open(undefined)}
+        />
       )}
       {page === "Online" ? (
         <Online d={league} />
@@ -438,12 +478,12 @@ function App() {
         ) : page === "Settings" ? (
           <main className="work">
             <h1>Settings</h1>
+            <Settings />
             <SlotList
               open={(slot) => run("open", slot)}
               busy={busy}
               active={league.slot}
             />
-            <Settings />
             <p>Go to Photos to scan your installation and browse media.</p>
           </main>
         ) : page === "Photos" ? (
@@ -480,7 +520,7 @@ function App() {
           />
         )
       ) : (
-        <main className="max-w-3xl mx-auto mt-[12vh]">
+        <main className="work landing">
           <small>NHL 27　 /　 FRANCHISE COMPANION</small>
           <h1>Explore your franchise</h1>
           <section className="p-8">

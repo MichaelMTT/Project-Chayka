@@ -1,3 +1,4 @@
+import { SaveActions, submitEdit, type Choice } from "./SaveActions";
 import { useState } from "react";
 import type { League, Player } from "./main";
 
@@ -54,11 +55,11 @@ export function NativeBatch({
   const [busy, wait] = useState(false),
     [msg, tell] = useState(""),
     [review, set] = useState<Review>();
-  async function run() {
+  async function run(choice: Choice = "export") {
     wait(true);
     tell("");
     try {
-      const result = await window.ice.edit(review ? "export" : "preview", {
+      const result = await submitEdit(review ? choice : "preview", {
         version: d.version,
         offset: batch[0].offset,
         playerId: batch[0].playerId,
@@ -83,18 +84,20 @@ export function NativeBatch({
   return (
     <div>
       <div className="tools">
-        <button
-          disabled={busy || batch.length < 1 || batch.length > 50}
-          className="primary"
-          onClick={run}
-        >
-          {review
-            ? "Export verified copy"
-            : "Review " + batch.length + " players"}
-        </button>
-        {review && (
-          <button disabled={busy} onClick={() => set(undefined)}>
-            Cancel review
+        {review ? (
+          <SaveActions
+            d={d}
+            busy={busy}
+            save={run}
+            cancel={() => set(undefined)}
+          />
+        ) : (
+          <button
+            disabled={busy || !batch.length || batch.length > 50}
+            className="primary"
+            onClick={() => run()}
+          >
+            Review {batch.length} players
           </button>
         )}
       </div>

@@ -79,6 +79,7 @@ app
       path.join(app.getPath("userData"), "checkpoints"),
     );
     ipcMain.handle("history", () => archive.list());
+    let writePhase = "";
     let writing = false,
       exportJob;
     const trialBusy = require("./trial.cjs").install(
@@ -195,7 +196,47 @@ app
       require("electron"),
       () => writing || operations > 0 || trialBusy(),
     );
+    function eligibility(version) {
+      const active = !!(
+        snapshot &&
+        snapshot.version === version &&
+        !snapshot.isTestCopy &&
+        folder &&
+        locations.saves &&
+        /^BeAGM(?:[0-9]|10|11)$/.test(snapshot.slot) &&
+        path.resolve(folder).toLowerCase() ===
+          path.resolve(locations.saves, snapshot.slot).toLowerCase()
+      );
+      return {
+        active,
+        canApply:
+          active &&
+          exportJob?.version === version &&
+          exportJob?.slot === snapshot.slot,
+      };
+    }
+    async function writeSlot(action, version, job) {
+      const response = await fetch("http://127.0.0.1:" + port + "/slot", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ folder, version, action, job }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.detail);
+      if (action !== "list") {
+        snapshot = null;
+        exportJob = null;
+      }
+      return data;
+    }
     ipcMain.handle("slot", async (_, action, version, job) => {
+      if (action === "availability")
+        return { ...eligibility(version), writePhase };
+      if (!["list", "restore", "apply"].includes(action))
+        throw Error("Unknown slot operation.");
       if (writing || operations || trialBusy())
         throw Error("A franchise operation is running.");
       if (
@@ -207,7 +248,12 @@ app
           path.resolve(locations.saves, snapshot.slot).toLowerCase()
       )
         throw Error("Open a manual slot from the configured save folder.");
-      if (action === "apply" && (!exportJob || exportJob.version !== version))
+      if (
+        action === "apply" &&
+        (!exportJob ||
+          exportJob.version !== version ||
+          exportJob.slot !== snapshot.slot)
+      )
         throw Error("Export a verified copy first.");
       writing = true;
       try {
@@ -229,32 +275,16 @@ app
           });
           if (!confirmation.response) return null;
         }
-        const response = await fetch("http://127.0.0.1:" + port + "/slot", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + token,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            folder,
-            version,
-            action,
-            job: action === "apply" ? exportJob.job : job || "",
-          }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw Error(data.detail);
-        if (action !== "list") {
-          exportJob = null;
-          snapshot = null;
-        }
-        return data;
+        return await writeSlot(
+          action,
+          version,
+          action === "apply" ? exportJob.job : job || "",
+        );
       } finally {
         writing = false;
       }
     });
-    operation("edit", async (_, action, payload) => {
-      if (writing) throw Error("Save replacement in progress.");
+    async function edit(action, payload, quiet = false) {
       if (
         !snapshot ||
         !["fields", "preview", "export"].includes(action) ||
@@ -283,12 +313,50 @@ app
         exportJob = {
           job: path.basename(path.dirname(result.folder)),
           version: payload.version,
+          slot: snapshot.slot,
         };
-      if (action === "export" && !process.argv.includes("--smoke"))
+      if (!quiet && action === "export" && !process.argv.includes("--smoke"))
         require("electron").shell.showItemInFolder(
           path.join(result.folder, "DATA"),
         );
       return result;
+    }
+    operation("edit", async (_, action, payload) => {
+      if (action !== "overwrite") return edit(action, payload);
+      if (operations !== 1 || trialBusy())
+        throw Error("Wait for the current operation to finish.");
+      if (!payload?.ticket || !eligibility(payload.version).active)
+        throw Error("Review changes on an active manual slot first.");
+      writing = true;
+      const slot = snapshot.slot;
+      try {
+        writePhase = "1 of 3 · Building and verifying the edited copy";
+        const saved = await edit("export", payload, true);
+        writePhase = "2 of 3 · Backing up and verifying the replacement";
+        const applied = await writeSlot(
+          "apply",
+          payload.version,
+          path.basename(path.dirname(saved.folder)),
+        );
+        try {
+          writePhase = "3 of 3 · Refreshing the saved franchise";
+          const league = await readFolder(folder, null);
+          if (league.version !== applied.version)
+            throw Error("Slot changed after verification.");
+          return { ...saved, league, backup: applied.backup };
+        } catch {
+          throw Error(
+            "Saved " +
+              slot +
+              " with backup " +
+              applied.backup +
+              ". Reload the slot before editing again.",
+          );
+        }
+      } finally {
+        writePhase = "";
+        writing = false;
+      }
     });
     operation("slots", async (_, inspect) => {
       if (!locations.saves) return [];
@@ -335,6 +403,9 @@ app
                   })
                 ).filePaths[0];
       if (!dir) return;
+      return readFolder(dir, target);
+    });
+    async function readFolder(dir, target) {
       const response = await fetch("http://127.0.0.1:" + port + "/import", {
         method: "POST",
         headers: {
@@ -358,7 +429,7 @@ app
           path.join(app.getPath("userData"), "checkpoints");
       snapshot = data;
       return data;
-    });
+    }
     operation("export", async () => {
       if (!snapshot) return;
       const { filePath } = await dialog.showSaveDialog({
@@ -443,7 +514,9 @@ app
           await tab('Photos')
           check('photos',has('Link photo folder')&&document.querySelectorAll('.preview .avatar').length===23)
           await tab('Results')
-          check('roster controls',!has('Advance one day')&&!has('Simulate and save')&&has('Import same-day edits'))
+          check('roster tools collapsed',!document.querySelector('.secondaryTools details[open]') && document.querySelector('.secondaryTools')?.textContent.includes('Open roster copy in Faceoff')&&!document.querySelector('main').textContent.includes('Import same-day edits'))
+          check('no game launch controls',!document.querySelector('main').textContent.includes('Advance one day')&&!has('Simulate and save'))
+          check('no export to apply',Array.from(document.querySelectorAll('main button')).find(b=>b.innerText==='Apply latest export')?.disabled)
           check('completed games',has('Save matches this snapshot')&&document.querySelectorAll('main tbody tr').length===14)
           await tab('Roster')
           check('NHL',document.querySelectorAll('main tbody tr').length===23)
@@ -451,7 +524,7 @@ app
           const tim=Array.from(document.querySelectorAll('tbody button')).find(el=>el.innerText.includes('Tim St'))
           tim.click()
           await pause()
-          const editButton=()=>Array.from(document.querySelectorAll('dialog button')).find(b=>b.innerText==='Edit a copy')
+          const editButton=()=>Array.from(document.querySelectorAll('dialog button')).find(b=>b.innerText==='Edit player')
           check('editor button',!!editButton())
           editButton().click()
           await pause()
@@ -465,8 +538,16 @@ app
           speed.dispatchEvent(new Event('input',{bubbles:true}))
           await pause()
           button('Review changes').click()
-          for(let i=0;i<20&&!button('Export verified copy');i++)await pause()
-          check('verified preview',!!button('Export verified copy')&&has('1 growth values'))
+          for(let i=0;i<20&&!button('Overwrite');i++)await pause()
+          check('verified preview',!!button('Overwrite')&&has('1 growth values'))
+          check('save choices',Array.from(document.querySelectorAll('.saveActions button')).map(b=>b.innerText).join(',')==='Overwrite,Export,Cancel')
+          button('Cancel').click()
+          await pause()
+          check('cancel returns to edits',!button('Overwrite')&&speed.value==='94')
+          check('dirty state',document.querySelector('.editbox')?.dataset.dirty==='true')
+          button('Reset all').click()
+          await pause()
+          check('reset state',document.querySelector('.editbox')?.dataset.dirty==='false')
           check('details',has('Playmaker')&&has('Deking')&&has('Germany')&&has('Elite potential'))
           document.querySelector('dialog button').click()
           await pause()

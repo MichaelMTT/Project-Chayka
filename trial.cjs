@@ -211,6 +211,10 @@ function install(
     }
   };
   ipcMain.handle("trial", async (...args) => {
+    if (args[1] === "attached")
+      return trial && trial.original === current().snapshot?.version
+        ? "attached"
+        : "";
     if (!["start", "deploy", "connection", "management"].includes(args[1]))
       return {
         failure: {

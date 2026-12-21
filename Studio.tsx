@@ -1,3 +1,4 @@
+import { SaveActions, submitEdit, type Choice } from "./SaveActions";
 import { DraftMap } from "./Native";
 import { useState } from "react";
 import type { League, Player } from "./main";
@@ -37,7 +38,7 @@ function Bulk({ d }: { d: League }) {
   const after = (p: Player) =>
     mode === "Set" ? value : p.bio.attributes[attr] + value;
   const changed = selected.filter((p) => after(p) !== p.bio.attributes[attr]);
-  async function send(action: "preview" | "export") {
+  async function send(action: "preview" | Choice) {
     wait(true);
     tell("");
     try {
@@ -48,7 +49,7 @@ function Bulk({ d }: { d: League }) {
           ["active_" + attr.toLowerCase().replaceAll(" ", "_")]: after(p),
         },
       }));
-      const result = await window.ice.edit(action, {
+      const result = await submitEdit(action, {
         ...batch[0],
         values: {},
         version: d.version,
@@ -72,8 +73,7 @@ function Bulk({ d }: { d: League }) {
     <section className="guide">
       <h2>Mass roster editor</h2>
       <p>
-        Choose up to 50 skaters. Review every change before exporting a separate
-        copy. For goalie ratings use the player profile.
+        Review up to 50 skaters at once. Edit goalies in their player profiles.
       </p>
       <fieldset disabled={busy}>
         <div className="tools">
@@ -174,9 +174,12 @@ function Bulk({ d }: { d: League }) {
                 {r.player} · {r.label}　{r.before} → {r.after}
               </p>
             ))}
-            <button className="primary" onClick={() => send("export")}>
-              Export verified copy
-            </button>
+            <SaveActions
+              d={d}
+              busy={busy}
+              save={send}
+              cancel={() => show(undefined)}
+            />
           </section>
         )}
         <p role="status">{busy ? "Checking the save…" : status}</p>

@@ -1,3 +1,4 @@
+import { SaveActions, submitEdit, type Choice } from "./SaveActions";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import type { League } from "./main";
@@ -326,7 +327,7 @@ function Turn({ l, d }: { l: Link; d?: League }) {
   const shown = l.host ? p?.lines : lines;
   const player =
     p && p.id !== null ? b.roster.find((r) => r.id === p.id) : null;
-  async function apply() {
+  async function apply(choice: Choice = "export") {
     if (
       !d ||
       !p ||
@@ -344,7 +345,7 @@ function Turn({ l, d }: { l: Link; d?: League }) {
       ticket = review?.plan === p ? review.ticket : undefined;
     wait(true);
     try {
-      const out = (await window.ice.edit(ticket ? "export" : "preview", {
+      const out = (await submitEdit(ticket ? choice : "preview", {
         version: d.version,
         offset: row.offset,
         playerId: row.playerId,
@@ -353,13 +354,20 @@ function Turn({ l, d }: { l: Link; d?: League }) {
       })) as { ticket: string; folder: string };
       if (ticket) {
         show(undefined);
-        report("Verified copy · " + out.folder);
+        report(
+          choice === "overwrite"
+            ? "Saved and verified."
+            : "Verified copy · " + out.folder,
+        );
         packet(l, {
-          reply: "Host exported a separate copy. Active save unchanged.",
+          reply:
+            choice === "overwrite"
+              ? "Host saved the approved changes."
+              : "Host exported a separate copy. Active save unchanged.",
         });
       } else {
         show({ ticket: out.ticket, plan: p });
-        report("Reviewed. Exporting creates a separate copy only.");
+        report("Review complete.");
       }
     } catch (e) {
       report(String(e));
@@ -437,11 +445,21 @@ function Turn({ l, d }: { l: Link; d?: League }) {
               <strong>
                 {player.name} · Speed {player.speed} → {p?.speed}
               </strong>
-              <button disabled={busy} onClick={apply}>
-                {review?.plan === p
-                  ? "Export verified copy"
-                  : "Review proposal"}
-              </button>
+              {d && review && review.plan === p ? (
+                <SaveActions
+                  d={d}
+                  busy={busy}
+                  save={apply}
+                  cancel={() => {
+                    show(undefined);
+                    report("");
+                  }}
+                />
+              ) : (
+                <button disabled={busy} onClick={() => apply()}>
+                  Review proposal
+                </button>
+              )}
             </div>
           )}
           <p>{msg}</p>
@@ -622,7 +640,8 @@ export function Online({ d }: { d?: League }) {
         </p>
         <p>
           Guests get their team roster and can set a depth chart and submit
-          plans and a speed change for review. Only the host can export. Play or simulate in NHL 27, then reload the saved results.
+          plans and a speed change for review. Only the host can export. Play or
+          simulate in NHL 27, then reload the saved results.
         </p>
         <details>
           <summary>Network settings</summary>

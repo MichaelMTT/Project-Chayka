@@ -21,6 +21,10 @@ contextBridge.exposeInMainWorld("ice", {
   photos: (action, offset) => ipcRenderer.invoke("photos", action, offset),
 
   trial: (action, request) => trialRequest(action, request),
-  edit: (action, payload) => ipcRenderer.invoke("edit", action, payload),
+  edit: async (action, payload) => {
+    const result = await ipcRenderer.invoke("edit", action, payload);
+    if (action === "export") window.dispatchEvent(new Event("blue-export"));
+    return result;
+  },
   status: () => ipcRenderer.invoke("status"),
 });

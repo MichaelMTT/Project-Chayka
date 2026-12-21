@@ -112,23 +112,43 @@ export function Profile({
   d,
   p,
   close,
+  saved,
 }: {
+  saved?: string;
   d: League;
   p: Player;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  function dismiss() {
+    const editor = dialog.current?.querySelector(".editbox");
+    if (editor?.getAttribute("aria-busy") === "true") return;
+    if (
+      editor?.getAttribute("data-dirty") === "true" &&
+      !window.confirm("Discard pending player edits?")
+    )
+      return;
+    dialog.current?.close();
+  }
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
   const b = p.bio;
   return (
-    <dialog ref={dialog} onClose={close} className="profile">
+    <dialog
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault();
+        dismiss();
+      }}
+      onClose={close}
+      className="profile"
+    >
       <div className="flex justify-between items-center gap-4">
         <small>
           {d.teams[p.team]}　/　{pos(p)}
         </small>
-        <button onClick={() => dialog.current?.close()}>Close ×</button>
+        <button onClick={dismiss}>Close ×</button>
       </div>
       <div className="flex items-center gap-5">
         <Avatar p={p} large />
@@ -148,6 +168,7 @@ export function Profile({
             .join(" · ")}
         </div>
       </div>
+      {saved && <p role="status">{saved}</p>}
       <PlayerEditor d={d} p={p} />
       <PhotoControls p={p} />
       <small>
