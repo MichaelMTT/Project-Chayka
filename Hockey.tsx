@@ -1,3 +1,6 @@
+import { TradeDesk } from "./TradeDesk";
+import { LineBoards } from "./LineBoards";
+import { ClubDepth } from "./ClubDepth";
 import { useWatchlist } from "./WatchControls";
 import { ProfileEquipment } from "./ProfileEquipment";
 import { NativeBatch, LinePlan, ScratchMove } from "./Native";
@@ -627,6 +630,9 @@ export function Roster({ d, open }: Props) {
         {d.slot} / {d.teams[id]}
       </small>
       <h1>Roster planner</h1>
+      <ClubDepth d={d} open={open} />
+      <LineBoards key={d.version} d={d} />
+      <TradeDesk key={d.version} d={d} open={open} />
       {cards({
         "NHL roster": nhl.length,
         "AHL roster": farm === null ? "—" : ahl.length,
