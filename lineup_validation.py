@@ -32,7 +32,7 @@ def fits(position, role):
     return position == role
 
 
-def board_issues(lines, team, players):
+def board_issues(lines, team, players, parent):
     if team is None:
         return ["Unverified club"]
     if not isinstance(lines, dict) or set(lines) - EVEN.keys() - SPECIAL.keys() - SCRATCH:
@@ -50,7 +50,7 @@ def board_issues(lines, team, players):
             errors.append(f"{slot} missing or ambiguous player")
             continue
         p = candidates[0]
-        if p.team != team or p.statusCode != 0:
+        if p.team != team or p.owner != parent or p.statusCode != 0 or p.term <= 0:
             errors.append(f"{slot} wrong club or unsigned")
         if slot not in SCRATCH:
             if p.injury:
@@ -85,8 +85,23 @@ def validate(league, draft):
     players = defaultdict(list)
     for player in league.players:
         players[key(player)].append(player)
-    return {label: board_issues(draft["boards"][label], team, players)
+    return {label: board_issues(draft["boards"][label], team, players, league.controlledTeam)
             for label, team in (("NHL", league.controlledTeam), ("AHL", league.overview.affiliate))}
+
+
+def parse_draft(raw):
+    if len(raw.encode("utf-8")) > 65536:
+        raise ValueError("Draft exceeds 64 KiB.")
+
+    def unique_pairs(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("Duplicate field in lineup draft.")
+        return dict(pairs)
+
+    try:
+        return json.loads(raw, object_pairs_hook=unique_pairs)
+    except (json.JSONDecodeError, RecursionError) as exc:
+        raise ValueError("Choose a valid line-plan JSON export.") from exc
 
 
 if __name__ == "__main__":
@@ -98,6 +113,6 @@ if __name__ == "__main__":
         raw = stream.read(65537)
     if len(raw) > 65536:
         parser.error("Draft exceeds 64 KiB.")
-    result = validate(read(args.slot), json.loads(raw))
+    result = validate(read(args.slot), parse_draft(raw.decode("utf-8-sig")))
     print(json.dumps(result, indent=2))
     raise SystemExit(int(any(result.values())))

@@ -128,6 +128,11 @@ export type League = {
 declare global {
   interface Window {
     ice: {
+      lineupReview: (version: string, raw: string) => Promise<{
+        name: string;
+        career: string;
+        issues: Record<"NHL" | "AHL", string[]>;
+      }>;
       edit: (action: string, payload: unknown) => Promise<unknown>;
       updates: (key: string) => Promise<{
         current: string;

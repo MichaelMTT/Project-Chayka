@@ -5,6 +5,7 @@ from pydantic import BaseModel
 import uvicorn
 from adapter import League, read
 from editor import editor, Edit
+from lineup_validation import parse_draft, validate as validate_lines
 from season import changes
 from progression import compare_ratings
 from observed_changes import compare_changes
@@ -58,8 +59,32 @@ def load(request: Request, authorization: str = Header("")) -> League:
         db.execute("INSERT OR REPLACE INTO latest VALUES(?,?)",(str(request.folder.resolve()),league.version))
         db.execute("INSERT INTO snapshots(folder,version,payload) VALUES(?,?,?) ON CONFLICT(folder,version) DO UPDATE SET payload=excluded.payload",
             (str(request.folder.resolve()),league.version,zlib.compress(league.model_dump_json().encode())))
-    editor.bind(captured[0],league.version)
+    editor.bind(captured[0],league.version,league)
     return league
+
+class LineDraft(BaseModel):
+    version: str
+    raw: str
+
+
+@app.post("/lineup/review")
+def lineup_review(req: LineDraft, authorization: str = Header("")):
+    if not token or not secrets.compare_digest(authorization, "Bearer "+token):
+        raise HTTPException(401)
+    with editor.lock:
+        if not editor.source or editor.version != req.version or editor.league is None:
+            raise HTTPException(409, "Reload the current franchise.")
+        try:
+            editor.source.check_source()
+        except (ValueError, OSError, RuntimeError):
+            raise HTTPException(409, "Save changed or unavailable. Reload results.")
+        try:
+            draft = parse_draft(req.raw)
+            issues = validate_lines(editor.league, draft)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return dict(name=draft["name"], career=draft["career"], issues=issues)
+
 
 @app.post("/edit/{action}")
 def edit(action:str,req:Edit,authorization:str=Header("")):

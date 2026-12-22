@@ -288,6 +288,20 @@ app
         writing = false;
       }
     });
+    operation("lineupReview", async (_, version, raw) => {
+      if (!snapshot || version !== snapshot.version || typeof raw !== "string" ||
+          Buffer.byteLength(raw, "utf8") > 65536)
+        throw Error("Use a current lineup draft up to 64 KiB.");
+      const response = await fetch("http://127.0.0.1:" + port + "/lineup/review", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ version, raw }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.detail || "Lineup review failed.");
+      if (snapshot?.version !== version) throw Error("Reload the current franchise.");
+      return result;
+    });
     async function edit(action, payload, quiet = false) {
       if (
         !snapshot ||

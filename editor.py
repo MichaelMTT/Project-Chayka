@@ -180,8 +180,9 @@ class Editor:
         self.source=None
         self.preview=None
 
-    def bind(self,doc,version):
+    def bind(self,doc,version,league=None):
         with self.lock:
+            self.league=league
             self.source=doc
             self.version=version
             self.preview=None

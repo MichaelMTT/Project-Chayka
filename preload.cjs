@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("ice", {
   locations: (key) => ipcRenderer.invoke("locations", key),
   gallery: (id) => ipcRenderer.invoke("gallery", id),
   crest: (id) => ipcRenderer.invoke("crest", id),
+  lineupReview: (version, raw) => ipcRenderer.invoke("lineupReview", version, raw),
   history: () => ipcRenderer.invoke("history"),
   open: (refresh) => ipcRenderer.invoke("open", refresh),
   save: () => ipcRenderer.invoke("export"),

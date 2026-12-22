@@ -6,6 +6,7 @@ import type { League, Player } from "./main";
 import { Avatar, Crest } from "./Workspace";
 import PlayerEditor from "./PlayerEditor";
 import { ContractDesk } from "./ContractDesk";
+import { LineupReview } from "./LineupReview";
 import { ChangeLog } from "./ChangeLog";
 import { Development } from "./Development";
 
@@ -648,6 +649,7 @@ export function Studio({ d }: { d: League }) {
         {[
           "Ratings",
           "Contracts",
+          "Lineup check",
           "Change log",
           "Development",
           "Draft classes",
@@ -661,7 +663,9 @@ export function Studio({ d }: { d: League }) {
           </button>
         ))}
       </div>
-      {tab === "Change log" ? (
+      {tab === "Lineup check" ? (
+        <LineupReview key={d.version} d={d} />
+      ) : tab === "Change log" ? (
         <ChangeLog key={d.version} d={d} />
       ) : tab === "Contracts" ? (
         <ContractDesk key={d.version} d={d} />

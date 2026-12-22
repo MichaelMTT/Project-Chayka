@@ -11,7 +11,7 @@ def draft():
         lines = plan["boards"][club] = {}
         for slot, position in {**EVEN, "Scratch 1":"C"}.items():
             p = Obj(playerId=len(league.players)+1, position=position, team=team,
-                    bio=Obj(birth=None), statusCode=0, injury=None)
+                    bio=Obj(birth=None), owner=20, term=1, statusCode=0, injury=None)
             league.players.append(p)
             lines[slot] = key(p)
         for i in (1,2):
@@ -48,3 +48,40 @@ def test_missing_injured_and_stale(draft):
     plan["revision"] = "old"
     with pytest.raises(ValueError):
         validate(*draft)
+
+
+def test_unsigned_and_wrong_owner(draft):
+    league, plan = draft
+    league.players[0].term = 0
+    league.players[1].owner = 3
+    assert len([s for s in validate(league,plan)["NHL"] if "unsigned" in s]) >= 2
+
+
+def test_review_api_is_read_only_and_revision_bound(draft,monkeypatch):
+    import json
+    import service
+    from editor import Editor
+    from fastapi.testclient import TestClient
+    league, plan = draft
+    session = Editor()
+    source = Obj(check_source=lambda:None)
+    session.bind(source,league.version,league)
+    marker = object()
+    session.preview = marker
+    monkeypatch.setattr(service,"token","test")
+    monkeypatch.setattr(service,"editor",session)
+    client = TestClient(service.app)
+    def send(raw,version="v",auth="Bearer test"):
+        return client.post("/lineup/review", json=dict(raw=raw,version=version),
+                           headers={"Authorization":auth})
+    raw=json.dumps(plan)
+    assert send(raw,auth="").status_code==401
+    assert send(raw,"wrong").status_code==409
+    assert send(raw).json()["issues"]=={"NHL":[], "AHL":[]}
+    for bad in ["x"*65537, '{"team":1,"team":2}', "[]", "{", json.dumps({**plan,"revision":"old"})]:
+        assert send(bad).status_code==422
+    def stale():
+        raise ValueError("changed")
+    source.check_source=stale
+    assert send(raw).status_code==409
+    assert session.preview is marker
