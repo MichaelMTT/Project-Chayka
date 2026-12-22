@@ -1,5 +1,56 @@
 # jsim19 progress
 
+## Analytics, career and commissioner batch
+
+Branch `jsim19/analytics-career-commissioner` from canonical `10077d3e4cc7cf61c05d4f08a91619a4397483ac`, including PR #8 integration 748864a. Fork master fast-forwarded ten commits. Local baseline tree matched upstream. Reviewed independently of PR #7.
+
+### A · Statistics
+
+Select a group, competition, league, season and minimum games. The CSV contains the filtered team lines in their current sort order. Spreadsheet formula prefixes in text are escaped. Per-game rates and save fraction use stored counts with unknown or zero denominators omitted. Pin up to four lines in one group. Percentiles use same-position team lines meeting the minimum GP, count ties at half weight and show sample size. Higher means numerically higher, including goals against. Changing group or competition clears pins.
+
+Open Club comparison and next opponent for up to four clubs, standings rates and age coverage. Team depth and commitments cover signed NHL rosters only. Opponent gaps assume four forward lines, three defensive pairs and two goalies. Home and away follow the imported schedule order. Switch to preseason to isolate those meetings. No inferred dates or game results.
+
+### B · Overview → GM inbox
+
+Enter an explicit career. Never reuse a name for a replacement franchise unless you intend to share its data. Record observed standings, edit personal objectives, summaries, milestones and notes. Observed high points are maxima of recorded snapshots per season, not cumulative and not asserted as final records. Export the journal separately. Alert settings use regular-season team points, estimated payroll percentage, contract years and days to return. Snooze uses simulation dates. Existing read keys stay intact. Dismissed and snoozed views allow recovery.
+
+Post-draft tracking retains the original board and notes. Matching uses birth, name and ID. A changed or ambiguous identity needs explicit confirmation for the current snapshot. Historical picks come only from the imported draft field for that class. No verified pick does not establish undrafted status.
+
+### C · Local commissioner
+
+Open Online → Local commissioner. Enter a local league, assign unique GM names and mark readiness. Then open Roster → Trade comparison, select assets on both sides and open the same local league. A proposal requires uniquely owned signed NHL players with positive IDs. To counter, change the player selection on the same two clubs. Both approvals must belong to the same revision. Reassigning a club invalidates its pending proposals. Commissioner approval records a local decision only.
+
+Only exchange schema 1 proposal JSON with a 64 KiB limit. It carries proposal ID, snapshot digest, club IDs, numeric player IDs and decision events. No roster files, local paths, GM names, authentication data or artwork. Review incoming history and ownership before confirming. Stale snapshots, duplicate events, conflicting histories and overlapping active assets are blocked. Roles and decisions are unauthenticated planning records. There is no synchronization service, native transaction or simulation.
+
+### Verification
+
+~~~powershell
+$env:PYTHONPATH = "$PWD/release/extra"
+.venv/Scripts/python.exe -m pytest -q
+node --test *.test.cjs
+npm.cmd run build
+git diff --check
+git diff --cached --check
+~~~
+
+- Node checkpoints passed 44 tests after A, 46 after B and 49 after C. Python passed 119 with one optional ratings roundtrip skipped and one dependency warning. Production builds passed with bundler warnings. Diff checks passed.
+- Fixtures included empty schedules, zero denominators, ties, formula-like text, season resets, slot reuse, renamed and ambiguous players after class changes, two independent file-backed local profiles exchanging synthetic proposals, counters, invalidation, conflicting offers, malformed and oversized imports.
+- Windows Electron on disposable copies at 1024 and 1344 CSS pixels. Dashboard, profile, club comparison, preseason opponent, journal, inbox, commissioner and proposal views showed no page-level horizontal overflow. Space opened each group's main disclosure. Recorded standings, added an objective, marked alerts read, assigned two GMs, marked readiness and created a two-sided proposal. The isolated harness accepted confirmation prompts, recorded both approvals and a commissioner decision, pinned two preseason lines, rendered 32 metric meters and exported 432 stat rows plus the header.
+
+### Pending and integration
+
+Not tested in a published installer, with a screen reader or across two physical PCs. No live game edits or simulation. Real post-draft reassociation still needs a later class import. The two-profile exchange was a model test. No authenticated approvals are claimed.
+
+No new required props. Optional verified example for Michael follows.
+
+~~~json
+{"prospectUid":null,"draftOutcome":null,"schedulePhase":null,"deployedPlayerIds":null}
+~~~
+
+A stable prospect UID would be a string, outcome a confirmed selected or undrafted value, schedule phase a verified competition label, deployment a list of numeric IDs. Null or absent means unknown. Do not infer outcomes from missing records.
+
+Next reproduce a renamed prospect on a disposable later-season import, check the confirmed identity against the saved board, and repeat a counter across isolated packaged profiles. Export journals and proposals before rollback. Earlier builds ignore the additional local keys. Existing watchlists, line plans, scouting boards and game saves require no migration.
+
 ## Scouting, draft planning and GM reports
 
 Branch `jsim19/scouting-draft-inbox` from canonical master `d3d8ab230450438751f1b47b1c7801d8be07d286` including PR #6 integration 7a63622. Fork master matched after a nine-commit fast-forward. No PR #7 dependency. All changes are local planning and reporting. No native transaction, save writer, Studio report or version changes.
