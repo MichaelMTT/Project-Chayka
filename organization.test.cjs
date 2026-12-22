@@ -127,3 +127,28 @@ test("trade ownership, unknown salaries and equal opposite cap estimates", async
   assert.equal(tradeDelta([a], [{ ...b, salary: 0 }]), null);
   assert.throws(() => tradeDelta([a], [{ ...a, owner: 3 }]), /Duplicate/);
 });
+
+test("watchlist identity parity and special unit reuse with scratch warnings", async () => {
+  const { keyOf, issues } = await import("./rosterModel.mts");
+  const { identity } = await import("./watchlists.mts");
+  for (const p of [player(0), player(1)]) {
+    assert.equal(keyOf(p), identity(p));
+    const lines = { "PP1 C": keyOf(p), "PK1 F1": keyOf(p) };
+    assert.deepEqual(issues([p], lines)["PP1 C"], undefined);
+    assert.match(
+      issues([p], { ...lines, "Scratch 1": keyOf(p) })["PP1 C"],
+      /Scratched/,
+    );
+  }
+});
+test("empty affiliate never borrows another club and missing positions are flagged", async () => {
+  const { depth, issues, keyOf } = await import("./rosterModel.mts");
+  const p = player(1, 0, "");
+  assert.equal(
+    depth(league(p, { ...player(2, 45), owner: 3 })).filter((r) =>
+      r.group.startsWith("AHL"),
+    ).length,
+    0,
+  );
+  assert.match(issues([p], { "F2 RW": keyOf(p) })["F2 RW"], /Position/);
+});

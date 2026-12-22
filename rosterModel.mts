@@ -109,6 +109,8 @@ export function issues(pool: Player[], lines: Lines) {
         : slots.slice(28).filter((t) => t.split(" ")[0] === s.split(" ")[0]);
     if (id && group.some((t) => t !== s && lines[t] === id))
       reasons.push("Duplicate");
+    if (id && i >= 28 && slots.slice(20, 28).some((t) => lines[t] === id))
+      reasons.push("Scratched");
     if (reasons.length) errors[s] = reasons.join(" · ");
   }
   return errors;
@@ -146,7 +148,13 @@ export function parseDraft(text: string): Draft {
   )
     fail();
   for (const label of [obj.career, obj.name])
-    if (typeof label !== "string" || !label.trim() || label.length > 60) fail();
+    if (
+      typeof label !== "string" ||
+      !label.trim() ||
+      label !== label.trim() ||
+      label.length > 60
+    )
+      fail();
   for (const lines of [obj.boards.NHL, obj.boards.AHL]) {
     if (!record(lines)) fail();
     for (const [s, k] of Object.entries(lines)) {
@@ -158,6 +166,7 @@ export function parseDraft(text: string): Draft {
         id.length !== 3 ||
         !Number.isSafeInteger(id[0]) ||
         !id.slice(1).every((v) => v === null || typeof v === "string") ||
+        (id[0] > 0 ? id[2] !== null : typeof id[2] !== "string") ||
         JSON.stringify(id) !== k
       )
         fail();

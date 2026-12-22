@@ -14,7 +14,13 @@ function list() {
   try {
     return Object.keys(localStorage)
       .filter((k) => k.startsWith(prefix))
-      .map((k) => JSON.parse(k.slice(prefix.length)))
+      .map((k) => {
+        try {
+          return JSON.parse(k.slice(prefix.length));
+        } catch {
+          return null;
+        }
+      })
       .filter(
         (a) =>
           Array.isArray(a) &&
@@ -56,7 +62,13 @@ export function DraftShelf({
       if (!career.trim() || !name.trim())
         throw Error("Enter a career and a draft name.");
       if (action === "load") {
-        preview(parseDraft(localStorage.getItem(key) ?? ""));
+        const raw = localStorage.getItem(key);
+        if (raw === null)
+          throw Error("No draft found with that career and name.");
+        const draft = parseDraft(raw);
+        if (draft.career !== career.trim() || draft.name !== name.trim())
+          throw Error("Draft identity mismatch.");
+        preview(draft);
         return;
       }
       const data = JSON.stringify({
