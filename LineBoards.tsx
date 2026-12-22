@@ -1,6 +1,8 @@
+import { DraftShelf } from "./DraftShelf";
 import { useMemo, useState } from "react";
 import type { League } from "./main";
 import {
+  sessionBoards,
   keyOf,
   depth,
   slots,
@@ -12,7 +14,7 @@ import {
 } from "./rosterModel.mjs";
 export function LineBoards({ d }: { d: League }) {
   const [club, setClub] = useState<keyof Boards>("NHL");
-  const [history, set] = useState<Boards[]>([blank()]);
+  const [history, set] = useState<Boards[]>([sessionBoards.get(d) ?? blank()]);
   const [swap, select] = useState("");
   const current = history[history.length - 1],
     lines = current[club];
@@ -28,9 +30,7 @@ export function LineBoards({ d }: { d: League }) {
   function apply(next: Boards) {
     set([...history.slice(-39), next]);
     select("");
-    window.dispatchEvent(
-      new CustomEvent("club-lines", { detail: { d, next } }),
-    );
+    sessionBoards.set(d, next);
   }
   function update(next: Lines) {
     apply({ ...current, [club]: next });
@@ -64,6 +64,7 @@ export function LineBoards({ d }: { d: League }) {
         position, skipping injured or assigned players. Special units are
         optional local proposals.
       </p>
+      <DraftShelf d={d} current={current} apply={apply} />
       <div className="clubFields">
         {(["NHL", "AHL"] as const).map((c) => (
           <button
@@ -88,11 +89,7 @@ export function LineBoards({ d }: { d: League }) {
           onClick={() => {
             select("");
             set(history.slice(0, -1));
-            window.dispatchEvent(
-              new CustomEvent("club-lines", {
-                detail: { d, next: history[history.length - 2] },
-              }),
-            );
+            sessionBoards.set(d, history[history.length - 2]);
           }}
         >
           Undo

@@ -113,3 +113,70 @@ export function issues(pool: Player[], lines: Lines) {
   }
   return errors;
 }
+
+export const sessionBoards = new WeakMap<League, Boards>();
+export type Draft = {
+  schema: 1;
+  career: string;
+  name: string;
+  revision: string;
+  team: number;
+  boards: Boards;
+};
+export const limit = 65536;
+export function parseDraft(text: string): Draft {
+  const fail = () => {
+    throw Error("Invalid line draft or larger than 64 KiB.");
+  };
+  if (new TextEncoder().encode(text).length > limit) fail();
+  const obj = JSON.parse(text);
+  const record = (v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v);
+  if (
+    !record(obj) ||
+    Object.keys(obj).length !== 6 ||
+    obj.schema !== 1 ||
+    !Number.isSafeInteger(obj.team) ||
+    obj.team < 0 ||
+    !record(obj.boards) ||
+    Object.keys(obj.boards).length !== 2 ||
+    typeof obj.revision !== "string" ||
+    !obj.revision ||
+    obj.revision.length > 256
+  )
+    fail();
+  for (const label of [obj.career, obj.name])
+    if (typeof label !== "string" || !label.trim() || label.length > 60) fail();
+  for (const lines of [obj.boards.NHL, obj.boards.AHL]) {
+    if (!record(lines)) fail();
+    for (const [s, k] of Object.entries(lines)) {
+      if (!slots.includes(s) || typeof k !== "string" || k.length > 384)
+        throw Error("Unknown slot or invalid player key.");
+      const id = JSON.parse(k);
+      if (
+        !Array.isArray(id) ||
+        id.length !== 3 ||
+        !Number.isSafeInteger(id[0]) ||
+        !id.slice(1).every((v) => v === null || typeof v === "string") ||
+        JSON.stringify(id) !== k
+      )
+        fail();
+    }
+  }
+  return obj;
+}
+export function reconcile(d: League, draft: Draft) {
+  const rows = depth(d),
+    next = blank();
+  for (const c of ["NHL", "AHL"] as const) {
+    const ids = new Set(
+      rows.filter((r) => r.group.startsWith(c)).map((r) => keyOf(r.p)),
+    );
+    for (const [slot, id] of Object.entries(draft.boards[c]))
+      if (ids.has(id)) next[c][slot] = id;
+  }
+  return {
+    next,
+    changed: draft.revision !== d.version || draft.team !== d.controlledTeam,
+  };
+}

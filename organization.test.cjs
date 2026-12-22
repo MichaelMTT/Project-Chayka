@@ -70,3 +70,38 @@ test("proposals preserve manual choices, skip injuries and separate leagues", as
   assert.match(issues(pool, { "F1 LW": keyOf(c) })["F1 LW"], /Injured/);
   assert.ok(slots.length > 40);
 });
+
+test("draft import rejects malformed data, retains prior draft and detects traded players", async () => {
+  const { parseDraft, reconcile, blank, keyOf } =
+    await import("./rosterModel.mts");
+  const p = player(3),
+    boards = blank();
+  boards.NHL["F1 C"] = keyOf(p);
+  const draft = {
+    schema: 1,
+    career: "Alpha",
+    name: "One",
+    revision: "a",
+    team: 0,
+    boards,
+  };
+  const original = JSON.stringify(draft);
+  assert.deepEqual(parseDraft(original), draft);
+  for (const bad of [
+    "{",
+    "x".repeat(65537),
+    "null",
+    original.replace("F1 C", "Bogus"),
+    original.replace("NHL", "KHL"),
+    original.replace("2001", "x".repeat(500)),
+    original.replace('"schema":1', '"schema":2'),
+  ])
+    assert.throws(() => parseDraft(bad));
+  const result = reconcile(
+    { ...league({ ...p, team: 2, owner: 2 }), version: "b" },
+    draft,
+  );
+  assert.equal(result.changed, true);
+  assert.deepEqual(result.next, blank());
+  assert.equal(JSON.stringify(draft), original);
+});
