@@ -180,3 +180,26 @@ export function reconcile(d: League, draft: Draft) {
     changed: draft.revision !== d.version || draft.team !== d.controlledTeam,
   };
 }
+
+export const usd = (n: number) =>
+  n.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  });
+export function commitments(players: Player[]) {
+  return [0, 1, 2].map((year) => {
+    let amount = 0,
+      missing = 0;
+    for (const p of players) {
+      if (!(p.term > 0)) {
+        missing++;
+        continue;
+      }
+      if (p.term <= year) continue;
+      if (Number.isFinite(p.salary) && p.salary > 0) amount += p.salary;
+      else missing++;
+    }
+    return { amount, missing };
+  });
+}

@@ -1,3 +1,4 @@
+import { RosterOutlook } from "./RosterOutlook";
 import { Avatar, Crest } from "./Workspace";
 import { payroll as estimate } from "./Hockey";
 import { useWatchlist } from "./WatchControls";
@@ -360,6 +361,7 @@ export default function Overview({
           </div>
         )}
       </section>
+      <RosterOutlook d={d} open={(p) => browse(p.team, p)} />
       <div className="flex justify-between items-center my-4">
         <small>FRANCHISE OVERVIEW</small>
         <button onClick={() => edit(!editing)}>

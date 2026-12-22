@@ -105,3 +105,15 @@ test("draft import rejects malformed data, retains prior draft and detects trade
   assert.deepEqual(result.next, blank());
   assert.equal(JSON.stringify(draft), original);
 });
+
+test("estimated commitments carry known salaries only through term", async () => {
+  const { commitments } = await import("./rosterModel.mts");
+  assert.deepEqual(
+    commitments([player(1), { ...player(2), term: 1, salary: null }]),
+    [
+      { amount: 900000, missing: 1 },
+      { amount: 900000, missing: 0 },
+      { amount: 0, missing: 0 },
+    ],
+  );
+});
