@@ -47,17 +47,20 @@ export function NativeBatch({
   batch,
   mode,
   year,
+  onBusy,
 }: {
   d: League;
   batch: Row[];
-  mode: "roster" | "prospects";
+  mode: "roster" | "prospects" | "contracts";
   year?: number;
+  onBusy?: (busy: boolean) => void;
 }) {
   const [busy, wait] = useState(false),
     [msg, tell] = useState(""),
     [review, set] = useState<Review>();
   async function run(choice: Choice = "export") {
     wait(true);
+    onBusy?.(true);
     tell("");
     try {
       const result = await submitEdit(review ? choice : "preview", {
@@ -81,6 +84,7 @@ export function NativeBatch({
       tell(String(e));
     } finally {
       wait(false);
+      onBusy?.(false);
     }
   }
   return (

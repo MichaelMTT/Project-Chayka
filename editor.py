@@ -6,7 +6,8 @@ from pathlib import Path
 import hashlib, json, secrets, struct, threading
 from pydantic import BaseModel, StrictInt, StrictStr, ConfigDict
 from adapter import NHL27Document, read
-from roster_checks import preflight, verify_clubs
+from roster_checks import preflight, verify_clubs, annual_estimate
+from franchise import overview
 from profiles import GOALIE, COUNTRIES, STYLES, POSITIONS, POTENTIAL
 from nhl27_profile import ExportCancelled
 from nhl27_fields import FIELD_MAP, NHL27Field
@@ -138,6 +139,41 @@ def stage(doc,offset,values):
     return dict(changes=review,base=len(doc.base_shifts()),growth=len(doc.growth_shifts()),
                 mirrors=len(doc.shown_overall_mirrors()),payroll=len(doc.payroll_plan()))
 
+def validate_contract_batch(doc, rows):
+    if len({r.playerId for r in rows}) != len(rows):
+        raise ValueError("Duplicate contract player.")
+    _, rules = overview(doc)
+    owner = None
+    for row in rows:
+        if row.offset not in doc.players or not row.values or not set(row.values) <= {"salary", "term", "contract_type"}:
+            raise ValueError("Use only salary, remaining years and contract type.")
+        team, club = doc.team_ids(row.offset)
+        if owner is None:
+            owner = club
+        if club != owner or club < 0 or team != club or doc.contract_status(row.offset) != 0:
+            raise ValueError("Select signed players on one NHL roster.")
+        if doc.team_league(club) != 0 or any(type(value) is not int for value in row.values.values()):
+            raise ValueError("Expected an NHL team and whole contract values.")
+        if not 1 <= row.values.get("term", 1) <= 8 or row.values.get("contract_type", 0) not in (0, 1):
+            raise ValueError("Use one to eight years and a one-way or two-way contract.")
+        salary = row.values.get("salary")
+        if salary is not None and (salary % 5000 or salary < max(5000, rules.minimum or 0)
+                                    or salary > (rules.cap or 327675000)):
+            raise ValueError(f"{doc.players[row.offset].full_name} needs a salary in $5,000 steps within league limits.")
+    return owner, rules
+
+
+def contract_limits(doc, owner, rules):
+    if rules.capEnabled is False:
+        return []
+    amount = annual_estimate(doc, owner)
+    if rules.capEnabled is None or None in (amount, rules.floor, rules.cap):
+        return ["Annual payroll could not be verified."]
+    if not rules.floor <= amount <= rules.cap:
+        return ["Estimated annual commitments fall outside the stored cap range."]
+    return []
+
+
 class Editor:
     def __init__(self):
         self.lock=threading.RLock()
@@ -173,6 +209,8 @@ class Editor:
                             return dict(**review,ticket=None)
                     else:
                         changes=[]
+                        if req.mode=="contracts":
+                            owner,rules=validate_contract_batch(doc,req.batch)
                         for row in req.batch:
                             if row.offset not in doc.players or struct.unpack_from("<H",doc.stream,row.offset+0x8C)[0]!=row.playerId:
                                 raise ValueError("Batch player no longer matches this snapshot.")
@@ -182,9 +220,9 @@ class Editor:
                                     raise ValueError("Only undrafted players from the chosen year are eligible.")
                                 if set(row.values)!={"first_name","last_name","shoots","portrait_flag"} or row.values["portrait_flag"]!=0:
                                     raise ValueError("Invalid prospect profile.")
-                            elif req.mode!="ratings" or not row.values or any(key not in ATTRIBUTE_KEYS for key in row.values):
+                            elif req.mode!="contracts" and (req.mode!="ratings" or not row.values or any(key not in ATTRIBUTE_KEYS for key in row.values)):
                                 raise ValueError("Only individual ratings are allowed in bulk.")
-                            elif doc.position(row.offset)==4:
+                            elif req.mode=="ratings" and doc.position(row.offset)==4:
                                 raise ValueError("Edit goalies individually in their player profiles.")
                             try:
                                 review=stage(doc,row.offset,row.values)
@@ -192,6 +230,10 @@ class Editor:
                                 raise ValueError(f"{name} - {exc}") from exc
                             changes.extend({**item,"player":name} for item in review["changes"])
                         review["changes"]=changes
+                        if req.mode=="contracts":
+                            notices=contract_limits(doc,owner,rules)
+                            if notices:
+                                return dict(**review,ticket=None,reviewOnly=notices)
                 else:
                     review=stage(doc,req.offset,req.values)
                 ticket=secrets.token_hex(24)

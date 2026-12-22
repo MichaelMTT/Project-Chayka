@@ -14,7 +14,13 @@ app.on("browser-window-created", (_, w) => {
   w.webContents.once("did-finish-load", async () => {
     try {
       console.log(
-        await w.webContents.executeJavaScript("(" + run.toString() + ")()"),
+        await w.webContents.executeJavaScript(
+          "(" +
+            run.toString() +
+            ")(" +
+            process.argv.includes("--contracts") +
+            ")",
+        ),
       );
     } catch (e) {
       console.error(
@@ -29,7 +35,7 @@ app.on("browser-window-created", (_, w) => {
     }
   });
 });
-async function run() {
+async function run(contracts) {
   const tick = () => new Promise((r) => setTimeout(r, 150)),
     all = (q) => [...document.querySelectorAll(q)],
     btn = (t) =>
@@ -44,6 +50,40 @@ async function run() {
   await until(() => btn("Studio"), "Studio");
   btn("Studio").click();
   await tick();
+  if (contracts) {
+    btn("Contracts").click();
+    await tick();
+    for (const name of ["Claude Giroux", "Nick Cousins"]) {
+      const input = document.querySelector(
+        'input[aria-label="' + name + ' salary"]',
+      );
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set.call(input, String(Number(input.value) + 5000));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await tick();
+    }
+    btn("Review 2 players").click();
+    await until(
+      () =>
+        btn("Export") ||
+        document.body.innerText.includes("Review only") ||
+        document.body.innerText.includes("Error:"),
+      "contract preview",
+    );
+    if (!btn("Export")) throw Error(document.body.innerText.slice(0, 900));
+    btn("Export").click();
+    await until(
+      () =>
+        document.body.innerText.includes("Verified export saved") ||
+        document.body.innerText.includes("Error:"),
+      "contract export",
+    );
+    if (!document.body.innerText.includes("Verified export saved"))
+      throw Error(document.body.innerText.slice(0, 900));
+    return document.body.innerText.match(/Verified export saved.{0,190}/)?.[0];
+  }
   const boxes = all("tbody input[type=checkbox]");
   for (const b of boxes.slice(0, 2)) {
     b.click();
