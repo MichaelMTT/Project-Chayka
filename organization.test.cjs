@@ -117,3 +117,13 @@ test("estimated commitments carry known salaries only through term", async () =>
     ],
   );
 });
+
+test("trade ownership, unknown salaries and equal opposite cap estimates", async () => {
+  const { tradeDelta } = await import("./rosterModel.mts");
+  const a = player(1),
+    b = { ...player(2, 3), owner: 3, salary: 1500000 };
+  assert.equal(tradeDelta([a], [b]), 600000);
+  assert.equal(tradeDelta([b], [a]), -600000);
+  assert.equal(tradeDelta([a], [{ ...b, salary: 0 }]), null);
+  assert.throws(() => tradeDelta([a], [{ ...a, owner: 3 }]), /Duplicate/);
+});

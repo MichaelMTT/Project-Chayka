@@ -569,3 +569,5 @@ body:has(.management) button.primary {background:var(--club-accent);color:#08121
 .clubTools .clubRow {width:100%;justify-content:space-between;text-align:left;white-space:normal}
 .clubTools :focus-visible {outline:2px solid #88ceff;outline-offset:2px}
 .clubTools button[aria-pressed="true"] {background:#224c75;box-shadow:inset 0 -3px #88ceff}
+.clubTools fieldset {min-width:0;padding:12px;margin:12px 0;border:1px solid #41546b;border-radius:8px}
+.clubTools legend {font-weight:700;padding:0 6px}

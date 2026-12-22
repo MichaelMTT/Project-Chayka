@@ -203,3 +203,13 @@ export function commitments(players: Player[]) {
     return { amount, missing };
   });
 }
+
+export function tradeDelta(outgoing: Player[], incoming: Player[]) {
+  const players = [...outgoing, ...incoming];
+  if (new Set(players.map(keyOf)).size !== players.length)
+    throw Error("Duplicate ownership");
+  if (players.some((p) => !Number.isFinite(p.salary) || p.salary <= 0))
+    return null;
+  const sum = (rows: Player[]) => rows.reduce((v, p) => v + p.salary, 0);
+  return sum(incoming) - sum(outgoing);
+}
