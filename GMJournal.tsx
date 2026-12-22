@@ -1,5 +1,5 @@
 import { timeline } from "./careerReview.mjs";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Props } from "./Hockey";
 import { bests, follow, journalKey } from "./career.mjs";
 import { boards, storageKey } from "./scoutModel.mjs";
@@ -20,6 +20,15 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
     [filter, view] = useState("All"),
     [kind, choose] = useState("Objective"),
     [error, tell] = useState("");
+  const byBirth = useMemo(() => {
+    const groups = new Map<string | null, typeof d.players>();
+    for (const p of d.players) {
+      const list = groups.get(p.bio.birth) ?? [];
+      list.push(p);
+      groups.set(p.bio.birth, list);
+    }
+    return groups;
+  }, [d]);
   let j: Journal;
   try {
     j = JSON.parse(raw ?? '{"items":[],"links":{}}');
@@ -238,7 +247,10 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
             {Array.from(
               new Set([...b.picks, ...b.entries.map((e) => e.id)]),
             ).map((id) => {
-              const { match, choices } = follow(id, d.players),
+              const { match, choices } = follow(
+                  id,
+                  byBirth.get(JSON.parse(id)[1]) ?? [],
+                ),
                 link = JSON.stringify([storageKey(b), id]);
               const confirmed = choices.find(
                 (p) => JSON.stringify([d.version, p.offset]) === j.links[link],

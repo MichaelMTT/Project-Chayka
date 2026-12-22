@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { League } from "./main";
 import { reviewBoards, slots, keyOf, type Boards } from "./rosterModel.mjs";
 export function LineReview({
@@ -9,10 +10,13 @@ export function LineReview({
   boards: Boards;
   apply?: (next: Boards) => void;
 }) {
-  const { flags, next } = reviewBoards(d, boards);
-  const names = new Map(d.players.map((p) => [keyOf(p), p.name]));
+  const { flags, next } = useMemo(() => reviewBoards(d, boards), [d, boards]);
+  const names = useMemo(
+    () => new Map(d.players.map((p) => [keyOf(p), p.name])),
+    [d],
+  );
   return (
-    <details>
+    <details aria-label="Lineup repair preview">
       <summary>Review both lineups · {flags.length} checks</summary>
       <p>
         Local repair clears ambiguous, unavailable, moved, duplicate and invalid
@@ -41,7 +45,8 @@ export function LineReview({
             return id || reason ? (
               <p key={s}>
                 <strong>{s}</strong> ·{" "}
-                {id ? (names.get(id) ?? "Unavailable") : "Vacant"} {reason}{" "}
+                {id ? (names.get(id) ?? "Unavailable") : "Vacant"}{" "}
+                {reason === "Vacant" ? "" : reason}{" "}
                 {id && !next[club][s] ? "→ Vacancy" : ""}
               </p>
             ) : null;

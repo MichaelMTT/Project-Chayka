@@ -1,3 +1,4 @@
+import { PlanningBackup } from "./PlanningBackup";
 import { GMInbox } from "./GMInbox";
 import { RosterOutlook } from "./RosterOutlook";
 import { Avatar, Crest } from "./Workspace";
@@ -362,6 +363,7 @@ export default function Overview({
           </div>
         )}
       </section>
+      <PlanningBackup />
       <GMInbox key={d.version} d={d} open={(p) => browse(p.team, p)} />
       <RosterOutlook d={d} open={(p) => browse(p.team, p)} />
       <div className="flex justify-between items-center my-4">
