@@ -1,3 +1,4 @@
+import { ClubReport } from "./ClubReport";
 import type { Props } from "./Hockey";
 import {
   depth,
@@ -15,6 +16,7 @@ export function RosterOutlook({ d, open }: Props) {
       (r) => r.unique && r.p.owner === d.controlledTeam && r.p.statusCode === 0,
     )
     .map((r) => r.p);
+  const nhl = rows.filter((r) => r.group.startsWith("NHL")).map((r) => r.p);
   const injured = players
     .filter((p) => p.injury)
     .sort((a, b) =>
@@ -26,6 +28,7 @@ export function RosterOutlook({ d, open }: Props) {
       <summary>
         Roster outlook · {injured.length} injured · {expiring.length} expiring
       </summary>
+      <ClubReport before={nhl} after={nhl} d={d} open={open} />
       <h3>Lineup gaps · Local boards</h3>
       {boards ? (
         (["NHL", "AHL"] as const).map((c) => {

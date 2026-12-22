@@ -1,3 +1,4 @@
+import { ClubReport } from "./ClubReport";
 import { useMemo, useState } from "react";
 import type { Props } from "./Hockey";
 import { depth, tradeDelta, keyOf, usd } from "./rosterModel.mjs";
@@ -68,6 +69,13 @@ export function TradeDesk({ d, open }: Props) {
             return (
               <fieldset key={id}>
                 <legend>{d.teams[id!]}</legend>
+                <ClubReport
+                  d={d}
+                  open={open}
+                  home={id === home}
+                  before={pool}
+                  after={[...pool.filter((p) => !outgoing.includes(p)), ...incoming]}
+                />
                 <p>
                   Eligible roster {pool.length} →{" "}
                   {pool.length - outgoing.length + incoming.length} · Estimated

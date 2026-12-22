@@ -170,3 +170,39 @@ export function observed(d: League) {
 }
 export const alertKey = (career: string, id: string) =>
   "blue-inbox-v1/" + JSON.stringify([career, id]);
+
+export function projection(before: Player[], after: Player[]) {
+  const pay = (pool: Player[], i: number) => {
+    let amount = 0,
+      missing = 0;
+    for (const p of pool) {
+      if (!(p.term > 0)) {
+        missing++;
+        continue;
+      }
+      if (p.term <= i) continue;
+      if (!Number.isFinite(p.salary) || p.salary <= 0) missing++;
+      else amount += p.salary;
+    }
+    return { amount, missing };
+  };
+  return [0, 1, 2].map((i) => {
+    const a = pay(before, i),
+      b = pay(after, i);
+    return {
+      before: a,
+      after: b,
+      delta: a.missing || b.missing ? null : b.amount - a.amount,
+    };
+  });
+}
+export function positionNeeds(pool: Player[]) {
+  return Object.entries({ LW: 4, C: 4, RW: 4, LD: 3, RD: 3, G: 2 }).map(
+    ([position, target]) => {
+      const count = pool.filter(
+        (p) => !p.injury && p.position === position,
+      ).length;
+      return { position, count, need: Math.max(0, target - count) };
+    },
+  );
+}

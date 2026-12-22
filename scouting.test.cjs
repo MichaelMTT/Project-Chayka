@@ -102,3 +102,23 @@ test("observations collapse repeated imports without inferring transactions, inb
   );
   assert.notEqual(alertKey("A", "move"), alertKey("B", "move"));
 });
+
+test("inverse three-year differences include term boundaries and incomplete pay", async () => {
+  const { projection, positionNeeds } = await import("./scoutModel.mts");
+  const a = { ...player(), salary: 100, term: 1 },
+    b = { ...player(2), salary: 200, term: 3 };
+  assert.deepEqual(
+    projection([a], [b]).map((r) => r.delta),
+    [100, 200, 200],
+  );
+  assert.deepEqual(
+    projection([b], [a]).map((r) => r.delta),
+    [-100, -200, -200],
+  );
+  assert.equal(projection([{ ...a, salary: null }], [b])[0].delta, null);
+  assert.equal(
+    positionNeeds([a, { ...b, injury: {} }]).find((x) => x.position === "C")
+      .need,
+    3,
+  );
+});
