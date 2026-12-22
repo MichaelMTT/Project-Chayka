@@ -38,7 +38,9 @@ process.argv.push("--trial-slot=" + id + "/BeAGM0");
 app.on("browser-window-created", (_, win) =>
   win.webContents.once("did-finish-load", async () => {
     const run = (fn) =>
-      win.webContents.executeJavaScript("(" + fn.toString() + ")()");
+      win.webContents.executeJavaScript(
+        "(" + fn.toString() + ")(" + process.argv.includes("--contracts") + ")",
+      );
     try {
       await run(async () => {
         for (let i = 0; i < 900 && !document.querySelector(".dashboard"); i++)
@@ -51,7 +53,7 @@ app.on("browser-window-created", (_, win) =>
       });
       copy(after);
       console.log(
-        await run(async () => {
+        await run(async (contracts) => {
           const wait = () => new Promise((r) => setTimeout(r, 200));
           const button = (t) =>
             [...document.querySelectorAll("button")].find(
@@ -70,14 +72,21 @@ app.on("browser-window-created", (_, win) =>
           }
           button("Studio").click();
           await wait();
-          button("Development").click();
+          button(contracts ? "Change log" : "Development").click();
           await wait();
           const rows = [...document.querySelectorAll("tbody tr")].map(
             (r) => r.innerText,
           );
           if (
             rows.length !== 2 ||
-            !rows.every((r) => r.includes("Speed") && r.includes("+1"))
+            !(contracts
+              ? rows.some(
+                  (r) => r.includes("Giroux") && r.includes("$2,005,000"),
+                ) &&
+                rows.some(
+                  (r) => r.includes("Cousins") && r.includes("$1,605,000"),
+                )
+              : rows.every((r) => r.includes("Speed") && r.includes("+1")))
           )
             throw Error(
               "Unexpected results " + document.body.innerText.slice(-350),

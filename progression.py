@@ -16,19 +16,25 @@ class Progression(BaseModel):
     deltas: list[RatingDelta]
 
 
-def compare_ratings(previous, current):
+def matched_players(previous, current):
     old_counts = Counter(p.playerId for p in previous.players)
     new_counts = Counter(p.playerId for p in current.players)
     by_id = {p.playerId: p for p in previous.players}
-    result = Progression(compared=0, unmatched=0, deltas=[])
     for p in current.players:
         pid = p.playerId
         old = by_id.get(pid)
         if (pid <= 0 or old_counts[pid] != 1 or new_counts[pid] != 1
                 or not p.bio.birth or p.bio.birth != old.bio.birth or p.name != old.name
                 or (old.position == "G") != (p.position == "G")):
-            result.unmatched += 1
             continue
+        yield old, p
+
+
+def compare_ratings(previous, current):
+    result = Progression(compared=0, unmatched=len(current.players), deltas=[])
+    for old, p in matched_players(previous, current):
+        pid = p.playerId
+        result.unmatched -= 1
         result.compared += 1
         before = {**old.bio.attributes, "Stored overall": old.bio.overall}
         after = {**p.bio.attributes, "Stored overall": p.bio.overall}

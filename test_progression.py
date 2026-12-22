@@ -45,15 +45,20 @@ def test_reload_preserves_last_comparison_and_rewind_clears():
     previous = League(slot="BeAGM0",version="a",overview=Overview(simulationDate=date(2026,11,1)),
                       controlledTeam=20,teams={},players=[],frames=1,headers=0,checksums=0,statsError=None,
                       progression=Progression(compared=5,unmatched=0,deltas=[]))
+    previous.observedChanges = []
     db.execute("INSERT INTO snapshots VALUES ('test','a',?)",(zlib.compress(previous.model_dump_json().encode()),))
     db.execute("INSERT INTO latest VALUES ('test','a')")
     current = previous.model_copy(deep=True)
+    current.observedChanges = None
     current.progression = None
     compare_snapshot(db,"test",current)
     assert current.progression.compared == 5
+    assert current.observedChanges == []
     current.version = "b"
+    current.observedChanges = None
     current.progression = None
     current.overview.simulationDate = date(2026,10,1)
     compare_snapshot(db,"test",current)
     assert current.progression is None
+    assert current.observedChanges is None
     db.close()

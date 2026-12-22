@@ -15,6 +15,7 @@ from franchise import Overview, overview
 
 from season import Injury, Move, injury
 from progression import Progression
+from observed_changes import ObservedChange
 import struct
 
 from nhl27_team_records import set_bits
@@ -76,6 +77,7 @@ from events import Activity, activity
 
 class League(BaseModel):
     progression: Progression | None = None
+    observedChanges: list[ObservedChange] | None = None
     activity:list[Activity]|None=None
     moves: list[Move] = []
     baseline: date | None = None

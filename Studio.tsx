@@ -6,6 +6,7 @@ import type { League, Player } from "./main";
 import { Avatar, Crest } from "./Workspace";
 import PlayerEditor from "./PlayerEditor";
 import { ContractDesk } from "./ContractDesk";
+import { ChangeLog } from "./ChangeLog";
 import { Development } from "./Development";
 
 type Review = {
@@ -644,19 +645,25 @@ export function Studio({ d }: { d: League }) {
       <small>Franchise tools</small>
       <h1>Roster studio</h1>
       <div className="tools">
-        {["Ratings", "Contracts", "Development", "Draft classes"].map(
-          (name) => (
-            <button
-              key={name}
-              aria-pressed={name === tab}
-              onClick={() => pick(name)}
-            >
-              {name}
-            </button>
-          ),
-        )}
+        {[
+          "Ratings",
+          "Contracts",
+          "Change log",
+          "Development",
+          "Draft classes",
+        ].map((name) => (
+          <button
+            key={name}
+            aria-pressed={name === tab}
+            onClick={() => pick(name)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
-      {tab === "Contracts" ? (
+      {tab === "Change log" ? (
+        <ChangeLog key={d.version} d={d} />
+      ) : tab === "Contracts" ? (
         <ContractDesk key={d.version} d={d} />
       ) : tab === "Development" ? (
         <Development key={d.version} d={d} />

@@ -72,6 +72,15 @@ export type League = {
     | null;
   moves: { name: string; before: string; after: string; observed: string }[];
   baseline: string | null;
+  observedChanges?: {
+    playerId: number;
+    name: string;
+    oldTeam: number;
+    newTeam: number;
+    field: string;
+    before: string;
+    after: string;
+  }[] | null;
   progression?: {
     compared: number;
     unmatched: number;
