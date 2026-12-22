@@ -1,4 +1,4 @@
-import { timeline } from "./careerReview.mjs";
+import { timeline, unrecorded, intervalChanges } from "./careerReview.mjs";
 import { useMemo, useState } from "react";
 import type { Props } from "./Hockey";
 import { bests, follow, journalKey } from "./career.mjs";
@@ -29,6 +29,10 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
     }
     return groups;
   }, [d]);
+  const interval = useMemo(() => intervalChanges(d), [d]);
+  const [field, setField] = useState("");
+  const [shown, showMore] = useState(30);
+  const filtered = interval.filter((r) => !field || field === r.field);
   let j: Journal;
   try {
     j = JSON.parse(raw ?? '{"items":[],"links":{}}');
@@ -76,10 +80,79 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
       : [],
   );
   const records = bests(observations);
+  const pending = unrecorded(d, j.items, interval);
   return (
     <details className="journal">
       <summary>GM journal and post-draft tracking · {career}</summary>
       {error && <p role="alert">{error}</p>}
+      <details>
+        <summary>Observed organization changes · {interval.length}</summary>
+        <p>
+          Changes between imports can include manual edits. Only record this
+          interval if both snapshots belong to {career}. Same-day changes are
+          included.
+        </p>
+        {interval.length ? (
+          <>
+            <label>
+              Review field
+              <select
+                value={field}
+                onChange={(e) => {
+                  setField(e.target.value);
+                  showMore(30);
+                }}
+              >
+                <option value="">All fields</option>
+                {Array.from(new Set(interval.map((r) => r.field))).map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              disabled={!pending.length}
+              onClick={() => {
+                if (
+                  confirm(
+                    "Record all " +
+                      pending.length +
+                      " new observations in " +
+                      career +
+                      "?",
+                  )
+                )
+                  save({ ...j, items: [...pending, ...j.items] });
+              }}
+            >
+              Record full interval · {pending.length} new
+            </button>
+            <p role="status">
+              {Math.min(shown, filtered.length)} of {filtered.length} changes
+              shown · Recording includes all fields.
+            </p>
+            {filtered.slice(0, shown).map((row) => (
+              <p key={row.id}>
+                {row.detail}{" "}
+                {row.p && (
+                  <button onClick={() => open(row.p!)}>
+                    Profile · {row.p.name}
+                  </button>
+                )}
+              </p>
+            ))}
+            {filtered.length > shown && (
+              <button onClick={() => showMore((n) => n + 30)}>
+                Show 30 more changes
+              </button>
+            )}
+          </>
+        ) : (
+          <p>
+            No organization changes with a verified date interval in this
+            import.
+          </p>
+        )}
+      </details>
       <p>
         Imported standings ·{" "}
         {club
@@ -186,6 +259,14 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
               Observed high · {r.high ?? "Unavailable"} points · {r.samples}{" "}
               snapshots
             </p>
+            {r.changes.length > 0 && (
+              <details>
+                <summary>Observed changes · {r.changes.length}</summary>
+                {r.changes.map((n, i) => (
+                  <p key={i}>{n.text}</p>
+                ))}
+              </details>
+            )}
             {r.notes.map((n, i) => (
               <p key={i}>
                 Personal {n.kind} · {n.day ?? "Undated"} · {n.text}
@@ -204,7 +285,9 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
             <legend>
               {[n.day ?? n.year, n.kind].filter(Boolean).join(" · ")}
             </legend>
-            {n.points != null ? (
+            {n.kind === "Observed change" ? (
+              <p>Observed between imports · {n.text}</p>
+            ) : n.points != null ? (
               <p>
                 Imported · {n.text} · {n.points} points
               </p>
