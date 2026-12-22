@@ -1,3 +1,4 @@
+import { LocalCommission } from "./LocalCommission";
 import { SaveActions, submitEdit, type Choice } from "./SaveActions";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
@@ -631,6 +632,7 @@ export function Online({ d }: { d?: League }) {
     <main className="work online">
       <small>Peer to peer · WebRTC</small>
       <h1>Online league</h1>
+      {d && <LocalCommission key={d.version} d={d} />}
       <section className="guide">
         <h2>Connect a GM</h2>
         <p>

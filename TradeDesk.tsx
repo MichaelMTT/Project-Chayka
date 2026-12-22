@@ -1,3 +1,4 @@
+import { LocalCommission } from "./LocalCommission";
 import { ClubReport } from "./ClubReport";
 import { useMemo, useState } from "react";
 import type { Props } from "./Hockey";
@@ -123,6 +124,12 @@ export function TradeDesk({ d, open }: Props) {
               </fieldset>
             );
           })}
+          {away != null && (
+            <LocalCommission d={d} draft={{
+              clubs: [home, away],
+              assets: picks.map((side) => side.map((p) => p.playerId)),
+            }} />
+          )}
           <h3>Draft summary</h3>
           <div role="status">
             {picks.map((players, i) => (
