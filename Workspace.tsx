@@ -941,7 +941,8 @@ export function Settings() {
       <hr className="settingsDivider" /> <h2>Local folders</h2>
       <p>
         Choose the game installation for media and the parent of your BeAGM
-        slots. Reopen your save and rescan media after changing folders.
+        slots. Artwork is indexed when you open a franchise. Use Photos to
+        refresh it manually.
       </p>
       {(["faceoff", "game", "saves"] as const).map((k) => (
         <div key={k} className="tools">

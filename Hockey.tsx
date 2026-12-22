@@ -108,6 +108,53 @@ function fmt(key: string, v: number | null) {
 }
 export type Props = { d: League; open: (p: Player) => void };
 import PlayerEditor from "./PlayerEditor";
+// Watchlists follow a manual slot and club. Never write planning data to a save.
+function watchId(p: Player) {
+  return JSON.stringify([
+    p.playerId,
+    p.bio.birth,
+    p.playerId > 0 ? null : p.name,
+  ]);
+}
+export function useWatchlist(d: League) {
+  const key = JSON.stringify(["blue-watch-v1", d.slot, d.controlledTeam]);
+  const [revision, refresh] = useState(0);
+  useEffect(() => {
+    const sync = () => refresh((r) => r + 1);
+    window.addEventListener("blue-watch", sync);
+    return () => window.removeEventListener("blue-watch", sync);
+  }, []);
+  return React.useMemo(() => {
+    let ids: string[] = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      if (!Array.isArray(saved) || !saved.every((i) => typeof i === "string"))
+        throw Error();
+      ids = saved;
+    } catch {
+      return {
+        players: [] as Player[],
+        message: "Could not read the local watchlist.",
+        toggle: undefined,
+      };
+    }
+    const wanted = new Set(ids);
+    const players = wanted.size
+      ? d.players.filter((player) => wanted.has(watchId(player)))
+      : [];
+    return {
+      players,
+      message: "",
+      toggle: (p: Player) => {
+        const id = watchId(p);
+        const next = ids.filter((item) => item !== id);
+        if (!wanted.has(id)) next.push(id);
+        localStorage.setItem(key, JSON.stringify(next));
+        window.dispatchEvent(new Event("blue-watch"));
+      },
+    };
+  }, [key, d, revision]);
+}
 export function Profile({
   d,
   p,
@@ -135,6 +182,9 @@ export function Profile({
     dialog.current?.showModal();
   }, []);
   const b = p.bio;
+  const watch = useWatchlist(d);
+  const [watchError, warn] = useState("");
+  const tracked = watch.players.includes(p);
   return (
     <dialog
       ref={dialog}
@@ -170,6 +220,24 @@ export function Profile({
             .join(" · ")}
         </div>
       </div>
+      <button
+        className="watchPlayer"
+        disabled={!watch.toggle}
+        aria-pressed={tracked}
+        onClick={() => {
+          try {
+            watch.toggle?.(p);
+            warn("");
+          } catch {
+            warn("Could not save the local watchlist.");
+          }
+        }}
+      >
+        {tracked ? "Remove from watchlist" : "Add to watchlist"}
+      </button>
+      {(watchError || watch.message) && (
+        <p role="alert">{watchError || watch.message}</p>
+      )}
       {saved && <p role="status">{saved}</p>}
       <PlayerEditor d={d} p={p} />
       <nav className="profileNav" aria-label="Player sections">

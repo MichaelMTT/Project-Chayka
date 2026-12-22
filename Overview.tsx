@@ -1,5 +1,5 @@
 import { Avatar, Crest } from "./Workspace";
-import { payroll as estimate } from "./Hockey";
+import { payroll as estimate, useWatchlist } from "./Hockey";
 import React, { useState } from "react";
 import {
   BarChart,
@@ -32,6 +32,7 @@ const widgets = [
   "Expiring contracts",
   "Top salaries",
   "Scoring leaders",
+  "Watchlist",
 ];
 export default function Overview({
   data: d,
@@ -44,6 +45,7 @@ export default function Overview({
     JSON.parse(localStorage.getItem("hiddenWidgets") || "[]"),
   );
   const [editing, edit] = useState(false);
+  const watch = useWatchlist(d);
   const id = d.controlledTeam;
   if (id === null)
     return (
@@ -236,6 +238,32 @@ export default function Overview({
           {d.statsError
             ? "Statistics unavailable for this save."
             : "No scoring lines recorded yet."}
+        </p>
+      )}
+    </>,
+    <>
+      {watch.message ? (
+        <p role="alert">{watch.message}</p>
+      ) : watch.players.length ? (
+        watch.players.map((p) => (
+          <button
+            key={p.offset}
+            className="person"
+            onClick={() => browse(p.team, p)}
+          >
+            <span>{p.position}</span>
+            <strong>
+              <Avatar p={p} />
+              {p.name}
+            </strong>
+            <span>{d.teams[p.team] || "Unassigned"}</span>
+            {p.bio.overall ?? "—"} OVR
+          </button>
+        ))
+      ) : (
+        <p>
+          Open a player profile to follow skaters, goalies or prospects here.
+          This list stays in Blue Line for this save slot and club.
         </p>
       )}
     </>,
