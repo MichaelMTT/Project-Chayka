@@ -1,3 +1,5 @@
+import { BoardPreflight } from "./BoardPreflight";
+import { currentDraft } from "./boardCheck.mjs";
 import { LineReview } from "./LineReview";
 import { DraftShelf } from "./DraftShelf";
 import { useMemo, useState } from "react";
@@ -65,6 +67,11 @@ export function LineBoards({ d }: { d: League }) {
         position, skipping injured or assigned players. Special units are
         optional local proposals.
       </p>
+      <BoardPreflight
+        version={d.version}
+        raw={currentDraft(d, current)}
+        label="Check current boards against save"
+      />
       <LineReview d={d} boards={current} apply={apply} />
       <DraftShelf d={d} current={current} apply={apply} />
       <div className="clubFields">

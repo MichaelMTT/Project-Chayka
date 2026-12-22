@@ -36,3 +36,60 @@ test("upgraded journals preserve absent seasons and separate manual observations
   a.deepEqual(t[1].gap, [2026, 2027]);
   a.equal(items.length, 3);
 });
+
+test("same-day observations are opt-in, deduplicate reloads and stay out of personal notes", async () => {
+  const { unrecorded, intervalChanges, timeline } =
+    await import("./careerReview.mts");
+  const change = {
+    playerId: 0,
+    name: "Unverified",
+    oldTeam: 1,
+    newTeam: 1,
+    field: "Salary",
+    before: "$10",
+    after: "$20",
+  };
+  const d = {
+    controlledTeam: 1,
+    baseline: "2026-09-18",
+    overview: { year: 2026, simulationDate: "2026-09-18" },
+    players: [{ playerId: 0, team: 1, name: "Unverified" }],
+    observedChanges: [change, change],
+  };
+  const first = unrecorded(d, []);
+  a.equal(first.length, 1);
+  a.equal(intervalChanges(d)[0].p, undefined);
+  a.deepEqual(unrecorded({ ...d, version: "reloaded" }, first), []);
+  a.equal(
+    unrecorded({ ...d, observedChanges: [{ ...change, after: "$30" }] }, first)
+      .length,
+    1,
+  );
+  a.equal(unrecorded(d, []).length, 1);
+  const row = timeline(first)[0];
+  a.equal(row.notes.length, 0);
+  a.equal(row.changes.length, 1);
+  a.equal(row.high, null);
+  a.deepEqual(unrecorded({ ...d, baseline: "2026-10-01" }, []), []);
+});
+test("reused player IDs and unrelated clubs cannot create incorrect observation links", async () => {
+  const { intervalChanges } = await import("./careerReview.mts");
+  const p = { playerId: 8, name: "A", team: 1 },
+    e = {
+      ...p,
+      oldTeam: 2,
+      newTeam: 1,
+      field: "Club",
+      before: "B",
+      after: "A",
+    };
+  const d = {
+    controlledTeam: 1,
+    baseline: "2026-01-01",
+    overview: { simulationDate: "2026-01-02" },
+    players: [p, { ...p, name: "B" }],
+    observedChanges: [e],
+  };
+  a.equal(intervalChanges(d)[0].p, undefined);
+  a.deepEqual(intervalChanges({ ...d, controlledTeam: 3 }), []);
+});

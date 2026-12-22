@@ -1,8 +1,38 @@
 # jsim19 progress
 
-## Current handoff after v1.2.0
+## v1.3 follow-up after PR #10
 
-PRs #6 through #9 shipped in 2b6e4e1. Use jsim19/roster-career-reconciliation from updated master. Follow the latest release/jsim19-Blue-Line.md and ROADMAP.md. Earlier branch instructions below are historical.
+Branch `jsim19/lineup-career-preflight` from canonical master `17f3ff3e258d527697c6a508a7d40d3d03c439ff`. The fork fast-forwarded eight commits. PR #10 is merged. The earlier branch instruction in the release prompt is historical. The local verification tree matched upstream before changes. No changes to Michael's Studio, API, desktop, packaging, native or Python files.
+
+### Remaining work addressed
+
+- Roster → Line boards → Check current boards against save calls the existing read-only lineupReview bridge. Both NHL and AHL issue lists are visible. Edits, undo, snapshot changes and failed checks discard old results. A successful review does not apply lines, verify captain assignments or grant waiver clearance.
+- Named drafts and JSON → Review saved → Check original draft sends the original text, including its saved revision. Newer snapshots require local reconciliation before checking active boards. The original draft remains untouched. Compare the same export in Studio → Lineup check.
+- Overview → GM inbox → explicitly open a career → GM journal → Observed organization changes. Filter the report and confirm the full interval only after checking both snapshots belong to this career. Same-day changes are supported. Observed changes appear separately from personal entries and standings records. Repeated identical changes within the same interval collapse. Duplicate, missing or zero player IDs do not create profile links. In particular, an interval with no stable player identifier cannot prove a transaction.
+- Existing plans, watchlists, portraits and board formats need no migration. Journal observations use the existing item format. Back up planning data before rollback. Older clients can show the new observation text as an ordinary journal entry.
+
+### Checks and reproduction
+
+~~~powershell
+$env:PYTHONPATH = "$PWD/release/extra"
+.venv/Scripts/python.exe -m pytest -q -rs
+node --test *.test.cjs
+npm.cmd run build
+git diff --check
+git diff --cached --check
+~~~
+
+- 64 Node tests passed. Python reported 182 passed, two optional tests skipped and one Starlette deprecation warning. Production build passed with bundler warnings. Diff checks passed.
+- Both skipped tests passed separately using disposable inputs. BLUE_CONTRACT_SLOT enabled test_contract_exports.py. Salary, term, type and combined exports each verified 33 checksums and retained registrations. BLUE_TEST_SLOT and BLUE_MOCK_IDLE=1 enabled test_ratings_roundtrip.py on pytest temporary copies. Only process idle detection was mocked. Reparse, backup and byte-identical restore passed. These are file checks, not a live overwrite.
+- Windows integration used isolated Electron app copies with the installed 1.1.3 runtime, branch sources and disposable September Blues data. The PR #10 build saved a custom synthetic portrait and a two-club line draft. After process restart with the same isolated profile, this branch recovered the portrait and draft. Space activated original-draft validation. Both local checks and Michael's Studio smoke reported three NHL and three AHL vacancies. The stale Studio draft was rejected. The new smoke verified clearing results on change and undo.
+- Reproduce with Electron running `scripts/board-preflight-smoke.cjs` and `scripts/lineup-smoke.cjs` separately. Pass `--trial-slot=blueline-<32 lowercase hex digits>/BeAGM0` for an existing disposable trial with both lineups available. The harness uses temporary user data. The Windows run loaded each script as the isolated app entry point with a hidden window.
+- Synthetic same-day observations in the isolated renderer produced 23 distinct entries from 46 inputs. Reopening the selected journal did not offer them again. Dashboard, player profile, line checks and journal showed no horizontal page overflow at 1024 and 1344 CSS pixels.
+
+### Still open
+
+The published 1.1.4 → 1.2.0 installer restart, rollback, second-PC discovery, screen reader and October Ottawa BeAGM8 checklist remain unverified. No live transaction, recall, injury substitution, game-day advance or contract reload was performed. A real later draft class is still needed. Michael owns native eligibility and deployment. No additional shared interface is needed for this change.
+
+Next use disposable same-career snapshots immediately before and after an in-game roster move. Compare saved plans in both validators, inspect changed assignments and verify the observed interval once in the selected journal. Recheck injuries, both clubs' registration and waiver prompts in the game. Do not infer eligibility from a clean preflight.
 
 ## v1.3 reconciliation checkpoint
 
