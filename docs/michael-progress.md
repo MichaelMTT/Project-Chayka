@@ -1,8 +1,26 @@
 # Michael handoff | Native roster validation
 
-Resume michael/native-roster-validation from origin. Base e341c9a includes both prior editor branches. The checkout beside Companion keeps research/simlab untouched. Read release/Michael-Blue-Line.md. No version bump, merge or release. jsim19 PR #6 at b33d70d merged cleanly in a git merge-tree check only. No combined runtime test yet.
+Resume michael/native-roster-validation from origin. Base e341c9a includes both prior editor branches. The checkout beside Companion keeps research/simlab untouched. Read release/Michael-Blue-Line.md. No version bump, merge or release. PR #7 is open. PR #6 at b33d70d was tested together with this branch in an isolated archive. Neither PR was merged.
 
-## Evidence from this push
+## Latest checkpoint
+
+- a21fc39 adds Roster studio → Development. The service compares adjacent imports in the same folder with matching slot and controlled team and nondecreasing dates. A repeated import preserves the last report. It skips duplicate IDs, missing birth dates, changed identities and switches between goalie and skater. The report includes manual edits. Same-team career reuse remains ambiguous. The desktop Python launcher now uses the development virtual environment for media. No Pillow import error recurred in the combined runs.
+- 95913a7 adds Roster studio → Contracts. Batch edits cover salary, remaining term and type on one signed NHL roster. Flat three-year estimates cover the selected roster. The service checks verified team payroll, field bounds and cap limits. An uncertain batch cannot get a write ticket. Direct service exports of two +$5,000 edits passed 33 checksum checks on each of BeAGM0 and BeAGM8. The combined desktop test exported the Giroux and Cousins salary changes from a disposable BeAGM0. Term and type still need game verification. No extension negotiations or annual clauses.
+- 99c4797 shows both registration totals and injury context. Of 48 unique DATA samples from the trial manual slots, Ottawa had 23 players in 39 and 24 in nine. No sample permitted a single recall under the conservative limit. Run compare_rosters.py BEFORE AFTER 825 on the November 2 trial pair with DATA SHA-256 prefixes b0bf3e3c and 0969b463. Stephen Halliday moved from Belleville to Ottawa wearing 34. All 47 registrations and jersey numbers matched the predicted result. Matinpalo had an injury record. These are existing captures. No new native write or injury exemption was proven.
+
+### Integration results
+
+The combined test used git merge-tree --write-tree HEAD origin/pr6 and git archive in a disposable directory, with project dependencies linked. No branch merge. Earlier combined development smoke confirmed Speed 84 to 85 and 83 to 84 after Reload results. At 99c4797 plus b33d70d, python -m pytest -q passed 171 with one optional skip, node --test *.test.cjs passed 35 and npm.cmd run build passed. The combined contract smoke also passed. Run scripts/ratings-smoke.cjs with the trial argument below and --contracts for that workflow. Run scripts/development-smoke.cjs ORIGINAL_BEAGM0 EXPORTED_BEAGM0 using two folders named BeAGM0 and the prior ratings export. All scripts use local test data. Never commit fixtures.
+
+### Resume in this order
+
+1. On an idle game machine run the unmocked BeAGM0 temporary restore check below. Verify the two contract edits in game, advance and reload. Test term and type separately. Repeat the real upgrade on a disposable Windows profile.
+2. Compare healthy and injured saves including IR assignments, scratch status and waiver prompts. Identify active counts separately from registrations before changing the 23-player gate. Find or create a 22-player disposable roster for a verified recall.
+3. Test saved lineup draft validation against an actual PR #6 JSON export. Then address verified pick ownership, annual contract schedules and multi-asset trade validation. Keep transactions advisory until the corresponding native records are proven.
+
+## Earlier evidence
+
+
 
 - c9b36aa adds an Electron smoke test. Use node_modules/.bin/electron.cmd scripts/ratings-smoke.cjs --trial-slot=blueline-<32 lowercase hex digits>/BeAGM0 after building, with a disposable trial copy. A fresh temporary profile rejected duplicate rows, accepted reordered Speed changes, cancelled, reviewed again and exported. Artwork unavailable during testing because the system Python 3.13 media helper inherited Python 3.12 Pillow. The app service and ratings export succeeded. Use matching Python environments for media verification.
 - 6dfdb26 adds read-only compression and progression tools. In the project PowerShell environment set PYTHONPATH to the absolute release/extra folder and use .venv/Scripts/python.exe to run save_diagnostics.py with one or more manual slot directories. It attempts Speed +1 on one and two skaters. Outer frame at byte 17 contains changed inner frames 1 and 3 on successful probes. These are compressed frame sizes in bytes. Growth within free space can pass without DATA expansion.
