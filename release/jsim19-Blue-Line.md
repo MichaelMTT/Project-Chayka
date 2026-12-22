@@ -1,8 +1,21 @@
 # jsim19 | Blue Line development roadmap
 
+## Next push after integration 18206cb
+
+Treat this file as an instruction to implement the full batch below now. Start by checking remotes, status, open work and docs/jsim19-progress.md. Fetch MichaelMTT/blue-line master from the canonical repository even when origin is a fork. Verify it contains 18206cb and read the latest copy of this prompt there. Start or resume jsim19/organization-planning from that updated base, preserving unrelated edits. Do not continue the old merged branch.
+
+Work through all six packages in order. Commit and push tested increments. If one requires unavailable Windows, game or account access, record the exact missing evidence and continue with the remaining packages. Do not stop after planning or the first feature. Before the limit, push a clean checkpoint and update your handoff with completed, partial and pending items, test commands, results and next action. Deliver one reviewable PR against MichaelMTT/blue-line master. Do not merge or publish.
+
+1. **Organization depth.** Add an accessible organization panel within Hockey.tsx. Group signed NHL and affiliate skaters, goalies, unsigned rights and unresolved records. Use verified affiliate links only. Add position, handedness, health and contract filters, sortable depth, counts and profile links. Reconcile totals against imported records. Avoid double counting loans or traded players.
+2. **Line planner.** Extend existing planning controls. Support separate NHL and AHL forward lines, pairs, starting and backup goalies, scratches, power play, penalty kill, 3-on-3 and extra attacker where supported. Add keyboard assignment, swap, clear, undo, reset and an explainable best-lines proposal. Never silently overwrite a manual assignment. Permit repeated special-team usage, flag duplicate even-strength players, injuries, missing positions and stale rosters.
+3. **Plan persistence.** Persist named local drafts with explicit career selection. Reuse verified identity rules. Detect missing players and revision changes, show before/after differences, require reconciliation and preserve the prior draft. Add JSON plan export and schema-validated import with size limits. Never invoke a native writer from these new views.
+4. **Roster alerts and finances.** Add an Overview.tsx summary of lineup gaps, injury returns, expiring contracts and estimated commitments for three seasons. Link to affected players. Show the calculation basis, missing-data count and currency units. Only show waiver, captain and clause indicators backed by data. Keep estimates distinct from game values.
+5. **Trade workspace.** Implement local two-club asset comparison, roster counts and cap deltas using supported player data. Include verified picks when available. Flag duplicate ownership and unavailable retention inputs. Do not invent acceptance odds. Provide a draft summary and reset.
+6. **Acceptance.** Cover both leagues, empty affiliates, traded players, duplicate names, stale drafts, corrupted imports and missing salary data. Test keyboard use and layouts at 1024 and 1344 pixels. Recheck watchlist migration and portrait fallback from PR #5. Document any missing fields in docs/jsim19-progress.md. Keep all new panels reachable through your existing screens.
+
 ## Working agreement
 
-Run this prompt in the private MichaelMTT/blue-line checkout. Read the handoff in docs/michael-progress.md if present and inspect current master, open PRs, tests and your existing branch. Resume unfinished work without resetting anyone's changes. Use one topic branch per milestone from updated upstream master after dependencies merge. Work through the first incomplete items now. Keep independent items moving when a dependency is blocked.
+Run this prompt in the private MichaelMTT/blue-line checkout. Read the handoff in docs/michael-progress.md if present and inspect current master, open PRs, tests and your existing branch. Resume unfinished work without resetting anyone's changes. Use the batch branch above for this push. Subsequent milestones get fresh topic branches. Work through the first incomplete items now. Keep independent items moving when a dependency is blocked.
 
 Michael owns Studio.tsx, PlayerEditor.tsx, Native.tsx, SaveActions.tsx, all Python, game automation, packaging, updater, desktop.cjs and preload.cjs. jsim19 owns Hockey.tsx, Overview.tsx, Workspace.tsx, Online.tsx, media.cjs, media.test.cjs and franchise.css. Michael alone integrates main.tsx, shared types, navigation, dependencies, release files and shared docs. Put new code and tests in distinct feature files and notes in docs/michael-* or docs/jsim19-*. Stay within your files. For cross-boundary work, write down the component props, example JSON, units, missing values and expected errors in your notes. Build against fixtures while waiting. Michael wires new panels and adds optional API fields while preserving old consumers. Never present fixture data as real. Do not reformat unrelated code.
 
@@ -24,7 +37,9 @@ Treat versions as targets. Start each row with regression tests. Distinguish gam
 
 Run the checks below and review staged paths for private data. Commit focused changes and push your topic branch to your own private fork or authorized private origin. Never force push. Record branch, base, completed behavior, exact test results, unverified game behavior, requested interfaces and next reproducible step in your own progress file. Push that checkpoint too. Report any blocked pushes. No master pushes, tags, merges or publication.
 
-## Detailed first milestone and checks
+## Earlier milestone regression checklist and test commands
+
+The batch above takes priority. Verify existing work before changing it. Skip already proven items unless affected.
 
 ## 1. Keep watchlists separate across careers
 
