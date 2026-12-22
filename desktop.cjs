@@ -492,7 +492,7 @@ app
     });
     if (process.argv.includes("--smoke")) {
       const ok = await win.webContents.executeJavaScript(`(async()=>{
-      if(!location.search.includes('home=yes')) document.querySelector('header button').click()
+      if(!location.search.includes('home=yes')) Array.from(document.querySelectorAll('header button')).find(b=>b.textContent.trim()==='Open franchise').click()
       for(let i=0;i<600;i++){
         await new Promise(r=>setTimeout(r,100))
         if(document.querySelector('.dashboard')){
@@ -527,11 +527,12 @@ app
           await tab('Results')
           check('roster tools collapsed',!document.querySelector('.secondaryTools details[open]') && document.querySelector('.secondaryTools')?.textContent.includes('Open roster copy in Faceoff')&&!document.querySelector('main').textContent.includes('Import same-day edits'))
           check('no game launch controls',!document.querySelector('main').textContent.includes('Advance one day')&&!has('Simulate and save'))
-          check('no export to apply',Array.from(document.querySelectorAll('main button')).find(b=>b.innerText==='Apply latest export')?.disabled)
+          const apply = Array.from(document.querySelectorAll('main button')).find(b=>b.innerText==='Apply latest export')
+          check('no export to apply',has('Active save ·') ? apply?.disabled : !apply)
           check('completed games',has('Save matches this snapshot')&&document.querySelectorAll('main tbody tr').length===14)
           await tab('Roster')
           check('NHL',document.querySelectorAll('main tbody tr').length===23)
-          check('line units',document.querySelectorAll('main details select').length===38)
+          check('line units',Array.from(document.querySelectorAll('main details')).find(el=>el.querySelector('summary')?.textContent.startsWith('Line combinations'))?.querySelectorAll('select').length===38)
           const tim=Array.from(document.querySelectorAll('tbody button')).find(el=>el.innerText.includes('Tim St'))
           tim.click()
           await pause()
@@ -581,12 +582,13 @@ app
           await change(document.querySelector('[aria-label="Player group"]'),'Goalies')
           check('goalies',has('Linus Ullmark')&&has('0.927'))
           await change(document.querySelector('[aria-label="Player group"]'),'Teams')
-          check('team results',document.querySelectorAll('main tbody tr').length===32)
-          const ott=Array.from(document.querySelectorAll('main tbody button')).find(b=>b.innerText==='Ottawa Senators')
+          const statsRows='main > section.sheet > table > tbody'
+          check('team results',document.querySelectorAll(statsRows+' tr').length===32)
+          const ott=Array.from(document.querySelectorAll(statsRows+' button')).find(b=>b.innerText==='Ottawa Senators')
           check('team rates',ott.closest('tr').innerText.includes('2.70'))
           ott.click()
           await pause()
-          check('Ottawa scoring',document.querySelector('main tbody tr').innerText.includes('Tim St'))
+          check('Ottawa scoring',document.querySelector(statsRows+' tr').innerText.includes('Tim St'))
           Array.from(document.querySelectorAll('header button')).find(b=>b.innerText==='League').click()
           await new Promise(r=>setTimeout(r,300))
           const input=document.querySelector('main input')

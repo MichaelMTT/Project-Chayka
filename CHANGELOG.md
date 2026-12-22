@@ -1,3 +1,23 @@
+# 1.2.0
+
+## Franchise management
+
+- Edit skater ratings from a spreadsheet and review salary, remaining term and contract type changes across one signed NHL roster. Compare projected commitments for three seasons.
+- See observed ratings, contract, club and injury changes after reloading the same franchise slot.
+- Review both clubs' roster counts, injury records and jersey assignments. Uncertain eligibility keeps moves in review.
+
+## Scouting, reports and league planning
+
+- Organize NHL and affiliate lines, compare clubs and players, track scouting assignments and run local mock drafts.
+- Use the GM journal, inbox, league analytics, opponent reports and local trade workspace.
+- Exchange proposal files, counter offers and record commissioner decisions. Older save revisions no longer block new proposals involving the same player.
+
+## Updating and save safety
+
+Use Settings > Check for updates with a GitHub account that has repository access, or run the attached unsigned Windows x64 installer. Close Faceoff before overwriting a save. Back up your franchise before editing.
+
+Line drafts, mock drafts and commissioner decisions are local plans. Play and simulate in NHL 27. Stored overall can remain unchanged after attribute edits. Some compressed saves cannot accept larger edits. The new contract batches passed export checks. In-game reload and upgrade testing on a second PC remain pending.
+
 # 1.1.4
 
 - Detect the latest franchise, show team artwork and separate preseason results from regular standings. Added player sections, scoring leaders and a local watchlist.
