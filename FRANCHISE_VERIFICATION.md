@@ -1,5 +1,13 @@
 # Blue Line companion verification and roadmap
 
+## v1.2.0 · release 2b6e4e1
+
+- 178 Python tests passed, one optional save test skipped. 50 Node tests passed. Production build, installer extraction, metadata and packaged BeAGM8 viewer smoke passed. Smoke selectors now distinguish the franchise opener, inactive save controls, line combinations and team statistics from adjacent panels.
+- GitHub latest offered 1.2.0 to 1.1.4 and suppressed it for 1.2.0. The updater downloaded and verified 215502336 bytes. SHA-256 was 99ffa45dbb65d437bd2882fb31a6b100c2fc1ad7e2c18d8252de4dbdbd0dc68e.
+- Still open at publication: actual upgrade and restart, second PC, new contract batch persistence after an in-game day, and a fresh full-slot restore with Faceoff closed. See ROADMAP.md and KNOWN_ISSUES.md.
+
+## Historical v1.1.4 checks
+
 These development observations cover the changes in 1.1.4 and were collected against 1.1.3. The Windows preview uses the installed runtime with a separate local test profile. No game textures, player photos, franchise files or machine paths belong in the repository.
 
 ## What changed

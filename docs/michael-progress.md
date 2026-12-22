@@ -1,5 +1,11 @@
 # Michael handoff | Native roster validation
 
+## Current handoff after v1.2.0
+
+PRs #6 through #9 shipped in 2b6e4e1. Use michael/roster-eligibility from updated master. Follow the latest release/Michael-Blue-Line.md and ROADMAP.md. Earlier branch instructions below are historical.
+
+## Archived development notes
+
 Resume michael/native-roster-validation from origin. Base e341c9a includes both prior editor branches. The checkout beside Companion keeps research/simlab untouched. Read release/Michael-Blue-Line.md. No version bump, merge or release. PR #7 is open. PR #6 at b33d70d was tested together with this branch in an isolated archive. Neither PR was merged.
 
 ## Current checkpoint after PR #8

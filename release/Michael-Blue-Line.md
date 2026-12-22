@@ -1,17 +1,15 @@
-# Michael | Save fidelity and franchise history
+# Michael | Roster eligibility, saves and native deployment
 
-## Next push after PR #8
+## v1.3 batch on michael/roster-eligibility
 
-Resume michael/native-roster-validation on PR #7. Fetch MichaelMTT/blue-line master, confirm 748864a and review docs/michael-progress.md on the PR branch. Preserve the simulation checkout and jsim19's branch. Test combined changes using an isolated tree without merging either development PR into master.
+Fetch MichaelMTT/blue-line master directly and read the latest version of this file there. Confirm v1.2.0 (2b6e4e1) is an ancestor. PRs #6 through #9 are merged. Preserve unrelated work and use a new branch from updated master. Review ROADMAP.md, FRANCHISE_VERIFICATION.md, KNOWN_ISSUES.md and your progress notes. Work through the batch now. Move to independent tasks when game access is unavailable. Keep all real saves, game assets and credentials out of Git.
 
-1. Build a read-only change log in Studio for consecutive imports. Show observed club changes, salary, remaining years, contract type, injury and recovery records. Match unique IDs, names and birth dates, handle moved offsets and ambiguous identities, preserve repeated imports and skip rewinds. Do not infer trade terms or claim same-slot continuity.
-2. Add player, team and event filters, before/after details, observation dates and missing-data explanations. Keep the existing Development tab and expose optional typed events for later inbox integration. Document the interface for jsim19.
-3. Test contract changes on disposable exports, check unrelated players and roster identity, inspect term/type persistence, test rollback and reject stale or mixed requests. Keep uncertain changes review-only. Run the desktop smoke and real process checks when possible.
-4. Compare registered, injured and eligible counts across paired captures. Investigate IR and waiver fields. Keep unverified exceptions disabled. Test both sides of a move and saved lineup validation against actual draft JSON where available.
-5. Inventory pick ownership, annual clauses, retention and trade assets. Give jsim19 explicit unavailable states. Implement only verified reads and use synthetic tests for trade validations. Avoid speculative writes.
-6. Recheck compression refusal and supported exports, investigate derived overall and gear layouts and complete the outstanding Windows and game verification below as isolation allows.
-
-Push tested increments to the existing PR. Record results and next steps in docs/michael-progress.md. No merge, release or version bump. jsim19 owns analytics, local career journals, scouting follow-up, GM inbox and local commissioner UX. Keep all changes out of his screens.
+1. Reproduce the unmocked overwrite and restore test on a disposable manual slot. Verify salary, term and type separately in game, then as a batch after one day.
+2. Replay the Halliday recall pair from docs/michael-progress.md. Compare healthy, injured, scratched and IR cases. Map waiver flags and seasonal limits with counterexamples. Preserve conservative review gates.
+3. Test both clubs after an eligible recall and send-down. Check jersey collisions, payroll, protected lineup positions, backup integrity and stale revisions. Verify the independent validator against a real exported schema 1 board.
+4. Validate NHL/AHL deployment for even strength, goalies, scratches and special units. Keep uncertain operations local. Document optional fields and errors for jsim19.
+5. Probe compression refusals and derived overall changes on controlled fixtures. Keep unknown INDEX data and unverified gear writes protected.
+6. Complete the Windows upgrade and recovery matrix below. Record game evidence separately from automated tests.
 
 ## Working agreement
 
@@ -19,33 +17,19 @@ Run this prompt in the private MichaelMTT/blue-line checkout. Read the handoff i
 
 Michael owns Studio.tsx, PlayerEditor.tsx, Native.tsx, SaveActions.tsx, all Python, game automation, packaging, updater, desktop.cjs and preload.cjs. jsim19 owns Hockey.tsx, Overview.tsx, Workspace.tsx, Online.tsx, media.cjs, media.test.cjs and franchise.css. Michael alone integrates main.tsx, shared types, navigation, dependencies, release files and shared docs. Put new code and tests in distinct feature files and notes in docs/michael-* or docs/jsim19-*. Stay within your files. For cross-boundary work, write down the component props, example JSON, units, missing values and expected errors in your notes. Build against fixtures while waiting. Michael wires new panels and adds optional API fields while preserving old consumers. Never present fixture data as real. Do not reformat unrelated code.
 
-## Parallel milestones
-
-Treat versions as targets. Start each row with regression tests. Distinguish game-confirmed edits, estimates and local plans in every view. Keep simulation and play in NHL 27 with Results reload. Exclude hosted head-to-head and launch-driven Advance Day.
-
-- **1.2** Finish the Windows and recovery checks below. Add spreadsheet ratings round trips. Investigate overall, growth and trade value with controlled reloads. Keep unverified derived writes disabled. Map abilities, tiers, potential, tendencies, archetypes, gear, appearance and faces.
-- **1.3** Implement validated organization moves, call-ups, send-downs, IR, scratches, captains, NHL/AHL lines, goalies and special teams. Verify team switching separately. Return eligibility and rejection reasons.
-- **1.4** Handle trades with picks, multiple assets and retention, AI decisions, free agents, releases, buyouts, extensions, salary schedules, annual clauses and waiver eligibility/claims. Verify both organizations and cap totals.
-- **1.5** Prove unique player allocation, cloning and templates, draft class generation and import/export, pick ownership, lottery and future draft data. Validate references before enabling writes.
-- **1.6** Expose stable identity, snapshot deltas, injuries, results, historical stats and cap inputs. Mark inferred transactions and missing dates explicitly.
-- **1.7** Research saved cap limits, contracts, trade, waiver, draft, difficulty, injury, progression, retirement, relocation and league settings. Only expose verified reversible writes.
-- **1.8** Implement commissioner validation, two-party trade approval, revision checks, atomic application, rollback and audit history. Reject stale or unauthorized changes.
-- **1.9** Test clean and upgrade installs, offline/update recovery, complete seasons, offseason, draft and multiple seasons on disposable copies. Integrate approved UI panels.
-- **2.0** Review evidence and release blockers. Require persisted edits, restore parity and end-to-end season validation before recommending release.
-
 ## Checkpoint before context or usage runs low
 
 Run the checks below and review staged paths for private data. Commit focused changes and push your topic branch to your own private fork or authorized private origin. Never force push. Record branch, base, completed behavior, exact test results, unverified game behavior, requested interfaces and next reproducible step in your own progress file. Push that checkpoint too. Report any blocked pushes. No master pushes, tags, merges or publication.
 
-## Earlier milestone regression checklist and test commands
+## Regression checklist and test commands
 
 The batch above takes priority. Verify existing work before changing it. Skip already proven items unless affected.
 
 ## 1. Prove the update path
 
-1. Use a disposable Windows user or VM with a separate Blue Line profile. Do not replace Michael's normal shortcut, installation or data. Fetch the authentic v1.1.3 and v1.1.4 assets from the private repository. Verify the published SHA-256 digests. Use the offline checker from a matching checkout for each version.
-2. Start v1.1.3 with authorized GitHub access. Confirm it offers v1.1.4, renders the correct notes and reports download progress. Cancel setup, check that the old build remains usable, then complete the upgrade and restart. Confirm the running version, no repeated update prompt, saved folder selections, checkpoints, backup list and custom portrait.
-3. Test interruption, incorrect digest, offline startup, retry and cancellation on the v1.1.4 updater using a controlled transport. Never publish a fake version or run a tampered executable. Distinguish tests of the actual older updater from simulated tests of the newer one.
+1. Use a disposable Windows user or VM with a separate Blue Line profile. Do not replace Michael's normal shortcut, installation or data. Fetch the authentic v1.1.4 and v1.2.0 assets from the private repository. Verify the published SHA-256 digests. Use the offline checker from a matching checkout for each version.
+2. Start v1.1.4 with authorized GitHub access. Confirm it offers v1.2.0, renders the correct notes and reports download progress. Cancel setup, check that the old build remains usable, then complete the upgrade and restart. Confirm the running version, no repeated update prompt, saved folder selections, checkpoints, backup list and custom portrait.
+3. Test interruption, incorrect digest, offline startup, retry and cancellation on the v1.2.0 updater using a controlled transport. Never publish a fake version or run a tampered executable. Distinguish tests of the actual older updater from simulated tests of the newer one.
 4. If no isolated Windows installation is available, complete the non-install tests, mark installation and restart blocked, and continue with the save work.
 
 ## 2. Prove the save path

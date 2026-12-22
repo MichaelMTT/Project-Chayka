@@ -1,5 +1,11 @@
 # jsim19 progress
 
+## Current handoff after v1.2.0
+
+PRs #6 through #9 shipped in 2b6e4e1. Use jsim19/roster-career-reconciliation from updated master. Follow the latest release/jsim19-Blue-Line.md and ROADMAP.md. Earlier branch instructions below are historical.
+
+## Archived development notes
+
 ## Analytics, career and commissioner batch
 
 Branch `jsim19/analytics-career-commissioner` from canonical `10077d3e4cc7cf61c05d4f08a91619a4397483ac`, including PR #8 integration 748864a. Fork master fast-forwarded ten commits. Local baseline tree matched upstream. Reviewed independently of PR #7.
