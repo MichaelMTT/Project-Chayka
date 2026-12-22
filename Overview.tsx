@@ -1,3 +1,4 @@
+import { GMInbox } from "./GMInbox";
 import { RosterOutlook } from "./RosterOutlook";
 import { Avatar, Crest } from "./Workspace";
 import { payroll as estimate } from "./Hockey";
@@ -361,6 +362,7 @@ export default function Overview({
           </div>
         )}
       </section>
+      <GMInbox key={d.version} d={d} open={(p) => browse(p.team, p)} />
       <RosterOutlook d={d} open={(p) => browse(p.team, p)} />
       <div className="flex justify-between items-center my-4">
         <small>FRANCHISE OVERVIEW</small>

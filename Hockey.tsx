@@ -1,3 +1,4 @@
+import { Scouting } from "./Scouting";
 import { TradeDesk } from "./TradeDesk";
 import { LineBoards } from "./LineBoards";
 import { ClubDepth } from "./ClubDepth";
@@ -630,6 +631,7 @@ export function Roster({ d, open }: Props) {
         {d.slot} / {d.teams[id]}
       </small>
       <h1>Roster planner</h1>
+      <Scouting key={d.version} d={d} open={open} />
       <ClubDepth d={d} open={open} />
       <LineBoards key={d.version} d={d} />
       <TradeDesk key={d.version} d={d} open={open} />
