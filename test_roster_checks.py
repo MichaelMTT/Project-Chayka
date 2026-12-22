@@ -85,3 +85,29 @@ def test_annual_estimate_requires_verified_formula(monkeypatch):
     monkeypatch.setattr(checks, "totals", lambda d, state: {2: 99})
     assert checks.annual_estimate(doc, 2) == 99
     assert checks.annual_estimate(doc, 3) is None
+
+
+def test_injured_teammate_stays_registered(clubs):
+    doc, _, up, _ = clubs
+    doc.original = lambda off, key: int(off == 200 and key == "injury_type")
+    _, report = checks.preflight(doc, [up])
+    assert report["registrations"] == [
+        dict(club="2", injured=["B"], before=1, after=2),
+        dict(club="3", injured=[], before=1, after=0)]
+
+
+def test_observed_move_requires_identity_and_matches_both_clubs(clubs):
+    from compare_rosters import compare_move
+    doc, _, _, _ = clubs
+    overview = Obj(affiliate=3, simulationDate="2026-11-02")
+    def league(team, name="A"):
+        p = Obj(playerId=1, name=name, bio=Obj(birth="2000-01-01"), offset=0, team=team, owner=2)
+        return Obj(controlledTeam=2, overview=overview, players=[p])
+    doc.roster_plan = lambda: Obj(player_values={0: dict(roster_team=2, roster_number=9)})
+    later = Obj(registry={1:(2,9), 2:(2,11)}, check_source=lambda: None)
+    assert compare_move(league(3), league(2), doc, later, 1)["matched"]
+    with pytest.raises(ValueError, match="identity"):
+        compare_move(league(3), league(2, "Other"), doc, later, 1)
+    later.registry[2]=(2,13)
+    with pytest.raises(ValueError, match="registrations"):
+        compare_move(league(3), league(2), doc, later, 1)

@@ -10,6 +10,12 @@ type Row = {
 type Review = {
   ticket: string | null;
   reviewOnly?: string[];
+  registrations?: {
+    club: string;
+    before: number;
+    after: number;
+    injured: string[];
+  }[];
   changes: {
     player: string;
     label: string;
@@ -115,6 +121,23 @@ export function NativeBatch({
           </button>
         )}
       </div>
+      {review?.registrations && (
+        <section>
+          <h3>Club registrations</h3>
+          {review.registrations.map((r) => (
+            <p key={r.club}>
+              <strong>{r.club}</strong> · {r.before} → {r.after}
+              {r.injured.length > 0 && (
+                <span> · Injury records for {r.injured.join(", ")}</span>
+              )}
+            </p>
+          ))}
+          <p>
+            Injured players remain in these totals. Confirm injury exemptions in
+            the game.
+          </p>
+        </section>
+      )}
       {mode === "roster" && review && !review.reviewOnly?.length && (
         <>
           <p>

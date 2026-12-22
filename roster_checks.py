@@ -38,6 +38,22 @@ def conflicts(final, parent):
     return reasons
 
 
+def registration_summary(doc, before, after, clubs):
+    injuries = {team: [] for team in clubs}
+    for off, player in doc.players.items():
+        pid = struct.unpack_from("<H", doc.stream, off + 0x8C)[0]
+        if pid not in before:
+            continue
+        team = before[pid][0]
+        if doc.team_ids(off)[0] != team:
+            continue
+        if doc.original(off, "injury_type") or doc.original(off, "injury_date"):
+            injuries[team].append(player.full_name)
+    return [dict(club=doc.team_name(team), injured=sorted(injuries[team]),
+                 before=sum(t == team for t, _ in before.values()),
+                 after=sum(t == team for t, _ in after.values())) for team in clubs]
+
+
 def preflight(doc, batch):
     parent, state = overview(doc)
     farm = state.affiliate
@@ -89,6 +105,7 @@ def preflight(doc, batch):
         elif not state.floor <= projected <= state.cap:
             notices.append("Estimated annual commitments fall outside the stored cap range.")
     review = dict(changes=changes, payroll=len(payroll), base=0, growth=0, mirrors=0,
+                  registrations=registration_summary(doc, baseline, final, (parent, farm)),
                   reviewOnly=notices)
     return staged, review
 
