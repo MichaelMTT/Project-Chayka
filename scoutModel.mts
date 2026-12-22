@@ -152,3 +152,21 @@ export function pick(b: Board, id: string, index: Map<string, Player | null>) {
   return { ...b, picks: [...b.picks, id] };
 }
 export const undoPick = (b: Board) => ({ ...b, picks: b.picks.slice(0, -1) });
+
+export function observed(d: League) {
+  const clubs = [d.controlledTeam, d.overview.affiliate]
+    .filter((id): id is number => id != null)
+    .map((id) => d.teams[id]);
+  return Array.from(
+    new Map(
+      d.moves
+        .filter((m) => clubs.includes(m.before) || clubs.includes(m.after))
+        .map((m) => [
+          JSON.stringify([m.name, m.before, m.after, m.observed]),
+          m,
+        ]),
+    ).values(),
+  );
+}
+export const alertKey = (career: string, id: string) =>
+  "blue-inbox-v1/" + JSON.stringify([career, id]);

@@ -82,3 +82,23 @@ test("mock draft resume, undo and duplicate prevention", async () => {
   assert.throws(() => pick(b, id, new Map()));
   assert.deepEqual(undoPick(resumed), b);
 });
+
+test("observations collapse repeated imports without inferring transactions, inbox keys isolate careers", async () => {
+  const { observed, alertKey } = await import("./scoutModel.mts");
+  const m = {
+    name: "Same",
+    before: "Home",
+    after: "Away",
+    observed: "2027-01-01",
+  };
+  assert.deepEqual(
+    observed({
+      controlledTeam: 0,
+      overview: { affiliate: null },
+      teams: { 0: "Home" },
+      moves: [m, m, { ...m, before: "Other" }],
+    }),
+    [m],
+  );
+  assert.notEqual(alertKey("A", "move"), alertKey("B", "move"));
+});
