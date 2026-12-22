@@ -77,6 +77,7 @@ def run(slots):
     print(job,flush=True)
     base=None
     totals=[]
+    seen=set()
     with (job/"summary.csv").open("w",newline="") as stream:
         writer=csv.writer(stream)
         writer.writerow(["case","date","games","goals","analysis_seconds"])
@@ -98,8 +99,10 @@ def run(slots):
                 goals=sum(g["home"]+g["away"] for g in games.values())
                 writer.writerow([i,state["date"],len(games),goals,time.perf_counter()-start])
                 print(i,state["date"],len(games),goals,list(changes),flush=True)
-                if games:
+                fingerprint=tuple(f["sha"] for f in state["frames"])
+                if games and fingerprint not in seen:
                     totals.append(goals/len(games))
+                    seen.add(fingerprint)
             except Exception:
                 (job/f"error-{i}.txt").write_text(traceback.format_exc())
                 traceback.print_exc()

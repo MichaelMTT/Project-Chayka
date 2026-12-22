@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Checkpoint,[ValidateRange(1,30)][int]$Days=1)
+param([Parameter(Mandatory)][string]$Checkpoint,[ValidateRange(1,11)][int]$Days=1)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $slot=Get-Item -LiteralPath $Checkpoint
@@ -14,7 +14,7 @@ foreach($day in 1..$Days){
  $existing=@(Get-ChildItem "$work/_SaveData/PPSA34063/BeAGM*" -Directory).Name
  & "$root/advance.ps1" -Trial $id
  & "$root/autosave.ps1" -Trial $id -PauseOffers -PauseLines
- $new=@(Get-ChildItem "$work/_SaveData/PPSA34063/BeAGM*" -Directory | Where-Object {$_.Name -notin $existing -and $_.Name -match '^BeAGM\d+$'})
+ $new=@(Get-ChildItem "$work/_SaveData/PPSA34063/BeAGM*" -Directory | Where-Object {$_.Name -notin $existing -and $_.Name -match '^BeAGM(?:[0-9]|1[01])$'})
  if($new.Count -ne 1){throw 'Ambiguous save'}
  $elapsed=$clock.Elapsed.TotalSeconds
  & "$root/.venv/Scripts/python.exe" "$PSScriptRoot/verify_day.py" $previous $new[0].FullName

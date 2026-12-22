@@ -38,6 +38,7 @@ def save(path, data):
 
 def variant(source, job, spec):
     backup = clone(source, job/"backup"/source.name)
+    save(job/"backup.json",tree(backup))
     working = clone(backup, job/"control"/source.name)
     docs = []
     league = adapter.read(working, capture=docs.append)
@@ -68,7 +69,18 @@ def variant(source, job, spec):
         raise ValueError("Control drift")
     return working,target
 
+def restore(job):
+    backup, = (job/"backup").glob("BeAGM*")
+    if tree(backup) != json.loads((job/"backup.json").read_text()):
+        raise ValueError("Backup drift")
+    dest=Path(tempfile.mkdtemp(dir=job,prefix="restored-"))/backup.name
+    return clone(backup,dest)
+
+if __name__ == "__main__" and sys.argv[1] == "restore":
+    print(restore(Path(sys.argv[2])))
+
 if __name__ == "__main__" and sys.argv[1] == "variant":
+    (ROOT/"trials").mkdir(exist_ok=True)
     job = Path(tempfile.mkdtemp(dir=ROOT/"trials",prefix="simlab-"))
     print(job,flush=True)
     spec = json.loads(sys.argv[3]) if len(sys.argv)>3 else dict(attribute="active_offensive_awareness",value=99)
