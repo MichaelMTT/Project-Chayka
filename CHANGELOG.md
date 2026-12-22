@@ -1,3 +1,10 @@
+# Unreleased
+
+- Detect the latest franchise, show team artwork and separate preseason results from regular standings. Added player sections, scoring leaders and a local watchlist.
+- Index local artwork on franchise open. Preview, crop, save and reset custom portraits in Blue Line only.
+- Stream installer checks and reset invalid or stale download state. Added an offline release verification script.
+- Recorded the [Windows verification matrix and open gates](FRANCHISE_VERIFICATION.md). Six edits survived an isolated in-game advance, save and restart.
+
 # 1.1.3
 
 Blue Line v1.1.3 for Windows includes jsim19's fixes from [#1](https://github.com/MichaelMTT/blue-line/pull/1) and [#2](https://github.com/MichaelMTT/blue-line/pull/2), plus the RC15 test findings in [#3](https://github.com/MichaelMTT/blue-line/pull/3).
