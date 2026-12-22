@@ -1,6 +1,6 @@
 # Blue Line companion verification and roadmap
 
-This development branch builds on 1.1.3. It is not a published update. The Windows preview uses the installed runtime with a separate local test profile. No game textures, player photos, franchise files or machine paths belong in the repository.
+These development observations cover the changes in 1.1.4 and were collected against 1.1.3. The Windows preview uses the installed runtime with a separate local test profile. No game textures, player photos, franchise files or machine paths belong in the repository.
 
 ## What changed
 

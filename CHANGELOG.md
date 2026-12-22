@@ -1,4 +1,4 @@
-# Unreleased
+# 1.1.4
 
 - Detect the latest franchise, show team artwork and separate preseason results from regular standings. Added player sections, scoring leaders and a local watchlist.
 - Index local artwork on franchise open. Preview, crop, save and reset custom portraits in Blue Line only.

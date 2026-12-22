@@ -1,6 +1,6 @@
 # Blue Line · Windows franchise companion
 
-## Using Blue Line 1.1.3
+## Using Blue Line 1.1.4
 
 1. Open Settings and verify three independent locations. Faceoff contains builds/rc15, the game contains eboot.bin and Data, and the save container directly contains Profile0 and BeAGM folders. Change the folders independently for portable or secondary-drive setups. Inspect a slot to populate its verified card. Refresh to discover changes.
 2. Review your edits. **Overwrite** backs up the open manual slot, verifies and replaces it, and refreshes Blue Line automatically. Close Faceoff before overwriting. **Export** creates a separate copy and leaves the active slot alone. **Cancel** returns to editing. To apply a separate export later in the same session, use Results → Apply latest export. Never swap the folder manually. In the game choose Franchise → Load and select that slot.
