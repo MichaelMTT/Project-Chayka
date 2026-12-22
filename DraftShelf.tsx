@@ -1,3 +1,4 @@
+import { BoardPreflight } from "./BoardPreflight";
 import { LineReview } from "./LineReview";
 import { useState } from "react";
 import type { League } from "./main";
@@ -46,6 +47,7 @@ export function DraftShelf({
     [name, setName] = useState(""),
     [pending, preview] = useState<Draft>(),
     [msg, tell] = useState("");
+  const [source, remember] = useState("");
   const key = prefix + JSON.stringify([career.trim(), name.trim()]);
   async function run(action: string, file?: File) {
     tell("");
@@ -54,9 +56,11 @@ export function DraftShelf({
       if (action === "import") {
         if (!file || file.size > limit)
           throw Error("Choose a JSON draft up to 64 KiB.");
-        const draft = parseDraft(await file.text());
+        const raw = await file.text();
+        const draft = parseDraft(raw);
         setCareer("");
         setName("");
+        remember(raw);
         preview(draft);
         return;
       }
@@ -69,6 +73,7 @@ export function DraftShelf({
         const draft = parseDraft(raw);
         if (draft.career !== career.trim() || draft.name !== name.trim())
           throw Error("Draft identity mismatch.");
+        remember(raw);
         preview(draft);
         return;
       }
@@ -167,6 +172,11 @@ export function DraftShelf({
       <p role="status">{msg}</p>
       {pending && result && (
         <div>
+          <BoardPreflight
+            version={d.version}
+            raw={source}
+            label="Check original draft against save"
+          />
           <LineReview
             d={d}
             boards={pending.boards}
