@@ -249,6 +249,10 @@ export default function PlayerEditor({
                 {review.growth} growth values · {review.mirrors} overall mirrors
                 · {review.payroll} payroll records
               </p>
+              {(review.base > 0 || review.growth > 0) && (
+                <p>Base or growth records will change. Blue Line cannot predict
+                  the next overall rating or trade value.</p>
+              )}
               <SaveActions
                 d={d}
                 busy={busy}

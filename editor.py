@@ -57,6 +57,12 @@ OPTIONS={"shoots":{0:"Left",1:"Right"},"nationality":COUNTRIES,"portrait_flag":{
  "contract_type":{0:"One-way",1:"Two-way"},"fighting_tendency":dict(enumerate(["Never","Rarely","Sometimes","Often"])),
  "precision":dict(enumerate(["High","Medium 1","Medium 2","Medium 3","Low 4","Low 5"]))}
 
+def equipment_layout(doc, offset):
+    return (offset >= 0 and offset + 964 <= len(doc.stream)
+            and doc.position(offset) != 4 and len(doc.inner) == 11
+            and all(i in doc.players for i in (offset - 964, offset, offset + 964)))
+
+
 def fields(doc,offset):
     role=doc.position(offset)
     goalie=role==4
@@ -67,7 +73,7 @@ def fields(doc,offset):
              "potential":dict(enumerate(levels,1))}
     groups={k:v.split() for k,v in GROUPS.items()}
     groups["Attributes"]=[k for k in FIELD_MAP if k.startswith("active_") and doc.field_enabled(offset,k)]
-    if not goalie and offset+964 in doc.players and offset-964 in doc.players and len(doc.inner)==11 :
+    if equipment_layout(doc, offset):
         if known_edges_layout(doc.stream,offset):
             groups["Role"].append("elite_edges_tier")
         groups["Equipment"]=[k for k,f in GEAR.items() if doc.original(offset,k) in f.choices]
@@ -218,11 +224,15 @@ def export_copy(doc,root,review,version):
     if not doc.slot_name.startswith("BeAGM") or not doc.slot_name[5:].isdigit():raise ValueError("Unexpected slot name.")
     # Allow only the verified single-number case. Never opt into unknown INDEX extras.
     jersey_only=len(doc.pending)==1 and next(iter(doc.pending))[1]=="roster_number"
+    requested = []
     def approve_growth(size):
+        requested.append(size)
         return (jersey_only and len(doc.inner)==11 and 0<size<4096
                 and not getattr(doc,"index_extras_preserved",False))
     try:output,report=doc.export(stage_dir,confirm_expand=approve_growth)
-    except ExportCancelled as exc:raise ValueError("Changes would increase the save size. Try a smaller batch or another checkpoint. No copy was exported.") from exc
+    except ExportCancelled as exc:
+        detail = f" by {requested[-1]:,} bytes" if requested else ""
+        raise ValueError(f"Changes would increase the save size{detail}. Try one player or another checkpoint. No copy was exported.") from exc
     checked=[]
     league=read(stage_dir,capture=checked.append)
     decoded=checked[0]

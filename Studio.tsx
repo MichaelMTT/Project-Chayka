@@ -224,6 +224,9 @@ function Bulk({ d }: { d: League }) {
         {review && (
           <section className="guide">
             <h2>Confirm changes</h2>
+            <p>These ratings change the selected attributes. Stored overall may stay
+              unchanged. If the compressed save needs more space, try a single
+              skater or make a new manual checkpoint and regenerate the sheet.</p>
             {review.changes.map((r, i) => (
               <p key={i}>
                 {r.player} · {r.label}　{r.before} → {r.after}
