@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { League, Player } from "./main";
 import { Avatar, Crest } from "./Workspace";
 import PlayerEditor from "./PlayerEditor";
+import { Development } from "./Development";
 
 type Review = {
   ticket: string;
@@ -642,7 +643,7 @@ export function Studio({ d }: { d: League }) {
       <small>Franchise tools</small>
       <h1>Roster studio</h1>
       <div className="tools">
-        {["Ratings", "Draft classes"].map((name) => (
+        {["Ratings", "Development", "Draft classes"].map((name) => (
           <button
             key={name}
             aria-pressed={name === tab}
@@ -652,7 +653,13 @@ export function Studio({ d }: { d: League }) {
           </button>
         ))}
       </div>
-      {tab === "Ratings" ? <Bulk key={d.version} d={d} /> : <Classes d={d} />}
+      {tab === "Development" ? (
+        <Development key={d.version} d={d} />
+      ) : tab === "Ratings" ? (
+        <Bulk key={d.version} d={d} />
+      ) : (
+        <Classes d={d} />
+      )}
     </main>
   );
 }
