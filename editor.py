@@ -6,6 +6,7 @@ from pathlib import Path
 import hashlib, json, secrets, struct, threading
 from pydantic import BaseModel, StrictInt, StrictStr, ConfigDict
 from adapter import NHL27Document, read
+from roster_checks import preflight, verify_clubs
 from profiles import GOALIE, COUNTRIES, STYLES, POSITIONS, POTENTIAL
 from nhl27_profile import ExportCancelled
 from nhl27_fields import FIELD_MAP, NHL27Field
@@ -136,8 +137,6 @@ def stage(doc,offset,values):
             raise ValueError("No verified growth record for this player. Attribute export blocked.")
     return dict(changes=review,base=len(doc.base_shifts()),growth=len(doc.growth_shifts()),
                 mirrors=len(doc.shown_overall_mirrors()),payroll=len(doc.payroll_plan()))
-
-from roster_checks import preflight, verify_clubs
 
 class Editor:
     def __init__(self):

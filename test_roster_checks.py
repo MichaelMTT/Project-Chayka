@@ -9,6 +9,7 @@ import roster_checks as checks
 
 @pytest.fixture
 def clubs(monkeypatch):
+    monkeypatch.setattr(checks, "annual_estimate", lambda d, team: state.payroll)
     stream = bytearray(500)
     struct.pack_into("<H", stream, 140, 1)
     struct.pack_into("<H", stream, 340, 2)
@@ -61,7 +62,7 @@ def test_recall_and_constraints(clubs):
     assert not checks.preflight(doc, [up])[1]["reviewOnly"]
     state.payroll = None
     assert checks.preflight(doc, [up])[1]["reviewOnly"]
-    doc.payroll_plan = lambda: [Obj(team=2, after=101)]
+    state.payroll = 101
     assert "cap range" in checks.preflight(doc, [up])[1]["reviewOnly"][0]
     assert checks.conflicts({1:(2,7), 2:(2,7)}, 2)
     assert checks.conflicts({i:(2,i) for i in range(1,25)}, 2)
@@ -77,3 +78,10 @@ def test_verify_both_clubs(clubs):
     decoded.registry[2] = (3,22)
     with pytest.raises(ValueError, match="registrations"):
         checks.verify_clubs(staged, decoded)
+
+def test_annual_estimate_requires_verified_formula(monkeypatch):
+    doc = Obj()
+    monkeypatch.setattr(checks, "verified_teams", lambda d: {2})
+    monkeypatch.setattr(checks, "totals", lambda d, state: {2: 99})
+    assert checks.annual_estimate(doc, 2) == 99
+    assert checks.annual_estimate(doc, 3) is None

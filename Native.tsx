@@ -70,9 +70,10 @@ export function NativeBatch({
         ticket: review?.ticket,
       });
       if (review) {
-        if (choice === "export") tell(
-          "Verified export saved in " + (result as { folder: string }).folder,
-        );
+        if (choice === "export")
+          tell(
+            "Verified export saved in " + (result as { folder: string }).folder,
+          );
         set(undefined);
       } else set(result as Review);
     } catch (e) {
@@ -88,7 +89,9 @@ export function NativeBatch({
         {review?.reviewOnly?.length ? (
           <div role="status">
             <strong>Review only</strong>
-            {review.reviewOnly.map((reason, i) => <p key={i}>{reason}</p>)}
+            {review.reviewOnly.map((reason, i) => (
+              <p key={i}>{reason}</p>
+            ))}
             <button onClick={() => set(undefined)}>Cancel</button>
           </div>
         ) : review ? (
@@ -111,9 +114,10 @@ export function NativeBatch({
       {mode === "roster" && review && !review.reviewOnly?.length && (
         <>
           <p>
-            One skater per game checkpoint. Blue Line pauses for waivers and
-            uses Best Lines if the game requires a lineup repair. Close any
-            previous trial first.
+            Cap estimates exclude retention, buyouts and daily accrual. One
+            skater per game checkpoint. Blue Line pauses for waivers and uses
+            Best Lines if the game requires a lineup repair. Close any previous
+            trial first.
           </p>
           {batch.length === 1 ? (
             <Deploy

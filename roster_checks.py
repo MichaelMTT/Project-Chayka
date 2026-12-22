@@ -5,6 +5,15 @@ import struct
 
 from franchise import overview
 from nhl27_rosters import live_rows
+from nhl27_payroll import verified_teams, totals, effective_state
+
+
+def annual_estimate(doc, parent):
+    # The stored payroll may be prorated. Use annual contributions only when
+    # the original club has a verified payroll formula.
+    if parent not in verified_teams(doc):
+        return None
+    return totals(doc, effective_state).get(parent)
 
 
 def registrations(doc, clubs):
@@ -73,12 +82,12 @@ def preflight(doc, batch):
         change["after"] += f" · #{number}"
     notices.extend(conflicts(final, parent))
     payroll = staged.payroll_plan()
-    projected = next((p.after for p in payroll if p.team == parent), state.payroll)
     if state.capEnabled is not False:
+        projected = annual_estimate(staged, parent)
         if state.capEnabled is None or None in (state.floor, state.cap, projected):
             notices.append("Cap eligibility is unavailable.")
         elif not state.floor <= projected <= state.cap:
-            notices.append("Projected payroll falls outside the stored cap range.")
+            notices.append("Estimated annual commitments fall outside the stored cap range.")
     review = dict(changes=changes, payroll=len(payroll), base=0, growth=0, mirrors=0,
                   reviewOnly=notices)
     return staged, review
