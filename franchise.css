@@ -550,3 +550,11 @@ body:has(.management) button.primary {background:var(--club-accent);color:#08121
 
 .dashboard .lastResult {padding:10px 18px;margin:0;background:#121c29;color:#c1d4eb;font-size:14px}
 .dashboard .lastResult strong {color:white}
+
+.watchControls {margin:12px 0;overflow-wrap:anywhere}
+.watchControls p {font-size:.9rem;margin:4px 0 8px}
+.watchControls :is(.tools,form) {display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.watchControls :is(select,input,label) {max-width:100%;min-width:0}
+.watchControls form {margin-top:8px}
+.watchControls :focus-visible,.profileNav :focus-visible {outline:2px solid currentColor;outline-offset:2px}
+.profile section[aria-label="Abilities and gear"] dl>div {display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #364356}

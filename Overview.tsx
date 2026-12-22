@@ -1,5 +1,6 @@
 import { Avatar, Crest } from "./Workspace";
-import { payroll as estimate, useWatchlist } from "./Hockey";
+import { payroll as estimate } from "./Hockey";
+import { useWatchlist } from "./WatchControls";
 import React, { useState } from "react";
 import {
   BarChart,
@@ -242,9 +243,8 @@ export default function Overview({
       )}
     </>,
     <>
-      {watch.message ? (
-        <p role="alert">{watch.message}</p>
-      ) : watch.players.length ? (
+      {watch.controls}
+      {watch.players.length ? (
         watch.players.map((p) => (
           <button
             key={p.offset}
@@ -263,7 +263,7 @@ export default function Overview({
       ) : (
         <p>
           Open a player profile to follow skaters, goalies or prospects here.
-          This list stays in Blue Line for this save slot and club.
+          Your lists stay in Blue Line.
         </p>
       )}
     </>,
