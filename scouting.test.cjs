@@ -45,3 +45,27 @@ test("same slot careers stay separate, missing and reused IDs remain ambiguous",
     false,
   );
 });
+
+test("versioned boards reject duplicate identities, malformed dates and keys, unknown schema and size", async () => {
+  const { prospectKey, parseBoard, maxBytes } =
+    await import("./scoutModel.mts");
+  const e = {
+    id: prospectKey(player()),
+    status: "Assigned",
+    notes: "ok",
+    due: "",
+    priority: 1,
+    pin: false,
+  };
+  const board = { ...sample, entries: [e] };
+  assert.deepEqual(parseBoard(JSON.stringify(board)), board);
+  for (const patch of [
+    { schema: 2 },
+    { entries: [e, e] },
+    { entries: [{ ...e, id: "[]" }] },
+    { entries: [{ ...e, due: "2025-02-30" }] },
+    { order: ["A", "B"], picks: [e.id, e.id] },
+  ])
+    assert.throws(() => parseBoard(JSON.stringify({ ...board, ...patch })));
+  assert.throws(() => parseBoard(" ".repeat(maxBytes + 1)));
+});

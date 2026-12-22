@@ -1,3 +1,4 @@
+import { BoardActions } from "./BoardActions";
 import { useMemo, useState } from "react";
 import type { Props } from "./Hockey";
 import type { Player } from "./main";
@@ -191,6 +192,7 @@ export function ScoutBoard({
               Undo board edit
             </button>
           </div>
+          <BoardActions b={b} index={index} save={commit} d={d} open={open} />
           <p>Overdue reviews · {late.length}</p>
           {late.map((e) => (
             <button
@@ -211,6 +213,39 @@ export function ScoutBoard({
                 <legend>
                   {i + 1}. {JSON.parse(e.id)[2]} {e.pin ? "★" : ""}
                 </legend>
+                <div className="clubFields">
+                  <button
+                    aria-pressed={e.pin}
+                    onClick={() => patch(e, { pin: !e.pin })}
+                  >
+                    {e.pin ? "Unpin" : "Pin favorite"}
+                  </button>
+                  {[-1, 1].map((delta) => (
+                    <button
+                      key={delta}
+                      disabled={!b.entries[i + delta]}
+                      onClick={() => {
+                        const entries = [...b.entries];
+                        entries.splice(i, 1);
+                        entries.splice(i + delta, 0, e);
+                        commit({ ...b, entries });
+                      }}
+                    >
+                      {delta < 0 ? "Move up" : "Move down"}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => {
+                      if (confirm("Remove this assessment and notes?"))
+                        commit({
+                          ...b,
+                          entries: b.entries.filter((x) => x !== e),
+                        });
+                    }}
+                  >
+                    Remove assessment
+                  </button>
+                </div>
                 {p ? (
                   <button onClick={() => open(p)}>
                     Profile · {p.position} · {p.bio.overall ?? "—"} OVR
