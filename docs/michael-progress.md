@@ -2,7 +2,21 @@
 
 Resume michael/native-roster-validation from origin. Base e341c9a includes both prior editor branches. The checkout beside Companion keeps research/simlab untouched. Read release/Michael-Blue-Line.md. No version bump, merge or release. PR #7 is open. PR #6 at b33d70d was tested together with this branch in an isolated archive. Neither PR was merged.
 
-## Latest checkpoint
+## Current checkpoint after PR #8
+
+Michael and jsim19 prompts are on canonical master 10077d3. Read the current Michael prompt from origin/master while PR #7 is open. Commit 490fa7b adds Roster studio → Change log. This is a comparison between the last two eligible imports, including edits. It cannot identify a trade cause or confirm career continuity. No live saves were written.
+
+Optional integration for jsim19 after PR #7 merges: League.observedChanges is missing or null when there is no comparison, empty when there were no supported changes, or a list like this.
+
+~~~json
+[{"playerId":473,"name":"Claude Giroux","oldTeam":20,"newTeam":20,"field":"Salary","before":"$2,000,000","after":"$2,005,000"}]
+~~~
+
+Use baseline and overview.simulationDate as the observed interval. Field labels are Club, Signed status, Salary, Years left, Contract type, Injury recorded, Injury cleared and Injury updated. Values are display strings. Use the player ID within the current snapshot only. Never assume two observations are separate transactions or automatically attach personal notes to a different career.
+
+An isolated combined tree of 490fa7b and 10077d3 passed 178 Python tests with one opt-in skip, 42 Node tests and the production build. Electron on PR #7 reloaded a disposable BeAGM0 and showed exactly the two expected salary differences for Giroux and Cousins. Run scripts/development-smoke.cjs --contracts BEFORE AFTER with both folders named BeAGM0 from the two-salary smoke. No NHL reload was tested. Next verify term and type persistence, rollback and active roster rules on disposable game checkpoints. Keep the process guard intact.
+
+## Prior checkpoint
 
 - a21fc39 adds Roster studio → Development. The service compares adjacent imports in the same folder with matching slot and controlled team and nondecreasing dates. A repeated import preserves the last report. It skips duplicate IDs, missing birth dates, changed identities and switches between goalie and skater. The report includes manual edits. Same-team career reuse remains ambiguous. The desktop Python launcher now uses the development virtual environment for media. No Pillow import error recurred in the combined runs.
 - 95913a7 adds Roster studio → Contracts. Batch edits cover salary, remaining term and type on one signed NHL roster. Flat three-year estimates cover the selected roster. The service checks verified team payroll, field bounds and cap limits. An uncertain batch cannot get a write ticket. Direct service exports of two +$5,000 edits passed 33 checksum checks on each of BeAGM0 and BeAGM8. The combined desktop test exported the Giroux and Cousins salary changes from a disposable BeAGM0. Term and type still need game verification. No extension negotiations or annual clauses.
