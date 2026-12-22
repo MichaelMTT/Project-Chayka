@@ -145,6 +145,9 @@ class Editor:
 
     def handle(self,action,req,root):
         with self.lock:
+            # A failed replacement review must not leave an earlier ticket usable.
+            if action=="preview":
+                self.preview=None
             if not self.source or self.version!=req.version:
                 raise ValueError("Snapshot changed. Reload the save.")
             doc=copy(self.source)
@@ -177,9 +180,10 @@ class Editor:
                                 raise ValueError("Only undrafted players from the chosen year are eligible.")
                             if set(row.values)!={"first_name","last_name","shoots","portrait_flag"} or row.values["portrait_flag"]!=0:
                                 raise ValueError("Invalid prospect profile.")
-                        elif req.mode!="ratings" or any(not key.startswith("active_") or key=="active_overall" for key in row.values):
+                        elif req.mode!="ratings" or not row.values or any(key not in ATTRIBUTE_KEYS for key in row.values):
                             raise ValueError("Only individual ratings are allowed in bulk.")
-                        name=doc.players[row.offset].full_name
+                        elif doc.position(row.offset)==4:
+                            raise ValueError("Edit goalies individually in their player profiles.")
                         try:
                             review=stage(doc,row.offset,row.values)
                         except ValueError as exc:

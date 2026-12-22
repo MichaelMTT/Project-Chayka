@@ -1,3 +1,4 @@
+import { parseRatings, template } from "./ratingsSheet.mjs";
 import { SaveActions, submitEdit, type Choice } from "./SaveActions";
 import { DraftMap } from "./Native";
 import { useState } from "react";
@@ -35,8 +36,22 @@ function Bulk({ d }: { d: League }) {
     show(undefined);
     tell("");
   }
+  const [sheet, editSheet] = useState("");
+  let imported: Map<number, number> | undefined;
+  let problem = "";
+  if (mode === "Spreadsheet" && sheet) {
+    try {
+      imported = parseRatings(sheet, d.version, selected, attr);
+    } catch (error) {
+      problem = String(error);
+    }
+  }
   const after = (p: Player) =>
-    mode === "Set" ? value : p.bio.attributes[attr] + value;
+    mode === "Spreadsheet"
+      ? (imported?.get(p.offset) ?? p.bio.attributes[attr])
+      : mode === "Set"
+        ? value
+        : p.bio.attributes[attr] + value;
   const changed = selected.filter((p) => after(p) !== p.bio.attributes[attr]);
   async function send(action: "preview" | Choice) {
     wait(true);
@@ -59,7 +74,10 @@ function Bulk({ d }: { d: League }) {
       if (action === "preview") show(result as Review);
       else {
         show(undefined);
-        tell("Verified copy saved in " + (result as { folder: string }).folder);
+        if (action === "export")
+          tell(
+            "Verified copy saved in " + (result as { folder: string }).folder,
+          );
       }
     } catch (e) {
       show(undefined);
@@ -74,6 +92,7 @@ function Bulk({ d }: { d: League }) {
       <h2>Mass roster editor</h2>
       <p>
         Review up to 50 skaters at once. Edit goalies in their player profiles.
+        Stored overall may stay unchanged after a ratings edit.
       </p>
       <fieldset disabled={busy}>
         <div className="tools">
@@ -143,16 +162,29 @@ function Bulk({ d }: { d: League }) {
           >
             <option>Adjust</option>
             <option>Set</option>
+            <option>Spreadsheet</option>
           </select>
-          <input
-            aria-label="Value"
-            type="number"
-            value={value}
-            onChange={(e) => {
-              set(Number(e.target.value));
-              reset();
-            }}
-          />
+          {mode === "Spreadsheet" ? (
+            <button
+              disabled={!selected.length || !options.includes(attr)}
+              onClick={() => {
+                editSheet(template(d.version, selected, attr));
+                reset();
+              }}
+            >
+              Generate CSV
+            </button>
+          ) : (
+            <input
+              aria-label="Value"
+              type="number"
+              value={value}
+              onChange={(e) => {
+                set(Number(e.target.value));
+                reset();
+              }}
+            />
+          )}
           <button
             className="primary"
             disabled={
@@ -166,6 +198,29 @@ function Bulk({ d }: { d: League }) {
             Review {changed.length} changes
           </button>
         </div>
+        {mode === "Spreadsheet" && (
+          <div>
+            <p>
+              Select skaters and one attribute, then generate CSV. Copy the
+              table into a spreadsheet or edit here. Change only Proposed, then
+              paste the entire table including the header. Generating again
+              replaces the text.
+            </p>
+            <textarea
+              aria-label="Ratings CSV or spreadsheet cells"
+              className="w-full font-mono"
+              rows={6}
+              wrap="off"
+              maxLength={65536}
+              value={sheet}
+              onChange={(event) => {
+                editSheet(event.target.value);
+                reset();
+              }}
+            />
+            {problem && <p role="alert">{problem}</p>}
+          </div>
+        )}
         {review && (
           <section className="guide">
             <h2>Confirm changes</h2>
@@ -591,7 +646,7 @@ export function Studio({ d }: { d: League }) {
           </button>
         ))}
       </div>
-      {tab === "Ratings" ? <Bulk d={d} /> : <Classes d={d} />}
+      {tab === "Ratings" ? <Bulk key={d.version} d={d} /> : <Classes d={d} />}
     </main>
   );
 }
