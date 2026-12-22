@@ -14,11 +14,12 @@ const key = (p) =>
         .update(JSON.stringify([p.playerId, p.bio.birth]))
         .digest("hex")
     : legacyKey(p);
-async function savePhoto(file, bytes) {
+async function savePhoto(file, bytes, guard = () => {}) {
   const tmp = file + "." + crypto.randomUUID() + ".tmp";
   await fs.mkdir(path.dirname(file), { recursive: true });
   try {
     await fs.writeFile(tmp, bytes, { flag: "wx" });
+    guard();
     await fs.rename(tmp, file);
   } finally {
     await fs.rm(tmp, { force: true });
@@ -49,7 +50,8 @@ function matchFolder(players, files) {
     const n = normal(p.name);
     const file =
       (n && names.get(n) === 1 && available.get(n)) ||
-      (p.portraitId > 0 &&
+      (Number.isSafeInteger(p.portraitId) &&
+        p.portraitId > 0 &&
         p.portraitEnabled &&
         available.get(String(p.portraitId)));
     if (file) matched.set(key(p), file);
@@ -82,9 +84,10 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
     ready;
   async function index(snapshot, folder) {
     session = snapshot;
-    cached.clear();
+    const entries = new Map();
+    cached = new Map();
     players = new Map(snapshot.players.map((p) => [p.offset, p]));
-    catalog = new Map();
+    catalog = entries;
     if (folder === undefined) {
       try {
         folder = JSON.parse(await fs.readFile(settings, "utf8")).folder;
@@ -96,7 +99,7 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
       .filter((f) => f.isFile())
       .map((f) => f.name);
     for (const [id, file] of matchFolder(snapshot.players, files))
-      catalog.set(id, path.join(folder, file));
+      entries.set(id, path.join(folder, file));
   }
   async function read(file) {
     if ((await fs.stat(file)).size > 12 * 1024 * 1024)
@@ -124,11 +127,19 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
     const source = current().locations?.mediaKey ?? "unconfigured";
     const media = path.join(app.getPath("userData"), "media", source);
     if (activeKey !== source) {
-      cached.clear();
+      cached = new Map();
       activeKey = source;
     }
     if (session !== snapshot) ready = index(snapshot).catch(() => {});
+    function guard() {
+      if (
+        snapshot !== current().snapshot ||
+        source !== (current().locations?.mediaKey ?? "unconfigured")
+      )
+        throw Error("Franchise changed. Reopen the player.");
+    }
     await ready;
+    guard();
     if (action === "game" || action === "auto") {
       if (scanning && action === "auto") {
         await scanDone;
@@ -148,7 +159,12 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
         const enabled = [
           ...new Set(
             snapshot.players
-              .filter((p) => p.portraitEnabled && p.portraitId > 0)
+              .filter(
+                (p) =>
+                  p.portraitEnabled &&
+                  Number.isSafeInteger(p.portraitId) &&
+                  p.portraitId > 0,
+              )
               .map((p) => p.portraitId),
           ),
         ];
@@ -181,6 +197,7 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
             previous.ids = previous.ids.filter((n) => !missing.has(n));
           }
         }
+        guard();
         const done = new Set(previous?.ids || []);
         const ids = enabled.filter((id) => !done.has(id));
         if (previous && !ids.length) return "Game artwork up to date";
@@ -227,6 +244,7 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
           child.stdin.on("error", reject);
           child.stdin.end(JSON.stringify(ids));
         });
+        guard();
         await savePhoto(
           manifest,
           JSON.stringify({
@@ -236,8 +254,10 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
               .filter((n) => /^\d+\.png$/.test(n))
               .map((n) => parseInt(n, 10)),
           }),
+          guard,
         );
-        cached.clear();
+        guard();
+        cached = new Map();
         return (
           count +
           " game portraits matched across " +
@@ -254,7 +274,8 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
     }
     if (action === "unlink") {
       await fs.rm(settings, { force: true });
-      cached.clear();
+      guard();
+      cached = new Map();
       catalog.clear();
       return "Folder unlinked. Individual photos retained.";
     }
@@ -266,9 +287,13 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
         })
       ).filePaths[0];
       if (!dir) return;
-      await index(snapshot, dir);
+      guard();
+      const linking = index(snapshot, dir);
+      ready = linking.catch(() => {});
+      await linking;
+      guard();
       await fs.mkdir(root, { recursive: true });
-      await fs.writeFile(settings, JSON.stringify({ folder: dir }));
+      await savePhoto(settings, JSON.stringify({ folder: dir }), guard);
       return (
         catalog.size + " filename matches. Individual photos take priority."
       );
@@ -277,6 +302,12 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
       throw Error("Franchise changed. Reopen the player.");
     const player = players.get(offset);
     if (!player) return;
+    if (
+      upload &&
+      (upload.playerId !== player.playerId ||
+        (action !== "get" && upload.version !== snapshot.version))
+    )
+      throw Error("Franchise changed. Reopen the player.");
     const id = key(player),
       custom = path.join(root, id + ".png");
     const legacy = path.join(root, legacyKey(player) + ".png");
@@ -301,8 +332,9 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
         pic.getSize().height !== 340
       )
         throw Error("Invalid portrait dimensions.");
-      await savePhoto(custom, pic.toPNG());
-      cached.delete(id);
+      await savePhoto(custom, pic.toPNG(), guard);
+      guard();
+      cached = new Map();
       return "Portrait saved in Blue Line only.";
     }
     if (action === "choose") {
@@ -317,49 +349,60 @@ function install({ app, dialog, ipcMain, nativeImage }, current) {
       if (!file) return;
       const bytes = await read(file);
       await fs.mkdir(root, { recursive: true });
-      await savePhoto(custom, bytes);
-      cached.delete(id);
+      await savePhoto(custom, bytes, guard);
+      guard();
+      cached = new Map();
       return "Photo saved locally.";
     }
     if (action === "reset") {
       await fs.rm(custom, { force: true });
       await fs.rm(legacy, { force: true });
-      cached.delete(id);
+      guard();
+      cached = new Map();
       return "Individual photo removed.";
     }
-    if (action !== "get") return;
-    if (cached.has(id)) return cached.get(id);
-    let bytes;
-    try {
-      bytes = await fs.readFile(custom).catch((err) => {
-        if (err.code !== "ENOENT") throw err;
-        return fs.readFile(legacy);
-      });
-    } catch (err) {
-      if (err.code !== "ENOENT") throw err;
-      if (catalog.has(id))
-        bytes = await read(catalog.get(id)).catch(() => null);
+    if (action !== "get" && action !== "source") return;
+    const cache = cached;
+    if (!cache.has(offset)) {
+      const choices = new Map([
+        [custom, "Custom portrait"],
+        [legacy, "Custom portrait"],
+      ]);
+      if (catalog.has(id)) choices.set(catalog.get(id), "Linked folder");
+      if (
+        player.portraitEnabled &&
+        Number.isSafeInteger(player.portraitId) &&
+        player.portraitId > 0
+      )
+        choices.set(
+          path.join(media, "game", player.portraitId + ".png"),
+          "Game artwork",
+        );
+      let url = null,
+        label = "Initials";
+      for (const [file, name] of choices) {
+        try {
+          let bytes;
+          if (name === "Linked folder") bytes = await read(file);
+          else {
+            if ((await fs.stat(file)).size > 12 * 1024 * 1024) continue;
+            bytes = await fs.readFile(file);
+            if (nativeImage.createFromBuffer(bytes).isEmpty()) continue;
+          }
+          url = "data:image/png;base64," + bytes.toString("base64");
+          label = name;
+          break;
+        } catch {
+          continue;
+        }
+      }
+      guard();
+      if (cache !== cached) return;
+      if (cache.size > 160) cache.clear();
+      cache.set(offset, { url, label });
     }
-    if (
-      !bytes &&
-      player.portraitEnabled &&
-      Number.isSafeInteger(player.portraitId) &&
-      player.portraitId > 0
-    )
-      bytes = await fs
-        .readFile(path.join(media, "game", player.portraitId + ".png"))
-        .catch(() => null);
-    const result = bytes
-      ? "data:image/png;base64," + bytes.toString("base64")
-      : null;
-    if (
-      current().snapshot !== snapshot ||
-      source !== (current().locations?.mediaKey ?? "unconfigured")
-    )
-      return;
-    if (cached.size > 160) cached.clear();
-    cached.set(id, result);
-    return result;
+    const result = cache.get(offset);
+    return action === "get" ? result.url : result.label;
   });
 }
 module.exports = { install, matchFolder, version };
