@@ -141,3 +141,14 @@ export function boards() {
   }
   return result;
 }
+
+export function pick(b: Board, id: string, index: Map<string, Player | null>) {
+  if (
+    !index.get(id) ||
+    b.picks.includes(id) ||
+    b.picks.length >= b.order.length
+  )
+    throw Error("Unavailable selection");
+  return { ...b, picks: [...b.picks, id] };
+}
+export const undoPick = (b: Board) => ({ ...b, picks: b.picks.slice(0, -1) });

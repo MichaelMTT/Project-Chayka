@@ -69,3 +69,16 @@ test("versioned boards reject duplicate identities, malformed dates and keys, un
     assert.throws(() => parseBoard(JSON.stringify({ ...board, ...patch })));
   assert.throws(() => parseBoard(" ".repeat(maxBytes + 1)));
 });
+
+test("mock draft resume, undo and duplicate prevention", async () => {
+  const { parseBoard, pick, undoPick, indexClass, prospectKey } =
+    await import("./scoutModel.mts");
+  const p = player(),
+    id = prospectKey(p),
+    index = indexClass([p]);
+  const b = { ...sample, order: ["Home", "Away"] };
+  const resumed = parseBoard(JSON.stringify(pick(b, id, index)));
+  assert.throws(() => pick(resumed, id, index));
+  assert.throws(() => pick(b, id, new Map()));
+  assert.deepEqual(undoPick(resumed), b);
+});

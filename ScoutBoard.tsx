@@ -1,3 +1,4 @@
+import { MockDraft } from "./MockDraft";
 import { BoardActions } from "./BoardActions";
 import { useMemo, useState } from "react";
 import type { Props } from "./Hockey";
@@ -192,6 +193,7 @@ export function ScoutBoard({
               Undo board edit
             </button>
           </div>
+          <MockDraft b={b} d={d} open={open} index={index} save={commit} />
           <BoardActions b={b} index={index} save={commit} d={d} open={open} />
           <p>Overdue reviews · {late.length}</p>
           {late.map((e) => (
