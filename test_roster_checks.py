@@ -10,6 +10,7 @@ import roster_checks as checks
 @pytest.fixture
 def clubs(monkeypatch):
     monkeypatch.setattr(checks, "annual_estimate", lambda d, team: state.payroll)
+    monkeypatch.setattr(checks, "live_rows", lambda d: {1:(0, b"row"), 2:(1, b"row")})
     stream = bytearray(500)
     struct.pack_into("<H", stream, 140, 1)
     struct.pack_into("<H", stream, 340, 2)
@@ -22,6 +23,7 @@ def clubs(monkeypatch):
               contract_status=lambda _: 0, original=lambda *_: 0,
               team_name=str, roster_system=lambda _: (2, 3),
               payroll_plan=lambda: [], check_source=lambda: None)
+    doc.roster_table = lambda: Obj(fields={})
     doc.roster_plan = lambda: Obj(player_values={
         0: dict(roster_team=2, roster_number=9),
         200: dict(roster_team=3, roster_number=11)})
@@ -111,3 +113,33 @@ def test_observed_move_requires_identity_and_matches_both_clubs(clubs):
     later.registry[2]=(2,13)
     with pytest.raises(ValueError, match="registrations"):
         compare_move(league(3), league(2), doc, later, 1)
+
+
+def test_secondary_roster_differences_are_reported_independently():
+    from compare_rosters import row_differences
+    expected = {1: {"dXSB": 20, "sVRt": 34, "flag": 0}, 2: {"flag": 0}}
+    assert row_differences(expected, expected) == []
+    actual = {**expected, 2: {"flag": 1}}
+    assert row_differences(expected, actual) == [
+        dict(playerId=2, field="flag", planned=0, observed=1)]
+    with pytest.raises(ValueError, match="layouts"):
+        row_differences(expected, {**actual, 2: {"other": 1}})
+    with pytest.raises(ValueError, match="sets"):
+        row_differences(expected, {1: expected[1]})
+
+
+def test_unmapped_roster_data_blocks_ticket(clubs):
+    doc, _, up, _ = clubs
+    doc.roster_table = lambda: Obj(fields={
+        "sVRt": Obj(read_int=lambda row: 9),
+        "toWX": Obj(read_int=lambda row: 820),
+        "JykA": Obj(read_int=lambda row: 1),
+        "unused": Obj(read_int=lambda row: 0),
+    })
+    assert checks.cleared_fields(doc, [up]) == {0: ["JykA"]}
+    session = editor.Editor()
+    session.bind(doc, "v")
+    req = editor.Edit(offset=0, playerId=1, version="v", mode="roster", batch=[up])
+    review = session.handle("preview", req, None)
+    assert review["ticket"] is None and "unverified roster" in review["reviewOnly"][0]
+    assert not doc.pending

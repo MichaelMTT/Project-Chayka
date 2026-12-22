@@ -54,6 +54,22 @@ def registration_summary(doc, before, after, clubs):
                  after=sum(t == team for t, _ in after.values())) for team in clubs]
 
 
+def cleared_fields(doc, batch):
+    # The native planner starts each transferred row from zero and populates
+    # only the player, club, role, jersey and roster order fields.
+    preserved = {"XSWT", "dXSB", "QgFs", "sVRt", "toWX"}
+    table = doc.roster_table()
+    rows = live_rows(doc)
+    result = {}
+    for player in batch:
+        _, raw = rows[player.playerId]
+        changed = sorted(name for name, field in table.fields.items()
+                         if name not in preserved and field.read_int(raw) != 0)
+        if changed:
+            result[player.offset] = changed
+    return result
+
+
 def preflight(doc, batch):
     parent, state = overview(doc)
     farm = state.affiliate
@@ -89,6 +105,10 @@ def preflight(doc, batch):
                             after=doc.team_name(target)))
     if issues:
         raise ValueError(" ".join(issues))
+    for off, fields in cleared_fields(doc, batch).items():
+        name = doc.players[off].full_name
+        notices.append(f"Moving {name} would clear {len(fields)} unverified roster fields. "
+                       "Complete this move in game.")
     plan = staged.roster_plan()
     final = baseline.copy()
     for row, change in zip(batch, changes):
