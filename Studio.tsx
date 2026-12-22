@@ -5,6 +5,9 @@ import { useState } from "react";
 import type { League, Player } from "./main";
 import { Avatar, Crest } from "./Workspace";
 import PlayerEditor from "./PlayerEditor";
+import { ContractDesk } from "./ContractDesk";
+import { ChangeLog } from "./ChangeLog";
+import { Development } from "./Development";
 
 type Review = {
   ticket: string;
@@ -224,6 +227,12 @@ function Bulk({ d }: { d: League }) {
         {review && (
           <section className="guide">
             <h2>Confirm changes</h2>
+            <p>
+              These ratings change the selected attributes. Stored overall may
+              stay unchanged. If the compressed save needs more space, try a
+              single skater or make a new manual checkpoint and regenerate the
+              sheet.
+            </p>
             {review.changes.map((r, i) => (
               <p key={i}>
                 {r.player} · {r.label}　{r.before} → {r.after}
@@ -636,7 +645,13 @@ export function Studio({ d }: { d: League }) {
       <small>Franchise tools</small>
       <h1>Roster studio</h1>
       <div className="tools">
-        {["Ratings", "Draft classes"].map((name) => (
+        {[
+          "Ratings",
+          "Contracts",
+          "Change log",
+          "Development",
+          "Draft classes",
+        ].map((name) => (
           <button
             key={name}
             aria-pressed={name === tab}
@@ -646,7 +661,17 @@ export function Studio({ d }: { d: League }) {
           </button>
         ))}
       </div>
-      {tab === "Ratings" ? <Bulk key={d.version} d={d} /> : <Classes d={d} />}
+      {tab === "Change log" ? (
+        <ChangeLog key={d.version} d={d} />
+      ) : tab === "Contracts" ? (
+        <ContractDesk key={d.version} d={d} />
+      ) : tab === "Development" ? (
+        <Development key={d.version} d={d} />
+      ) : tab === "Ratings" ? (
+        <Bulk key={d.version} d={d} />
+      ) : (
+        <Classes d={d} />
+      )}
     </main>
   );
 }

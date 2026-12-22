@@ -16,6 +16,10 @@ if (portable) {
     "powershell.exe",
   );
 }
+// Development helpers launched with py must use the same ABI as the service.
+if (!portable && process.platform === "win32") {
+  process.env.VIRTUAL_ENV = path.join(__dirname, ".venv");
+}
 let child, snapshot, folder;
 app.on("window-all-closed", () => app.quit());
 app.on("will-quit", () => child?.stdin.end());

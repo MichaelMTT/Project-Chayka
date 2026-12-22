@@ -1,26 +1,67 @@
-# Michael handoff | v1.2 work in progress
+# Michael handoff | Native roster validation
 
-Resume michael/roadmap-editor from origin, based on master 1850ea0. Read release/Michael-Blue-Line.md. Both prompts are tracked despite release/ being ignored. Stage only specific tracked prompts, never the release directory. jsim19 can read release/jsim19-Blue-Line.md on this branch and work independently from master on jsim19/watchlist-portraits. No API changes required for his first tasks.
+Resume michael/native-roster-validation from origin. Base e341c9a includes both prior editor branches. The checkout beside Companion keeps research/simlab untouched. Read release/Michael-Blue-Line.md. No version bump, merge or release. PR #7 is open. PR #6 at b33d70d was tested together with this branch in an isolated archive. Neither PR was merged.
 
-## Implemented
+## Current checkpoint after PR #8
 
-- 1e8d40a splits ownership and milestones through 2.0.
-- 0b22cbb adds Roster studio → Ratings → Spreadsheet. Select 1–50 skaters, select a rating, generate CSV, change Proposed and paste CSV or tabular cells. Review before Export or Overwrite. The snapshot, record, name, attribute and current value must match. Each sheet applies one attribute. No file upload, Excel workbook support or automatic overall recalculation.
-- Failed replacement previews invalidate old tickets. Ratings batches reject goalie, empty and unsupported edits. Single profiles retain goalie editing.
-- Node 24.4 passed 18 tests. Python passed 119 standard tests. TypeScript and Vite production build passed. Existing FastAPI deprecation warning and bundler warnings remain.
+Michael and jsim19 prompts are on canonical master 10077d3. Read the current Michael prompt from origin/master while PR #7 is open. Commit 490fa7b adds Roster studio → Change log. This is a comparison between the last two eligible imports, including edits. It cannot identify a trade cause or confirm career continuity. No live saves were written.
 
-## Reproduce the Windows integration checks
+Optional integration for jsim19 after PR #7 merges: League.observedChanges is missing or null when there is no comparison, empty when there were no supported changes, or a list like this.
 
-Use the project venv with PYTHONPATH set to release/extra. Set BLUE_TEST_SLOT to an absolute disposable BeAGM manual folder with full metadata. Run .venv/Scripts/python.exe -m pytest test_ratings_roundtrip.py -q in a fresh shell. The fixture copies the folder to pytest temp, adjusts Speed by one on two controlled skaters and checks the backup and restored hashes. Leave Faceoff closed for full verification. BLUE_MOCK_IDLE=1 isolates the process check only in this temporary fixture. BLUE_EXPECT_SIZE_REFUSAL=1 tests the rejection path instead. Never relax production save-size restrictions.
+~~~json
+[{"playerId":473,"name":"Claude Giroux","oldTeam":20,"newTeam":20,"field":"Salary","before":"$2,000,000","after":"$2,005,000"}]
+~~~
 
-## Next work
+Use baseline and overview.simulationDate as the observed interval. Field labels are Club, Signed status, Salary, Years left, Contract type, Injury recorded, Injury cleared and Injury updated. Values are display strings. Use the player ID within the current snapshot only. Never assume two observations are separate transactions or automatically attach personal notes to a different career.
 
-1. Smoke-test the actual spreadsheet controls, invalid pasted cells, cancel, overwrite, profile refresh, backup and restore with Faceoff closed. Verify two speeds in game, save again and reopen. Compare overall, growth and trade value before and after an in-game day. No derived writes until independently verified.
-2. Reproduce the size limitation on a matrix of checkpoints and record which frame grows. Preserve unknown INDEX data. Finish upgrade, restart and profile retention checks in an isolated Windows account.
-3. Continue v1.2 gear and ability mapping on controlled fixtures. Then follow the prompts in order. Coordinate optional API requests through docs/jsim19-* before modifying shared files.
+An isolated combined tree of 490fa7b and 10077d3 passed 178 Python tests with one opt-in skip, 42 Node tests and the production build. Electron on PR #7 reloaded a disposable BeAGM0 and showed exactly the two expected salary differences for Giroux and Cousins. Run scripts/development-smoke.cjs --contracts BEFORE AFTER with both folders named BeAGM0 from the two-salary smoke. No NHL reload was tested. Next verify term and type persistence, rollback and active roster rules on disposable game checkpoints. Keep the process guard intact.
 
-## Observed fixture results
+## Prior checkpoint
 
-- BeAGM0 exported successfully. Two open Faceoff processes correctly blocked the production write. With only idle detection mocked in the temporary fixture, overwrite, reparse of both speeds, backup hash comparison and byte-identical restore passed in 128 seconds. No game reload or UI test performed.
-- BeAGM11 required compressed size growth on this batch. Export refused as designed. The separate rejection test confirmed unchanged source and copy hashes and no successful export audit. This is a real compatibility limitation.
-- Standard pytest skips this optional integration test. Both fixture scenarios above ran separately. No live franchise was written.
+- a21fc39 adds Roster studio → Development. The service compares adjacent imports in the same folder with matching slot and controlled team and nondecreasing dates. A repeated import preserves the last report. It skips duplicate IDs, missing birth dates, changed identities and switches between goalie and skater. The report includes manual edits. Same-team career reuse remains ambiguous. The desktop Python launcher now uses the development virtual environment for media. No Pillow import error recurred in the combined runs.
+- 95913a7 adds Roster studio → Contracts. Batch edits cover salary, remaining term and type on one signed NHL roster. Flat three-year estimates cover the selected roster. The service checks verified team payroll, field bounds and cap limits. An uncertain batch cannot get a write ticket. Direct service exports of two +$5,000 edits passed 33 checksum checks on each of BeAGM0 and BeAGM8. The combined desktop test exported the Giroux and Cousins salary changes from a disposable BeAGM0. Term and type still need game verification. No extension negotiations or annual clauses.
+- 99c4797 shows both registration totals and injury context. Of 48 unique DATA samples from the trial manual slots, Ottawa had 23 players in 39 and 24 in nine. No sample permitted a single recall under the conservative limit. Run compare_rosters.py BEFORE AFTER 825 on the November 2 trial pair with DATA SHA-256 prefixes b0bf3e3c and 0969b463. Stephen Halliday moved from Belleville to Ottawa wearing 34. All 47 registrations and jersey numbers matched the predicted result. Matinpalo had an injury record. These are existing captures. No new native write or injury exemption was proven.
+
+### Integration results
+
+The combined test used git merge-tree --write-tree HEAD origin/pr6 and git archive in a disposable directory, with project dependencies linked. No branch merge. Earlier combined development smoke confirmed Speed 84 to 85 and 83 to 84 after Reload results. At 99c4797 plus b33d70d, python -m pytest -q passed 171 with one optional skip, node --test *.test.cjs passed 35 and npm.cmd run build passed. The combined contract smoke also passed. Run scripts/ratings-smoke.cjs with the trial argument below and --contracts for that workflow. Run scripts/development-smoke.cjs ORIGINAL_BEAGM0 EXPORTED_BEAGM0 using two folders named BeAGM0 and the prior ratings export. All scripts use local test data. Never commit fixtures.
+
+### Resume in this order
+
+1. On an idle game machine run the unmocked BeAGM0 temporary restore check below. Verify the two contract edits in game, advance and reload. Test term and type separately. Repeat the real upgrade on a disposable Windows profile.
+2. Compare healthy and injured saves including IR assignments, scratch status and waiver prompts. Identify active counts separately from registrations before changing the 23-player gate. Find or create a 22-player disposable roster for a verified recall.
+3. Test saved lineup draft validation against an actual PR #6 JSON export. Then address verified pick ownership, annual contract schedules and multi-asset trade validation. Keep transactions advisory until the corresponding native records are proven.
+
+## Earlier evidence
+
+
+
+- c9b36aa adds an Electron smoke test. Use node_modules/.bin/electron.cmd scripts/ratings-smoke.cjs --trial-slot=blueline-<32 lowercase hex digits>/BeAGM0 after building, with a disposable trial copy. A fresh temporary profile rejected duplicate rows, accepted reordered Speed changes, cancelled, reviewed again and exported. Artwork unavailable during testing because the system Python 3.13 media helper inherited Python 3.12 Pillow. The app service and ratings export succeeded. Use matching Python environments for media verification.
+- 6dfdb26 adds read-only compression and progression tools. In the project PowerShell environment set PYTHONPATH to the absolute release/extra folder and use .venv/Scripts/python.exe to run save_diagnostics.py with one or more manual slot directories. It attempts Speed +1 on one and two skaters. Outer frame at byte 17 contains changed inner frames 1 and 3 on successful probes. These are compressed frame sizes in bytes. Growth within free space can pass without DATA expansion.
+
+| Slot | Original | Single delta | Pair delta | Outcome |
+| --- | ---: | ---: | ---: | --- |
+| BeAGM0 | 2079209 | +260 | +261 | Both verified in memory |
+| BeAGM11 | 2242940 | +347 | +392 | Both refused expansion |
+| BeAGM8 | 2083011 | 0 | -4 | Both verified in memory |
+
+- Run compare_players.py BEFORE AFTER 473 474 475 on the same career. Giroux Speed 84 to 85 and Cousins 83 to 84 changed active, base and growth, with stored overalls still 85 and 79. Player 475 remained unchanged. No post-game simulation evidence. Match requires unique ID and matching name and DOB. An identity edit requires manual comparison. Growth interpretation remains provisional.
+- Equipment inventory matched across the two copies. 3,769 skater layouts qualified and 865 records were excluded. Only one matched the existing Elite Edges arrangement at tier 2. Supported optional fields are helmet (23 or 32), jersey_tuck (0–2), shoulder_pads (0–1) and experimental elite_edges_tier (1–3 on the known layout only). Numeric options are omitted for unsupported records. No new ability writes. Unknown codes are tallied in local diagnostic JSON only.
+- ad2cec2 and 52f16d8 check both teams, registration, injuries, club ownership, contract, duplicate numbers, seasonal limits and projected annual salary. Raw payroll can be prorated. Only use the annual contribution estimate when the original payroll matches its formula. Retention, buyouts and daily accrual remain unverified. On 0, 8 and 11 a Blais recall exceeded 23 registrations and a Blais/Giroux swap required waiver confirmation. Both cases returned reviewOnly messages without an export ticket. This also hides game automation for those ambiguous reviews. The 23-player warning is conservative during preseason. No live roster move was exported. Both-club reparse checks passed synthetic tests only.
+- Contracts currently expose salary in dollars per year (5,000 increments), term in remaining years and type 0 one-way or 1 two-way. Player draft_year, draft_round, draft_pick and draft_team describe selection history. Future pick ownership, annual clauses, retention, NTC and NMC are unverified. Leave them unavailable.
+
+## Optional proposal contract for jsim19
+
+Run lineup_validation.py SLOT DRAFT.json to check a local draft against the imported snapshot. No save writes or deployment. Matches PR #6 schema 1. Each board maps a slot to the compact JSON string of [playerId, birth ISO date or null, null for positive IDs or name otherwise]. Supply both boards, same snapshot revision and controlled team. Example fragment intentionally has missing slots to demonstrate the error report.
+
+~~~json
+{"schema":1,"career":"Ottawa","name":"Opening","revision":"<league.version>","team":20,"boards":{"NHL":{"F1 C":"[123,null,null]"},"AHL":{}}}
+~~~
+
+Returns NHL and AHL arrays of issues, exit 1 for lineup problems. Requires full even-strength units and two goalies per board. Scratches and special units are optional. Started special units require all positions. Reuse across units is allowed. Does not prove game acceptance.
+
+## Checks and next steps
+
+1. Standard python -m pytest -q passed 145 with one opt-in skip and a FastAPI warning. Node 24 node --test *.test.cjs passed 27. npm.cmd run build and git diff --check passed. Local installer metadata checks passed v1.1.3 and v1.1.4 against matching package and lock files using the newer offline checker. No isolated Windows account or VM was used. Actual install, settings migration and restart still need testing.
+2. The opt-in BeAGM11 refusal test passed and preserved hashes. The BeAGM0 real-process test exported, then failed safely with Faceoff running. Close Faceoff and all trial games before repeating with BLUE_TEST_SLOT set to a full disposable slot and both BLUE_MOCK_IDLE and BLUE_EXPECT_SIZE_REFUSAL unset. Run python -m pytest test_ratings_roundtrip.py -q. Then test UI overwrite, profile refresh, restore and a separate in-game day and reload. Do not confuse the historical mocked test with this run.
+3. Test a healthy eligible recall on a checkpoint with room and verified payroll. Confirm both registrations, lineup changes and salaries after game reload. Verify seasonal roster rules, waiver exemptions and active counts before relaxing review gates. Compare gear and development against one-field game saves. Run the validator on an exported PR #6 draft after integration.

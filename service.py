@@ -6,6 +6,8 @@ import uvicorn
 from adapter import League, read
 from editor import editor, Edit
 from season import changes
+from progression import compare_ratings
+from observed_changes import compare_changes
 from pydantic import ValidationError
 
 def compare_snapshot(db,folder,league):
@@ -18,11 +20,16 @@ def compare_snapshot(db,folder,league):
         return
     if row[0]==league.version:
         league.baseline,league.moves=previous.baseline,previous.moves
+        league.progression=previous.progression
+        league.observedChanges=previous.observedChanges
         return
     old,new=previous.overview.simulationDate,league.overview.simulationDate
     if old and new and old<=new and previous.slot==league.slot and previous.controlledTeam==league.controlledTeam:
         league.baseline=old
         league.moves=changes(previous,league)
+        if league.controlledTeam is not None:
+            league.progression=compare_ratings(previous,league)
+            league.observedChanges=compare_changes(previous,league)
 
 
 app = FastAPI(openapi_url=None)

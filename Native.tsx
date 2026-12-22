@@ -8,7 +8,14 @@ type Row = {
   values: Record<string, string | number>;
 };
 type Review = {
-  ticket: string;
+  ticket: string | null;
+  reviewOnly?: string[];
+  registrations?: {
+    club: string;
+    before: number;
+    after: number;
+    injured: string[];
+  }[];
   changes: {
     player: string;
     label: string;
@@ -46,17 +53,20 @@ export function NativeBatch({
   batch,
   mode,
   year,
+  onBusy,
 }: {
   d: League;
   batch: Row[];
-  mode: "roster" | "prospects";
+  mode: "roster" | "prospects" | "contracts";
   year?: number;
+  onBusy?: (busy: boolean) => void;
 }) {
   const [busy, wait] = useState(false),
     [msg, tell] = useState(""),
     [review, set] = useState<Review>();
   async function run(choice: Choice = "export") {
     wait(true);
+    onBusy?.(true);
     tell("");
     try {
       const result = await submitEdit(review ? choice : "preview", {
@@ -69,9 +79,10 @@ export function NativeBatch({
         ticket: review?.ticket,
       });
       if (review) {
-        tell(
-          "Verified export saved in " + (result as { folder: string }).folder,
-        );
+        if (choice === "export")
+          tell(
+            "Verified export saved in " + (result as { folder: string }).folder,
+          );
         set(undefined);
       } else set(result as Review);
     } catch (e) {
@@ -79,12 +90,21 @@ export function NativeBatch({
       tell(String(e));
     } finally {
       wait(false);
+      onBusy?.(false);
     }
   }
   return (
     <div>
       <div className="tools">
-        {review ? (
+        {review?.reviewOnly?.length ? (
+          <div role="status">
+            <strong>Review only</strong>
+            {review.reviewOnly.map((reason, i) => (
+              <p key={i}>{reason}</p>
+            ))}
+            <button onClick={() => set(undefined)}>Cancel</button>
+          </div>
+        ) : review ? (
           <SaveActions
             d={d}
             busy={busy}
@@ -101,12 +121,30 @@ export function NativeBatch({
           </button>
         )}
       </div>
-      {mode === "roster" && review && (
+      {review?.registrations && (
+        <section>
+          <h3>Club registrations</h3>
+          {review.registrations.map((r) => (
+            <p key={r.club}>
+              <strong>{r.club}</strong> · {r.before} → {r.after}
+              {r.injured.length > 0 && (
+                <span> · Injury records for {r.injured.join(", ")}</span>
+              )}
+            </p>
+          ))}
+          <p>
+            Injured players remain in these totals. Confirm injury exemptions in
+            the game.
+          </p>
+        </section>
+      )}
+      {mode === "roster" && review && !review.reviewOnly?.length && (
         <>
           <p>
-            One skater per game checkpoint. Blue Line pauses for waivers and
-            uses Best Lines if the game requires a lineup repair. Close any
-            previous trial first.
+            Cap estimates exclude retention, buyouts and daily accrual. One
+            skater per game checkpoint. Blue Line pauses for waivers and uses
+            Best Lines if the game requires a lineup repair. Close any previous
+            trial first.
           </p>
           {batch.length === 1 ? (
             <Deploy
