@@ -222,3 +222,80 @@ export function tradeDelta(outgoing: Player[], incoming: Player[]) {
   const sum = (rows: Player[]) => rows.reduce((v, p) => v + p.salary, 0);
   return sum(incoming) - sum(outgoing);
 }
+
+export function reviewBoards(d: League, boards: Boards) {
+  const rows = depth(d),
+    next = blank(),
+    flags: {
+      club: keyof Boards;
+      slot: string;
+      reason: string;
+      name: string;
+    }[] = [];
+  const index = new Map<string, Player[]>();
+  for (const p of d.players) {
+    const k = keyOf(p);
+    index.set(k, [...(index.get(k) ?? []), p]);
+  }
+  for (const club of ["NHL", "AHL"] as const) {
+    const lines = boards[club],
+      pool = rows.filter((r) => r.group.startsWith(club)).map((r) => r.p);
+    const warnings = issues(pool, lines);
+    for (const [i, slot] of slots.entries()) {
+      const id = lines[slot],
+        found = index.get(id) ?? [],
+        p = found[0];
+      const target = club === "NHL" ? d.controlledTeam : d.overview.affiliate;
+      const reason = !id
+        ? i < 20
+          ? "Vacant"
+          : ""
+        : found.length > 1
+          ? "Ambiguous identity"
+          : !p
+            ? "Unavailable"
+            : target == null
+              ? "Unverified club"
+              : p.team !== target
+                ? "Moved to " + (d.teams?.[p.team] ?? p.team)
+                : !pool.includes(p)
+                  ? "Unavailable contract or ownership"
+                  : (warnings[slot] ?? "");
+      if (reason)
+        flags.push({
+          club,
+          slot,
+          reason,
+          name: p?.name ?? (id ? "Missing player" : "Vacancy"),
+        });
+      if (id && (!reason || (i >= 20 && i < 28 && reason === "Injured")))
+        next[club][slot] = id;
+    }
+    const dressed = new Set(slots.slice(0, 18).map((s) => next[club][s]));
+    for (const slot of slots.slice(28)) {
+      const id = next[club][slot];
+      if (id && !dressed.has(id)) {
+        flags.push({
+          club,
+          slot,
+          reason: "Requires dressed skater",
+          name: index.get(id)?.[0]?.name ?? "Unknown",
+        });
+        delete next[club][slot];
+      }
+    }
+    for (const unit of ["PP1", "PP2", "PK1", "PK2", "3-on-3"]) {
+      const group = slots.filter((s) => s.startsWith(unit + " "));
+      if (group.some((s) => next[club][s]))
+        for (const slot of group)
+          if (!next[club][slot])
+            flags.push({
+              club,
+              slot,
+              name: "Vacancy",
+              reason: "Incomplete unit",
+            });
+    }
+  }
+  return { flags, next };
+}

@@ -1,3 +1,4 @@
+import { LineReview } from "./LineReview";
 import { useState } from "react";
 import type { League } from "./main";
 import {
@@ -166,6 +167,19 @@ export function DraftShelf({
       <p role="status">{msg}</p>
       {pending && result && (
         <div>
+          <LineReview
+            d={d}
+            boards={pending.boards}
+            apply={
+              career.trim() === pending.career
+                ? (next) => {
+                    apply(next);
+                    preview(undefined);
+                    tell("Local repair applied. Undo restores both boards.");
+                  }
+                : undefined
+            }
+          />
           <strong>
             {pending.career} / {pending.name} ·{" "}
             {result.changed ? "Revision or team changed" : "Same revision"}
