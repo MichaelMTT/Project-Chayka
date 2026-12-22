@@ -1,17 +1,17 @@
-# Michael | Blue Line development roadmap
+# Michael | Save fidelity and franchise history
 
-## Next push after integration 18206cb
+## Next push after PR #8
 
-Treat this file as an instruction to implement the full batch below now. Start by checking remotes, status, open work and docs/michael-progress.md. Fetch MichaelMTT/blue-line master from the canonical repository even when origin is a fork. Verify it contains 18206cb and read the latest copy of this prompt there. Start or resume michael/native-roster-validation from that updated base, preserving unrelated edits. Do not continue the old merged branch.
+Resume michael/native-roster-validation on PR #7. Fetch MichaelMTT/blue-line master, confirm 748864a and review docs/michael-progress.md on the PR branch. Preserve the simulation checkout and jsim19's branch. Test combined changes using an isolated tree without merging either development PR into master.
 
-Work through all six packages in order. Commit and push tested increments. If one requires unavailable Windows, game or account access, record the exact missing evidence and continue with the remaining packages. Do not stop after planning or the first feature. Before the limit, push a clean checkpoint and update your handoff with completed, partial and pending items, test commands, results and next action. Deliver one reviewable PR against MichaelMTT/blue-line master. Do not merge or publish.
+1. Build a read-only change log in Studio for consecutive imports. Show observed club changes, salary, remaining years, contract type, injury and recovery records. Match unique IDs, names and birth dates, handle moved offsets and ambiguous identities, preserve repeated imports and skip rewinds. Do not infer trade terms or claim same-slot continuity.
+2. Add player, team and event filters, before/after details, observation dates and missing-data explanations. Keep the existing Development tab and expose optional typed events for later inbox integration. Document the interface for jsim19.
+3. Test contract changes on disposable exports, check unrelated players and roster identity, inspect term/type persistence, test rollback and reject stale or mixed requests. Keep uncertain changes review-only. Run the desktop smoke and real process checks when possible.
+4. Compare registered, injured and eligible counts across paired captures. Investigate IR and waiver fields. Keep unverified exceptions disabled. Test both sides of a move and saved lineup validation against actual draft JSON where available.
+5. Inventory pick ownership, annual clauses, retention and trade assets. Give jsim19 explicit unavailable states. Implement only verified reads and use synthetic tests for trade validations. Avoid speculative writes.
+6. Recheck compression refusal and supported exports, investigate derived overall and gear layouts and complete the outstanding Windows and game verification below as isolation allows.
 
-1. **Ratings and recovery.** Exercise Spreadsheet through the desktop UI on disposable saves. Test reordered rows, invalid input, cancel, export, overwrite, profile refresh, reopen and restore. Run the opt-in round trip with actual process checks. Repeat BeAGM11 size refusal and successful BeAGM0. Add fixtures for regression failures. Complete the upgrade tests below where isolation is available.
-2. **Compressed save compatibility.** Build a read-only diagnostic for frame number, original and proposed bytes, delta and refusal reason. Compare single and batch edits across at least three available checkpoints. Surface useful retry guidance in Studio.tsx. Keep existing size guards. Do not add a growth exception from a successful parse alone.
-3. **Player development.** Add a repeatable before/after comparison of active attributes, base, growth and stored overall by player identity. Compare edited and untouched controls after a game day and reload where possible. Distinguish missing records and moved offsets. Preserve read-only overall until proven. Add a preview warning for affected edits and distinguish estimated values.
-4. **Equipment and abilities.** Inventory supported layouts and unknown codes using disposable comparisons. Test truncated records, goalies, neighboring slots and unsupported tiers. Only enable new fields proven through isolated edit, game reload and save. Document the verified field matrix and optional API values for jsim19.
-5. **Native organization moves.** Add reusable preflight validation and per-player reasons for recalls and send-downs. Check ownership, affiliate, registration, injury, waiver uncertainty, cap and roster constraints. Cover multi-player swaps, duplicate numbers, stale revisions and rollback. Keep ambiguous moves review-only. Verify both clubs after export and reload.
-6. **Deployment and contracts.** Add an independent lineup validator for NHL and AHL units, goalies, scratches and special teams. Provide fixtures and a versioned, optional proposal schema in docs/michael-progress.md. Inventory available contract years, salary units, pick ownership and clauses for the next trade milestone. No speculative writes. Coordinate through docs without editing jsim19 screens.
+Push tested increments to the existing PR. Record results and next steps in docs/michael-progress.md. No merge, release or version bump. jsim19 owns analytics, local career journals, scouting follow-up, GM inbox and local commissioner UX. Keep all changes out of his screens.
 
 ## Working agreement
 

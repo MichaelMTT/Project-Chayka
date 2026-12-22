@@ -1,27 +1,39 @@
-# jsim19 | Scouting, draft planning and GM reports
+# jsim19 | Analytics, GM career and commissioner tools
 
-## Start here
+## Start here after PR #8
 
-Implement the six packages below. PR #6 is merged into MichaelMTT/blue-line master at 7a63622. Leave jsim19/organization-planning closed. Preserve its organization depth, line boards, saved drafts, roster outlook and trade comparisons. Read docs/jsim19-progress.md for prior evidence.
+Implement this entire batch. Fetch MichaelMTT/blue-line master directly, verify it includes 748864a and reread this file there even if your private fork is behind. Read docs/jsim19-progress.md. Create or resume jsim19/analytics-career-commissioner from updated upstream master. PRs #6 and #8 are complete. Preserve the current features and local data. Do not wait for PR #7.
 
-Inspect git status, remotes and open PRs. Fetch the canonical MichaelMTT/blue-line master, even if origin is your fork. Read this prompt from that latest master and verify it contains 7a63622. Create or resume jsim19/scouting-draft-inbox on that base without discarding work. Push only to your own topic branch. Do not wait on Michael or require PR #7 to be merged.
+## Next push in three independently testable groups
 
-## Next push
+### A. Analytics and reports
 
-1. **Scouting centre.** Add a reachable scouting view in Hockey.tsx. Group imported players with a verified prospectYear by draft year. Filter by position, country, potential, handedness and age on the simulation date. Search accented names, sort with unknown ratings last and open existing profiles without losing filters. Include empty classes and a clear distinction between game values and personal assessments.
-2. **Scouting assignments.** Create named local lists per explicitly selected career and class. Support assigned, watched, reviewed and passed states, notes, priority, due dates and a queue of overdue reviews. Preserve ambiguous and missing prospects for reconciliation on reload. Never automatically attach notes to a replacement career. Keep the existing watchlist recoverable.
-3. **Draft board and comparisons.** Rank prospects by keyboard or pointer, pin favorites, compare up to four compatible skaters or goalies and highlight differences in shared ratings. Support undo, reset with confirmation and a prospect profile return path. Add validated, versioned JSON import/export for local boards. Reject duplicate identities, malformed keys, unknown schema versions and oversized files before replacing state. Preview differences and allow cancellation.
-4. **Mock draft.** Use a manually supplied pick order and verified prospect pool. Support a pick, undo, next pick, best available, local resume and a results summary with unselected prospects. Prevent duplicate selections. Label the simulation as a local exercise. Keep real ownership, traded picks, lottery results and scouting accuracy unavailable unless backed by verified imported data.
-5. **GM inbox.** Add an Overview.tsx inbox for due scouting assignments, injury and return records, expiring deals, lineup gaps and observed organization moves. Link each alert to its source. Deduplicate repeated imports, scope read and dismissed state to the chosen career and allow recovery. Distinguish a roster change from a confirmed transaction. Show dates only when supplied. Do not duplicate the Studio Development report in PR #7.
-6. **Trade and organization reports.** Extend TradeDesk.tsx and RosterOutlook.tsx with position needs by club, before/after depth, expiring commitments and three-year salary differences for both sides. Include missing-value counts, calculation assumptions and links back to players. Preserve PR #6 trade drafts. Skip unverified clauses, retention, waiver status and acceptance probabilities. Add a post-trade lineup review showing vacancies without applying a transaction.
+1. Build a league analytics workspace reachable from Hockey.tsx. Separate regular season, playoffs and league levels when known. Add sortable skater and goalie leaderboards, minimum sample filters, per-game rates, save percentage and export of filtered results. Guard zero denominators and spreadsheet formulas.
+2. Add side-by-side team reports for up to four clubs with standings, scoring and prevention rates, position depth, age, expiring deals and known commitments. Expose the sample and missing values behind each comparison.
+3. Add position-aware player comparisons with up to four players, pinned selections, peer percentiles with ties and sample sizes. Never mix goalie and skater metrics. Include accessible tables alongside charts.
+4. Create an upcoming opponent report from verified schedule data. Include venue, prior results, leading players, injuries and projected lineup gaps. Handle unknown dates, no scheduled opponent and preseason separately.
+
+### B. GM career and draft follow-up
+
+5. Build a local GM journal with explicit career selection, season summaries, manually recorded objectives, editable notes, timeline filters and portable export. Never silently reuse another career after a slot is replaced.
+6. Add milestones and records for observed seasons. Distinguish imported totals, user entries and observed personal bests. No invented awards, draft outcomes or historical seasons. Show sample coverage and handle season resets.
+7. Extend the GM inbox with configurable thresholds for milestones, cap estimates, expiring contracts and injury returns. Support snooze by simulation date, bulk actions, restore and stable deduplication. Preserve existing read states.
+8. Add post-draft tracking. Reconcile board prospects against later imports, require confirmation on ambiguous and renamed records, preserve notes, compare mock position with known historical selections and surface undrafted or unresolved entries. Exercise PR #8's outstanding changed-class test.
+
+### C. Local multiplayer planning
+
+9. Build a local league setup in Online.tsx with named GMs, team assignments, vacant clubs and readiness. Support reassignment with confirmation and invalidate stale proposals. Label these as planning roles without authenticated permissions.
+10. Add two-sided trade proposals from TradeDesk.tsx. Track draft, offered, countered, accepted, rejected and withdrawn states. Require both sides to approve the same revision. Clear old approvals on counteroffers and reject duplicate assets.
+11. Build a local commissioner review queue and audit view. Show revision, asset ownership, conflicts, decision history and clear pending actions. Approval records a decision only. No network transport, game writes or simulation.
+12. Add versioned proposal import/export with size and schema limits, dry-run diff, explicit confirmation, duplicate handling and stale-save warnings. Never include saves, credentials, local paths or media. Test two separate local profiles exchanging synthetic proposals.
 
 ## Integration and acceptance
 
-Keep new components and helpers in your own files. Mount them through Hockey.tsx and Overview.tsx. Michael owns main.tsx, Studio.tsx, ContractDesk.tsx, Development.tsx, Native.tsx, Python and the save interfaces. For additional inputs, document optional props, units, null behavior and fixture examples in docs/jsim19-progress.md. Do not modify the other contributor's branches, release prompts, shared dependencies or native writers.
+Commit and push after A, B and C to the same branch. Open one PR to MichaelMTT/blue-line master and update it as you progress. Start with A and keep working through C. If a dependency is unavailable, document it and finish independent work. Before usage runs low, push a tested checkpoint and update docs/jsim19-progress.md with exact tests, remaining tasks, API requests and the next reproducible step.
 
-Test each package as you go. Use fixtures for duplicate names, missing or reused IDs, empty and unknown classes, malformed imports, player movements, stale revisions, incomplete pay data and same-slot career replacement. Verify trade inverse deltas and undo after a resumed mock draft. Repeat PR #6's outstanding real roster change and keyboard checks where available. Test at 1024 and 1344 pixels, including keyboard navigation and accessible control labels. Use disposable saves only.
+Work in Hockey.tsx, Overview.tsx, Workspace.tsx, Online.tsx, TradeDesk.tsx, GMInbox.tsx, scouting components, scoped franchise.css and new dedicated model, view and test files. Keep main.tsx, Studio, save and contract code, Python, API types, dependencies, shared docs and release prompts with Michael. Michael owns the imported change log and Development screen. Use existing props and optional narrow local types for unavailable fields. Never depend on unmerged PR #7. No deployment, version bump or release.
 
-Commit and push tested increments. Continue independent work if a dependency is missing. Before context or credits run low, update docs/jsim19-progress.md with completed work, commands, observed results, unverified behavior, requested fields and the next reproducible task. Push the checkpoint and open one PR against MichaelMTT/blue-line master. No direct master updates, merges, version changes or releases.
+Test keyboard use, empty states and 1024/1344 layouts after each group. Add model tests for season resets, rounding, missing data, reused slots, malformed imports, counters and conflicting proposals. Preserve watchlists, boards and draft migrations. Keep local plans distinct from verified game facts.
 
 ## Working agreement
 
@@ -61,4 +73,4 @@ git diff --check
 
 Check the dashboard and player profile at 1024 and 1344 pixels wide. Record package results in docs/jsim19-progress.md. Separate real Windows observations, fixture tests and blocked checks. Never commit saves, game media, credentials, local paths or generated installers.
 
-Commit the changes to your topic branch, push that branch and open a pull request against MichaelMTT/blue-line master for Michael to review. Include the reproduction, behavior changes, migration and rollback instructions, exact test counts and unresolved risks. If the checkout lacks push access, leave local commits and report the blocker. Do not push directly to master, merge the PR, change the app version or publish a release.
+Update the batch pull request for Michael to review. Include the reproduction, behavior changes, migration and rollback instructions, exact test counts and unresolved risks. If the checkout lacks push access, leave local commits and report the blocker. Do not push directly to master, merge the PR, change the app version or publish a release.
