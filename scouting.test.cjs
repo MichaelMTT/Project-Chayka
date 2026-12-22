@@ -122,3 +122,34 @@ test("inverse three-year differences include term boundaries and incomplete pay"
     3,
   );
 });
+
+test("stale revisions retain notes until explicit reconciliation, blocked for ambiguous targets", async () => {
+  const { reassociate, indexClass, prospectKey, parseBoard } =
+    await import("./scoutModel.mts");
+  const old = prospectKey(player(1)),
+    p = player(7),
+    id = prospectKey(p);
+  const b = {
+    ...sample,
+    entries: [
+      {
+        id: old,
+        notes: "Keep",
+        status: "Watched",
+        pin: false,
+        priority: 1,
+        due: "",
+      },
+    ],
+    order: ["A"],
+    picks: [old],
+  };
+  assert.throws(() => reassociate(b, old, id, indexClass([p, p])));
+  const next = reassociate(b, old, id, indexClass([p]));
+  assert.equal(next.entries[0].notes, "Keep");
+  assert.equal(next.picks[0], id);
+  assert.equal(b.picks[0], old);
+  assert.throws(() =>
+    parseBoard(JSON.stringify(b).replace("2008-09-22", "2008-02-30")),
+  );
+});

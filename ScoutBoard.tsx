@@ -1,3 +1,4 @@
+import { reassociate } from "./scoutModel.mjs";
 import { MockDraft } from "./MockDraft";
 import { BoardActions } from "./BoardActions";
 import { useMemo, useState } from "react";
@@ -253,9 +254,49 @@ export function ScoutBoard({
                     Profile · {p.position} · {p.bio.overall ?? "—"} OVR
                   </button>
                 ) : (
-                  <p role="alert">
-                    Missing or ambiguous · {e.id} · Notes retained
-                  </p>
+                  <>
+                    <p role="alert">
+                      Missing or ambiguous · {e.id} · Notes retained
+                    </p>
+                    <label>
+                      Reconcile with filtered prospect
+                      <select
+                        value=""
+                        onChange={(ev) => {
+                          const id = ev.target.value;
+                          if (
+                            !id ||
+                            !confirm(
+                              "Move these notes and any matching practice pick to " +
+                                JSON.parse(id)[2] +
+                                "?",
+                            )
+                          )
+                            return;
+                          try {
+                            commit(reassociate(b, e.id, id, index));
+                          } catch (error) {
+                            tell(String(error));
+                          }
+                        }}
+                      >
+                        <option value="">Keep unresolved</option>
+                        {visible
+                          .filter(
+                            (p) =>
+                              index.get(prospectKey(p)) &&
+                              !b.entries.some(
+                                (item) => item.id === prospectKey(p),
+                              ),
+                          )
+                          .map((p) => (
+                            <option key={p.offset} value={prospectKey(p)}>
+                              {p.name} · {p.bio.birth} · #{p.playerId}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  </>
                 )}
                 <div className="clubFields">
                   <label>

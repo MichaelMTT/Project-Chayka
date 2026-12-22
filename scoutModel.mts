@@ -116,7 +116,10 @@ export function parseBoard(raw: string): Board {
         !Number.isSafeInteger(id[0]) ||
         !(
           id[1] === null ||
-          (typeof id[1] === "string" && /^\d{4}-\d\d-\d\d$/.test(id[1]))
+          (typeof id[1] === "string" &&
+            /^\d{4}-\d\d-\d\d$/.test(id[1]) &&
+            !isNaN(Date.parse(id[1])) &&
+            new Date(id[1]).toISOString().slice(0, 10) === id[1])
         ) ||
         typeof id[2] !== "string" ||
         !id[2].trim() ||
@@ -129,9 +132,13 @@ export function parseBoard(raw: string): Board {
 }
 export function boards() {
   const result: Board[] = [];
-  for (const key of Object.keys(localStorage).filter((k) =>
-    k.startsWith(prefix),
-  )) {
+  let keys: string[];
+  try {
+    keys = Object.keys(localStorage);
+  } catch {
+    return result;
+  }
+  for (const key of keys.filter((k) => k.startsWith(prefix))) {
     try {
       const board = parseBoard(localStorage.getItem(key)!);
       if (storageKey(board) === key) result.push(board);
@@ -205,4 +212,25 @@ export function positionNeeds(pool: Player[]) {
       return { position, count, need: Math.max(0, target - count) };
     },
   );
+}
+
+export function reassociate(
+  b: Board,
+  old: string,
+  id: string,
+  index: Map<string, Player | null>,
+) {
+  if (
+    index.get(old) ||
+    !index.get(id) ||
+    !b.entries.some((e) => e.id === old) ||
+    b.entries.some((e) => e.id === id) ||
+    (b.picks.includes(old) && b.picks.includes(id))
+  )
+    throw Error("Conflicting or unavailable prospect.");
+  return {
+    ...b,
+    entries: b.entries.map((e) => (e.id === old ? { ...e, id } : e)),
+    picks: b.picks.map((k) => (k === old ? id : k)),
+  };
 }
