@@ -1,3 +1,22 @@
+# 1.3.0
+
+## Lineups and roster safety
+
+- In Roster → Line boards, check both NHL and AHL lineups against your loaded save. Open a named draft to check its original revision. Editing or undoing a change clears stale results.
+- Preview lineup repairs while keeping the original draft. Use Roster studio → Lineup check for an exported board.
+- Blue Line blocks roster moves that would erase unknown player data. Complete flagged moves in game.
+
+## Career history and local plans
+
+- Compare career snapshots and record changes observed between saves. Same-day entries are deduplicated.
+- Preview local planning backups and resolve conflicts before importing. Review past commissioner approvals and undo prospect links.
+
+## Testing this build
+
+Install Blue-Line-Setup.exe or use Check for updates. Use a disposable franchise copy for write tests. Close Faceoff before overwriting or restoring a slot.
+
+Lineup checks are read-only. Contract exports passed file verification. In-game persistence after advancing a day and the full Windows upgrade and restart still need confirmation. The interrupted backup journal issue remains open.
+
 # 1.2.0
 
 ## Franchise management
