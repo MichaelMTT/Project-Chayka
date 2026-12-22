@@ -1,17 +1,27 @@
-# jsim19 | Blue Line development roadmap
+# jsim19 | Scouting, draft planning and GM reports
 
-## Next push after integration 18206cb
+## Start here
 
-Treat this file as an instruction to implement the full batch below now. Start by checking remotes, status, open work and docs/jsim19-progress.md. Fetch MichaelMTT/blue-line master from the canonical repository even when origin is a fork. Verify it contains 18206cb and read the latest copy of this prompt there. Start or resume jsim19/organization-planning from that updated base, preserving unrelated edits. Do not continue the old merged branch.
+Implement the six packages below. PR #6 is merged into MichaelMTT/blue-line master at 7a63622. Leave jsim19/organization-planning closed. Preserve its organization depth, line boards, saved drafts, roster outlook and trade comparisons. Read docs/jsim19-progress.md for prior evidence.
 
-Work through all six packages in order. Commit and push tested increments. If one requires unavailable Windows, game or account access, record the exact missing evidence and continue with the remaining packages. Do not stop after planning or the first feature. Before the limit, push a clean checkpoint and update your handoff with completed, partial and pending items, test commands, results and next action. Deliver one reviewable PR against MichaelMTT/blue-line master. Do not merge or publish.
+Inspect git status, remotes and open PRs. Fetch the canonical MichaelMTT/blue-line master, even if origin is your fork. Read this prompt from that latest master and verify it contains 7a63622. Create or resume jsim19/scouting-draft-inbox on that base without discarding work. Push only to your own topic branch. Do not wait on Michael or require PR #7 to be merged.
 
-1. **Organization depth.** Add an accessible organization panel within Hockey.tsx. Group signed NHL and affiliate skaters, goalies, unsigned rights and unresolved records. Use verified affiliate links only. Add position, handedness, health and contract filters, sortable depth, counts and profile links. Reconcile totals against imported records. Avoid double counting loans or traded players.
-2. **Line planner.** Extend existing planning controls. Support separate NHL and AHL forward lines, pairs, starting and backup goalies, scratches, power play, penalty kill, 3-on-3 and extra attacker where supported. Add keyboard assignment, swap, clear, undo, reset and an explainable best-lines proposal. Never silently overwrite a manual assignment. Permit repeated special-team usage, flag duplicate even-strength players, injuries, missing positions and stale rosters.
-3. **Plan persistence.** Persist named local drafts with explicit career selection. Reuse verified identity rules. Detect missing players and revision changes, show before/after differences, require reconciliation and preserve the prior draft. Add JSON plan export and schema-validated import with size limits. Never invoke a native writer from these new views.
-4. **Roster alerts and finances.** Add an Overview.tsx summary of lineup gaps, injury returns, expiring contracts and estimated commitments for three seasons. Link to affected players. Show the calculation basis, missing-data count and currency units. Only show waiver, captain and clause indicators backed by data. Keep estimates distinct from game values.
-5. **Trade workspace.** Implement local two-club asset comparison, roster counts and cap deltas using supported player data. Include verified picks when available. Flag duplicate ownership and unavailable retention inputs. Do not invent acceptance odds. Provide a draft summary and reset.
-6. **Acceptance.** Cover both leagues, empty affiliates, traded players, duplicate names, stale drafts, corrupted imports and missing salary data. Test keyboard use and layouts at 1024 and 1344 pixels. Recheck watchlist migration and portrait fallback from PR #5. Document any missing fields in docs/jsim19-progress.md. Keep all new panels reachable through your existing screens.
+## Next push
+
+1. **Scouting centre.** Add a reachable scouting view in Hockey.tsx. Group imported players with a verified prospectYear by draft year. Filter by position, country, potential, handedness and age on the simulation date. Search accented names, sort with unknown ratings last and open existing profiles without losing filters. Include empty classes and a clear distinction between game values and personal assessments.
+2. **Scouting assignments.** Create named local lists per explicitly selected career and class. Support assigned, watched, reviewed and passed states, notes, priority, due dates and a queue of overdue reviews. Preserve ambiguous and missing prospects for reconciliation on reload. Never automatically attach notes to a replacement career. Keep the existing watchlist recoverable.
+3. **Draft board and comparisons.** Rank prospects by keyboard or pointer, pin favorites, compare up to four compatible skaters or goalies and highlight differences in shared ratings. Support undo, reset with confirmation and a prospect profile return path. Add validated, versioned JSON import/export for local boards. Reject duplicate identities, malformed keys, unknown schema versions and oversized files before replacing state. Preview differences and allow cancellation.
+4. **Mock draft.** Use a manually supplied pick order and verified prospect pool. Support a pick, undo, next pick, best available, local resume and a results summary with unselected prospects. Prevent duplicate selections. Label the simulation as a local exercise. Keep real ownership, traded picks, lottery results and scouting accuracy unavailable unless backed by verified imported data.
+5. **GM inbox.** Add an Overview.tsx inbox for due scouting assignments, injury and return records, expiring deals, lineup gaps and observed organization moves. Link each alert to its source. Deduplicate repeated imports, scope read and dismissed state to the chosen career and allow recovery. Distinguish a roster change from a confirmed transaction. Show dates only when supplied. Do not duplicate the Studio Development report in PR #7.
+6. **Trade and organization reports.** Extend TradeDesk.tsx and RosterOutlook.tsx with position needs by club, before/after depth, expiring commitments and three-year salary differences for both sides. Include missing-value counts, calculation assumptions and links back to players. Preserve PR #6 trade drafts. Skip unverified clauses, retention, waiver status and acceptance probabilities. Add a post-trade lineup review showing vacancies without applying a transaction.
+
+## Integration and acceptance
+
+Keep new components and helpers in your own files. Mount them through Hockey.tsx and Overview.tsx. Michael owns main.tsx, Studio.tsx, ContractDesk.tsx, Development.tsx, Native.tsx, Python and the save interfaces. For additional inputs, document optional props, units, null behavior and fixture examples in docs/jsim19-progress.md. Do not modify the other contributor's branches, release prompts, shared dependencies or native writers.
+
+Test each package as you go. Use fixtures for duplicate names, missing or reused IDs, empty and unknown classes, malformed imports, player movements, stale revisions, incomplete pay data and same-slot career replacement. Verify trade inverse deltas and undo after a resumed mock draft. Repeat PR #6's outstanding real roster change and keyboard checks where available. Test at 1024 and 1344 pixels, including keyboard navigation and accessible control labels. Use disposable saves only.
+
+Commit and push tested increments. Continue independent work if a dependency is missing. Before context or credits run low, update docs/jsim19-progress.md with completed work, commands, observed results, unverified behavior, requested fields and the next reproducible task. Push the checkpoint and open one PR against MichaelMTT/blue-line master. No direct master updates, merges, version changes or releases.
 
 ## Working agreement
 
@@ -37,26 +47,6 @@ Treat versions as targets. Start each row with regression tests. Distinguish gam
 
 Run the checks below and review staged paths for private data. Commit focused changes and push your topic branch to your own private fork or authorized private origin. Never force push. Record branch, base, completed behavior, exact test results, unverified game behavior, requested interfaces and next reproducible step in your own progress file. Push that checkpoint too. Report any blocked pushes. No master pushes, tags, merges or publication.
 
-## Earlier milestone regression checklist and test commands
-
-The batch above takes priority. Verify existing work before changing it. Skip already proven items unless affected.
-
-## 1. Keep watchlists separate across careers
-
-The current blue-watch-v1 key uses the slot and controlled team. A replacement franchise in the same slot with the same team can inherit a previous watchlist.
-
-- Reproduce this with two disposable fixtures. Test how player IDs, dates of birth, names and slot changes affect matching.
-- Inspect available franchise identifiers. Use a stable career identity only if verified across reloads, edits and later save dates. A changing file digest, current date or roster hash is unsuitable as a permanent career identifier.
-- If the data cannot distinguish careers reliably, add an explicit local watchlist selector with New list, Rename and Switch. Explain when the user needs to choose a list. Keep old lists recoverable and require explicit confirmation to associate ambiguous legacy entries.
-- Test adding, removing, reopening, switching teams, reused slots, missing players and malformed local data. Ensure the dashboard and profile agree. Do not silently merge or erase lists. Never write watchlist data into game saves.
-
-## 2. Make portrait selection predictable
-
-- Verify custom portrait, linked folder, game artwork and initials fallback order. Make the active source visible in the portrait panel. Reset should remove only the Blue Line override and restore the next valid source.
-- Test duplicate names, accents, empty names, missing or disabled IDs, unavailable folders, broken files and unsupported images. Test switching franchises during a scan or an upload. A late response must never put the wrong face on a player.
-- Check portrait preview, crop, save, replace and reset with synthetic local images. Preserve the existing 512 by 340 output and validation limits. Confirm keyboard access and that switching profile sections preserves pending player edits.
-- Confirm repeated scans reuse the installation cache and missing entries can be retried. Record cold and warm scan times if local game assets are available. Use fixtures otherwise. No game texture writes or redistribution of artwork.
-
 ## Acceptance and handoff
 
 Run the repository checks from the project root. Use README.md to prepare dependencies if needed.
@@ -69,6 +59,6 @@ npm.cmd run build
 git diff --check
 ~~~
 
-Check the dashboard and player profile at 1024 and 1344 pixels wide. Add focused tests for both workstreams and record results in docs/watchlist-portraits.md. Separate real Windows observations, fixture tests and blocked checks. Never commit saves, game media, credentials, local paths or generated installers.
+Check the dashboard and player profile at 1024 and 1344 pixels wide. Record package results in docs/jsim19-progress.md. Separate real Windows observations, fixture tests and blocked checks. Never commit saves, game media, credentials, local paths or generated installers.
 
 Commit the changes to your topic branch, push that branch and open a pull request against MichaelMTT/blue-line master for Michael to review. Include the reproduction, behavior changes, migration and rollback instructions, exact test counts and unresolved risks. If the checkout lacks push access, leave local commits and report the blocker. Do not push directly to master, merge the PR, change the app version or publish a release.
