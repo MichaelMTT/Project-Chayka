@@ -8,7 +8,8 @@ type Row = {
   values: Record<string, string | number>;
 };
 type Review = {
-  ticket: string;
+  ticket: string | null;
+  reviewOnly?: string[];
   changes: {
     player: string;
     label: string;
@@ -69,7 +70,7 @@ export function NativeBatch({
         ticket: review?.ticket,
       });
       if (review) {
-        tell(
+        if (choice === "export") tell(
           "Verified export saved in " + (result as { folder: string }).folder,
         );
         set(undefined);
@@ -84,7 +85,13 @@ export function NativeBatch({
   return (
     <div>
       <div className="tools">
-        {review ? (
+        {review?.reviewOnly?.length ? (
+          <div role="status">
+            <strong>Review only</strong>
+            {review.reviewOnly.map((reason, i) => <p key={i}>{reason}</p>)}
+            <button onClick={() => set(undefined)}>Cancel</button>
+          </div>
+        ) : review ? (
           <SaveActions
             d={d}
             busy={busy}
@@ -101,7 +108,7 @@ export function NativeBatch({
           </button>
         )}
       </div>
-      {mode === "roster" && review && (
+      {mode === "roster" && review && !review.reviewOnly?.length && (
         <>
           <p>
             One skater per game checkpoint. Blue Line pauses for waivers and

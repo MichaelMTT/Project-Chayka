@@ -137,6 +137,8 @@ def stage(doc,offset,values):
     return dict(changes=review,base=len(doc.base_shifts()),growth=len(doc.growth_shifts()),
                 mirrors=len(doc.shown_overall_mirrors()),payroll=len(doc.payroll_plan()))
 
+from roster_checks import preflight, verify_clubs
+
 class Editor:
     def __init__(self):
         self.lock=threading.RLock()
@@ -166,42 +168,31 @@ class Editor:
                 if req.batch:
                     if len(req.batch)>50 or req.values or len({row.offset for row in req.batch})!=len(req.batch):
                         raise ValueError("Choose 1 to 50 distinct players.")
-                    changes=[]
-                    for row in req.batch:
-                        if row.offset not in doc.players or struct.unpack_from("<H",doc.stream,row.offset+0x8C)[0]!=row.playerId:
-                            raise ValueError("Batch player no longer matches this snapshot.")
-                        name=doc.players[row.offset].full_name
-                        if req.mode=="roster":
-                            if set(row.values)!={"roster_team"}:raise ValueError("Invalid roster request.")
-                            target=row.values["roster_team"]
-                            team,owner=doc.team_ids(row.offset)
-                            parent,farm=doc.roster_system(team)
-                            if owner!=parent or doc.contract_status(row.offset)!=0 or target==team or target not in (parent,farm) or doc.registered_team(row.offset)!=team:
-                                raise ValueError("Select a signed, registered player within one organization.")
-                            doc.stage_roster_move(row.offset,target)
-                            changes.append(dict(player=name,label="Assignment",before=doc.team_name(team),after=doc.team_name(target)))
-                            continue
-                        if req.mode=="prospects":
-                            if not req.year or doc.original(row.offset,"draft_year")!=req.year or doc.original(row.offset,"draft_round") or doc.team_ids(row.offset)[1]!=-1 or doc.contract_status(row.offset)!=1:
-                                raise ValueError("Only undrafted players from the chosen year are eligible.")
-                            if set(row.values)!={"first_name","last_name","shoots","portrait_flag"} or row.values["portrait_flag"]!=0:
-                                raise ValueError("Invalid prospect profile.")
-                        elif req.mode!="ratings" or not row.values or any(key not in ATTRIBUTE_KEYS for key in row.values):
-                            raise ValueError("Only individual ratings are allowed in bulk.")
-                        elif doc.position(row.offset)==4:
-                            raise ValueError("Edit goalies individually in their player profiles.")
-                        try:
-                            review=stage(doc,row.offset,row.values)
-                        except ValueError as exc:
-                            raise ValueError(f"{name} - {exc}") from exc
-                        changes.extend({**item,"player":name} for item in review["changes"])
                     if req.mode=="roster":
-                        plan=doc.roster_plan()
-                        for row,change in zip(req.batch,changes):
-                            number=plan.player_values[row.offset]["roster_number"]
-                            change["after"]+=f" · #{number}"
-                        review=dict(payroll=len(doc.payroll_plan()),base=0,growth=0,mirrors=0)
-                    review["changes"]=changes
+                        doc,review=preflight(doc,req.batch)
+                        if review["reviewOnly"]:
+                            return dict(**review,ticket=None)
+                    else:
+                        changes=[]
+                        for row in req.batch:
+                            if row.offset not in doc.players or struct.unpack_from("<H",doc.stream,row.offset+0x8C)[0]!=row.playerId:
+                                raise ValueError("Batch player no longer matches this snapshot.")
+                            name=doc.players[row.offset].full_name
+                            if req.mode=="prospects":
+                                if not req.year or doc.original(row.offset,"draft_year")!=req.year or doc.original(row.offset,"draft_round") or doc.team_ids(row.offset)[1]!=-1 or doc.contract_status(row.offset)!=1:
+                                    raise ValueError("Only undrafted players from the chosen year are eligible.")
+                                if set(row.values)!={"first_name","last_name","shoots","portrait_flag"} or row.values["portrait_flag"]!=0:
+                                    raise ValueError("Invalid prospect profile.")
+                            elif req.mode!="ratings" or not row.values or any(key not in ATTRIBUTE_KEYS for key in row.values):
+                                raise ValueError("Only individual ratings are allowed in bulk.")
+                            elif doc.position(row.offset)==4:
+                                raise ValueError("Edit goalies individually in their player profiles.")
+                            try:
+                                review=stage(doc,row.offset,row.values)
+                            except ValueError as exc:
+                                raise ValueError(f"{name} - {exc}") from exc
+                            changes.extend({**item,"player":name} for item in review["changes"])
+                        review["changes"]=changes
                 else:
                     review=stage(doc,req.offset,req.values)
                 ticket=secrets.token_hex(24)
@@ -241,6 +232,7 @@ def export_copy(doc,root,review,version):
     for (off,key),value in doc.pending.items():
         if key=="roster_number" and decoded.assignment(off)[2]!=value:raise ValueError("Jersey registration did not persist.")
     if any(k=="roster_team" for _,k in doc.pending):
+        verify_clubs(doc,decoded)
         for off,values in doc.roster_plan().player_values.items():
             if decoded.registered_team(off)!=values["roster_team"] or decoded.roster_number(off)!=values["roster_number"] or decoded.team_ids(off)[1]!=doc.team_ids(off)[1]:
                 raise ValueError("Native roster registration validation failed.")
