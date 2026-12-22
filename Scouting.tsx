@@ -1,3 +1,4 @@
+import { ScoutBoard } from "./ScoutBoard";
 import { useMemo, useState } from "react";
 import { matches, type Props } from "./Hockey";
 import { years, pool, ageOn } from "./scoutModel.mjs";
@@ -113,6 +114,14 @@ export function Scouting({ d, open }: Props) {
           Clear search and filters
         </button>
       </div>
+      <ScoutBoard
+        key={year}
+        d={d}
+        open={open}
+        year={year}
+        players={players}
+        visible={visible.map((r) => r.p)}
+      />
       <p role="status">
         {players.length
           ? visible.length + " matches of " + players.length

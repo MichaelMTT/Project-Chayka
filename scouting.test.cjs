@@ -17,3 +17,31 @@ test("classes exclude unknown years and sort missing ratings last, age follows s
   assert.equal(ageOn(player(), "2026-09-22"), 18);
   assert.equal(ageOn(player(), null), null);
 });
+
+const sample = {
+  schema: 1,
+  career: "A",
+  year: 2027,
+  name: "Top",
+  revision: "old",
+  entries: [],
+  order: [],
+  picks: [],
+};
+test("same slot careers stay separate, missing and reused IDs remain ambiguous", async () => {
+  const { storageKey, indexClass, prospectKey, overdue } =
+    await import("./scoutModel.mts");
+  assert.notEqual(storageKey(sample), storageKey({ ...sample, career: "B" }));
+  const p = player(0),
+    q = { ...p, name: "Other" };
+  assert.equal(indexClass([p, p, q]).get(prospectKey(p)), null);
+  assert.equal(indexClass([q]).get(prospectKey(p)), undefined);
+  assert.equal(
+    overdue({ status: "Assigned", due: "2026-02-12" }, "2026-02-13"),
+    true,
+  );
+  assert.equal(
+    overdue({ status: "Passed", due: "2026-02-12" }, "2026-02-13"),
+    false,
+  );
+});
