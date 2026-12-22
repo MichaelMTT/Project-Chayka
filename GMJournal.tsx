@@ -1,3 +1,4 @@
+import { timeline } from "./careerReview.mjs";
 import { useState } from "react";
 import type { Props } from "./Hockey";
 import { bests, follow, journalKey } from "./career.mjs";
@@ -166,6 +167,28 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
           </select>
         </label>
       </div>
+      <details>
+        <summary>Career timeline · Season summaries</summary>
+        {timeline(j.items).map((r) => (
+          <div key={r.year}>
+            {r.gap && <p>Missing observations · {r.gap.join("–")}</p>}
+            <h3>{r.year}</h3>
+            <p>
+              Observed high · {r.high ?? "Unavailable"} points · {r.samples}{" "}
+              snapshots
+            </p>
+            {r.notes.map((n, i) => (
+              <p key={i}>
+                Personal {n.kind} · {n.day ?? "Undated"} · {n.text}
+              </p>
+            ))}
+          </div>
+        ))}
+        <p>
+          {j.items.filter((n) => n.year == null).length} entries without a
+          season remain in the journal.
+        </p>
+      </details>
       {j.items.map((n, i) =>
         filter === "All" || filter === n.kind ? (
           <fieldset key={j.items.length - i}>

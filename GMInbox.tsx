@@ -1,3 +1,4 @@
+import { intervalChanges } from "./careerReview.mjs";
 import { GMJournal } from "./GMJournal";
 import { payroll } from "./Hockey";
 import { thresholds, journalKey, dueWithin } from "./career.mjs";
@@ -121,7 +122,20 @@ function alerts(d: Props["d"], career: string) {
             gaps.map((s) => s + " " + warnings[s]).join(", "),
         });
     }
+  result.push(...intervalChanges(d));
   for (const m of observed(d)) {
+    if (
+      d.baseline &&
+      d.overview.simulationDate &&
+      d.observedChanges?.some(
+        (e) =>
+          e.field === "Club" &&
+          e.name === m.name &&
+          e.before === m.before &&
+          e.after === m.after,
+      )
+    )
+      continue;
     const matches = d.players.filter(
       (p) => p.name === m.name && d.teams[p.team] === m.after,
     );
