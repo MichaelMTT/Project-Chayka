@@ -19,7 +19,9 @@ function select(releases, version = current) {
       !newer(r.tag_name.slice(1))
     )
       continue;
-    const asset = Array.isArray(r.assets) && r.assets.find((a) => a.name === "Blue-Line-Setup.exe");
+    const asset =
+      Array.isArray(r.assets) &&
+      r.assets.find((a) => a.name === "Blue-Line-Setup.exe");
     if (
       !asset ||
       !Number.isSafeInteger(asset.id) ||
@@ -37,15 +39,20 @@ function select(releases, version = current) {
   }
 }
 async function verify(file, asset) {
-  const data = await fs.promises.readFile(file);
-  if (
-    data.length !== asset.size ||
-    "sha256:" + crypto.createHash("sha256").update(data).digest("hex") !==
-      asset.digest
-  )
+  const hash = crypto.createHash("sha256");
+  let size = 0;
+  for await (const chunk of fs.createReadStream(file)) {
+    size += chunk.length;
+    hash.update(chunk);
+  }
+  if (size !== asset.size || "sha256:" + hash.digest("hex") !== asset.digest)
     throw Error("Installer integrity check failed.");
 }
-function install({ app, ipcMain, dialog }, busy) {
+function install(
+  { app, ipcMain, dialog },
+  busy,
+  transport = { request, download },
+) {
   let release,
     file,
     working = false;
@@ -55,9 +62,15 @@ function install({ app, ipcMain, dialog }, busy) {
     working = true;
     try {
       if (key === "check") {
-        state.info = "Checking GitHub…";
-        release = select([await (await request()).json()]);
-        file = null;
+        release = file = null;
+        Object.assign(state, {
+          available: undefined,
+          notes: undefined,
+          ready: false,
+          percent: 0,
+          info: "Checking GitHub…",
+        });
+        release = select([await (await transport.request()).json()]);
         Object.assign(state, {
           available: release?.version,
           notes: release?.notes,
@@ -66,16 +79,24 @@ function install({ app, ipcMain, dialog }, busy) {
           percent: 0,
         });
       } else if (key === "download" && release) {
+        if (state.ready) return state;
         const asset = release.asset;
         const dir = await fs.promises.mkdtemp(
           path.join(app.getPath("temp"), "BlueLine-"),
         );
         const candidate = path.join(dir, "Blue-Line-Setup.exe");
         state.info = "Downloading…";
-        await download(asset, candidate, (percent) => {
-          state.percent = percent;
-        });
-        await verify(candidate, asset);
+        try {
+          await transport.download(asset, candidate, (percent) => {
+            state.percent = percent;
+          });
+          await verify(candidate, asset);
+        } catch (error) {
+          state.percent = 0;
+          await fs.promises.rm(candidate, { force: true });
+          await fs.promises.rmdir(dir);
+          throw error;
+        }
         file = candidate;
         state.ready = true;
         state.info = "Download verified";
@@ -91,7 +112,14 @@ function install({ app, ipcMain, dialog }, busy) {
             "The build is unsigned. Blue Line will close. Choose Open after setup to restart.",
         });
         if (answer.response) {
-          await verify(file, release.asset);
+          try {
+            await verify(file, release.asset);
+          } catch (error) {
+            file = null;
+            state.ready = false;
+            state.percent = 0;
+            throw error;
+          }
           if (busy()) throw Error("Finish the current operation first.");
           const child = spawn(file, [], {
             detached: true,

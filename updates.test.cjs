@@ -48,5 +48,73 @@ test("private metadata uses latest and CDN downloads do not forward authorizatio
 
 test("installer metadata must include a positive integer size", () => {
   for (const size of [undefined, "100", 0.5])
-    assert.throws(() => select([{ tag_name: "v2.0.0", assets: [{ ...asset, size }] }], "1.0.0"), /digest/);
+    assert.throws(
+      () =>
+        select([{ tag_name: "v2.0.0", assets: [{ ...asset, size }] }], "1.0.0"),
+      /digest/,
+    );
+});
+
+test("interrupted download, digest failure, retry, tamper and offline check", async (t) => {
+  const fs = require("node:fs/promises");
+  const folder = await fs.mkdtemp(
+    require("node:path").join(require("node:os").tmpdir(), "update-"),
+  );
+  t.after(() => fs.rm(folder, { recursive: true, force: true }));
+  const digest =
+    "sha256:" +
+    require("node:crypto").createHash("sha256").update("ok").digest("hex");
+  let handler,
+    candidate,
+    mode = "interrupt";
+  const transport = {
+    request: async () => {
+      if (mode === "offline") throw Error("offline");
+      return {
+        json: async () => ({
+          tag_name: "v99.0.0",
+          assets: [{ ...asset, size: 2, digest }],
+        }),
+      };
+    },
+    download: async (_, path, progress) => {
+      candidate = path;
+      progress(50);
+      await fs.writeFile(path, mode === "ok" ? "ok" : "no");
+      if (mode === "interrupt") throw Error("interrupted");
+      progress(100);
+    },
+  };
+  process.argv.push("--smoke");
+  try {
+    require("./updates.cjs").install(
+      {
+        app: { getPath: () => folder },
+        ipcMain: { handle: (_, fn) => (handler = fn) },
+        dialog: { showMessageBox: async () => ({ response: 1 }) },
+      },
+      () => false,
+      transport,
+    );
+  } finally {
+    process.argv.pop();
+  }
+  const act = (k) => handler(null, k);
+  await act("check");
+  for (mode of ["interrupt", "corrupt"]) {
+    const state = await act("download");
+    assert.equal(state.ready, false);
+    assert.equal(state.percent, 0);
+    assert.deepEqual(await fs.readdir(folder), []);
+  }
+  mode = "ok";
+  assert.equal((await act("download")).ready, true);
+  await fs.writeFile(candidate, "no");
+  assert.equal((await act("install")).ready, false);
+  assert.equal((await act("download")).ready, true);
+  mode = "offline";
+  const state = await act("check");
+  assert.equal(state.available, undefined);
+  assert.equal(state.ready, false);
+  assert.equal((await act("install")).info, "offline");
 });
