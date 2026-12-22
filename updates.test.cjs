@@ -91,9 +91,11 @@ test("interrupted download, digest failure, retry, tamper and offline check", as
       {
         app: { getPath: () => folder },
         ipcMain: { handle: (_, fn) => (handler = fn) },
-        dialog: { showMessageBox: async () => ({ response: 1 }) },
+        dialog: {
+          showMessageBox: async () => ({ response: mode === "cancel" ? 0 : 1 }),
+        },
       },
-      () => false,
+      () => mode === "busy",
       transport,
     );
   } finally {
@@ -109,6 +111,12 @@ test("interrupted download, digest failure, retry, tamper and offline check", as
   }
   mode = "ok";
   assert.equal((await act("download")).ready, true);
+  mode = "busy";
+  assert.match((await act("install")).info, /Finish/);
+  mode = "cancel";
+  assert.match((await act("install")).info, /cancelled/);
+  assert.equal((await act("status")).ready, true);
+  mode = "ok";
   await fs.writeFile(candidate, "no");
   assert.equal((await act("install")).ready, false);
   assert.equal((await act("download")).ready, true);

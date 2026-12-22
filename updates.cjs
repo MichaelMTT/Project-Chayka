@@ -111,7 +111,9 @@ function install(
           detail:
             "The build is unsigned. Blue Line will close. Choose Open after setup to restart.",
         });
-        if (answer.response) {
+        if (answer.response !== 1) {
+          state.info = "Installation cancelled. Verified download retained.";
+        } else {
           try {
             await verify(file, release.asset);
           } catch (error) {
