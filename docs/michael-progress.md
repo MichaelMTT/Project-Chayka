@@ -1,6 +1,43 @@
 # Michael handoff | Native roster validation
 
-## Current handoff after v1.2.0
+## v1.3 development checkpoint
+
+Branch `michael/roster-eligibility` from b93feaa, including v1.2.0 (2b6e4e1). Changes in 1c7f296 and 90b7817. No game reload was observed during this checkpoint.
+
+### Lineup check and integration
+
+Export a schema 1 board from Roster → Line boards → Named drafts and JSON. Open Roster studio → Lineup check and choose the file. The desktop smoke test used a real disposable BeAGM0 export and rejected a stale revision. Exact-position autofill left NHL F4 RW and AHL F3 LW, F4 LW, F4 RW, D2 RD and D3 RD open.
+
+For jsim19, `window.ice.lineupReview(d.version, raw)` accepts UTF-8 JSON text up to 64 KiB and returns a read-only snapshot. Example response shape with illustrative labels only
+
+```json
+{"name":"Draft","career":"Example","issues":{"NHL":[],"AHL":[]}}
+```
+
+Show issue strings for each club. Empty arrays mean no detected issues. Discard previous results on error or save change. Invalid files, duplicate keys, mismatched revisions or changed source data require correction or reimport. No deployment is authorized by this check.
+
+### Replay evidence
+
+Run `python compare_rosters.py BEFORE AFTER 825` on disposable November 2, 2026 manual BeAGM0 copies. Use DATA hash prefix b0bf3e3c as BEFORE and 1b62067b as AFTER. Repeat with 822 and 1423faa6. Starting NHL count was 23 with Matinpalo injured for 32 days.
+
+- All 47 club and jersey assignments matched in both directions. Reverse replay is diagnostic only.
+- Halliday (#34) differed in 92 YQgr values including 44 toWX ordering values. Reverse differed in 101 including 45 ordering values. The planner would clear eight unverified fields on his row and exceed 23 registrations. Both reasons now appear in review.
+- Halttunen (#41) differed in 45 ordering values in each direction. Check rowFieldsMatch separately from matched. Preserve review gates until ordering, the 48 other Halliday differences, waiver flags and seasonal allowances are understood.
+
+### Automated results
+
+- Project checks from release/Michael-Blue-Line.md passed with 182 Python tests, two opt-in skips, 50 Node tests, production build and diff check. Staged Windows viewer smoke passed on BeAGM8 before the last Python guard.
+- With BLUE_CONTRACT_SLOT set to disposable manual BeAGM0, test_contract_exports.py passed separately. Salary, remaining term, type and a two-player batch each passed 33 checksum checks, reparsing of all players’ contract fields, club and jersey comparisons, backup and source hashes and stale replay refusal.
+- BeAGM11 with BLUE_TEST_SLOT and BLUE_EXPECT_SIZE_REFUSAL=1 passed the size refusal case without changing hashes.
+- v1.1.4 updater detected and downloaded v1.2.0 from private GitHub and verified the installer. The confirmation dialog simulated cancellation. Installation and restart remain untested.
+
+### Resume here
+
+Two Faceoff processes were running. After normal exit, set BLUE_TEST_SLOT to an isolated disposable manual slot, unset BLUE_MOCK_IDLE and BLUE_EXPECT_SIZE_REFUSAL and run `.venv/Scripts/python.exe -m pytest -q test_ratings_roundtrip.py` with PYTHONPATH set as in the roadmap. Verify overwrite and restore hashes. Reload each contract variant in game, then advance the batch one day in game and reload again.
+
+Collect controlled healthy, scratched, injured and IR pairs. Check both clubs after eligible moves including payroll, protected positions, goalies and special units. Continue derived overall testing and the isolated Windows install, restart and recovery matrix. Keep uncertain writes disabled.
+
+## Historical handoff after v1.2.0
 
 PRs #6 through #9 shipped in 2b6e4e1. Use michael/roster-eligibility from updated master. Follow the latest release/Michael-Blue-Line.md and ROADMAP.md. Earlier branch instructions below are historical.
 
