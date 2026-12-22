@@ -1,3 +1,4 @@
+import { LineReview } from "./LineReview";
 import { DraftShelf } from "./DraftShelf";
 import { useMemo, useState } from "react";
 import type { League } from "./main";
@@ -64,6 +65,7 @@ export function LineBoards({ d }: { d: League }) {
         position, skipping injured or assigned players. Special units are
         optional local proposals.
       </p>
+      <LineReview d={d} boards={current} apply={apply} />
       <DraftShelf d={d} current={current} apply={apply} />
       <div className="clubFields">
         {(["NHL", "AHL"] as const).map((c) => (

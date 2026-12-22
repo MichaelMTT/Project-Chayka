@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { timeline } from "./careerReview.mjs";
+import { useMemo, useState } from "react";
 import type { Props } from "./Hockey";
 import { bests, follow, journalKey } from "./career.mjs";
 import { boards, storageKey } from "./scoutModel.mjs";
@@ -19,6 +20,15 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
     [filter, view] = useState("All"),
     [kind, choose] = useState("Objective"),
     [error, tell] = useState("");
+  const byBirth = useMemo(() => {
+    const groups = new Map<string | null, typeof d.players>();
+    for (const p of d.players) {
+      const list = groups.get(p.bio.birth) ?? [];
+      list.push(p);
+      groups.set(p.bio.birth, list);
+    }
+    return groups;
+  }, [d]);
   let j: Journal;
   try {
     j = JSON.parse(raw ?? '{"items":[],"links":{}}');
@@ -166,6 +176,28 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
           </select>
         </label>
       </div>
+      <details>
+        <summary>Career timeline · Season summaries</summary>
+        {timeline(j.items).map((r) => (
+          <div key={r.year}>
+            {r.gap && <p>Missing observations · {r.gap.join("–")}</p>}
+            <h3>{r.year}</h3>
+            <p>
+              Observed high · {r.high ?? "Unavailable"} points · {r.samples}{" "}
+              snapshots
+            </p>
+            {r.notes.map((n, i) => (
+              <p key={i}>
+                Personal {n.kind} · {n.day ?? "Undated"} · {n.text}
+              </p>
+            ))}
+          </div>
+        ))}
+        <p>
+          {j.items.filter((n) => n.year == null).length} entries without a
+          season remain in the journal.
+        </p>
+      </details>
       {j.items.map((n, i) =>
         filter === "All" || filter === n.kind ? (
           <fieldset key={j.items.length - i}>
@@ -215,7 +247,10 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
             {Array.from(
               new Set([...b.picks, ...b.entries.map((e) => e.id)]),
             ).map((id) => {
-              const { match, choices } = follow(id, d.players),
+              const { match, choices } = follow(
+                  id,
+                  byBirth.get(JSON.parse(id)[1]) ?? [],
+                ),
                 link = JSON.stringify([storageKey(b), id]);
               const confirmed = choices.find(
                 (p) => JSON.stringify([d.version, p.offset]) === j.links[link],
@@ -234,6 +269,29 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
                     {history ?? (p ? "No verified selection" : "Unresolved")} ·{" "}
                     {b.entries.find((e) => e.id === id)?.notes}
                   </p>
+                  {rank > 0 && history && /Pick \d+$/.test(history) && (
+                    <p>
+                      Recorded pick minus mock rank ·{" "}
+                      {Number(history.split("Pick ").pop()) - rank}
+                    </p>
+                  )}
+                  {confirmed && (
+                    <button
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Remove this snapshot link? Notes and mock picks will stay on the original board.",
+                          )
+                        ) {
+                          const links = { ...j.links };
+                          delete links[link];
+                          save({ ...j, links });
+                        }
+                      }}
+                    >
+                      Undo confirmation
+                    </button>
+                  )}
                   {p ? (
                     <button onClick={() => open(p)}>Profile · {p.name}</button>
                   ) : (
@@ -255,8 +313,8 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
                             });
                         }}
                       >
-                        Confirm {q.name} · {q.position} · {d.teams[q.team]} #
-                        {q.playerId}
+                        Confirm {q.name} · {q.bio.birth ?? "Birth unknown"} ·{" "}
+                        {q.position} · {d.teams[q.team]} #{q.playerId}
                       </button>
                     ))
                   )}

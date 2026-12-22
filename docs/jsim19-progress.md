@@ -4,6 +4,47 @@
 
 PRs #6 through #9 shipped in 2b6e4e1. Use jsim19/roster-career-reconciliation from updated master. Follow the latest release/jsim19-Blue-Line.md and ROADMAP.md. Earlier branch instructions below are historical.
 
+## v1.3 reconciliation checkpoint
+
+Branch `jsim19/roster-career-reconciliation` from canonical master `b93feaa3368e82a6b4957f0e2185df3b55dc5ed2`. Confirmed v1.2.0 (2b6e4e1) in ancestry. Fork fast-forwarded 19 commits. The isolated baseline matched the canonical Git tree.
+
+### Review steps
+
+1–3. Roster → Line boards → Review both lineups. Compare the active local boards or open a named draft for a new snapshot. Inspect moved, injured, ambiguous, unavailable and duplicate assignments, goalie coverage, scratches, special units and named vacancies. The optional repair clears invalid assignments on both boards. Injured scratches can remain. Apply locally and use Undo. The saved original is preserved. Captain data is unavailable.
+
+4–6. Generate the schema 1 synthetic fixture with `node scripts/synthetic-board.cjs`. The JSON envelope contains a draft plus generated players for the independent validator. Use the draft member as the exported board. Overview → GM inbox shows observed intervals and links uniquely matched players. Roster differences are not confirmed transactions. The journal timeline groups explicit career entries by season and preserves gaps. Undated records stay in the journal.
+
+7–9. Check a saved scouting list under Post-draft tracking. Compare recorded pick with practice rank. Confirm ambiguous links only for the matching snapshot or undo a confirmation. Original notes and mock order stay unchanged. Trade comparison shows roster and injury counts, missing contract inputs and newly opened home slots for both-sided proposals. Opponent gaps are depth estimates. Old commissioner revisions are read-only. Prior decisions stay in history and release their reservations. No waiver or retention decision is inferred.
+
+10–12. Overview → Local planning backup exports schema 1 JSON up to 5 MiB. Only legacy and named watchlists, line drafts, scouting boards, journals, thresholds and local commissioner records are eligible. Review notes before export. Unreadable or suspicious records are omitted and retained locally. No game files, connection settings, photos, credentials or machine locations are required. Conflicts default to keeping local data. Replacing a key replaces the complete record, including the full named watchlist collection if selected. Cancel makes no writes. Undo is available on the current Overview before another restore. Reopen the franchise after restoring. Back up before reverting the branch. Existing storage formats have not changed.
+
+### Evidence and limitations
+
+~~~powershell
+$env:PYTHONPATH = "$PWD/release/extra"
+.venv/Scripts/python.exe -m pytest -q
+node --test *.test.cjs
+npm.cmd run build
+git diff --check
+git diff --cached --check
+~~~
+
+- Node checkpoints 52, 54, 56 and 60 passes. Python 178 passed, one optional skipped and one dependency warning. Production build passed with bundler warnings. Diff checks passed.
+- The independent Python lineup validator accepted the two complete synthetic 20-player lineups. Adding just PP1 C returned PP1 incomplete. The UI identifies the individual unfilled slots. Python rejects a stale revision outright. The UI permits a local repair preview and additionally checks ownership and term. Michael should reconcile these preconditions before deployment. No native write was requested.
+- Model fixtures covered upgrade round trips, ambiguous and missing identities, an edited later class, duplicate observations, season gaps, two commissioner profiles crossing revisions, duplicate imports, conflicting restores and rollback on quota failure.
+- Isolated Electron application directory using the installed 1.1.3 shell/runtime with updated branch sources and a disposable September Blues checkpoint. Dashboard, profile, lineup and 616-prospect class showed no horizontal page overflow at 1024 and 1344 CSS pixels. Space opened backup. Export, preview cancellation, restore and undo were exercised. Empty boards showed 40 vacancies, search returned 0 of 616 and the roster panel DOM check found zero unlabeled select, input or textarea controls. The empty-state test exposed repeated vacancy wording, corrected before commit.
+- The standard viewer smoke returned false with BeAGM0. It checks an Ottawa October 22 BeAGM8 checkpoint absent here. The installed builds and available installers did not include the published 1.2.0 package. No official installer upgrade, real screen-reader session, live season transition, native deployment or in-game roster edits verified. No private fixtures or generated packages in Git.
+
+### Next verification
+
+Run the unmodified viewer smoke on the intended disposable Ottawa checkpoint in a verified package, then repeat the keyboard and screen-reader tour after an actual profile upgrade. Recheck a later class using a real draft result. Existing optional observedChanges uses player IDs, before/after text, club IDs and baseline/simulation dates. Missing dates suppress interval alerts. Optional future fixture example follows.
+
+~~~json
+{"captainPlayerId":null,"activePlayerIds":null,"contractTypeCode":null}
+~~~
+
+Numeric IDs and unitless code values require verified mapping. Absent or null fields are unknown. Until supplied, captain and active deployment remain unverified.
+
 ## Archived development notes
 
 ## Analytics, career and commissioner batch
