@@ -49,3 +49,24 @@ test("ambiguous duplicate identities are never eligible twice", async () => {
     ),
   );
 });
+
+test("proposals preserve manual choices, skip injuries and separate leagues", async () => {
+  const { propose, issues, slots, keyOf } = await import("./rosterModel.mts");
+  const a = player(1),
+    b = player(2),
+    c = { ...player(3), injury: {} },
+    pool = [a, b, c];
+  const plan = propose(pool, { "F1 C": keyOf(b) });
+  assert.equal(plan["F1 C"], keyOf(b));
+  assert.equal(plan["F2 C"], keyOf(a));
+  assert.ok(!Object.values(plan).includes(keyOf(c)));
+  const repeated = { "F1 C": keyOf(a), "PP1 C": keyOf(a) };
+  assert.equal(issues(pool, repeated)["PP1 C"], undefined);
+  assert.match(
+    issues(pool, { ...repeated, "F2 C": keyOf(a) })["F1 C"],
+    /Duplicate/,
+  );
+  assert.match(issues([], plan)["F1 C"], /Stale/);
+  assert.match(issues(pool, { "F1 LW": keyOf(c) })["F1 LW"], /Injured/);
+  assert.ok(slots.length > 40);
+});
