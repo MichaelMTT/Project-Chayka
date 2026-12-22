@@ -14,6 +14,12 @@ export function ClubReport({
   const expiring = after.filter((p) => p.term === 1),
     prior = before.filter((p) => p.term === 1);
   const boards = home ? sessionBoards.get(d) : undefined;
+  const gaps = (pool: Player[]) =>
+    slots
+      .slice(0, 20)
+      .filter(
+        (s) => !pool.some((p) => keyOf(p) === boards?.NHL[s] && !p.injury),
+      );
   const vacancies = boards
     ? slots
         .slice(0, 20)
@@ -32,6 +38,26 @@ export function ClubReport({
         side and two goalies. Counts healthy primary positions only. No roster
         changes applied.
       </p>
+      <p>
+        Signed roster · {before.length} → {after.length} · Injured{" "}
+        {before.filter((p) => p.injury).length} →{" "}
+        {after.filter((p) => p.injury).length}
+      </p>
+      <p>
+        Unknown fields after proposal · Salary{" "}
+        {after.filter((p) => !(p.salary > 0)).length} · Term{" "}
+        {after.filter((p) => !(p.term > 0)).length} · Contract type{" "}
+        {after.filter((p) => ![0, 1].includes(p.typeCode)).length}. Waiver
+        clearance and retention unavailable.
+      </p>
+      {boards && (
+        <p>
+          Local vacancies · {gaps(before).length} → {vacancies.length} · Newly
+          open{" "}
+          {vacancies.filter((s) => !gaps(before).includes(s)).join(", ") ||
+            "None"}
+        </p>
+      )}
       <div className="clubFields">
         {outlook.map((r, i) => (
           <span key={r.position}>

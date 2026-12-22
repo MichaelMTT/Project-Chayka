@@ -257,6 +257,29 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
                     {history ?? (p ? "No verified selection" : "Unresolved")} ·{" "}
                     {b.entries.find((e) => e.id === id)?.notes}
                   </p>
+                  {rank > 0 && history && /Pick \d+$/.test(history) && (
+                    <p>
+                      Recorded pick minus mock rank ·{" "}
+                      {Number(history.split("Pick ").pop()) - rank}
+                    </p>
+                  )}
+                  {confirmed && (
+                    <button
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Remove this snapshot link? Notes and mock picks will stay on the original board.",
+                          )
+                        ) {
+                          const links = { ...j.links };
+                          delete links[link];
+                          save({ ...j, links });
+                        }
+                      }}
+                    >
+                      Undo confirmation
+                    </button>
+                  )}
                   {p ? (
                     <button onClick={() => open(p)}>Profile · {p.name}</button>
                   ) : (
@@ -278,8 +301,8 @@ export function GMJournal({ d, open, career }: Props & { career: string }) {
                             });
                         }}
                       >
-                        Confirm {q.name} · {q.position} · {d.teams[q.team]} #
-                        {q.playerId}
+                        Confirm {q.name} · {q.bio.birth ?? "Birth unknown"} ·{" "}
+                        {q.position} · {d.teams[q.team]} #{q.playerId}
                       </button>
                     ))
                   )}

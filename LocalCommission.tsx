@@ -1,3 +1,4 @@
+import { currentOnly } from "./commission.mjs";
 import { useMemo, useState } from "react";
 import type { League } from "./main";
 import {
@@ -130,6 +131,7 @@ function RoomPanel({
     )
       return;
     const proposals = room.proposals.map((p) =>
+      p.version === d.version &&
       p.clubs.includes(club) &&
       ["draft", "offered", "countered", "accepted"].includes(status(p).phase)
         ? advance(p, "invalidate", p.clubs.indexOf(club))
@@ -157,6 +159,7 @@ function RoomPanel({
       .map((id) => title(id) + " needs a GM"),
   ];
   function store(p: Proposal, entry: string) {
+    currentOnly(p, d.version);
     const errors = checks(p);
     if (
       errors.length &&
@@ -342,7 +345,11 @@ function RoomPanel({
       )}
       <h3>
         Review queue ·{" "}
-        {room.proposals.filter((p) => status(p).phase === "accepted").length}{" "}
+        {
+          room.proposals.filter(
+            (p) => p.version === d.version && status(p).phase === "accepted",
+          ).length
+        }{" "}
         awaiting commissioner
       </h3>
       {room.proposals.map((p) => {
@@ -355,6 +362,7 @@ function RoomPanel({
           label: string,
           assets?: number[][],
         ) {
+          if (p.version !== d.version) return null;
           return (
             <button
               key={action + side}
@@ -376,6 +384,12 @@ function RoomPanel({
               {title(p.clubs[0])} ↔ {title(p.clubs[1])}
             </legend>
             {summary(p)}
+            {p.version !== d.version && (
+              <p>
+                Archived revision · Decisions retained. Start a new proposal for
+                this snapshot.
+              </p>
+            )}
             <div className="clubFields">
               {s.phase === "draft" &&
                 button("offer", s.author, gm(s.author) + " offer")}

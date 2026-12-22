@@ -169,3 +169,11 @@ export function problems(
   }
   return errors;
 }
+
+export function currentOnly(p: Proposal, version: string) {
+  if (p.version !== version)
+    throw Error(
+      "Stale save revision. Keep this history and create a new proposal.",
+    );
+  return p;
+}
