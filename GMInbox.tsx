@@ -1,3 +1,6 @@
+import { GMJournal } from "./GMJournal";
+import { payroll } from "./Hockey";
+import { thresholds, journalKey, dueWithin } from "./career.mjs";
 import { useState } from "react";
 import type { Props } from "./Hockey";
 import type { Player } from "./main";
@@ -40,9 +43,45 @@ function alerts(d: Props["d"], career: string) {
         });
       }
   }
+  const limits = thresholds(career),
+    cap = d.overview.cap,
+    estimate = payroll(d);
+  if (cap && estimate != null && (estimate * 100) / cap >= limits.cap)
+    result.push({
+      id: JSON.stringify(["cap", d.overview.year, limits.cap]),
+      text:
+        "Estimated cap usage · " + ((100 * estimate) / cap).toFixed(1) + "%",
+      source: "Roster salary model · before retention and other adjustments",
+    });
   const rows = depth(d);
   for (const { p, unique, signed } of rows) {
     if (!unique || p.owner !== d.controlledTeam) continue;
+    const line = p.stats.find(
+      (s) =>
+        !s.goalie &&
+        s.league === 0 &&
+        s.year === d.overview.year &&
+        s.game_type === 0 &&
+        s.team === p.owner,
+    );
+    if (
+      line &&
+      line.values.points != null &&
+      line.values.points >= limits.points
+    )
+      result.push({
+        id: JSON.stringify(["points", keyOf(p), line.year, limits.points]),
+        text: p.name + " · " + line.values.points + " points",
+        source: "Imported NHL regular season · team line",
+        p,
+      });
+    if (p.injury && dueWithin(day, p.injury.back, limits.days))
+      result.push({
+        id: JSON.stringify(["return", keyOf(p), p.injury.back]),
+        text: "Upcoming return · " + p.name + " · " + p.injury.back,
+        source: "Saved return date",
+        p,
+      });
     if (p.injury)
       result.push({
         id: JSON.stringify(["injury", keyOf(p), p.injury.start, p.injury.back]),
@@ -57,11 +96,11 @@ function alerts(d: Props["d"], career: string) {
         source: "Saved injury record",
         p,
       });
-    if (signed && p.term === 1)
+    if (signed && p.term <= limits.term)
       result.push({
         id: JSON.stringify(["expiry", keyOf(p), d.overview.year]),
         text: "Expiring · " + p.name,
-        source: "Saved contract · 1 year remaining",
+        source: "Saved contract · " + p.term + " yr remaining",
         p,
       });
   }
@@ -103,6 +142,18 @@ export function GMInbox({ d, open }: Props) {
     [dismissed, view] = useState(false),
     [, refresh] = useState(0),
     [error, tell] = useState("");
+  const [until, snooze] = useState(""),
+    [sleeping, showSleep] = useState(false);
+  const today = d.overview.simulationDate,
+    limits = thresholds(career);
+  function delay(id: string, date: string) {
+    try {
+      localStorage.setItem(alertKey(career, id) + "/until", date);
+      refresh((n) => n + 1);
+    } catch {
+      tell("Cannot update snooze.");
+    }
+  }
   const items = career ? alerts(d, career) : [];
   function mark(id: string, state: string) {
     try {
@@ -114,7 +165,13 @@ export function GMInbox({ d, open }: Props) {
   }
   const rows = items
     .map((a) => ({ ...a, state: localStorage.getItem(alertKey(career, a.id)) }))
-    .filter((a) => (a.state === "dismissed") === dismissed);
+    .filter((a) => {
+      const wake = localStorage.getItem(alertKey(career, a.id) + "/until");
+      return dismissed
+        ? a.state === "dismissed"
+        : a.state !== "dismissed" &&
+            Boolean(today && wake && wake > today) === sleeping;
+    });
   return (
     <details className="clubTools">
       <summary>GM inbox · {career || "Select career"}</summary>
@@ -143,6 +200,8 @@ export function GMInbox({ d, open }: Props) {
           onClick={() => {
             choose(name.trim());
             view(false);
+            showSleep(false);
+            snooze("");
           }}
         >
           Open inbox
@@ -153,10 +212,91 @@ export function GMInbox({ d, open }: Props) {
           </button>
         )}
       </div>
+      {career && (
+        <>
+          <GMJournal key={career} career={career} d={d} open={open} />
+          <details>
+            <summary>Alert thresholds</summary>
+            <div className="clubFields">
+              {(Object.keys(limits) as (keyof typeof limits)[]).map((k) => (
+                <label key={k}>
+                  {
+                    {
+                      points: "Regular points",
+                      term: "Expiry within years",
+                      days: "Return within days",
+                      cap: "Estimated cap %",
+                    }[k]
+                  }
+                  <input
+                    type="number"
+                    min="0"
+                    max="999"
+                    value={limits[k]}
+                    onChange={(e) => {
+                      try {
+                        localStorage.setItem(
+                          journalKey(career) + "/limits",
+                          JSON.stringify({
+                            ...limits,
+                            [k]: Math.max(
+                              0,
+                              Math.min(999, Math.round(+e.target.value)),
+                            ),
+                          }),
+                        );
+                        refresh((n) => n + 1);
+                      } catch {
+                        tell("Cannot save thresholds.");
+                      }
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          </details>
+          <div className="clubFields">
+            {!dismissed && (
+              <button onClick={() => showSleep(!sleeping)}>
+                {sleeping ? "Show active" : "Show snoozed"}
+              </button>
+            )}
+            {!dismissed && !sleeping && (
+              <>
+                <label>
+                  Snooze until simulation date
+                  <input
+                    type="date"
+                    value={until}
+                    onChange={(e) => snooze(e.target.value)}
+                  />
+                </label>
+                <button onClick={() => rows.forEach((a) => mark(a.id, "read"))}>
+                  Read all visible
+                </button>
+              </>
+            )}
+            <button
+              onClick={() => {
+                if (confirm("Update all visible alerts?"))
+                  rows.forEach((a) => {
+                    delay(a.id, "");
+                    mark(a.id, dismissed || sleeping ? "" : "dismissed");
+                  });
+              }}
+            >
+              {dismissed || sleeping
+                ? "Restore all visible"
+                : "Dismiss all visible"}
+            </button>
+          </div>
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
       {career && (
         <p role="status">
-          {rows.length} {dismissed ? "dismissed" : "active"} alerts
+          {rows.length}{" "}
+          {dismissed ? "dismissed" : sleeping ? "snoozed" : "active"} alerts
         </p>
       )}
       {rows.map((a) => (
@@ -167,6 +307,14 @@ export function GMInbox({ d, open }: Props) {
           </summary>
           <p>{a.source}</p>
           <div className="clubFields">
+            {!dismissed && (
+              <button
+                disabled={!sleeping && (!today || until <= today)}
+                onClick={() => delay(a.id, sleeping ? "" : until)}
+              >
+                {sleeping ? "Wake alert" : "Snooze"}
+              </button>
+            )}
             {a.p && <button onClick={() => open(a.p!)}>Open player</button>}
             {!dismissed && (
               <button onClick={() => mark(a.id, a.state ? "" : "read")}>

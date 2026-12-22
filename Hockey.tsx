@@ -1,3 +1,5 @@
+import { LeagueReports, PeerTable } from "./LeagueReports";
+import { rates } from "./analytics.mjs";
 import { Scouting } from "./Scouting";
 import { TradeDesk } from "./TradeDesk";
 import { LineBoards } from "./LineBoards";
@@ -73,6 +75,8 @@ const categories: Record<number, string> = {
 };
 const leagues: Record<number, string> = { 0: "NHL", 1: "AHL" };
 const skater = {
+  points_pg: "PTS/G",
+  goals_pg: "G/G",
   gp: "GP",
   goals: "G",
   assists: "A",
@@ -89,6 +93,7 @@ const skater = {
   toi_avg: "TOI/G",
 };
 const goalie = {
+  saves_pg: "SV/G",
   gp: "GP",
   wins: "W",
   losses: "L",
@@ -107,7 +112,7 @@ function fmt(key: string, v: number | null) {
     return (
       Math.floor(v / 60) + ":" + String(Math.floor(v % 60)).padStart(2, "0")
     );
-  if (key === "save_pct") return v.toFixed(3);
+  if (key.endsWith("_pg") || key === "save_pct") return v.toFixed(3);
   if (key === "gaa") return v.toFixed(2);
   if (key === "shot_pct") return (100 * v).toFixed(1) + "%";
   return String(v);
@@ -360,7 +365,7 @@ export function Statistics({ d, open }: Props) {
           categories[s.game_type] === mode &&
           s.goalie === g,
       )
-      .map((s) => ({ p, s })),
+      .map((s) => ({ p, s: rates(s) })),
   );
   const teams = [...new Set(all.map((r) => r.s.team))].sort((a, b) =>
     (d.teams[a] || "").localeCompare(d.teams[b] || ""),
@@ -386,6 +391,7 @@ export function Statistics({ d, open }: Props) {
     <main className="work">
       <small>{d.slot} / LEAGUE</small>
       <h1>Statistics</h1>
+      <LeagueReports d={d} open={open} />
       <div className="tools">
         <Filters
           label="Player group"
@@ -469,6 +475,11 @@ export function Statistics({ d, open }: Props) {
             {visible.length} team stat lines · Rates, averages and goalie wins
             calculated from stored totals.
           </p>
+          <PeerTable
+            key={[year, league, mode, group].join("/")}
+            d={d} open={open} cols={cols} visible={visible}
+            all={all.filter(({ s }) => (s.values.gp ?? 0) >= min)}
+          />
           <section className="sheet">
             <table>
               <thead>
