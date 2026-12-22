@@ -24,18 +24,19 @@ import { Managers, readBoard, type Checkpoint } from "./Progress";
 const media = create<{ rev: number }>(() => ({ rev: 0 }));
 export function Avatar({ p, large = false }: { p: Player; large?: boolean }) {
   const rev = media((s) => s.rev);
-  const [src, set] = useState<string | null>(null);
+  const [loaded, set] = useState<{ player: Player; rev: number; url: string | null }>();
+  const src = loaded?.player === p && loaded.rev === rev ? loaded.url : null;
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    set(null);
+    set(undefined);
     let valid = true;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       observer.disconnect();
       window.ice
-        .photos("get", p.offset)
+        .photos("get", p.offset, { playerId: p.playerId, version: "", png: "" })
         .then((url) => {
-          if (valid) set(url || null);
+          if (valid) set({ player: p, rev, url });
         })
         .catch(() => {});
     });
@@ -214,10 +215,24 @@ export function PhotoControls({
   version?: string;
 }) {
   const [msg, set] = useState("");
+  const rev = media((s) => s.rev);
+  const [source, identify] = useState("");
+  useEffect(() => {
+    identify("");
+    if (!p || !version) return;
+    let active = true;
+    window.ice
+      .photos("source", p.offset, { playerId: p.playerId, version, png: "" })
+      .then((label) => { if (active) identify(label || "Unavailable"); })
+      .catch(() => { if (active) identify("Unavailable"); });
+    return () => { active = false; };
+  }, [p, version, rev]);
   async function change(action: string) {
     try {
       if (action === "game") set("Reading local game portraits...");
-      const result = await window.ice.photos(action, p?.offset);
+      const result = await window.ice.photos(action, p?.offset,
+        p && version ? { playerId: p.playerId, version, png: "" } : undefined,
+      );
       if (result) {
         media.setState((s) => ({ rev: s.rev + 1 }));
         set(result);
@@ -230,7 +245,8 @@ export function PhotoControls({
     <div className="photoTools">
       {p ? (
         <>
-          <PortraitStudio p={p} version={version!} report={set} />
+          <span role="status">Active source · {source || "Checking…"}</span>
+          <PortraitStudio key={version + "." + p.offset} p={p} version={version!} report={set} />
           <button onClick={() => change("reset")}>Reset photo</button>
         </>
       ) : (

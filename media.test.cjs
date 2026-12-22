@@ -149,6 +149,7 @@ test("warm game index skips repeated extraction and loads the enabled portrait I
     {
       app: { getPath: () => root },
       ipcMain: { handle: (n, f) => (handlers[n] = f) },
+      nativeImage: { createFromBuffer: () => ({ isEmpty: () => false }) },
     },
     () => ({ snapshot, locations: { game: root, mediaKey: "fixture" } }),
   );
@@ -158,4 +159,164 @@ test("warm game index skips repeated extraction and loads the enabled portrait I
     await handlers.photos(null, "get", one.offset),
     "data:image/png;base64,AQID",
   );
+});
+
+test("source falls through broken files, reset removes only custom", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "blue-priority-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const linked = path.join(root, "linked"),
+    game = path.join(root, "media", "fixture", "game");
+  for (const dir of [linked, game]) await fs.mkdir(dir, { recursive: true });
+  const snapshot = { version: "v", players: [one] },
+    handlers = {};
+  install(
+    {
+      app: { getPath: () => root },
+      ipcMain: { handle: (name, f) => (handlers[name] = f) },
+      dialog: { showOpenDialog: async () => ({ filePaths: [linked] }) },
+      nativeImage: {
+        createFromBuffer: (b) => ({
+          isEmpty: () => b[0] === 0,
+          getSize: () => ({ width: 512, height: 340 }),
+          toPNG: () => b,
+          resize: () => ({ toPNG: () => b }),
+        }),
+      },
+    },
+    () => ({ snapshot, locations: { mediaKey: "fixture" } }),
+  );
+  const photo = (a, data) => handlers.photos(null, a, 1, data);
+  await fs.writeFile(path.join(game, "17.png"), Buffer.from([3]));
+  await fs.writeFile(path.join(linked, "17.png"), Buffer.from([2]));
+  await photo("folder");
+  assert.equal(await photo("source"), "Linked folder");
+  await photo("upload", {
+    version: "v",
+    playerId: 1,
+    png: "data:image/png;base64,AQ==",
+  });
+  assert.equal(await photo("source"), "Custom portrait");
+  await photo("reset");
+  assert.equal(await photo("source"), "Linked folder");
+  await fs.writeFile(path.join(linked, "17.png"), Buffer.from([0]));
+  await photo("folder");
+  assert.equal(await photo("source"), "Game artwork");
+  await fs.rm(linked, { recursive: true });
+  await fs.writeFile(path.join(game, "17.png"), Buffer.from([0]));
+  await photo("unlink");
+  assert.equal(await photo("source"), "Initials");
+});
+test("switching while choosing a file cannot update the new profile", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "blue-switch-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  let snapshot = { version: "a", players: [one] },
+    handlers = {};
+  install(
+    {
+      app: { getPath: () => root },
+      ipcMain: { handle: (name, f) => (handlers[name] = f) },
+      dialog: {
+        showOpenDialog: async () => {
+          snapshot = { version: "b", players: [{ ...one, playerId: 2 }] };
+          return { filePaths: [root] };
+        },
+      },
+    },
+    () => ({ snapshot }),
+  );
+  await assert.rejects(handlers.photos(null, "folder"), /changed/i);
+  assert.equal(await handlers.photos(null, "source", 1), "Initials");
+});
+
+test("missing cached artwork retries, but a late scan cannot publish coverage", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "blue-retry-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const media = path.join(root, "media", "fixture"),
+    manifest = path.join(media, "coverage.json");
+  for (const folder of ["game", "team-art"])
+    await fs.mkdir(path.join(media, folder), { recursive: true });
+  const original = JSON.stringify({ ids: [17], found: [17], crests: 0 });
+  await fs.writeFile(manifest, original);
+  let snapshot = { players: [one] },
+    handlers = {};
+  install(
+    {
+      app: { getPath: () => root },
+      ipcMain: { handle: (k, h) => (handlers[k] = h) },
+    },
+    () => ({ snapshot, locations: { game: root, mediaKey: "fixture" } }),
+  );
+  let sent;
+  t.mock.method(
+    require("node:child_process"),
+    "execFile",
+    (_cmd, _args, _opts, cb) => ({
+      stdin: {
+        on() {},
+        end(data) {
+          sent = JSON.parse(data);
+          snapshot = { players: [{ ...one, portraitEnabled: false }] };
+          cb(null, "1");
+        },
+      },
+    }),
+  );
+  await assert.rejects(handlers.photos(null, "auto"), /changed/i);
+  assert.deepEqual(sent, [17]);
+  assert.equal(await fs.readFile(manifest, "utf8"), original);
+  assert.equal(await handlers.photos(null, "phase"), "");
+  assert.equal(await handlers.photos(null, "source", 1), "Initials");
+});
+test("switch during upload discards temporary bytes and rejects stale reset", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "blue-upload-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  let snapshot = { version: "a", players: [one] },
+    handlers = {};
+  install(
+    {
+      app: { getPath: () => root },
+      ipcMain: { handle: (k, h) => (handlers[k] = h) },
+      nativeImage: {
+        createFromBuffer: (b) => ({
+          isEmpty: () => false,
+          getSize: () => ({ width: 512, height: 340 }),
+          toPNG: () => {
+            snapshot = { version: "b", players: [one] };
+            return b;
+          },
+        }),
+      },
+    },
+    () => ({ snapshot }),
+  );
+  const data = { version: "a", playerId: 1, png: "data:image/png;base64,AQID" };
+  await assert.rejects(handlers.photos(null, "upload", 1, data), /changed/i);
+  await assert.rejects(handlers.photos(null, "reset", 1, data), /changed/i);
+  assert.deepEqual(await fs.readdir(path.join(root, "local-photos")), []);
+});
+
+test("missing and invalid portrait IDs, unsupported files and unavailable folder", async (t) => {
+  for (const portraitId of [undefined, 0, -2, 1.5, "17"])
+    assert.equal(
+      matchFolder([{ ...one, portraitId }], [String(portraitId) + ".jpg"]).size,
+      0,
+    );
+  assert.equal(matchFolder([one], ["17.gif", "Sam Example.bmp"]).size, 0);
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "blue-offline-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const handlers = {},
+    snapshot = { players: [one] };
+  await fs.mkdir(path.join(root, "local-photos"));
+  await fs.writeFile(
+    path.join(root, "local-photos", "source.json"),
+    JSON.stringify({ folder: path.join(root, "offline") }),
+  );
+  install(
+    {
+      app: { getPath: () => root },
+      ipcMain: { handle: (k, h) => (handlers[k] = h) },
+    },
+    () => ({ snapshot }),
+  );
+  assert.equal(await handlers.photos(null, "source", 1), "Initials");
 });
