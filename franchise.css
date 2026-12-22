@@ -1,4 +1,4 @@
-/* Ottawa franchise hub */
+/* Franchise hub */
 :root {
   --line: #443d47;
   --ice: #ffe0ac;
@@ -514,3 +514,39 @@ tr:hover {
 .editbox [role="status"] {
   overflow-wrap: anywhere;
 }
+
+:root { --club-accent:#86dcff; }
+.clubHeader {display:flex;align-items:center;gap:20px;border-left:4px solid var(--club-accent);padding:14px 20px;background:#151d2a}
+.clubHeader .crest {width:80px;height:80px;object-fit:contain}
+.clubHeader .text-right {margin-left:auto}
+.clubHeader .record strong,.profile .ovr,.dashboard .nextGame strong {color:var(--club-accent)}
+.management nav button[aria-current="page"],.profileNav button[aria-pressed="true"] {color:var(--club-accent);box-shadow:inset 0 -3px var(--club-accent);background:#253041}
+.profileClub,.profileNav {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.profileClub .crest {width:32px;height:32px;object-fit:contain}
+.profile .heroPhoto {width:clamp(120px,15vw,180px);height:auto;aspect-ratio:512/340;border-radius:5px;flex-shrink:0}
+.profile .heroPhoto img {width:100%;height:100%;object-fit:contain}
+.profileNav {padding:10px 0 14px;border-bottom:1px solid #364356;margin-bottom:16px}
+.profile section[hidden],.portraitStudio input[hidden]{display:none!important}
+.portraitStudio {padding:12px;border:1px dashed #637891;max-width:100%}
+.portraitStudio canvas {width:min(360px,100%);display:block;background:#111923}
+.portraitStudio label {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.portraitStudio input[type=range]{accent-color:var(--club-accent);width:60%}
+.portraitStudio legend {padding-block:10px}
+.resumeSlot {margin:10px 0 18px}
+button:focus-visible,input:focus-visible,select:focus-visible {outline:2px solid var(--club-accent);outline-offset:3px}
+@media(max-width:1120px){.dashboard>.grid.grid-cols-2{grid-template-columns:1fr}.clubHeader .crest{width:56px;height:56px}.clubHeader{gap:12px}.profileNav {gap:4px}}
+
+body:has(.management) {background:#0b1019}
+.management,.management nav {background:#111927}
+.management nav .club,.dashboard .nextGame,.clubHeader,.profile .heroPhoto {background:color-mix(in srgb,var(--club-accent) 12%,#0d1522)}
+.dashboard .nextGame {border-left:4px solid var(--club-accent)}
+.management .brand i {background:var(--club-accent);box-shadow:8px 0 #fff,16px 0 #748aa2}
+body:has(.management) button.primary {background:var(--club-accent);color:#08121c;font-weight:800}
+.profile .profileClub{display:flex}
+.clubHeader>.crest {display:block}
+.profile .photoTools {align-items:flex-start}
+.profile .portraitStudio {flex:1 1 300px}
+.profile .portraitStudio canvas {max-height:29vh;object-fit:contain}
+
+.dashboard .lastResult {padding:10px 18px;margin:0;background:#121c29;color:#c1d4eb;font-size:14px}
+.dashboard .lastResult strong {color:white}

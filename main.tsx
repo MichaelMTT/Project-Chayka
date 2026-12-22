@@ -131,7 +131,11 @@ declare global {
       gallery: (id?: string) => Promise<unknown>;
       crest: (id: number) => Promise<string | null>;
       trial: (action: string, request?: unknown) => Promise<string>;
-      photos: (action: string, offset?: number) => Promise<string | null>;
+      photos: (
+        action: string,
+        offset?: number,
+        upload?: { playerId: number; version: string; png: string },
+      ) => Promise<string | null>;
       status: () => Promise<string>;
       history(): Promise<import("./Progress").Checkpoint[]>;
       open(refresh: boolean | string): Promise<League | undefined>;
@@ -464,7 +468,7 @@ function App() {
           saved={
             message.startsWith("Saved and verified ") ? message : undefined
           }
-          key={"profile-"+league.version+"-"+profile.offset}
+          key={"profile-" + league.version + "-" + profile.offset}
           p={profile}
           d={league}
           close={() => open(undefined)}
@@ -522,22 +526,18 @@ function App() {
       ) : (
         <main className="work landing">
           <small>NHL 27　 /　 FRANCHISE COMPANION</small>
-          <h1>Explore your franchise</h1>
-          <section className="p-8">
-            <h2>Select a save slot</h2>Choose a BeAGM folder containing DATA and
-            INDEX. Blue Line verifies the pair and stores a local snapshot. Your
-            game files stay untouched.
-            <div className="mt-7">
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => run("open")}
-              >
-                Choose folder　→
-              </button>
-            </div>
-          </section>
+          <h1>Choose your franchise</h1>
           <SlotList open={(slot) => run("open", slot)} busy={busy} />
+          <details className="guide">
+            <summary>Missing a save? Choose a franchise folder</summary>
+            <p>
+              Open a single save here or change the detected folders in
+              Settings. Opening a save does not modify it.
+            </p>
+            <button disabled={busy} onClick={() => run("open")}>
+              Choose folder
+            </button>
+          </details>
           <Settings />
         </main>
       )}

@@ -67,7 +67,7 @@ export function Schedule({ data: d }: { data: League }) {
     </>
   );
 }
-function score(
+export function score(
   r: { home: number; away: number; finish: string },
   home: boolean,
 ) {
@@ -88,7 +88,7 @@ export function Standings({ data: d, browse }: Props) {
   return (
     <>
       <p>
-        {own.wins}–{own.losses}–{own.otl} · {own.points} pts · {own.gf} GF /{" "}
+        Regular season · {own.wins}–{own.losses}–{own.otl} · {own.points} pts · {own.gf} GF /{" "}
         {own.ga} GA
       </p>
       <div className="scrollbox">

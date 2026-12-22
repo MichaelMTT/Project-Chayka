@@ -21,7 +21,7 @@ const dollars = (n: number | null) =>
         maximumFractionDigits: 0,
       });
 const sum = (players: Player[]) => players.reduce((s, p) => s + p.salary, 0);
-import { Schedule, Standings, Injuries, Transactions } from "./Season";
+import { score, Schedule, Standings, Injuries, Transactions } from "./Season";
 const widgets = [
   "Schedule",
   "Standings",
@@ -31,6 +31,7 @@ const widgets = [
   "Roster depth",
   "Expiring contracts",
   "Top salaries",
+  "Scoring leaders",
 ];
 export default function Overview({
   data: d,
@@ -92,6 +93,47 @@ export default function Overview({
       <p>No matching contracts</p>
     );
   }
+  const calendar = d.overview.season;
+  const preseason =
+    !!simulationDate &&
+    !!calendar.regularStart &&
+    simulationDate < calendar.regularStart;
+  const completed = calendar.games
+    .filter(
+      (g) =>
+        g.teams.includes(id) &&
+        g.result &&
+        g.preseason === preseason &&
+        (!simulationDate || g.day <= simulationDate),
+    )
+    .sort((a, b) => b.day.localeCompare(a.day));
+  const last = completed[0];
+  const preRecord = { wins: 0, losses: 0, otl: 0 };
+  if (preseason)
+    for (const game of completed) {
+      const r = game.result!;
+      const won = game.teams[0] === id ? r.home > r.away : r.away > r.home;
+      if (won) preRecord.wins++;
+      else if (r.finish === "OT" || r.finish === "SO") preRecord.otl++;
+      else preRecord.losses++;
+    }
+  const leaders = d.players
+    .flatMap((player) =>
+      player.stats
+        .filter(
+          (s) =>
+            !s.goalie &&
+            s.year === d.overview.year &&
+            s.team === id &&
+            s.league === 0 &&
+            s.game_type === (preseason ? 9 : 0) &&
+            s.values.points != null &&
+            (s.values.gp ?? 0) > 0,
+        )
+        .map((s) => ({ player, points: s.values.points!, games: s.values.gp })),
+    )
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 5);
   const panels = [
     <Schedule data={d} />,
     <Standings data={d} browse={browse} />,
@@ -169,28 +211,67 @@ export default function Overview({
       <p>Five largest annual salaries on this roster</p>
       {list(signed.slice(0, 5))}
     </>,
+    <>
+      <p>
+        NHL {preseason ? "preseason" : "regular season"} · Points with this club
+      </p>
+      {leaders.length ? (
+        leaders.map(({ player, points, games }) => (
+          <button
+            className="person"
+            key={player.offset}
+            onClick={() => browse(id, player)}
+          >
+            <span>{player.position}</span>
+            <strong>
+              <Avatar p={player} />
+              {player.name}
+            </strong>
+            <span>{games} GP</span>
+            {points} PTS
+          </button>
+        ))
+      ) : (
+        <p>
+          {d.statsError
+            ? "Statistics unavailable for this save."
+            : "No scoring lines recorded yet."}
+        </p>
+      )}
+    </>,
   ];
-  const next = d.overview.season.games.find(
-    (g) => g.teams.includes(id) && !g.result && g.day >= (simulationDate || ""),
-  );
-  const record = d.overview.season.records.find((r) => r.team === id);
+  const next = [...d.overview.season.games]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .find(
+      (g) =>
+        g.teams.includes(id) && !g.result && g.day >= (simulationDate || ""),
+    );
+  const record = preseason
+    ? calendar.games.some((g) => g.preseason && g.teams.includes(id))
+      ? preRecord
+      : undefined
+    : d.overview.season.records.find((r) => r.team === id);
   return (
     <main className="dashboard">
-      <div className="flex justify-between items-center">
+      <div className="clubHeader">
+        <Crest d={d} team={id} />
         <div>
           <small>
-            {d.slot}　 /　 {d.checksums} TABLE CHECKSUMS PASSED
+            {d.slot} {d.overview.year && " · " + d.overview.year}{" "}
+            {preseason && " · Preseason"}
           </small>
           <h1>{d.teams[id]}</h1>
           {record && (
             <div className="record">
               {record.wins} W / {record.losses} L / {record.otl} OTL{" "}
-              <strong>{record.points} pts</strong>
+              {"points" in record && (
+                <strong>{String(record.points)} pts</strong>
+              )}
             </div>
           )}
         </div>
         <div className="text-right">
-          <small>SIMULATION DATE</small>
+          <small>FRANCHISE DATE</small>
           <h2>
             {simulationDate
               ? new Date(simulationDate + "T00:00:00Z").toLocaleDateString(
@@ -201,6 +282,13 @@ export default function Overview({
           </h2>
         </div>
       </div>
+      {last?.result && (
+        <p className="lastResult">
+          Last result · {last.day} ·{" "}
+          {d.teams[last.teams[0] === id ? last.teams[1] : last.teams[0]]} ·{" "}
+          <strong>{score(last.result, last.teams[0] === id)}</strong>
+        </p>
+      )}
       {next && (
         <div className="nextGame">
           <small>Next game</small>

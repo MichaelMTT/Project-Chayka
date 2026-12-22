@@ -1,5 +1,5 @@
 import { NativeBatch, LinePlan, ScratchMove } from "./Native";
-import { Avatar, PhotoControls } from "./Workspace";
+import { Avatar, PhotoControls, Crest } from "./Workspace";
 import React, { useState, useEffect, useRef } from "react";
 import type { League, Player } from "./main";
 
@@ -119,6 +119,7 @@ export function Profile({
   p: Player;
   close: () => void;
 }) {
+  const [panel, selectPanel] = useState("Overview");
   const dialog = useRef<HTMLDialogElement>(null);
   function dismiss() {
     const editor = dialog.current?.querySelector(".editbox");
@@ -145,7 +146,8 @@ export function Profile({
       className="profile"
     >
       <div className="flex justify-between items-center gap-4">
-        <small>
+        <small className="profileClub">
+          <Crest d={d} team={p.team} />
           {d.teams[p.team]}　/　{pos(p)}
         </small>
         <button onClick={dismiss}>Close ×</button>
@@ -170,91 +172,112 @@ export function Profile({
       </div>
       {saved && <p role="status">{saved}</p>}
       <PlayerEditor d={d} p={p} />
-      <PhotoControls p={p} />
-      <small>
-        {p.portraitEnabled && p.portraitId > 0
-          ? "Portrait ID " + p.portraitId
-          : "No enabled portrait ID"}
-      </small>
-      <div className="facts">
-        {[
-          [
-            "Born",
-            [b.birth, age(p, d) != null ? "Age " + age(p, d) : null]
-              .filter(Boolean)
-              .join(" · "),
-          ],
-          ["Hometown", [p.city, b.nationality].filter(Boolean).join(" · ")],
-          ["Size", [b.height, b.weight].filter(Boolean).join(" · ")],
-          ["Draft", b.draft],
-          ["Contract", breakdown(p)],
-          ["Rights holder", p.owner >= 0 ? d.teams[p.owner] : null],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <small>{k}</small>
-            {v || "Unavailable"}
-          </div>
-        ))}
-      </div>
-      {p.injury && (
-        <p className="notice">
-          Injury flagged · Estimated return {p.injury.back ?? "unavailable"}
-        </p>
-      )}
-      <h2>Season statistics</h2>
-      {!p.stats.length && (
-        <p>
-          {d.statsError
-            ? "Stats unavailable"
-            : "No season lines for this player."}
-        </p>
-      )}
-      {[false, true].map((g) => {
-        const lines = p.stats.filter((l) => l.goalie === g);
-        const columns = Object.entries(g ? goalie : skater);
-        return lines.length ? (
-          <div className="sheet" key={String(g)}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Season</th>
-                  <th>Club</th>
-                  {columns.map(([k, v]) => (
-                    <th key={k}>{v}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((l, i) => (
-                  <tr key={i}>
-                    <td>
-                      {seasonName(l.year)} ·{" "}
-                      {leagues[l.league] ?? "League " + l.league}{" "}
-                      {categories[l.game_type] ?? l.game_type}
-                    </td>
-                    <td>{d.teams[l.team] ?? "—"}</td>
-                    {columns.map(([k]) => (
-                      <td key={k}>{fmt(k, l.values[k])}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null;
-      })}
-      <h2>Attributes</h2>
-      <div className="ratings">
-        {Object.entries(b.attributes)
-          .sort((a, b) => b[1] - a[1])
-          .map(([k, v]) => (
+      <nav className="profileNav" aria-label="Player sections">
+        {["Overview", "Player attributes", "Statistics", "Portrait"].map(
+          (tab) => (
+            <button
+              key={tab}
+              aria-pressed={panel === tab}
+              onClick={() => selectPanel(tab)}
+            >
+              {tab}
+            </button>
+          ),
+        )}
+      </nav>
+      <section hidden={panel !== "Portrait"}>
+        <PhotoControls p={p} version={d.version} />
+        <small>
+          {p.portraitEnabled && p.portraitId > 0
+            ? "Portrait ID " + p.portraitId
+            : "No enabled portrait ID"}
+        </small>
+      </section>
+      <section hidden={panel !== "Overview"}>
+        <div className="facts">
+          {[
+            [
+              "Born",
+              [b.birth, age(p, d) != null ? "Age " + age(p, d) : null]
+                .filter(Boolean)
+                .join(" · "),
+            ],
+            ["Hometown", [p.city, b.nationality].filter(Boolean).join(" · ")],
+            ["Size", [b.height, b.weight].filter(Boolean).join(" · ")],
+            ["Draft", b.draft],
+            ["Contract", breakdown(p)],
+            ["Rights holder", p.owner >= 0 ? d.teams[p.owner] : null],
+          ].map(([k, v]) => (
             <div key={k}>
-              <strong>{v}</strong>
-              {k}
-              <meter min="0" max="99" value={v} />
+              <small>{k}</small>
+              {v || "Unavailable"}
             </div>
           ))}
-      </div>
+        </div>
+        {p.injury && (
+          <p className="notice">
+            Injury flagged · Estimated return {p.injury.back ?? "unavailable"}
+          </p>
+        )}
+      </section>
+      <section hidden={panel !== "Statistics"}>
+        <h2>Season statistics</h2>
+        {!p.stats.length && (
+          <p>
+            {d.statsError
+              ? "Stats unavailable"
+              : "No season lines for this player."}
+          </p>
+        )}
+        {[false, true].map((g) => {
+          const lines = p.stats.filter((l) => l.goalie === g);
+          const columns = Object.entries(g ? goalie : skater);
+          return lines.length ? (
+            <div className="sheet" key={String(g)}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Season</th>
+                    <th>Club</th>
+                    {columns.map(([k, v]) => (
+                      <th key={k}>{v}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l, i) => (
+                    <tr key={i}>
+                      <td>
+                        {seasonName(l.year)} ·{" "}
+                        {leagues[l.league] ?? "League " + l.league}{" "}
+                        {categories[l.game_type] ?? l.game_type}
+                      </td>
+                      <td>{d.teams[l.team] ?? "—"}</td>
+                      {columns.map(([k]) => (
+                        <td key={k}>{fmt(k, l.values[k])}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null;
+        })}
+      </section>
+      <section hidden={panel !== "Player attributes"}>
+        <h2>Attributes</h2>
+        <div className="ratings">
+          {Object.entries(b.attributes)
+            .sort((a, b) => b[1] - a[1])
+            .map(([k, v]) => (
+              <div key={k}>
+                <strong>{v}</strong>
+                {k}
+                <meter min="0" max="99" value={v} />
+              </div>
+            ))}
+        </div>
+      </section>
     </dialog>
   );
 }

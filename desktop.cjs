@@ -509,6 +509,13 @@ app
           const has=text=>document.body.innerText.includes(text)
           const change=async(el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));await pause()}
           check('profile',document.querySelector('dialog h1')?.innerText===name)
+          for(const [tabName, expected] of [['Statistics','Season statistics'],['Player attributes','Attributes'],['Portrait','Blue Line only'],['Overview','Born']]){
+            const control=Array.from(document.querySelectorAll('.profileNav button')).find(b=>b.textContent===tabName)
+            check(tabName,!!control)
+            control.click()
+            await pause()
+            check(tabName+' content',document.querySelector('dialog > section:not(.editbox):not([hidden])')?.textContent.includes(expected))
+          }
           document.querySelector('dialog button').click()
           await pause()
           await tab('Photos')

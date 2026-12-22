@@ -63,7 +63,156 @@ export function Avatar({ p, large = false }: { p: Player; large?: boolean }) {
     </span>
   );
 }
-export function PhotoControls({ p }: { p?: Player }) {
+function PortraitStudio({
+  p,
+  version,
+  report,
+}: {
+  p: Player;
+  version: string;
+  report: (s: string) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null),
+    input = useRef<HTMLInputElement>(null);
+  const [photo, show] = useState<ImageBitmap>(),
+    [zoom, scale] = useState(1),
+    [x, pan] = useState(50),
+    [y, tilt] = useState(50),
+    [busy, wait] = useState(false);
+  useEffect(() => () => photo?.close(), [photo]);
+  useEffect(() => {
+    if (!photo) return;
+    const ctx = canvas.current!.getContext("2d")!;
+    const ratio = Math.max(512 / photo.width, 340 / photo.height) * zoom;
+    const width = photo.width * ratio,
+      height = photo.height * ratio;
+    ctx.clearRect(0, 0, 512, 340);
+    ctx.drawImage(
+      photo,
+      ((512 - width) * x) / 100,
+      ((340 - height) * y) / 100,
+      width,
+      height,
+    );
+  }, [photo, zoom, x, y]);
+  async function preview(file?: File) {
+    if (!file || busy) return;
+    report("");
+    wait(true);
+    try {
+      if (
+        !/^image\/(jpeg|png|webp)$/.test(file.type) ||
+        file.size > 12 * 1024 * 1024
+      )
+        throw Error("Choose a PNG, JPEG or WebP image up to 12 MB.");
+      const bitmap = await createImageBitmap(file);
+      if (bitmap.width * bitmap.height > 40000000) {
+        bitmap.close();
+        throw Error("Choose an image below 40 megapixels.");
+      }
+      scale(1);
+      pan(50);
+      tilt(50);
+      show(bitmap);
+    } catch (e) {
+      report(e instanceof Error ? e.message : "Could not open this image.");
+    } finally {
+      wait(false);
+    }
+  }
+  async function save() {
+    wait(true);
+    try {
+      const result = await window.ice.photos("upload", p.offset, {
+        playerId: p.playerId,
+        version,
+        png: canvas.current!.toDataURL("image/png"),
+      });
+      if (!result) throw Error("Reopen the player and try again.");
+      media.setState((s) => ({ rev: s.rev + 1 }));
+      report(result);
+      show(undefined);
+    } catch (e) {
+      report(String(e));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div
+      className="portraitStudio"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        void preview(e.dataTransfer.files[0]);
+      }}
+    >
+      <input
+        ref={input}
+        hidden
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={(e) => {
+          void preview(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <button disabled={busy} onClick={() => input.current?.click()}>
+        <Camera size={15} /> Choose photo
+      </button>
+      <span> or drop an image · Blue Line only</span>
+      {photo && (
+        <fieldset disabled={busy}>
+          <legend>Preview portrait</legend>
+          <canvas
+            width={512}
+            height={340}
+            ref={canvas}
+            aria-label="Cropped portrait preview"
+          />
+          <label>
+            Zoom
+            <input
+              type="range"
+              min="1"
+              max="4"
+              step=".05"
+              value={zoom}
+              onChange={(e) => scale(+e.target.value)}
+            />
+          </label>
+          <label>
+            Horizontal
+            <input
+              type="range"
+              value={x}
+              onChange={(e) => pan(+e.target.value)}
+            />
+          </label>
+          <label>
+            Vertical
+            <input
+              type="range"
+              value={y}
+              onChange={(e) => tilt(+e.target.value)}
+            />
+          </label>
+          <button className="primary" onClick={save}>
+            Save portrait
+          </button>
+          <button onClick={() => show(undefined)}>Cancel</button>
+        </fieldset>
+      )}
+    </div>
+  );
+}
+export function PhotoControls({
+  p,
+  version,
+}: {
+  p?: Player;
+  version?: string;
+}) {
   const [msg, set] = useState("");
   async function change(action: string) {
     try {
@@ -81,9 +230,7 @@ export function PhotoControls({ p }: { p?: Player }) {
     <div className="photoTools">
       {p ? (
         <>
-          <button onClick={() => change("choose")}>
-            <Camera size={15} /> Choose photo
-          </button>
+          <PortraitStudio p={p} version={version!} report={set} />
           <button onClick={() => change("reset")}>Reset photo</button>
         </>
       ) : (
@@ -121,6 +268,91 @@ type Props = {
   status: string;
 };
 export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
+  const [library, tell] = useState("");
+  const rev = media((s) => s.rev);
+  useEffect(() => {
+    let live = true,
+      timer: number | undefined,
+      serial = 0;
+    async function index() {
+      const job = ++serial;
+      window.clearInterval(timer);
+      timer = window.setInterval(
+        () =>
+          window.ice
+            .photos("phase")
+            .then((s) => {
+              if (live && serial === job && s) tell(s);
+            })
+            .catch(() => {}),
+        800,
+      );
+      try {
+        const result = await window.ice.photos("auto");
+        if (!live || job !== serial) return;
+        tell("");
+        if (result) media.setState((s) => ({ rev: s.rev + 1 }));
+      } catch {
+        if (live && serial === job)
+          tell("Artwork unavailable · Retry in Photos");
+      } finally {
+        if (job === serial) window.clearInterval(timer);
+      }
+    }
+    void index();
+    window.addEventListener("blue-locations", index);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      window.removeEventListener("blue-locations", index);
+    };
+  }, [d.version]);
+  useEffect(() => {
+    const team = d.controlledTeam;
+    const art = team === null ? undefined : d.artwork?.[team];
+    let live = true;
+    if (art != null)
+      window.ice
+        .crest(art)
+        .then((url) => {
+          if (!live || !url) return;
+          const image = new Image();
+          image.onload = () => {
+            if (!live) return;
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 32;
+            const ctx = canvas.getContext("2d")!;
+            ctx.drawImage(image, 0, 0, 32, 32);
+            const data = ctx.getImageData(0, 0, 32, 32).data;
+            const bins = new Map<number, number>();
+            for (let i = 0; i < data.length; i += 4) {
+              const [r, g, b, a] = data.slice(i, i + 4);
+              if (a < 190 || Math.max(r, g, b) - Math.min(r, g, b) < 48)
+                continue;
+              const hue =
+                Math.round(
+                  ((Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180) /
+                    Math.PI +
+                    360) /
+                    15,
+                ) % 24;
+              bins.set(hue, (bins.get(hue) || 0) + 1);
+            }
+            const hue = [...bins].sort((a, b) => b[1] - a[1])[0]?.[0];
+            if (hue != null)
+              document.documentElement.style.setProperty(
+                "--club-accent",
+                "hsl(" + hue * 15 + " 85% 74%)",
+              );
+          };
+          image.src = url;
+        })
+        .catch(() => tell("Club crest unavailable"));
+    return () => {
+      live = false;
+      document.documentElement.style.removeProperty("--club-accent");
+    };
+  }, [d, rev]);
   const [q, set] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const found = q.trim()
@@ -224,7 +456,11 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
             </section>
           )}
         </div>
-        <time>{d.overview.simulationDate}</time>
+        {library ? (
+          <small role="status">{library}</small>
+        ) : (
+          <time>{d.overview.simulationDate}</time>
+        )}
         <button
           className={status === "changed" ? "primary" : "sync"}
           disabled={busy}
@@ -250,8 +486,8 @@ export function Photos({ d }: { d: League }) {
       <section className="guide">
         <h2>Link a portrait folder</h2>
         <p>
-          Choose a folder containing PNG or JPEG files. Blue Line reads them
-          locally. Keep the folder in place.
+          Choose a folder containing PNG, JPEG or WebP files. Blue Line reads
+          them locally. Keep the folder in place.
         </p>
         <PhotoControls />
         <h2>Match by name or portrait ID</h2>
@@ -831,7 +1067,23 @@ export function SlotList({
     wait(true);
     tell(key ? "Checking " + key + "…" : "Reading save folder…");
     try {
-      set(await window.ice.slots(key));
+      const result = await window.ice.slots(key);
+      set(result);
+      if (!key && !active) {
+        const newest = result
+          .filter((c) => c.modified > 0 && c.state === "Unverified")
+          .sort((a, b) => b.modified - a.modified)[0];
+        if (
+          newest &&
+          !result.some(
+            (c) =>
+              c.modified > newest.modified && c.state.startsWith("Verified"),
+          )
+        ) {
+          tell("Reading the latest franchise…");
+          set(await window.ice.slots(newest.slot));
+        }
+      }
       tell("");
     } catch (e) {
       tell(String(e));
@@ -845,6 +1097,14 @@ export function SlotList({
     window.addEventListener("blue-locations", rescan);
     return () => window.removeEventListener("blue-locations", rescan);
   }, []);
+  const latest = cards
+    .filter(
+      (c) =>
+        c.modified > 0 &&
+        c.state !== "Incomplete or unsupported" &&
+        c.state !== "Check slot metadata",
+    )
+    .sort((a, b) => b.modified - a.modified)[0];
   const rows = cards
     .filter((c) =>
       (c.slot + " " + (c.team ?? ""))
@@ -861,6 +1121,16 @@ export function SlotList({
   return (
     <section className="guide">
       <h2>Franchise saves</h2>
+      {latest && !active && (
+        <button
+          className="primary resumeSlot"
+          disabled={busy || loading}
+          onClick={() => open(latest.slot)}
+        >
+          Open latest · {latest.team || latest.slot}{" "}
+          {Number(latest.slot.slice(5)) >= 12 ? "(autosave)" : ""}
+        </button>
+      )}
       <div className="tools">
         <input
           aria-label="Filter franchises"
@@ -892,7 +1162,7 @@ export function SlotList({
         {msg ||
           (!cards.length
             ? "Choose a save folder in Settings."
-            : "Inspect a slot to verify it and read franchise details.")}
+            : "Inspect a save to show team details. Opening a save leaves the original untouched.")}
       </p>
       {rows.length === 0 && cards.length > 0 && !loading && (
         <p>No saves match your filter.</p>
@@ -913,6 +1183,7 @@ export function SlotList({
                   <strong>{c.team || c.slot}</strong>
                   <span>
                     {c.team && c.slot + " · "}
+                    {c.year ? c.year + " · " : ""}
                     {n < 12 ? "Manual" : n <= 14 ? "Autosave" : "Unknown"}
                     {active === c.slot ? " · Current" : ""}
                   </span>
@@ -923,7 +1194,7 @@ export function SlotList({
                 <span>
                   {c.record
                     ? [
-                        c.record,
+                        "Regular season " + c.record,
                         c.points != null ? c.points + " pts" : "",
                         c.games != null ? c.games + " GP" : "",
                       ]
