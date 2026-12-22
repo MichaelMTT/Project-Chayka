@@ -79,5 +79,83 @@ test("pair status and bounded local portrait import", async (t) => {
 test("empty normalized names require an enabled portrait ID", () => {
   const player = { ...one, name: "---" };
   assert.equal(matchFolder([player], ["_.png"]).size, 0);
-  assert.deepEqual([...matchFolder([player], ["_.png", "17.jpg"]).values()], ["17.jpg"]);
+  assert.deepEqual(
+    [...matchFolder([player], ["_.png", "17.jpg"]).values()],
+    ["17.jpg"],
+  );
+});
+
+test("WebP batch match and custom portrait persistence, reset and version binding", async (t) => {
+  assert.equal(matchFolder([one], ["17.webp"]).size, 1);
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "blue-gallery-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  let snapshot = { version: "a", players: [one] };
+  const launch = () => {
+    const handlers = {};
+    install(
+      {
+        app: { getPath: () => root },
+        ipcMain: { handle: (n, f) => (handlers[n] = f) },
+        nativeImage: {
+          createFromBuffer: (buf) => ({
+            isEmpty: () => false,
+            getSize: () => ({ width: 512, height: 340 }),
+            toPNG: () => buf,
+          }),
+        },
+      },
+      () => ({ snapshot }),
+    );
+    return (action, data) => handlers.photos(null, action, one.offset, data);
+  };
+  const upload = {
+    version: "a",
+    playerId: 1,
+    png: "data:image/png;base64,AQID",
+  };
+  let call = launch();
+  await assert.rejects(
+    call("upload", { ...upload, version: "old" }),
+    /changed/,
+  );
+  await assert.rejects(call("upload", { ...upload, playerId: 2 }), /changed/);
+  await assert.rejects(call("upload", { ...upload, png: "x" }), /Invalid/);
+  await call("upload", upload);
+  await call("upload", { ...upload, png: "data:image/png;base64,BAUG" });
+  snapshot = { version: "b", players: [{ ...one, name: "Renamed" }] };
+  call = launch();
+  assert.equal(await call("get"), "data:image/png;base64,BAUG");
+  await call("reset");
+  assert.equal(await call("get"), null);
+});
+
+test("warm game index skips repeated extraction and loads the enabled portrait ID", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "blue-warm-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const media = path.join(root, "media", "fixture");
+  for (const folder of ["game", "team-art"])
+    await fs.mkdir(path.join(media, folder), { recursive: true });
+  await fs.writeFile(
+    path.join(media, "coverage.json"),
+    JSON.stringify({ ids: [17], found: [17], crests: 0 }),
+  );
+  await fs.writeFile(
+    path.join(media, "game", "17.png"),
+    Buffer.from([1, 2, 3]),
+  );
+  const snapshot = { version: "a", players: [one] };
+  const handlers = {};
+  install(
+    {
+      app: { getPath: () => root },
+      ipcMain: { handle: (n, f) => (handlers[n] = f) },
+    },
+    () => ({ snapshot, locations: { game: root, mediaKey: "fixture" } }),
+  );
+  assert.equal(await handlers.photos(null, "auto"), "Game artwork up to date");
+  assert.equal(await handlers.photos(null, "phase"), "");
+  assert.equal(
+    await handlers.photos(null, "get", one.offset),
+    "data:image/png;base64,AQID",
+  );
 });
