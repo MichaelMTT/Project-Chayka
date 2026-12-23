@@ -16,6 +16,7 @@ import {
   type Entry,
 } from "./scoutModel.mjs";
 export type Tools = Props & {
+  reveal: boolean;
   b: Board;
   index: Map<string, Player | null>;
   save: (next: Board) => void;
@@ -25,8 +26,14 @@ export function ScoutBoard({
   open,
   year,
   players,
+  reveal,
   visible,
-}: Props & { year: number; players: Player[]; visible: Player[] }) {
+}: Props & {
+  reveal: boolean;
+  year: number;
+  players: Player[];
+  visible: Player[];
+}) {
   const index = useMemo(() => indexClass(players), [players]);
   const [career, setCareer] = useState(""),
     [name, setName] = useState(""),
@@ -194,8 +201,22 @@ export function ScoutBoard({
               Undo board edit
             </button>
           </div>
-          <MockDraft b={b} d={d} open={open} index={index} save={commit} />
-          <BoardActions b={b} index={index} save={commit} d={d} open={open} />
+          <MockDraft
+            b={b}
+            d={d}
+            open={open}
+            reveal={reveal}
+            index={index}
+            save={commit}
+          />
+          <BoardActions
+            b={b}
+            index={index}
+            save={commit}
+            d={d}
+            open={open}
+            reveal={reveal}
+          />
           <p>Overdue reviews · {late.length}</p>
           {late.map((e) => (
             <button
@@ -251,7 +272,8 @@ export function ScoutBoard({
                 </div>
                 {p ? (
                   <button onClick={() => open(p)}>
-                    Profile · {p.position} · {p.bio.overall ?? "—"} OVR
+                    Profile · {p.position}
+                    {reveal && <> · {p.bio.overall ?? "—"} OVR</>}
                   </button>
                 ) : (
                   <>
