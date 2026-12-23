@@ -1,3 +1,4 @@
+import { outcome } from "./feedback.mjs";
 import { useEffect, useState, useRef } from "react";
 import { create } from "zustand";
 import {
@@ -246,6 +247,7 @@ export function PhotoControls({
       {p ? (
         <>
           <span role="status">Active source · {source || "Checking…"}</span>
+          <small>Custom portraits and resets apply across franchises for this player.</small>
           <PortraitStudio key={version + "." + p.offset} p={p} version={version!} report={set} />
           <button onClick={() => change("reset")}>Reset photo</button>
         </>
@@ -723,7 +725,7 @@ export function Results({
             {played.map((g) => (
               <tr
                 key={key(g)}
-                className={pending.has(key(g)) ? "selected" : ""}
+                data-outcome={outcome(g, id)}
               >
                 <td>
                   {g.day} {pending.has(key(g)) && <b>New</b>}
@@ -733,6 +735,7 @@ export function Results({
                 </td>
                 <td>
                   <b>
+                    {({ win: "W ", loss: "L ", tie: "T ", pending: "" })[outcome(g, id)]}
                     {g.result!.away} – {g.result!.home}
                   </b>
                 </td>
