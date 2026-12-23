@@ -1,4 +1,7 @@
 """Verified subset of DB08 game results and player activity."""
+from collections import defaultdict
+from fractions import Fraction
+from itertools import groupby
 from datetime import date
 from pydantic import BaseModel
 from nhl_db_schema import tables
@@ -44,6 +47,51 @@ class Record(BaseModel):
     ga:int=0
     points:int=0
 
+def _primary(r):
+    return -r.points, r.wins + r.losses + r.otl, -r.rw, -r.row, -r.wins
+
+
+def _break_tie(group, games):
+    # https://www.nhl.com/info/standings-info/tie-breaking-procedure
+    clubs = {r.team for r in group}
+    pairs = defaultdict(list)
+    differential = defaultdict(int)
+    goals = defaultdict(int)
+    for g in games:
+        if g.preseason or not g.result:
+            continue
+        home, away = g.teams
+        a, b = g.result.home, g.result.away
+        # Ranking includes shootout awards even where team stats omit them.
+        goals[home] += a
+        goals[away] += b
+        differential[home] += a - b
+        differential[away] += b - a
+        if home in clubs and away in clubs:
+            pairs[tuple(sorted(g.teams))].append(g)
+
+    points = defaultdict(int)
+    played = defaultdict(int)
+    for (a, b), series in pairs.items():
+        if len(series) % 2:
+            extra = a if sum(g.teams[0] == a for g in series) > len(series) // 2 else b
+            series.remove(min((g for g in series if g.teams[0] == extra), key=lambda g: g.day))
+        for g in series:
+            winner, loser = g.teams if g.result.home > g.result.away else reversed(g.teams)
+            points[winner] += 2
+            points[loser] += int(g.result.finish != "REG")
+            played[a] += 1
+            played[b] += 1
+
+    # Early in the season some clubs have no comparable head-to-head games.
+    comparable = all(played[t] for t in clubs)
+    def rank(r):
+        t = r.team
+        pct = Fraction(points[t], 2 * played[t]) if comparable else 0
+        return -pct, -differential[t], -goals[t], t
+    return sorted(group, key=rank)
+
+
 def standings(games,today):
     records={}
     for game in games:
@@ -69,7 +117,11 @@ def standings(games,today):
             else:
                 rec.otl+=1
                 rec.points+=1
-    return sorted(records.values(),key=lambda r:(-r.points,r.wins+r.losses+r.otl,-r.rw,-r.row,-r.wins,r.team))
+    ranked = []
+    for _, tied in groupby(sorted(records.values(), key=_primary), key=_primary):
+        group = list(tied)
+        ranked.extend(_break_tie(group, games) if len(group) > 1 else group)
+    return ranked
 
 class Activity(BaseModel):
     day:date

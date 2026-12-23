@@ -1,5 +1,53 @@
 # jsim19 progress
 
+## In-game follow-up for comments 4, 5 and 12
+
+This supersedes the initial estimates below. Tests used isolated copies on NHL 27. All 21 files in the original save manifest retained their hashes. No game data is included here.
+
+### Goalie decisions
+
+The season reader now adds regulation, OT and shootout wins. OTL includes shootout losses. GP can include relief appearances without a decision. The read-only change is in adapter.py. Playoff and simulated league wins remain unavailable until their layouts are independently verified.
+
+Compared with Stats Central on November 1, 2026, using the individual player lines. Each entry below matched the game in W–L–OTL order.
+
+| Team | Goalie | Goalie |
+| --- | --- | --- |
+| Anaheim | Husso 3–2–1 in 9 GP | Dostal 2–1–0 |
+| Detroit | Gibson 7–5–1 | Tarasov 1–2–0 |
+| Utah | Vejmelka 7–6–0 | Talbot 1–1–0 |
+
+All 32 regular-season team win and OTL totals reconciled against completed games. Detroit and Utah had extra individual losses in NHL 27 itself. Preserve those lines. The September preseason copy matched all 24 teams with results. On the November copy, preseason wins and losses each matched 31 of 32 teams and OTL matched 32. AHL decisions still need direct comparison.
+
+### Standings
+
+All 32 places matched Team Stats → Entire League on November 1. St. Louis now ranks sixth ahead of the Rangers. After points, GP, RW, ROW and W, events.py applies [NHL head-to-head rules](https://www.nhl.com/info/standings-info/tie-breaking-procedure), then differential and goals including shootout awards. Team ID stabilizes unresolved ties. If any tied club lacks comparable games after odd-game removal, the group skips head-to-head. Multi-club and odd-game cases have fixture coverage.
+
+### Potential
+
+On a September 17 St. Louis copy, exported only Jimmy Snuggerud’s potential from Other AHL to Franchise. Player Info showed Franchise, MED, 85 OVR both on first load and after saving in NHL 27, exiting and explicitly reloading the manual slot. The existing writer worked for this case. On the November copy, Cam Talbot stored Starter but displayed Fringe Starter, Exact, 80 OVR. Profiles now flag the possibility from age 27. Do not change overall or accuracy to force a label.
+
+Production build, 68 Node tests and 193 default Python tests passed. Two additional opt-in tests passed on a disposable manual copy, covering potential-only export and ratings replacement and restoration. The separate contract export suite was outside this follow-up.
+
+## v1.3.0 testing feedback
+
+Branch `jsim19/release-feedback-130` from upstream `e118af4`. Numbers refer to the [tester’s additional comments](https://github.com/jsim19/blue-line/tree/jsim19/v1.3.0-testing-review). Unmarked checklist items remain untested.
+
+| Comments | Changes and remaining checks |
+| --- | --- |
+| 1 | Portrait controls disclose shared scope. A per-career override still needs a stable career key and migration plan. |
+| 2–3 | Profiles and dashboard show saved return dates and unmapped injury codes. Compare the same player and sim date in game before adding diagnoses or assuming when the game reveals a date. |
+| 4–5 | Marked estimated goalie wins and unverified losses and OTL. Documented the existing standings order. Michael should check relief appearances, overtime decisions and tied teams against the same save before changing the reader. |
+| 6 | Results use the controlled team's W/L and color even for previously seen games. Other clubs stay neutral. |
+| 7, 9–10 | Unsigned rights and affiliate-only records appear separately. Only signed organization deals feed payroll. Exact cap reconciliation still needs retention, buyouts and accrual. |
+| 8, 11–13 | Overall and potential reflect stored fields. Two-way pay alone cannot establish waiver status. Michael should verify a single ratings edit and contract change after a game save and reload before expanding bulk edits. No editor or save-write changes here. |
+| 14 | Scouting centre starts alphabetically with ratings hidden. Reveal enables potential filtering, rating comparisons and overall sorting. Full profiles prompt first. Other editor screens are outside this change. |
+
+### Checks
+
+- Production build and 68 Node tests passed. Python had 182 passes and two opt-in save-write skips.
+- Ran the desktop build against a disposable BeAGM0 copy. The Blues' 2–4 loss displayed in red. Win direction was covered by a fixture. Salary cap showed 59 records, separate unsigned and affiliate rows and no main panel overflow at 1024 and 1344 px. Scouting hid, revealed and hid ratings again.
+- No live game edit or in-game verification. For follow-up, compare the same slot, team, stage and date before and after a manual game reload.
+
 ## v1.3 follow-up after PR #10
 
 Branch `jsim19/lineup-career-preflight` from canonical master `17f3ff3e258d527697c6a508a7d40d3d03c439ff`. The fork fast-forwarded eight commits. PR #10 is merged. The earlier branch instruction in the release prompt is historical. The local verification tree matched upstream before changes. No changes to Michael's Studio, API, desktop, packaging, native or Python files.

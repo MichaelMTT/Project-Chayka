@@ -1,3 +1,4 @@
+import { contractGroup, injuryText } from "./feedback.mjs";
 import { LeagueReports, PeerTable } from "./LeagueReports";
 import { rates } from "./analytics.mjs";
 import { Scouting } from "./Scouting";
@@ -59,7 +60,7 @@ const lookup = (s: string) =>
 export const matches = (s: string, q: string) => lookup(s).includes(lookup(q));
 const breakdown = (p: Player) =>
   signed(p)
-    ? cash(p.salary) +
+    ? (p.salary > 0 ? cash(p.salary) : "Salary unavailable") +
       " · " +
       p.term +
       " yr · " +
@@ -92,6 +93,7 @@ const skater = {
   blocks: "BLK",
   toi_avg: "TOI/G",
 };
+const goalieNote = "W includes regulation, overtime and shootout wins. OTL includes shootout losses. Relief appearances can end without a decision. Unverified win totals are blank.";
 const goalie = {
   saves_pg: "SV/G",
   gp: "GP",
@@ -194,6 +196,12 @@ export function Profile({
         {tracked ? "Remove from watchlist" : "Add to watchlist"}
       </button>
       {saved && <p role="status">{saved}</p>}
+      {(age(p, d) ?? 0) >= 27 && (
+        <p className="notice">
+          Check the player card for Exact potential. NHL 27 can use current overall
+          for that label even when the stored potential changes.
+        </p>
+      )}
       <PlayerEditor d={d} p={p} />
       <nav className="profileNav" aria-label="Player sections">
         {["Overview", "Player attributes", "Statistics", "Abilities and gear", "Portrait"].map(
@@ -240,14 +248,16 @@ export function Profile({
             </div>
           ))}
         </div>
+        <p>Changing potential does not recalculate overall. Load the edited manual slot in NHL 27 and check Player Info. Potential accuracy is a separate setting.</p>
         {p.injury && (
           <p className="notice">
-            Injury flagged · Estimated return {p.injury.back ?? "unavailable"}
+            {injuryText(p.injury)}
           </p>
         )}
       </section>
       <section hidden={panel !== "Statistics"}>
         <h2>Season statistics</h2>
+        {p.stats.some((s) => s.goalie) && <p>{goalieNote}</p>}
         {!p.stats.length && (
           <p>
             {d.statsError
@@ -472,8 +482,7 @@ export function Statistics({ d, open }: Props) {
             </label>
           </div>
           <p>
-            {visible.length} team stat lines · Rates, averages and goalie wins
-            calculated from stored totals.
+            {visible.length} team stat lines · Rates calculated from stored totals. {g && goalieNote}
           </p>
           <PeerTable
             key={[year, league, mode, group].join("/")}
@@ -556,6 +565,7 @@ const assigned = (p: Player, d: League, plan: Plan) =>
 const own = (d: League) =>
   d.players.filter((p) => p.owner === d.controlledTeam && signed(p));
 function charge(p: Player, d: League, plan: Plan) {
+  if (!(p.salary > 0)) return null;
   if (assigned(p, d, plan) === d.controlledTeam) return p.salary;
   if (p.typeCode === 1) return 0;
   if (p.typeCode !== 0 || !d.overview.minimum) return null;
@@ -753,8 +763,8 @@ export function Roster({ d, open }: Props) {
                 <td>{age(p, d) ?? "—"}</td>
                 <td>{p.bio.potential ?? "—"}</td>
                 <td>{d.teams[p.team]}</td>
-                <td>{signed(p) ? cash(p.salary) : "—"}</td>
-                <td>{signed(p) ? p.term : "—"}</td>
+                <td>{p.owner === id && signed(p) ? (p.salary > 0 ? cash(p.salary) : "Unknown") : contractGroup(p, id, farm) ?? "Unverified"}</td>
+                <td>{p.owner === id && signed(p) ? p.term : "—"}</td>
                 <td>
                   {signed(p) &&
                   p.owner === id &&
@@ -797,30 +807,34 @@ export function Roster({ d, open }: Props) {
 export function Contracts({ d, open }: Props) {
   const { plan } = usePlan(d);
   const [mode, set] = useState("As saved"),
-    [group, filter] = useState("All contracts"),
+    [group, filter] = useState("All records"),
     [q, setQ] = useState("");
   if (d.controlledTeam === null)
     return <main>Controlled team unavailable.</main>;
   const changes = mode === "Local plan" ? plan : {};
-  const players = own(d).sort((a, b) => b.salary - a.salary);
+  const team = d.controlledTeam;
+  const category = (p: Player) => contractGroup(p, team, d.overview.affiliate);
+  const records = d.players.filter((p) => category(p)).sort((a, b) => b.salary - a.salary);
+  const players = records.filter((p) => category(p) === "Signed");
   const { cap, year, minimum, capEnabled } = d.overview;
   const hit = payroll(d, changes);
   const years = Array.from(
     { length: Math.min(8, Math.max(5, ...players.map((p) => p.term))) },
     (_, i) => i,
   );
-  const rows = players.filter(
-    (p) =>
-      matches(p.name, q) &&
-      (group === "All contracts" ||
-        (group === "Expiring"
-          ? p.term === 1
-          : group === "NHL"
-            ? assigned(p, d, changes) === d.controlledTeam
-            : assigned(p, d, changes) !== d.controlledTeam)),
-  );
-  const total = (i: number) =>
-    rows.reduce((n, p) => n + (p.term > i ? p.salary : 0), 0);
+  const rows = records.filter((p) => {
+    if (!matches(p.name, q)) return false;
+    if (group === "All records" || group === category(p)) return true;
+    if (category(p) !== "Signed") return false;
+    if (group === "Expiring") return p.term === 1;
+    if (group === "NHL") return assigned(p, d, changes) === team;
+    if (group === "Outside NHL") return assigned(p, d, changes) !== team;
+    return group === "All contracts";
+  });
+  const total = (i: number) => {
+    const due = rows.filter((p) => category(p) === "Signed" && p.term > i);
+    return due.some((p) => !(p.salary > 0)) ? "Unknown" : cash(due.reduce((n, p) => n + p.salary, 0));
+  };
   return (
     <main className="work">
       <small>
@@ -830,7 +844,7 @@ export function Contracts({ d, open }: Props) {
       {cards({
         "Salary cap": capEnabled === false ? "Disabled" : cap ? cash(cap) : "—",
         "Est. team hit": hit === null ? "—" : cash(hit),
-        "Before adjustments":
+        "Est. cap space":
           cap && capEnabled && hit !== null ? cash(cap - hit) : "—",
         "Expiring contracts": players.filter((p) => p.term === 1).length,
       })}
@@ -848,15 +862,15 @@ export function Contracts({ d, open }: Props) {
         />
         <Filters
           label="Contracts"
-          values={["All contracts", "NHL", "Outside NHL", "Expiring"]}
+          values={["All records", "All contracts", "NHL", "Outside NHL", "Expiring", "Unsigned rights", "Affiliate only", "Unverified contract"]}
           value={group}
           set={filter}
         />
         {search(q, setQ)}
-        <span>{rows.length} contracts</span>
+        <span>{rows.length} records</span>
       </div>
       <p>
-        Annual salary commitments assume flat pay through the stored term.
+        Only signed organization contracts count toward totals. Affiliate only means the player is on the farm team without matching NHL ownership. Two-way pay does not establish waiver eligibility. Annual salary commitments assume flat pay through the stored term.
         Future extensions and new deals are excluded. Only the hit column
         applies roster relief.
       </p>
@@ -876,7 +890,8 @@ export function Contracts({ d, open }: Props) {
           </thead>
           <tbody>
             {rows.map((p) => {
-              const h = charge(p, d, changes);
+              const counted = category(p) === "Signed";
+              const h = counted ? charge(p, d, changes) : null;
               return (
                 <tr key={p.offset}>
                   <td>
@@ -885,11 +900,11 @@ export function Contracts({ d, open }: Props) {
                       {p.name}
                     </button>
                   </td>
-                  <td>{["One-way", "Two-way"][p.typeCode] ?? "—"}</td>
+                  <td>{counted ? (["One-way", "Two-way"][p.typeCode] ?? "—") : category(p)}</td>
                   <td>{h === null ? "—" : cash(h)}</td>
                   {years.map((i) => (
-                    <td key={i} className={i + 1 === p.term ? "expiry" : ""}>
-                      {i < p.term ? cash(p.salary) : "—"}
+                    <td key={i} className={counted && i + 1 === p.term ? "expiry" : ""}>
+                      {counted && i < p.term ? (p.salary > 0 ? cash(p.salary) : "Unknown") : "—"}
                     </td>
                   ))}
                 </tr>
@@ -902,7 +917,7 @@ export function Contracts({ d, open }: Props) {
               <th />
               <th />
               {years.map((i) => (
-                <th key={i}>{cash(total(i))}</th>
+                <th key={i}>{total(i)}</th>
               ))}
             </tr>
           </tfoot>

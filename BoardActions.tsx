@@ -7,7 +7,7 @@ import {
   prospectKey,
   type Board,
 } from "./scoutModel.mjs";
-export function BoardActions({ b, index, save, open, d }: Tools) {
+export function BoardActions({ b, index, save, open, reveal, d }: Tools) {
   const [ids, set] = useState<string[]>([]),
     [pending, preview] = useState<Board>(),
     [error, tell] = useState("");
@@ -121,67 +121,71 @@ export function BoardActions({ b, index, save, open, d }: Tools) {
           <button onClick={() => preview(undefined)}>Cancel import</button>
         </fieldset>
       )}
-      <details>
-        <summary>Compare ratings · {selected.length} of 4</summary>
-        <p>Select only goalies or only skaters. Highlighted ratings differ.</p>
-        {players.map((p) => {
-          const id = prospectKey(p),
-            active = ids.includes(id);
-          return (
-            <button
-              key={id}
-              aria-pressed={active}
-              disabled={
-                !active &&
-                (selected.length >= 4 ||
-                  (!!selected.length &&
-                    (selected[0].position === "G") !== (p.position === "G")))
-              }
-              onClick={() =>
-                set(
-                  active
-                    ? ids.filter((x) => x !== id)
-                    : [...selected.map(prospectKey), id],
-                )
-              }
-            >
-              {p.name} · {p.position} · #{p.playerId}
-            </button>
-          );
-        })}
-        {selected.length >= 2 && (
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <caption>Shared game ratings</caption>
-              <thead>
-                <tr>
-                  <th>Rating</th>
-                  {selected.map((p) => (
-                    <th key={p.offset}>
-                      <button onClick={() => open(p)}>{p.name}</button>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {shared.map((k) => {
-                  const values = selected.map((p) => p.bio.attributes[k]),
-                    diff = new Set(values).size > 1;
-                  return (
-                    <tr key={k}>
-                      <th scope="row">{k}</th>
-                      {values.map((v, i) => (
-                        <td key={i}>{diff ? <mark>{v}</mark> : v}</td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {!shared.length && <p>No shared ratings available.</p>}
-          </div>
-        )}
-      </details>
+      {reveal && (
+        <details>
+          <summary>Compare ratings · {selected.length} of 4</summary>
+          <p>
+            Select only goalies or only skaters. Highlighted ratings differ.
+          </p>
+          {players.map((p) => {
+            const id = prospectKey(p),
+              active = ids.includes(id);
+            return (
+              <button
+                key={id}
+                aria-pressed={active}
+                disabled={
+                  !active &&
+                  (selected.length >= 4 ||
+                    (!!selected.length &&
+                      (selected[0].position === "G") !== (p.position === "G")))
+                }
+                onClick={() =>
+                  set(
+                    active
+                      ? ids.filter((x) => x !== id)
+                      : [...selected.map(prospectKey), id],
+                  )
+                }
+              >
+                {p.name} · {p.position} · #{p.playerId}
+              </button>
+            );
+          })}
+          {selected.length >= 2 && (
+            <div style={{ overflowX: "auto" }}>
+              <table>
+                <caption>Shared game ratings</caption>
+                <thead>
+                  <tr>
+                    <th>Rating</th>
+                    {selected.map((p) => (
+                      <th key={p.offset}>
+                        <button onClick={() => open(p)}>{p.name}</button>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shared.map((k) => {
+                    const values = selected.map((p) => p.bio.attributes[k]),
+                      diff = new Set(values).size > 1;
+                    return (
+                      <tr key={k}>
+                        <th scope="row">{k}</th>
+                        {values.map((v, i) => (
+                          <td key={i}>{diff ? <mark>{v}</mark> : v}</td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {!shared.length && <p>No shared ratings available.</p>}
+            </div>
+          )}
+        </details>
+      )}
       <p>
         Favorites ·{" "}
         {b.entries

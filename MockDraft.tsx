@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Tools } from "./ScoutBoard";
 import { pick, undoPick } from "./scoutModel.mjs";
-export function MockDraft({ b, index, save, open }: Tools) {
+export function MockDraft({ b, index, save, open, reveal }: Tools) {
   const [order, set] = useState(""),
     [choice, choose] = useState("");
   const taken = new Set(b.picks),
@@ -18,9 +18,9 @@ export function MockDraft({ b, index, save, open }: Tools) {
       </summary>
       <p>
         Practice only. Supply one team per pick. Real ownership, traded picks,
-        lottery results and scouting accuracy unavailable. Best available uses
-        highest saved overall. Picks advance automatically and save with this
-        list.
+        lottery results and scouting accuracy unavailable. Reveal ratings to use
+        Best available, which uses highest saved overall. Picks advance
+        automatically and save with this list.
       </p>
       {!b.order.length ? (
         <div className="clubFields">
@@ -57,8 +57,8 @@ export function MockDraft({ b, index, save, open }: Tools) {
                 <option value="">Choose prospect</option>
                 {available.map(([key, p]) => (
                   <option key={key} value={key}>
-                    {p!.name} · {p!.position} · {p!.bio.overall ?? "—"} · #
-                    {p!.playerId}
+                    {p!.name} · {p!.position}
+                    {reveal && " · " + (p!.bio.overall ?? "—")} · #{p!.playerId}
                   </option>
                 ))}
               </select>

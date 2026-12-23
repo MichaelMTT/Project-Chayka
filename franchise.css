@@ -379,8 +379,19 @@ tr:hover {
   color: #f4f5fa;
   font-size: 15px;
 }
-.scores tbody tr.selected td {
-  background: #1b3739;
+.scores tr[data-outcome="win"] td {
+  background: #17362e;
+}
+.scores tr[data-outcome="loss"] td {
+  background: #40232b;
+}
+.scores tr[data-outcome="win"] td:nth-child(3) b,
+.lastResult strong[data-outcome="win"] {
+  color: #87ebba;
+}
+.scores tr[data-outcome="loss"] td:nth-child(3) b,
+.lastResult strong[data-outcome="loss"] {
+  color: #ffa4ae;
 }
 @media (max-width: 1190px) {
   .management nav .brand {

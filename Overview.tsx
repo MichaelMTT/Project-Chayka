@@ -1,3 +1,5 @@
+import { outcome } from "./feedback.mjs";
+import { Injuries } from "./InjuryReport";
 import { PlanningBackup } from "./PlanningBackup";
 import { GMInbox } from "./GMInbox";
 import { RosterOutlook } from "./RosterOutlook";
@@ -25,7 +27,7 @@ const dollars = (n: number | null) =>
         maximumFractionDigits: 0,
       });
 const sum = (players: Player[]) => players.reduce((s, p) => s + p.salary, 0);
-import { score, Schedule, Standings, Injuries, Transactions } from "./Season";
+import { score, Schedule, Standings, Transactions } from "./Season";
 const widgets = [
   "Schedule",
   "Standings",
@@ -142,7 +144,7 @@ export default function Overview({
     .slice(0, 5);
   const panels = [
     <Schedule data={d} />,
-    <Standings data={d} browse={browse} />,
+    <><Standings data={d} browse={browse} /><p>Tied on points? Blue Line compares fewer games played, regulation wins, regulation plus overtime wins, total wins, head-to-head results, goal differential and goals scored.</p></>,
     <Injuries data={d} browse={browse} />,
     <Transactions data={d} />,
     <>
@@ -317,7 +319,7 @@ export default function Overview({
         <p className="lastResult">
           Last result · {last.day} ·{" "}
           {d.teams[last.teams[0] === id ? last.teams[1] : last.teams[0]]} ·{" "}
-          <strong>{score(last.result, last.teams[0] === id)}</strong>
+          <strong data-outcome={outcome(last, id)}>{score(last.result, last.teams[0] === id)}</strong>
         </p>
       )}
       {next && (
@@ -338,7 +340,7 @@ export default function Overview({
         {[
           ["Est. team hit", dollars(payroll)],
           ["Salary cap", capEnabled === false ? "Disabled" : dollars(cap)],
-          ["Before adjustments", dollars(space)],
+          ["Est. cap space", dollars(space)],
           ["NHL roster", active.length + " players"],
         ].map(([label, value]) => (
           <div key={label}>
