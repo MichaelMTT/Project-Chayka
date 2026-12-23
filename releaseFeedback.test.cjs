@@ -43,6 +43,14 @@ test("hidden scouting ratings do not influence ordering or leak through the pros
     bio: { overall: 94, potential: "Elite", attributes: { Speed: 99 } },
   };
   const rows = [p, { ...p, name: "A", bio: { overall: 45 } }];
+  const sameName = scoutView(
+    [
+      { ...p, offset: 9 },
+      { ...p, offset: 2, bio: { overall: 50 } },
+    ],
+    false,
+  );
+  a.equal(sameName[0].offset, 2);
   const hidden = scoutView(rows, false);
   a.equal(hidden[0].name, "A");
   a.equal(hidden[1].bio.overall, null);

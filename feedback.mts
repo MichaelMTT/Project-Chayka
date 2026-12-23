@@ -43,5 +43,5 @@ export function scoutView(players: Player[], reveal: boolean): Player[] {
       ...p,
       bio: { ...p.bio, overall: null, potential: null, attributes: {} },
     }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name) || a.offset - b.offset);
 }

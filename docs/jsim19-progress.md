@@ -1,5 +1,25 @@
 # jsim19 progress
 
+## v1.3.0 testing feedback
+
+Branch `jsim19/release-feedback-130` from upstream `e118af4`. Numbers refer to the [tester’s additional comments](https://github.com/jsim19/blue-line/tree/jsim19/v1.3.0-testing-review). Unmarked checklist items remain untested.
+
+| Comments | Changes and remaining checks |
+| --- | --- |
+| 1 | Portrait controls disclose shared scope. A per-career override still needs a stable career key and migration plan. |
+| 2–3 | Profiles and dashboard show saved return dates and unmapped injury codes. Compare the same player and sim date in game before adding diagnoses or assuming when the game reveals a date. |
+| 4–5 | Marked estimated goalie wins and unverified losses and OTL. Documented the existing standings order. Michael should check relief appearances, overtime decisions and tied teams against the same save before changing the reader. |
+| 6 | Results use the controlled team's W/L and color even for previously seen games. Other clubs stay neutral. |
+| 7, 9–10 | Unsigned rights and affiliate-only records appear separately. Only signed organization deals feed payroll. Exact cap reconciliation still needs retention, buyouts and accrual. |
+| 8, 11–13 | Overall and potential reflect stored fields. Two-way pay alone cannot establish waiver status. Michael should verify a single ratings edit and contract change after a game save and reload before expanding bulk edits. No editor or save-write changes here. |
+| 14 | Scouting centre starts alphabetically with ratings hidden. Reveal enables potential filtering, rating comparisons and overall sorting. Full profiles prompt first. Other editor screens are outside this change. |
+
+### Checks
+
+- Production build and 68 Node tests passed. Python had 182 passes and two opt-in save-write skips.
+- Ran the desktop build against a disposable BeAGM0 copy. The Blues' 2–4 loss displayed in red. Win direction was covered by a fixture. Salary cap showed 59 records, separate unsigned and affiliate rows and no main panel overflow at 1024 and 1344 px. Scouting hid, revealed and hid ratings again.
+- No live game edit or in-game verification. For follow-up, compare the same slot, team, stage and date before and after a manual game reload.
+
 ## v1.3 follow-up after PR #10
 
 Branch `jsim19/lineup-career-preflight` from canonical master `17f3ff3e258d527697c6a508a7d40d3d03c439ff`. The fork fast-forwarded eight commits. PR #10 is merged. The earlier branch instruction in the release prompt is historical. The local verification tree matched upstream before changes. No changes to Michael's Studio, API, desktop, packaging, native or Python files.

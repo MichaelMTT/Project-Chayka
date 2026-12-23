@@ -60,7 +60,7 @@ const lookup = (s: string) =>
 export const matches = (s: string, q: string) => lookup(s).includes(lookup(q));
 const breakdown = (p: Player) =>
   signed(p)
-    ? cash(p.salary) +
+    ? (p.salary > 0 ? cash(p.salary) : "Salary unavailable") +
       " · " +
       p.term +
       " yr · " +
