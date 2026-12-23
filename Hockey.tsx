@@ -93,13 +93,13 @@ const skater = {
   blocks: "BLK",
   toi_avg: "TOI/G",
 };
-const goalieNote = "Est. W uses appearances minus losses and overtime losses, so relief appearances may inflate wins. * Loss and OTL fields are unverified.";
+const goalieNote = "W includes regulation, overtime and shootout wins. OTL includes shootout losses. Relief appearances can end without a decision. Unverified win totals are blank.";
 const goalie = {
   saves_pg: "SV/G",
   gp: "GP",
-  wins: "Est. W",
-  losses: "L*",
-  otl: "OTL*",
+  wins: "W",
+  losses: "L",
+  otl: "OTL",
   shutouts: "SO",
   goals_against: "GA",
   shots_against: "SA",
@@ -196,6 +196,12 @@ export function Profile({
         {tracked ? "Remove from watchlist" : "Add to watchlist"}
       </button>
       {saved && <p role="status">{saved}</p>}
+      {(age(p, d) ?? 0) >= 27 && (
+        <p className="notice">
+          Check the player card for Exact potential. NHL 27 can use current overall
+          for that label even when the stored potential changes.
+        </p>
+      )}
       <PlayerEditor d={d} p={p} />
       <nav className="profileNav" aria-label="Player sections">
         {["Overview", "Player attributes", "Statistics", "Abilities and gear", "Portrait"].map(
@@ -242,7 +248,7 @@ export function Profile({
             </div>
           ))}
         </div>
-        <p>Overall and potential reflect stored values. Blue Line does not recalculate overall. Check both in NHL 27 after reloading.</p>
+        <p>Changing potential does not recalculate overall. Load the edited manual slot in NHL 27 and check Player Info. Potential accuracy is a separate setting.</p>
         {p.injury && (
           <p className="notice">
             {injuryText(p.injury)}

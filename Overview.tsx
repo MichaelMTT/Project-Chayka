@@ -144,7 +144,7 @@ export default function Overview({
     .slice(0, 5);
   const panels = [
     <Schedule data={d} />,
-    <><Standings data={d} browse={browse} /><p>Tied on points? Blue Line compares fewer games played, regulation wins, regulation plus overtime wins, then wins. Further ties may differ in NHL 27.</p></>,
+    <><Standings data={d} browse={browse} /><p>Tied on points? Blue Line compares fewer games played, regulation wins, regulation plus overtime wins, total wins, head-to-head results, goal differential and goals scored.</p></>,
     <Injuries data={d} browse={browse} />,
     <Transactions data={d} />,
     <>

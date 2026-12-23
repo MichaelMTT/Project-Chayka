@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).parent / "vendor/editor"))
 from nhl27_profile import NHL27Document as BaseDocument, check_header_crcs, check_data_crcs
-from nhl27_stats import stat_table, player_offset, derive
+from nhl27_stats import stat_table, player_offset, derive, STATS_FRAME
 from profiles import Bio,profile
 
 from franchise import Overview, overview
@@ -75,6 +75,30 @@ class Player(BaseModel):
 
 from events import Activity, activity
 
+def stat_values(line, frame):
+    values = derive(line.values, line.goalie)
+    if not line.goalie:
+        return values
+    # The playoff and simulated league layouts differ. Never turn relief
+    # appearances into decisions when no verified win counters are available.
+    values["wins"] = None
+    if line.game_type not in (0, 9) or line.league not in (0, 1):
+        return values
+    raw = frame[line.at:line.at + line.size]
+    if len(raw) != 48:
+        raise ValueError("Incomplete goalie season record.")
+    ot_wins = struct.unpack_from("<H", raw, 22)[0]
+    so_wins = struct.unpack_from("<H", raw, 34)[0]
+    so_losses = struct.unpack_from("<H", raw, 20)[0]
+    wins = raw[46] + ot_wins + so_wins
+    otl = values["otl"] + so_losses
+    if wins + values["losses"] + otl > values["gp"]:
+        values.update(wins=None, losses=None, otl=None)
+    else:
+        values.update(wins=wins, otl=otl)
+    return values
+
+
 class League(BaseModel):
     progression: Progression | None = None
     observedChanges: list[ObservedChange] | None = None
@@ -123,7 +147,7 @@ def read(folder: Path,capture=None) -> League:
             key = player_offset(doc,line)
         except ValueError:
             continue
-        players[key].stats.append({**asdict(line),'values':derive(line.values,line.goalie)})
+        players[key].stats.append({**asdict(line),'values':stat_values(line, doc.inner[STATS_FRAME].decoded)})
     team, summary = overview(doc)
     feed=activity(doc,list(players.values()))
     doc.check_source()
