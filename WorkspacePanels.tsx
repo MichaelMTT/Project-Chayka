@@ -5,7 +5,7 @@ export function closeWorkspacePage() {
   window.dispatchEvent(new Event("blue-close-workspace-page"));
 }
 
-export function WorkspaceDialog({ label, title = label, detail, children }: { label: string; title?: string; detail?: string; children: ReactNode }) {
+export function WorkspaceDialog({ label, title = label, detail, icon, children }: { label: string; title?: string; detail?: string; icon?: ReactNode; children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const outlet = document.getElementById("workspace-page");
   useLayoutEffect(() => {
@@ -14,7 +14,7 @@ export function WorkspaceDialog({ label, title = label, detail, children }: { la
     return () => window.removeEventListener("blue-close-workspace-page", close);
   }, []);
   return <>
-    <button onClick={() => setExpanded(true)}>{label}{detail && <span>{detail}</span>}</button>
+    <button onClick={() => setExpanded(true)}>{icon}{label}{detail && <span>{detail}</span>}</button>
     {expanded && outlet && createPortal(<main className="work expanded-workspace" aria-label={title}>
       <div className="expanded-heading">
         <button onClick={() => setExpanded(false)}>← Back</button>

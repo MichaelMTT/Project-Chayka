@@ -47,14 +47,55 @@ app.on("browser-window-created", (_, window) => {
             viewport: innerHeight
           })`);
           if (Math.max(bounds.roster, bounds.cards) > bounds.viewport)
-            throw Error("Roster workspace exceeds viewport at " + width + "×" + height);
+            throw Error("Roster workspace exceeds viewport at " + width + "×" + height + " " + JSON.stringify(bounds));
         }
         if (/^(overview|ahl-overview|statistics|contracts|league|results|studio|settings|online)/.test(name)) {
           const fits = await contents.executeJavaScript(`(() => {
-            const end = document.querySelector(".overview-report-grid, .affiliate-overview, .viewport-workspace .roster-pages, .studio-destinations, .settings-layout, .online-layout");
-            return end && end.getBoundingClientRect().bottom <= innerHeight;
+            const end = document.querySelector(".overview-dashboard-grid, .affiliate-overview, .viewport-workspace .roster-pages, .studio-destinations, .settings-layout, .online-layout");
+            const card = document.querySelector(".viewport-workspace .league-workspace-grid > :is(.league-player-card,.data-preview)");
+            return end && Math.max(end.getBoundingClientRect().bottom, card?.getBoundingClientRect().bottom ?? 0) <= innerHeight;
           })()`);
           if (!fits) throw Error(name + " exceeds the viewport");
+        }
+        if (/^(statistics|contracts|league|results|studio)-/.test(name)) {
+          const layout = await contents.executeJavaScript(`(() => {
+            const main = document.querySelector(".viewport-workspace");
+            const box = element => element.getBoundingClientRect();
+            const pair = main.querySelector(".league-workspace-grid");
+            const table = pair?.querySelector(".league-table");
+            const preview = pair?.querySelector(":scope > :is(.league-player-card,.data-preview)");
+            const tiles = [...main.querySelectorAll(".studio-destinations button")];
+            const header = main.querySelector("thead tr");
+            const row = main.querySelector("tbody tr");
+            return {
+              noPageOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+              fullWidth: box(main).width >= innerWidth - 5,
+              previewAligned: !table || !preview || (Math.abs(box(table).top - box(preview).top) < 2 && box(table).right <= box(preview).left),
+              columnsAligned: !header || !row || [...header.cells].every((cell, i) => row.cells[i] && Math.abs(box(cell).left - box(row.cells[i]).left) < 2),
+              studioAligned: !tiles.length || tiles.every(tile => Math.abs(box(tile).top - box(tiles[0]).top) < 2 && Math.abs(box(tile).height - box(tiles[0]).height) < 2),
+            };
+          })()`);
+          if (Object.values(layout).some(ok => !ok)) throw Error(name + " layout " + JSON.stringify(layout));
+        }
+        if (name.startsWith("overview-")) {
+          const layout = await contents.executeJavaScript(`(() => {
+            const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+            const mid = (r) => (r.left + r.right) / 2;
+            const centered = (selector, parent) => Math.abs(mid(box(selector)) - mid(box(parent))) < 2;
+            const first = box(".overview-side-column");
+            const hero = box(".overview-main-column");
+            const leaders = box(".overview-leaders-column");
+            return {
+              tickerAbove: box(".overview-scoreboard").bottom <= hero.top,
+              columnsAligned: Math.abs(first.top - hero.top) < 2 && Math.abs(leaders.top - hero.top) < 2,
+              centerAligned: centered(".overview-main-column", ".overview-three-column"),
+              dateCentered: centered(".matchup-date time", ".matchup-date") && centered(".matchup-date", ".matchup-clubs"),
+              labelsCentered: [...document.querySelectorAll(".matchup-clubs strong")].every(label =>
+                Math.abs(mid(label.getBoundingClientRect()) - mid(label.parentElement.getBoundingClientRect())) < 2),
+              noPageOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+            };
+          })()`);
+          if (Object.values(layout).some(ok => !ok)) throw Error(name + " spacing " + JSON.stringify(layout));
         }
         const { data } = await contents.debugger.sendCommand("Page.captureScreenshot", { format: "png" });
         fs.writeFileSync(path.join(output, name + ".png"), Buffer.from(data, "base64"));
@@ -125,7 +166,7 @@ app.on("browser-window-created", (_, window) => {
         await capture(name + "-ultrawide", 3440, 1440);
       }
       for (const [label, name, media] of [
-        ["League", "league", [".league-player-art .avatar img", ".league-player-art .crest"]],
+        ["League", "league", [".league-player-art .avatar img", ".league-player-identity .crest"]],
         ["Results", "results", [".results-workspace .scores .crest"]],
         ["Studio", "studio", [".studio-banner .crest"]],
       ]) {
@@ -147,6 +188,25 @@ app.on("browser-window-created", (_, window) => {
         await waitForArt(media);
         await capture(name + "-16x9", 1920, 1080);
         await capture(name + "-ultrawide", 3440, 1440);
+        if (name === "league") {
+          await contents.executeJavaScript(`[...document.querySelectorAll(".league-player-card button")].find(button => button.textContent.trim() === "Team hub").click()`);
+          await waitForArt([".team-hub .avatar img"]);
+          await capture("team-hub-16x9", 1920, 1080);
+          await capture("team-hub-ultrawide", 3440, 1440);
+          await contents.executeJavaScript(`(async () => {
+            const press = (value) => [...document.querySelectorAll(".team-hub button")].find(button => button.textContent.trim() === value).click();
+            const pause = () => new Promise(resolve => setTimeout(resolve, 250));
+            const year = document.querySelector(".team-hub select");
+            year.value = "2";
+            year.dispatchEvent(new Event("change", { bubbles: true }));
+            await pause();
+            if (!document.querySelector(".team-hub").innerText.includes("remaining terms")) throw Error("Depth horizon did not change");
+            press("Schedule"); await pause();
+            if (!document.querySelector(".team-hub").innerText.includes("Next five games")) throw Error("Schedule did not open");
+            press("Team history"); await pause();
+            if (!document.querySelector(".team-hub").innerText.includes("Recent completed games")) throw Error("History did not open");
+          })()`);
+        }
         if (name === "results") {
           await contents.executeJavaScript(`[...document.querySelectorAll("button")].find(button => button.getAttribute("aria-label")?.startsWith("Box score")).click()`);
           await waitForArt([".game-scoreboard .crest"]);
@@ -168,7 +228,7 @@ app.on("browser-window-created", (_, window) => {
         const pause = () => new Promise(resolve => setTimeout(resolve, 220));
         const click = (label) => {
           const button = [...document.querySelectorAll("button")].find(node =>
-            node.title === label || node.textContent.trim() === label || node.firstChild?.textContent === label);
+            node.title === label || node.getAttribute("aria-label") === label || node.textContent.trim() === label || node.firstChild?.textContent === label);
           if (!button) throw Error("Missing " + label);
           button.click();
         };

@@ -179,20 +179,21 @@ export function Injuries({ data: d, browse }: Props) {
     </>
   );
 }
-export function Transactions({ data: d }: { data: League }) {
+export function Transactions({ data: d, leagueToggle = false }: { data: League; leagueToggle?: boolean }) {
+  const [scope, setScope] = useState("My club");
+  const activity = d.activity?.filter((entry) => scope === "League" ||
+    [entry.source, entry.destination].includes(d.controlledTeam!));
   return (
     <>
+      {leagueToggle && <div className="tools" role="group" aria-label="Transaction scope">
+        {["My club", "League"].map((value) => <button key={value} aria-pressed={value === scope} onClick={() => setScope(value)}>{value}</button>)}
+      </div>}
       <p>Saved activity · player trades and call-ups</p>
       <div className="scrollbox">
         {d.activity === null ? (
           <p>Activity feed unavailable.</p>
-        ) : d.activity.some((m) =>
-            [m.source, m.destination].includes(d.controlledTeam!),
-          ) ? (
-          d.activity
-            .filter((m) =>
-              [m.source, m.destination].includes(d.controlledTeam!),
-            )
+        ) : activity?.length ? (
+          activity
             .map((m, i) => (
               <div className="event" key={i}>
                 <strong>{m.name}</strong> · {m.kind} · {stamp(m.day)}

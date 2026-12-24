@@ -8,10 +8,17 @@ import {
   ColumnDef,
 } from "@tanstack/react-table";
 import "@fontsource-variable/manrope";
+import "@fontsource/barlow-condensed/latin-600.css";
+import "@fontsource/barlow-condensed/latin-700.css";
+import "@fontsource/barlow-condensed/latin-800.css";
 import "./style.css";
 import "./franchise.css";
+import "./workspace-theme.css";
+import "./blue-line-design.css";
 import { Online, syncOnline } from "./Online";
 import { Studio } from "./Studio";
+import { TeamHubLink } from "./TeamHub";
+import { CardSkills } from "./PlayerCard";
 import { closeWorkspacePage, useTablePages } from "./WorkspacePanels";
 import {
   Avatar,
@@ -326,27 +333,33 @@ function Browser({
         </div>
         {p && (
           <section className="league-player-card">
-            <div className="league-player-art"><Avatar p={p} large />{d.teams[p.team] && <Crest d={d} team={p.team} />}</div>
-            <small>PLAYER PROFILE　 /　 {p.position}</small>
-            <h2>{p.name}</h2>
-            {d.teams[p.team]}
-            <hr />
+            <div className="league-player-hero">
+              <div className="league-player-art"><Avatar p={p} large /></div>
+              <div className="league-player-identity">
+                {d.teams[p.team] && <Crest d={d} team={p.team} />}
+                <small>{p.position} · {d.teams[p.team]}</small>
+                <h2>{p.name}</h2>
+                {p.bio.hand && <p>{p.position === "G" ? "Catches" : "Shoots"} {p.bio.hand.toLowerCase()}</p>}
+              </div>
+            </div>
+            <div className="league-preview-season">
             <small>{seasonLine?.game_type === 9 ? "PRESEASON" : "REGULAR SEASON"}</small>
             <StatSnapshot player={p} values={seasonLine?.values} />
-            <hr />
-            <small>ANNUAL SALARY</small>
-            <h2>{signed(p) ? money(p.salary) : "—"}</h2>
-            {signed(p)
-              ? p.term + " years remaining"
-              : p.statusCode === 1
-                ? "Unsigned"
-                : "Contract unavailable"}
-            <hr />
-            {p.bio.overall ?? "—"} OVR / {p.bio.potential ?? "—"}
-            <hr />
+            </div>
+            <div className="league-preview-details">
+            <div className="league-skill-summary">
+              <div><small>Overall</small><strong>{p.bio.overall ?? "—"}</strong></div>
+              <div><small>Potential</small><strong>{p.bio.potential ?? "—"}</strong></div>
+              <div><small>Annual salary</small><strong>{signed(p) ? money(p.salary) : "—"}</strong>
+                <span>{signed(p) ? p.term + " years remaining" : p.statusCode === 1 ? "Unsigned" : "Contract unavailable"}</span>
+              </div>
+            </div>
+            <div className="player-card league-compact-skills"><CardSkills p={p} compact /></div>
+            </div>
             <button className="primary" onClick={() => open(p)}>
               Full profile
             </button>
+            <TeamHubLink d={d} team={p.team} open={open} />
           </section>
         )}
       </div>
@@ -507,8 +520,8 @@ function App() {
           } />
         ) : page === "Results" ? (
           <Results
+            openPlayer={open}
             key={league.version}
-            resume={(id) => run("refresh", id)}
             d={league}
             previous={previous}
             status={status}

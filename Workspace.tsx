@@ -21,10 +21,11 @@ import {
 import type { League, Player } from "./main";
 import { matches } from "./Hockey";
 
-import { Managers, readBoard, type Checkpoint } from "./Progress";
+import type { Checkpoint } from "./Progress";
 const media = create<{ rev: number }>(() => ({ rev: 0 }));
 import { useClubView } from "./clubView";
 import { useTablePages, WorkspaceDialog } from "./WorkspacePanels";
+import { TeamHubLink } from "./TeamHub";
 
 export function Avatar({ p, large = false }: { p: Player; large?: boolean }) {
   const rev = media((s) => s.rev);
@@ -289,6 +290,8 @@ type Props = {
 };
 export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
   const { level, selectLevel } = useClubView();
+  const activeTeam = level === "NHL" ? d.controlledTeam : d.overview.affiliate;
+  const clubRecord = d.overview.season.records.find(row => row.team === activeTeam);
   const [library, tell] = useState("");
   const rev = media((s) => s.rev);
   useEffect(() => {
@@ -395,7 +398,7 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
   };
   return (
     <header className="management">
-      <nav>
+      <nav aria-label="Franchise navigation">
         <div className="brand">
           <i />
           Blue Line
@@ -423,7 +426,17 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
             <span>{name}</span>
           </button>
         ))}
-        <div className="bottom">
+      </nav>
+      <div className="toolbar">
+        <div className="crumb">
+          {d.isTestCopy && <b>Test copy</b>}
+          {d.slot} <ChevronRight size={14} /> <strong>{page}</strong>
+        </div>
+        {activeTeam != null && <div className="club-wire" aria-label="Current club">
+          <Crest d={d} team={activeTeam} /><strong>{d.teams[activeTeam]}</strong>
+          {clubRecord && <><span>{clubRecord.wins}–{clubRecord.losses}–{clubRecord.otl}</span><b>{clubRecord.points} PTS</b></>}
+        </div>}
+        <div className="workspace-file-actions">
           <button
             disabled={busy}
             onClick={() => run("export")}
@@ -440,12 +453,6 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
             <FolderOpen size={18} />
             <span>Open franchise</span>
           </button>
-        </div>
-      </nav>
-      <div className="toolbar">
-        <div className="crumb">
-          {d.isTestCopy && <b>Test copy</b>}
-          {d.slot} <ChevronRight size={14} /> <strong>{page}</strong>
         </div>
         <div className="quick">
           <Search size={16} />
@@ -510,15 +517,15 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
 }
 type Game = League["overview"]["season"]["games"][number];
 export function Results({
-  resume,
+  openPlayer,
   d,
   previous,
   status,
   reload,
   busy,
 }: {
+  openPlayer: (p: Player) => void;
   d: League;
-  resume: (id: string) => void;
   previous?: League;
   status: string;
   reload: () => void;
@@ -587,34 +594,11 @@ export function Results({
   }
   const [rows, history] = useState<Checkpoint[]>([]);
   const current = rows.find((r) => r.id === d.version);
-  const line = current?.line ?? d.version;
-  const [, block] = useState(true);
-  const [attached, setAttached] = useState(false);
-  const [loaded, ready] = useState(false);
-  async function refresh() {
-    setAttached((await window.ice.trial("attached")) === "attached");
-    const entries = await window.ice.history();
-    const key = entries.find((r) => r.id === d.version)?.line ?? d.version;
-    block(readBoard(key, d.version).some((s) => !s.ready));
-    history(entries);
-    ready(true);
-  }
   useEffect(() => {
-    refresh().catch((e) => setTrial(String(e)));
-  }, []);
-  const [trial, setTrial] = useState("");
-  const [running, wait] = useState(false);
-  async function action(command: string) {
-    wait(true);
-    try {
-      setTrial(await window.ice.trial(command));
-      await refresh();
-    } catch (e) {
-      setTrial(String(e));
-    } finally {
-      wait(false);
-    }
-  }
+    let active = true;
+    window.ice.history().then((entries) => { if (active) history(entries); }).catch(() => {});
+    return () => { active = false; };
+  }, [d.version]);
   const games = d.overview.season.games;
   const same =
     previous &&
@@ -637,6 +621,7 @@ export function Results({
   const fresh = played.filter((g) => pending.has(key(g)));
   const [selectedGame, selectGame] = useState<Game>();
   const resultPage = useTablePages(played, String(all));
+  const latest = played[0];
   if (selectedGame?.result) {
     const { result, teams, day, preseason } = selectedGame;
     return <main className="work viewport-workspace">
@@ -646,6 +631,7 @@ export function Results({
         {[1, 0].map((side) => <div key={side}>
           <Crest d={d} team={teams[side]} /><small>{side ? "Away" : "Home"}</small>
           <h2>{d.teams[teams[side]]}</h2><strong>{side ? result.away : result.home}</strong>
+          <TeamHubLink d={d} team={teams[side]} open={openPlayer} />
         </div>)}
       </div>
       <p>Period scoring, shots and player totals are unavailable for this game in the current save reader.</p>
@@ -668,7 +654,7 @@ export function Results({
           </h2>
           <button
             className="primary"
-            disabled={busy || saving || running}
+            disabled={busy || saving}
             onClick={reload}
           >
             Reload results
@@ -751,7 +737,6 @@ export function Results({
             <button
               disabled={
                 busy ||
-                running ||
                 saving ||
                 status !== "synced" ||
                 !eligibility.canApply
@@ -761,7 +746,7 @@ export function Results({
               Apply latest export
             </button>
             <button
-              disabled={busy || running || saving}
+              disabled={busy || saving}
               onClick={() => commitSlot("list")}
             >
               View backups
@@ -769,7 +754,7 @@ export function Results({
             {backups.map((id) => (
               <button
                 key={id}
-                disabled={busy || running || saving}
+                disabled={busy || saving}
                 onClick={() => commitSlot("restore", id)}
               >
                 Restore {id} UTC
@@ -783,77 +768,23 @@ export function Results({
           </p>
         </section></WorkspaceDialog>
       )}
-        {rows.length > 0 && (
-          <WorkspaceDialog label={`Saved checkpoints · ${rows.length}`}>
-            {rows.length > 0 && (
-              <section className="guide">
-                <h2>Save progression</h2>
-                <p>
-                  Open a verified checkpoint to review an earlier save. Each
-                  result keeps its starting save.
-                </p>
-                {rows.map((r) => (
-                  <div className="tools" key={r.id}>
-                    <strong>
-                      {r.club} · {r.date}
-                    </strong>
-                    <span>{r.score}</span>
-                    <span>
-                      {r.slot} · {r.id.slice(0, 8)}{" "}
-                      {r.parent
-                        ? "from " + r.parent.slice(0, 8)
-                        : "starting save"}
-                    </span>
-                    <button
-                      disabled={busy || running || r.id === d.version}
-                      onClick={() => resume(r.id)}
-                    >
-                      {r.id === d.version ? "Current" : "Open checkpoint"}
-                    </button>
-                  </div>
-                ))}
-              </section>
-            )}
-          </WorkspaceDialog>
-        )}
-        <WorkspaceDialog label="Roster copies in Faceoff">
-          <section className="guide">
-            <h2>Same-day roster edits</h2>
-            <p>
-              Optional · Opens Faceoff with a separate copy. Edit the roster
-              without advancing the date, then choose Save File → Create New
-              File and import the changes here.
-            </p>
-            <div className="tools">
-              {[
-                ["start", "Open roster copy in Faceoff"],
-                ["connection", "Check connection"],
-                ["management", "Import same-day edits"],
-              ]
-                .filter(([cmd]) => cmd === "start" || attached)
-                .map(([cmd, label]) => (
-                  <button
-                    key={cmd}
-                    disabled={busy || running || saving}
-                    onClick={() => action(cmd)}
-                  >
-                    {label}
-                  </button>
-                ))}
-            </div>
-            {(running || trial) && (
-              <div className="notice" role="status">
-                {running ? "Checking the roster copy…" : trial}
-              </div>
-            )}
-          </section>
-        </WorkspaceDialog>
-        <WorkspaceDialog label="Local GM assignments">
-          {loaded && <Managers d={d} line={line} block={block} />}
-        </WorkspaceDialog>
       </div>
-      {resultTable}
-      {resultPage.pager}
+      <div className="league-workspace-grid data-split">
+        <div className="league-table">{resultTable}{resultPage.pager}</div>
+        {latest?.result && <aside className="data-preview result-spotlight">
+          <small>{latest.day} · Latest in view</small>
+          <h2>Final score</h2>
+          <div className="result-preview-teams">
+            {[1, 0].map((side) => <div key={side}>
+              <Crest d={d} team={latest.teams[side]} />
+              <strong>{side ? latest.result!.away : latest.result!.home}</strong>
+              <span>{d.teams[latest.teams[side]]}</span>
+            </div>)}
+          </div>
+          <p>{latest.result.finish === "REG" ? "Regulation" : latest.result.finish === "OT" ? "Overtime" : "Shootout"}</p>
+          <button className="primary" onClick={() => selectGame(latest)}>Game summary</button>
+        </aside>}
+      </div>
     </main>
   );
 }

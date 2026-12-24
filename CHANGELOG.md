@@ -1,3 +1,10 @@
+## Blue Line v1.4.2
+
+- Redesigned the franchise workspaces with a top navigation bar, team colors, and denser layouts.
+- Rebuilt Overview around the score ticker, upcoming matchup, standings, scoring leaders, fixtures, and watchlist. The club switch follows the NHL or AHL squad.
+- Expanded player previews, team hubs, game summaries, and Studio navigation.
+- Added jsim19's franchise testing report to the repository.
+
 # 1.4.1
 
 ## Redesigned player cards
@@ -130,3 +137,4 @@ Use Settings > Check for updates, or run Blue-Line-Setup.exe. No uninstall is re
 - Prepare authenticated private update checks and an on-demand Windows draft workflow.
 
 This candidate is unsigned. See KNOWN_ISSUES.md before using it.
+

@@ -472,7 +472,7 @@ function Ratings({ group }: { group: Axis }) {
     </div>
   );
 }
-export function CardSkills({ p }: { p: Player }) {
+export function CardSkills({ p, compact = false }: { p: Player; compact?: boolean }) {
   const { axes, other } = groups(p.bio.attributes, p.position === "G");
   return (
     <section className="pc-skills" aria-label="Attributes">
@@ -481,12 +481,12 @@ export function CardSkills({ p }: { p: Player }) {
         <Radar axes={axes} />
         <small>Category averages</small>
       </div>
-      <div className="pc-grid">
+      {!compact && <div className="pc-grid">
         {axes.map((a) => (
           <Ratings key={a.label} group={a} />
         ))}
         {other.rows.length > 0 && <Ratings group={other} />}
-      </div>
+      </div>}
     </section>
   );
 }

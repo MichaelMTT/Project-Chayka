@@ -753,6 +753,149 @@ main.profile-page {position:static;width:100%;max-width:none;max-height:none;mar
 .matchup-leader-row .matchup-metric,.matchup-unavailable {text-align:center}
 .dashboard-performers .avatar {width:clamp(2rem,4.3vh,4.5rem);height:clamp(2rem,4.3vh,4.5rem)}
 .affiliate-overview {display:grid;grid-template-columns:1.25fr 1fr;gap:1rem;margin-block:1rem}
+.overview-dashboard-grid {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(20rem,1fr);gap:clamp(.9rem,2vw,2.5rem);margin-block:clamp(.6rem,1.6vh,1.4rem);align-items:start}
+.overview-main-column,.overview-side-column {display:grid;gap:clamp(.6rem,1.35vh,1.3rem);min-width:0}
+.overview-dashboard-grid .nextGame {margin:0;padding:clamp(.65rem,1.5vh,1.5rem)}
+.overview-dashboard-grid .matchup-clubs {gap:.5rem}
+.matchup-leader-row button {min-height:clamp(2.15rem,4.5vh,4rem)}
+.matchup-leader-row .avatar {width:clamp(1.65rem,3.6vh,3.35rem);height:clamp(1.65rem,3.6vh,3.35rem);flex:none}
+.matchup-leader-row button > span:not(.avatar) {font-size:var(--data-size)}
+.matchup-leader-row button > b {font-size:var(--feature-size)}
+.matchup-right-player b {order:-1;margin:0 auto 0 0!important}
+.matchup-right-player .avatar {order:2}
+.overview-watch,.overview-schedule {background:transparent;border:0;border-radius:0;border-top:1px solid #445163;padding:.55rem 0}
+.overview-watch h2,.overview-schedule h2 {margin:0}
+.overview-watch-players {display:flex;gap:.55rem;margin-top:.45rem}
+.overview-watch-players button {display:grid;justify-items:start;gap:.15rem;flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid #445163;border-radius:0;text-align:left}
+.overview-fixture {display:grid;grid-template-columns:6.6rem 1.5rem 1.65rem 1fr;align-items:center;gap:.45rem;min-height:clamp(2rem,4vh,3.8rem);padding:.28rem 0;border-bottom:1px solid #364253}
+.overview-fixture .crest,.overview-side-column td .crest {width:1.45rem;height:1.45rem;display:inline-block;vertical-align:middle}
+.overview-side-column .rotation-window td {height:clamp(2rem,4vh,3.8rem);padding-block:.25rem}
+.overview-toggle {display:block;padding:.4rem}
+.viewport-overview .clubHeader .text-right button {display:inline-flex;align-items:center;gap:.45rem}
+.viewport-overview .clubHeader .text-right h2 {margin:.25rem 0}
+.league-skill-summary {display:flex;gap:1.5rem;margin:.5rem 0}
+.league-skill-summary > div {display:grid}
+.league-compact-skills .pc-skills {display:block;padding:0}
+.league-compact-skills .pc-chart {background:transparent;border:0;padding:0}
+.league-compact-skills .pc-radar {max-width:min(100%,22dvh);margin-inline:auto}
+.league-workspace .league-player-card {container-type:inline-size;padding:clamp(.9rem,1.55vw,2.25rem)}
+.league-player-hero {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.07fr);align-items:end;gap:clamp(.7rem,1.2vw,1.6rem)}
+.league-player-hero .league-player-art {min-width:0}
+.league-player-hero .league-player-art .heroPhoto {width:100%;height:auto;aspect-ratio:1;max-height:26dvh;border-radius:0}
+.league-player-hero .heroPhoto img {width:100%;height:100%;object-fit:cover;object-position:center}
+.league-player-identity .crest {display:block;width:clamp(2.25rem,6.5dvh,6rem);height:clamp(2.25rem,6.5dvh,6rem);object-fit:contain;margin-bottom:.45rem}
+.league-player-card .league-player-identity h2 {font-size:clamp(1.4rem,6.3cqi,3.8rem);line-height:1.03;margin:.25rem 0;overflow-wrap:anywhere}
+.league-player-identity p {font-size:clamp(.85rem,2.5cqi,1.15rem);margin:.25rem 0}
+.league-preview-season,.league-preview-details {border-top:1px solid #46566a;margin-top:clamp(.65rem,1.6vh,1.3rem);padding-top:.65rem}
+.league-preview-season .stat-snapshot strong {font-size:clamp(1.35rem,5cqi,2.55rem)}
+.league-preview-season .stat-snapshot {margin-bottom:.15rem}
+.league-preview-details {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;gap:.65rem;margin-bottom:.75rem}
+.league-preview-details .league-skill-summary {display:grid;gap:.45rem;margin:0}
+.league-preview-details .league-skill-summary strong {font-size:clamp(.95rem,3.7cqi,1.8rem);line-height:1.12;overflow-wrap:anywhere}
+.league-preview-details .league-skill-summary > div:first-child strong {font-size:clamp(1.9rem,7cqi,3.6rem)}
+.league-preview-details .league-skill-summary span {font-size:.8rem}
+.league-preview-details .pc-chart h2 {font-size:clamp(.9rem,3.3cqi,1.4rem);margin:0}
+.league-preview-details .pc-radar {max-height:23dvh}
+.team-hub .studio-banner h2 {font-size:var(--feature-size,1.4rem)}
+.team-depth-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.55rem,1vw,1.3rem)}
+.team-depth-grid h3 {display:flex;justify-content:space-between;margin:0}
+.team-depth-grid .rotating-panel {padding:clamp(.55rem,1vw,1rem)}
+.team-hub .history-fixture {grid-template-columns:6.6rem 1.5rem 1.65rem minmax(0,1fr) auto}
+@media(max-width:52rem){.team-depth-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Shared workspace rhythm. Scale the focal areas while keeping controls and rows compact. */
+body:has(.management) {
+  --workspace-gutter:clamp(1rem,1.7vw,3.75rem);
+  --workspace-space:clamp(.55rem,1.2dvh,1.15rem);
+  --workspace-rule:#394759;
+}
+.workspace-source :is(.work,.dashboard),#workspace-page .expanded-workspace,main.profile-page {
+  padding-inline:var(--workspace-gutter);
+}
+.workspace-source :is(.work,.dashboard) > h1,.profile-page h1 {
+  margin-block:.15em .34em;
+  font-size:var(--display-size,2rem);
+  line-height:1.04;
+}
+.workspace-source .work > .tools {margin-block:var(--workspace-space)}
+.viewport-workspace :is(.summary,.syncPanel) {
+  background:linear-gradient(105deg,color-mix(in srgb,var(--club-accent) 12%,#172230),#131c29 78%);
+  border:0;border-block:1px solid var(--workspace-rule);border-radius:0;
+}
+.viewport-workspace .summary > div {padding-block:clamp(.45rem,1.1dvh,1.2rem)}
+.viewport-workspace .summary h2 {font-size:clamp(1.2rem,2.4dvh,2.3rem)}
+.overview-dashboard-grid,.league-workspace-grid,.roster-layout,.settings-layout,.online-layout {column-gap:clamp(.9rem,1.8vw,2.8rem)}
+.overview-dashboard-grid :is(.nextGame,.rotating-panel),.studio-banner {
+  background:linear-gradient(125deg,color-mix(in srgb,var(--club-accent) 19%,#182433),#131d2a 78%);
+}
+.overview-dashboard-grid .matchup-clubs .crest {width:clamp(3rem,7.5dvh,7rem);height:clamp(3rem,7.5dvh,7rem)}
+.studio-destinations button {min-height:clamp(7rem,22dvh,19rem)}
+.settings-group h2,.online-layout h2,.results-workspace .syncPanel h2 {
+  font-size:var(--feature-size,1.25rem);line-height:1.12
+}
+.workspace-source :is(.viewport-sheet,.roster-main .sheet) {border-radius:.35rem}
+.work .viewport-sheet tbody tr:nth-child(even):not(.selected) {background:#ffffff03}
+@media(min-width:80rem){
+  .settings-layout,.online-layout {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  .settings-folders {padding-block:clamp(1rem,2.8dvh,2.3rem)}
+}
+
+/* Keep the workspace continuous. Rows and section rules carry the hierarchy. */
+body:has(.management) {
+  --surface-rule:#2c3948;
+  --surface-hover:#1b2837;
+}
+:is(.work,.dashboard) :is(.sheet,.guide,.clubTools,.rotating-panel,.scouting-preview,.league-player-card,.pc-skills,.pc-chart) {
+  border-radius:0;
+  box-shadow:none;
+}
+:is(.work,.dashboard) :is(.guide,.clubTools,.rotating-panel,.scouting-preview) {
+  background:transparent;
+  border:0;
+  border-top:1px solid var(--surface-rule);
+}
+.work .sheet {background:transparent;border:0;border-block:1px solid var(--surface-rule)}
+.work .sheet th {background:#17212d;border-color:var(--surface-rule)}
+.work .sheet td {border-color:var(--surface-rule)}
+.work .sheet tbody tr:nth-child(even):not(.selected) {background:transparent}
+.work .sheet tbody tr:hover td {background:var(--surface-hover)}
+.work .sheet tbody tr.selected td {background:color-mix(in srgb,var(--club-accent) 14%,#151e2b)}
+.overview-dashboard-grid .rotating-panel {background:transparent;border:0;border-top:1px solid var(--surface-rule)}
+.overview-dashboard-grid .nextGame {
+  border:0;
+  border-top:2px solid var(--club-accent);
+  background:linear-gradient(125deg,color-mix(in srgb,var(--club-accent) 23%,#192432),#111a25 78%);
+  border-radius:0;
+}
+.overview-dashboard-grid .matchup-clubs .crest {width:clamp(3rem,8.4dvh,8rem);height:clamp(3rem,8.4dvh,8rem)}
+.roster-tools .rotating-panel,.team-depth-grid .rotating-panel {padding-inline:0}
+.roster-tools .scouting-preview {padding-inline:0}
+.team-depth-grid {column-gap:clamp(.9rem,2vw,2.2rem)}
+.team-hub .studio-banner,.studio-page .studio-banner {
+  border:0;border-bottom:2px solid var(--club-accent);border-radius:0;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--club-accent) 24%,#182637),#121c29 78%);
+}
+.rotation-controls {gap:0;border-bottom:1px solid var(--surface-rule)}
+:is(.work,.dashboard) .rotation-controls button {
+  border:0;border-radius:0;background:transparent;padding:.35rem .75rem;
+  border-bottom:2px solid transparent;
+}
+:is(.work,.dashboard) .rotation-controls button[aria-pressed="true"] {
+  border-bottom-color:var(--club-accent);color:var(--club-accent);
+}
+:is(.work,.dashboard) :is(.rotation-controls,.tools) button:hover {background:var(--surface-hover)}
+.studio-destinations {gap:0;border-block:1px solid var(--surface-rule)}
+.studio-destinations button {background:transparent;border:0;border-right:1px solid var(--surface-rule)}
+.studio-destinations button:last-child {border-right:0}
+.studio-destinations button:hover,.studio-destinations button:focus-visible {background:var(--surface-hover)}
+.league-workspace .league-player-card {background:transparent;border:0;border-top:1px solid var(--surface-rule);padding-inline:0}
+.league-player-hero {
+  padding:clamp(.65rem,1vw,1.4rem);
+  background:linear-gradient(125deg,color-mix(in srgb,var(--club-accent) 17%,#1a2737),#121c29 85%);
+}
+.league-preview-season,.league-preview-details {border-color:var(--surface-rule)}
+@media(max-width:55rem){.studio-destinations button {border-right:0;border-bottom:1px solid var(--surface-rule)}}
+@media(max-width:62rem){.overview-dashboard-grid{grid-template-columns:1fr}}
 @media(max-width:55rem){.studio-destinations,.affiliate-overview{grid-template-columns:1fr}.studio-destinations button{min-height:5rem}}
 body:has(.management) {
   --display-size:clamp(1.9rem,calc(1.2rem + 2.35vh),3.5rem);

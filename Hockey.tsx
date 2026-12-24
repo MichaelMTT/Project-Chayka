@@ -3,6 +3,7 @@ import { LeagueReports, PeerTable } from "./LeagueReports";
 import { rates } from "./analytics.mjs";
 import { useClubView } from "./clubView";
 import { RotatingPanel } from "./RotatingPanel";
+import { TeamHubLink } from "./TeamHub";
 import { useTablePages, WorkspaceDialog } from "./WorkspacePanels";
 import { pool as prospectPool, years as draftYears } from "./scoutModel.mjs";
 import { LineBoards } from "./LineBoards";
@@ -508,6 +509,7 @@ export function Statistics({ d, open }: Props) {
             <h2>{highlight.p.name}</h2><p>{d.teams[highlight.s.team]} · {highlight.p.position}</p>
             <StatSnapshot player={highlight.p} values={highlight.s.values} />
             <button className="primary" onClick={() => open(highlight.p)}>Full profile</button>
+            <TeamHubLink d={d} team={highlight.s.team} open={open} />
           </section>}
           </div>
         </>
@@ -584,14 +586,15 @@ export function Roster({ d, open, contracts }: Props & { contracts: () => void }
     if (!sheet) return;
     const resize = () => {
       const header = sheet.querySelector("thead")?.getBoundingClientRect().height ?? 40;
-      const row = sheet.querySelector("tbody tr")?.getBoundingClientRect().height ?? 50;
-      const available = window.innerHeight - sheet.getBoundingClientRect().top - header - 52;
+      const row = Math.max(48, ...Array.from(sheet.querySelectorAll("tbody tr"), (item) => item.getBoundingClientRect().height));
+      const top = sheet.getBoundingClientRect().top + window.scrollY;
+      const available = window.innerHeight - top - header - 80;
       const nextSize = Math.max(1, Math.floor(available / Math.ceil(row)));
       setPageSize((oldSize) => {
         if (oldSize === nextSize) return oldSize;
         return nextSize;
       });
-      setShowcaseSize(window.innerHeight >= 1280 ? 5 : window.innerHeight >= 990 ? 3 : 2);
+      setShowcaseSize(window.innerHeight >= 1280 ? 4 : window.innerHeight >= 990 ? 3 : 2);
     };
     resize();
     window.addEventListener("resize", resize);
@@ -725,6 +728,7 @@ export function Roster({ d, open, contracts }: Props & { contracts: () => void }
       </div>
       <div className="tools">
         <button onClick={contracts}>Contracts</button>
+        <TeamHubLink d={d} team={level === "NHL" ? id : farm} open={open} />
         {search(q, setQ)}
         <Filters
           label="Position"
@@ -827,6 +831,7 @@ export function Roster({ d, open, contracts }: Props & { contracts: () => void }
 }
 
 export function Contracts({ d, open }: Props) {
+  const [picked, pick] = useState<number>();
   const { plan } = usePlan(d);
   const [mode, set] = useState("As saved"),
     [group, filter] = useState("All records"),
@@ -856,13 +861,15 @@ export function Contracts({ d, open }: Props) {
     return due.some((p) => !(p.salary > 0)) ? "Unknown" : cash(due.reduce((n, p) => n + p.salary, 0));
   };
   const capPage = useTablePages(rows, JSON.stringify([mode, group, q]));
+  const featured = capPage.rows.find((p) => p.offset === picked) ?? capPage.rows[0];
   if (d.controlledTeam === null) return <main>Controlled team unavailable.</main>;
   return (
-    <main className="work viewport-workspace">
+    <main className="work viewport-workspace contracts-workspace">
       <small>
         {d.slot} / {d.teams[d.controlledTeam]}
       </small>
       <h1>Contracts</h1>
+      <TeamHubLink d={d} team={team} open={open} />
       {cards({
         "Salary cap": capEnabled === false ? "Disabled" : cap ? cash(cap) : "—",
         "Est. team hit": hit === null ? "—" : cash(hit),
@@ -894,6 +901,8 @@ export function Contracts({ d, open }: Props) {
         {search(q, setQ)}
         <span>{rows.length} records</span>
       </div>
+      <div className="league-workspace-grid data-split">
+      <div className="league-table">
       <section className="sheet viewport-sheet" ref={capPage.sheet}>
         <table>
           <thead>
@@ -913,11 +922,9 @@ export function Contracts({ d, open }: Props) {
               const counted = category(p) === "Signed";
               const h = counted ? charge(p, d, changes) : null;
               return (
-                <tr key={p.offset} className="player-hit-row" onClick={(event) => {
-                  if (!(event.target as HTMLElement).closest("button, a")) open(p);
-                }}>
+                <tr key={p.offset} className={"player-hit-row " + (featured === p ? "selected" : "")} onClick={() => pick(p.offset)}>
                   <td>
-                    <button onClick={() => open(p)}>
+                    <button onClick={() => pick(p.offset)}>
                       <Avatar p={p} />
                       {p.name}
                     </button>
@@ -946,6 +953,22 @@ export function Contracts({ d, open }: Props) {
         </table>
       </section>
       {capPage.pager}
+      </div>
+      {featured && <aside className="data-preview contract-spotlight" aria-label="Selected contract">
+        <div className="data-preview-identity">
+          <Avatar p={featured} large />
+          <div><small>{featured.position} · {d.teams[featured.team] ?? "Unassigned"}</small>
+            <h2>{featured.name}</h2><span>{category(featured) ?? "Unverified contract"}</span></div>
+        </div>
+        <dl className="data-preview-metrics">
+          <div><dt>Annual salary</dt><dd>{category(featured) === "Signed" && featured.salary > 0 ? cash(featured.salary) : "—"}</dd></div>
+          <div><dt>Remaining term</dt><dd>{category(featured) === "Signed" ? featured.term + " yr" : "—"}</dd></div>
+          <div><dt>Estimated hit</dt><dd>{(() => { const estimate = category(featured) === "Signed" ? charge(featured, d, changes) : null; return estimate == null ? "—" : cash(estimate); })()}</dd></div>
+          <div><dt>Overall</dt><dd>{featured.bio.overall ?? "—"}</dd></div>
+        </dl>
+        <button className="primary" onClick={() => open(featured)}>Full profile</button>
+      </aside>}
+      </div>
     </main>
   );
 }

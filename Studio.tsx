@@ -11,6 +11,9 @@ import { ChangeLog } from "./ChangeLog";
 import { WorkspaceDialog } from "./WorkspacePanels";
 import { QuickRatings } from "./QuickRatings";
 import { TradeDesk } from "./TradeDesk";
+import { Scouting } from "./Scouting";
+import { TeamHubLink } from "./TeamHub";
+import { ArrowUpRight, ListChecks, Shield, Users } from "lucide-react";
 import { Development } from "./Development";
 
 type Review = {
@@ -648,6 +651,9 @@ export function Studio({ d, open, playerBrowser }: { d: League; open: (p: Player
   const [tradeClub, setTradeClub] = useState(d.controlledTeam);
   const tradeClubs = [...new Set(d.overview.season.openingTeams)]
     .filter((id) => d.teams[id]).sort((a, b) => d.teams[a].localeCompare(d.teams[b]));
+  const clubPlayers = d.players.filter(p => d.controlledTeam != null && p.team === d.controlledTeam)
+    .sort((a, b) => (b.bio.overall ?? 0) - (a.bio.overall ?? 0)).slice(0, 4);
+  const recentGames = d.overview.season.games.filter(g => g.result && d.controlledTeam != null && g.teams.includes(d.controlledTeam)).slice(-4).reverse();
   const editing = sessionStorage.getItem("blue-edit-mode") === "on";
   const editPrompt = <p>Enable Edit mode in Settings to review and export franchise edits.</p>;
   const tools = [
@@ -656,6 +662,7 @@ export function Studio({ d, open, playerBrowser }: { d: League; open: (p: Player
     { label: "Contracts", content: editing ? <ContractDesk d={d} /> : editPrompt },
     { label: "Development", content: <Development d={d} /> },
     { label: "Draft classes", content: <Classes d={d} /> },
+    { label: "Scouting", content: <Scouting d={d} open={open} /> },
   ];
   return (
     <section className="work viewport-workspace studio-page">
@@ -665,7 +672,20 @@ export function Studio({ d, open, playerBrowser }: { d: League; open: (p: Player
       </div>
       {tab ? <div className="expanded-heading"><button onClick={() => setTab(undefined)}>← Studio</button><h2>{tab}</h2></div> :
         <div className="studio-destinations" role="group" aria-label="Studio sections">
-          {["Players", "Teams", "Change Log"].map((name) => <button key={name} onClick={() => setTab(name)}>{name}<span aria-hidden="true">→</span></button>)}
+          {[
+            { name: "Players", detail: "Profiles, attributes, contracts and scouting", Icon: Users },
+            { name: "Teams", detail: "Team hubs, trade review and lineup checks", Icon: Shield },
+            { name: "Change Log", detail: "Compare changes between save snapshots", Icon: ListChecks },
+          ].map(({ name, detail, Icon }) => <button key={name} aria-label={name} onClick={() => setTab(name)}>
+            <Icon className="studio-destination-icon" aria-hidden /><strong>{name}</strong>
+            <span className="studio-destination-description">{detail}</span>
+            {name === "Players" && <div className="studio-index">{clubPlayers.map(p => <div key={p.offset}><Avatar p={p}/><span>{p.name}</span><b>{p.bio.overall ?? "—"} OVR</b></div>)}</div>}
+            {name === "Teams" && <div className="studio-index">{recentGames.map(g => {
+              const opponent = g.teams.find(id => id !== d.controlledTeam) ?? g.teams[0];
+              return <div key={g.day}><Crest d={d} team={opponent}/><span>{d.teams[opponent]}</span><b>{g.day.slice(5)}</b></div>;
+            })}</div>}
+            {name === "Change Log" && <div className="studio-index"><div><span>Loaded save</span><b>{d.slot}</b></div><div><span>Simulation date</span><b>{d.overview.simulationDate ?? "—"}</b></div></div>}<ArrowUpRight className="studio-destination-arrow" aria-hidden />
+          </button>)}
         </div>}
       {tab === "Players" && <>
         <div className="tools" aria-label="Player tools">
@@ -681,6 +701,7 @@ export function Studio({ d, open, playerBrowser }: { d: League; open: (p: Player
           {tradeClubs.map((id) => <option key={id} value={id}>{d.teams[id]}</option>)}
         </select></label>
         {tradeClub !== null && <TradeDesk key={tradeClub} d={d} open={open} club={tradeClub} expanded />}
+        <TeamHubLink d={d} team={tradeClub} open={open} />
         <WorkspaceDialog label="Lineup check"><LineupReview d={d} /></WorkspaceDialog>
       </>}
       {tab === "Change Log" && <ChangeLog d={d} />}
