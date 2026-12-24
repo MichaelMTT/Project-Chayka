@@ -115,3 +115,74 @@ test("retained salary ends with the contract, and a buyout is shared", async () 
   assert.ok(dead.every((d) => d.years === 4));
   assert.equal(x.keptBy(out, foe).length, 0);
 });
+
+const cond = async () =>
+  Object.assign({}, await load(), await import(f + "franchise/conditions.mts"));
+test("a conditional pick stays home until its condition is settled", async () => {
+  const x = await cond(),
+    l = small(x),
+    foe = l.clubs.find((c) => c.id !== l.user).id;
+  const k = l.picks.find((q) => q.owner === l.user && q.round === 2 && q.year === l.season + 1),
+    p = movable(x, l, foe)[8];
+  const make = (t) =>
+    x.trade(
+      l,
+      deal(l, foe, [movable(x, l, l.user)[8].id], [p.id], {
+        picks: [[k.id], []],
+        terms: { [k.id]: t },
+      }),
+      false,
+    );
+  const owner = (n) => n.picks.find((q) => q.id === k.id).owner;
+  for (const [kind, reach, stat] of [
+    ["games", 20, "gp"],
+    ["points", 15, "g"],
+  ])
+    for (const met of [true, false]) {
+      const n = make({ kind, subject: p.id, target: reach });
+      assert.equal(owner(n), l.user);
+      assert.match(
+        x.judge(n, deal(n, foe, [], [], { picks: [[k.id], []] })).problems.join(),
+        /promised/,
+      );
+      assert.ok(x.checkLeague(JSON.parse(JSON.stringify(n))));
+      n.stats[p.id] = { gp: 0, g: 0, a: 0, [stat]: met ? reach : reach - 1 };
+      x.settleConditions(n, "playoffs");
+      assert.equal(n.conditions.length, 1, "too early");
+      x.settleConditions(n, "season");
+      assert.equal(owner(n), met ? foe : l.user);
+      assert.equal(n.conditions.length, 0);
+    }
+  for (const met of [true, false]) {
+    const n = make({ kind: "playoffs", subject: foe, target: 1 });
+    n.series = [{ clubs: [met ? foe : "x", "y"] }];
+    x.settleConditions(n, "playoffs");
+    assert.equal(owner(n), met ? foe : l.user);
+  }
+});
+
+test("a protected first moves outside the top places, or else a year later", async () => {
+  const x = await cond(),
+    l = small(x),
+    foe = l.clubs.find((c) => c.id !== l.user).id;
+  const k = l.picks.find((q) => q.owner === l.user && q.round === 1 && q.year === l.season + 1),
+    later = x.laterPick(l, k);
+  const d = deal(l, foe, [movable(x, l, l.user)[9].id], [movable(x, l, foe)[9].id], {
+    picks: [[k.id], []],
+  });
+  d.terms = { [k.id]: x.termChoices(l, k, l.user, foe, d.players[1])[0] };
+  assert.equal(d.terms[k.id].kind, "lottery");
+  assert.ok(x.judge(l, d).get < x.judge(l, { ...d, terms: {} }).get, "protection costs value");
+  const ids = l.clubs.map((c) => c.id).filter((id) => id !== l.user);
+  for (const high of [true, false]) {
+    const n = x.trade(l, d, false);
+    n.draft = { order: high ? [l.user, ...ids] : [...ids, l.user], made: [] };
+    x.settleConditions(n, "draft");
+    const owner = (id) => n.picks.find((q) => q.id === id).owner;
+    assert.equal(owner(k.id), high ? l.user : foe);
+    assert.equal(owner(later.id), high ? foe : l.user);
+  }
+  const gone = structuredClone(l);
+  gone.picks.find((q) => q.id === later.id).owner = foe;
+  assert.match(x.judge(gone, d).problems.join(), /year later/);
+});

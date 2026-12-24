@@ -157,6 +157,8 @@ export type Deal = {
   picks: [string[], string[]];
   /** Share of a moving player's salary the sending club keeps paying, up to a half */
   retain?: Record<string, number>;
+  /** Conditions on picks in this deal, by pick id */
+  terms?: Record<string, PickTerms>;
 };
 export type Season = {
   year: number;
@@ -198,15 +200,17 @@ export type Sheet = {
   picks: string[];
 };
 /** Part of a trade that is decided later: `pick` moves from `from` to `to` if it happens. */
-export type Condition = {
+export type PickTerms = {
+  kind: "playoffs" | "games" | "points" | "lottery";
+  /** Club or player it is about, and the number to reach. For lottery, the places protected. */
+  subject: string;
+  target: number;
+};
+export type Condition = PickTerms & {
   id: string;
   pick: string;
   from: string;
   to: string;
-  kind: "playoffs" | "games" | "points" | "lottery";
-  /** Club or player it is about, and the number to reach */
-  subject: string;
-  target: number;
   season: number;
   /** Moves instead when the condition is not met */
   otherwise?: string;

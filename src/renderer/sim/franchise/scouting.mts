@@ -1,3 +1,4 @@
+import { settleConditions } from "./conditions.mts";
 import {
   clamp,
   clubName,
@@ -92,6 +93,7 @@ export function openDraft(l: League) {
     order.push(...hat.splice(Math.max(0, at), 1));
   }
   l.draft = { order: [...order, ...hat, ...rest], made: [] };
+  settleConditions(l, "draft");
   const mine = turns(l)
     .filter((t) => t.clubId === l.user)
     .slice(0, 3);

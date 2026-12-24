@@ -10,7 +10,17 @@ import {
   seasonLabel,
   shortDate,
 } from "../franchise/core.mts";
-import { asks, claim, counter, judge, payroll, pickLabel, trade } from "../franchise/market.mts";
+import { termChoices, termsText } from "../franchise/conditions.mts";
+import {
+  lockedPicks,
+  asks,
+  claim,
+  counter,
+  judge,
+  payroll,
+  pickLabel,
+  trade,
+} from "../franchise/market.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
 import { basicCols, clubCol, dealCols, nameCol } from "../ui/bits";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
@@ -45,6 +55,7 @@ export function Transactions({ l }: { l: League }) {
               players: [d.players[1], d.players[0]],
               picks: [d.picks[1], d.picks[0]],
               retain: d.retain,
+              terms: d.terms,
             });
             setTab("Trade");
           }}
@@ -78,6 +89,26 @@ export function Transactions({ l }: { l: League }) {
             },
           ]}
         />
+      )}
+      {tab === "Trade" && l.conditions.length > 0 && (
+        <section>
+          <h2>Conditional picks</h2>
+          <ul className="fx-list">
+            {l.conditions.map((c) => (
+              <li key={c.id}>
+                <span>
+                  {pickLabel(
+                    l,
+                    l.picks.find((k) => k.id === c.pick)!,
+                  )}
+                </span>
+                <span>
+                  {clubOf(l, c.from).short} to {clubOf(l, c.to).short}, {termsText(l, c)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {tab === "Log" && (
         <Table
@@ -131,7 +162,15 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
         ([id, share]) => share && players.flat().includes(id),
       ),
     );
-    return { ...deal, players, picks: [pk(0), pk(1)], retain };
+    const picks: Deal["picks"] = [pk(0), pk(1)];
+    const terms = Object.fromEntries(
+      Object.entries(deal.terms ?? {}).filter(
+        ([id, t]) =>
+          picks.flat().includes(id) &&
+          (t.kind === "playoffs" || t.kind === "lottery" || players.flat().includes(t.subject)),
+      ),
+    );
+    return { ...deal, players, picks, retain, terms };
   }, [deal, l]);
   const verdict = judge(l, clean);
   const some = clean.players.flat().length + clean.picks.flat().length > 0;
@@ -203,7 +242,12 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                 </label>
               ))}
               {l.picks
-                .filter((k) => k.owner === club.id && (!l.draft || k.year > l.season + 1))
+                .filter(
+                  (k) =>
+                    k.owner === club.id &&
+                    (!l.draft || k.year > l.season + 1) &&
+                    !lockedPicks(l).has(k.id),
+                )
                 .map((k) => (
                   <label key={k.id}>
                     <input
@@ -277,6 +321,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     </div>
   );
 }
+const sentence = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** What each side sends. With onChange the extra terms can be edited. */
 function Terms({ l, d, onChange }: { l: League; d: Deal; onChange?: (d: Deal) => void }) {
   return (
@@ -311,14 +356,44 @@ function Terms({ l, d, onChange }: { l: League; d: Deal; onChange?: (d: Deal) =>
               )}
             </div>
           ))}
-          {d.picks[i].map((id) => (
-            <span key={id}>
-              {pickLabel(
-                l,
-                l.picks.find((k) => k.id === id)!,
-              )}
-            </span>
-          ))}
+          {d.picks[i].map((id) => {
+            const k = l.picks.find((x) => x.id === id)!,
+              t = d.terms?.[id];
+            const choices = onChange
+              ? termChoices(l, k, d.clubs[i], d.clubs[1 - i], d.players[1 - i])
+              : [];
+            return (
+              <div key={id} className="fx-term">
+                <span>{pickLabel(l, k)}</span>
+                {choices.length > 0 ? (
+                  <select
+                    aria-label={`Condition on ${pickLabel(l, k)}`}
+                    value={t ? JSON.stringify(t) : ""}
+                    onChange={(e) => {
+                      const terms = { ...d.terms };
+                      if (e.target.value) terms[id] = JSON.parse(e.target.value);
+                      else delete terms[id];
+                      onChange!({ ...d, terms });
+                    }}
+                  >
+                    <option value="">No condition</option>
+                    {[
+                      ...choices,
+                      ...(t && !choices.some((c) => JSON.stringify(c) === JSON.stringify(t))
+                        ? [t]
+                        : []),
+                    ].map((c) => (
+                      <option key={JSON.stringify(c)} value={JSON.stringify(c)}>
+                        {sentence(termsText(l, c))}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  t && <span className="fx-muted">{sentence(termsText(l, t))}</span>
+                )}
+              </div>
+            );
+          })}
           {!d.players[i].length && !d.picks[i].length && <span className="fx-muted">Nothing</span>}
         </div>
       ))}

@@ -1,4 +1,5 @@
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
+import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
   addDays,
@@ -236,6 +237,7 @@ function openPlayoffs(l: League) {
         .map((r) => r.clubId),
       name,
     );
+  settleConditions(l, "playoffs");
   const mine = l.series.find((s) => s.clubs.includes(l.user));
   tell(
     l,
@@ -304,6 +306,7 @@ function settleSeries(l: League, game: Game) {
     );
 }
 function closeSeason(l: League, champion: string, final: Series) {
+  settleConditions(l, "season");
   l.phase = "Draft";
   const table = standings(l);
   const lines = Object.entries(l.stats).map(([id, s]) => ({ p: l.players[id], s }));

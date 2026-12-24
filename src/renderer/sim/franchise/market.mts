@@ -16,6 +16,14 @@ import {
   addDays,
   tell,
 } from "./core.mts";
+import {
+  addCondition,
+  badTerms,
+  chance,
+  laterPick,
+  termChoices,
+  termsText,
+} from "./conditions.mts";
 import { seasonDates, worth } from "./create.mts";
 import { repairLines } from "./lines.mts";
 import type { Deal, League, Pick, Player } from "./types.mts";
@@ -489,6 +497,10 @@ export function judge(l: League, d: Deal): Verdict {
       if (l.picks.find((k) => k.id === id)?.owner !== owner)
         problems.push("A pick has already moved.");
       if (locked.has(id)) problems.push("A pick is promised in another deal.");
+      const k = l.picks.find((x) => x.id === id),
+        t = d.terms?.[id];
+      const bad = k && t && badTerms(l, k, t, owner, new Set([...locked, ...d.picks.flat()]));
+      if (bad) problems.push(bad);
     }
     const cap = payroll(l, owner);
     const moving = (ids: string[]) =>
@@ -518,13 +530,16 @@ export function judge(l: League, d: Deal): Verdict {
       ...d.players[i].map((id) =>
         playerValue(l, l.players[id], forClub, forClub === d.clubs[i] ? undefined : cost(id)),
       ),
-      ...d.picks[i].map((id) =>
-        pickValue(
-          l,
-          l.picks.find((k) => k.id === id)!,
-          forClub,
-        ),
-      ),
+      ...d.picks[i].map((id) => {
+        const k = l.picks.find((x) => x.id === id)!,
+          t = d.terms?.[id],
+          full = pickValue(l, k, forClub);
+        if (!t) return full;
+        const later = t.kind === "lottery" ? laterPick(l, k) : undefined,
+          odds = chance(l, t, k);
+        // A protected pick is worth less even when it moves, because the best places are cut off.
+        return later ? odds * full * 0.85 + (1 - odds) * pickValue(l, later, forClub) : odds * full;
+      }),
     ].sort((x, y) => y - x);
     return list.reduce((n, v, k) => n + v * 0.82 ** k, 0);
   };
@@ -572,7 +587,7 @@ export function counter(
     }
   const options: { kind: "player" | "pick"; id: string; label: string; v: number }[] = [
     ...l.picks
-      .filter((k) => k.owner === a && !d.picks[0].includes(k.id))
+      .filter((k) => k.owner === a && !d.picks[0].includes(k.id) && !lockedPicks(l).has(k.id))
       .map((k) => ({
         kind: "pick" as const,
         id: k.id,
@@ -613,11 +628,12 @@ export function swap(l: League, d: Deal) {
             l.players[id].name +
             (d.retain?.[id] ? ` (${Math.round(d.retain[id] * 100)}% of salary kept)` : ""),
         ),
-        ...d.picks[i].map((id) =>
-          pickLabel(
-            l,
-            l.picks.find((k) => k.id === id)!,
-          ),
+        ...d.picks[i].map(
+          (id) =>
+            pickLabel(
+              l,
+              l.picks.find((k) => k.id === id)!,
+            ) + (d.terms?.[id] ? ` (${termsText(l, d.terms[id])})` : ""),
         ),
       ].join(", ") || "future considerations",
   );
@@ -633,7 +649,12 @@ export function swap(l: League, d: Deal) {
       p.clubId = d.clubs[1 - i];
       delete l.talks[id];
     }
-    for (const id of d.picks[i]) l.picks.find((k) => k.id === id)!.owner = d.clubs[1 - i];
+    for (const id of d.picks[i]) {
+      const k = l.picks.find((x) => x.id === id)!,
+        t = d.terms?.[id];
+      if (t) addCondition(l, k, t, d.clubs[i], d.clubs[1 - i]);
+      else k.owner = d.clubs[1 - i];
+    }
   });
   d.players.flat().forEach((id) => freshNumber(l, l.players[id]));
   const names = d.clubs.map((id) => clubOf(l, id).short);
@@ -669,7 +690,7 @@ export function incomingOffer(l: League) {
   const picks =
     main.v < value
       ? l.picks
-          .filter((k) => k.owner === them.id && k.round <= 4)
+          .filter((k) => k.owner === them.id && k.round <= 4 && !lockedPicks(l).has(k.id))
           .sort(
             (a, b) =>
               Math.abs(pickValue(l, a, l.user) - (value - main.v)) -
@@ -689,6 +710,12 @@ export function incomingOffer(l: League) {
   for (const share of [0.25, 0.5])
     if (judge(l, deal).problems.some((p) => p.includes("over the cap")))
       deal.retain = { [main.id]: share };
+  // Clubs like to tie a high pick to how the player works out for them.
+  for (const id of picks) {
+    const k = l.picks.find((x) => x.id === id)!;
+    const t = termChoices(l, k, them.id, l.user, [wants.id]);
+    if (k.round <= 2 && t.length && roll(l) < 0.4) deal.terms = { [id]: pick(l, t) };
+  }
   if (judge(l, deal).problems.length) return;
   l.offers.unshift(deal);
   l.offers.length = Math.min(l.offers.length, 8);
