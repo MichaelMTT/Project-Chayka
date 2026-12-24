@@ -22,7 +22,16 @@ export type Row = {
   away: [number, number, number];
   form: string[];
 };
-export function standings(l: League, filter: (clubId: string) => boolean = () => true): Row[] {
+type Score = { home: string; away: string; score: [number, number]; finish: string };
+export const standings = (l: League, filter: (clubId: string) => boolean = () => true): Row[] =>
+  tabulate(
+    l,
+    l.schedule.flatMap((g) =>
+      g.result && !g.series ? [{ home: g.home, away: g.away, ...g.result }] : [],
+    ),
+  ).filter((r) => filter(r.clubId));
+/** Standings from a list of finished games, best first */
+export function tabulate(l: League, games: Score[]): Row[] {
   const map = new Map(
     l.clubs.map((c): [string, Row] => [
       c.id,
@@ -42,9 +51,8 @@ export function standings(l: League, filter: (clubId: string) => boolean = () =>
       },
     ]),
   );
-  for (const g of l.schedule) {
-    if (!g.result || g.series) continue;
-    const { score, finish } = g.result;
+  for (const g of games) {
+    const { score, finish } = g;
     [g.home, g.away].forEach((id, i) => {
       const r = map.get(id)!,
         won = score[i] > score[1 - i];
@@ -67,7 +75,7 @@ export function standings(l: League, filter: (clubId: string) => boolean = () =>
       r.form.push(won ? "W" : finish === "REG" ? "L" : "OT");
     });
   }
-  return [...map.values()].filter((r) => filter(r.clubId)).sort(byRank);
+  return [...map.values()].sort(byRank);
 }
 const byRank = (a: Row, b: Row) =>
   b.pts - a.pts ||
@@ -80,7 +88,7 @@ export const recordText = (r: Pick<Row, "w" | "l" | "otl">) => `${r.w}-${r.l}-${
 export const conferenceOf = (l: League, name: string) =>
   standings(l, (id) => clubOf(l, id).conference === name);
 
-const blank = (season: number, playoffs: boolean, clubId: string): SeasonLine => ({
+export const blank = (season: number, playoffs: boolean, clubId: string): SeasonLine => ({
   ...emptyStats(),
   season,
   playoffs,

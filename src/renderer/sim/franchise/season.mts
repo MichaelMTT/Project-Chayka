@@ -1,10 +1,12 @@
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
+import { affiliateSetup, fileAffiliate, scheduleAffiliates } from "./affiliate.mts";
 import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
   addDays,
   ageOf,
   available,
+  between,
   clamp,
   clubName,
   clubOf,
@@ -18,7 +20,15 @@ import {
   roster,
   tell,
 } from "./core.mts";
-import { makeClass, makePicks, makeSchedule, makeStaff, seasonDates, worth } from "./create.mts";
+import {
+  makeClass,
+  makePicks,
+  makePlayer,
+  makeSchedule,
+  makeStaff,
+  seasonDates,
+  worth,
+} from "./create.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
@@ -36,7 +46,7 @@ import {
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
 import { restrictedDay } from "./restricted.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
-import type { Focus, Game, League, Player, Ratings, Series, Staff } from "./types.mts";
+import type { Focus, Game, League, Player, Position, Ratings, Series, Staff } from "./types.mts";
 
 export const gamesOn = (l: League, date: string) => l.schedule.filter((g) => g.date === date);
 export const userGame = (l: League) =>
@@ -163,7 +173,12 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
     for (const id of [g.home, g.away]) if (id !== l.user) upkeep(l, id);
     return setupFor(l, g);
   });
-  const reports = await Promise.all(setups.map((s) => engine.result(s)));
+  const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.score);
+  const [reports, farmReports] = await Promise.all([
+    Promise.all(setups.map((s) => engine.result(s))),
+    Promise.all(farm.map((g) => engine.result(affiliateSetup(l, g)))),
+  ]);
+  farm.forEach((g, i) => fileAffiliate(l, g, farmReports[i]));
   today.forEach((g, i) => {
     recordGame(l, g, reports[i], setups[i]);
     if ([g.home, g.away].includes(l.user)) played?.(l, g, setups[i], reports[i]);
@@ -459,6 +474,8 @@ function openMarket(l: League) {
 function openCamp(l: League) {
   for (const book of [l.stats, l.playoffStats])
     for (const [id, line] of Object.entries(book)) l.players[id]?.career.push(line);
+  for (const [id, line] of Object.entries(l.affiliate.stats))
+    if (l.players[id]) (l.players[id].minors ??= []).push(line);
   l.stats = {};
   l.playoffStats = {};
   l.series = [];
@@ -495,6 +512,7 @@ function openCamp(l: League) {
     l.config.games,
     l.season,
   );
+  scheduleAffiliates(l);
   for (const club of l.clubs) {
     if (club.id === l.user) continue;
     camp(l, club.id);
@@ -544,13 +562,10 @@ function camp(l: League, clubId: string) {
 }
 /** Keeps a club able to dress a team: recalls, minimum-salary signings and cuts. */
 export function upkeep(l: League, clubId: string) {
-  const down = new Set(l.waivers.map((w) => w.playerId));
   for (const kind of ["G", "D", "C", "W"] as const) {
     const need = { G: 2, D: 6, C: 4, W: 8 }[kind];
     const fit = () =>
-      roster(l, clubId).filter(
-        (p) => group(p.position) === kind && available(l, p) && !down.has(p.id),
-      ).length;
+      roster(l, clubId).filter((p) => group(p.position) === kind && available(l, p)).length;
     for (let i = 0; i < 12 && fit() < need; i++) {
       const best = (list: Player[]) =>
         list
@@ -562,19 +577,25 @@ export function upkeep(l: League, clubId: string) {
         logMove(l, "Recall", `${up.name} recalled`, clubId);
         continue;
       }
-      const free = best(
+      let free = best(
         Object.values(l.players).filter((p) => p.status === "free" && ageOf(l, p) >= 19),
       );
-      if (!free) break;
+      if (!free) {
+        // Nobody at this position is without a club, so someone comes in from a lower league.
+        const position = { G: "G", D: pick(l, ["LD", "RD"]), C: "C", W: pick(l, ["LW", "RW"]) }[
+          kind
+        ];
+        free = makePlayer(l, position as Position, between(l, 60, 66), between(l, 22, 29), l.date);
+        l.players[free.id] = free;
+      }
       sign(l, free, clubId, { salary: l.config.minimum, years: 1 });
     }
   }
   for (let i = 0; i < 12 && payroll(l, clubId).count > l.config.roster; i++) {
     const extra = roster(l, clubId).filter(
       (p) =>
-        healthy(l, p) &&
-        !down.has(p.id) &&
-        roster(l, clubId).filter((q) => healthy(l, q) && group(q.position) === group(p.position))
+        available(l, p) &&
+        roster(l, clubId).filter((q) => available(l, q) && group(q.position) === group(p.position))
           .length > { G: 2, D: 6, C: 4, W: 8 }[group(p.position)],
     );
     const cut = extra.sort((a, b) => overall(a) - overall(b))[0];
@@ -582,8 +603,6 @@ export function upkeep(l: League, clubId: string) {
     // Other clubs' cuts clear at once. Only the user's players go through the wire day by day.
     if (clubId === l.user) toMinors(l, cut);
     else cut.status = "minors";
-    if (clubId === l.user) down.add(cut.id);
-    if (clubId === l.user && l.waivers.length) break;
   }
 }
 export function assistantRoster(l: League): League {
@@ -617,7 +636,10 @@ export function develop(l: League) {
     const age = ageOf(l, p),
       ovr = overall(p),
       goalie = p.position === "G";
-    const staff = p.clubId ? 0.75 + coaching(l, p.clubId, goalie) / 240 : 0.85;
+    // Prospects who play regularly with the affiliate come along a little faster.
+    const ice =
+      p.status === "minors" && age < 24 && (l.affiliate.stats[p.id]?.gp ?? 0) >= 5 ? 1.08 : 1;
+    const staff = (p.clubId ? 0.75 + coaching(l, p.clubId, goalie) / 240 : 0.85) * ice;
     const grow =
       age < 27 ? ((p.potential - ovr) / (Math.max(1, 27.5 - age) * 12)) * staff * 1.1 : 0;
     const fade = age > 30 ? ((age - 30) * 0.4) / 12 : 0;

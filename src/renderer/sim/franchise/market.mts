@@ -8,6 +8,8 @@ import {
   hit,
   logMove,
   money,
+  onReserve,
+  onWaivers,
   overall,
   pick,
   roll,
@@ -38,8 +40,10 @@ const change = (l: League, edit: (next: League) => void) => {
 // Salary cap
 const buried = 1_150_000;
 export function payroll(l: League, clubId: string) {
-  const active = roster(l, clubId),
-    minors = roster(l, clubId, "minors");
+  // Someone on waivers counts as sent down already, or the calendar could never move on.
+  const all = roster(l, clubId),
+    active = all.filter((p) => !onWaivers(l, p)),
+    minors = [...roster(l, clubId, "minors"), ...all.filter((p) => onWaivers(l, p))];
   const sum = (list: Player[]) => list.reduce((n, p) => n + hit(p), 0);
   const base = sum(active);
   const stash = minors.reduce((n, p) => n + Math.max(0, hit(p) - buried), 0);
@@ -56,7 +60,7 @@ export function payroll(l: League, clubId: string) {
     relief,
     used,
     space: l.config.cap - used,
-    count: active.length,
+    count: active.filter((p) => !onReserve(l, p)).length,
     staff: l.staff.filter((s) => s.clubId === clubId).reduce((n, s) => n + s.salary, 0),
   };
 }

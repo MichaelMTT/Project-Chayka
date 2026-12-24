@@ -294,7 +294,9 @@ export function Home({ l }: { l: League }) {
                   <span>
                     {p.injury
                       ? `${p.injury.description}, back ${shortDate(p.injury.until)}`
-                      : `Suspended, ${p.suspension!.games} left`}
+                      : p.suspension
+                        ? `Suspended, ${p.suspension.games} left`
+                        : "On waivers"}
                   </span>
                 </li>
               ))}

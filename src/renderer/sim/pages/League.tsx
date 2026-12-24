@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { addDays, clubName, clubOf, longDate, seasonLabel } from "../franchise/core.mts";
+import { affiliateTable } from "../franchise/affiliate.mts";
 import { conferenceOf, recordText, standings, type Row } from "../franchise/records.mts";
 import { gamesOn, roundName } from "../franchise/season.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
@@ -9,7 +10,15 @@ import { openPlayer, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 
-const tabs = ["Standings", "Calendar", "Playoffs", "Statistics", "Clubs", "History"] as const;
+const tabs = [
+  "Standings",
+  "Calendar",
+  "Playoffs",
+  "Statistics",
+  "Affiliates",
+  "Clubs",
+  "History",
+] as const;
 export function LeaguePage({ l }: { l: League }) {
   const [tab, setTab] = useTab("League", tabs);
   return (
@@ -20,6 +29,7 @@ export function LeaguePage({ l }: { l: League }) {
       {tab === "Calendar" && <Calendar l={l} />}
       {tab === "Playoffs" && <Bracket l={l} />}
       {tab === "Statistics" && <Leaders l={l} />}
+      {tab === "Affiliates" && <Affiliates l={l} />}
       {tab === "Clubs" && <ClubPlayers l={l} />}
       {tab === "History" && <History l={l} />}
     </main>
@@ -358,6 +368,81 @@ function Leaders({ l }: { l: League }) {
           ...(kind === "Goalies" ? goalieCols<R>() : skaterCols<R>()),
         ]}
       />
+    </>
+  );
+}
+function Affiliates({ l }: { l: League }) {
+  const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
+  const [all, setAll] = useState(false);
+  type R = { p: Player; s: SeasonLine };
+  const { schedule } = l.affiliate;
+  if (!schedule.length)
+    return <Empty>Affiliates start playing in the next season of this career.</Empty>;
+  const rows: R[] = Object.entries(l.affiliate.stats)
+    .map(([id, s]) => ({ p: l.players[id], s }))
+    .filter(
+      (r) =>
+        r.p && (r.p.position === "G") === (kind === "Goalies") && (all || r.s.clubId === l.user),
+    );
+  const mine = schedule.filter((g) => [g.home, g.away].includes(l.user));
+  const at = mine.findIndex((g) => !g.score),
+    from = Math.max(0, (at < 0 ? mine.length : at) - 5);
+  return (
+    <>
+      <p className="fx-muted">
+        Affiliates play {mine.length} games on the same engine. Clubs fill empty spots with players
+        on tryouts, who are not listed here. Nobody gets hurt in these games.
+      </p>
+      <div className="fx-actions">
+        <Tabs
+          label="Player type"
+          list={["Skaters", "Goalies"] as const}
+          value={kind}
+          onChange={setKind}
+        />
+        <label className="fx-check">
+          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Every
+          club
+        </label>
+      </div>
+      <Table<R>
+        label="Affiliate statistics"
+        rows={rows}
+        id={(r) => r.p.id}
+        sort={{ key: kind === "Goalies" ? "gp" : "pts", dir: -1 }}
+        empty="No affiliate games yet."
+        cols={[
+          nameCol(l),
+          clubCol(l),
+          { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+          ...(kind === "Goalies" ? goalieCols<R>() : skaterCols<R>()),
+        ]}
+      />
+      <section>
+        <h2>Your affiliate's games</h2>
+        <ul className="fx-list">
+          {mine.slice(from, from + 10).map((g) => (
+            <li key={g.id}>
+              <span>{longDate(g.date)}</span>
+              <span>
+                {clubOf(l, g.away).short} at {clubOf(l, g.home).short}
+                {g.score &&
+                  `, ${g.score[1]}-${g.score[0]}${g.finish === "REG" ? "" : ` (${g.finish})`}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h2>Affiliate standings</h2>
+        <Table
+          label="Affiliate standings"
+          rows={affiliateTable(l).map((r, i) => ({ ...r, rank: i + 1 }))}
+          id={(r) => r.clubId}
+          selected={(r) => r.clubId === l.user}
+          cols={cols(l)}
+        />
+      </section>
     </>
   );
 }

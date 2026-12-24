@@ -37,9 +37,16 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const seen = pool ? report(l, p) : null;
   const mine = p.clubId === l.user;
   const goalie = p.position === "G";
-  const lines = [l.playoffStats[p.id], l.stats[p.id], ...[...p.career].reverse()].filter(
-    (s): s is SeasonLine => !!s,
-  );
+  const lines = [
+    ...[l.playoffStats[p.id], l.stats[p.id], ...[...p.career].reverse()].map((s) => ({
+      s,
+      farm: false,
+    })),
+    ...[l.affiliate.stats[p.id], ...[...(p.minors ?? [])].reverse()].map((s) => ({
+      s,
+      farm: true,
+    })),
+  ].filter((x): x is { s: SeasonLine; farm: boolean } => !!x.s);
   const where = {
     club: "",
     minors: "Affiliate",
@@ -245,11 +252,12 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {lines.map((s) => (
-                    <tr key={s.season + String(s.playoffs)}>
+                  {lines.map(({ s, farm }) => (
+                    <tr key={s.season + String(s.playoffs) + farm}>
                       <td>
                         {seasonLabel(s.season)}
                         {s.playoffs && " playoffs"}
+                        {farm && " affiliate"}
                       </td>
                       <td data-text>{clubOf(l, s.clubId)?.short}</td>
                       <td>{s.gp}</td>

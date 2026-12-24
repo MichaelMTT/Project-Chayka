@@ -65,8 +65,13 @@ export const clubOf = (l: League, id: string | null) => l.clubs.find((c) => c.id
 export const roster = (l: League, clubId: string, status: Player["status"] = "club") =>
   Object.values(l.players).filter((p) => p.clubId === clubId && p.status === status);
 export const healthy = (l: League, p: Player) => !p.injury || p.injury.until <= l.date;
-/** Healthy and not suspended */
-export const available = (l: League, p: Player) => healthy(l, p) && !p.suspension;
+export const onWaivers = (l: League, p: Player) => l.waivers.some((w) => w.playerId === p.id);
+/** Healthy, not suspended and not on waivers */
+export const available = (l: League, p: Player) =>
+  healthy(l, p) && !p.suspension && !onWaivers(l, p);
+/** Out for a week or more. The player keeps the salary on the cap and frees a roster spot. */
+export const onReserve = (l: League, p: Player) =>
+  !!p.injury && p.injury.until >= addDays(l.date, 7);
 /** What the player's own club pays, after anything former clubs kept */
 export const hit = (p: Player) =>
   p.contract

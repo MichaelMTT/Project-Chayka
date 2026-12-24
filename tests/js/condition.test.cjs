@@ -106,8 +106,10 @@ test("the decision goes to the goalie in net for the winning goal", async () => 
 
 test("a career saved by the first version opens, and upgrading twice changes nothing", async () => {
   const x = await load(),
-    l = small(x),
-    old = structuredClone(l);
+    l = small(x);
+  // Affiliates join an old career at its next camp.
+  l.affiliate = { schedule: [], stats: {} };
+  const old = structuredClone(l);
   old.schema = 1;
   for (const p of Object.values(old.players)) delete p.suspension;
   for (const c of old.clubs) delete c.together;
@@ -155,4 +157,27 @@ test("a coached game is the same whether watched or played at once with the same
     x.digest(await x.liveEngine.result(setup)),
     "they had an effect",
   );
+});
+
+test("sending someone through waivers never blocks the calendar", async () => {
+  const x = Object.assign({}, await load(), await import(f + "franchise/market.mts"));
+  const l = small(x);
+  l.date = l.schedule.find((g) => [g.home, g.away].includes(l.user)).date;
+  for (const p of x.roster(l, l.user, "minors").slice(0, 3)) p.status = "club";
+  assert.match(x.blocker(l).text, /limit/);
+  const n = x.assistantRoster(l);
+  assert.equal(x.blocker(n), null);
+  for (const w of n.waivers)
+    assert.ok(!x.sheetFor(n, x.clubOf(n, n.user)).players.some((p) => p.id === w.playerId));
+});
+
+test("a club finds twenty players even when nobody at a position is free", async () => {
+  const x = await load(),
+    l = small(x);
+  const until = x.addDays(l.date, 60);
+  for (const p of Object.values(l.players))
+    if (p.position === "G" && p.status !== "pool") p.injury = { description: "Knee", until };
+  const id = l.clubs.find((c) => c.id !== l.user).id;
+  x.upkeep(l, id);
+  assert.ok(x.repairLines(l, x.clubOf(l, id)).lines);
 });

@@ -63,6 +63,8 @@ export type Player = {
   focus: Focus;
   drafted: { year: number; round: number; overall: number; clubId: string } | null;
   career: SeasonLine[];
+  /** Seasons with the affiliate, kept apart from league totals */
+  minors?: SeasonLine[];
   /** Overall at the start of each season, for the development chart */
   growth: { season: number; overall: number }[];
 };

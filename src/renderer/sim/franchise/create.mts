@@ -1,4 +1,5 @@
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
+import { scheduleAffiliates } from "./affiliate.mts";
 import {
   addDays,
   ageOn,
@@ -459,6 +460,7 @@ export function finishLeague(l: League) {
     config.games,
     config.startYear,
   );
+  scheduleAffiliates(l);
   makeClass(l, config.startYear);
   for (const p of Object.values(l.players))
     if (p.status !== "pool") p.growth.push({ season: l.season, overall: overall(p) });
