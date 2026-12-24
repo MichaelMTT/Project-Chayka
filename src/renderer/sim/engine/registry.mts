@@ -1,10 +1,12 @@
 import { CONTRACT_VERSION, type SimulationEngine } from "./contract.mts";
 import { liveEngine } from "./liveEngine.mts";
+import { previewEngine } from "./preview.mts";
 
 /**
- * The only place that chooses an engine. The app always runs Codex's live engine. preview.mts is a
- * stand-in for tests and must never be imported here, so it stays out of the built app.
+ * The only place that chooses an engine. New games run on Codex's live engine. The preview engine
+ * is kept so games recorded on it still open, and it is always labelled.
  */
+const known: SimulationEngine[] = [liveEngine, previewEngine];
 let active: SimulationEngine = liveEngine;
 export function registerEngine(engine: SimulationEngine) {
   if (engine.info.contract !== CONTRACT_VERSION)
@@ -14,3 +16,6 @@ export function registerEngine(engine: SimulationEngine) {
   active = engine;
 }
 export const engine = () => active;
+/** The engine that played a recorded game, or undefined when that version is not in this build. */
+export const engineFor = (played: { id: string; version: string }) =>
+  [active, ...known].find((e) => e.info.id === played.id && e.info.version === played.version);

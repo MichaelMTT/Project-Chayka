@@ -21,13 +21,13 @@ Worktree `BlueLine-Frontend`, branch `local/franchise-interface`, based on `loca
 
 ## Layout
 
-- `src/renderer/sim/engine` contract and `liveEngine.mts` (shared with Codex), registry, worker pool. `preview.mts` is a test stand-in that the app never imports.
+- `src/renderer/sim/engine` contract and `liveEngine.mts` (shared with Codex), registry, worker pool. New games always run on `liveEngine`. `preview.mts` stays registered by id and version, so games recorded on it still open, with a label.
 - `sim/match` playback, controller, rink, coaching. `sim/franchise` league rules as plain functions with no React. `sim/analytics`, `sim/pages`, `sim/ui`.
 - `vite.franchise.mjs` builds the page into `dist/franchise`. In a shared build Vite reordered the styles.
 
 ## Checked on 24 December 2026
 
-- 127 JavaScript tests pass. 13 are new and run the contract against both engines. The Python tests were not run: this worktree has no `.venv`, and no Python file changed.
+- 128 JavaScript tests pass. 14 are new and run the contract against both engines. The Python tests were not run: this worktree has no `.venv`, and no Python file changed.
 - Packaged page in Electron 45 on this PC: 141 to 144 fps in a match at 1920x1080, 2560x1440 and 1024x700. No page overflows sideways at 2560x1440 or 1024x700.
 - An 82-game season for 32 clubs takes about 32 seconds. The page held 127 fps meanwhile, and Stop took 0.14 seconds.
 - A coached game was recorded, survived a reload and replayed to the same score.

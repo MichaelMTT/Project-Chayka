@@ -5,7 +5,7 @@
 1. The engine decides everything that happens in a game. The interface never adjusts a result, a rating or a statistic.
 2. A value the engine does not send shows as a dash or a short message, never as an estimate.
 3. Coaching goes through `MatchSession.send`. The panel shows the engine's receipt: when it applies, whether it is modelled, or why it was rejected.
-4. Only `engine/registry.mts` chooses an engine. An engine with `preview: true` puts a visible label in the header.
+4. Only `engine/registry.mts` chooses an engine. `registerEngine` sets the one new games use, `engineFor` finds the one a recorded game used, and the workers run whichever was asked for. An engine with `preview: true` puts a visible label in the header.
 5. A stored replay is shown only if the same engine id and version give the same score.
 6. Nothing later than the viewed moment appears in any panel.
 

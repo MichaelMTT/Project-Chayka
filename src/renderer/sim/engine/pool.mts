@@ -53,7 +53,8 @@ export function pooled(
         direct(job);
         run();
       };
-      worker.postMessage({ setup: job.setup, log: job.log });
+      const { id, version } = engine.info;
+      worker.postMessage({ engine: { id, version }, setup: job.setup, log: job.log });
     }
   }
   return {

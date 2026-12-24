@@ -76,8 +76,7 @@ export function SettingsPage({ l }: { l: League }) {
           </dl>
           {info.preview && (
             <p className="fx-alert">
-              Results and statistics come from a stand-in engine. They are not validated and will
-              change when the full simulation engine arrives.
+              Results and statistics come from a stand-in engine. They are not validated.
             </p>
           )}
           <h2>Match keys</h2>

@@ -31,7 +31,7 @@ async function watch(c, until, step = 0.25) {
   assert.ok(until(), "The match never got there: " + c.time + " " + c.error);
 }
 
-test("the app runs the live engine, and only tests import the preview", async () => {
+test("new games run on the live engine, and recorded games find theirs", async () => {
   const x = await load();
   assert.equal(x.engine().info.id, "blue-line-live");
   assert.equal(x.engine().info.preview, false);
@@ -39,16 +39,38 @@ test("the app runs the live engine, and only tests import the preview", async ()
     () => x.registerEngine({ info: { ...x.liveEngine.info, contract: 99 } }),
     /contract 99/,
   );
-  const fs = require("node:fs"),
-    path = require("node:path");
-  const root = path.join(__dirname, "../../src/renderer/sim");
-  for (const f of fs.readdirSync(root, { recursive: true }))
-    if (/\.(mts|tsx?)$/.test(f))
-      assert.doesNotMatch(
-        fs.readFileSync(path.join(root, f), "utf8"),
-        /from "[^"]*preview\.mts"/,
-        f,
-      );
+  for (const e of [x.liveEngine, x.previewEngine]) assert.equal(x.engineFor(e.info), e);
+  assert.equal(x.engineFor({ id: "blue-line-live", version: "0.0.1" }), undefined);
+  // Either engine can be registered, and the choice can be undone.
+  x.registerEngine(x.previewEngine);
+  assert.equal(x.engine().info.preview, true);
+  x.registerEngine(x.liveEngine);
+  assert.equal(x.engine(), x.liveEngine);
+});
+
+test("background workers run the engine that was asked for", async () => {
+  const x = await load(),
+    { pooled } = await import(sim + "engine/pool.mts"),
+    setup = setupOf(x);
+  const before = globalThis.self;
+  globalThis.self = { postMessage: (data) => globalThis.self.reply({ data }) };
+  await import(sim + "engine/worker.mts");
+  // Stands in for a browser Worker and runs the real worker file.
+  const make = () => ({
+    postMessage(data) {
+      globalThis.self.reply = (e) => this.onmessage(e);
+      void globalThis.self.onmessage({ data: structuredClone(data) });
+    },
+    terminate() {},
+  });
+  for (const e of [x.liveEngine, x.previewEngine]) {
+    const r = await pooled(e, make, 1).result(setup);
+    assert.equal(r.engine.id, e.info.id);
+    assert.deepEqual(r.score, (await e.result(setup)).score);
+  }
+  const old = { ...x.liveEngine, info: { ...x.liveEngine.info, version: "0.0.1" } };
+  await assert.rejects(pooled(old, make, 1).result(setup), /not in this build/);
+  globalThis.self = before;
 });
 
 // Anything that plugs into the interface has to pass this.

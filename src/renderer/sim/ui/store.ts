@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
-import { engine } from "../engine/registry.mts";
+import { engine, engineFor } from "../engine/registry.mts";
 import { recordWatched, advance, type Target } from "../franchise/season.mts";
 import { longDate } from "../franchise/core.mts";
 import { setupFor } from "../franchise/lines.mts";
@@ -221,15 +221,15 @@ export async function reopen(
   const l = get().league!;
   const a = await loadGame(l.id, gameId);
   if (!a) throw Error("Only your own games keep a replay, and this one has none.");
-  const { info } = engine();
-  if (a.engine.id !== info.id || a.engine.version !== info.version)
+  const played = engineFor(a.engine);
+  if (!played)
     throw Error(
-      `This game was played on ${a.engine.id} ${a.engine.version}. It cannot be replayed on ${info.name} ${info.version}.`,
+      `This game was played on ${a.engine.id} ${a.engine.version}, which this version of Blue Line does not include.`,
     );
-  const check = await engine().result(a.setup, a.log);
+  const check = await played.result(a.setup, a.log);
   if (check.score.join() !== a.score.join())
     throw Error("The engine no longer reproduces this game, so the replay is not shown.");
-  return MatchController.open(engine(), a.setup, { log: a.log, ...options });
+  return MatchController.open(played, a.setup, { log: a.log, ...options });
 }
 export const replayGame = (game: Game) =>
   start(async () => ({

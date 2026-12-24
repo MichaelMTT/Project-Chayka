@@ -9,7 +9,7 @@
 
 ## Open
 
-- **Replays and engine versions.** A replay needs the version that played it. After an engine update, earlier games keep their score and box score line but cannot be watched. Keeping old engines in the registry would solve it.
+- **Replays and engine versions.** A replay needs the version that played it. After an engine update, earlier games keep their score and box score line but cannot be watched. Adding the old engine to `known` in `engine/registry.mts` would solve it, as is done for the preview engine.
 - **Tracked games run on the page.** Results run in workers, but a watched game does not. It was smooth on this PC. A slower PC may need a worker for tracking too.
 - **Merging later.** `package.json`, `src/main/desktop.cjs` and the `build` script changed here. Codex added `simlab` and `test:engine`. The current merge had no conflicts.
 - **Two careers.** The earlier `src/renderer/career` page and the franchise do not share saves. Decide which one the standalone product keeps.

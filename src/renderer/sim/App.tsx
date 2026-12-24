@@ -126,8 +126,9 @@ export function App() {
   );
 }
 function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeave: () => void }) {
-  const { page, player, game, busy } = useFranchise();
-  const { info } = engine();
+  const { page, player, game, busy, open } = useFranchise();
+  // A replay may come from another engine than the one new games use.
+  const info = open?.match.engine ?? engine().info;
   const row = l && rowOf(l, l.user);
   const club = l && clubOf(l, l.user);
   return (
@@ -186,7 +187,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
 const Preview = () => (
   <span
     className="fx-preview"
-    title="Games run on a stand-in until the full simulation engine is connected. Its results and statistics are not validated."
+    title="This runs on the preview engine, a stand-in for the live engine. Its results and statistics are not validated."
   >
     Preview engine: results are not validated
   </span>

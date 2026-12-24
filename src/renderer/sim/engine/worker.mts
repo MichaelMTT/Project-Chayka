@@ -1,9 +1,12 @@
-import type { MatchSetup, TimedCommand } from "./contract.mts";
-import { engine } from "./registry.mts";
+import type { EngineInfo, MatchSetup, TimedCommand } from "./contract.mts";
+import { engineFor } from "./registry.mts";
 
-self.onmessage = async ({ data }: MessageEvent<{ setup: MatchSetup; log?: TimedCommand[] }>) => {
+type Job = { engine: Pick<EngineInfo, "id" | "version">; setup: MatchSetup; log?: TimedCommand[] };
+self.onmessage = async ({ data }: MessageEvent<Job>) => {
   try {
-    self.postMessage({ report: await engine().result(data.setup, data.log) });
+    const engine = engineFor(data.engine);
+    if (!engine) throw Error(`${data.engine.id} ${data.engine.version} is not in this build.`);
+    self.postMessage({ report: await engine.result(data.setup, data.log) });
   } catch (e) {
     self.postMessage({ error: e instanceof Error ? e.message : String(e) });
   }
