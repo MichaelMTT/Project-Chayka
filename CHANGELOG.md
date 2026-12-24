@@ -1,3 +1,14 @@
+# 1.4.0
+
+- Redesigned Overview, Roster, League, Statistics, Contracts, Results and Studio for 16:9 and ultrawide layouts. Added in-app profile and tool pages.
+- Added a dedicated AHL Overview, NHL matchup comparisons with scoring leaders, stable lineup previews, and drag-and-drop for local line drafts.
+- Added configurable statistics columns, position and handedness filters, per-60 rates, faceoff percentage and net takeaways.
+- Added an inline attributes grid under Studio → Players. Edit mode in Settings enables supported franchise edits.
+- Added clickable game summaries using verified final scores and finish type.
+- Integrated jsim19’s goalie decision parsing, standings tiebreakers and v1.3 testing fixes.
+
+AHL schedules, detailed box scores, and native forced trade writes remain unverified.
+
 # 1.3.0
 
 ## Lineups and roster safety

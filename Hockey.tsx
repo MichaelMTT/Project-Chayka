@@ -1,13 +1,14 @@
 import { contractGroup, injuryText } from "./feedback.mjs";
 import { LeagueReports, PeerTable } from "./LeagueReports";
 import { rates } from "./analytics.mjs";
-import { Scouting } from "./Scouting";
-import { TradeDesk } from "./TradeDesk";
+import { useClubView } from "./clubView";
+import { RotatingPanel } from "./RotatingPanel";
+import { useTablePages, WorkspaceDialog } from "./WorkspacePanels";
+import { pool as prospectPool, years as draftYears } from "./scoutModel.mjs";
 import { LineBoards } from "./LineBoards";
-import { ClubDepth } from "./ClubDepth";
 import { useWatchlist } from "./WatchControls";
 import { ProfileEquipment } from "./ProfileEquipment";
-import { NativeBatch, LinePlan, ScratchMove } from "./Native";
+import { NativeBatch, ScratchMove } from "./Native";
 import { Avatar, PhotoControls, Crest } from "./Workspace";
 import React, { useState, useEffect, useRef } from "react";
 import type { League, Player } from "./main";
@@ -116,7 +117,8 @@ function fmt(key: string, v: number | null) {
     );
   if (key.endsWith("_pg") || key === "save_pct") return v.toFixed(3);
   if (key === "gaa") return v.toFixed(2);
-  if (key === "shot_pct") return (100 * v).toFixed(1) + "%";
+  if (key === "shot_pct" || key === "fo_pct") return (100 * v).toFixed(1) + "%";
+  if (key.endsWith("_60")) return v.toFixed(2);
   return String(v);
 }
 export type Props = { d: League; open: (p: Player) => void };
@@ -134,39 +136,28 @@ export function Profile({
   close: () => void;
 }) {
   const [panel, selectPanel] = useState("Overview");
-  const dialog = useRef<HTMLDialogElement>(null);
+  const profilePage = useRef<HTMLElement>(null);
   function dismiss() {
-    const editor = dialog.current?.querySelector(".editbox");
+    const editor = profilePage.current?.querySelector(".editbox");
     if (editor?.getAttribute("aria-busy") === "true") return;
     if (
       editor?.getAttribute("data-dirty") === "true" &&
       !window.confirm("Discard pending player edits?")
     )
       return;
-    dialog.current?.close();
+    close();
   }
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   const b = p.bio;
   const watch = useWatchlist(d);
   const tracked = watch.players.includes(p);
   return (
-    <dialog
-      ref={dialog}
-      onCancel={(e) => {
-        e.preventDefault();
-        dismiss();
-      }}
-      onClose={close}
-      className="profile"
-    >
+    <main ref={profilePage} className="work profile profile-page">
       <div className="flex justify-between items-center gap-4">
         <small className="profileClub">
           <Crest d={d} team={p.team} />
           {d.teams[p.team]}　/　{pos(p)}
         </small>
-        <button onClick={dismiss}>Close ×</button>
+        <button onClick={dismiss}>← Back</button>
       </div>
       <div className="flex items-center gap-5">
         <Avatar p={p} large />
@@ -202,9 +193,9 @@ export function Profile({
           for that label even when the stored potential changes.
         </p>
       )}
-      <PlayerEditor d={d} p={p} />
+      {sessionStorage.getItem("blue-edit-mode") === "on" && <PlayerEditor d={d} p={p} />}
       <nav className="profileNav" aria-label="Player sections">
-        {["Overview", "Player attributes", "Statistics", "Abilities and gear", "Portrait"].map(
+        {["Overview", "Statistics", "Contract", "Player attributes", "Abilities and gear", "Portrait"].map(
           (tab) => (
             <button
               key={tab}
@@ -236,7 +227,6 @@ export function Profile({
                 .filter(Boolean)
                 .join(" · "),
             ],
-            ["Hometown", [p.city, b.nationality].filter(Boolean).join(" · ")],
             ["Size", [b.height, b.weight].filter(Boolean).join(" · ")],
             ["Draft", b.draft],
             ["Contract", breakdown(p)],
@@ -254,6 +244,15 @@ export function Profile({
             {injuryText(p.injury)}
           </p>
         )}
+      </section>
+      <section hidden={panel !== "Contract"}>
+        <h2>Contract</h2>
+        <div className="facts">
+          <div><small>Annual salary</small>{signed(p) && p.salary > 0 ? cash(p.salary) : "Unavailable"}</div>
+          <div><small>Remaining term</small>{signed(p) ? p.term + " yr" : "Unavailable"}</div>
+          <div><small>Type</small>{signed(p) ? (["One-way", "Two-way"][p.typeCode] ?? "Unavailable") : "Unavailable"}</div>
+          <div><small>Rights holder</small>{d.teams[p.owner] ?? "Unavailable"}</div>
+        </div>
       </section>
       <section hidden={panel !== "Statistics"}>
         <h2>Season statistics</h2>
@@ -314,7 +313,7 @@ export function Profile({
             ))}
         </div>
       </section>
-    </dialog>
+    </main>
   );
 }
 
@@ -352,7 +351,24 @@ function search(q: string, set: (q: string) => void) {
     />
   );
 }
+export function StatSnapshot({ player, values }: { player: Player; values?: Stat["values"] }) {
+  const goalie = player.position === "G";
+  const fields = goalie
+    ? [["gp", "GP"], ["wins", "W"], ["save_pct", "SV%"], ["gaa", "GAA"]]
+    : [["gp", "GP"], ["goals", "G"], ["assists", "A"], ["points", "PTS"]];
+  return <div className="stat-snapshot">{fields.map(([key, label]) => (
+    <div key={key}><small>{label}</small><strong>{fmt(key, values?.[key] ?? null)}</strong></div>
+  ))}</div>;
+}
+
 export function Statistics({ d, open }: Props) {
+  const [picked, selectPlayer] = useState<Player>();
+  const [position, setPosition] = useState("All");
+  const [hand, setHand] = useState("All");
+  const [columns, setColumns] = useState<Record<string, string[]>>(() => {
+    try { return JSON.parse(localStorage.getItem("blue-stat-columns") || "{}") ?? {}; }
+    catch { return {}; }
+  });
   const [group, setGroup] = useState("Skaters"),
     [league, setLeague] = useState("NHL"),
     [mode, setMode] = useState("Regular"),
@@ -364,8 +380,21 @@ export function Statistics({ d, open }: Props) {
     ...new Set(d.players.flatMap((p) => p.stats.map((s) => s.year))),
   ].sort((a, b) => b - a);
   const [year, setYear] = useState(String(years[0]));
-  const g = group === "Goalies",
-    cols = Object.entries(g ? goalie : skater);
+  const g = group === "Goalies";
+  const available = Object.entries(g ? goalie : {
+    ...skater, fo_won: "FOW", fo_taken: "FO", fo_pct: "FO%",
+    giveaways: "GVA", takeaways: "TKA", net_takeaways: "Net TKA",
+    points_60: "PTS/60", goals_60: "G/60", shots_60: "S/60",
+    hits_60: "HIT/60", blocks_60: "BLK/60",
+  });
+  const keys = columns[group] ?? Object.keys(g ? goalie : skater).filter((key) => key !== "gwg")
+    .concat(!g && position === "C" ? ["fo_won", "fo_taken", "fo_pct"] : []);
+  const cols = keys.flatMap((key) => available.filter(([id]) => id === key));
+  function saveColumns(next: string[]) {
+    const updated = { ...columns, [group]: next };
+    setColumns(updated);
+    localStorage.setItem("blue-stat-columns", JSON.stringify(updated));
+  }
   const all = d.players.flatMap((p) =>
     p.stats
       .filter(
@@ -384,6 +413,10 @@ export function Statistics({ d, open }: Props) {
     .filter(
       ({ s, p }) =>
         (!club || String(s.team) === club) &&
+        (hand === "All" || p.bio.hand === hand) &&
+        (g || position === "All" || p.position === position ||
+          (position === "FWD" && ["LW", "C", "RW"].includes(p.position)) ||
+          (position === "D" && ["LD", "RD", "D"].includes(p.position))) &&
         (s.values.gp ?? 0) >= min &&
         matches(p.name, q),
     )
@@ -397,12 +430,36 @@ export function Statistics({ d, open }: Props) {
         a.p.name.localeCompare(b.p.name)
       );
     });
+  const statsPage = useTablePages(visible, JSON.stringify([group, league, mode, year, club, position, hand, q, min, sort, keys]));
+  const highlight = statsPage.rows.find(({ p }) => p === picked) ?? statsPage.rows[0];
   return (
-    <main className="work">
+    <main className="work viewport-workspace">
       <small>{d.slot} / LEAGUE</small>
       <h1>Statistics</h1>
-      <LeagueReports d={d} open={open} />
+      {group !== "Teams" && <div className="tools">
+        <Filters label="Position" values={["All", "LW", "C", "RW", "FWD", "LD", "RD", "D", "G"]} value={g ? "G" : position} set={(value) => {
+          setPosition(value === "G" ? "All" : value);
+          setGroup(value === "G" ? "Goalies" : "Skaters");
+          order({ key: value === "G" ? "wins" : "points", dir: -1 });
+        }} />
+        <Filters label="Shoots / catches" values={["All", ...new Set(d.players.flatMap((p) => p.bio.hand ? [p.bio.hand] : []))]} value={hand} set={setHand} />
+        <WorkspaceDialog label="Customize columns"><div className="stats-columns">
+          <p>Per-60 rates use ice time across all situations.</p>
+          {[...cols, ...available.filter(([key]) => !keys.includes(key))].map(([key, label]) => {
+            const index = keys.indexOf(key);
+            return <div key={key}>
+              <label><input type="checkbox" checked={index >= 0} onChange={() => saveColumns(index >= 0 ? keys.filter((id) => id !== key) : [...keys, key])} /> {label}</label>
+              <button disabled={index <= 0} aria-label={`Move ${label} earlier`} onClick={() => {
+                const next = [...keys];
+                [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                saveColumns(next);
+              }}>↑</button>
+            </div>;
+          })}
+        </div></WorkspaceDialog>
+      </div>}
       <div className="tools">
+        <WorkspaceDialog label="League reports"><LeagueReports d={d} open={open} /></WorkspaceDialog>
         <Filters
           label="Player group"
           values={["Skaters", "Goalies", "Teams"]}
@@ -484,12 +541,14 @@ export function Statistics({ d, open }: Props) {
           <p>
             {visible.length} team stat lines · Rates calculated from stored totals. {g && goalieNote}
           </p>
-          <PeerTable
+          <WorkspaceDialog label="Compare players"><PeerTable
             key={[year, league, mode, group].join("/")}
             d={d} open={open} cols={cols} visible={visible}
             all={all.filter(({ s }) => (s.values.gp ?? 0) >= min)}
-          />
-          <section className="sheet">
+          /></WorkspaceDialog>
+          <div className="league-workspace-grid">
+          <div className="league-table">
+          <section className="sheet viewport-sheet" ref={statsPage.sheet}>
             <table>
               <thead>
                 <tr>
@@ -513,10 +572,10 @@ export function Statistics({ d, open }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {visible.map(({ p, s }, i) => (
-                  <tr key={i}>
+                {statsPage.rows.map(({ p, s }, i) => (
+                  <tr key={i} className={"player-hit-row " + (highlight?.p === p ? "selected" : "")} onClick={() => selectPlayer(p)}>
                     <td>
-                      <button onClick={() => open(p)}>
+                      <button onClick={() => selectPlayer(p)}>
                         <Avatar p={p} />
                         {p.name}
                       </button>
@@ -537,6 +596,15 @@ export function Statistics({ d, open }: Props) {
               </p>
             )}
           </section>
+          {statsPage.pager}
+          </div>
+          {highlight && <section className="league-player-card">
+            <div className="league-player-art"><Avatar p={highlight.p} large /><Crest d={d} team={highlight.s.team} /></div>
+            <h2>{highlight.p.name}</h2><p>{d.teams[highlight.s.team]} · {highlight.p.position}</p>
+            <StatSnapshot player={highlight.p} values={highlight.s.values} />
+            <button className="primary" onClick={() => open(highlight.p)}>Full profile</button>
+          </section>}
+          </div>
         </>
       )}{" "}
     </main>
@@ -589,12 +657,41 @@ function cards(values: Record<string, string | number>) {
     </section>
   );
 }
-export function Roster({ d, open }: Props) {
+export function Roster({ d, open, contracts }: Props & { contracts: () => void }) {
   const { plan, update } = usePlan(d);
-  const [tab, choose] = useState("NHL"),
+  const level = useClubView((state) => state.level);
+  const [page, setPage] = useState(0);
+  const rosterSheet = useRef<HTMLElement>(null);
+  const [pageSize, setPageSize] = useState(10);
+  const [showcaseSize, setShowcaseSize] = useState(3);
+  const [tab, choose] = useState<string>(level),
     [q, setQ] = useState(""),
     [position, filter] = useState("All positions"),
     [sort, order] = useState("Overall");
+  useEffect(() => {
+    choose(level);
+    setQ("");
+    filter("All positions");
+  }, [level]);
+  useEffect(() => setPage(0), [tab, q, position, sort]);
+  useEffect(() => {
+    const sheet = rosterSheet.current;
+    if (!sheet) return;
+    const resize = () => {
+      const header = sheet.querySelector("thead")?.getBoundingClientRect().height ?? 40;
+      const row = sheet.querySelector("tbody tr")?.getBoundingClientRect().height ?? 50;
+      const available = window.innerHeight - sheet.getBoundingClientRect().top - header - 52;
+      const nextSize = Math.max(1, Math.floor(available / Math.ceil(row)));
+      setPageSize((oldSize) => {
+        if (oldSize === nextSize) return oldSize;
+        return nextSize;
+      });
+      setShowcaseSize(window.innerHeight >= 1280 ? 5 : window.innerHeight >= 990 ? 3 : 2);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [tab, q, position, sort, level]);
   const id = d.controlledTeam,
     farm = d.overview.affiliate;
   if (id === null) return <main>Controlled team unavailable.</main>;
@@ -632,8 +729,10 @@ export function Roster({ d, open }: Props) {
         (b.bio.overall ?? 0) - (a.bio.overall ?? 0)
       );
     });
-  const scratch = nhl.filter((p) => plan[p.playerId] === "Scratch").length;
-  const total = payroll(d, plan);
+  const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const draftYear = draftYears(d.players).find((year) => year >= (d.overview.year ?? 0));
+  const prospects = draftYear ? prospectPool(d.players, draftYear).filter((p) => p.bio.overall != null).slice(0, showcaseSize) : [];
   const moves = org
     .filter(
       (p) =>
@@ -647,28 +746,43 @@ export function Roster({ d, open }: Props) {
       values: { roster_team: assigned(p, d, plan)! },
     }));
   return (
-    <main className="work">
+    <main className="work roster-screen">
       <small>
         {d.slot} / {d.teams[id]}
       </small>
-      <h1>Roster planner</h1>
-      <Scouting key={d.version} d={d} open={open} />
-      <ClubDepth d={d} open={open} />
-      <LineBoards key={d.version} d={d} />
-      <TradeDesk key={d.version} d={d} open={open} />
-      {cards({
-        "NHL roster": nhl.length,
-        "AHL roster": farm === null ? "—" : ahl.length,
-        "Planned scratches": scratch,
-        "Est. team hit": total === null ? "—" : cash(total),
-      })}
-      <p className="notice">
+      <div className="roster-title">
+        <h1>Roster planner</h1>
+        <span>{level}</span>
+      </div>
+      <div className="roster-layout">
+      <aside className="roster-tools">
+        <LineBoards key={d.version} d={d} />
+        <RotatingPanel key={level} label="Contracts" tabs={["Highest salaries", "Expiring deals"]}>
+          {(index) => {
+            const records = (level === "NHL" ? nhl : ahl).filter((p) => p.owner === id && signed(p) && (index === 0 || p.term === 1))
+              .sort((a, b) => b.salary - a.salary || a.name.localeCompare(b.name)).slice(0, showcaseSize);
+            return records.length ? records.map((p) => <button className="contract-preview-row" key={p.offset} onClick={() => open(p)}>
+              <Avatar p={p} /><strong>{p.name}</strong><span>{p.salary > 0 ? cash(p.salary) : "Unknown"} · {p.term} yr</span>
+            </button>) : <p>No matching signed players.</p>;
+          }}
+        </RotatingPanel>
+        <section className="scouting-preview">
+          <div className="rotation-heading"><h2>Scouting</h2>{draftYear && <small>{draftYear} class</small>}</div>
+          {prospects.length ? prospects.map((p) => (
+            <button className="contract-preview-row" key={p.offset} onClick={() => {
+              if (window.confirm("Open this prospect’s profile and reveal stored ratings and potential?")) open(p);
+            }}><Avatar p={p} /><strong>{p.name}</strong><span>{p.position}</span></button>
+          )) : <p>No rated prospects available.</p>}
+        </section>
+      </aside>
+      <div className="roster-main">
+      {tab === "Plan" && <p className="notice">
         Local plan for this snapshot. Scratches stay on payroll. Waivers and
         game eligibility are unchecked. Review call-ups and send-downs in Plan.
         Choose a replacement for each planned scratch in Plan. The game may
         rebuild lines.
-      </p>
-      {tab === "Plan" &&
+      </p>}
+      {tab === "Plan" && sessionStorage.getItem("blue-edit-mode") === "on" &&
         org
           .filter(
             (p) =>
@@ -677,7 +791,7 @@ export function Roster({ d, open }: Props) {
               plan[p.playerId] === "Scratch",
           )
           .map((p) => <ScratchMove key={p.playerId} d={d} p={p} />)}
-      {tab === "Plan" && moves.length > 0 && (
+      {tab === "Plan" && moves.length > 0 && sessionStorage.getItem("blue-edit-mode") === "on" && (
         <NativeBatch
           key={JSON.stringify(moves)}
           d={d}
@@ -686,7 +800,8 @@ export function Roster({ d, open }: Props) {
         />
       )}
       <div className="tools">
-        {Object.entries(targets).map(([key, players]) => (
+        <button aria-pressed={tab === level} onClick={() => choose(level)}>Active roster</button>
+        {Object.entries(targets).filter(([key]) => key !== "NHL" && key !== "AHL").map(([key, players]) => (
           <button
             className={tab === key ? "primary" : ""}
             key={key}
@@ -703,16 +818,8 @@ export function Roster({ d, open }: Props) {
           Reset plan
         </button>
       </div>
-      {(tab === "NHL" || tab === "AHL") && (
-        <LinePlan
-          version={d.version}
-          ahl={tab === "AHL"}
-          key={d.version + tab}
-          storage={"lines:" + d.version + ":" + tab}
-          players={targets[tab].filter((p) => plan[p.playerId] !== "Scratch")}
-        />
-      )}
       <div className="tools">
+        <button onClick={contracts}>Contracts</button>
         {search(q, setQ)}
         <Filters
           label="Position"
@@ -727,7 +834,7 @@ export function Roster({ d, open }: Props) {
           set={order}
         />
       </div>
-      <section className="sheet">
+      <section className="sheet" ref={rosterSheet}>
         <table>
           <thead>
             <tr>
@@ -740,15 +847,18 @@ export function Roster({ d, open }: Props) {
                 "Save team",
                 "Salary",
                 "Years",
-                "Local assignment",
+                "Assignment",
               ].map((k) => (
                 <th key={k}>{k}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {visible.map((p) => (
-              <tr key={p.offset} className={plan[p.playerId] ? "selected" : ""}>
+            {visible.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((p) => (
+              <tr key={p.offset} className={"player-hit-row " + (plan[p.playerId] ? "selected" : "")}
+                onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest("button, select, input, label, a")) open(p);
+                }}>
                 <td>
                   <button onClick={() => open(p)}>
                     <Avatar p={p} />
@@ -780,14 +890,14 @@ export function Roster({ d, open }: Props) {
                         update(next);
                       }}
                     >
-                      <option value="">As saved</option>
+                      <option value="">{p.team === id ? "NHL" : "AHL"}</option>
                       {p.team === id ? (
                         <>
-                          <option value="AHL">Assign to AHL</option>
-                          <option value="Scratch">Scratch</option>
+                          <option value="AHL">AHL</option>
+                          <option value="Scratch">Scratched</option>
                         </>
                       ) : (
-                        <option value="NHL">Call up</option>
+                        <option value="NHL">NHL</option>
                       )}
                     </select>
                   ) : (
@@ -800,6 +910,13 @@ export function Roster({ d, open }: Props) {
         </table>
         {!visible.length && <p>No matching players.</p>}
       </section>
+      <div className="roster-pages" aria-label="Roster pages">
+        <button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
+        <span role="status">Page {currentPage + 1} of {lastPage + 1} · {visible.length} players</span>
+        <button disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}>Next</button>
+      </div>
+      </div>
+      </div>
     </main>
   );
 }
@@ -809,10 +926,8 @@ export function Contracts({ d, open }: Props) {
   const [mode, set] = useState("As saved"),
     [group, filter] = useState("All records"),
     [q, setQ] = useState("");
-  if (d.controlledTeam === null)
-    return <main>Controlled team unavailable.</main>;
   const changes = mode === "Local plan" ? plan : {};
-  const team = d.controlledTeam;
+  const team = d.controlledTeam ?? -1;
   const category = (p: Player) => contractGroup(p, team, d.overview.affiliate);
   const records = d.players.filter((p) => category(p)).sort((a, b) => b.salary - a.salary);
   const players = records.filter((p) => category(p) === "Signed");
@@ -835,12 +950,14 @@ export function Contracts({ d, open }: Props) {
     const due = rows.filter((p) => category(p) === "Signed" && p.term > i);
     return due.some((p) => !(p.salary > 0)) ? "Unknown" : cash(due.reduce((n, p) => n + p.salary, 0));
   };
+  const capPage = useTablePages(rows, JSON.stringify([mode, group, q]));
+  if (d.controlledTeam === null) return <main>Controlled team unavailable.</main>;
   return (
-    <main className="work">
+    <main className="work viewport-workspace">
       <small>
         {d.slot} / {d.teams[d.controlledTeam]}
       </small>
-      <h1>Salary cap & contracts</h1>
+      <h1>Contracts</h1>
       {cards({
         "Salary cap": capEnabled === false ? "Disabled" : cap ? cash(cap) : "—",
         "Est. team hit": hit === null ? "—" : cash(hit),
@@ -848,11 +965,14 @@ export function Contracts({ d, open }: Props) {
           cap && capEnabled && hit !== null ? cash(cap - hit) : "—",
         "Expiring contracts": players.filter((p) => p.term === 1).length,
       })}
-      <p className="notice">
+      <WorkspaceDialog label="How cap estimates work"><p className="notice">
         Exact cap space unavailable. Estimates exclude retention, buyouts and
         daily accrual. Assigned one-way contracts count above{" "}
         {minimum ? cash(minimum + 375000) : "the relief threshold"}.
       </p>
+      <p>
+        Only signed organization contracts count toward totals. Affiliate-only players lack matching NHL ownership. Two-way pay does not establish waiver eligibility. Projections assume flat salary through the stored term. Only the hit column applies roster relief. Gold marks the final year of the current term. Free agency class is unverified.
+      </p></WorkspaceDialog>
       <div className="tools">
         <Filters
           label="Cap scenario"
@@ -869,12 +989,7 @@ export function Contracts({ d, open }: Props) {
         {search(q, setQ)}
         <span>{rows.length} records</span>
       </div>
-      <p>
-        Only signed organization contracts count toward totals. Affiliate only means the player is on the farm team without matching NHL ownership. Two-way pay does not establish waiver eligibility. Annual salary commitments assume flat pay through the stored term.
-        Future extensions and new deals are excluded. Only the hit column
-        applies roster relief.
-      </p>
-      <section className="sheet">
+      <section className="sheet viewport-sheet" ref={capPage.sheet}>
         <table>
           <thead>
             <tr>
@@ -889,11 +1004,13 @@ export function Contracts({ d, open }: Props) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((p) => {
+            {capPage.rows.map((p) => {
               const counted = category(p) === "Signed";
               const h = counted ? charge(p, d, changes) : null;
               return (
-                <tr key={p.offset}>
+                <tr key={p.offset} className="player-hit-row" onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest("button, a")) open(p);
+                }}>
                   <td>
                     <button onClick={() => open(p)}>
                       <Avatar p={p} />
@@ -913,7 +1030,7 @@ export function Contracts({ d, open }: Props) {
           </tbody>
           <tfoot>
             <tr>
-              <th>Visible salaries</th>
+              <th>Filtered salaries</th>
               <th />
               <th />
               {years.map((i) => (
@@ -923,10 +1040,7 @@ export function Contracts({ d, open }: Props) {
           </tfoot>
         </table>
       </section>
-      <p>
-        Gold marks the final year of the current term. Free agency class is
-        unverified.
-      </p>
+      {capPage.pager}
     </main>
   );
 }
@@ -952,7 +1066,8 @@ function TeamStats({ d, select }: { d: League; select: (id: number) => void }) {
       let played = games.filter(
         (g) => !g.preseason && g.result && g.teams.includes(team),
       );
-      if (split === "Last 5") played = played.slice(-5);
+      if (split === "Last 5" || split === "Last 10")
+        played = played.sort((a, b) => a.day.localeCompare(b.day)).slice(split === "Last 5" ? -5 : -10);
       if (split === "Home" || split === "Away")
         played = played.filter(
           (g) => g.teams[split === "Home" ? 0 : 1] === team,
@@ -996,12 +1111,13 @@ function TeamStats({ d, select }: { d: League; select: (id: number) => void }) {
         ? Number(x == null) - Number(y == null)
         : (x - y) * sort.dir;
     });
+  const teamPage = useTablePages(rows, JSON.stringify([split, sort]));
   return (
     <>
       <div className="tools">
         <Filters
           label="Team split"
-          values={["All games", "Home", "Away", "Last 5"]}
+          values={["All games", "Home", "Away", "Last 5", "Last 10"]}
           value={split}
           set={set}
         />
@@ -1010,7 +1126,7 @@ function TeamStats({ d, select }: { d: League; select: (id: number) => void }) {
           see its skaters.
         </p>
       </div>
-      <section className="sheet">
+      <section className="sheet viewport-sheet" ref={teamPage.sheet}>
         <table>
           <thead>
             <tr>
@@ -1030,7 +1146,7 @@ function TeamStats({ d, select }: { d: League; select: (id: number) => void }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ team, values }) => (
+            {teamPage.rows.map(({ team, values }) => (
               <tr
                 key={team}
                 className={team === d.controlledTeam ? "selected" : ""}
@@ -1055,6 +1171,7 @@ function TeamStats({ d, select }: { d: League; select: (id: number) => void }) {
         </table>
         {!rows.length && <p>Verified team results unavailable.</p>}
       </section>
+      {teamPage.pager}
     </>
   );
 }

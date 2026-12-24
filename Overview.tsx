@@ -2,6 +2,7 @@ import { outcome } from "./feedback.mjs";
 import { Injuries } from "./InjuryReport";
 import { PlanningBackup } from "./PlanningBackup";
 import { GMInbox } from "./GMInbox";
+import { useOnline } from "./Online";
 import { RosterOutlook } from "./RosterOutlook";
 import { Avatar, Crest } from "./Workspace";
 import { payroll as estimate } from "./Hockey";
@@ -28,6 +29,8 @@ const dollars = (n: number | null) =>
       });
 const sum = (players: Player[]) => players.reduce((s, p) => s + p.salary, 0);
 import { score, Schedule, Standings, Transactions } from "./Season";
+import { WorkspaceDialog } from "./WorkspacePanels";
+import { useClubView } from "./clubView";
 const widgets = [
   "Schedule",
   "Standings",
@@ -50,9 +53,11 @@ export default function Overview({
   const [hidden, setHidden] = useState<string[]>(() =>
     JSON.parse(localStorage.getItem("hiddenWidgets") || "[]"),
   );
-  const [editing, edit] = useState(false);
   const watch = useWatchlist(d);
+  const level = useClubView((state) => state.level);
+  const multiplayer = useOnline((state) => state.links.some((link) => link.status !== "Disconnected"));
   const id = d.controlledTeam;
+  if (level === "AHL") return <AffiliateOverview d={d} browse={browse} />;
   if (id === null)
     return (
       <main>
@@ -116,6 +121,12 @@ export default function Overview({
     )
     .sort((a, b) => b.day.localeCompare(a.day));
   const last = completed[0];
+  const goalieLeader = d.players.flatMap((player) => player.stats.filter((stat) =>
+    stat.goalie && stat.team === id && stat.league === 0 && stat.year === d.overview.year &&
+    stat.game_type === (preseason ? 9 : 0) && stat.values.save_pct != null &&
+    (stat.values.shots_against ?? 0) > 0).map((stat) => ({ player, stat })))
+    .sort((a, b) => b.stat.values.save_pct! - a.stat.values.save_pct! ||
+      (b.stat.values.shots_against ?? 0) - (a.stat.values.shots_against ?? 0))[0];
   const preRecord = { wins: 0, losses: 0, otl: 0 };
   if (preseason)
     for (const game of completed) {
@@ -138,7 +149,7 @@ export default function Overview({
             s.values.points != null &&
             (s.values.gp ?? 0) > 0,
         )
-        .map((s) => ({ player, points: s.values.points!, games: s.values.gp })),
+        .map((s) => ({ player, points: s.values.points!, games: s.values.gp, goals: s.values.goals, assists: s.values.assists })),
     )
     .sort((a, b) => b.points - a.points)
     .slice(0, 5);
@@ -285,7 +296,7 @@ export default function Overview({
       : undefined
     : d.overview.season.records.find((r) => r.team === id);
   return (
-    <main className="dashboard">
+    <main className="dashboard viewport-overview">
       <div className="clubHeader">
         <Crest d={d} team={id} />
         <div>
@@ -322,20 +333,45 @@ export default function Overview({
           <strong data-outcome={outcome(last, id)}>{score(last.result, last.teams[0] === id)}</strong>
         </p>
       )}
+      <div className="dashboard-highlights">
       {next && (
         <div className="nextGame">
-          <small>Next game</small>
-          <Crest
-            d={d}
-            team={next.teams[0] === id ? next.teams[1] : next.teams[0]}
-          />
-          <strong>
-            {next.teams[0] === id ? "vs" : "@"}{" "}
-            {d.teams[next.teams[0] === id ? next.teams[1] : next.teams[0]]}
-          </strong>
-          <span>{next.day}</span>
+          <div className="matchup-clubs">
+            <MatchupClub d={d} team={next.teams[1]} side="Away" />
+            <div className="matchup-date"><small>Next game</small><time>{next.day}</time><span>{next.preseason ? "Preseason" : "Regular season"}</span></div>
+            <MatchupClub d={d} team={next.teams[0]} side="Home" />
+          </div>
+          <MatchupLeaders d={d} teamIds={[next.teams[1], next.teams[0]]} gameType={preseason ? 9 : 0} league={0} browse={browse} />
         </div>
       )}
+      <div className="dashboard-performers">
+      {leaders[0] && (
+        <button className="dashboard-performer" onClick={() => browse(id, leaders[0].player)}>
+          <Avatar p={leaders[0].player} />
+          <small>Team scoring leader</small>
+          <strong>{leaders[0].player.name}</strong>
+          <span>{leaders[0].goals ?? "—"} G · {leaders[0].assists ?? "—"} A · {leaders[0].points} P</span>
+        </button>
+      )}
+      {goalieLeader && <button className="dashboard-performer" onClick={() => browse(id, goalieLeader.player)}>
+        <Avatar p={goalieLeader.player} />
+        <small>Best save percentage</small><strong>{goalieLeader.player.name}</strong>
+        <span>{(100 * goalieLeader.stat.values.save_pct!).toFixed(1)}% SV · {goalieLeader.stat.values.shots_against} SA</span>
+      </button>}
+      </div>
+      </div>
+      {completed.length > 0 && <div className="recent-games" aria-label="Last five games">
+        <small>Recent form</small>
+        {completed.slice(0, 5).map((game) => {
+          const home = game.teams[0] === id;
+          const opponent = game.teams[home ? 1 : 0];
+          return <div key={game.day} title={game.day + " · " + d.teams[opponent]}>
+            <Crest d={d} team={opponent} />
+            <span>{d.teams[opponent]}</span>
+            <strong data-outcome={outcome(game, id)}>{score(game.result!, home)}</strong>
+          </div>;
+        })}
+      </div>}
       <section className="summary">
         {[
           ["Est. team hit", dollars(payroll)],
@@ -365,17 +401,11 @@ export default function Overview({
           </div>
         )}
       </section>
-      <PlanningBackup />
-      <GMInbox key={d.version} d={d} open={(p) => browse(p.team, p)} />
-      <RosterOutlook d={d} open={(p) => browse(p.team, p)} />
-      <div className="flex justify-between items-center my-4">
-        <small>FRANCHISE OVERVIEW</small>
-        <button onClick={() => edit(!editing)}>
-          {editing ? "Done" : "Customize"}
-        </button>
-      </div>
-      {editing && (
-        <div className="flex flex-wrap gap-5 mb-4">
+      <div className="overview-actions">
+        <WorkspaceDialog label="Planning backup"><PlanningBackup /></WorkspaceDialog>
+        {multiplayer && <WorkspaceDialog label="GM inbox"><GMInbox key={d.version} d={d} open={(p) => browse(p.team, p)} /></WorkspaceDialog>}
+        <WorkspaceDialog label="Roster outlook"><RosterOutlook d={d} open={(p) => browse(p.team, p)} /></WorkspaceDialog>
+        <WorkspaceDialog label="Customize overview"><div className="flex flex-wrap gap-5">
           {widgets.map((w) => (
             <label key={w}>
               <input
@@ -392,18 +422,89 @@ export default function Overview({
               {w}
             </label>
           ))}
-        </div>
-      )}
-      <div className="grid grid-cols-2 gap-4 items-start">
+        </div></WorkspaceDialog>
+      </div>
+      <div className="overview-report-grid">
         {widgets.map((w, i) =>
           hidden.includes(w) ? null : (
-            <section key={w} className="p-5 min-w-0">
-              <h3>{w}</h3>
-              {panels[i]}
-            </section>
+            <div className="overview-report" key={w}>
+              <WorkspaceDialog label={w} detail={[
+                next ? next.day : "Game calendar",
+                record && "points" in record ? `${record.points} points` : "League table",
+                `${active.filter((p) => p.injury).length} injured on NHL roster`,
+                "Activity history",
+                "Salary by season",
+                `${active.length} NHL players`,
+                `${expiring.length} ending this season`,
+                "Club payroll",
+                leaders[0]?.player.name ?? "Club scoring",
+                "Followed players",
+              ][i]}>{panels[i]}</WorkspaceDialog>
+            </div>
           ),
         )}
       </div>
     </main>
   );
+}
+
+function MatchupClub({ d, team, side }: { d: League; team: number; side: string }) {
+  const record = d.overview.season.records.find((row) => row.team === team);
+  return <div><Crest d={d} team={team} /><strong>{d.teams[team]}</strong>
+    <small>{side}{record ? ` · ${record.wins}–${record.losses}–${record.otl}` : ""}</small>
+  </div>;
+}
+
+type BrowsePlayer = (team?: number, player?: Player) => void;
+function MatchupLeaders({ d, teamIds, league, gameType, browse }: {
+  d: League; teamIds: number[]; league: number; gameType: number; browse: BrowsePlayer;
+}) {
+  const pool = d.players.flatMap((player) => player.stats.filter((s) =>
+    !s.goalie && s.year === d.overview.year && s.league === league &&
+    s.game_type === gameType && teamIds.includes(s.team) && (s.values.gp ?? 0) > 0
+  ).map((stat) => ({ player, stat })));
+  return <div className="matchup-leaders" aria-label="Scoring leaders">
+    {[["points", "Points"], ["goals", "Goals"], ["assists", "Assists"]].map(([key, label]) => (
+      <div className="matchup-leader-row" key={key}>
+        {teamIds.map((team, index) => {
+          const leader = pool.filter(({ stat }) => stat.team === team && stat.values[key] != null)
+            .sort((a, b) => b.stat.values[key]! - a.stat.values[key]! || a.player.name.localeCompare(b.player.name))[0];
+          return <React.Fragment key={team}>
+            {index === 1 && <small className="matchup-metric">{label}</small>}
+            {leader ? <button onClick={() => browse(team, leader.player)}>
+              <Avatar p={leader.player} /><span>{leader.player.name}</span><b>{leader.stat.values[key]}</b>
+            </button> : <span className="matchup-unavailable">—</span>}
+          </React.Fragment>;
+        })}
+        {teamIds.length === 1 && <small className="matchup-metric">{label}</small>}
+      </div>
+    ))}
+  </div>;
+}
+
+function AffiliateOverview({ d, browse }: { d: League; browse: BrowsePlayer }) {
+  const team = d.overview.affiliate;
+  const roster = team === null ? [] : d.players.filter((p) => p.team === team);
+  return <main className="dashboard viewport-overview">
+    <div className="clubHeader">
+      {team !== null && <Crest d={d} team={team} />}
+      <div><small>AHL · {d.slot}</small><h1>{team === null ? "Affiliate unavailable" : d.teams[team]}</h1>
+      <p>{roster.length} roster players · {d.overview.simulationDate ?? "Date unavailable"}</p></div>
+    </div>
+    {team !== null && <>
+      <div className="affiliate-overview">
+        <section className="nextGame"><h2>AHL scoring leaders</h2>
+          <MatchupLeaders d={d} teamIds={[team]} gameType={0} league={1} browse={browse} />
+        </section>
+        <section className="nextGame"><h2>Affiliate roster</h2>
+          {[...roster].sort((a, b) => (b.bio.overall ?? 0) - (a.bio.overall ?? 0)).slice(0, 5).map((p) => (
+            <button className="contract-preview-row" key={p.offset} onClick={() => browse(team, p)}>
+              <Avatar p={p} /><strong>{p.name}</strong><span>{p.position} · {p.bio.overall ?? "—"} OVR</span>
+            </button>
+          ))}
+        </section>
+      </div>
+      <p>AHL schedule and standings are unavailable in the current save reader.</p>
+    </>}
+  </main>;
 }

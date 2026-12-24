@@ -23,6 +23,9 @@ import { matches } from "./Hockey";
 
 import { Managers, readBoard, type Checkpoint } from "./Progress";
 const media = create<{ rev: number }>(() => ({ rev: 0 }));
+import { useClubView } from "./clubView";
+import { useTablePages, WorkspaceDialog } from "./WorkspacePanels";
+
 export function Avatar({ p, large = false }: { p: Player; large?: boolean }) {
   const rev = media((s) => s.rev);
   const [loaded, set] = useState<{ player: Player; rev: number; url: string | null }>();
@@ -267,14 +270,13 @@ export function PhotoControls({
 const tabs = [
   ["Overview", LayoutDashboard],
   ["Roster", Users],
+  ["Contracts", Wallet],
   ["League", Database],
   ["Statistics", ChartNoAxesCombined],
-  ["Salary cap", Wallet],
   ["Results", CalendarDays],
   ["Online", Users],
   ["Studio", PencilRuler],
   ["Settings", Settings2],
-  ["Photos", Images],
 ] as const;
 type Props = {
   d: League;
@@ -286,6 +288,7 @@ type Props = {
   status: string;
 };
 export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
+  const { level, selectLevel } = useClubView();
   const [library, tell] = useState("");
   const rev = media((s) => s.rev);
   useEffect(() => {
@@ -312,7 +315,7 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
         if (result) media.setState((s) => ({ rev: s.rev + 1 }));
       } catch {
         if (live && serial === job)
-          tell("Artwork unavailable · Retry in Photos");
+          tell("Artwork unavailable · Retry in Settings");
       } finally {
         if (job === serial) window.clearInterval(timer);
       }
@@ -407,6 +410,7 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
         {tabs.map(([name, Icon]) => (
           <button
             key={name}
+            className={name === "Contracts" ? "nav-subitem" : undefined}
             title={name}
             aria-label={name}
             aria-current={page === name ? "page" : undefined}
@@ -474,6 +478,14 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
             </section>
           )}
         </div>
+        <div className="club-switch" role="group" aria-label="Roster and lineup league">
+          {(["NHL", "AHL"] as const).map((club) => {
+            const team = club === "NHL" ? d.controlledTeam : d.overview.affiliate;
+            return <button key={club} aria-pressed={level === club} onClick={() => selectLevel(club)}>
+              {team != null && <Crest d={d} team={team} />}{club}
+            </button>;
+          })}
+        </div>
         {library ? (
           <small role="status">{library}</small>
         ) : (
@@ -494,55 +506,6 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
         </button>
       </div>
     </header>
-  );
-}
-export function Photos({ d }: { d: League }) {
-  return (
-    <main className="work">
-      <small>Local library</small>
-      <h1>Player photos</h1>
-      <section className="guide">
-        <h2>Link a portrait folder</h2>
-        <p>
-          Choose a folder containing PNG, JPEG or WebP files. Blue Line reads
-          them locally. Keep the folder in place.
-        </p>
-        <PhotoControls />
-        <h2>Match by name or portrait ID</h2>
-        <p>
-          Use a unique full player name, such as <b>Tim Stutzle.jpg</b>, or the
-          numeric portrait ID shown on a profile. Names ignore accents.
-          Ambiguous names and disabled portrait IDs are skipped.
-        </p>
-        <p>
-          For a single player, open their profile and choose a photo. That local
-          copy takes priority over the linked folder.
-        </p>
-      </section>
-      <Gallery d={d} />
-      <h2>Club artwork</h2>
-      <div className="clubs">
-        {[...new Set(d.overview.season.games.flatMap((g) => g.teams))].map(
-          (t) => (
-            <div key={t}>
-              <Crest team={t} d={d} />
-              {d.teams[t]}
-            </div>
-          ),
-        )}
-      </div>
-      <h2>Roster preview</h2>
-      <div className="preview">
-        {d.players
-          .filter((p) => p.team === d.controlledTeam)
-          .map((p) => (
-            <div key={p.offset}>
-              <Avatar p={p} large />
-              <strong>{p.name}</strong>
-            </div>
-          ))}
-      </div>
-    </main>
   );
 }
 type Game = League["overview"]["season"]["games"][number];
@@ -672,8 +635,24 @@ export function Results({
     .filter((g) => g.result && (all || (id !== null && g.teams.includes(id))))
     .reverse();
   const fresh = played.filter((g) => pending.has(key(g)));
-  return (
-    <main className="work">
+  const [selectedGame, selectGame] = useState<Game>();
+  const resultPage = useTablePages(played, String(all));
+  if (selectedGame?.result) {
+    const { result, teams, day, preseason } = selectedGame;
+    return <main className="work viewport-workspace">
+      <div className="expanded-heading"><button onClick={() => selectGame(undefined)}>← Back to results</button><h1>Game summary</h1></div>
+      <p>{day} · {preseason ? "Preseason" : "Regular season"} · Final {result.finish}</p>
+      <div className="game-scoreboard">
+        {[1, 0].map((side) => <div key={side}>
+          <Crest d={d} team={teams[side]} /><small>{side ? "Away" : "Home"}</small>
+          <h2>{d.teams[teams[side]]}</h2><strong>{side ? result.away : result.home}</strong>
+        </div>)}
+      </div>
+      <p>Period scoring, shots and player totals are unavailable for this game in the current save reader.</p>
+    </main>;
+  }
+  const syncBanner = (
+    <>
       <small>Save synchronization</small>
       <h1>Franchise results</h1>
       <section className="guide syncPanel" data-status={status}>
@@ -709,7 +688,10 @@ export function Results({
           {all ? "My team" : "All NHL teams"}
         </button>
       </div>
-      <section className="sheet scores" aria-label="Game results">
+    </>
+  );
+  const resultTable = (
+      <section className="sheet scores viewport-sheet" ref={resultPage.sheet} aria-label="Game results">
         <table>
           <thead>
             <tr>
@@ -722,7 +704,7 @@ export function Results({
             </tr>
           </thead>
           <tbody>
-            {played.map((g) => (
+            {resultPage.rows.map((g) => (
               <tr
                 key={key(g)}
                 data-outcome={outcome(g, id)}
@@ -731,15 +713,17 @@ export function Results({
                   {g.day} {pending.has(key(g)) && <b>New</b>}
                 </td>
                 <td className={id === g.teams[1] ? "myClub" : ""}>
+                  <Crest d={d} team={g.teams[1]} />{" "}
                   {d.teams[g.teams[1]]}
                 </td>
                 <td>
-                  <b>
+                  <button aria-label={`Box score · ${d.teams[g.teams[1]]} at ${d.teams[g.teams[0]]} · ${g.day}`} onClick={() => selectGame(g)}>
                     {({ win: "W ", loss: "L ", tie: "T ", pending: "" })[outcome(g, id)]}
                     {g.result!.away} – {g.result!.home}
-                  </b>
+                  </button>
                 </td>
                 <td className={id === g.teams[0] ? "myClub" : ""}>
+                  <Crest d={d} team={g.teams[0]} />{" "}
                   {d.teams[g.teams[0]]}
                 </td>
                 <td>{g.result!.finish}</td>
@@ -750,8 +734,13 @@ export function Results({
         </table>
         {!played.length && <p>No verified results in this selection.</p>}
       </section>
+  );
+  return (
+    <main className="work viewport-workspace results-workspace">
+      {syncBanner}
+      <div className="tools secondaryTools">
       {eligibility.active && (
-        <section className="guide">
+        <WorkspaceDialog label="Active save and backups"><section className="guide">
           <h2>Active save · {d.slot}</h2>
           <p>
             Close the game first. Applying the latest verified player export
@@ -792,12 +781,10 @@ export function Results({
               (!eligibility.canApply &&
                 "Export a reviewed player edit from this slot to enable Apply.")}
           </p>
-        </section>
+        </section></WorkspaceDialog>
       )}
-      <div className="secondaryTools">
         {rows.length > 0 && (
-          <details>
-            <summary>Saved checkpoints · {rows.length}</summary>{" "}
+          <WorkspaceDialog label={`Saved checkpoints · ${rows.length}`}>
             {rows.length > 0 && (
               <section className="guide">
                 <h2>Save progression</h2>
@@ -827,10 +814,9 @@ export function Results({
                 ))}
               </section>
             )}
-          </details>
+          </WorkspaceDialog>
         )}
-        <details>
-          <summary>Roster copies in Faceoff</summary>{" "}
+        <WorkspaceDialog label="Roster copies in Faceoff">
           <section className="guide">
             <h2>Same-day roster edits</h2>
             <p>
@@ -861,12 +847,13 @@ export function Results({
               </div>
             )}
           </section>
-        </details>
-        <details>
-          <summary>Local GM assignments</summary>{" "}
+        </WorkspaceDialog>
+        <WorkspaceDialog label="Local GM assignments">
           {loaded && <Managers d={d} line={line} block={block} />}
-        </details>
+        </WorkspaceDialog>
       </div>
+      {resultTable}
+      {resultPage.pager}
     </main>
   );
 }
@@ -896,7 +883,15 @@ export function Crest({
   }, [id, rev]);
   return src ? <img className="crest" alt="" src={src} /> : null;
 }
-export function Settings() {
+export function Settings({ franchiseSlots, d }: { franchiseSlots?: React.ReactNode; d?: League }) {
+  const [editMode, setEditMode] = useState(() => sessionStorage.getItem("blue-edit-mode") === "on");
+  const [confirmEdit, setConfirmEdit] = useState(false);
+  function changeEditMode(enabled: boolean) {
+    if (enabled) sessionStorage.setItem("blue-edit-mode", "on");
+    else sessionStorage.removeItem("blue-edit-mode");
+    setEditMode(enabled);
+    setConfirmEdit(false);
+  }
   const [update, setUpdate] =
     useState<Awaited<ReturnType<typeof window.ice.updates>>>();
   useEffect(() => {
@@ -920,8 +915,19 @@ export function Settings() {
     change();
   }, []);
   return (
-    <section className="guide">
-      {update && (
+    <main className="work viewport-workspace settings-workspace">
+      <h1>Settings</h1>
+      {franchiseSlots && <WorkspaceDialog label="Franchise saves">{franchiseSlots}</WorkspaceDialog>}
+      {d && <WorkspaceDialog label="Artwork sources"><PhotoControls /><Gallery d={d} /></WorkspaceDialog>}
+      <div className="settings-layout">
+      <section className="settings-group">
+      <h2>Edit mode</h2>
+      <p>{editMode ? "Player editing is enabled for this session." : "Player profiles open in view mode."}</p>
+      {editMode ? <button onClick={() => changeEditMode(false)}>Exit edit mode</button> : confirmEdit ?
+        <div className="tools"><button onClick={() => changeEditMode(true)}>Confirm edit mode</button><button onClick={() => setConfirmEdit(false)}>Cancel</button></div> :
+        <button onClick={() => setConfirmEdit(true)}>Enter edit mode</button>}
+      </section>
+      {update && <section className="settings-group">
         <>
           <h2>Blue Line {update.current}</h2>
           <p>
@@ -950,17 +956,16 @@ export function Settings() {
             )}
           </div>
           {update.notes && (
-            <details>
-              <summary>Release notes</summary>
+            <WorkspaceDialog label="Release notes">
               <p className="releaseNotes">{update.notes}</p>
-            </details>
+            </WorkspaceDialog>
           )}
         </>
-      )}
-      <hr className="settingsDivider" /> <h2>Local folders</h2>
+      </section>}
+      <section className="settings-group settings-folders"><h2>Local folders</h2>
       <p>
         Choose the game installation for media and the parent of your BeAGM
-        slots. Artwork is indexed when you open a franchise. Use Photos to
+        slots. Artwork is indexed when you open a franchise. Use Artwork sources to
         refresh it manually.
       </p>
       {(["faceoff", "game", "saves"] as const).map((k) => (
@@ -981,7 +986,9 @@ export function Settings() {
         Restore Faceoff defaults
       </button>
       <p role="alert">{error}</p>
-    </section>
+      </section>
+      </div>
+    </main>
   );
 }
 

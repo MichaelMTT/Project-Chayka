@@ -1,4 +1,5 @@
 import { LocalCommission } from "./LocalCommission";
+import { WorkspaceDialog } from "./WorkspacePanels";
 import { SaveActions, submitEdit, type Choice } from "./SaveActions";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
@@ -629,11 +630,11 @@ export function Online({ d }: { d?: League }) {
     }
   }
   return (
-    <main className="work online">
+    <main className="work online viewport-workspace">
       <small>Peer to peer · WebRTC</small>
       <h1>Online league</h1>
-      {d && <LocalCommission key={d.version} d={d} />}
-      <section className="guide">
+      <div className="online-layout">
+      <section className="online-connect">
         <h2>Connect a GM</h2>
         <p>
           The host assigns a team and shares its invitation privately. The GM
@@ -645,8 +646,7 @@ export function Online({ d }: { d?: League }) {
           plans and a speed change for review. Only the host can export. Play or
           simulate in NHL 27, then reload the saved results.
         </p>
-        <details>
-          <summary>Network settings</summary>
+        <WorkspaceDialog label="Network settings">
           <p>
             Direct connections work on a reachable network or private VPN. For
             internet play enter a STUN or TURN server before generating codes.
@@ -670,7 +670,7 @@ export function Online({ d }: { d?: League }) {
               onChange={(e) => pass(e.target.value)}
             />
           </div>
-        </details>
+        </WorkspaceDialog>
         {d && (
           <div className="tools">
             <select
@@ -706,9 +706,17 @@ export function Online({ d }: { d?: League }) {
         )}
         <p role="alert">{msg}</p>
       </section>
-      {rooms.map((l) => (
-        <Room key={l.key} l={l} d={d} />
-      ))}
+      <section className="online-sessions">
+        <h2>GM sessions</h2>
+        {d && <WorkspaceDialog label="Local commissioner"><LocalCommission key={d.version} d={d} /></WorkspaceDialog>}
+        {rooms.length === 0 && <p>No GM sessions open.</p>}
+        <div className="session-list">{rooms.map((l, index) => (
+          <WorkspaceDialog key={l.key} label={l.club?.club ?? `Guest connection ${index + 1}`} detail={l.status}>
+            <Room l={l} d={d} />
+          </WorkspaceDialog>
+        ))}</div>
+      </section>
+      </div>
     </main>
   );
 }

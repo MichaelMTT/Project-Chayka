@@ -536,8 +536,6 @@ app
           }
           document.querySelector('dialog button').click()
           await pause()
-          await tab('Photos')
-          check('photos',has('Link photo folder')&&document.querySelectorAll('.preview .avatar').length===23)
           await tab('Results')
           check('roster tools collapsed',!document.querySelector('.secondaryTools details[open]') && document.querySelector('.secondaryTools')?.textContent.includes('Open roster copy in Faceoff')&&!document.querySelector('main').textContent.includes('Import same-day edits'))
           check('no game launch controls',!document.querySelector('main').textContent.includes('Advance one day')&&!has('Simulate and save'))

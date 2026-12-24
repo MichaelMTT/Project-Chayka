@@ -8,6 +8,9 @@ import PlayerEditor from "./PlayerEditor";
 import { ContractDesk } from "./ContractDesk";
 import { LineupReview } from "./LineupReview";
 import { ChangeLog } from "./ChangeLog";
+import { WorkspaceDialog } from "./WorkspacePanels";
+import { QuickRatings } from "./QuickRatings";
+import { TradeDesk } from "./TradeDesk";
 import { Development } from "./Development";
 
 type Review = {
@@ -580,7 +583,7 @@ function Classes({ d }: { d: League }) {
           </tbody>
         </table>
       </section>
-      <DraftMap key={year} d={d} year={year} players={players} />
+      {sessionStorage.getItem("blue-edit-mode") === "on" && <DraftMap key={year} d={d} year={year} players={players} />}
       {form.id && (
         <section className="guide">
           <h2>Adapt a player in a copy</h2>
@@ -613,7 +616,7 @@ function Classes({ d }: { d: League }) {
                   </button>
                 ))}
           </div>
-          {target && (
+          {target && sessionStorage.getItem("blue-edit-mode") === "on" && (
             <>
               <h3>
                 {target.name} → {form.first} {form.last}
@@ -639,43 +642,48 @@ function Classes({ d }: { d: League }) {
     </>
   );
 }
-export function Studio({ d }: { d: League }) {
-  const [tab, pick] = useState("Ratings");
+export function Studio({ d, open, playerBrowser }: { d: League; open: (p: Player) => void; playerBrowser: React.ReactNode }) {
+  const [tab, setTab] = useState<string>();
+  const [tool, setTool] = useState("Browse");
+  const [tradeClub, setTradeClub] = useState(d.controlledTeam);
+  const tradeClubs = [...new Set(d.overview.season.openingTeams)]
+    .filter((id) => d.teams[id]).sort((a, b) => d.teams[a].localeCompare(d.teams[b]));
+  const editing = sessionStorage.getItem("blue-edit-mode") === "on";
+  const editPrompt = <p>Enable Edit mode in Settings to review and export franchise edits.</p>;
+  const tools = [
+    { label: "Browse", content: playerBrowser },
+    { label: "Attributes", content: editing ? <QuickRatings d={d} /> : editPrompt },
+    { label: "Contracts", content: editing ? <ContractDesk d={d} /> : editPrompt },
+    { label: "Development", content: <Development d={d} /> },
+    { label: "Draft classes", content: <Classes d={d} /> },
+  ];
   return (
-    <main className="work">
-      <small>Franchise tools</small>
-      <h1>Roster studio</h1>
-      <div className="tools">
-        {[
-          "Ratings",
-          "Contracts",
-          "Lineup check",
-          "Change log",
-          "Development",
-          "Draft classes",
-        ].map((name) => (
-          <button
-            key={name}
-            aria-pressed={name === tab}
-            onClick={() => pick(name)}
-          >
-            {name}
-          </button>
-        ))}
+    <section className="work viewport-workspace studio-page">
+      <div className="studio-banner">
+        <div><h1>Roster studio</h1><p>{d.controlledTeam === null ? d.slot : d.teams[d.controlledTeam]} · {d.overview.simulationDate ?? "Date unavailable"}</p></div>
+        {d.controlledTeam !== null && <Crest d={d} team={d.controlledTeam} />}
       </div>
-      {tab === "Lineup check" ? (
-        <LineupReview key={d.version} d={d} />
-      ) : tab === "Change log" ? (
-        <ChangeLog key={d.version} d={d} />
-      ) : tab === "Contracts" ? (
-        <ContractDesk key={d.version} d={d} />
-      ) : tab === "Development" ? (
-        <Development key={d.version} d={d} />
-      ) : tab === "Ratings" ? (
-        <Bulk key={d.version} d={d} />
-      ) : (
-        <Classes d={d} />
-      )}
-    </main>
+      {tab ? <div className="expanded-heading"><button onClick={() => setTab(undefined)}>← Studio</button><h2>{tab}</h2></div> :
+        <div className="studio-destinations" role="group" aria-label="Studio sections">
+          {["Players", "Teams", "Change Log"].map((name) => <button key={name} onClick={() => setTab(name)}>{name}<span aria-hidden="true">→</span></button>)}
+        </div>}
+      {tab === "Players" && <>
+        <div className="tools" aria-label="Player tools">
+          {tools.map(({label}) => <button key={label} aria-pressed={tool === label} onClick={() => setTool(label)}>{label}</button>)}
+        </div>
+        {tools.find(({label}) => label === tool)?.content}
+      </>}
+      {tab === "Teams" && <>
+        <h2>Trade workspace</h2>
+        <p>Compare signed players and payroll impact. Applying a forced trade requires a verified ownership and contract write path.</p>
+        <label>First club <select value={tradeClub ?? ""} onChange={(event) => setTradeClub(event.target.value ? Number(event.target.value) : null)}>
+          <option value="">Select a club</option>
+          {tradeClubs.map((id) => <option key={id} value={id}>{d.teams[id]}</option>)}
+        </select></label>
+        {tradeClub !== null && <TradeDesk key={tradeClub} d={d} open={open} club={tradeClub} expanded />}
+        <WorkspaceDialog label="Lineup check"><LineupReview d={d} /></WorkspaceDialog>
+      </>}
+      {tab === "Change Log" && <ChangeLog d={d} />}
+    </section>
   );
 }

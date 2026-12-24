@@ -1,5 +1,7 @@
 # jsim19 | Roster reconciliation, career reports and commissioner reliability
 
+For the current branch, assignments and handoff instructions, use the [v1.4.0 continuation](jsim19-v1.4-Continuation.md). The batch below is historical.
+
 ## v1.3 batch on jsim19/roster-career-reconciliation
 
 Fetch MichaelMTT/blue-line master directly and read the latest version of this file there. Confirm v1.2.0 (2b6e4e1) is an ancestor. PRs #6 through #9 are merged. Preserve unrelated work and use a new branch from updated master. Review ROADMAP.md, FRANCHISE_VERIFICATION.md, KNOWN_ISSUES.md and your progress notes. Work through the batch now. Move to independent tasks when game access is unavailable. Keep all real saves, game assets and credentials out of Git.

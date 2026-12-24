@@ -3,8 +3,8 @@ import { ClubReport } from "./ClubReport";
 import { useMemo, useState } from "react";
 import type { Props } from "./Hockey";
 import { depth, tradeDelta, keyOf, usd } from "./rosterModel.mjs";
-export function TradeDesk({ d, open }: Props) {
-  const home = d.controlledTeam!;
+export function TradeDesk({ d, open, club, expanded = false }: Props & { club?: number; expanded?: boolean }) {
+  const home = club ?? d.controlledTeam!;
   const options = [...new Set(d.overview.season.openingTeams)].filter(
     (id) => id !== home && d.teams[id],
   );
@@ -32,7 +32,7 @@ export function TradeDesk({ d, open }: Props) {
     side.pool.filter((p) => selected.includes(keyOf(p))),
   );
   return (
-    <details className="clubTools">
+    <details className="clubTools" open={expanded || undefined}>
       <summary>Trade comparison · Local draft</summary>
       <p>
         Signed NHL roster players only. Assumes both clubs keep incoming players

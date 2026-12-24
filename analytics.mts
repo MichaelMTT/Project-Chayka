@@ -11,6 +11,7 @@ export function ratio(a: number | null, b: number | null) {
 }
 export function rates(s: Stat): Stat {
   const v = s.values;
+  const hours = v.toi == null ? null : v.toi / 3600;
   return {
     ...s,
     values: {
@@ -20,7 +21,17 @@ export function rates(s: Stat): Stat {
             save_pct: ratio(v.saves, v.shots_against),
             saves_pg: ratio(v.saves, v.gp),
           }
-        : { points_pg: ratio(v.points, v.gp), goals_pg: ratio(v.goals, v.gp) }),
+        : {
+            points_pg: ratio(v.points, v.gp),
+            goals_pg: ratio(v.goals, v.gp),
+            points_60: ratio(v.points, hours),
+            goals_60: ratio(v.goals, hours),
+            shots_60: ratio(v.shots, hours),
+            hits_60: ratio(v.hits, hours),
+            blocks_60: ratio(v.blocks, hours),
+            fo_pct: ratio(v.fo_won, v.fo_taken),
+            net_takeaways: v.takeaways == null || v.giveaways == null ? null : v.takeaways - v.giveaways,
+          }),
     },
   };
 }

@@ -5,7 +5,6 @@ import {
   useReactTable,
   getCoreRowModel,
   getSortedRowModel,
-  getPaginationRowModel,
   ColumnDef,
 } from "@tanstack/react-table";
 import "@fontsource-variable/manrope";
@@ -13,10 +12,11 @@ import "./style.css";
 import "./franchise.css";
 import { Online, syncOnline } from "./Online";
 import { Studio } from "./Studio";
+import { closeWorkspacePage, useTablePages } from "./WorkspacePanels";
 import {
   Avatar,
+  Crest,
   Shell,
-  Photos,
   Results,
   Settings,
   SlotList,
@@ -28,6 +28,7 @@ import {
   Statistics,
   Contracts,
   Profile,
+  StatSnapshot,
   matches,
   signed,
   type Bio,
@@ -205,13 +206,16 @@ function Browser({
 }) {
   const [query, setQuery] = useState("");
   const [team, setTeam] = useState(String(view.team ?? ""));
+  const [position, setPosition] = useState("");
+  const [hand, setHand] = useState("");
   const [picked, pick] = useState<Player | undefined>(view.player);
   const players = React.useMemo(
     () =>
       d.players.filter(
-        (p) => (!team || String(p.team) === team) && matches(p.name, query),
+        (p) => (!team || String(p.team) === team) && (!position || p.position === position) &&
+          (!hand || p.bio.hand === hand) && matches(p.name, query),
       ),
-    [query, team, d],
+    [query, team, position, hand, d],
   );
   const columns = React.useMemo<ColumnDef<Player>[]>(
     () => [
@@ -229,20 +233,21 @@ function Browser({
     columns,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageIndex: 0, pageSize: 12 } },
   });
+  const leaguePage = useTablePages(t.getRowModel().rows, JSON.stringify([query, team, position, hand, t.getState().sorting]));
   const p =
-    picked && players.includes(picked)
+    picked && leaguePage.rows.some((row) => row.original === picked)
       ? picked
-      : t.getRowModel().rows[0]?.original;
+      : leaguePage.rows[0]?.original;
+  const seasonLine = p?.stats.find((line) => line.year === d.overview.year && line.team === p.team && line.game_type === 0)
+    ?? p?.stats.find((line) => line.year === d.overview.year && line.team === p.team && line.game_type === 9);
   return (
-    <main>
+    <main className="work viewport-workspace league-workspace">
       <small>
         {d.slot}　 /　 {d.checksums} DATA CHECKSUMS PASSED
       </small>
       <h1>League database</h1>
-      <div className="flex gap-3 items-center mb-5">
+      <div className="tools">
         <input
           type="search"
           placeholder="Search players"
@@ -264,10 +269,19 @@ function Browser({
               </option>
             ))}
         </select>
+        <select aria-label="Position" value={position} onChange={(e) => setPosition(e.target.value)}>
+          <option value="">All positions</option>
+          {["LW", "C", "RW", "LD", "RD", "G"].map((value) => <option key={value}>{value}</option>)}
+        </select>
+        <select aria-label="Handedness" value={hand} onChange={(e) => setHand(e.target.value)}>
+          <option value="">Any handedness</option><option>Left</option><option>Right</option>
+        </select>
         <span>{players.length.toLocaleString()} players</span>
+        {p && <button className="league-compact-profile" onClick={() => open(p)}>Full profile</button>}
       </div>
-      <div className="grid grid-cols-[1fr_28%] gap-5 items-start">
-        <section>
+      <div className="league-workspace-grid">
+        <div className="league-table">
+        <section className="sheet viewport-sheet" ref={leaguePage.sheet}>
           <table>
             <thead>
               <tr>
@@ -286,7 +300,7 @@ function Browser({
               </tr>
             </thead>
             <tbody>
-              {t.getRowModel().rows.map(({ original: r }) => (
+              {leaguePage.rows.map(({ original: r }) => (
                 <tr
                   key={r.offset}
                   className={p === r ? "selected" : ""}
@@ -307,36 +321,18 @@ function Browser({
               ))}
             </tbody>
           </table>
-          <footer className="flex justify-between items-center p-3">
-            <button
-              disabled={!t.getCanPreviousPage()}
-              onClick={() => {
-                pick(undefined);
-                t.previousPage();
-              }}
-            >
-              Previous
-            </button>
-            {players.length ? t.getState().pagination.pageIndex + 1 : 0} /{" "}
-            {t.getPageCount()}
-            <button
-              disabled={!t.getCanNextPage()}
-              onClick={() => {
-                pick(undefined);
-                t.nextPage();
-              }}
-            >
-              Next
-            </button>
-          </footer>
         </section>
+        {leaguePage.pager}
+        </div>
         {p && (
-          <section className="p-6">
+          <section className="league-player-card">
+            <div className="league-player-art"><Avatar p={p} large />{d.teams[p.team] && <Crest d={d} team={p.team} />}</div>
             <small>PLAYER PROFILE　 /　 {p.position}</small>
             <h2>{p.name}</h2>
             {d.teams[p.team]}
             <hr />
-            City　{p.city || "Unavailable"}
+            <small>{seasonLine?.game_type === 9 ? "PRESEASON" : "REGULAR SEASON"}</small>
+            <StatSnapshot player={p} values={seasonLine?.values} />
             <hr />
             <small>ANNUAL SALARY</small>
             <h2>{signed(p) ? money(p.salary) : "—"}</h2>
@@ -424,6 +420,7 @@ function App() {
     };
   }, [league]);
   const navigate = (page: string, view: View | null = null) => {
+    closeWorkspacePage();
     show(view);
     setPage(page);
     open(undefined);
@@ -493,24 +490,21 @@ function App() {
           close={() => open(undefined)}
         />
       )}
+      <div id="workspace-page" hidden={!!profile} />
+      <div className="workspace-source" hidden={!!profile}>
       {page === "Online" ? (
         <Online d={league} />
       ) : league ? (
         page === "Studio" ? (
-          <Studio key={league.version} d={league} />
+          <Studio key={league.version} d={league} open={open} playerBrowser={<Browser data={league} open={open} view={{}} />} />
         ) : page === "Settings" ? (
-          <main className="work">
-            <h1>Settings</h1>
-            <Settings />
+          <Settings d={league} franchiseSlots={
             <SlotList
               open={(slot) => run("open", slot)}
               busy={busy}
               active={league.slot}
             />
-            <p>Go to Photos to scan your installation and browse media.</p>
-          </main>
-        ) : page === "Photos" ? (
-          <Photos d={league} />
+          } />
         ) : page === "Results" ? (
           <Results
             key={league.version}
@@ -522,10 +516,10 @@ function App() {
             reload={() => run("refresh")}
           />
         ) : page === "Roster" ? (
-          <Roster key={league.version} d={league} open={open} />
+          <Roster key={league.version} d={league} open={open} contracts={() => navigate("Contracts")} />
         ) : page === "Statistics" ? (
           <Statistics key={league.version} d={league} open={open} />
-        ) : page === "Salary cap" ? (
+        ) : page === "Contracts" ? (
           <Contracts key={league.version} d={league} open={open} />
         ) : view ? (
           <Browser
@@ -560,6 +554,7 @@ function App() {
           <Settings />
         </main>
       )}
+      </div>
     </>
   );
 }

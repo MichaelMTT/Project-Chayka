@@ -1,5 +1,16 @@
 const test = require("node:test"),
   a = require("node:assert/strict");
+test("all-situations rates require a positive denominator and mapped counts", async () => {
+  const { rates } = await import("./analytics.mts");
+  const values = { toi: 1800, points: 2, shots: 3, fo_taken: 8, fo_won: 5, takeaways: 2, giveaways: 4 };
+  const result = rates({ goalie: false, values }).values;
+  a.equal(result.points_60, 4);
+  a.equal(result.shots_60, 6);
+  a.equal(result.hits_60, null);
+  a.equal(result.fo_pct, 0.625);
+  a.equal(result.net_takeaways, -2);
+  a.equal(rates({ goalie: false, values: { ...values, toi: 0 } }).values.points_60, null);
+});
 test("zero samples, rounded rates, percentile midranks and spreadsheet cells", async () => {
   const { ratio, percentile, cell } = await import("./analytics.mts");
   a.equal(ratio(2, 0), null);

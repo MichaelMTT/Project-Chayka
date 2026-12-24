@@ -2,8 +2,12 @@ import { BoardPreflight } from "./BoardPreflight";
 import { currentDraft } from "./boardCheck.mjs";
 import { LineReview } from "./LineReview";
 import { DraftShelf } from "./DraftShelf";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type DragEvent } from "react";
+import { WorkspaceDialog } from "./WorkspacePanels";
 import type { League } from "./main";
+import { useClubView } from "./clubView";
+import { Avatar } from "./Workspace";
+import { RotatingPanel } from "./RotatingPanel";
 import {
   sessionBoards,
   keyOf,
@@ -16,9 +20,11 @@ import {
   type Lines,
 } from "./rosterModel.mjs";
 export function LineBoards({ d }: { d: League }) {
-  const [club, setClub] = useState<keyof Boards>("NHL");
+  const club = useClubView((state) => state.level);
   const [history, set] = useState<Boards[]>([sessionBoards.get(d) ?? blank()]);
-  const [swap, select] = useState("");
+  const [selection, setSelection] = useState({ club, slot: "" });
+  const swap = selection.club === club ? selection.slot : "";
+  const select = (slot: string) => setSelection({ club, slot });
   const current = history[history.length - 1],
     lines = current[club];
   const pool = useMemo(
@@ -58,9 +64,52 @@ export function LineBoards({ d }: { d: League }) {
     if (!next[swap]) delete next[swap];
     update(next);
   }
+  const suggested = !Object.keys(lines).length;
+  const preview = suggested ? propose(pool, lines) : lines;
+  function dragSlot(event: DragEvent, slot: string) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("application/x-blueline-lineup", JSON.stringify([club, slot]));
+  }
+  function allowDrop(event: DragEvent) {
+    if (!event.dataTransfer.types.includes("application/x-blueline-lineup")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  }
+  function dropSlot(event: DragEvent, target: string, board: Lines) {
+    const value = event.dataTransfer.getData("application/x-blueline-lineup");
+    if (!value) return;
+    event.preventDefault();
+    try {
+      const [sourceClub, source] = JSON.parse(value);
+      if (sourceClub !== club || source === target || !slots.includes(source) || !board[source]) return;
+      const next = { ...board, [target]: board[source] };
+      if (board[target]) next[source] = board[target];
+      else delete next[source];
+      update(next);
+    } catch {
+      // Ignore data from outside the lineup.
+    }
+  }
   return (
-    <details className="clubTools">
-      <summary>Line boards · Local only</summary>
+    <div className="lineup-preview">
+    <RotatingPanel key={club} label={club + " lineup"} tabs={["Forwards", "Defence", "Goalies"]}>
+      {(index) => <div className={"line-preview-group line-preview-" + index}>
+        {slots.slice(...([[0,12], [12,18], [18,20]][index] as [number, number])).map((slot) => {
+          const player = pool.find((candidate) => keyOf(candidate) === preview[slot]);
+          return <div className="line-preview-player" key={slot} draggable={!!player}
+            onDragStart={(event) => dragSlot(event, slot)} onDragOver={allowDrop}
+            onDrop={(event) => dropSlot(event, slot, preview)}>
+            {player && <Avatar p={player} />}
+            <div><small>{slot}</small><strong>{player?.name ?? "Open slot"}</strong>
+            {player && <span>{player.bio.overall ?? "—"} OVR</span>}</div>
+          </div>;
+        })}
+      </div>}
+    </RotatingPanel>
+    <div className="lineup-preview-actions">
+      <small>{suggested ? "Suggested lineup" : "Local lineup draft"}</small>
+      <WorkspaceDialog label="Edit lineup" title={`Edit ${club} lineup`}>
+    <section className="clubTools lineup-board">
       <p>
         Uses saved club assignments. Separate from roster moves and native line
         edits. Best lines fills open even-strength slots by overall and exact
@@ -75,18 +124,6 @@ export function LineBoards({ d }: { d: League }) {
       <LineReview d={d} boards={current} apply={apply} />
       <DraftShelf d={d} current={current} apply={apply} />
       <div className="clubFields">
-        {(["NHL", "AHL"] as const).map((c) => (
-          <button
-            key={c}
-            aria-pressed={club === c}
-            onClick={() => {
-              setClub(c);
-              select("");
-            }}
-          >
-            {c}
-          </button>
-        ))}
         <button
           onClick={() => update(propose(pool, lines))}
           disabled={!pool.length}
@@ -140,10 +177,17 @@ export function LineBoards({ d }: { d: League }) {
             }{" "}
             · {slots.slice(from, to).filter((s) => lines[s]).length}/{to - from}
           </summary>
-          {slots.slice(from, to).map((s) => (
-            <div key={s} className="clubFields">
+          <div className={index === 0 ? "lineup-grid lineup-forwards" : "lineup-grid"}>
+          {slots.slice(from, to).map((s) => {
+            const player = pool.find((candidate) => keyOf(candidate) === lines[s]);
+            return (
+            <article key={s} className="clubFields lineup-tile" data-selected={swap === s}
+              onDragOver={allowDrop} onDrop={(event) => dropSlot(event, s, lines)}>
+              <small>{s}</small>
+              {player && <Avatar p={player} />}
+              <strong draggable={!!player} onDragStart={(event) => dragSlot(event, s)}>{player?.name ?? (lines[s] ? "Unavailable" : "Open slot")}</strong>
+              <span>{player ? `${player.position} · ${player.bio.overall ?? "—"} OVR` : " "}</span>
               <label>
-                {s}
                 <select
                   aria-label={club + " " + s}
                   value={lines[s] || ""}
@@ -177,10 +221,14 @@ export function LineBoards({ d }: { d: League }) {
                 Clear
               </button>
               <span>{warnings[s]}</span>
-            </div>
-          ))}
+            </article>
+          );})}
+          </div>
         </details>
       ))}
-    </details>
+    </section>
+      </WorkspaceDialog>
+    </div>
+    </div>
   );
 }
