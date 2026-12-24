@@ -16,6 +16,8 @@
     "standalone": "npm run build && electron . --standalone",
     "match": "vite --host 127.0.0.1 --open /match.html",
     "match:offline": "node scripts/match-offline.mjs",
+    "simlab": "node scripts/simlab.mjs",
+    "test:engine": "node --test tests/js/liveEngine.test.cjs",
     "test:match": "node --test tests/js/standalone.test.cjs tests/js/playback.test.cjs",
     "typecheck": "tsc",
     "build": "tsc && vite build && npm run match:offline",
