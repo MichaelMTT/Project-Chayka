@@ -4,6 +4,7 @@ import {
   clubName,
   clubOf,
   healthy,
+  hit,
   longDate,
   money,
   overall,
@@ -63,6 +64,11 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         : "Undrafted",
     ],
   ];
+  if (p.contract?.retained?.length)
+    facts.push([
+      "Cap hit",
+      `${money(hit(p))}. ${p.contract.retained.map((r) => `${clubOf(l, r.clubId).short} pay ${money(r.amount)}`).join(", ")}`,
+    ]);
   if (!healthy(l, p))
     facts.unshift(["Injury", `${p.injury!.description}, back ${longDate(p.injury!.until)}`]);
   if (p.suspension)

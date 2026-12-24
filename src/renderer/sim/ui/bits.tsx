@@ -1,5 +1,5 @@
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
-import { ageOf, clubOf, healthy, money, overall, shortDate } from "../franchise/core.mts";
+import { ageOf, clubOf, healthy, hit, money, overall, shortDate } from "../franchise/core.mts";
 import {
   clock,
   gaa,
@@ -61,8 +61,8 @@ export const dealCols = <T extends P>(): Col<T>[] => [
   {
     key: "salary",
     label: "Salary",
-    value: (r) => r.p.contract?.salary,
-    show: (r) => (r.p.contract ? money(r.p.contract.salary) : "—"),
+    value: (r) => (r.p.contract ? hit(r.p) : undefined),
+    show: (r) => (r.p.contract ? money(hit(r.p)) : "—"),
   },
   { key: "years", label: "Years", value: (r) => r.p.contract?.years },
 ];

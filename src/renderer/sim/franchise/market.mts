@@ -5,6 +5,7 @@ import {
   clubOf,
   group,
   healthy,
+  hit,
   logMove,
   money,
   overall,
@@ -31,17 +32,19 @@ const buried = 1_150_000;
 export function payroll(l: League, clubId: string) {
   const active = roster(l, clubId),
     minors = roster(l, clubId, "minors");
-  const sum = (list: Player[]) => list.reduce((n, p) => n + (p.contract?.salary ?? 0), 0);
+  const sum = (list: Player[]) => list.reduce((n, p) => n + hit(p), 0);
   const base = sum(active);
-  const stash = minors.reduce((n, p) => n + Math.max(0, (p.contract?.salary ?? 0) - buried), 0);
+  const stash = minors.reduce((n, p) => n + Math.max(0, hit(p) - buried), 0);
+  const retained = keptBy(l, clubId).reduce((n, r) => n + r.amount, 0);
   const dead = l.dead.filter((d) => d.clubId === clubId).reduce((n, d) => n + d.amount, 0);
   // Long-term injuries give relief once the player is out for 24 more days.
   const relief = sum(active.filter((p) => p.injury && p.injury.until > addDays(l.date, 24)));
-  const used = base + stash + dead - relief;
+  const used = base + stash + dead + retained - relief;
   return {
     active: base,
     minors: stash,
     dead,
+    retained,
     relief,
     used,
     space: l.config.cap - used,
@@ -49,13 +52,33 @@ export function payroll(l: League, clubId: string) {
     staff: l.staff.filter((s) => s.clubId === clubId).reduce((n, s) => n + s.salary, 0),
   };
 }
+/** Salary a club still pays for players it traded away */
+export const keptBy = (l: League, clubId: string) =>
+  Object.values(l.players).flatMap((p) =>
+    (p.contract?.retained ?? [])
+      .filter((r) => r.clubId === clubId)
+      .map((r) => ({ playerId: p.id, ...r })),
+  );
+export const retainLimit = { share: 0.5, contracts: 3, perPlayer: 2, cap: 0.15 };
+const kept = (p: Player, share: number) => Math.round((hit(p) * share) / 1000) * 1000;
 /** Committed salary for later seasons, for the cap outlook. */
 export const committed = (l: League, clubId: string, ahead: number) =>
   Object.values(l.players)
     .filter(
       (p) => p.clubId === clubId && p.contract && p.contract.years > ahead && p.status === "club",
     )
-    .reduce((n, p) => n + p.contract!.salary, 0) +
+    .reduce(
+      (n, p) =>
+        n +
+        p.contract!.salary -
+        (p.contract!.retained ?? [])
+          .filter((r) => r.years > ahead)
+          .reduce((m, r) => m + r.amount, 0),
+      0,
+    ) +
+  keptBy(l, clubId)
+    .filter((r) => r.years > ahead)
+    .reduce((n, r) => n + r.amount, 0) +
   l.dead.filter((d) => d.clubId === clubId && d.years > ahead).reduce((n, d) => n + d.amount, 0);
 
 export const restricted = (l: League, p: Player) => ageOf(l, p) < 27;
@@ -178,12 +201,14 @@ export function sign(
   offer: { salary: number; years: number; noTrade?: boolean },
   extension = false,
 ) {
-  const entry = entryDeal(p);
+  const entry = entryDeal(p),
+    retained = extension ? p.contract?.retained : undefined;
   p.contract = {
     salary: offer.salary,
     years: offer.years + Number(extension),
     noTrade: !!offer.noTrade,
     entry,
+    ...(retained && { retained }),
   };
   if (!extension) {
     p.clubId = clubId;
@@ -205,9 +230,21 @@ function freshNumber(l: League, p: Player) {
   for (let n = p.number; used.has(p.number); p.number = n) n = 2 + (n % 97);
 }
 export const buyoutCost = (p: Player) => ({
-  amount: Math.round((p.contract!.salary * 2) / 3 / 2 / 25000) * 25000,
+  amount: Math.round((hit(p) * 2) / 3 / 2 / 25000) * 25000,
   years: p.contract!.years * 2,
 });
+/** Buys a player out. Clubs that kept part of the salary share the cost in the same way. */
+export function buyOut(l: League, p: Player) {
+  l.dead.push({ clubId: p.clubId!, playerId: p.id, ...buyoutCost(p) });
+  for (const r of p.contract!.retained ?? [])
+    l.dead.push({
+      clubId: r.clubId,
+      playerId: p.id,
+      amount: Math.round(r.amount / 3 / 1000) * 1000,
+      years: r.years * 2,
+    });
+  release(p);
+}
 export function buyout(l: League, playerId: string) {
   const p = l.players[playerId];
   if (p.clubId !== l.user || !p.contract)
@@ -215,14 +252,13 @@ export function buyout(l: League, playerId: string) {
   return change(l, (n) => {
     const q = n.players[playerId],
       cost = buyoutCost(q);
-    n.dead.push({ clubId: n.user, playerId, ...cost });
     logMove(
       n,
       "Buyout",
       `${q.name}, ${money(cost.amount)} a season for ${cost.years} seasons`,
       n.user,
     );
-    release(q);
+    buyOut(n, q);
   });
 }
 export function release(p: Player) {
@@ -256,7 +292,7 @@ export function callUp(l: League, playerId: string) {
     throw Error("That player is not with your affiliate.");
   const cap = payroll(l, l.user);
   if (cap.count >= l.config.roster) throw Error("Your roster is full.");
-  if (p.contract!.salary > cap.space + Math.max(0, p.contract!.salary - buried))
+  if (hit(p) > cap.space + Math.max(0, hit(p) - buried))
     throw Error("There is not enough cap space.");
   return change(l, (n) => {
     n.players[playerId].status = "club";
@@ -267,8 +303,7 @@ export function claim(l: League, playerId: string) {
   const w = l.waivers.find((x) => x.playerId === playerId);
   if (!w || w.clubId === l.user) throw Error("That player cannot be claimed.");
   const cap = payroll(l, l.user);
-  if (l.players[playerId].contract!.salary > cap.space)
-    throw Error("There is not enough cap space.");
+  if (hit(l.players[playerId]) > cap.space) throw Error("There is not enough cap space.");
   if (cap.count >= l.config.roster) throw Error("Your roster is full.");
   return change(l, (n) => {
     const x = n.waivers.find((y) => y.playerId === playerId)!;
@@ -290,9 +325,9 @@ export function settleWaivers(l: League, worstFirst: string[]) {
       const cap = payroll(l, id);
       if (
         overall(p) > weakest + 2 &&
-        p.contract.salary < cap.space &&
+        hit(p) < cap.space &&
         cap.count < l.config.roster &&
-        p.contract.salary < worth(overall(p), l.config) * 1.2
+        hit(p) < worth(overall(p), l.config) * 1.2
       )
         w.claims.push(id);
     }
@@ -300,7 +335,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
       (id) =>
         w.claims.includes(id) &&
         payroll(l, id).count < l.config.roster &&
-        payroll(l, id).space >= p.contract!.salary,
+        payroll(l, id).space >= hit(p),
     );
     if (winner) {
       p.clubId = winner;
@@ -332,7 +367,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
 }
 
 // Trades
-export function playerValue(l: League, p: Player, forClub: string) {
+export function playerValue(l: League, p: Player, forClub: string, cost = hit(p)) {
   const age = ageOf(l, p),
     ovr = overall(p);
   const plan = clubOf(l, forClub).plan;
@@ -343,7 +378,7 @@ export function playerValue(l: League, p: Player, forClub: string) {
   const decline = Math.max(0, age - 30) * (plan === "Rebuilding" ? 1.1 : 0.6);
   let value = Math.exp((ovr + future - decline - 60) / 8.5) * (p.position === "G" ? 0.8 : 1);
   if (p.contract) {
-    const surplus = (worth(ovr, l.config) - p.contract.salary) / l.config.cap;
+    const surplus = (worth(ovr, l.config) - cost) / l.config.cap;
     value += surplus * 120 * Math.min(4, p.contract.years) ** 0.5;
     if (p.contract.years === 1 && !restricted(l, p) && plan !== "Contending") value *= 0.7;
   }
@@ -398,6 +433,9 @@ export function judge(l: League, d: Deal): Verdict {
   if (a === b) problems.push("Choose another club.");
   if (!d.players.flat().length && !d.picks.flat().length)
     problems.push("Add something to the trade.");
+  const share = (id: string) => d.retain?.[id] ?? 0;
+  /** What the new club would pay, and what the old one keeps */
+  const cost = (id: string) => hit(l.players[id]) - kept(l.players[id], share(id));
   [0, 1].forEach((i) => {
     const owner = d.clubs[i];
     for (const id of d.players[i]) {
@@ -406,7 +444,30 @@ export function judge(l: League, d: Deal): Verdict {
         problems.push(`${p.name} is no longer with ${clubOf(l, owner).short}.`);
       if (p.contract?.noTrade) problems.push(`${p.name} has a no-trade clause.`);
       if (l.waivers.some((w) => w.playerId === id)) problems.push(`${p.name} is on waivers.`);
+      const before = p.contract?.retained ?? [];
+      if (before.some((r) => r.clubId === d.clubs[1 - i]))
+        problems.push(
+          `${clubOf(l, d.clubs[1 - i]).short} still pay part of ${p.name}'s salary and cannot take them back.`,
+        );
+      if (share(id) < 0 || share(id) > retainLimit.share || (share(id) && !p.contract))
+        problems.push(`At most half of ${p.name}'s salary can be kept.`);
+      if (share(id) && before.length >= retainLimit.perPlayer)
+        problems.push(`Two clubs already pay part of ${p.name}'s salary.`);
     }
+    const keeping = d.players[i].filter(share).map((id) => kept(l.players[id], share(id)));
+    const already = keptBy(l, owner);
+    if (keeping.length && already.length + keeping.length > retainLimit.contracts)
+      problems.push(
+        `${clubOf(l, owner).short} can keep salary on ${retainLimit.contracts} players at most.`,
+      );
+    const keptPay = keeping.reduce((n, v) => n + v, 0);
+    if (
+      keptPay &&
+      already.reduce((n, r) => n + r.amount, 0) + keptPay > l.config.cap * retainLimit.cap
+    )
+      problems.push(
+        `${clubOf(l, owner).short} can keep at most ${money(l.config.cap * retainLimit.cap)} of salary.`,
+      );
     for (const id of d.picks[i])
       if (l.picks.find((k) => k.id === id)?.owner !== owner)
         problems.push("A pick has already moved.");
@@ -415,15 +476,16 @@ export function judge(l: League, d: Deal): Verdict {
       ids.map((id) => l.players[id]).filter((p) => p.status === "club");
     const out = moving(d.players[i]),
       into = moving(d.players[1 - i]);
-    const pay = (list: Player[]) => list.reduce((n, p) => n + (p.contract?.salary ?? 0), 0);
+    const paysOut = out.reduce((n, p) => n + hit(p), 0) - keptPay,
+      paysIn = into.reduce((n, p) => n + cost(p.id), 0);
     const count = cap.count - out.length + into.length;
     if (count > l.config.roster)
       problems.push(
         `${clubOf(l, owner).short} would have ${count} players. The limit is ${l.config.roster}.`,
       );
-    if (pay(into) > pay(out) && cap.used - pay(out) + pay(into) > l.config.cap)
+    if (paysIn > paysOut && cap.used - paysOut + paysIn > l.config.cap)
       problems.push(
-        `${clubOf(l, owner).short} would be ${money(cap.used - pay(out) + pay(into) - l.config.cap)} over the cap.`,
+        `${clubOf(l, owner).short} would be ${money(cap.used - paysOut + paysIn - l.config.cap)} over the cap.`,
       );
     const left = roster(l, owner)
       .filter((p) => !d.players[i].includes(p.id))
@@ -434,7 +496,9 @@ export function judge(l: League, d: Deal): Verdict {
   const value = (i: number, forClub: string) => {
     // Several small pieces do not add up to one star.
     const list = [
-      ...d.players[i].map((id) => playerValue(l, l.players[id], forClub)),
+      ...d.players[i].map((id) =>
+        playerValue(l, l.players[id], forClub, forClub === d.clubs[i] ? undefined : cost(id)),
+      ),
       ...d.picks[i].map((id) =>
         pickValue(
           l,
@@ -445,7 +509,16 @@ export function judge(l: League, d: Deal): Verdict {
     ].sort((x, y) => y - x);
     return list.reduce((n, v, k) => n + v * 0.82 ** k, 0);
   };
-  const give = value(1, b),
+  // Keeping salary costs the answering club cap space, so it wants something for it.
+  const burden = d.players[1].reduce(
+    (n, id) =>
+      n +
+      (kept(l.players[id], share(id)) / l.config.cap) *
+        130 *
+        Math.min(4, l.players[id].contract?.years ?? 0) ** 0.5,
+    0,
+  );
+  const give = value(1, b) + burden,
     get = value(0, b),
     need = give * 1.04 + 0.3;
   const gap = need - get;
@@ -464,8 +537,20 @@ export function judge(l: League, d: Deal): Verdict {
 export function counter(
   l: League,
   d: Deal,
-): { kind: "player" | "pick"; id: string; label: string } | null {
+): { kind: "player" | "pick" | "retain"; id: string; label: string; share?: number } | null {
   const [a, b] = d.clubs;
+  // Paying part of the salary costs no asset, so it comes first.
+  for (const share of [0.25, 0.5])
+    for (const id of d.players[0]) {
+      if ((d.retain?.[id] ?? 0) >= share) continue;
+      if (judge(l, { ...d, retain: { ...d.retain, [id]: share } }).ok)
+        return {
+          kind: "retain",
+          id,
+          share,
+          label: `${share * 100}% of ${l.players[id].name}'s salary`,
+        };
+    }
   const options: { kind: "player" | "pick"; id: string; label: string; v: number }[] = [
     ...l.picks
       .filter((k) => k.owner === a && !d.picks[0].includes(k.id))
@@ -504,7 +589,11 @@ export function swap(l: League, d: Deal) {
   const text = [0, 1].map(
     (i) =>
       [
-        ...d.players[i].map((id) => l.players[id].name),
+        ...d.players[i].map(
+          (id) =>
+            l.players[id].name +
+            (d.retain?.[id] ? ` (${Math.round(d.retain[id] * 100)}% of salary kept)` : ""),
+        ),
         ...d.picks[i].map((id) =>
           pickLabel(
             l,
@@ -515,7 +604,13 @@ export function swap(l: League, d: Deal) {
   );
   [0, 1].forEach((i) => {
     for (const id of d.players[i]) {
-      const p = l.players[id];
+      const p = l.players[id],
+        amount = p.contract ? kept(p, d.retain?.[id] ?? 0) : 0;
+      if (amount)
+        p.contract!.retained = [
+          ...(p.contract!.retained ?? []),
+          { clubId: d.clubs[i], amount, years: p.contract!.years },
+        ];
       p.clubId = d.clubs[1 - i];
       delete l.talks[id];
     }
@@ -547,11 +642,7 @@ export function incomingOffer(l: League) {
   const value = playerValue(l, wants, l.user);
   const options = [
     ...roster(l, them.id)
-      .filter(
-        (p) =>
-          !p.contract?.noTrade &&
-          Math.abs((p.contract?.salary ?? 0) - (wants.contract?.salary ?? 0)) < l.config.cap * 0.03,
-      )
+      .filter((p) => !p.contract?.noTrade && Math.abs(hit(p) - hit(wants)) < l.config.cap * 0.05)
       .map((p) => ({ k: "p", id: p.id, v: playerValue(l, p, l.user) })),
   ].filter((o) => o.v > value * 0.6 && o.v < value * 1.15);
   if (!options.length) return;
@@ -575,6 +666,10 @@ export function incomingOffer(l: League) {
     players: [[main.id], [wants.id]],
     picks: [picks, []],
   };
+  // A club short of room to make it fit keeps part of the salary.
+  for (const share of [0.25, 0.5])
+    if (judge(l, deal).problems.some((p) => p.includes("over the cap")))
+      deal.retain = { [main.id]: share };
   if (judge(l, deal).problems.length) return;
   l.offers.unshift(deal);
   l.offers.length = Math.min(l.offers.length, 8);

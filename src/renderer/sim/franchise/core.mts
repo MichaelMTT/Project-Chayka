@@ -67,6 +67,11 @@ export const roster = (l: League, clubId: string, status: Player["status"] = "cl
 export const healthy = (l: League, p: Player) => !p.injury || p.injury.until <= l.date;
 /** Healthy and not suspended */
 export const available = (l: League, p: Player) => healthy(l, p) && !p.suspension;
+/** What the player's own club pays, after anything former clubs kept */
+export const hit = (p: Player) =>
+  p.contract
+    ? p.contract.salary - (p.contract.retained ?? []).reduce((n, r) => n + r.amount, 0)
+    : 0;
 export const ageOf = (l: League, p: Player) => ageOn(p.birth, l.date);
 export const money = (n: number) =>
   !n

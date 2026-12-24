@@ -9,6 +9,7 @@ import {
   clubOf,
   group,
   healthy,
+  hit,
   logMove,
   overall,
   pick,
@@ -20,7 +21,7 @@ import { makeClass, makePicks, makeSchedule, makeStaff, seasonDates, worth } fro
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
-  buyoutCost,
+  buyOut,
   clubsShop,
   entryDeal,
   incomingOffer,
@@ -397,7 +398,7 @@ function keepOwn(l: League) {
             : 0.55;
     const later = Object.values(l.players)
       .filter((q) => q.clubId === p.clubId && q.contract && q.contract.years > 1)
-      .reduce((n, q) => n + q.contract!.salary, 0);
+      .reduce((n, q) => n + hit(q), 0);
     if (roll(l) < Number(keep) && later + ask.salary < l.config.cap * 0.96)
       sign(l, p, p.clubId, ask, true);
   }
@@ -417,6 +418,11 @@ function openMarket(l: League) {
   l.dead = l.dead.filter((d) => d.years > 0);
   const left: string[] = [];
   for (const p of Object.values(l.players)) {
+    if (p.contract?.retained) {
+      p.contract.retained.forEach((r) => r.years--);
+      p.contract.retained = p.contract.retained.filter((r) => r.years > 0);
+      if (!p.contract.retained.length) delete p.contract.retained;
+    }
     if (!p.contract || --p.contract.years > 0) continue;
     if (p.clubId === l.user) left.push(p.name);
     if (p.clubId === l.user && restricted(l, p))
@@ -522,15 +528,10 @@ function camp(l: League, clubId: string) {
     const worst = roster(l, clubId)
       .filter((p) => healthy(l, p))
       .sort(
-        (a, b) =>
-          b.contract!.salary -
-          worth(overall(b), l.config) -
-          (a.contract!.salary - worth(overall(a), l.config)),
+        (a, b) => hit(b) - worth(overall(b), l.config) - (hit(a) - worth(overall(a), l.config)),
       )[0];
-    const cost = buyoutCost(worst);
-    if (worst.contract!.salary > l.config.minimum * 2)
-      l.dead.push({ clubId, playerId: worst.id, ...cost });
-    release(worst);
+    if (hit(worst) > l.config.minimum * 2) buyOut(l, worst);
+    else release(worst);
   }
   upkeep(l, clubId);
 }

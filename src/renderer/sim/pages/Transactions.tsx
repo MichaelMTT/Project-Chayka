@@ -4,6 +4,7 @@ import {
   clubName,
   clubOf,
   group,
+  hit,
   money,
   overall,
   seasonLabel,
@@ -42,6 +43,7 @@ export function Transactions({ l }: { l: League }) {
               clubs: [d.clubs[1], d.clubs[0]],
               players: [d.players[1], d.players[0]],
               picks: [d.picks[1], d.picks[0]],
+              retain: d.retain,
             });
             setTab("Trade");
           }}
@@ -121,7 +123,13 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
       );
     const pk = (i: 0 | 1) =>
       deal.picks[i].filter((id) => l.picks.find((k) => k.id === id)?.owner === deal.clubs[i]);
-    return { ...deal, players: [at(0), at(1)], picks: [pk(0), pk(1)] };
+    const players: Deal["players"] = [at(0), at(1)];
+    const retain = Object.fromEntries(
+      Object.entries(deal.retain ?? {}).filter(
+        ([id, share]) => share && players.flat().includes(id),
+      ),
+    );
+    return { ...deal, players, picks: [pk(0), pk(1)], retain };
   }, [deal, l]);
   const verdict = judge(l, clean);
   const some = clean.players.flat().length + clean.picks.flat().length > 0;
@@ -187,9 +195,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   <span>{p.name}</span>
                   <small>
                     {p.position}, {ageOf(l, p)}
-                    {p.contract
-                      ? `, ${money(p.contract.salary)} × ${p.contract.years}`
-                      : ", unsigned"}
+                    {p.contract ? `, ${money(hit(p))} × ${p.contract.years}` : ", unsigned"}
                     {p.contract?.noTrade ? ", no trade" : p.status !== "club" ? ", affiliate" : ""}
                   </small>
                 </label>
@@ -212,7 +218,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
       })}
       <section className="fx-verdict">
         <h2>Proposal</h2>
-        <Terms l={l} d={clean} />
+        <Terms l={l} d={clean} onChange={onChange} />
         {some && (
           <>
             <div className="fx-interest">
@@ -248,10 +254,13 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             disabled={!some || verdict.ok || verdict.problems.length > 0}
             onClick={() => {
               const c = counter(l, clean);
-              if (!c) return setTip("No single piece of yours would make this work.");
+              if (!c) return setTip("No single change on your side would make this work.");
               const next = structuredClone(clean);
-              next[c.kind === "player" ? "players" : "picks"][0].push(c.id);
-              setTip(`They would accept if you add ${c.label}. It is in the proposal now.`);
+              if (c.kind === "retain") next.retain = { ...next.retain, [c.id]: c.share! };
+              else next[c.kind === "player" ? "players" : "picks"][0].push(c.id);
+              setTip(
+                `They would accept if you ${c.kind === "retain" ? "keep" : "add"} ${c.label}. It is in the proposal now.`,
+              );
               onChange(next);
             }}
           >
@@ -266,16 +275,39 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     </div>
   );
 }
-function Terms({ l, d }: { l: League; d: Deal }) {
+/** What each side sends. With onChange the extra terms can be edited. */
+function Terms({ l, d, onChange }: { l: League; d: Deal; onChange?: (d: Deal) => void }) {
   return (
     <div className="fx-terms">
       {[0, 1].map((i) => (
         <div key={i}>
           <h3>{clubOf(l, d.clubs[i]).short} send</h3>
           {d.players[i].map((id) => (
-            <button key={id} className="fx-name" onClick={() => openPlayer(id)}>
-              {l.players[id].name}, {l.players[id].position}, {overall(l.players[id])}
-            </button>
+            <div key={id} className="fx-term">
+              <button className="fx-name" onClick={() => openPlayer(id)}>
+                {l.players[id].name}, {l.players[id].position}, {overall(l.players[id])}
+              </button>
+              {onChange && l.players[id].contract ? (
+                <select
+                  aria-label={`Salary ${clubOf(l, d.clubs[i]).short} keep paying for ${l.players[id].name}`}
+                  value={d.retain?.[id] ?? 0}
+                  onChange={(e) =>
+                    onChange({ ...d, retain: { ...d.retain, [id]: +e.target.value } })
+                  }
+                >
+                  <option value={0}>No salary kept</option>
+                  {[0.1, 0.25, 0.5].map((v) => (
+                    <option key={v} value={v}>
+                      Keep {v * 100}% ({money(hit(l.players[id]) * v)})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                !!d.retain?.[id] && (
+                  <span className="fx-muted">{d.retain[id] * 100}% of salary kept</span>
+                )
+              )}
+            </div>
           ))}
           {d.picks[i].map((id) => (
             <span key={id}>

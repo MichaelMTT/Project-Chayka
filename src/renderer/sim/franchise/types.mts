@@ -30,7 +30,7 @@ export type Contract = {
   noTrade: boolean;
   entry: boolean;
   /** Clubs that traded the player away and still pay part of the salary, for as long as it runs */
-  retained?: { clubId: string; amount: number }[];
+  retained?: { clubId: string; amount: number; years: number }[];
 };
 export const focuses = [
   "Balanced",
@@ -155,6 +155,8 @@ export type Deal = {
   clubs: [string, string];
   players: [string[], string[]];
   picks: [string[], string[]];
+  /** Share of a moving player's salary the sending club keeps paying, up to a half */
+  retain?: Record<string, number>;
 };
 export type Season = {
   year: number;

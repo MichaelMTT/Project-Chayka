@@ -7,6 +7,7 @@ import {
   canTalk,
   committed,
   interest,
+  keptBy,
   offerContract,
   payroll,
   restricted,
@@ -37,6 +38,7 @@ export function Contracts({ l }: { l: League }) {
             ["Roster", cap.active],
             ["Affiliate over the limit", cap.minors],
             ["Buyouts", cap.dead],
+            ["Kept in trades", cap.retained],
             ["Injury relief", -cap.relief],
             ["Staff, not on the cap", cap.staff],
           ] as const
@@ -128,6 +130,23 @@ export function Contracts({ l }: { l: League }) {
           />
         </>
       )}
+      {tab === "Payroll" && keptBy(l, l.user).length > 0 && (
+        <section>
+          <h2>Salary you still pay</h2>
+          <ul className="fx-list">
+            {keptBy(l, l.user).map((r) => (
+              <li key={r.playerId}>
+                <button className="fx-name" onClick={() => openPlayer(r.playerId)}>
+                  {l.players[r.playerId].name}
+                </button>
+                <span>
+                  {money(r.amount)} for {r.years} more season{r.years > 1 ? "s" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {tab === "Extensions" && (
         <Table<Row>
           label="Extensions"
@@ -195,9 +214,9 @@ export function Contracts({ l }: { l: League }) {
             },
             {
               key: "dead",
-              label: "Buyouts",
-              value: (r) => r.cap.dead,
-              show: (r) => money(r.cap.dead),
+              label: "Buyouts and kept salary",
+              value: (r) => r.cap.dead + r.cap.retained,
+              show: (r) => money(r.cap.dead + r.cap.retained),
             },
             {
               key: "space",

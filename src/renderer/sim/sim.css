@@ -1815,3 +1815,10 @@ ol.fx-list li:not(:has(*))::before {
 .fx-bracket .fx-series {
   margin: 0;
 }
+.fx-term {
+  display: grid;
+  gap: 0.25rem;
+}
+.fx-term select {
+  width: 100%;
+}
