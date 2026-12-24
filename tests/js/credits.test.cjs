@@ -262,9 +262,10 @@ test("a power-play goal frees the skater, and the box carries over a period", as
   m.penalise(out, undefined, "Tripping", 2, false);
   m.stop({ x: 0, y: 0 }, 1);
   assert.equal(foe.ice.length, 4);
-  assert.equal(t.t.ppChances, 1);
   assert.equal(foe.t.pim, 2);
   while (m.phase !== "play") m.run(m.tick + 1, () => {});
+  m.run(m.tick + 1, () => {});
+  assert.equal(t.t.ppChances, 1);
   m.clock = 1;
   m.holder = m.flight = null;
   while (m.period === 1) m.run(m.tick + 1, () => {});
@@ -275,8 +276,37 @@ test("a power-play goal frees the skater, and the box carries over a period", as
   m.touches = [];
   assert.equal(shot(m, t.ice[0], "goal").type, "goal");
   assert.equal(t.t.ppGoals, 1);
+  assert.equal(t.t.ppChances, 1);
   assert.equal(foe.box.list.length, 0);
   assert.equal(foe.ice.length, 5);
+});
+test("a goal in a double minor starts a second chance, and offsetting minors start none", async () => {
+  const next = (m) => {
+    while (m.phase !== "play") m.run(m.tick + 1, () => {});
+    m.run(m.tick + 1, () => {});
+  };
+  let m = await stage();
+  m.penalise(m.teams[1].ice[0], undefined, "High-sticking", 4, false);
+  m.stop({ x: 0, y: 0 }, 1);
+  next(m);
+  assert.equal(m.teams[0].t.ppChances, 1);
+  m.touches = [];
+  shot(m, m.teams[0].ice[0], "goal");
+  next(m);
+  assert.equal(m.teams[0].t.ppChances, 2);
+  assert.equal(m.teams[1].ice.length, 4);
+  m = await stage();
+  m.penalise(m.teams[0].ice[0], undefined, "Roughing", 2, false);
+  m.penalise(m.teams[1].ice[0], undefined, "Roughing", 2, false);
+  m.stop({ x: 0, y: 0 }, 1);
+  next(m);
+  assert.deepEqual(
+    m.teams.map((t) => [t.t.ppChances, t.ice.length]),
+    [
+      [0, 4],
+      [0, 4],
+    ],
+  );
 });
 test("a goal wipes out a minor that was about to be called, not a major", async () => {
   for (const [minutes, left] of [

@@ -218,3 +218,11 @@ test("whistles restart at the right dots after a real stoppage", async () => {
       k,
     );
 });
+test("advancing always reaches the time asked for", async () => {
+  const [{ setup }, { liveEngine: e }] = await ready;
+  const g = await e.open(setup(1));
+  for (let t = 0.1; t < 40; t += 0.1 + 1 / 60) {
+    await g.advance(t);
+    assert.ok(g.time >= t);
+  }
+});

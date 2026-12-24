@@ -31,8 +31,33 @@ export const inMode = (e: MatchEvent, mode: Mode) =>
   mode === "Goals only"
     ? e.type === "goal" || (e.type === "shootout" && e.outcome === "goal")
     : e.importance >= least[mode];
-export const LEAD = 8;
-export const TAIL = 3;
+/** One stretch of play worth showing, with its buildup and what came straight after */
+export type Window = { from: number; to: number; events: MatchEvent[] };
+const LEAD = 8,
+  LONGEST = 14,
+  JOIN = 4;
+const tail = (e: MatchEvent) => (e.type === "goal" ? 5 : 3);
+/** Starts where the engine says the play began. Engines that do not say get a fixed lead. */
+export const opening = (e: MatchEvent) =>
+  Math.max(0, e.t - Math.min(LONGEST, Math.max(5, e.from === undefined ? LEAD : e.t - e.from)));
+/** Highlights as windows, in order. Two that nearly touch become one. */
+export function windows(events: MatchEvent[], mode: Mode, after = -Infinity, limit = Infinity) {
+  const out: Window[] = [];
+  for (const e of events) {
+    if (!inMode(e, mode)) continue;
+    const from = opening(e),
+      to = e.t + tail(e);
+    if (to <= after) continue;
+    const w = out.at(-1);
+    if (w && from <= w.to + JOIN) {
+      w.to = Math.max(w.to, to);
+      w.from = Math.min(w.from, from);
+      w.events.push(e);
+    } else if (out.length === limit) break;
+    else out.push({ from, to, events: [e] });
+  }
+  return out;
+}
 
 /** Everything the engine has sent so far, indexed by engine time. */
 export class Tape {
@@ -69,10 +94,10 @@ export class Tape {
   eventsTo(t: number) {
     return this.events.slice(0, Tape.at(this.events, t) + 1);
   }
-  /** The next moment to show in a highlight mode, or undefined when none has been simulated yet. */
-  next(t: number, mode: Mode) {
-    for (let i = Tape.at(this.events, t - TAIL) + 1; i < this.events.length; i++)
-      if (inMode(this.events[i], mode)) return this.events[i];
+  /** The highlight on screen or the next one, or undefined when none has been simulated yet. */
+  next(t: number, mode: Mode): Window | undefined {
+    const near = Math.max(0, Tape.at(this.events, t - 6));
+    return windows(near ? this.events.slice(near) : this.events, mode, t, 1)[0];
   }
 }
 export type Body = { id: string; x: number; y: number; vx: number; vy: number };

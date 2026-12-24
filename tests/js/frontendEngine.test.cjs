@@ -163,7 +163,8 @@ test("a coached game in the controller replays from its own log", async () => {
   assert.deepEqual(again.final.players, c.report.final.players);
   const goal = c.tape.events.find((v) => v.type === "goal");
   c.watch(goal);
-  assert.equal(c.time, Math.max(0, goal.t - 6));
+  // The replay opens with the buildup.
+  assert.ok(c.time <= goal.t - 5 && c.time >= goal.t - 10);
   await watch(c, () => !c.replay);
   assert.equal(c.time, c.tape.end);
   c.close();
@@ -218,4 +219,54 @@ test("motion between samples follows the engine and holds across resets", async 
   assert.equal(sample([f(0, 0), f(30, 1)], 15).bodies[0].x, 0);
   assert.equal(skaters("5v4"), "5 on 4");
   assert.equal(skaters("Shootout"), "Shootout");
+});
+test("highlights are windows with buildup, merged when they touch, and never lose a goal", async () => {
+  const { windows } = await import("../../src/renderer/sim/match/playback.mts");
+  const e = (t, importance, from) => ({
+    t,
+    importance,
+    from,
+    type: importance === 4 ? "goal" : "shot",
+  });
+  assert.deepEqual(
+    windows([e(20, 3, 12), e(30, 2, 25), e(31, 0), e(90, 4)], "Extended").map((w) => [
+      w.from,
+      w.to,
+    ]),
+    [
+      [12, 33],
+      [82, 95],
+    ],
+  );
+  // Buildup is never shorter than five seconds or longer than fourteen.
+  assert.deepEqual(windows([e(100, 4, 99)], "Key")[0].from, 95);
+  assert.deepEqual(windows([e(100, 4, 40)], "Key")[0].from, 86);
+  const x = await load();
+  const c = await x.MatchController.open(x.liveEngine, setupOf(x), { autoReplay: false });
+  const shown = [];
+  while (!c.over) {
+    await c.skip();
+    if (c.intermission || c.over) continue;
+    const w = c.tape.next(c.time, "Extended");
+    assert.ok(w.from <= c.time && c.time < w.to);
+    shown.push(...w.events.map((v) => v.id));
+  }
+  const goals = c.tape.events.filter((v) => v.type === "goal").map((v) => v.id);
+  assert.ok(goals.every((id) => shown.includes(id)));
+  c.close();
+});
+test("a finished game can be watched again from the start", async () => {
+  const x = await load();
+  const c = await x.MatchController.open(x.liveEngine, setupOf(x), { mode: "Instant" });
+  c.play(true);
+  await watch(c, () => c.over);
+  assert.ok(c.finished);
+  c.seek(0);
+  assert.equal(c.over, false);
+  assert.ok(c.finished, "still a finished game");
+  c.setMode("Full match");
+  c.play(true);
+  await watch(c, () => c.time > 20);
+  assert.equal(c.over, false);
+  c.close();
 });

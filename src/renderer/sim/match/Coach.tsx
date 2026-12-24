@@ -219,9 +219,14 @@ export function Coach({
       setError(e instanceof Error ? e.message : String(e));
     }
   }
-  const live = !match.over && !match.replay;
+  const live = !match.finished && !match.replay;
   const goalie = state.goalies[i];
   const recent = match.receipts.filter((r) => r.side === side).slice(0, 4);
+  const took = (r: (typeof recent)[number]) => {
+    const e = match.effect(r);
+    if (e && r.applies !== "immediately") return "On the ice at " + clock(e.clock);
+    return "Applies " + (r.applies === "immediately" ? "now" : "at the " + r.applies);
+  };
   return (
     <div className="mx-coach">
       <Tabs label="Coaching" list={sections} value={tab} onChange={setTab} />
@@ -333,7 +338,7 @@ export function Coach({
       </fieldset>
       <div className="mx-receipts" aria-live="polite">
         {error && <p role="alert">{error}</p>}
-        {match.over ? (
+        {match.finished ? (
           <p>The game is over.</p>
         ) : (
           recent.map((r, k) => (
@@ -347,12 +352,12 @@ export function Coach({
                   ? "Rejected"
                   : r.effect === "recorded"
                     ? `Received, not modelled by ${match.engine.name}`
-                    : "Applies " + (r.applies === "immediately" ? "now" : "at the " + r.applies)}
+                    : took(r)}
               </small>
             </p>
           ))
         )}
-        {!recent.length && !error && !match.over && (
+        {!recent.length && !error && !match.finished && (
           <p>Changes go to the engine as you make them.</p>
         )}
       </div>

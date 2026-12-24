@@ -10,7 +10,7 @@ import type {
   SimulationEngine,
   TimedCommand,
 } from "../engine/contract.mts";
-import { inMode, LEAD, sample, speeds, Tape, TAIL, type Mode } from "./playback.mts";
+import { inMode, opening, sample, speeds, Tape, type Mode } from "./playback.mts";
 
 export type Replay = {
   from: number;
@@ -85,6 +85,10 @@ export class MatchController {
     this.#told = performance.now();
     this.#listeners.forEach((f) => f());
   }
+  /** The viewer has seen the whole game, even if they have since gone back in it. */
+  get finished() {
+    return this.tape.done && this.seen >= this.tape.end - 0.001;
+  }
   get ahead() {
     return this.#session.time;
   }
@@ -106,7 +110,7 @@ export class MatchController {
           : this.mode === "Full match"
             ? this.time + Math.max(3, this.speed * 0.5)
             : // Highlights look for the next moment worth showing.
-              (this.tape.next(this.time, this.mode)?.t ?? Infinity) + TAIL + 1;
+              (this.tape.next(this.time, this.mode)?.to ?? Infinity) + 20;
       while (!this.tape.done && !this.#closed && this.#session.time < need()) {
         const step = this.mode === "Full match" ? need() : this.#session.time + 45;
         this.tape.add(await this.#session.advance(step));
@@ -148,8 +152,8 @@ export class MatchController {
     let to = this.time + dt * pace;
     if (this.mode === "Instant") to = this.tape.done ? this.tape.end : this.time;
     else if (this.mode !== "Full match") {
-      const e = this.tape.next(this.time, this.mode);
-      if (e) to = Math.max(to, e.t - LEAD);
+      const w = this.tape.next(this.time, this.mode);
+      if (w) to = Math.max(to, w.from);
       else to = this.tape.done ? this.tape.end : this.time;
     }
     const limit = this.tape.done ? this.tape.end : Math.max(this.time, this.tape.end - 0.2);
@@ -223,19 +227,63 @@ export class MatchController {
     void this.#pump();
     this.#tell();
   }
+  /** Goes to the next highlight, simulating up to it when needed. */
+  async skip() {
+    if (this.over || this.#closed) return;
+    if (this.intermission || this.replay || this.goal) {
+      if (this.replay) this.endReplay();
+      this.intermission = this.goal = null;
+    }
+    const mode = this.mode === "Full match" || this.mode === "Instant" ? "Extended" : this.mode;
+    const now = this.tape.next(this.time, mode);
+    // Already in one: go to the one after it.
+    const after = now && now.from <= this.time ? now.to : this.time;
+    this.waiting = true;
+    this.#tell();
+    try {
+      while (!this.#closed) {
+        const w = this.tape.next(after, mode);
+        if (w && (this.tape.done || this.tape.end > w.to + 1)) {
+          this.#go(Math.max(this.time, w.from));
+          break;
+        }
+        if (this.tape.done) {
+          this.#go(this.tape.end);
+          break;
+        }
+        if (this.#busy) await new Promise((r) => setTimeout(r, 10));
+        else {
+          this.#busy = true;
+          try {
+            this.tape.add(await this.#session.advance(this.#session.time + 45));
+            if (this.tape.done) this.report ??= this.#session.report();
+          } finally {
+            this.#busy = false;
+          }
+        }
+      }
+      if (!this.over && !this.intermission) this.playing = true;
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.waiting = false;
+      this.#tell();
+    }
+  }
   /** Moves within what has been seen. */
   seek(t: number) {
     if (this.replay) this.replay = null;
     this.goal = this.intermission = null;
-    this.time = Math.max(0, Math.min(this.over ? this.tape.end : this.seen, t));
+    this.time = Math.max(0, Math.min(this.seen, t));
+    this.over = this.finished && this.time >= this.tape.end - 0.001;
     this.#tell();
   }
   watch(event: MatchEvent, auto = false) {
     const back = this.replay?.back ?? this.time;
     const resume = this.replay?.resume ?? (auto || this.playing);
     this.replay = {
-      from: Math.max(0, event.t - 6),
-      to: event.t + 1.5,
+      from: Math.max(opening(event), event.t - 10),
+      to: event.t + (event.type === "goal" ? 3 : 1.5),
       back,
       resume,
       event,
@@ -264,6 +312,14 @@ export class MatchController {
     } finally {
       this.#tell();
     }
+  }
+  /** The moment a coaching change showed on the ice, once the viewer has reached it. */
+  effect(r: Receipt): MatchEvent | undefined {
+    const type = { lines: "coaching", goalie: "goalie-change", timeout: "timeout" }[
+      r.command.type as string
+    ];
+    if (!type || r.status !== "accepted") return;
+    return this.events().find((e) => e.type === type && e.side === r.side && e.t >= r.at);
   }
   shot() {
     return sample(this.tape.frames, this.time);

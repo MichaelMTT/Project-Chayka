@@ -74,6 +74,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
         "-": () => faster(-1),
         c: () => change({ camera: cameras[(cameras.indexOf(view.camera) + 1) % cameras.length] }),
         n: () => change({ names: !view.names }),
+        h: () => void match.skip(),
       };
       // Space and Enter keep their normal job on a focused button.
       if (e.key === " " && el.tagName === "BUTTON") return;
@@ -167,16 +168,20 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
                 onBack={onBack}
               />
             )}
-            <Penalties state={state} setup={setup} />
+            <Penalties state={state} setup={setup} at={shot} />
+            {state.strength === "Shootout" && !final && <Shootout events={events} setup={setup} />}
           </div>
           <Timeline match={match} />
           <div className="mx-controls">
             <button onClick={onBack}>
-              <ArrowLeft size={16} /> {onFinish && !match.over ? "Leave" : "Back"}
+              <ArrowLeft size={16} /> {onFinish && !match.finished ? "Leave" : "Back"}
             </button>
             <button
               className="primary"
-              onClick={() => (match.over && !match.replay ? match.seek(0) : match.play())}
+              onClick={() => {
+                if (match.over && !match.replay) match.seek(0);
+                match.play();
+              }}
             >
               {match.replay ? (
                 <SkipForward size={17} />
@@ -208,6 +213,13 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
               onClick={() => match.seek(match.time + 10)}
             >
               <StepForward size={16} />
+            </button>
+            <button
+              title="Next highlight (H)"
+              disabled={match.over}
+              onClick={() => void match.skip()}
+            >
+              <SkipForward size={16} /> Next highlight
             </button>
             <Pick
               label="Speed"
@@ -353,19 +365,51 @@ function Goal({ event, setup }: { event: MatchEvent; setup: MatchSetup }) {
     </div>
   );
 }
-function Penalties({ state, setup }: { state: GameState; setup: MatchSetup }) {
+function Penalties({
+  state,
+  setup,
+  at,
+}: {
+  state: GameState;
+  setup: MatchSetup;
+  at?: { clock: number; frame: { period: number } };
+}) {
   if (!state.penalties.length) return null;
+  // States come every few seconds. The clock says how much has run since.
+  const run = at?.frame.period === state.period ? Math.max(0, state.clock - at.clock) : 0;
   return (
     <div className="mx-box">
       {state.penalties.map((p) => {
         const t = setup.teams[p.side === "home" ? 0 : 1];
         return (
           <div key={p.player} style={{ borderColor: t.colors.trim }}>
-            <b>{clock(p.remaining)}</b>
+            <b>{clock(Math.max(0, p.remaining - run))}</b>
             <span>
               {t.short} {last(t.players.find((x) => x.id === p.player)?.name)}
             </span>
             <small>{p.infraction}</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+/** Attempts so far, one mark each */
+function Shootout({ events, setup }: { events: MatchEvent[]; setup: MatchSetup }) {
+  const tries = events.filter((e) => e.type === "shootout");
+  return (
+    <div className="mx-box">
+      {(["away", "home"] as const).map((side) => {
+        const t = setup.teams[side === "home" ? 0 : 1],
+          list = tries.filter((e) => e.side === side);
+        const goals = list.filter((e) => e.outcome === "goal").length;
+        return (
+          <div key={side} style={{ borderColor: t.colors.trim }}>
+            <b>{goals}</b>
+            <span>{t.short}</span>
+            <small aria-label={`${goals} goals in ${list.length} attempts`}>
+              {list.map((e) => (e.outcome === "goal" ? "●" : "○")).join(" ") || "–"}
+            </small>
           </div>
         );
       })}
@@ -378,7 +422,7 @@ function OnIce({ state, setup, onIce }: { state: GameState; setup: MatchSetup; o
       {[1, 0].map((i) => {
         const t = setup.teams[i],
           u = state.units[i];
-        const even = !u.special;
+        const even = !u.special && state.strength !== "Shootout";
         const skaters = t.players.filter((p) => p.position !== "G" && onIce.includes(p.id));
         const label = u.special
           ? `${u.special === "pp" ? "Power play" : "Penalty kill"} ${u.forwards + 1}`
@@ -427,10 +471,12 @@ function OnIce({ state, setup, onIce }: { state: GameState; setup: MatchSetup; o
     </div>
   );
 }
-/** Shots read as sentences. Everything else is the engine's own text. */
+/** Engines that name the shot write the whole sentence. The others get one here. */
 function playText(e: MatchEvent, setup: MatchSetup) {
   const p =
-    e.type === "shot" && setup.teams.flatMap((t) => t.players).find((x) => x.id === e.player);
+    e.type === "shot" &&
+    !e.shotType &&
+    setup.teams.flatMap((t) => t.players).find((x) => x.id === e.player);
   if (!p) return e.text;
   return `${p.name} ${{ saved: "has a shot saved", missed: "misses the net", blocked: "has a shot blocked" }[e.outcome as string] ?? "shoots"}`;
 }
@@ -456,7 +502,14 @@ function Plays({
             : filter === "Penalties"
               ? e.type === "penalty"
               : e.importance > 1 ||
-                ["period-start", "stoppage", "goalie-change", "timeout"].includes(e.type);
+                [
+                  "period-start",
+                  "stoppage",
+                  "goalie-change",
+                  "timeout",
+                  "injury",
+                  "coaching",
+                ].includes(e.type);
     return events
       .filter((e) => keep(e) && !(e.type === "shot" && e.outcome === "goal"))
       .slice(-120)
@@ -485,6 +538,7 @@ function Plays({
                 <strong>
                   {e.type === "goal" ? "Goal. " : ""}
                   {playText(e, setup)}
+                  {e.games ? ` Suspended ${e.games} ${e.games > 1 ? "games" : "game"}.` : ""}
                 </strong>
                 {e.type === "goal" ? (
                   <em>
@@ -519,7 +573,11 @@ export function ScoreGrid({ state, setup }: { state: GameState; setup: MatchSetu
           <tr key={i}>
             <td>{setup.teams[i].short}</td>
             {Array.from({ length: n }, (_, p) => (
-              <td key={p}>{state.byPeriod[i][p] ?? "–"}</td>
+              <td key={p}>
+                {p === 4 && state.strength === "Shootout"
+                  ? state.teams[i].score - state.byPeriod[i].reduce((a, b) => a + b, 0)
+                  : (state.byPeriod[i][p] ?? "–")}
+              </td>
             ))}
             <td>
               <b>{state.teams[i].score}</b>

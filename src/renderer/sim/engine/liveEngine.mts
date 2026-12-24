@@ -155,7 +155,10 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
     async advance(t) {
       if (closed) throw Error("The match is closed.");
       if (Number.isNaN(t) || t < 0) throw Error("Invalid time.");
-      game.run(t === Infinity ? Infinity : Math.ceil(t * TICKS - 1e-6), replay);
+      // Always reaches t, so a caller that waits for it never waits forever.
+      let until = t === Infinity ? Infinity : Math.ceil(t * TICKS - 1e-6);
+      if (until / TICKS < t) until++;
+      game.run(until, replay);
       if (game.done && cursor < script.length)
         throw Error("A recorded command comes after the end.");
       const batch = game.take();

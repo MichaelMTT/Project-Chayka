@@ -671,9 +671,11 @@ export class LiveMatch {
 
   // Commands from the bench. The adapter has already checked them.
   setTactics(i: number, tactics: Tactics) {
+    this.dirty = true;
     this.teams[i].tactics = tactics;
   }
   setLines(i: number, lines: Lines) {
+    this.dirty = true;
     const t = this.teams[i];
     t.lines = lines;
     t.fresh = true;
@@ -697,12 +699,14 @@ export class LiveMatch {
     return this.phase === "dead";
   }
   setNet(i: number, on: boolean) {
+    this.dirty = true;
     const t = this.teams[i];
     if (this.phase === "shootout") throw Error("The shootout has started.");
     t.manualNet = true;
     this.pull(t, on, this.phase === "dead");
   }
   callTimeout(i: number) {
+    this.dirty = true;
     const t = this.teams[i];
     if (!t.timeout) throw Error("The timeout is already used.");
     if (this.phase === "shootout") throw Error("The shootout has started.");
@@ -796,11 +800,8 @@ export class LiveMatch {
     minutes: number,
     out: boolean,
     short = true,
-    matched = false,
   ) {
-    const t = this.teams[p.i],
-      foe = this.teams[1 - p.i];
-    const before = foe.box.short;
+    const t = this.teams[p.i];
     for (let left = minutes; left > 0; left -= minutes === 4 ? 2 : minutes)
       t.box.add({ player: p.id, infraction, minutes: minutes === 4 ? 2 : minutes, short });
     p.stat.pim += minutes;
@@ -815,7 +816,6 @@ export class LiveMatch {
         this.suspensions.push({ player: p.id, reason: infraction, games });
       }
     }
-    if (short && !matched && t.box.short > before) foe.t.ppChances++;
     this.emit(
       "penalty",
       p,
@@ -1553,7 +1553,7 @@ export class LiveMatch {
       }
     }
     // The stick is on the side a player shoots from. The other side in close is a backhand.
-    const hand = p.sheet.shoots === "L" ? 1 : -1;
+    const hand = p.sheet.shoots === "L" ? -1 : 1;
     const off = p.y * d * hand > 3 && p.vy * d * hand < -4;
     const type: ShotType = oneTimer
       ? "One-timer"
@@ -1806,8 +1806,8 @@ export class LiveMatch {
     const q = this.nearest(foe.i, p)[0];
     this.dead.spot = this.dot(69 * this.dir(p.i), this.puck.y);
     if (this.rng() < 0.6) {
-      this.penalise(p, q, "Roughing", 2, false, true, true);
-      this.penalise(q, p, "Roughing", 2, false, true, true);
+      this.penalise(p, q, "Roughing", 2, false);
+      this.penalise(q, p, "Roughing", 2, false);
     } else this.penalise(this.rng() < 0.5 ? p : q, undefined, "Cross-checking", 2, false);
     this.whistle("Play stops after a scrum.", null, this.dead.spot, 8);
   }
@@ -1828,7 +1828,8 @@ export class LiveMatch {
     const advantage = foe.box.short - t.box.short;
     if (advantage > 0) {
       t.t.ppGoals++;
-      foe.box.goal();
+      // The rest of a double minor is a new chance. The rest of a major is not.
+      if (foe.box.goal()) this.edge[p.i]--;
     } else for (const u of this.teams) for (const q of u.ice) q.stat.plusMinus += u === t ? 1 : -1;
     // A minor waiting to be called is wiped out by the goal. A major is not.
     if (this.called && this.called.by.i !== p.i && this.called.minutes < 5) this.called = null;
@@ -2283,8 +2284,15 @@ export class LiveMatch {
   private rest(t: Team, by: number) {
     for (const p of t.roster) if (!p.on && !p.goalie) p.energy = Math.min(p.top, p.energy + by);
   }
+  /** Skaters each club was up by. A power play is counted when that grows. */
+  private edge = [0, 0];
   private play() {
     this.clock--;
+    for (const t of this.teams) {
+      const up = Math.max(0, this.teams[1 - t.i].box.short - t.box.short);
+      if (up > this.edge[t.i]) t.t.ppChances += up - this.edge[t.i];
+      this.edge[t.i] = up;
+    }
     if (this.tick % (this.holder ? 3 : 2) === 0) this.think();
     this.skate();
     for (const t of this.teams) {

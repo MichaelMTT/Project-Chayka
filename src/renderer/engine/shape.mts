@@ -3,7 +3,7 @@ import { clamp, type Plan } from "./rules.mts";
 
 /**
  * Where a club wants each skater. Everything is in the club's own frame: it attacks towards +x and
- * its left is +y. Slots: 0 left wing, 1 centre, 2 right wing, 3 left defence, 4 right defence,
+ * its right is +y, as the rink is drawn. Slots: 0 left wing, 1 centre, 2 right wing, 3 left defence, 4 right defence,
  * 5 extra attacker.
  */
 export type Spot = [x: number, y: number];
@@ -52,10 +52,10 @@ export function attackSpot(slot: number, r: Read, inZone: boolean): Spot {
   const { px, py, tactics: t } = r,
     s = side(py);
   const back = slot === 3 || slot === 4,
-    lane = [25, 0, -25, 13, -13, 8][slot];
+    lane = [-25, 0, 25, -13, 13, 8][slot];
   if (inZone) {
     if (r.edge > 0 && r.count >= 4) return powerPlays[t.powerPlay][ppOrder[slot]];
-    const strong = (slot === 0 || slot === 3 ? 1 : -1) === s;
+    const strong = (slot === 0 || slot === 3 ? -1 : 1) === s;
     if (r.count <= 3) return slot === 1 ? [70, -s * 14] : back ? [44, s * 6] : [60, s * 20];
     if (back)
       return t.offence === "Point shots"
@@ -96,7 +96,7 @@ export function attackSpot(slot: number, r: Read, inZone: boolean): Spot {
   }
   if (px < -25) {
     // Breakout: wings on the boards, centre low in support, defenders as outlets.
-    if (back) return [clamp(px - 4, -84, -30), slot === 3 ? 16 : -16];
+    if (back) return [clamp(px - 4, -84, -30), slot === 3 ? -16 : 16];
     if (t.breakout === "Stretch pass" && slot !== 1) return [slot === 0 ? 10 : -14, lane * 1.1];
     if (t.breakout === "Up the boards") return slot === 1 ? [px + 18, py * 0.5] : [-40, lane * 1.4];
     if (t.breakout === "Reverse") return slot === 1 ? [px + 14, -s * 12] : [-42, lane * 1.25];
@@ -114,7 +114,7 @@ export function defendSpot(place: number, r: Read): Spot {
   const { px, py, tactics: t } = r,
     s = side(py);
   const back = slot === 3 || slot === 4,
-    left = slot === 0 || slot === 3 ? 1 : -1;
+    wing = slot === 0 || slot === 3 ? -1 : 1;
   if (px < -25) {
     if (r.edge < 0) {
       // Slots 0, 1, 3 and 4 kill a penalty.
@@ -123,9 +123,9 @@ export function defendSpot(place: number, r: Read): Spot {
         return (
           [
             [-54, py * 0.3],
-            [-68, 13],
             [-68, -13],
             [-68, 13],
+            [-68, -13],
             [-82, 0],
           ] as Spot[]
         )[slot === 0 ? 0 : slot === 1 ? 2 : slot];
@@ -137,30 +137,30 @@ export function defendSpot(place: number, r: Read): Spot {
                 [0, 0],
                 [-70, 0],
                 [-70, 0],
-                [-81, 8],
                 [-81, -8],
+                [-81, 8],
               ] as Spot[]
             )[slot];
-      if (t.penaltyKill === "Aggressive" && high) return [px - 6, py * 0.8 + (slot === 0 ? 9 : -9)];
-      return high ? [-60, (slot === 0 ? 10 : -10) + py * 0.2] : [-80, left * 7 + py * 0.12];
+      if (t.penaltyKill === "Aggressive" && high) return [px - 6, py * 0.8 + (slot === 0 ? -9 : 9)];
+      return high ? [-60, (slot === 0 ? -10 : 10) + py * 0.2] : [-80, wing * 7 + py * 0.12];
     }
     const tight = t.coverage === "Collapse" || r.plan === "protect" ? 0.62 : 1;
     if (r.count <= 3) return slot === 1 ? [-70, py * 0.3] : back ? [-80, s * 3] : [-60, py * 0.5];
     if (back)
-      return left === s
+      return wing === s
         ? [clamp(px - 4, -88, -74), clamp(py * 0.75, -26, 26) * tight]
         : [-82, -s * 4];
     if (slot === 1) return [-74, s * 7 * tight];
-    return tight < 1 ? [-68, left * 11] : [-58, left * 15 + s * 5];
+    return tight < 1 ? [-68, wing * 11] : [-58, wing * 15 + s * 5];
   }
   if (px > 25) {
     // Forecheck. The first skater in is sent at the puck by the engine.
-    if (back) return t.forecheck === "2-3" ? [px > 60 ? 34 : 20, left * 17] : [16, left * 13];
+    if (back) return t.forecheck === "2-3" ? [px > 60 ? 34 : 20, wing * 17] : [16, wing * 13];
     const deep: Record<Tactics["forecheck"], Spot[]> = {
       "1-2-2": [
-        [44, 20],
-        [66, s * 12],
         [44, -20],
+        [66, s * 12],
+        [44, 20],
       ],
       "2-1-2": [
         [70, s * 22],
@@ -173,14 +173,14 @@ export function defendSpot(place: number, r: Read): Spot {
         [66, -s * 12],
       ],
       "1-1-3": [
-        [24, 18],
-        [48, s * 6],
         [24, -18],
+        [48, s * 6],
+        [24, 18],
       ],
       "1-3-1": [
-        [36, 22],
-        [38, 0],
         [36, -22],
+        [38, 0],
+        [36, 22],
       ],
     };
     return deep[r.plan === "press" ? "2-1-2" : t.forecheck][slot > 2 ? 1 : slot];
@@ -188,12 +188,12 @@ export function defendSpot(place: number, r: Read): Spot {
   // Neutral zone. Defenders keep a gap in front of the puck carrier.
   if (back) {
     const room = t.neutralZone === "Aggressive gap" ? 15 : r.plan === "protect" ? 32 : 24;
-    return [clamp(px - room, -80, 10), left * 11 + py * 0.2];
+    return [clamp(px - room, -80, 10), wing * 11 + py * 0.2];
   }
-  if (t.neutralZone === "Left wing lock" && slot === 0) return [clamp(px - 24, -70, 0), 22];
-  if (t.neutralZone === "1-3-1") return [clamp(px - 14, -60, 6), [24, 0, -24, 0, 0, 0][slot]];
-  if (t.neutralZone === "Aggressive gap") return [px - 6, [18, 2, -18, 0, 0, 0][slot] + py * 0.3];
-  return [px - (slot === 1 ? 7 : 15), [17, 0, -17, 0, 0, 0][slot] + py * 0.35];
+  if (t.neutralZone === "Left wing lock" && slot === 0) return [clamp(px - 24, -70, 0), -22];
+  if (t.neutralZone === "1-3-1") return [clamp(px - 14, -60, 6), [-24, 0, 24, 0, 0, 0][slot]];
+  if (t.neutralZone === "Aggressive gap") return [px - 6, [-18, 2, 18, 0, 0, 0][slot] + py * 0.3];
+  return [px - (slot === 1 ? 7 : 15), [-17, 0, 17, 0, 0, 0][slot] + py * 0.35];
 }
 /** Whom each slot marks in man coverage, as a slot of the other club. */
 export const marks = [4, 1, 3, 2, 0, 1];
@@ -201,11 +201,11 @@ export const marks = [4, 1, 3, 2, 0, 1];
 export const drawSpot = (slot: number): Spot =>
   (
     [
-      [-2, 17],
-      [-2, 0],
       [-2, -17],
-      [-17, 9],
+      [-2, 0],
+      [-2, 17],
       [-17, -9],
+      [-17, 9],
       [-11, 3],
     ] as Spot[]
   )[slot];
