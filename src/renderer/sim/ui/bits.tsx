@@ -20,6 +20,7 @@ export const Name = ({ l, p }: { l: League; p: Player }) => (
     {!healthy(l, p) && (
       <em title={`${p.injury!.description}, until ${shortDate(p.injury!.until)}`}>Injured</em>
     )}
+    {p.suspension && <em title={p.suspension.reason}>Suspended, {p.suspension.games} left</em>}
   </button>
 );
 export const ClubCell = ({ l, id }: { l: League; id: string | null }) =>

@@ -4,6 +4,7 @@ import {
   ageOf,
   clubName,
   clubOf,
+  available,
   healthy,
   overall,
   roster,
@@ -49,7 +50,7 @@ export function Roster({ l }: { l: League }) {
       return n;
     });
   const { lines } = repairLines(l, club);
-  const fit = own.filter((p) => healthy(l, p));
+  const fit = own.filter((p) => available(l, p));
   const names = (id: string) => l.players[id]?.name.split(" ").slice(1).join(" ") ?? "";
   const next = nextUserGame(l);
   const foe = next && clubOf(l, next.home === l.user ? next.away : next.home);
@@ -84,7 +85,7 @@ export function Roster({ l }: { l: League }) {
             />
           </>
         ) : (
-          <Empty>You need 18 healthy skaters and 2 goalies to set lines.</Empty>
+          <Empty>You need 18 skaters and 2 goalies who can play to set lines.</Empty>
         ))}
       {tab === "Tactics" && (
         <>

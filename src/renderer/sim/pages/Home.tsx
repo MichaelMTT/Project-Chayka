@@ -2,7 +2,7 @@ import { type CSSProperties, useMemo } from "react";
 import {
   clubName,
   clubOf,
-  healthy,
+  available,
   money,
   overall,
   roster,
@@ -39,7 +39,7 @@ export function Home({ l }: { l: League }) {
   const cap = payroll(l, l.user);
   const show = game ?? mine.at(-1);
   const stats = l.phase === "Playoffs" ? l.playoffStats : l.stats;
-  const mineOut = roster(l, l.user).filter((p) => !healthy(l, p));
+  const mineOut = roster(l, l.user).filter((p) => !available(l, p));
   const top = Object.entries(stats)
     .map(([id, s]) => ({ p: l.players[id], s }))
     .filter((x) => x.p?.clubId === l.user);
@@ -283,7 +283,7 @@ export function Home({ l }: { l: League }) {
               <dd>{roster(l, l.user).filter((p) => p.contract?.years === 1).length}</dd>
             </div>
           </dl>
-          <h3>Injuries</h3>
+          <h3>Unavailable</h3>
           {mineOut.length ? (
             <ul className="fx-list">
               {mineOut.map((p) => (
@@ -292,13 +292,15 @@ export function Home({ l }: { l: League }) {
                     {p.name}
                   </button>
                   <span>
-                    {p.injury!.description}, back {shortDate(p.injury!.until)}
+                    {p.injury
+                      ? `${p.injury.description}, back ${shortDate(p.injury.until)}`
+                      : `Suspended, ${p.suspension!.games} left`}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty>Everyone is healthy.</Empty>
+            <Empty>Everyone can play.</Empty>
           )}
           {l.offers.length > 0 && (
             <p className="fx-alert">

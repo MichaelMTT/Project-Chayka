@@ -188,6 +188,7 @@ export function makePlayer(
     status: "free",
     contract: null,
     injury: null,
+    suspension: null,
     focus: "Balanced",
     drafted: null,
     career: [],
@@ -307,6 +308,7 @@ export function makeClub(
     matching: [],
     instructions: {},
     plan: "Building",
+    together: {},
   };
 }
 
@@ -325,7 +327,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 1,
+    schema: 2,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Blue Line players" },
@@ -344,6 +346,10 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
     series: [],
     picks: [],
     dead: [],
+    hearings: [],
+    sheets: [],
+    conditions: [],
+    affiliate: { schedule: [], stats: {} },
     waivers: [],
     offers: [],
     talks: {},

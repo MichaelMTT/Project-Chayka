@@ -65,6 +65,8 @@ export const clubOf = (l: League, id: string | null) => l.clubs.find((c) => c.id
 export const roster = (l: League, clubId: string, status: Player["status"] = "club") =>
   Object.values(l.players).filter((p) => p.clubId === clubId && p.status === status);
 export const healthy = (l: League, p: Player) => !p.injury || p.injury.until <= l.date;
+/** Healthy and not suspended */
+export const available = (l: League, p: Player) => healthy(l, p) && !p.suspension;
 export const ageOf = (l: League, p: Player) => ageOn(p.birth, l.date);
 export const money = (n: number) =>
   !n

@@ -1312,7 +1312,12 @@ export class LiveMatch {
     const d = this.dir(p.i),
       foe = this.teams[1 - p.i],
       inZone = p.x * d > 25;
-    const vision = 1.25 - p.r("passing") / 160 - this.chem(p) * 0.1;
+    // Assistants run the power play, so their units read it better.
+    const vision =
+      1.25 -
+      p.r("passing") / 160 -
+      this.chem(p) * 0.25 -
+      (t.count > foe.count ? (t.staff.assistants - 60) * 0.012 : 0);
     // Nobody can go in while a teammate is still in the zone.
     const early = !inZone && t.ice.some((q) => q !== p && q.x * d > 25.5);
     const pp = t.special === "pp" && inZone;
@@ -1345,7 +1350,7 @@ export class LiveMatch {
       }
       if (p.orders.risk === "Take risks") v += gain * 0.35 + (inZone ? 0.1 : 0);
       if (p.orders.risk === "Safe plays") v += Math.min(clear, 7) * 0.07 - gain * 0.2;
-      if (t.tactics.breakout === "Stretch pass" && !inZone && gain > 0.7) v += 0.35;
+      if (t.tactics.breakout === "Stretch pass" && !inZone && gain > 0.7) v += 0.15;
       if (t.tactics.offence === "Point shots" && inZone && q.back) v += 0.4;
       v += (this.rng() - 0.5) * (pp ? 0.6 : 1.1) * vision;
       if (v > top) {
@@ -1361,7 +1366,7 @@ export class LiveMatch {
     const g = gap(this.puck, q),
       speed = clamp(46 + g * 0.35, 48, 76);
     const time = g / speed;
-    const wild = (0.045 + press * 0.05) * (1.75 - p.r("passing") / 100 - this.chem(p) * 0.18);
+    const wild = (0.045 + press * 0.05) * (1.75 - p.r("passing") / 100 - this.chem(p) * 0.35);
     const off = (this.rng() + this.rng() + this.rng() - 1.5) * wild * g;
     const at = { x: q.x + q.vx * time * 0.9, y: q.y + q.vy * time * 0.9, vx: 0, vy: 0 };
     const dx = at.x - this.puck.x,
@@ -1419,7 +1424,10 @@ export class LiveMatch {
         const sharp =
           (t.count > foe.count ? 0.15 : 0.225) +
           (q.r("defence") - 72) * 0.004 +
-          (foe.staff.coach - 60) * 0.0006;
+          (foe.staff.coach - 60) * 0.0006 +
+          (t.count > foe.count ? (foe.staff.assistants - 60) * 0.0025 : 0) +
+          // A stretch pass goes through more bodies and gives them time to read it.
+          (t.tactics.breakout === "Stretch pass" && gap(f.start, this.puck) > 25 ? 0.4 : 0);
         if (rng() > sharp) continue;
         this.passed(f, false, this.puck);
         this.flight = null;
@@ -1440,7 +1448,7 @@ export class LiveMatch {
       if (q === f.from || q.down > this.tick) continue;
       const g = gap(q, this.puck);
       if (g > (q === f.to ? 4 : 2.4)) continue;
-      if (rng() < (q === f.to ? 0.5 + q.r("puck") * 0.0035 : 0.3)) {
+      if (rng() < (q === f.to ? 0.5 + q.r("puck") * 0.0035 + this.chem(q) * 0.09 : 0.3)) {
         this.passed(f, true, this.puck);
         this.caught = this.tick;
         const across = Math.abs(f.start.y - this.puck.y) > 13 && !f.free;
@@ -1471,6 +1479,7 @@ export class LiveMatch {
     const t = this.teams[p.i],
       foe = this.teams[1 - p.i];
     return (
+      0.25 +
       (t.count > foe.count ? 0.26 : t.count < foe.count ? -0.1 : 0) +
       (p.i === 0 ? 0.035 : -0.035) -
       (foe.staff.goalies - 60) * 0.0035
@@ -1489,7 +1498,7 @@ export class LiveMatch {
       )
     ];
     let want =
-      0.004 +
+      0.045 +
       value * 2.6 +
       freq +
       (p.orders.shooting === "Shoot more" ? 0.12 : p.orders.shooting === "Shoot less" ? -0.12 : 0) +
@@ -2123,12 +2132,19 @@ export class LiveMatch {
           const man =
             t.tactics.coverage === "Man-to-man" || (t.tactics.coverage === "Hybrid" && !p.back);
           if (deep && read.edge >= 0) {
-            const target = foe.ice.find((q) => q.slot === marks[p.slot]);
+            let mark = marks[p.slot];
+            // The skater already on the carrier has left a man. Whoever had the carrier takes him.
+            if (man && first && this.holder?.i === foe.i && this.holder.slot === mark)
+              mark = marks[first.slot];
+            const target = foe.ice.find((q) => q.slot === mark);
             if (target && (man || gap(target, { x: spot[0] * d, y: spot[1] * d }) < 13)) {
               const mx = target.x * d,
                 my = target.y * d;
-              if (man) spot = [clamp(mx - 4, -88, -30), my * 0.86];
-              else spot = [spot[0] * 0.45 + (mx - 3) * 0.55, spot[1] * 0.45 + my * 0.5];
+              if (man) {
+                // Tight in front of the net, and looser the farther out the man is.
+                const sag = clamp((length(mx + NET, my) - 10) / 55, 0.15, 0.5);
+                spot = [clamp(mx + (-NET - mx) * sag - 2, -88, -30), my * (1 - sag)];
+              } else spot = [spot[0] * 0.45 + (mx - 3) * 0.55, spot[1] * 0.45 + my * 0.5];
             }
           }
           spot[1] += Math.sin(this.tick * 0.019 + p.phase) * 2;
@@ -2312,7 +2328,7 @@ export class LiveMatch {
       }
       if (!t.pulled) t.goalie.stat.toi += DT;
       if (!t.special) t.lineTime[t.line] += DT;
-      if (this.tick % TICKS === 0) this.rest(t, 0.5 * (0.93 + t.staff.trainer / 860));
+      if (this.tick % TICKS === 0) this.rest(t, 0.5 * (0.84 + t.staff.trainer / 375));
       const over = t.box.run(DT);
       if (over.length) {
         for (const s of over)

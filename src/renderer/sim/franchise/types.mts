@@ -29,6 +29,8 @@ export type Contract = {
   years: number;
   noTrade: boolean;
   entry: boolean;
+  /** Clubs that traded the player away and still pay part of the salary, for as long as it runs */
+  retained?: { clubId: string; amount: number }[];
 };
 export const focuses = [
   "Balanced",
@@ -56,6 +58,8 @@ export type Player = {
   status: "club" | "minors" | "rights" | "free" | "pool" | "retired";
   contract: Contract | null;
   injury: { description: string; until: string } | null;
+  /** Club games still to sit out */
+  suspension: { reason: string; games: number } | null;
   focus: Focus;
   drafted: { year: number; round: number; overall: number; clubId: string } | null;
   career: SeasonLine[];
@@ -86,6 +90,8 @@ export type Club = {
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
   plan: "Contending" | "Building" | "Rebuilding";
+  /** Recent games each line and pair has played together, by sorted player ids */
+  together: Record<string, number>;
 };
 export type Pick = { id: string; year: number; round: number; original: string; owner: string };
 export type Game = {
@@ -103,6 +109,8 @@ export type Game = {
     goals: { player: string; clubId: string; period: number; clock: number; assists: string[] }[];
     stars: string[];
     byPeriod: [number[], number[]];
+    /** Goalies of record, home first */
+    goalies?: [string, string];
   };
 };
 export type Series = {
@@ -165,8 +173,52 @@ export type Season = {
     ga: number;
   }[];
 };
+/** A restricted free agent and the club, waiting for an arbitrator */
+export type Hearing = {
+  playerId: string;
+  clubId: string;
+  date: string;
+  /** What each side asked for */
+  club: number;
+  player: number;
+  award?: { salary: number; years: number };
+};
+/** A restricted free agent has signed with another club. The old club can match until the date. */
+export type Sheet = {
+  id: string;
+  playerId: string;
+  from: string;
+  to: string;
+  salary: number;
+  years: number;
+  until: string;
+  /** Picks the old club gets if it lets the player go */
+  picks: string[];
+};
+/** Part of a trade that is decided later: `pick` moves from `from` to `to` if it happens. */
+export type Condition = {
+  id: string;
+  pick: string;
+  from: string;
+  to: string;
+  kind: "playoffs" | "games" | "points" | "lottery";
+  /** Club or player it is about, and the number to reach */
+  subject: string;
+  target: number;
+  season: number;
+  /** Moves instead when the condition is not met */
+  otherwise?: string;
+};
+export type AffiliateGame = {
+  id: string;
+  date: string;
+  home: string;
+  away: string;
+  score?: [number, number];
+  finish?: Finish;
+};
 export type League = {
-  schema: 1;
+  schema: 2;
   id: string;
   config: Config;
   /** Where the roster came from */
@@ -187,6 +239,11 @@ export type League = {
   series: Series[];
   picks: Pick[];
   dead: { clubId: string; playerId: string; amount: number; years: number }[];
+  hearings: Hearing[];
+  sheets: Sheet[];
+  conditions: Condition[];
+  /** Clubs' affiliates play each other under their club's id */
+  affiliate: { schedule: AffiliateGame[]; stats: Record<string, SeasonLine> };
   waivers: { playerId: string; clubId: string; date: string; claims: string[] }[];
   /** Offers waiting for the user */
   offers: Deal[];

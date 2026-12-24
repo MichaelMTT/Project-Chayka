@@ -1,4 +1,5 @@
 import type { Archive, League } from "./types.mts";
+import { SCHEMA, upgrade } from "./upgrade.mts";
 
 /** Careers and watched games live in IndexedDB. A career outgrows localStorage within a season. */
 const open = () =>
@@ -48,11 +49,11 @@ export const listGames = (leagueId: string) =>
 
 /** Refuses anything that is not a complete career, so a bad file never replaces a good one. */
 export function checkLeague(v: unknown): League {
-  const l = v as League;
+  const l = upgrade(v) as League;
   const fail = (m: string): never => {
     throw Error("This is not a usable Blue Line career. " + m);
   };
-  if (!l || typeof l !== "object" || l.schema !== 1) fail("Unknown format.");
+  if (!l || typeof l !== "object" || l.schema !== SCHEMA) fail("Unknown format.");
   if (typeof l.id !== "string" || !/^bl-[\w-]+$/.test(l.id)) fail("The career id is invalid.");
   for (const k of [
     "clubs",
@@ -66,6 +67,9 @@ export function checkLeague(v: unknown): League {
     "offers",
     "waivers",
     "dead",
+    "hearings",
+    "sheets",
+    "conditions",
   ] as const)
     if (!Array.isArray(l[k])) fail(`${k} is missing.`);
   if (
@@ -73,6 +77,7 @@ export function checkLeague(v: unknown): League {
     !l.stats ||
     !l.config ||
     !l.scouting ||
+    !l.affiliate ||
     !Number.isInteger(l.rng) ||
     !/^\d{4}-\d\d-\d\d$/.test(l.date)
   )

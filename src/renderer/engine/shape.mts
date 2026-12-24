@@ -97,9 +97,10 @@ export function attackSpot(slot: number, r: Read, inZone: boolean): Spot {
   if (px < -25) {
     // Breakout: wings on the boards, centre low in support, defenders as outlets.
     if (back) return [clamp(px - 4, -84, -30), slot === 3 ? -16 : 16];
-    if (t.breakout === "Stretch pass" && slot !== 1) return [slot === 0 ? 10 : -14, lane * 1.1];
+    if (t.breakout === "Stretch pass" && slot !== 1)
+      return slot === 0 ? [2, lane * 1.1] : [-40, lane * 1.3];
     if (t.breakout === "Up the boards") return slot === 1 ? [px + 18, py * 0.5] : [-40, lane * 1.4];
-    if (t.breakout === "Reverse") return slot === 1 ? [px + 14, -s * 12] : [-42, lane * 1.25];
+    if (t.breakout === "Reverse") return slot === 1 ? [px + 18, -s * 12] : [-32, lane * 1.15];
     return slot === 1 ? [clamp(px + 20, -60, -20), py * 0.25] : [-36, lane * 1.3];
   }
   // Neutral zone: fill lanes level with or ahead of the puck, but stay onside.

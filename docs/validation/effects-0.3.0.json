@@ -1,0 +1,194 @@
+{
+ "engine": "blue-line-live 0.3.0",
+ "pairs": 110,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "forecheck: 2-1-2": {
+   "hits": 2.61
+  },
+  "forecheck: 2-3": {
+   "shots": 2.24,
+   "hits": 3.72
+  },
+  "forecheck: 1-1-3": {},
+  "forecheck: 1-3-1": {
+   "xg": -0.36,
+   "xgAgainst": -0.32
+  },
+  "neutralZone: 1-3-1": {},
+  "neutralZone: Left wing lock": {},
+  "neutralZone: Aggressive gap": {
+   "zone": -0.18
+  },
+  "coverage: Man-to-man": {
+   "blocks": -2.45
+  },
+  "coverage: Hybrid": {
+   "against": -0.77
+  },
+  "coverage: Collapse": {
+   "xgAgainst": -0.43,
+   "attempts": -3.74,
+   "blocks": 2.53,
+   "carried": -2.3,
+   "zone": -0.29
+  },
+  "offence: Overload": {},
+  "offence: Behind the net": {
+   "shots": 2.57,
+   "giveaways": -1.27,
+   "zone": -0.3
+  },
+  "offence: Net-front": {
+   "xgAgainst": -0.33
+  },
+  "offence: Point shots": {
+   "goals": -0.65,
+   "xg": -0.44,
+   "attempts": 4.18,
+   "zone": -0.25
+  },
+  "breakout: Up the boards": {
+   "carried": 2.6,
+   "dumped": -1.99
+  },
+  "breakout: Stretch pass": {
+   "hits": 1.52,
+   "giveaways": -1.34,
+   "carried": 5.15,
+   "passPct": -2.49
+  },
+  "breakout: Reverse": {},
+  "entry: Carry in": {
+   "xgAgainst": -0.32,
+   "shots": 2.94,
+   "attempts": 4.35,
+   "carried": 11.41,
+   "dumped": -13.07,
+   "zone": 0.4
+  },
+  "entry: Dump and chase": {
+   "xg": -0.33,
+   "shots": -3.48,
+   "attempts": -9.48,
+   "carried": -20.05,
+   "dumped": 21.74,
+   "zone": -0.77
+  },
+  "entry: Drop pass": {
+   "xg": -0.56,
+   "shots": -3.56,
+   "attempts": -10.05,
+   "carried": -11.19,
+   "dumped": -3.69,
+   "zone": -0.65
+  },
+  "shooting: Work for the best chance": {
+   "shots": -5.3,
+   "attempts": -15.09,
+   "zone": 0.3
+  },
+  "shooting: Selective": {
+   "shots": -2.95,
+   "attempts": -8.74
+  },
+  "shooting: Shoot more": {
+   "xgAgainst": -0.31,
+   "shots": 3.65,
+   "attempts": 6.01,
+   "zone": -0.38
+  },
+  "shooting: Shoot on sight": {
+   "shots": 8.16,
+   "attempts": 14.4,
+   "giveaways": -1.21,
+   "zone": -0.51
+  },
+  "powerPlay: Umbrella": {},
+  "powerPlay: Overload": {},
+  "penaltyKill: Diamond": {},
+  "penaltyKill: Wedge": {
+   "xgAgainst": -0.29
+  },
+  "penaltyKill: Aggressive": {},
+  "emptyNet: Only when I say": {
+   "against": -0.35,
+   "xgAgainst": -0.32
+  },
+  "everyone, shooting: Shoot less": {
+   "xg": -0.37,
+   "shots": -10.55,
+   "shotsAgainst": -1.99,
+   "attempts": -24.35,
+   "giveaways": 1.15,
+   "zone": 0.63
+  },
+  "everyone, shooting: Team default": {},
+  "everyone, shooting: Shoot more": {
+   "shots": 9.54,
+   "attempts": 18.99,
+   "giveaways": -1.34,
+   "zone": -0.68
+  },
+  "everyone, risk: Safe plays": {
+   "carried": -3.66,
+   "dumped": -1.88
+  },
+  "everyone, risk: Team default": {},
+  "everyone, risk: Take risks": {
+   "shots": 2.21,
+   "giveaways": -1.29,
+   "zone": -0.21
+  },
+  "everyone, physical: Avoid contact": {
+   "against": -0.89,
+   "xgAgainst": -0.39,
+   "hits": -17.48,
+   "penalties": -0.85,
+   "ppAgainst": -0.4
+  },
+  "everyone, physical: Team default": {},
+  "everyone, physical: Finish checks": {
+   "hits": 17.82,
+   "penalties": 1.21
+  },
+  "everyone, shifts: Short shifts": {
+   "xgAgainst": -0.32
+  },
+  "everyone, shifts: Team default": {},
+  "everyone, shifts: Long shifts": {
+   "passPct": 0.66
+  },
+  "staff coach 95": {},
+  "staff assistants 95": {},
+  "staff goalies 95": {
+   "against": -0.45,
+   "xgAgainst": -0.32,
+   "ppAgainst": -0.18
+  },
+  "staff trainer 95": {},
+  "played yesterday": {},
+  "strangers": {
+   "attempts": -3.41,
+   "zone": -0.22,
+   "passPct": -1.46
+  },
+  "familiar lines": {
+   "xgAgainst": -0.38,
+   "shots": 2.15,
+   "giveaways": -1.09,
+   "passPct": 1.84
+  },
+  "first line plays fourth": {
+   "zone": -0.16
+  },
+  "backup in goal": {},
+  "everyone 3 better": {
+   "against": -0.99,
+   "xgAgainst": -0.64,
+   "shots": 2.55,
+   "passPct": 0.77,
+   "win": 0.18
+  }
+ }
+}

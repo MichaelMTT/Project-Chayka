@@ -189,7 +189,8 @@ export async function finishGame() {
   const { open, league } = get();
   if (!open?.game || !open.match.report || !league) return;
   const { match, game } = open;
-  if (!act((l) => recordWatched(l, game.id, match.report!), "Result recorded.")) return;
+  if (!act((l) => recordWatched(l, game.id, match.report!, match.setup), "Result recorded."))
+    return;
   const { league: next } = get();
   closeMatch();
   try {

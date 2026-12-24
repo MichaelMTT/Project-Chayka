@@ -65,6 +65,11 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   ];
   if (!healthy(l, p))
     facts.unshift(["Injury", `${p.injury!.description}, back ${longDate(p.injury!.until)}`]);
+  if (p.suspension)
+    facts.unshift([
+      "Suspension",
+      `${p.suspension.reason}, ${p.suspension.games} game${p.suspension.games > 1 ? "s" : ""} left`,
+    ]);
   const chart = [...p.growth, { season: l.season + 0.5, overall: overall(p) }];
   const low = Math.min(...chart.map((g) => g.overall)) - 3,
     high = Math.max(...chart.map((g) => g.overall), ageOf(l, p) < 27 ? p.potential : 0) + 2;

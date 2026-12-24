@@ -5,7 +5,8 @@ import {
   type Position,
   type TeamSheet,
 } from "../engine/contract.mts";
-import { clubName, group, healthy, overall, overallAs, roster } from "./core.mts";
+import { benchStaff, chemistry, freshness, startedYesterday } from "./condition.mts";
+import { available, clubName, group, overall, overallAs, roster } from "./core.mts";
 import type { Club, Game, League, Player } from "./types.mts";
 
 export const slots = {
@@ -61,9 +62,9 @@ export function autoLines(players: Player[]): Lines | null {
 }
 /** Keeps the saved lines and fills only the spots that no longer have a healthy player. */
 export function repairLines(l: League, club: Club): { lines: Lines | null; changed: string[] } {
-  const available = roster(l, club.id).filter((p) => healthy(l, p));
-  if (!club.lines) return { lines: autoLines(available), changed: [] };
-  const ok = new Map(available.map((p) => [p.id, p]));
+  const ready = roster(l, club.id).filter((p) => available(l, p));
+  if (!club.lines) return { lines: autoLines(ready), changed: [] };
+  const ok = new Map(ready.map((p) => [p.id, p]));
   if (!checkLines(club.lines, ok).length) return { lines: club.lines, changed: [] };
   const lines = structuredClone(club.lines),
     changed: string[] = [];
@@ -72,7 +73,7 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
   );
   const fill = (unit: string[], i: number, slot: Position, taken: Set<string>) => {
     if (ok.has(unit[i])) return true;
-    const best = available
+    const best = ready
       .filter((p) => !taken.has(p.id) && fit(p, slot) > 0)
       .sort((a, b) => fit(b, slot) - fit(a, slot))[0];
     if (!best) return false;
@@ -88,7 +89,7 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
     slots.defence.forEach((s, i) => (good = fill(pair, i, s, used) && good));
   const nets = new Set(lines.goalies.filter((id) => ok.has(id)));
   [0, 1].forEach((i) => (good = fill(lines.goalies, i, "G", nets) && good));
-  if (!good) return { lines: autoLines(available), changed: [] };
+  if (!good) return { lines: autoLines(ready), changed: [] };
   // Special teams only use dressed skaters.
   const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat()]);
   const f = lines.forwards.flat(),
@@ -102,10 +103,11 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
   lines.powerPlay.forEach((u) => patch(u, (i) => i === 0));
   lines.penaltyKill.forEach((u) => patch(u, (i) => i > 1));
   return checkLines(lines, ok).length
-    ? { lines: autoLines(available), changed: [] }
+    ? { lines: autoLines(ready), changed: [] }
     : { lines, changed };
 }
-export function sheetFor(l: League, club: Club): TeamSheet {
+export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
+  const rest = freshness(l, club.id, date);
   const { lines } = repairLines(l, club);
   if (!lines) throw Error(`${clubName(club)} cannot dress 12 forwards, 6 defenders and 2 goalies.`);
   const ids = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
@@ -123,12 +125,17 @@ export function sheetFor(l: League, club: Club): TeamSheet {
         position: p.position,
         shoots: p.shoots,
         ratings: { ...p.ratings },
+        // A goalie who sat out yesterday is rested whatever the club did.
+        freshness:
+          p.position !== "G" ? rest : startedYesterday(l, club.id, id, date) ? rest - 6 : 100,
       };
     }),
     lines: structuredClone(lines),
     tactics: { ...club.tactics },
     matching: structuredClone(club.matching),
     instructions: structuredClone(club.instructions),
+    staff: benchStaff(l, club.id),
+    chemistry: chemistry(club, lines),
   };
 }
 function hash(s: string) {
@@ -141,16 +148,22 @@ export function setupFor(l: League, game: Game): MatchSetup {
     sheetFor(
       l,
       l.clubs.find((c) => c.id === id)!,
+      game.date,
     ),
   );
-  // Rest the starter now and then. Clubs the user does not run have no bench coach to do it.
+  // Clubs the user does not run rest the starter now and then, and after he played yesterday.
   for (const sheet of [home, away])
-    if (sheet.clubId !== l.user && hash(game.id + sheet.clubId) % 5 === 0 && !game.series)
+    if (
+      sheet.clubId !== l.user &&
+      !game.series &&
+      (startedYesterday(l, sheet.clubId, sheet.lines.goalies[0], game.date) ||
+        hash(game.id + sheet.clubId) % 9 === 0)
+    )
       sheet.lines.goalies.reverse();
   return {
     matchId: game.id,
     seed: (l.config.seed ^ hash(l.season + game.id)) >>> 0,
     teams: [home, away],
-    rules: { playoff: !!game.series },
+    rules: { playoff: !!game.series, injuries: l.config.injuries },
   };
 }

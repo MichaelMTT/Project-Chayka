@@ -1,7 +1,9 @@
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
+import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
   addDays,
   ageOf,
+  available,
   clamp,
   clubName,
   clubOf,
@@ -58,14 +60,27 @@ export function blocker(l: League): { text: string; page: string } | null {
     };
   if (cap.space < 0) return { text: "You are over the salary cap.", page: "Contracts" };
   if (!repairLines(l, clubOf(l, l.user)).lines)
-    return { text: "You need 18 healthy skaters and 2 goalies.", page: "Roster" };
+    return { text: "You need 18 skaters and 2 goalies who can play.", page: "Roster" };
   return null;
 }
 const trainer = (l: League, clubId: string | null) =>
   l.staff.find((s) => s.clubId === clubId && s.role === "Trainer")?.rating ?? 45;
-export function recordGame(l: League, game: Game, r: MatchReport) {
+export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchSetup) {
   const { user } = l;
-  fileGame(l, game, r, (days) => addDays(l.date, days));
+  fileGame(l, game, r, (days) => addDays(l.date, days), setup);
+  if (setup) learnTogether(l, setup);
+  for (const id of serveSuspensions(l, game, r)) {
+    const p = l.players[id],
+      s = p.suspension!;
+    logMove(
+      l,
+      "Suspension",
+      `${p.name}, ${s.games} game${s.games > 1 ? "s" : ""} for ${s.reason.toLowerCase()}`,
+      p.clubId!,
+    );
+    if (p.clubId === user)
+      tell(l, "Club", `${p.name} is suspended`, `${s.reason}. Out for ${s.games} games.`, id);
+  }
   for (const x of r.injuries) {
     const p = l.players[x.player];
     if (!l.config.injuries || !p?.injury) continue;
@@ -78,11 +93,16 @@ export function recordGame(l: League, game: Game, r: MatchReport) {
   l.engine = r.engine.id;
 }
 /** Files a game the user watched. */
-export function recordWatched(l: League, gameId: string, r: MatchReport): League {
+export function recordWatched(
+  l: League,
+  gameId: string,
+  r: MatchReport,
+  setup?: MatchSetup,
+): League {
   const n = structuredClone(l);
   const game = n.schedule.find((g) => g.id === gameId);
   if (!game) throw Error("That game is not on the schedule.");
-  recordGame(n, game, r);
+  recordGame(n, game, r, setup);
   return n;
 }
 
@@ -142,7 +162,7 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
   });
   const reports = await Promise.all(setups.map((s) => engine.result(s)));
   today.forEach((g, i) => {
-    recordGame(l, g, reports[i]);
+    recordGame(l, g, reports[i], setups[i]);
     if ([g.home, g.away].includes(l.user)) played?.(l, g, setups[i], reports[i]);
   });
 }
@@ -521,12 +541,12 @@ export function upkeep(l: League, clubId: string) {
     const need = { G: 2, D: 6, C: 4, W: 8 }[kind];
     const fit = () =>
       roster(l, clubId).filter(
-        (p) => group(p.position) === kind && healthy(l, p) && !down.has(p.id),
+        (p) => group(p.position) === kind && available(l, p) && !down.has(p.id),
       ).length;
     for (let i = 0; i < 12 && fit() < need; i++) {
       const best = (list: Player[]) =>
         list
-          .filter((p) => group(p.position) === kind && healthy(l, p))
+          .filter((p) => group(p.position) === kind && available(l, p))
           .sort((a, b) => overall(b) - overall(a))[0];
       const up = best(roster(l, clubId, "minors"));
       if (up) {

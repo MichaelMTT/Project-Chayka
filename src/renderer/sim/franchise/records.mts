@@ -1,4 +1,10 @@
-import { emptyStats, type MatchReport, type StatLine } from "../engine/contract.mts";
+import {
+  emptyStats,
+  sideIndex,
+  type MatchReport,
+  type MatchSetup,
+  type StatLine,
+} from "../engine/contract.mts";
 import { clubOf } from "./core.mts";
 import type { Game, League, SeasonLine } from "./types.mts";
 
@@ -93,16 +99,38 @@ export function addStats<T extends StatLine>(into: T, s: StatLine) {
     ) as number;
   return into;
 }
+/**
+ * The two goalies who get the decision: whoever was in when the winning goal went in. In a
+ * shootout that is the last one.
+ */
+export function goaliesOfRecord(r: MatchReport, setup?: MatchSetup): [string, string] {
+  const now: [string, string] = setup
+    ? [setup.teams[0].lines.goalies[0], setup.teams[1].lines.goalies[0]]
+    : [...r.final.goalies];
+  if (!setup || r.finish === "SO") return [...r.final.goalies];
+  const winner = Number(r.score[1] > r.score[0]),
+    decisive = r.score[1 - winner] + 1;
+  let goals = 0;
+  for (const e of r.events) {
+    if (!e.side) continue;
+    const i = sideIndex(e.side);
+    if (e.type === "goalie-change" && e.player) now[i] = e.player;
+    if (e.type === "goal" && i === winner && ++goals === decisive) break;
+  }
+  return now;
+}
 /** Files a finished game: result, season statistics and injuries. */
 export function fileGame(
   l: League,
   game: Game,
   r: MatchReport,
   injuryDate: (days: number) => string,
+  setup?: MatchSetup,
 ) {
   if (game.result) throw Error("This game already has a result.");
   if (r.matchId !== game.id) throw Error("That result belongs to another game.");
   const clubs = [game.home, game.away];
+  const goalies = goaliesOfRecord(r, setup);
   game.result = {
     score: r.score,
     finish: r.finish,
@@ -110,6 +138,7 @@ export function fileGame(
     engine: r.engine.id + " " + r.engine.version,
     preview: r.engine.preview,
     byPeriod: r.final.byPeriod,
+    goalies,
     stars: r.stars,
     goals: r.events
       .filter((e) => e.type === "goal")
@@ -130,12 +159,21 @@ export function fileGame(
     addStats(line, s);
     line.gp++;
     line.clubId = p.clubId ?? line.clubId;
-    if (p.position !== "G" || r.final.goalies[side] !== id) continue;
+    if (p.position !== "G" || goalies[side] !== id) continue;
     const won = r.score[side] > r.score[1 - side];
     if (won) line.w++;
     else if (r.finish === "REG" || game.series) line.l++;
     else line.otl++;
-    if (!s.ga && r.score[1 - side] === 0) line.so++;
+    // A shutout belongs to a goalie who played the whole game.
+    const alone = !Object.entries(r.final.players).some(
+      ([other, q]) =>
+        other !== id &&
+        q.toi &&
+        l.players[other]?.position === "G" &&
+        l.players[other].clubId === p.clubId,
+    );
+    const against = r.score[1 - side] - Number(r.finish === "SO" && !won);
+    if (!s.ga && !against && alone) line.so++;
   }
   if (l.config.injuries)
     for (const x of r.injuries) {
