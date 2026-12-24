@@ -55,30 +55,78 @@ export function setup(seed = 1) {
     }),
   };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const n = Number(process.argv[2] ?? 50);
-  if (!Number.isSafeInteger(n) || n < 1) throw Error("Specify a positive game count");
-  const totals = { goals: 0, shots: 0, xg: 0, attempts: 0, penalties: 0, ppg: 0 };
-  const finishes = { REG: 0, OT: 0, SO: 0 };
-  const start = performance.now();
-  for (let seed = 1; seed <= n; seed++) {
+
+import { Worker, workerData, parentPort } from "node:worker_threads";
+import { availableParallelism } from "node:os";
+async function run(start, end) {
+  const rows = [];
+  for (let seed = start; seed < end; seed++) {
     const r = await liveEngine.result(setup(seed));
-    finishes[r.finish]++;
     if (r.score[0] === r.score[1]) throw Error("Tie " + seed);
-    for (const t of r.final.teams) {
-      totals.goals += t.score;
-      totals.shots += t.shots;
-      totals.xg += t.xg;
-      totals.attempts += t.attempts;
-      totals.penalties += t.pim / 2;
-      totals.ppg += t.ppGoals;
-    }
-    if (r.finish === "SO") totals.goals--;
+    const [h, a] = r.final.teams;
+    const whistles = (kind) =>
+      r.events.filter((e) => e.type === "stoppage" && e.text === kind).length;
+    rows.push({
+      seed,
+      finish: r.finish,
+      goals: h.score + a.score - Number(r.finish === "SO"),
+      shots: h.shots + a.shots,
+      xg: h.xg + a.xg,
+      attempts: h.attempts + a.attempts,
+      penalties: (h.pim + a.pim) / 2,
+      ppg: h.ppGoals + a.ppGoals,
+      ppo: h.ppChances + a.ppChances,
+      offside: whistles("Offside"),
+      icing: whistles("Icing"),
+    });
   }
+  return rows;
+}
+if (workerData?.simlab) parentPort.postMessage(await run(workerData.start, workerData.end));
+else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const n = Number(process.argv[2] ?? 100),
+    count = Math.min(n, Number(process.argv[3] ?? Math.min(4, availableParallelism())));
+  if (![n, count].every((v) => Number.isSafeInteger(v) && v >= 1) || count > 16)
+    throw Error("Use a positive game count and 1 to 16 workers");
+  const start = performance.now();
+  const rows = (
+    await Promise.all(
+      Array.from(
+        { length: count },
+        (_, i) =>
+          new Promise((resolve, reject) => {
+            const worker = new Worker(new URL(import.meta.url), {
+              workerData: {
+                simlab: true,
+                start: 1 + Math.floor((i * n) / count),
+                end: 1 + Math.floor(((i + 1) * n) / count),
+              },
+            });
+            worker.once("message", resolve);
+            worker.once("error", reject);
+            worker.once("exit", (code) => {
+              if (code) reject(Error("SimLab worker stopped"));
+            });
+          }),
+      ),
+    )
+  ).flat();
+  const mean = (key) => rows.reduce((a, r) => a + r[key], 0) / n;
+  const meanCombined = Object.fromEntries(
+    Object.keys(rows[0])
+      .slice(2)
+      .map((k) => [k, +mean(k).toFixed(3)]),
+  );
+  const finishes = Object.fromEntries(
+    ["REG", "OT", "SO"].map((k) => [k, rows.filter((r) => r.finish === k).length]),
+  );
   console.log({
     games: n,
+    workers: count,
     finishes,
-    meanCombined: Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, v / n])),
-    msPerGame: Math.round((performance.now() - start) / n),
+    firstShootout: rows.find((r) => r.finish === "SO")?.seed,
+    meanCombined,
+    ppPct: +((100 * mean("ppg")) / mean("ppo")).toFixed(2),
+    wallMsPerGame: Math.round((performance.now() - start) / n),
   });
 }

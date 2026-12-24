@@ -27,7 +27,7 @@ import {
 const info: EngineInfo = {
   id: "blue-line-live",
   name: "Blue Line Live",
-  version: "0.1.0",
+  version: "0.2.0",
   contract: CONTRACT_VERSION,
   preview: false,
   models: ["matching", "instruction", "tactics", "lines", "goalie", "empty-net", "timeout"],
@@ -162,10 +162,13 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       ...clock(),
       strength: strength(),
       penalties: sides.flatMap((side) => {
-        const p = s[side].penalty;
-        return p
-          ? [{ side, player: p.id, infraction: "Minor", minutes: 2, remaining: p.seconds }]
-          : [];
+        return s[side].minors.map((p) => ({
+          side,
+          player: p.id,
+          infraction: "Minor",
+          minutes: 2,
+          remaining: p.seconds,
+        }));
       }),
       goalies: [s.home.goalieId, s.away.goalieId],
       netEmpty: [s.home.pulled, s.away.pulled],
@@ -173,7 +176,12 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       units: sides.map((side) => ({
         forwards: s[side].line - 1,
         defence: s[side].pair,
-        special: s[side].penalty ? "pk" : s[other(side)].penalty ? "pp" : null,
+        special:
+          s[side].minors.length > s[other(side)].minors.length
+            ? "pk"
+            : s[side].minors.length < s[other(side)].minors.length
+              ? "pp"
+              : null,
       })),
       energy,
       players: structuredClone(stats),
@@ -183,7 +191,7 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
   }
   function frame(t: number): Frame {
     const u = s.time === prev.time ? 1 : (t - prev.time) / (s.time - prev.time);
-    const same = s.period === prev.period && u < 1;
+    const same = s.period === prev.period && !prev.stopped && u < 1;
     const v = u < 1 ? prev : s;
     const motion = new Float32Array(v.players.length * 4);
     v.players.forEach((p, i) => {
@@ -205,10 +213,14 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       t,
       period: v.period,
       clock: Math.max(0, v.remaining - (t - v.time)),
-      running: !v.done,
+      running: !v.done && !v.stopped,
       onIce: v.players.map((p) => p.id),
       motion,
-      puck: { x: same ? a.x + (b.x - a.x) * u : a.x, y: same ? a.y + (b.y - a.y) * u : a.y, z: 0 },
+      puck: {
+        x: same ? a.x + (b.x - a.x) * u : a.x,
+        y: same ? a.y + (b.y - a.y) * u : a.y,
+        z: same ? v.puck.z + (s.puck.z - v.puck.z) * u : v.puck.z,
+      },
       carrier,
       possession: v.players.find((p) => p.id === carrier)?.side ?? null,
     };
@@ -241,6 +253,11 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       st.hits++;
       counts[i].hits++;
       push("hit", name + " checks " + names.get(e.targetId!), { ...base, importance: 1 });
+    }
+    if (e.kind === "whistle") push("stoppage", e.detail!, { ...base, importance: 1 });
+    if (e.kind === "dump") {
+      counts[i].entries++;
+      push("entry", name + " dumps the puck in", { ...base, outcome: "dumped", importance: 1 });
     }
     if (e.kind === "faceoff") {
       st.fow++;
@@ -275,7 +292,7 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       pass = e;
       st.passes++;
     }
-    if (pass && (e.kind === "reception" || e.kind === "turnover")) {
+    if (pass && (e.kind === "reception" || e.kind === "turnover" || e.kind === "failed")) {
       const complete = e.kind === "reception";
       if (complete) stats[pass.playerId!].passesCompleted++;
       push("pass", names.get(pass.playerId!) + " passes", {
@@ -292,7 +309,7 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       shot = e;
       st.attempts++;
       st.xg! += e.xG!;
-      if (!s.home.penalty && !s.away.penalty)
+      if (s.home.minors.length === s.away.minors.length)
         for (const p of s.players) {
           const l = stats[p.id];
           if (p.side === side) {
@@ -340,7 +357,7 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       });
       if (goal) {
         periods[i][s.period - 1]++;
-        if (!target.penalty)
+        if (target.minors.length <= prev[side].minors.length)
           for (const p of prev.players)
             if (p.position !== "G") stats[p.id].plusMinus += p.side === side ? 1 : -1;
         push("goal", name + " scores", {
@@ -383,18 +400,6 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
           for (const [key, value] of Object.entries(command.tactics)) {
             const options = tacticChoices[key as keyof typeof tacticChoices] as readonly string[];
             if (!Array.isArray(options) || !options.includes(value)) throw Error("Invalid tactic");
-            const supported: Record<string, string[]> = {
-              forecheck: ["1-2-2", "2-1-2", "2-3"],
-              shooting: [...tacticChoices.shooting],
-              breakout: ["Controlled", "Stretch pass"],
-              coverage: ["Man-to-man", "Zone", "Collapse"],
-              neutralZone: ["1-2-2 trap", "Aggressive gap"],
-              offence: ["Cycle", "Net-front", "Point shots"],
-              powerPlay: ["1-3-1"],
-              penaltyKill: ["Box", "Diamond"],
-              emptyNet: [...tacticChoices.emptyNet],
-            };
-            if (!supported[key]?.includes(value)) receipt.effect = "recorded";
           }
           Object.assign(t.tactics, command.tactics);
           configure(side);
@@ -480,11 +485,13 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       prev = s;
       s = game.advance(1);
       for (const p of prev.players) {
-        if (prev[p.side].penalty) stats[p.id].pkToi += 0.25;
-        if (prev[other(p.side)].penalty) stats[p.id].ppToi += 0.25;
+        if (prev[p.side].minors.length > prev[other(p.side)].minors.length)
+          stats[p.id].pkToi += 0.25;
+        if (prev[other(p.side)].minors.length > prev[p.side].minors.length)
+          stats[p.id].ppToi += 0.25;
       }
       const carrier = s.players.find((p) => p.id === s.puck.carrier);
-      if (carrier) {
+      if (carrier && !prev.stopped && prev.puck.carrier === carrier.id) {
         const dir = (carrier.side === "home" ? 1 : -1) * (s.period % 2 ? 1 : -1);
         if ((s.puck.x - 50) * dir > 12.5) {
           const a = counts[sideIndex(carrier.side)];

@@ -107,7 +107,7 @@ test("tactics change future play, invalid inputs are refused, snapshots are isol
 });
 test("playoff overtime continues at even strength without a shootout", async () => {
   const [{ setup }, { liveEngine: e }] = await ready;
-  const input = setup(8);
+  const input = setup(6);
   assert.equal((await e.result(input)).finish, "SO");
   input.rules.playoff = true;
   const r = await e.result(input);
@@ -170,4 +170,58 @@ test("opening commands replay once and preserve the requested starter", async ()
   assert.equal(start.events.filter((e) => e.type === "goalie-change").length, 1);
   assert.equal(start.states.at(-1).goalies[0], playerId);
   assert.deepEqual(await (await e.open(input, log)).advance(10), start);
+});
+test("rounded boards reflect a loose puck, dissipate energy and preserve rink bounds", async () => {
+  const { drift, crossesLine, strengthCounts, strategy } =
+    await import("../../src/renderer/engine/rules.mts");
+  const p = { x: 99, y: 50, vx: 80, vy: 0 };
+  drift(p);
+  assert.ok(p.vx < 0 && p.vx > -80);
+  for (const sign of [-1, 1]) {
+    const q = { x: 50, y: 50, vx: sign * 125, vy: 200 };
+    for (let i = 0; i < 240; i++) {
+      drift(q, 1);
+      assert.ok(
+        Math.hypot(
+          Math.max(0, Math.abs(q.x - 50) * 2 - 72),
+          Math.max(0, Math.abs(q.y - 50) * 0.85 - 14.5),
+        ) <= 28.000001,
+      );
+    }
+    assert.ok(crossesLine(50, 50 + sign * 13, sign));
+    assert.ok(!crossesLine(50 + sign * 13, 50, sign));
+  }
+  assert.equal(strengthCounts(2, 0, false), 3);
+  assert.equal(strengthCounts(1, 1, false), 4);
+  assert.equal(strengthCounts(0, 2, true), 5);
+  assert.equal(strategy(-1, 1, 300), "press");
+  assert.equal(strategy(1, 1, 300), "protect");
+});
+test("whistles restart at the correct dots and overlapping minors remain independent", async () => {
+  const [{ setup }, { liveEngine: e }] = await ready;
+  const g = await e.open(setup(2));
+  let overlap = false,
+    air = false,
+    stopped = false;
+  for (;;) {
+    const b = await g.advance(g.time + 60);
+    for (const v of b.states) {
+      assert.equal(new Set(v.penalties.map((p) => p.player)).size, v.penalties.length);
+      for (const side of ["home", "away"])
+        assert.ok(v.penalties.filter((p) => p.side === side).length <= 2);
+      if (v.penalties.length > 1) overlap = true;
+    }
+    air ||= b.frames.some((f) => f.puck.z > 0);
+    stopped ||= b.frames.some((f) => !f.running);
+    if (b.done) break;
+  }
+  assert.ok(overlap && air && stopped);
+  const events = g.report().events;
+  for (const reason of ["Icing", "Offside", "Penalty touch", "Goalie cover"]) {
+    const i = events.findIndex((e) => e.type === "stoppage" && e.text === reason);
+    assert.ok(i >= 0);
+    const draw = events.slice(i + 1).find((e) => e.type === "faceoff");
+    assert.ok(draw && draw.t - events[i].t <= 0.25);
+    assert.ok(Math.abs(draw.x) === 18 || Math.abs(draw.x) === 60);
+  }
 });
