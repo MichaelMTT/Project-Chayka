@@ -1,0 +1,176 @@
+:root {
+  --bl-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --bl-body: "Manrope Variable", "Segoe UI", sans-serif;
+  --bl-base: #000;
+  --bl-surface: #0d0d0e;
+  --bl-raised: #1b1b1d;
+  --bl-text: #fff;
+  --bl-muted: #b0b0b4;
+  --bl-line: #ffffff24;
+  --bl-accent: var(--club-accent, #d6d6da);
+  /* Dark enough for white text on every club. */
+  --bl-field: var(--club-field, #38383c);
+}
+
+body:has(.management) {
+  --workspace-base: var(--bl-base);
+  --workspace-ink: var(--bl-text);
+  --workspace-muted: var(--bl-muted);
+  --workspace-divider: var(--bl-line);
+  --surface-rule: var(--bl-line);
+  --surface-hover: var(--bl-raised);
+  background: var(--bl-base);
+  color: var(--bl-text);
+  font-family: var(--bl-body);
+}
+
+.management nav {
+  background:#121212;
+  min-height:3.35rem;
+}
+.management nav .brand {
+  font:800 1.65rem/1 var(--bl-display);
+  text-transform:uppercase;
+  letter-spacing:.045em;
+}
+.management nav button,.management nav button.nav-subitem {
+  font:700 clamp(.98rem,1vw,1.18rem)/1 var(--bl-display);
+  letter-spacing:.045em;
+  text-transform:uppercase;
+}
+.management nav button[aria-current] {
+  background:linear-gradient(0deg,color-mix(in srgb,var(--bl-accent) 15%,transparent),transparent 85%);
+  box-shadow:inset 0 -3px var(--bl-accent);
+}
+.management .toolbar {
+  background:#0e0e0e;
+  border-bottom:1px solid var(--bl-line);
+}
+.management .quick,.management .toolbar .club-switch {
+  background:#191919;
+  border-color:var(--bl-line);
+  border-radius:.3rem;
+}
+.management .toolbar .club-switch button[aria-pressed="true"] {
+  background:color-mix(in srgb,var(--bl-accent) 23%,#1b1b1b);
+}
+
+:is(.work,.dashboard,.profile-page,.landing) :is(h1,h2,h3) {
+  font-family:var(--bl-display);
+  font-weight:700;
+  letter-spacing:.012em;
+}
+:is(.work,.dashboard,.profile-page,.landing) h1 {
+  font-weight:800;
+  font-size:clamp(2.15rem,4dvh,4.5rem);
+  line-height:.96;
+}
+.work > small,.clubHeader small,.dashboard .rotation-heading > small {
+  letter-spacing:.12em;
+}
+.work :is(.guide,.sheet),.dashboard :is(.rotation-window,.matchup-leaders),.team-depth-grid > section {
+  border-color:var(--bl-line);
+}
+.work .sheet,.roster-main .sheet {
+  border-radius:0;
+  border:1px solid var(--bl-line);
+  background:#121212;
+}
+.work .sheet th,.roster-main .sheet th {
+  color:#d6d6d6;
+  background:#1b1b1b;
+  font:700 .99rem/1.14 var(--bl-display);
+  letter-spacing:.055em;
+  text-transform:uppercase;
+}
+.work .sheet th button {font:inherit;color:inherit}
+.work .sheet tbody tr:hover td,.roster-main .sheet tbody tr:hover td {background:#1f1f1f}
+.work .sheet tbody tr.selected td {
+  background:color-mix(in srgb,var(--bl-accent) 17%,#191919);
+}
+.work .tools,.dashboard .tools {
+  border-color:var(--bl-line);
+  background:linear-gradient(90deg,#161616,#111111);
+  padding-inline:.45rem;
+}
+.work .tools button[aria-pressed="true"],.dashboard .rotation-controls button[aria-pressed="true"] {
+  color:var(--bl-accent);
+  border-bottom-color:var(--bl-accent);
+}
+.work .primary,.dashboard .primary {
+  background:var(--bl-accent);
+  border-color:transparent;
+  color:#101010;
+  font-weight:800;
+}
+.work .primary:hover,.dashboard .primary:hover {filter:brightness(1.08)}
+
+.viewport-overview .clubHeader,.team-hub .studio-banner,.studio-page .studio-banner {
+  background:
+    repeating-linear-gradient(136deg,transparent 0 38px,#eaf4ff0a 39px 40px),
+    linear-gradient(105deg,color-mix(in srgb,var(--bl-accent) 24%,#1a1a1a),#141414 72%);
+  border-bottom:1px solid var(--bl-line);
+}
+.dashboard .matchup-leaders,.overview-leader-list {
+  background:#0e0e0eb8;
+}
+.dashboard :is(.overview-leader-list b,.matchup-leader-row b,.ticker-team strong),.stat-snapshot strong {
+  font-family:var(--bl-display);font-weight:800;letter-spacing:.025em;
+}
+.overview-leader-list b,.matchup-leader-row b {font-size:clamp(1.1rem,2dvh,1.8rem)}
+.roster-screen .line-preview-player,.team-depth-grid .contract-preview-row {
+  background:#151515;border-bottom-color:var(--bl-line);
+}
+.roster-screen .line-preview-player:hover {background:#292929}
+.league-player-hero,.data-preview,.league-player-card {
+  background:
+    repeating-linear-gradient(140deg,transparent 0 38px,#eaf4ff09 39px 40px),
+    linear-gradient(130deg,color-mix(in srgb,var(--bl-accent) 20%,#1b1b1b),#131313 76%);
+}
+.league-player-hero .heroPhoto,.data-preview-identity .avatar {background:#101010;border-color:var(--bl-line)}
+.league-player-card .league-player-identity h2 {font-size:clamp(1.65rem,8cqi,4.25rem)}
+.league-skill-summary strong,.data-preview-metrics dd,.result-preview-teams strong {
+  font-family:var(--bl-display);font-weight:800;letter-spacing:.02em;
+}
+.profile-page .player-card :is(h1,h2,h3),.profile-page .pc-hero strong {
+  font-family:var(--bl-display);
+}
+.studio-page .studio-destinations button {
+  background:
+    linear-gradient(140deg,color-mix(in srgb,var(--bl-accent) 13%,#1b1b1b),#131313 84%);
+  border-color:var(--bl-line);
+}
+.studio-destinations button strong {
+  font:800 clamp(1.65rem,3.8vw,4.2rem)/1 var(--bl-display);
+}
+.studio-destinations button:hover {
+  background:linear-gradient(140deg,color-mix(in srgb,var(--bl-accent) 23%,#1d1d1d),#131313 84%);
+}
+.settings-layout,.online-layout,.data-preview-metrics > div {border-color:var(--bl-line)}
+.settings-layout .settings-group,.online-layout > section {background-color:#131313}
+.landing {background:linear-gradient(145deg,#1b1b1b,#0f0f0f 68%)}
+@media(prefers-reduced-motion:no-preference) {
+  .work .primary,.dashboard .primary {transition:filter 150ms ease-out}
+}
+
+/* Persistent club identity follows the selected squad through each workspace. */
+.club-wire {display:flex;align-items:center;gap:.6rem;padding-inline:.8rem;border-inline-start:2px solid var(--bl-accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.club-wire .crest {width:1.85rem;height:1.85rem;object-fit:contain}
+.club-wire strong,.club-wire b {font:700 1.15rem/1 var(--bl-display);text-transform:uppercase}
+.club-wire b {color:var(--bl-accent)}
+@media(max-width:85rem){.club-wire{display:none}}
+.work .sheet tbody tr.selected td:first-child {box-shadow:inset 3px 0 var(--bl-accent)}
+.work .sheet :is(th,td):not(:first-child) {font-variant-numeric:tabular-nums}
+.studio-page .studio-destinations {gap:0;align-items:stretch}
+.studio-page .studio-destinations button {
+  align-content:start;grid-template-columns:minmax(0,1fr);min-height:clamp(18rem,54dvh,50rem);
+  padding:clamp(1rem,2.2vw,3.8rem);border-top:3px solid var(--bl-accent);
+}
+.studio-page .studio-destinations button:nth-child(2){border-top-color:#aaaaaa}
+.studio-page .studio-destinations button:nth-child(3){border-top-color:#d3b786}
+.studio-index {width:100%;margin-top:clamp(.7rem,3dvh,3rem);font:500 clamp(.85rem,1.5dvh,1.35rem)/1.2 var(--bl-body)}
+.studio-index > div {display:flex;align-items:center;gap:.65rem;min-height:clamp(2.2rem,4.8dvh,4.8rem);border-top:1px solid var(--bl-line)}
+.studio-index :is(.crest,.avatar){width:2rem;height:2rem;object-fit:contain}
+.studio-page .studio-index span{color:var(--bl-text)}
+.studio-index b{margin-left:auto;color:var(--bl-muted);font:700 1.15em var(--bl-display)}
+@media(max-width:55rem){.studio-page .studio-destinations button{min-height:0}.studio-index{display:none}}

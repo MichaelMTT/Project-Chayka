@@ -123,4 +123,4 @@ async function exercise() {
     throw Error("Stale result after undo");
   return { issues: expected.length };
 }
-require("../desktop.cjs");
+require("../src/main/desktop.cjs");

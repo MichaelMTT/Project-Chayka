@@ -1,6 +1,7 @@
 """Read-only EA DB08 table/field reader; table storage order may vary."""
 from dataclasses import dataclass
 import struct
+import zlib
 
 
 @dataclass(frozen=True)
@@ -67,14 +68,14 @@ class DBTable:
         return self.data[start:start+self.row_size]
 
 
+_MIRRORED_BYTES=bytes(int(f'{value:08b}'[::-1],2) for value in range(256))
+
+
 def crc32_mpeg2(data):
     """CRC-32/MPEG-2 (Poly 0x04C11DB7, Init 0xFFFFFFFF, nicht gespiegelt, kein End-XOR)."""
-    crc=0xFFFFFFFF
-    for byte in data:
-        crc^=byte<<24
-        for _ in range(8):
-            crc=((crc<<1)^0x04C11DB7)&0xFFFFFFFF if crc&0x80000000 else (crc<<1)&0xFFFFFFFF
-    return crc
+    # Same polynomial as zlib's CRC-32 with the bit order mirrored and no final XOR.
+    mirrored=zlib.crc32(bytes(data).translate(_MIRRORED_BYTES))^0xFFFFFFFF
+    return int.from_bytes(mirrored.to_bytes(4,'little').translate(_MIRRORED_BYTES),'big')
 
 
 # Tabellenkopf: CRC-32/MPEG-2 über Kopf +4..+35, gespeichert bei +36 (26.11.2026, alle Tabellen der Stock-DB

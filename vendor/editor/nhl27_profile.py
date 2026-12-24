@@ -50,32 +50,40 @@ class Player:
 def padded_text(stream, offset, size, empty=False):
     raw = stream[offset:offset+size]
     text, separator, padding = raw.partition(b'\0')
-    if len(raw) != size or not separator or any(padding) or (not empty and not text):
+    if len(raw) != size or not separator or padding.strip(b'\0') or (not empty and not text):
         return None
     try:
         value = text.decode('utf-8')
     except UnicodeDecodeError:
         return None
-    return value if all(c.isprintable() for c in value) else None
+    return value if value.isprintable() else None
+
+
+# The city, first name, last name and nickname fields are all zero-terminated,
+# so a record needs a zero at the end of each before its text is worth reading.
+_PLAYER_START = re.compile(rb'\x00(?=[^\x00\r\n].{23}\x00.{24}\x00.{24}\x00)', re.DOTALL)
+
+_PLAYER_KEYS = struct.Struct('<iii').unpack_from
 
 
 def player_records(stream):
     records = {}
-    for match in re.finditer(rb'[^\x00\r\n]{1,24}\x00', stream):
-        p = match.start() - 0x28
+    for match in _PLAYER_START.finditer(stream):
+        p = match.end() - 0x28
         if p < 0 or p + 0x160 > len(stream):
+            continue
+        # Numeric bounds are cheaper than decoding text, so they go first.
+        if stream[p+0x15F] > 1:
+            continue
+        # Three adjoining identity/head keys independently bound this structure.
+        a, b, c = _PLAYER_KEYS(stream, p+0x74)
+        if not (-1 <= a <= 10_000_000 and -1 <= b <= 10_000_000 and -1 <= c <= 10_000_000):
             continue
         city = padded_text(stream, p, 40, empty=True)
         first = padded_text(stream, p+0x28, 25)
         last = padded_text(stream, p+0x41, 25)
         nickname = padded_text(stream, p+0x5A, 25, empty=True)
         if None in (city, first, last, nickname):
-            continue
-        if stream[p+0x15F] not in (0, 1):
-            continue
-        # Three adjoining identity/head keys independently bound this structure.
-        keys = struct.unpack_from('<iii', stream, p+0x74)
-        if any(not -1 <= value <= 10_000_000 for value in keys):
             continue
         records[p] = Player(p, city, first, last,
                             struct.unpack_from('<H', stream, p+0x9C)[0], stream[p+0x15F])

@@ -1,3 +1,20 @@
+## Blue Line v1.5.1
+
+- Added Front office with trades, contract extensions, saved lines, the trading block and draft pick ownership.
+- Trades move players, contracts and draft picks between clubs in the save. A trade needs at least one player. Blue Line estimates each asset's value and the other club's answer, checks cap room, contract limits, goalies and movement clauses, and lets you force a deal.
+- Extension talks start from the asking price in your save. Replies are a Blue Line calculation.
+- Contract editing now covers NMC, NTC and modified NTC clauses for each season.
+- Added all three X-Factor slots with tiers and effects, and player morale, to the player editor.
+- Saved lineup edits cover even strength, special teams, overtime, shootout and extra attackers.
+- Replaced the landing page with a franchise save selector, and added a first-run setup for the game and save folders.
+- Restyled the app in black with your club's color.
+- Rebuilt Overview around a full-width matchup in both clubs' colors, one strip of recent and upcoming games, full division standings and your leading players.
+- Rebuilt Game summary with a final-score panel, each club's season through that game, goal margins and the season series. Open it from any score on Overview.
+- Used each club's own color for highlights across the app.
+- Made saves load about three times faster. The save reader produces the same results.
+- Kept crests and portraits in memory between pages and reloads, and shortened the first artwork scan.
+- Reorganized the repository into standard folders and added pull request checks.
+
 ## Blue Line v1.4.2
 
 - Redesigned the franchise workspaces with a top navigation bar, team colors, and denser layouts.
@@ -89,7 +106,7 @@ Line drafts, mock drafts and commissioner decisions are local plans. Play and si
 - Detect the latest franchise, show team artwork and separate preseason results from regular standings. Added player sections, scoring leaders and a local watchlist.
 - Index local artwork on franchise open. Preview, crop, save and reset custom portraits in Blue Line only.
 - Stream installer checks and reset invalid or stale download state. Added an offline release verification script.
-- Recorded the [Windows verification matrix and open gates](FRANCHISE_VERIFICATION.md). Six edits survived an isolated in-game advance, save and restart.
+- Recorded the [Windows verification matrix and open gates](docs/FRANCHISE_VERIFICATION.md). Six edits survived an isolated in-game advance, save and restart.
 
 # 1.1.3
 

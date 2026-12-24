@@ -1,6 +1,6 @@
 refs/
-node_modules/
-.venv/
+node_modules
+.venv
 dist/
 __pycache__/
 *.db*

@@ -131,4 +131,4 @@ async function run(contracts) {
     document.body.innerText.match(/(Verified copy saved|Error:).{0,150}/)?.[0]
   );
 }
-require("../desktop.cjs");
+require("../src/main/desktop.cjs");

@@ -1,5 +1,6 @@
 """Native franchise facilities, keyed by the serialized finance team ID."""
 from dataclasses import dataclass
+import re
 import struct
 
 
@@ -107,6 +108,10 @@ class Arena:
         return self.repairing or self.upgrading or self.repair_duration != 0
 
 
+# The array header is a 32-bit byte size below 131072 and a 64-bit row count of 1 to 256.
+_ARRAY_COUNT = re.compile(rb'[\x00\x01]\x00(?=(?:[^\x00]\x00|\x00\x01)\x00{6})')
+
+
 def read_arenas(stream, teams):
     """Locate one valid native finance array and resolve rows by stored ID.
 
@@ -114,31 +119,34 @@ def read_arenas(stream, teams):
     actually serialized; no row is synthesized or borrowed from a parent.
     """
     hits = []
-    for count in range(1, min(256, len(teams))+1):
-        signature = struct.pack('<IQ', count*340+8, count)
-        start = 0
-        while (header := stream.find(signature, start)) >= 0:
-            start = header+1
-            first = header+12
-            if first+count*340 > len(stream):
-                continue
-            result = {}
-            for index in range(count):
-                row = first+index*340
-                number = stream[row+334]
-                team = teams.get(number)
-                if number in result or team is None or team.league not in (0,1):
-                    break
-                base = row+72
-                arena = Arena(base, struct.unpack_from('<I',stream,base)[0],
-                              struct.unpack_from('<I',stream,base+12)[0],
-                              stream[base+188],stream[base+190],
-                              stream[base+191],stream[base+193],stream[base+189])
-                if not read_facilities(stream,arena):
-                    break
-                result[number] = arena
-            else:
-                hits.append(result)
+    limit = min(256, len(teams))
+    for match in _ARRAY_COUNT.finditer(stream):
+        header = match.end()-4
+        if header < 0:
+            continue
+        size, count = struct.unpack_from('<IQ', stream, header)
+        if not 1 <= count <= limit or size != count*340+8:
+            continue
+        first = header+12
+        if first+count*340 > len(stream):
+            continue
+        result = {}
+        for index in range(count):
+            row = first+index*340
+            number = stream[row+334]
+            team = teams.get(number)
+            if number in result or team is None or team.league not in (0,1):
+                break
+            base = row+72
+            arena = Arena(base, struct.unpack_from('<I',stream,base)[0],
+                          struct.unpack_from('<I',stream,base+12)[0],
+                          stream[base+188],stream[base+190],
+                          stream[base+191],stream[base+193],stream[base+189])
+            if not read_facilities(stream,arena):
+                break
+            result[number] = arena
+        else:
+            hits.append(result)
     return hits[0] if len(hits) == 1 else {}
 
 

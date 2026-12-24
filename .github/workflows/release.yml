@@ -16,7 +16,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm run build
-      - run: node --test *.test.cjs
+      - run: npm run test:js
       - run: python -m venv .venv
       - run: .venv/Scripts/python.exe -m pip install -r requirements.txt
       - run: .venv/Scripts/python.exe -m pip install --target release/extra --only-binary=:all: pillow==13.0.0 tesserocr==2.13.0
@@ -24,7 +24,7 @@ jobs:
         env:
           PYTHONPATH: release/extra
       - run: choco install tesseract -y --no-progress
-      - run: .venv/Scripts/python.exe package_windows.py
+      - run: .venv/Scripts/python.exe packaging/package_windows.py
       - name: Generate metadata
         run: |
           $version=(Get-Content package.json -Raw|ConvertFrom-Json).version

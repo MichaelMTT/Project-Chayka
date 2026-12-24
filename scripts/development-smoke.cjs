@@ -101,4 +101,4 @@ app.on("browser-window-created", (_, win) =>
     }
   }),
 );
-require("../desktop.cjs");
+require("../src/main/desktop.cjs");

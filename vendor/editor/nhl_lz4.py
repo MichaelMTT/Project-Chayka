@@ -33,15 +33,18 @@ def xxh32(data: bytes, seed: int = 0) -> int:
         v2 = (seed + p2) & 0xFFFFFFFF
         v3 = seed & 0xFFFFFFFF
         v4 = (seed - p1) & 0xFFFFFFFF
-        limit = len(data) - 16
-        while pos <= limit:
-            values = struct.unpack_from("<4I", data, pos)
-            pos += 16
-            accumulators = [v1, v2, v3, v4]
-            for index, value in enumerate(values):
-                accumulator = (accumulators[index] + value * p2) & 0xFFFFFFFF
-                accumulators[index] = (_rotl32(accumulator, 13) * p1) & 0xFFFFFFFF
-            v1, v2, v3, v4 = accumulators
+        mask = 0xFFFFFFFF
+        pos = len(data) & ~15
+        # Rotations are inlined because this loop dominates checksum time.
+        for a, b, c, d in struct.iter_unpack("<4I", memoryview(data)[:pos]):
+            v1 = (v1 + a * p2) & mask
+            v1 = (((v1 << 13) | (v1 >> 19)) & mask) * p1 & mask
+            v2 = (v2 + b * p2) & mask
+            v2 = (((v2 << 13) | (v2 >> 19)) & mask) * p1 & mask
+            v3 = (v3 + c * p2) & mask
+            v3 = (((v3 << 13) | (v3 >> 19)) & mask) * p1 & mask
+            v4 = (v4 + d * p2) & mask
+            v4 = (((v4 << 13) | (v4 >> 19)) & mask) * p1 & mask
         result = (_rotl32(v1, 1) + _rotl32(v2, 7) + _rotl32(v3, 12) + _rotl32(v4, 18)) & 0xFFFFFFFF
     else:
         result = (seed + p5) & 0xFFFFFFFF
@@ -198,9 +201,12 @@ def decode_block(block: bytes, dictionary: bytes = b"") -> bytes:
         match_length, source = _extended_length(block, source, token & 0x0F, 15)
         match_length += 4
         match_pos = len(output) - match_offset
-        for _ in range(match_length):
-            output.append(output[match_pos])
-            match_pos += 1
+        if match_offset >= match_length:
+            output += output[match_pos:match_pos + match_length]
+        else:
+            # An overlapping match repeats the last match_offset bytes.
+            repeats = -(-match_length // match_offset)
+            output += (output[match_pos:] * repeats)[:match_length]
     return bytes(output[prefix:])
 
 

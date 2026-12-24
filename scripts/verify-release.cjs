@@ -1,7 +1,7 @@
 // Offline release gate. No sign-in, downloads or installer launches.
 const fs = require("node:fs/promises");
 const assert = require("node:assert/strict");
-const { verify } = require("../updates.cjs");
+const { verify } = require("../src/main/updates.cjs");
 const { version } = require("../package.json");
 const lock = require("../package-lock.json");
 async function check(installer, metadata, tag) {
