@@ -30,15 +30,22 @@ function Jersey({ p, club }: { p: Player; club: string }) {
     "Winnipeg Jets",
   ].includes(club);
   const stripe = ducks ? "#bb9564" : trim;
-  const yoke = blues ? "#071e46" : shoulders ? trim : base;
-  const sleeves = ducks || club === "Philadelphia Flyers" ? trim : base;
+  const yoke = shoulders ? trim : base;
+  const sleeves = club === "Philadelphia Flyers" ? trim : base;
   return (
     <svg className="pc-jersey" aria-hidden="true" viewBox="0 0 246 222">
       <defs>
         <path
           id={id + "body"}
-          d="M95 6L108 12H138L151 6L198 22Q209 25 213 40L244 164L208 176L188 118L191 216H55L58 118L38 176L2 164L33 40Q37 25 48 22Z"
+          d="M95 6Q123 17 151 6L195 20Q208 23 213 39L243 177Q229 186 209 189L187 108Q184 153 192 211Q123 230 54 211Q62 153 59 108L37 189Q17 186 3 177L33 39Q38 23 51 20Z"
         />
+        <linearGradient id={id + "fabric"}>
+          <stop stopColor="#000" stopOpacity=".35" />
+          <stop offset=".24" stopColor="#000" stopOpacity=".11" />
+          <stop offset=".49" stopColor="#fff" stopOpacity=".13" />
+          <stop offset=".73" stopColor="#fff" stopOpacity=".03" />
+          <stop offset="1" stopColor="#000" stopOpacity=".39" />
+        </linearGradient>
         <clipPath id={id + "mask"}>
           <use href={"#" + id + "body"} />
         </clipPath>
@@ -58,33 +65,34 @@ function Jersey({ p, club }: { p: Player; club: string }) {
         />
         <path
           d="M91 5Q123 26 155 5"
-          stroke={trim}
+          stroke={ducks ? "#141518" : trim}
           strokeWidth="8"
           fill="none"
         />
         <g fill="none">
           <path
-            d="M0 111L53 128M193 128L246 111M54 191H192"
+            d="M0 147L57 161M189 161L246 147M51 198Q123 213 195 198"
             stroke={ducks ? "#16181b" : blues ? "#071e46" : ink}
             strokeWidth="30"
           />
           <path
-            d="M0 107L53 124M193 124L246 107M54 187H192"
+            d="M0 141L57 155M189 155L246 141M51 192Q123 207 195 192"
             stroke={ink}
             strokeWidth="19"
           />
           <path
-            d="M0 107L53 124M193 124L246 107M54 187H192"
+            d="M0 141L57 155M189 155L246 141M51 192Q123 207 195 192"
             stroke={stripe}
             strokeWidth="11"
           />
           <path
-            d="M40 25L58 118L55 215M206 25L188 118L191 215"
+            d="M45 24Q57 56 59 108M201 24Q189 56 187 108M5 172L38 182M208 182L241 172"
             stroke="#000"
             strokeWidth="3"
             opacity=".18"
           />
         </g>
+        <rect width="246" height="222" fill={"url(#" + id + "fabric)"} />
         <g
           fill={ink}
           fontWeight="900"
@@ -108,7 +116,7 @@ function Jersey({ p, club }: { p: Player; club: string }) {
                 y="158"
                 fontSize="110"
                 stroke={trim}
-                strokeWidth="6"
+                strokeWidth="3.5"
                 paintOrder="stroke"
                 textLength={p.bio.number > 9 ? 113 : 57}
                 lengthAdjust="spacingAndGlyphs"
@@ -272,6 +280,14 @@ export function CardHero({
             <dd>{b.weight ?? "—"}</dd>
           </div>
           <div>
+            <dt>Draft</dt>
+            <dd>{b.draft ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>{p.position === "G" ? "Catches" : "Shoots"}</dt>
+            <dd>{b.hand ?? "—"}</dd>
+          </div>
+          <div>
             <dt>Nationality</dt>
             <dd>
               {country && (
@@ -284,14 +300,6 @@ export function CardHero({
               )}
               {b.nationality ?? "—"}
             </dd>
-          </div>
-          <div>
-            <dt>{p.position === "G" ? "Catches" : "Shoots"}</dt>
-            <dd>{b.hand ?? "—"}</dd>
-          </div>
-          <div>
-            <dt>Draft</dt>
-            <dd>{b.draft ?? "—"}</dd>
           </div>
         </dl>
       </div>
