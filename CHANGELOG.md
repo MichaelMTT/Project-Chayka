@@ -1,3 +1,26 @@
+## Blue Line v2.0.0
+
+- Fixed trades and line changes being refused on some manual saves. Blue Line now rewrites the save in one piece when a change does not fit. All five edit types exported from all nine test saves.
+- Removed the advice to save to another manual slot, which often did not help.
+- Made exports faster. A line change that took 58 seconds now takes about 12. Trades take about 15 to 25. A refusal that took over 3 minutes is now a finished export in about 10 seconds.
+- Refusals now give the real reason.
+- Export shows progress while it builds and checks the copy.
+- Potential is labeled "Stored potential", because NHL 27 can show a different label for players aged 27 or older.
+- Tools are marked "Plan" or "Changes your save".
+- Added effects for the remaining X-Factors.
+- Went over the design of every screen. All tabs now fit in narrower windows, Statistics has one filter bar, and corners, lines, labels and selected rows match across the app.
+- Added animation that follows what you do. The selected tab slides, pages move in the direction you go, players move when you swap lines or build a trade, and a player's photo carries into their profile. The matchup banner plays once when you open a franchise. All of it turns off when Windows animation effects are off.
+- Rebuilt Roster as a depth chart with a full list. It covers send-downs and call-ups. Lines stay in Front office and salaries in Contracts.
+- League now starts with a league picker and a wall of clubs. Pointing at a player shows their card, and clicking anywhere on the row opens the profile.
+- Rebuilt Statistics with stat leaders, league filters and a Teams view with power play, penalty kill, shots and faceoffs.
+- Added box scores to Results: goals and shots by period, power plays, faceoffs, penalties, three stars, the winning goal and goalies. Skater lines appear when you open a save before and after a game.
+- Rebuilt the matchup report with projected lineups, ranked team comparisons, leaders and the season series.
+- Drew a different jersey for each NHL club on player profiles.
+- Player tables sort when you click a heading.
+- Simplified the toolbar. The club record and date moved left, and Export JSON and Open franchise were removed from it.
+- Closing a player profile returns you to where you were on the page.
+- Start menu rows keep their layout while crests load.
+
 ## Blue Line v1.5.1
 
 - Added Front office with trades, contract extensions, saved lines, the trading block and draft pick ownership.

@@ -161,3 +161,30 @@ def test_trial_interval(tmp_path,monkeypatch,same_day,delta,team,accepted):
         with pytest.raises(service.HTTPException) as error:
             service.trial(req,"Bearer test")
         assert error.value.status_code==422
+
+def box_row(**changes):
+    import events
+    row=dict.fromkeys(events.WIDTHS,0)
+    # Home wins 3-2: 1-0, 0-2, 2-0.
+    row.update(zmTO=3,kHFP=2,bNTK=1,Beae=2,iQZt=2,LBSP=30,MQYO=25,wtEU=10,OFkm=8,SWNs=12,XMmV=9,JYmn=9,BrHt=7,
+        ZxnE=9,zmuE=10,NaGq=11,UTEF=8,PQJS=41,sBrT=52,AgWW=8,TLPM=8,Yzmf=41)
+    row.update(changes)
+    return row
+
+def test_box_score_reads_periods_and_people():
+    import events
+    b=events.box(box_row())
+    assert (b.home.goals,b.away.goals,b.home.shots,b.home.shotPeriods)==((1,0,2),(0,2,0),30,(10,8,12))
+    assert (b.home.faceoffs,b.away.faceoffs)==(30,8)
+    # References are stored one above the player ID, and zero is nobody.
+    assert (b.home.goalie,b.away.goalie,b.winner,b.stars)==(40,51,7,[7,40])
+
+def test_box_score_shootout_award_belongs_to_no_period():
+    import events
+    b=events.box(box_row(zmTO=3,kHFP=2,Beae=1,CBgE=1,qmNJ=1,MHrI=3))
+    assert (sum(b.home.goals),b.home.shootout,b.attempts)==(2,1,3)
+
+def test_box_score_is_dropped_when_parts_do_not_add_up():
+    import events
+    assert events.box(box_row(Beae=1)) is None
+    assert events.box(box_row(SWNs=11)).home.shotPeriods is None

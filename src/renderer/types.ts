@@ -7,6 +7,31 @@ export type Stat = {
   values: Record<string, number | null>;
 };
 
+/** One club's line in a box score. Goals leave out a shootout award. */
+export type BoxSide = {
+  goals: [number, number, number];
+  overtime: number;
+  shots: number;
+  shotPeriods: [number, number, number] | null;
+  faceoffs: number;
+  ppGoals: number;
+  ppChances: number;
+  shGoals: number;
+  emptyNet: number;
+  pim: number;
+  shootout: number;
+  goalie: number | null;
+};
+
+export type Box = {
+  home: BoxSide;
+  away: BoxSide;
+  attempts: number;
+  /** Player who scored the winning goal, or the shootout decider. */
+  winner: number | null;
+  stars: number[];
+};
+
 export type Bio = {
   birth: string | null;
   nationality: string | null;
@@ -139,7 +164,7 @@ export type League = {
         row: number;
       }[];
       games: {
-        result: { home: number; away: number; finish: string } | null;
+        result: { home: number; away: number; finish: string; box?: Box | null } | null;
         day: string;
         teams: [number, number];
         preseason: boolean;

@@ -86,5 +86,9 @@ test("abilities without a recorded effect say so", async () => {
   const { describeAbility, tiers } = await import("../../src/renderer/models/abilities.mts");
   assert.deepEqual(tiers, ["None", "Specialist", "All-Star", "Elite"]);
   assert.notDeepEqual(describeAbility(0, 1), describeAbility(0, 3));
-  assert.equal(describeAbility(3, 1), null);
+  // Every ability the editor offers has effects. The three the game marks unused do not.
+  for (let id = 0; id <= 30; id++) {
+    const unused = [10, 14, 20].includes(id);
+    for (const tier of [1, 2, 3]) assert.equal(describeAbility(id, tier) === null, unused, `ability ${id}`);
+  }
 });

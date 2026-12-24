@@ -95,7 +95,7 @@ function Select({ open, choose, busy, online, settings }: { open: (slot: string)
     <section className="select-hero" aria-label="Selected franchise">
       {current ? <>
         {current.art != null && <SlotCrest key={current.art} art={current.art} />}
-        <h1><span>{parts.place}</span>{parts.nickname || kind(current.slot)}</h1>
+        <h1 key={current.team}><span>{parts.place}</span>{parts.nickname || kind(current.slot)}</h1>
         <dl>
           <div><dt>Record</dt><dd>{current.record ?? "—"}</dd></div>
           <div><dt>Points</dt><dd>{current.points ?? "—"}</dd></div>
@@ -108,7 +108,7 @@ function Select({ open, choose, busy, online, settings }: { open: (slot: string)
       <div className="select-heading"><h2>Franchise saves</h2><span role="status">{message}</span></div>
       <div className="select-rows">{rows.map((c) => <button key={c.slot} disabled={!usable(c)} aria-pressed={c === current}
         onClick={() => choice(c.slot)} onDoubleClick={() => { if (!busy) { run.current++; open(c.slot); } }}>
-        {c.art != null ? <SlotCrest key={c.art} art={c.art} /> : <span className="slot-mark">{clubNamed(c.team)?.abbreviation ?? "—"}</span>}
+        <span className="slot-mark" data-crest={c.art != null}>{clubNamed(c.team)?.abbreviation ?? "—"}{c.art != null && <SlotCrest key={c.art} art={c.art} />}</span>
         <span><strong>{c.team ?? kind(c.slot)}</strong><small>{c.team ? kind(c.slot) : usable(c) ? "Not read yet" : "This save cannot be opened"}</small></span>
         <span className="slot-record">{c.record ?? ""}<small>{c.date ? played(c.date) : ""}</small></span>
         <time>{c.modified ? new Date(c.modified).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}</time>

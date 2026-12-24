@@ -3,11 +3,13 @@ export function Filters({
   values,
   value,
   set,
+  names = {},
 }: {
   label: string;
   values: string[];
   value: string;
   set: (s: string) => void;
+  names?: Record<string, string>;
 }) {
   return (
     <select
@@ -16,7 +18,7 @@ export function Filters({
       onChange={(e) => set(e.target.value)}
     >
       {values.map((v) => (
-        <option key={v}>{v}</option>
+        <option key={v} value={v}>{names[v] ?? v}</option>
       ))}
     </select>
   );

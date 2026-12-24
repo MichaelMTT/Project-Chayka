@@ -178,7 +178,6 @@ select option {background:#161617;color:#fff}
 .line-row strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 clamp(1.05rem,2dvh,1.6rem)/1.1 var(--bl-display)}
 .line-row small {color:var(--bl-muted);font-size:.74rem;letter-spacing:0;font-weight:500}
 .line-row b,.saved-lines .asset-rows b {font:800 clamp(1.2rem,2.4dvh,2rem)/1 var(--bl-display)}
-.line-row > button:hover:not(:disabled) {background:#ffffff26}
 .line-row > button[data-changed="true"] {border-bottom-color:var(--bl-accent)}
 .line-row > button[aria-pressed="true"] {background:#fff;color:#000}.line-row > button[aria-pressed="true"] small {color:#4a4a4e}
 .block-page {flex:1;min-height:0;display:grid;grid-template-columns:minmax(15rem,20rem) 1fr 1fr;gap:clamp(1.2rem,2.4vw,4rem)}
@@ -239,3 +238,111 @@ select option {background:#161617;color:#fff}
 .affiliate-overview .nextGame > h2 {margin:0 0 .6rem;padding-bottom:.5rem;border-bottom:1px solid var(--bl-line)}
 .affiliate-overview .contract-preview-row {display:grid;grid-template-columns:auto 1fr auto;gap:.8rem;justify-items:start;margin:0;padding:.6rem .4rem;border:0;border-bottom:1px solid var(--bl-line);border-radius:0;background:transparent;color:#fff}
 .affiliate-overview .contract-preview-row strong {color:#fff;font-size:1rem}
+
+/* Marks each tool as a local plan or a save change */
+.scope {display:inline-block;padding:.12rem .45rem;border:1px solid currentColor;font:700 .85rem/1.2 var(--bl-display);white-space:nowrap;vertical-align:middle}
+.scope[data-writes="true"] {border-color:#fff;background:#fff;color:#000}
+.office-title .segmented {margin-left:auto}
+
+/* Header: one row at every window size, no repeated names */
+.management nav {overflow-x:clip}
+.management nav .brand {padding-right:clamp(.6rem,1.6vw,2rem)}
+.management .toolbar .crumb {gap:.6rem;white-space:nowrap}
+.management .toolbar .crumb b {padding:.12rem .45rem;border:1px solid currentColor;font:700 .85rem/1.2 var(--bl-display)}
+.management .toolbar > small {max-width:15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bl-muted);font-weight:500}
+.management .toolbar .sync {color:#fff}
+@media(max-width:85rem) {.club-wire {display:flex}}
+@media(max-width:76rem) {.management nav button svg {display:none}.workspace-file-actions button span {display:none}}
+@media(max-width:61rem) {
+  .management nav .brand {font-size:0;gap:0;padding-right:.4rem}
+  .management nav button {padding-inline:.5rem;font-size:.95rem}
+  .club-wire {display:none}
+}
+
+/* Shared surfaces */
+.work small,.dashboard small,.player-card :is(small,dt) {letter-spacing:0;font-weight:500}
+.work .sheet,.roster-main .sheet,.work .sheet :is(td,th):first-child {background-color:#070708}
+.work .sheet th:first-child {background-color:#141415}
+.scores tr[data-outcome="win"] td:first-child {background:#16352b}
+.data-preview,.settings-group,.settings-layout .settings-group:first-child,.online-layout > section {border-top:1px solid var(--bl-line)}
+.work > button + button,.league-player-card > button + button,.data-preview > button + button {margin-left:.5rem}
+.table-note {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.7rem}
+.table-note p {margin:0 auto 0 0}
+.work .tools.roster-views {gap:.8rem}
+.work .tools .segmented button {padding:.4rem .95rem;border:0;font:700 1.08rem/1.1 var(--bl-display)}
+.work .tools .segmented button[aria-pressed="true"] {background:transparent;color:#000}
+.studio-page {border:0}
+
+/* Front office */
+.picks-page table {table-layout:fixed;width:100%}.picks-page th:first-child {width:6rem}
+.picks-page :is(td,tbody th) {height:clamp(3.2rem,11dvh,8.5rem)}
+.talk {padding-right:.9rem}.talk-body {min-height:clamp(10rem,21dvh,20rem)}
+.line-row > button,.trade-baskets li,.asset-rows > button {position:relative}
+
+@media(max-width:80rem) and (min-width:62.01rem) {
+  .split-hero .crest {height:min(105%,18vw)}
+  .split-hero .away-side .club-name {margin-left:15.5vw}
+  .split-hero .home-side .club-name {margin-right:15.5vw}
+  .split-hero .club-line {gap:.3rem .7rem}
+}
+
+/* The header stays readable over scrolled content. */
+.management {background:color-mix(in srgb,var(--bl-field) 16%,#050505)}
+.work :is(.viewport-sheet,.roster-main .sheet) {max-height:none}
+.work .sheet td {background-clip:padding-box}
+.scores tr[data-outcome="loss"] td:first-child {background:#1f1f20}
+.league-player-card {border-top:1px solid var(--bl-line)}
+.data-preview-metrics {grid-auto-flow:dense}
+.lines-units {overflow-x:hidden}
+.line-row > button {background:#161617}.line-row > button:hover:not(:disabled) {background:#2a2a2c}
+.line-row > button[aria-pressed="true"],.line-row > button[aria-pressed="true"]:hover {background:#fff}
+
+/* Toolbar: only the search field gives way */
+.management .toolbar > :is(.crumb,.club-wire,.workspace-file-actions,.club-switch,button) {flex:none}
+.management .toolbar .quick {flex:0 1 19rem;min-width:9rem}
+.management .toolbar .quick input {width:100%;min-width:0}
+@media(max-width:88rem) {.club-wire b,.management .toolbar > small:not([data-problem="true"]) {display:none}}
+
+/* Row lines belong to each cell, so the fixed first column lines up with the rest. */
+.work .sheet table {border-collapse:separate;border-spacing:0}
+.game-summary .split-center strong {font-size:clamp(1.25rem,3dvh,2.6rem)!important}
+.lineup-tile label {grid-column:1/-1}
+.stats-columns {columns:15rem;column-gap:2.5rem}.stats-columns > p {column-span:all;margin-top:0}
+.stats-columns > div {break-inside:avoid;border-bottom:1px solid var(--bl-line)}.stats-columns button {border-color:transparent;background:transparent}
+.expanded-workspace .scrollbox {max-height:calc(100dvh - 17rem)}
+.expanded-heading,.settings-layout {border-color:var(--bl-line)}
+.affiliate-overview {align-items:start;gap:clamp(1.2rem,2.4vw,4rem)}
+.affiliate-overview .matchup-leaders {background:transparent}
+.affiliate-overview .matchup-leader-row {display:grid;grid-template-columns:minmax(0,1fr) 4.5rem;align-items:center;border-bottom:1px solid var(--bl-line);min-height:3.4rem}
+.affiliate-overview .matchup-leader-row button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.8rem;text-align:left}
+.affiliate-overview .matchup-leader-row button > span:not(.avatar) {font-size:1rem;font-weight:700}
+.affiliate-overview .matchup-metric {text-align:left;color:var(--bl-muted)}
+.affiliate-overview .matchup-leader-row button b {order:0;margin:0}
+input[type="checkbox"] {accent-color:var(--bl-field)}
+
+/* A start menu row keeps its shape while the crest loads or is missing. */
+.slot-mark {position:relative;display:grid;place-items:center;width:3rem;height:3rem}
+.slot-mark .crest {position:absolute;inset:0;background:var(--slot-row,#050505)}
+.select-rows [aria-pressed="true"] {--slot-row:#f3f3f4}
+.select-rows [aria-pressed="true"] .slot-mark {color:#4a4a4e}
+.start .select-rows > button > span:nth-child(2) small {display:block}
+@media(max-width:70rem) and (min-width:55rem) {.select {grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);height:100dvh;gap:2rem}.select-hero {min-height:0}.select-rows > button {grid-template-columns:3rem minmax(0,1fr) auto}.select-rows time {display:none}}
+
+.affiliate-overview .matchup-leader-row button:is(button,.matchup-right-player) {grid-template-columns:auto minmax(0,1fr) auto;text-align:left}
+.affiliate-overview .matchup-leader-row button > :is(span,b) {grid-row:1;grid-column:auto}
+.affiliate-overview .matchup-leader-row button > .avatar {grid-column:1}
+.affiliate-overview .matchup-leader-row button > span:not(.avatar) {grid-column:2;order:0}
+.affiliate-overview .matchup-leader-row button > b {grid-column:3}
+.management .toolbar > time {white-space:nowrap;flex:none}
+/* The dialog heading already draws the line. */
+.expanded-heading + * > .clubTools:first-child,.expanded-heading + .clubTools {border-top:0}
+.affiliate-overview .matchup-leader-row button > span:not(.avatar) {margin:0;justify-self:start;text-align:left}
+/* Trades keep the two lists either side of the table at the default window width. */
+@media(max-width:80rem) and (min-width:62.01rem) {
+  .trade-center {grid-template-columns:minmax(14.5rem,1fr) minmax(0,2fr) minmax(14.5rem,1fr);gap:1rem}
+  .trade-center .asset-value > i {display:none}.trade-center .asset-rows strong {white-space:normal}
+  .trade-center .asset-heading {flex-wrap:wrap}.trade-center .asset-heading input {width:100%}
+  .talks {grid-template-columns:20rem minmax(0,1fr)}.block-page {grid-template-columns:14rem minmax(0,1.2fr) minmax(0,1fr)}
+  :is(.talks,.block-page) .asset-rows {max-height:max(22rem,calc(100dvh - 13rem))}
+  .trade-center .asset-rows {max-height:max(22rem,calc(100dvh - 13rem))}
+}

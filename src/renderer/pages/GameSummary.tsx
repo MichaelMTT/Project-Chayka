@@ -8,39 +8,14 @@ import {
   type Game,
 } from "../models/gameContext.mjs";
 import type { League, Player } from "../types";
-import { clubNamed, matchColors, nameParts } from "../models/nhlClubs.mjs";
+import { fitName, longDay, matchStyle, shortDay } from "../models/matchStyle";
+import { boxOf } from "../models/boxScore.mts";
+import { GamePeople, LineScore, SkaterTables, TeamNumbers } from "../components/BoxScore";
+import { clubNamed, nameParts } from "../models/nhlClubs.mjs";
 import { TeamHubLink } from "./TeamHub";
 import { Crest } from "../components/Artwork";
 
 const finishes: Record<string, string> = { REG: "Final", OT: "Final, overtime", SO: "Final, shootout" };
-
-export const longDay = (day: string) =>
-  new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(day + "T12:00:00Z"));
-
-export const shortDay = (day: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(
-    new Date(day + "T12:00:00Z"),
-  );
-
-/** Sets the two club colors that every split panel reads. */
-export function matchStyle(d: League, game: Game) {
-  const { away, home } = matchColors(d.teams[game.teams[1]], d.teams[game.teams[0]]);
-  return {
-    "--away-field": away.field,
-    "--away-trim": away.trim,
-    "--home-field": home.field,
-    "--home-trim": home.trim,
-  } as CSSProperties;
-}
-
-/** Lets long nicknames shrink to the room beside the crest. */
-export const fitName = (nickname: string) =>
-  ({ "--length": Math.max(8, nickname.length) }) as CSSProperties;
 
 export function GameSummary({ d, game: opened, open }: {
   d: League;
@@ -89,6 +64,14 @@ export function GameSummary({ d, game: opened, open }: {
           <span>{game.preseason ? "Preseason" : "Regular season"}</span>
         </div>
       </section>
+      {boxOf(game) ? <>
+        <div className="summary-columns box-columns">
+          <section aria-label="Scoring by period"><h2>Box score</h2><LineScore d={d} game={game} /></section>
+          <section aria-label="Team numbers"><h2>Team numbers</h2><TeamNumbers game={game} /></section>
+          <section aria-label="Stars and goalies"><h2>Who decided it</h2><GamePeople d={d} game={game} open={open} /></section>
+        </div>
+        <SkaterTables key={game.day + game.teams} d={d} game={game} open={open} />
+      </> : <p className="fine-print">The save has no box score that matches this final score.</p>}
       <div className="summary-columns">
         <section aria-label="After this game">
           <h2>After this game</h2>
@@ -143,7 +126,6 @@ export function GameSummary({ d, game: opened, open }: {
         <button disabled={!around.previous} onClick={() => around.previous && show(around.previous)}>
           Previous {nameParts(d.teams[followed]).nickname} game
         </button>
-        <p>Blue Line can read final scores only. Period scoring, shots and player totals for a single game are not available yet.</p>
         <button disabled={!around.next} onClick={() => around.next && show(around.next)}>
           Next {nameParts(d.teams[followed]).nickname} game
         </button>

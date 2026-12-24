@@ -51,7 +51,7 @@ export function PeerTable({
           Export filtered CSV
         </button>
         <label>
-          Pin player · {pins.length}/4
+          Add a player, {pins.length} of 4
           <select
             disabled={pins.length >= 4}
             value=""
@@ -71,6 +71,7 @@ export function PeerTable({
           </select>
         </label>
       </div>
+      {!pins.length && <p>Choose up to four players to see their numbers side by side, with how each ranks at the position.</p>}
       {!!pins.length && (
         <>
           <p>
@@ -88,7 +89,7 @@ export function PeerTable({
           ))}
           <div style={{ overflowX: "auto" }}>
             <table>
-              <caption>Value · percentile · sample</caption>
+              <caption>Value, percentile and number of players compared</caption>
               <thead>
                 <tr>
                   <th>Metric</th>
@@ -214,7 +215,7 @@ export function LeagueReports({ d, open }: Props) {
     .sort((a, b) => b.points - a.points)
     .slice(0, 5);
   return (
-    <details className="clubTools analytics">
+    <details className="clubTools analytics" open>
       <summary>Club comparison and next opponent</summary>
       <div className="clubFields">
         <label>

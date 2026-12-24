@@ -26,6 +26,12 @@ scripts/launch/Launch October.cmd opens BeAGM8. Launch.cmd retains BeAGM0. The -
 - Activity reads jnbu type SxMf 0 and 6 only. YGzl minus 32768 is the player ID. dXSB and khYJ minus one identify destination and source. HBfc uses the save calendar. The feed may omit manual assignments. Compare distinct imports of the same folder separately using unique roster IDs, name and city. Slot reuse and intermediate moves may affect comparisons.
 - Injury dates are stored estimates. In-game clearance may occur earlier. Unknown diagnoses remain unconfirmed.
 
+## Box scores
+
+DB08 table `OYPk` holds one record per completed game: goals and shots by period, overtime and shootout goals, faceoffs, penalty minutes, power play goals and chances, short-handed and empty-net goals, the goalie of record, the winning goal and three stars. The totals match every club's season statistics in the test saves.
+
+Two limits apply. The order of the first and second period fields is inferred and has not been compared with a game screen. The save does not store skater lines for each game. Blue Line compares season totals between two opened saves and shows lines only when a club played exactly one new game and the goals and shots match its box score.
+
 ## October workspace
 Use scripts/launch/Launch October.cmd for CrossCrease BeAGM8. Run npm run build and then node_modules/.bin/electron.cmd . --smoke --home --october to test against the October 22 checkpoint. The Electron smoke test uses a temporary storage partition for local assignments.
 

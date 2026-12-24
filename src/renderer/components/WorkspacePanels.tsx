@@ -55,7 +55,7 @@ export function useTablePages<T>(rows: T[], view: string) {
     rows: rows.slice(page * size, (page + 1) * size),
     pager: <div className="roster-pages" aria-label="Table pages">
       <button disabled={!page} onClick={() => setRequested({ view, page: page - 1 })}>Previous</button>
-      <span role="status">Page {page + 1} of {last + 1} · {rows.length} records</span>
+      <span role="status">Page {page + 1} of {last + 1}, {rows.length.toLocaleString()} rows</span>
       <button disabled={page === last} onClick={() => setRequested({ view, page: page + 1 })}>Next</button>
     </div>,
   };

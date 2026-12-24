@@ -19,10 +19,73 @@ def rows(doc, name, fields):
     return [tuple(table.fields[k].read_int(table.row(i)) for k in fields)
             for i in table.active_indices()]
 
+class Side(BaseModel):
+    """One club's line in a box score. Goals exclude a shootout award."""
+    goals:tuple[int,int,int]
+    overtime:int
+    shots:int
+    shotPeriods:tuple[int,int,int]|None
+    faceoffs:int
+    ppGoals:int
+    ppChances:int
+    shGoals:int
+    emptyNet:int
+    pim:int
+    shootout:int
+    goalie:int|None
+
+class Box(BaseModel):
+    home:Side
+    away:Side
+    attempts:int
+    winner:int|None
+    stars:list[int]
+
 class Result(BaseModel):
     home:int
     away:int
     finish:str
+    box:Box|None=None
+
+# Matched to season totals of every club. See docs/DATA_MAPPING.md, Box scores.
+SIDES=dict(
+    home=dict(goals=('bNTK','lBTs','Beae'),ot='MowE',total='zmTO',shots='LBSP',shot_periods=('wtEU','OFkm','SWNs'),
+        shot_ot='tQYM',faceoffs=('ZxnE','zmuE','NaGq','qELJ'),ppg='iAkM',chances='XkDe',shg='jTvt',empty='EidG',
+        pim='VZCx',shootout='qmNJ',goalie='PQJS'),
+    away=dict(goals=('wcFL','iQZt','WvYf'),ot='vJCF',total='kHFP',shots='MQYO',shot_periods=('XMmV','JYmn','BrHt'),
+        shot_ot='aBSN',faceoffs=('UTEF','uclF','KHMr','dlNI'),ppg='plmN',chances='wBpf',shg='kids',empty='fPrH',
+        pim='CEQw',shootout='tTfI',goalie='sBrT'))
+WIDTHS={**dict.fromkeys(('dlNI','qELJ','tQYM','aBSN','MQYO','LBSP'),8),
+    **dict.fromkeys(('PQJS','sBrT','AgWW','TLPM','Yzmf','zOdh'),14),**dict.fromkeys(('CEQw','VZCx'),10),
+    **dict.fromkeys(('CBgE','MowE','vJCF','hZcU'),1),'vfEq':13,
+    **dict.fromkeys(('ZxnE','zmuE','UTEF','uclF','zmTO','kHFP','wtEU','XMmV','OFkm','JYmn','NaGq','KHMr','SWNs','BrHt'),7),
+    **dict.fromkeys(('EidG','fPrH','tTfI','MHrI','qmNJ','bNTK','wcFL','iAkM','plmN','XkDe','Beae','WvYf','wBpf','lBTs',
+        'kids','iQZt','jTvt'),6)}
+
+def person(value):
+    # Player references are stored one above the player ID. Zero means nobody.
+    return value-1 if value else None
+
+def box(row):
+    """A box score, or None when its parts do not add up to the final score."""
+    sides={}
+    won=row['zmTO']>row['kHFP']
+    for name,f in SIDES.items():
+        goals=tuple(row[k] for k in f['goals'])
+        award=int(row['CBgE'] and won==(name=='home'))
+        if sum(goals)+row[f['ot']]+award!=row[f['total']]:return None
+        periods=tuple(row[k] for k in f['shot_periods'])
+        sides[name]=Side(goals=goals,overtime=row[f['ot']],shots=row[f['shots']],
+            shotPeriods=periods if sum(periods)+row[f['shot_ot']]==row[f['shots']] else None,
+            faceoffs=sum(row[k] for k in f['faceoffs']),ppGoals=row[f['ppg']],ppChances=row[f['chances']],
+            shGoals=row[f['shg']],emptyNet=row[f['empty']],pim=row[f['pim']],shootout=row[f['shootout']],
+            goalie=person(row[f['goalie']]))
+    stars=[p for p in (person(row[k]) for k in ('TLPM','Yzmf','zOdh')) if p is not None]
+    return Box(**sides,attempts=row['MHrI'],winner=person(row['AgWW']),stars=stars)
+
+def boxes(doc):
+    data=rows(doc,'OYPk',WIDTHS)
+    return {} if data is None else {r['vfEq']:box(r) for r in (dict(zip(WIDTHS,values)) for values in data)}
 
 def results(doc):
     data=rows(doc,'OYPk',dict(vfEq=13,zmTO=7,kHFP=7,hZcU=1,CBgE=1,MHrI=6))
@@ -34,6 +97,9 @@ def results(doc):
             or shootout>extra or bool(shootout)!=bool(attempts)):
             return None
         out[key]=Result(home=home,away=away,finish='SO' if shootout else 'OT' if extra else 'REG')
+    details=boxes(doc)
+    for key,result in out.items():
+        result.box=details.get(key)
     return out
 
 class Record(BaseModel):

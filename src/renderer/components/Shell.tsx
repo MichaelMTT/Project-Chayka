@@ -1,10 +1,7 @@
 import {
   CalendarDays,
   ChartNoAxesCombined,
-  ChevronRight,
   Database,
-  Download,
-  FolderOpen,
   Handshake,
   LayoutDashboard,
   PencilRuler,
@@ -22,7 +19,7 @@ import { clearPortraits, loadCrest, refreshMedia, useMediaRevision } from "../st
 import type { League, Player } from "../types";
 import { Avatar, Crest } from "./Artwork";
 
-const tabs = [
+export const tabs = [
   ["Overview", LayoutDashboard],
   ["Roster", Users],
   ["Contracts", Wallet],
@@ -40,7 +37,7 @@ type Props = {
   page: string;
   navigate: (page: string) => void;
   open: (p: Player) => void;
-  run: (a: "open" | "refresh" | "export") => void;
+  run: (a: "refresh") => void;
   busy: boolean;
   status: string;
 };
@@ -49,6 +46,8 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
   const { level, selectLevel } = useClubView();
   const activeTeam = level === "NHL" ? d.controlledTeam : d.overview.affiliate;
   const clubRecord = d.overview.season.records.find(row => row.team === activeTeam);
+  const today = d.overview.simulationDate && new Date(d.overview.simulationDate + "T12:00:00Z")
+    .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const [library, tell] = useState("");
   const rev = useMediaRevision((s) => s.rev);
   useEffect(() => {
@@ -76,7 +75,7 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
         if (result && result !== "Game artwork up to date") refreshMedia();
       } catch {
         if (live && serial === job)
-          tell("Artwork unavailable · Retry in Settings");
+          tell("Artwork unavailable. Retry in Settings.");
       } finally {
         if (job === serial) window.clearInterval(timer);
       }
@@ -173,13 +172,6 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
           <i />
           Blue Line
         </div>
-        <div className="club">
-          {d.controlledTeam !== null && <Crest d={d} team={d.controlledTeam} />}
-          <small>Franchise</small>
-          <strong>
-            {d.controlledTeam === null ? d.slot : d.teams[d.controlledTeam]}
-          </strong>
-        </div>
         {tabs.map(([name, Icon]) => (
           <button
             key={name}
@@ -198,38 +190,35 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
         ))}
       </nav>
       <div className="toolbar">
-        <div className="crumb">
-          {d.isTestCopy && <b>Test copy</b>}
-          {d.slot} <ChevronRight size={14} /> <strong>{page}</strong>
-        </div>
         {activeTeam != null && <div className="club-wire" aria-label="Current club">
           <Crest d={d} team={activeTeam} /><strong>{d.teams[activeTeam]}</strong>
           {clubRecord && <><span>{clubRecord.wins}–{clubRecord.losses}–{clubRecord.otl}</span><b>{clubRecord.points} PTS</b></>}
         </div>}
-        <div className="workspace-file-actions">
+        <div className="club-switch" role="group" aria-label="Club level">
+          {(["NHL", "AHL"] as const).map((club) => <button key={club} aria-pressed={level === club}
+            title={d.teams[(club === "NHL" ? d.controlledTeam : d.overview.affiliate) ?? -1]} onClick={() => selectLevel(club)}>{club}</button>)}
+        </div>
+        <div className="crumb">
+          {today && <time dateTime={d.overview.simulationDate!}>{today}</time>}
+          <span>{d.slot}{d.isTestCopy && ", test copy"}</span>
           <button
+            className={status === "changed" ? "primary" : "sync"}
             disabled={busy}
-            onClick={() => run("export")}
-            title="Export JSON"
+            onClick={() => run("refresh")}
+            title="Read the save again"
+            aria-label={status === "synced" || status === "checking" ? "Reload save" : undefined}
           >
-            <Download size={18} />
-            <span>Export JSON</span>
+            <RefreshCw size={15} />
+            {status === "changed" ? "Save changed, reload" : status === "unavailable" ? "Retry save" : null}
           </button>
-          <button
-            disabled={busy}
-            onClick={() => run("open")}
-            title="Open franchise"
-          >
-            <FolderOpen size={18} />
-            <span>Open franchise</span>
-          </button>
+          {library && <small role="status" title={library} data-problem={library.startsWith("Artwork unavailable")}>{library}</small>}
         </div>
         <div className="quick">
           <Search size={16} />
           <input
             ref={input}
             value={q}
-            placeholder="Find player    Ctrl K"
+            placeholder="Find a player"
             aria-label="Search all players"
             onChange={(e) => set(e.target.value)}
             onKeyDown={(e) => {
@@ -237,6 +226,7 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
               if (e.key === "Enter" && found[0]) pick(found[0]);
             }}
           />
+          {!q && <kbd>Ctrl K</kbd>}
           {q.trim() && (
             <section>
               {found.length ? (
@@ -245,7 +235,7 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
                     <Avatar p={p} />
                     {p.name}
                     <span>
-                      {p.position} · {d.teams[p.team]}
+                      {p.position}, {d.teams[p.team]}
                     </span>
                   </button>
                 ))
@@ -255,32 +245,6 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
             </section>
           )}
         </div>
-        <div className="club-switch" role="group" aria-label="Roster and lineup league">
-          {(["NHL", "AHL"] as const).map((club) => {
-            const team = club === "NHL" ? d.controlledTeam : d.overview.affiliate;
-            return <button key={club} aria-pressed={level === club} onClick={() => selectLevel(club)}>
-              {team != null && <Crest d={d} team={team} />}{club}
-            </button>;
-          })}
-        </div>
-        {library ? (
-          <small role="status">{library}</small>
-        ) : (
-          <time>{d.overview.simulationDate}</time>
-        )}
-        <button
-          className={status === "changed" ? "primary" : "sync"}
-          disabled={busy}
-          onClick={() => run("refresh")}
-          title="Read the current DATA and INDEX again"
-        >
-          <RefreshCw size={16} />
-          {status === "changed"
-            ? "Save changed · Reload"
-            : status === "unavailable"
-              ? "Retry save"
-              : "Reload"}
-        </button>
       </div>
     </header>
   );

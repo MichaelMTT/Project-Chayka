@@ -3,6 +3,7 @@ import { Avatar, Crest } from "./Artwork";
 import { Clause } from "./Abilities";
 import { Transaction } from "./Transaction";
 import { cash, matches, pos } from "../models/format";
+import { useFlip } from "../state/motion";
 import { ageOn, clauseNow, clubPayroll, findOffers, judge, nhlClubs, pickValue, playerValue, signedBy, sweetener, type Pick, type Side, type Verdict } from "../models/frontOffice.mjs";
 import type { Player, Props } from "../types";
 
@@ -19,6 +20,7 @@ export function TradeCenter({ d, open }: Props) {
   const [offers, list] = useState<ReturnType<typeof findOffers>>();
   const [force, setForce] = useState(false);
   const [note, tell] = useState("");
+  const [table, capture] = useFlip<HTMLDivElement>();
   const sides = [home, away].map((club, i): Side => ({
     club,
     players: baskets[i].players.map((id) => d.players.find((p) => p.offset === id)!),
@@ -27,6 +29,7 @@ export function TradeCenter({ d, open }: Props) {
   const [mine, theirs] = sides;
   const verdict = useMemo(() => judge(d, mine, theirs), [d, away, baskets]);
   function update(next: [Basket, Basket]) {
+    capture();
     set(next);
     reply(undefined);
     setForce(false);
@@ -49,7 +52,7 @@ export function TradeCenter({ d, open }: Props) {
   const lead = mine.players[0] ?? theirs.players[0];
   const scale = Math.max(100, verdict.receives, verdict.gives);
   return (
-    <div className="trade-center">
+    <div className="trade-center" ref={table}>
       <AssetList key={"h" + home} d={d} club={home} basket={baskets[0]} toggle={(k, id) => toggle(0, k, id)} />
       <section className="trade-table" aria-label="Trade proposal">
         <div className="trade-clubs">
@@ -65,13 +68,13 @@ export function TradeCenter({ d, open }: Props) {
             return <div key={i}>
               <h3>{i ? "You receive" : "You send"}</h3>
               <ul>
-                {side.players.map((p, n) => <li key={p.offset}>
+                {side.players.map((p, n) => <li key={p.offset} data-flip={"p" + p.offset}>
                   <button className="trade-asset" onClick={() => open(p)}><Avatar p={p} />
                     <span><strong>{p.name} <Clause code={clauseNow(p)} /></strong><small>{pos(p)}, {p.bio.overall ?? "—"} OVR, {cash(p.salary)} for {p.term} yr{lines[n]?.note ? `. ${lines[n].note}` : ""}</small></span>
                     <b>{lines[n]?.points.toFixed(1)}</b></button>
                   <button aria-label={"Remove " + p.name} onClick={() => toggle(i, "players", p.offset)}>×</button>
                 </li>)}
-                {side.picks.map((p, n) => <li key={p.row}>
+                {side.picks.map((p, n) => <li key={p.row} data-flip={"r" + p.row}>
                   <span className="trade-asset"><span className="pick-badge">R{p.round}</span><span><strong>{p.year} round {p.round}</strong><small>{p.original === side.club ? "Own pick" : "From " + d.teams[p.original]}</small></span>
                     <b>{lines[side.players.length + n]?.points.toFixed(1)}</b></span>
                   <button aria-label={`Remove ${p.year} round ${p.round}`} onClick={() => toggle(i, "picks", p.row)}>×</button>
@@ -148,9 +151,9 @@ function AssetList({ d, club, basket, toggle }: { d: Props["d"]; club: number; b
       {(["NHL", "Minors", "Picks"] as const).map((t) => <button key={t} aria-pressed={tab === t} onClick={() => show(t)}>{t}</button>)}</div>
       {tab !== "Picks" && <input type="search" placeholder="Find a player" aria-label={"Find a player on " + d.teams[club]} value={q} onChange={(e) => search(e.target.value)} />}</div>
     <div className="asset-rows">
-      {tab === "Picks" ? picks.map((p: Pick) => <button key={p.row} aria-pressed={basket.picks.includes(p.row)} onClick={() => toggle("picks", p.row)}>
+      {tab === "Picks" ? picks.map((p: Pick) => <button key={p.row} data-flip-from={"r" + p.row} aria-pressed={basket.picks.includes(p.row)} onClick={() => toggle("picks", p.row)}>
         <span className="pick-badge">R{p.round}</span><span><strong>{p.year} round {p.round}</strong><small>{p.original === club ? "Own pick" : "From " + d.teams[p.original]}</small></span><Meter value={pickValue(p, d.overview.year ?? 0)} />
-      </button>) : rows.map(({ p, value }) => <button key={p.offset} aria-pressed={basket.players.includes(p.offset)} onClick={() => toggle("players", p.offset)}>
+      </button>) : rows.map(({ p, value }) => <button key={p.offset} data-flip-from={"p" + p.offset} aria-pressed={basket.players.includes(p.offset)} onClick={() => toggle("players", p.offset)}>
         <Avatar p={p} /><span><strong>{p.name} <Clause code={clauseNow(p)} /></strong><small>{pos(p)}, {p.bio.overall ?? "—"} OVR, age {ageOn(p, d) ?? "—"}{block.has(p.playerId) ? ", on the block" : ""}{p.injury ? ", injured" : ""}</small></span><Meter value={value} />
       </button>)}
       {tab !== "Picks" && !rows.length && <p>No matching players.</p>}

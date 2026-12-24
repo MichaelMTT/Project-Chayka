@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import { clubField } from "../models/clubColors.mts";
 import { useState } from "react";
 import type { League, Player } from "../types";
 import { Avatar, Crest } from "../components/Artwork";
@@ -30,10 +32,8 @@ function TeamHub({ d, team, open }: { d: League; team: number; open: (player: Pl
   const record = d.overview.season.records.find((r) => r.team === team);
   const next = upcoming[0];
   return <div className="team-hub">
-    <div className="studio-banner">
-      <div><small>{d.overview.year ?? "Current season"}</small>
-      <h2>{record ? `${record.wins}–${record.losses}–${record.otl} · ${record.points} points` : `${roster.length} roster players`}</h2>
-      <p>{d.overview.simulationDate ?? "Date unavailable"}</p></div>
+    <div className="studio-banner" style={{ "--spot": clubField(d.teams[team]) } as CSSProperties}>
+      <div><h2>{record ? `${record.wins}–${record.losses}–${record.otl}, ${record.points} points` : `${roster.length} roster players`}</h2></div>
       <Crest d={d} team={team} />
     </div>
     <div className="tools" role="group" aria-label="Team hub sections">
@@ -65,7 +65,7 @@ function TeamHub({ d, team, open }: { d: League; team: number; open: (player: Pl
         const opponent = g.teams[away ? 0 : 1];
         return <div className="overview-fixture" key={g.day}><time>{g.day}</time><small>{away ? "@" : "vs"}</small><Crest d={d} team={opponent} /><strong>{d.teams[opponent]}</strong></div>;
       })}
-      {next && <WorkspaceDialog label="Game plan"><MatchupReport d={d} game={next} browse={(_, player) => open(player)} /></WorkspaceDialog>}
+      {next && <WorkspaceDialog label="Matchup report"><MatchupReport d={d} game={next} browse={(_, player) => player && open(player)} /></WorkspaceDialog>}
     </>}
     {tab === "Team history" && <>
       <h2>Recent completed games</h2>

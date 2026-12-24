@@ -1,3 +1,4 @@
+import { useSort } from "../components/SortHeading";
 import { LocalCommission } from "../components/LocalCommission";
 import { WorkspaceDialog } from "../components/WorkspacePanels";
 import { SaveActions, submitEdit, type Choice } from "../components/SaveActions";
@@ -531,24 +532,7 @@ function Turn({ l, d }: { l: Link; d?: League }) {
       )}
       <details>
         <summary>Team roster</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Player</th>
-              <th>Position</th>
-              <th>OVR</th>
-            </tr>
-          </thead>
-          <tbody>
-            {b.roster.map((r) => (
-              <tr key={r.id}>
-                <td>{r.name}</td>
-                <td>{r.pos}</td>
-                <td>{r.ovr}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <SharedRoster roster={b.roster} />
       </details>
     </>
   );
@@ -631,7 +615,6 @@ export function Online({ d }: { d?: League }) {
   }
   return (
     <main className="work online viewport-workspace">
-      <small>Peer to peer · WebRTC</small>
       <h1>Online league</h1>
       <div className="online-layout">
       <section className="online-connect">
@@ -719,4 +702,15 @@ export function Online({ d }: { d?: League }) {
       </div>
     </main>
   );
+}
+type Shared = { id: number | string; name: string; pos: string; ovr: number | null };
+function SharedRoster({ roster }: { roster: Shared[] }) {
+  const { rows, headings } = useSort(roster, [
+    { key: "name", label: "Player", value: (r) => r.name },
+    { key: "pos", label: "Position", value: (r) => r.pos },
+    { key: "ovr", label: "OVR", value: (r) => r.ovr },
+  ]);
+  return <table><thead><tr>{headings}</tr></thead><tbody>
+    {rows.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.pos}</td><td>{r.ovr}</td></tr>)}
+  </tbody></table>;
 }

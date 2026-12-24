@@ -346,6 +346,14 @@ app
       return result;
     }
     operation("edit", async (_, action, payload) => {
+      if (action === "export") {
+        writePhase = "Building and verifying the edited copy";
+        try {
+          return await edit(action, payload);
+        } finally {
+          writePhase = "";
+        }
+      }
       if (action !== "overwrite") return edit(action, payload);
       if (operations !== 1 || trialBusy())
         throw Error("Wait for the current operation to finish.");
@@ -511,8 +519,9 @@ app
       query: { home: folder ? "yes" : "no" },
     });
     if (process.argv.includes("--smoke")) {
-      const ok = await win.webContents.executeJavaScript(require("./smoke.cjs"));
-      console.log("Viewer smoke:", ok);
+      const failed = await win.webContents.executeJavaScript(require("./smoke.cjs"));
+      const ok = failed.length === 0;
+      console.log("Viewer smoke:", ok, failed.join(", "));
       child.stdin.end();
       child.once("exit", () => app.exit(ok ? 0 : 1));
     }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { League } from "../types";
 import { SaveActions, submitEdit, type Choice } from "./SaveActions";
 import { Avatar } from "./Artwork";
+import { useSort } from "./SortHeading";
 
 const groups = {
   Skating: ["Speed", "Acceleration", "Agility", "Balance", "Endurance"],
@@ -23,6 +24,11 @@ export function QuickRatings({ d }: { d: League }) {
   const teams = [...new Set(d.players.filter((p) => p.position !== "G").map((p) => p.team))]
     .filter((id) => d.teams[id]).sort((a, b) => d.teams[a].localeCompare(d.teams[b]));
   const players = d.players.filter((p) => p.team === team && p.position !== "G");
+  // Sorted by the saved ratings, so a row stays put while it is edited.
+  const { rows, headings } = useSort(players, [
+    { key: "name", label: "Player", value: (p) => p.name },
+    ...attributes.map((key) => ({ key, label: key, value: (p: (typeof players)[number]) => p.bio.attributes[key] })),
+  ]);
   const batch = d.players.flatMap((p) => {
     const changes = Object.entries(draft[p.offset] ?? {}).filter(([key, value]) => value !== String(p.bio.attributes[key]));
     return changes.length ? [{
@@ -75,8 +81,8 @@ export function QuickRatings({ d }: { d: League }) {
     </section>}
     <p role="status">{busy ? "Checking the save…" : message}</p>
     <div className="sheet viewport-sheet"><table>
-      <thead><tr><th>Player</th>{attributes.map((key) => <th key={key}>{key}</th>)}</tr></thead>
-      <tbody>{players.map((p) => <tr key={p.offset}>
+      <thead><tr>{headings}</tr></thead>
+      <tbody>{rows.map((p) => <tr key={p.offset}>
         <td><Avatar p={p} /> {p.name}</td>
         {attributes.map((key) => <td key={key}>{p.bio.attributes[key] == null ? "—" :
           <input aria-label={p.name + " " + key} type="number" min={1} max={99} step={1}

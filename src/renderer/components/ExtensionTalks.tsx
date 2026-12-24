@@ -57,7 +57,7 @@ function Talk({ d, p, open }: { d: League; p: Player; open: Props["open"] }) {
     <header className="talk-head"><Avatar p={p} large /><div><h2>{p.name}</h2><p>{pos(p)}, {p.bio.overall ?? "—"} OVR, age {ageOn(p, d) ?? "—"}. Earning {cash(p.salary)} this season. <Clause code={p.file.clauses[0]} /></p><Abilities p={p} /></div>
       <button onClick={() => open(p)}>Full profile</button></header>
     <div className="talk-body">
-      <div className="talk-log" aria-live="polite">{turns.slice(-6).map((t, i) => <p key={turns.length + "-" + i} data-who={t.who}>{t.text}</p>)}</div>
+      <div className="talk-log" aria-live="polite">{turns.map((t, i) => <p key={i} data-who={t.who}>{t.text}</p>).slice(-6)}</div>
       <aside className="talk-mood"><h3>Morale</h3>
         {m ? (["overall", "team", "individual", "teammates", "management"] as const).map((k) => <div key={k}><span>{{ overall: "Overall", team: "Team performance", individual: "Own performance", teammates: "Teammates", management: "Management" }[k]}</span><i><i style={{ width: m[k] + "%" }} /></i><b>{m[k]}</b></div>) : <p>Morale is not recorded.</p>}
         <p>{left} {left === 1 ? "talk" : "talks"} left</p></aside>

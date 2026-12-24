@@ -1,3 +1,5 @@
+import { shortDay } from "../models/matchStyle";
+import { useSort } from "../components/SortHeading";
 import { nhlClubs } from "../models/frontOffice.mjs";
 import { parseRatings, template } from "../models/ratingsSheet.mjs";
 import { SaveActions, submitEdit, type Choice } from "../components/SaveActions";
@@ -11,6 +13,7 @@ import { LineupReview } from "../components/LineupReview";
 import { ChangeLog } from "../components/ChangeLog";
 import { WorkspaceDialog } from "../components/WorkspacePanels";
 import { QuickRatings } from "../components/QuickRatings";
+import { Scope } from "../components/Scope";
 import { TradeDesk } from "../components/TradeDesk";
 import { Scouting } from "../components/Scouting";
 import { TeamHubLink } from "./TeamHub";
@@ -98,6 +101,12 @@ function Bulk({ d }: { d: League }) {
     }
   }
   const eligible = rows.filter((p) => p.position !== "G");
+  const { rows: sorted, headings } = useSort(eligible, [
+    { key: "name", label: `Player, ${selected.length} selected`, value: (p) => p.name },
+    { key: "position", label: "Pos", value: (p) => p.position },
+    { key: "overall", label: "OVR", value: (p) => p.bio.overall },
+    { key: "rating", label: attr, value: (p) => p.bio.attributes[attr] },
+  ]);
   return (
     <section className="guide">
       <h2>Mass roster editor</h2>
@@ -258,16 +267,10 @@ function Bulk({ d }: { d: League }) {
         <div className="sheet">
           <table>
             <thead>
-              <tr>
-                <th>Selected · {selected.length}</th>
-                <th>Pos</th>
-                <th>OVR</th>
-                <th>{attr}</th>
-                <th>Proposed</th>
-              </tr>
+              <tr>{headings}<th>Proposed</th></tr>
             </thead>
             <tbody>
-              {eligible.map((p) => (
+              {sorted.map((p) => (
                 <tr key={p.offset}>
                   <td>
                     <label className="flex items-center gap-2">
@@ -328,6 +331,13 @@ function Classes({ d }: { d: League }) {
   const players = pool
     .filter((p) => p.year === year)
     .sort((a, b) => b.grade - a.grade);
+  const board = useSort(players.map((p, i) => ({ p, rank: i + 1 })), [
+    { key: "rank", label: "Rank", value: (r) => -r.rank },
+    { key: "name", label: "Player", value: (r) => r.p.last + " " + r.p.first },
+    { key: "position", label: "Position", value: (r) => r.p.position },
+    { key: "grade", label: "Grade", value: (r) => r.p.grade },
+    { key: "potential", label: "Ceiling", value: (r) => r.p.potential },
+  ]);
   function update(next: Prospect[]) {
     localStorage.setItem("studio.pool", JSON.stringify(next));
     store(next);
@@ -553,19 +563,12 @@ function Classes({ d }: { d: League }) {
         </form>
         <table>
           <thead>
-            <tr>
-              <th>Rank</th>
-              <th>Player</th>
-              <th>Position</th>
-              <th>Grade</th>
-              <th>Ceiling</th>
-              <th>Profile</th>
-            </tr>
+            <tr>{board.headings}<th>Profile</th></tr>
           </thead>
           <tbody>
-            {players.map((p, i) => (
+            {board.rows.map(({ p, rank }) => (
               <tr key={p.id}>
-                <td>{i + 1}</td>
+                <td>{rank}</td>
                 <td>
                   {p.first} {p.last}
                 </td>
@@ -667,14 +670,14 @@ export function Studio({ d, open, playerBrowser }: { d: League; open: (p: Player
   return (
     <section className="work viewport-workspace studio-page">
       <div className="studio-banner">
-        <div><h1>Roster studio</h1><p>{d.controlledTeam === null ? d.slot : d.teams[d.controlledTeam]} · {d.overview.simulationDate ?? "Date unavailable"}</p></div>
+        <div><h1>Roster studio</h1><p>{d.controlledTeam === null ? d.slot : d.teams[d.controlledTeam]}</p></div>
         {d.controlledTeam !== null && <Crest d={d} team={d.controlledTeam} />}
       </div>
       {tab ? <div className="expanded-heading"><button onClick={() => setTab(undefined)}>← Studio</button><h2>{tab}</h2></div> :
         <div className="studio-destinations" role="group" aria-label="Studio sections">
           {[
             { name: "Players", detail: "Profiles, attributes, contracts and scouting", Icon: Users },
-            { name: "Teams", detail: "Team hubs, trade review and lineup checks", Icon: Shield },
+            { name: "Teams", detail: "Team hubs, trade comparison and lineup checks", Icon: Shield },
             { name: "Change Log", detail: "Compare changes between save snapshots", Icon: ListChecks },
           ].map(({ name, detail, Icon }) => <button key={name} aria-label={name} onClick={() => setTab(name)}>
             <Icon className="studio-destination-icon" aria-hidden /><strong>{name}</strong>
@@ -682,9 +685,9 @@ export function Studio({ d, open, playerBrowser }: { d: League; open: (p: Player
             {name === "Players" && <div className="studio-index">{clubPlayers.map(p => <div key={p.offset}><Avatar p={p}/><span>{p.name}</span><b>{p.bio.overall ?? "—"} OVR</b></div>)}</div>}
             {name === "Teams" && <div className="studio-index">{recentGames.map(g => {
               const opponent = g.teams.find(id => id !== d.controlledTeam) ?? g.teams[0];
-              return <div key={g.day}><Crest d={d} team={opponent}/><span>{d.teams[opponent]}</span><b>{g.day.slice(5)}</b></div>;
+              return <div key={g.day}><Crest d={d} team={opponent}/><span>{d.teams[opponent]}</span><b>{shortDay(g.day)}</b></div>;
             })}</div>}
-            {name === "Change Log" && <div className="studio-index"><div><span>Loaded save</span><b>{d.slot}</b></div><div><span>Simulation date</span><b>{d.overview.simulationDate ?? "—"}</b></div></div>}<ArrowUpRight className="studio-destination-arrow" aria-hidden />
+            {name === "Change Log" && <div className="studio-index"><div><span>Loaded save</span><b>{d.slot}</b></div><div><span>Simulation date</span><b>{d.overview.simulationDate ? shortDay(d.overview.simulationDate) : "—"}</b></div></div>}<ArrowUpRight className="studio-destination-arrow" aria-hidden />
           </button>)}
         </div>}
       {tab === "Players" && <>
@@ -694,8 +697,8 @@ export function Studio({ d, open, playerBrowser }: { d: League; open: (p: Player
         {tools.find(({label}) => label === tool)?.content}
       </>}
       {tab === "Teams" && <>
-        <h2>Trade workspace</h2>
-        <p>Compare signed players and payroll impact between any two clubs. To propose and sign a trade for your club, use Front office.</p>
+        <h2>Trade comparison <Scope /></h2>
+        <p>Compare payroll between any two clubs, or draft a commissioner proposal. Nothing here changes your save. To make a trade, use Front office → Trades.</p>
         <label>First club <select value={tradeClub ?? ""} onChange={(event) => setTradeClub(event.target.value ? Number(event.target.value) : null)}>
           <option value="">Select a club</option>
           {tradeClubs.map((id) => <option key={id} value={id}>{d.teams[id]}</option>)}

@@ -224,15 +224,15 @@ def encode_outer(logical, frame, expected, max_size=None, progress=lambda messag
         old = block if stored else decode_block(block)
         wanted = expected[decoded_offset:decoded_offset+len(old)]
         changed = wanted != old
-        if changed:
-            dense = encode_block_dense(wanted)
-            stored = len(dense) >= len(wanted)
-            block = wanted if stored else dense
         blocks.append(dict(encoded=block, stored=stored, wanted=wanted, changed=changed))
         decoded_offset += len(old)
         pos += size
     if decoded_offset != len(expected):
         raise ValueError('Dekodierte äußere Länge verändert.')
+    touched = [block for block in blocks if block['changed']]
+    for block, dense in zip(touched, _dense_many([b['wanted'] for b in touched])):
+        stored = len(dense) >= len(block['wanted'])
+        block.update(encoded=block['wanted'] if stored else dense, stored=stored)
     # The previous fallback required the exact original length, even when a
     # shorter legal record could fit. Unchanged blocks may have spare savings.
     total = 17+len(header)+4*len(blocks)+sum(len(b['encoded']) for b in blocks)+8+len(logical[frame.end:])
@@ -310,6 +310,8 @@ for _number,_name in _load_created_team_names().items():
 class NHL27Document:
     read_only = False
     version = 'NHL 27'
+    # Blue Line: when a change does not fit in place, write each record as one span (nhl27_layout.py).
+    one_piece_writes = False
 
     def __init__(self, source):
         self.source = Path(source).resolve()
@@ -1043,10 +1045,13 @@ class NHL27Document:
             frame=self.inner[index]
             if wanted==frame.decoded:continue
             previous=payload;method='literal_same_size'
-            try:payload=patch_frame_decoded_same_size(payload,frame.offset,bytes(wanted))
+            try:payload=patch_frame_decoded_same_size(payload,frame.offset,bytes(wanted),thorough=False)
             except Lz4Error:
-                method='balanced_same_size'
-                payload=patch_frame_balanced_size(payload,frame.offset,bytes(wanted))
+                try:
+                    payload=patch_frame_balanced_size(payload,frame.offset,bytes(wanted))
+                    method='balanced_same_size'
+                except Lz4Error:
+                    payload=patch_frame_decoded_same_size(payload,frame.offset,bytes(wanted))
             methods[index]=method
             if len(payload)!=len(previous) or payload[:frame.offset]!=previous[:frame.offset] or payload[frame.end:]!=previous[frame.end:]:
                 raise ValueError('Daten außerhalb des Ziel-Frames verändert.')
@@ -1059,7 +1064,18 @@ class NHL27Document:
         limit = min((a for r in self.records for a, b in r['spans'] if a >= end), default=len(self.data))
         outer_method = 'resized_with_verified_free_space'
         rebase_growth=0
-        if not start < end+growth <= limit:
+        one_piece=None
+        if not start < end+growth <= limit and self.one_piece_writes:
+            # Before the slow exact-size packing: no block outside the change is touched.
+            from nhl27_layout import repack
+            progress('DATA und INDEX werden zusammenhängend geschrieben …')
+            one_piece=repack(self.data,self.index,{self.slot_name:changed})
+            added=len(one_piece[0])-len(self.data)
+            if added>0 and confirm_expand is not None and not confirm_expand(added):
+                raise ExportCancelled('Speichern abgebrochen: Die Änderungen hätten eine Dateivergrößerung erfordert. '
+                                      'Es wurde nichts geschrieben.')
+            outer_method='one_piece'
+        elif not start < end+growth <= limit:
             progress('Unveränderte äußere Blöcke werden platzsparender gepackt …')
             # Earlier physical spans retain their lengths. Only the final span
             # can grow/shrink within its existing, verified allocation limit.
@@ -1067,7 +1083,7 @@ class NHL27Document:
             changed=encode_outer(self.logical,self.outer,payload,max_size=capacity,progress=progress)
             growth=len(changed)-len(self.logical)
             outer_method='recompressed_with_verified_free_space'
-        if not start < end+growth <= limit:
+        if one_piece is None and not start < end+growth <= limit:
             progress('Zusätzlicher Platz reicht nicht: größengetreue Kodierung wird versucht …')
             compact_changed=changed
             outer_method = 'same_size'
@@ -1101,44 +1117,49 @@ class NHL27Document:
             growth = len(changed)-len(self.logical)
         if changed[8:17] != self.logical[8:17] or changed[-4:] != self.logical[-4:]:
             raise ValueError('Logischer Header oder Trailer unbeabsichtigt verändert.')
-        new_index = bytearray(self.index)
-        if rebase_growth:
-            for record in self.records:
-                updated=[]
-                for i,(a,b) in enumerate(record['spans']):
-                    if record['name']==self.slot_name and i==len(record['spans'])-1:
-                        b+=rebase_growth
-                    elif a>=end:
-                        a+=rebase_growth;b+=rebase_growth
-                    elif b>end:
-                        raise ValueError('Abschnitt überlappt die Einfügeposition.')
-                    struct.pack_into('<QQ',new_index,record['index_offset']+48+i*32,a,b)
-                    updated.append((a,b))
-                if record['name']==self.slot_name:
-                    spans=updated
-                    struct.pack_into('<Q',new_index,record['index_offset']+40,len(changed))
-            baseline=self.data[:end]+b'\0'*rebase_growth+self.data[end:]
+        if one_piece is not None:
+            result, new_index = map(bytearray, one_piece)
         else:
-            spans[-1]=(start,end+growth)
-            baseline=self.data
-        if growth and not rebase_growth:
-            ipos = self.main_record['index_offset']
-            struct.pack_into('<Q', new_index, ipos+40, len(changed))
-            struct.pack_into('<Q', new_index, ipos+48+(len(spans)-1)*32+8, end+growth)
-        result = bytearray(baseline)
-        cursor = 0
-        for a, b in spans:
-            result[a:b] = changed[cursor:cursor+b-a]
-            cursor += b-a
-        if cursor != len(changed) or len(result) != len(baseline):
-            raise ValueError('Physische DATA-Größe oder Abschnittslängen verändert.')
+            new_index = bytearray(self.index)
+            if rebase_growth:
+                for record in self.records:
+                    updated=[]
+                    for i,(a,b) in enumerate(record['spans']):
+                        if record['name']==self.slot_name and i==len(record['spans'])-1:
+                            b+=rebase_growth
+                        elif a>=end:
+                            a+=rebase_growth;b+=rebase_growth
+                        elif b>end:
+                            raise ValueError('Abschnitt überlappt die Einfügeposition.')
+                        struct.pack_into('<QQ',new_index,record['index_offset']+48+i*32,a,b)
+                        updated.append((a,b))
+                    if record['name']==self.slot_name:
+                        spans=updated
+                        struct.pack_into('<Q',new_index,record['index_offset']+40,len(changed))
+                baseline=self.data[:end]+b'\0'*rebase_growth+self.data[end:]
+            else:
+                spans[-1]=(start,end+growth)
+                baseline=self.data
+            if growth and not rebase_growth:
+                ipos = self.main_record['index_offset']
+                struct.pack_into('<Q', new_index, ipos+40, len(changed))
+                struct.pack_into('<Q', new_index, ipos+48+(len(spans)-1)*32+8, end+growth)
+            result = bytearray(baseline)
+            cursor = 0
+            for a, b in spans:
+                result[a:b] = changed[cursor:cursor+b-a]
+                cursor += b-a
+            if cursor != len(changed) or len(result) != len(baseline):
+                raise ValueError('Physische DATA-Größe oder Abschnittslängen verändert.')
         progress(f'Alle {len(self.inner)} Streams, Metadaten und Prüfsummen werden geprüft …')
         checked_records = index_records(result, new_index)
         if len(checked_records)!=len(self.records):raise ValueError('Anzahl logischer Speicherdaten verändert.')
         for old, new in zip(self.records, checked_records):
             wanted_spans=[(a+rebase_growth,b+rebase_growth) if a>=end else (a,b) for a,b in old['spans']]
+            if one_piece is not None:
+                wanted_spans=new['spans'] if len(new['spans'])==1 else None
             if old['name'] != new['name'] or (old['name'] != self.slot_name and
-                    (old['data']!=new['data'] or new['spans']!=wanted_spans or old['index_offset']!=new['index_offset'])):
+                    (old['data']!=new['data'] or new['spans']!=wanted_spans or (one_piece is None and old['index_offset']!=new['index_offset']))):
                 raise ValueError('Andere logische Speicherdaten verändert.')
         main, = [r for r in checked_records if r['name'] == self.slot_name]
         outer = decode_frame(main['data'], 17)
@@ -1164,13 +1185,14 @@ class NHL27Document:
                 db_data_crcs += check_data_crcs(after.decoded)
             terminal_checks += validate_terminal_rules(outer.decoded, after)
             check_game_block_layout(after, f'Stream {i}')
-        cursor = 0
-        for a, b in sorted(spans):
-            if result[cursor:a] != baseline[cursor:a]:
-                raise ValueError('Physische Daten außerhalb des Franchise-Records verändert.')
-            cursor = b
-        if result[cursor:] != baseline[cursor:]:
-            raise ValueError('Nicht verwendete Restdaten verändert.')
+        if one_piece is None:
+            cursor = 0
+            for a, b in sorted(spans):
+                if result[cursor:a] != baseline[cursor:a]:
+                    raise ValueError('Physische Daten außerhalb des Franchise-Records verändert.')
+                cursor = b
+            if result[cursor:] != baseline[cursor:]:
+                raise ValueError('Nicht verwendete Restdaten verändert.')
         digest = lambda b: hashlib.sha256(b).hexdigest()
         report = {'format': 'NHL27 INDEX + nested LZ4 versioned player and team fields', 'source': str(self.source),
                   'slot': self.slot_name, 'changes': self.changes(),
@@ -1195,7 +1217,7 @@ class NHL27Document:
                   'inner_encoding_by_stream': methods,
                   'frame_roles': self.frame_roles,
                   'outer_compressed_growth': growth, 'data_size_unchanged': len(result)==len(self.data),
-                  'physical_data_growth':rebase_growth, 'index_positions_rebased':bool(rebase_growth),
+                  'physical_data_growth':len(result)-len(self.data), 'one_piece':one_piece is not None, 'index_positions_rebased':bool(rebase_growth),
                   'test_mode_index_extras_preserved': bool(getattr(self,'index_extras_preserved',False)),
                   'other_records_unchanged': True, 'independent_decode_verified': True,
                   'in_game_test': 'pending', 'uploaded': False}

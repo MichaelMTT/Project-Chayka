@@ -2,14 +2,15 @@ import { useState } from "react";
 import { signed } from "../models/format";
 import type { League, Player } from "../types";
 
-export type Assignment = "NHL" | "AHL" | "Scratch";
+export type Assignment = "NHL" | "AHL";
 
 export type Plan = Record<number, Assignment>;
 
 export function usePlan(d: League) {
   const key = "roster-v1-" + d.version;
   const [plan, set] = useState<Plan>(() =>
-    JSON.parse(localStorage.getItem(key) || "{}"),
+    // Older versions could also plan scratches. Front office handles those now.
+    Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(key) || "{}")).filter(([, v]) => v === "NHL" || v === "AHL")) as Plan,
   );
   function update(next: Plan) {
     localStorage.setItem(key, JSON.stringify(next));

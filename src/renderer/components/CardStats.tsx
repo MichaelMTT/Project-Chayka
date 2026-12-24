@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { League, Player } from "../types";
+import { useSort, type Column } from "./SortHeading";
 import { clubGames, filterStats } from "../models/cardModel.mjs";
 
 export function CardStats({
@@ -57,7 +58,7 @@ export function CardStats({
           onChange={(e) => setView(e.target.value)}
         >
           <option>Full stats</option>
-          <option>Game logs</option>
+          <option>Club results</option>
         </select>
       </div>
       {!lines.length ? (
@@ -77,51 +78,22 @@ export function CardStats({
   );
 }
 
+type ClubGame = ReturnType<typeof clubGames>[number];
+const gameColumns = (d: League): Column<ClubGame>[] => [
+  { key: "day", label: "Date", value: (g) => g.day },
+  { key: "stage", text: true, label: "Type", value: (g) => (g.preseason ? "Preseason" : "Regular") },
+  { key: "away", text: true, label: "Away", value: (g) => d.teams[g.teams[1]] },
+  { key: "score", label: "Score", value: (g) => g.result!.home + g.result!.away },
+  { key: "home", text: true, label: "Home", value: (g) => d.teams[g.teams[0]] },
+  { key: "finish", label: "Finish", value: (g) => g.result!.finish },
+];
 function ClubResults({ d, lines }: { d: League; lines: Player["stats"] }) {
-  const games = clubGames(d, lines);
-  return (
-    <>
-      <p>
-        Individual appearances and box scores are unavailable.{" "}
-        {games.length > 0 &&
-          "Club results include games the player may have missed or played for another team."}
-      </p>
-      {games.length ? (
-        <div className="sheet">
-          <table>
-            <caption>Current NHL season · club results only</caption>
-            <thead>
-              <tr>
-                {["Date", "Type", "Away", "Score", "Home", "Finish"].map(
-                  (k) => (
-                    <th key={k}>{k}</th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {games.map((g, i) => {
-                const [home, away] = g.teams,
-                  r = g.result!;
-                return (
-                  <tr key={i}>
-                    <td>{g.day}</td>
-                    <td>{g.preseason ? "Preseason" : "Regular"}</td>
-                    <td>{d.teams[away]}</td>
-                    <td>
-                      {r.away} – {r.home}
-                    </td>
-                    <td>{d.teams[home]}</td>
-                    <td>{r.finish}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p>No verified club results for this selection.</p>
-      )}
-    </>
-  );
+  const { rows, headings } = useSort(clubGames(d, lines), gameColumns(d));
+  if (!rows.length) return <p>No finished NHL games for this selection.</p>;
+  return <>
+    <p>Games this player’s club has finished this season. The player may have missed some. Open a game in Results for its box score.</p>
+    <div className="sheet"><table><thead><tr>{headings}</tr></thead><tbody>
+      {rows.map((g) => <tr key={g.day + g.teams}>{gameColumns(d).map((c) => <td key={c.key}>{c.key === "score" ? `${g.result!.away}–${g.result!.home}` : String(c.value(g))}</td>)}</tr>)}
+    </tbody></table></div>
+  </>;
 }

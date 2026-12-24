@@ -117,7 +117,7 @@ export function NativeBatch({
             className="primary"
             onClick={() => run()}
           >
-            Review {batch.length} players
+            Review {batch.length} player{batch.length === 1 ? "" : "s"}
           </button>
         )}
       </div>
@@ -219,69 +219,6 @@ const labels = [
 const role = (p: string) =>
   p === "G" ? "G" : p === "LD" || p === "RD" ? "D" : "F";
 const group = (i: number) => (i < 8 ? 0 : i < 10 ? 1 : 2);
-export function ScratchMove({ d, p }: { d: League; p: Player }) {
-  const [slot, select] = useState(""),
-    [incoming, choose] = useState("");
-  const options = d.players.filter(
-    (t) =>
-      t.team === p.team &&
-      t.playerId !== p.playerId &&
-      t.owner === d.controlledTeam &&
-      t.statusCode === 0 &&
-      !t.injury &&
-      t.position !== "G",
-  );
-  return (
-    <section className="guide">
-      <h2>Scratch {p.name}</h2>
-      <p>
-        Choose the current lineup slot and a healthy scratch to dress. The game
-        must confirm a substitution. Each change creates its own checkpoint.
-      </p>
-      <div className="tools">
-        <select
-          value={slot}
-          aria-label="Outgoing skater slot"
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="">Current slot</option>
-          {units.slice(0, 7).flatMap((u, i) =>
-            u.split(" ").map((pos, j) => (
-              <option key={i + "-" + j} value={i + "-" + j}>
-                {labels[i]} · {pos}
-              </option>
-            )),
-          )}
-        </select>
-        <select
-          value={incoming}
-          aria-label="Dress healthy scratch"
-          onChange={(e) => choose(e.target.value)}
-        >
-          <option value="">Replacement</option>
-          {options.map((t) => (
-            <option key={t.playerId} value={t.playerId}>
-              {t.name} · {t.position}
-            </option>
-          ))}
-        </select>
-        {slot && incoming && (
-          <Deploy
-            label="Swap in isolated game"
-            request={{
-              version: d.version,
-              scratch: {
-                slot,
-                outgoing: p.playerId,
-                incoming: Number(incoming),
-              },
-            }}
-          />
-        )}
-      </div>
-    </section>
-  );
-}
 export function LinePlan({
   version,
   ahl,

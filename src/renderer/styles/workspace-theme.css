@@ -140,7 +140,7 @@ body:has(.management) {
 }
 .data-preview h2 {margin:.22em 0;font-size:clamp(1.25rem,2vw,2.5rem);line-height:1.06}
 .data-preview-identity {display:grid;grid-template-columns:minmax(3rem,1fr) minmax(0,1.35fr);align-items:end;gap:.7rem}
-.data-preview-identity .avatar {width:100%;height:auto;aspect-ratio:1;border-radius:.35rem}
+.data-preview-identity .avatar {width:100%;height:auto;aspect-ratio:1;border-radius:0}
 .data-preview-identity .avatar img {width:100%;height:100%;object-fit:cover}
 .data-preview-identity h2 {overflow-wrap:anywhere}
 .data-preview-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin:1rem 0}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CLAUSES } from "../models/frontOffice.mjs";
 import type { League, Player } from "../types";
 import { NativeBatch } from "./Native";
+import { useSort } from "./SortHeading";
 
 type Terms = { salary: number; term: number; contract_type: number; [clause: `clause_${number}`]: number };
 const money = (v: number) =>
@@ -63,6 +64,13 @@ export function ContractDesk({ d }: { d: League }) {
   const view = players.filter((p) =>
     p.name.toLowerCase().includes(filter.trim().toLowerCase()),
   );
+  // Sorted by the saved values, so a row stays put while it is edited.
+  const { rows, headings } = useSort(view, [
+    { key: "name", label: "Player", value: (p) => p.name },
+    { key: "salary", label: "Salary ($)", value: (p) => p.salary },
+    { key: "term", label: "Years left", value: (p) => p.term },
+    { key: "type", label: "Type", value: (p) => p.typeCode },
+  ]);
   return (
     <section className="guide">
       <h2>Contract editor</h2>
@@ -163,17 +171,10 @@ export function ContractDesk({ d }: { d: League }) {
           <fieldset disabled={busy} className="sheet">
             <table>
               <thead>
-                <tr>
-                  <th>Player</th>
-                  <th>Salary ($)</th>
-                  <th>Years left</th>
-                  <th>Type</th>
-                  <th>Clauses by season</th>
-                  <th>Edits</th>
-                </tr>
+                <tr>{headings}<th>Clauses by season</th><th>Edits</th></tr>
               </thead>
               <tbody>
-                {view.map((p) => {
+                {rows.map((p) => {
                   const t = proposed(p);
                   return (
                     <tr key={p.offset}>

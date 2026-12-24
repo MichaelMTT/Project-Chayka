@@ -1,8 +1,13 @@
 import { Paintbrush } from "lucide-react";
 import React, { useState } from "react";
 import { useClubView } from "../state/clubView";
-import { clubResult, daysBetween, seasonThrough, type Game } from "../models/gameContext.mjs";
-import { fitName, GameSummary, longDay, matchStyle, shortDay } from "./GameSummary";
+import { clubResult, daysBetween, type Game } from "../models/gameContext.mjs";
+import { abbreviation as shortName, longDay, matchStyle, shortDay } from "../models/matchStyle";
+import { GameSummary } from "./GameSummary";
+import { ClubSide } from "../components/ClubSide";
+import { FitName } from "../components/FitName";
+import { MatchupLeaders, type BrowsePlayer } from "../components/MatchupLeaders";
+import { decimal } from "../components/PlayerSpotlight";
 import { GMInbox } from "../components/GMInbox";
 import { Injuries } from "../components/InjuryReport";
 import type { League, Player } from "../types";
@@ -194,7 +199,7 @@ export default function Overview({ data: d, browse }: { data: League; browse: Br
                     <button onClick={() => open(p)}>
                       <span>{p.position}</span>
                       <Avatar p={p} />
-                      <span><strong>{p.name}</strong><small>{d.teams[p.team] || "Unassigned"}</small></span>
+                      <span><strong><FitName name={p.name} /></strong><small>{d.teams[p.team] || "Unassigned"}</small></span>
                       <b>{p.bio.overall ?? "—"}</b>
                     </button>
                   </li>
@@ -207,9 +212,6 @@ export default function Overview({ data: d, browse }: { data: League; browse: Br
     </main>
   );
 }
-
-const shortName = (d: League, team: number) =>
-  clubNamed(d.teams[team])?.abbreviation ?? d.teams[team];
 
 function GameLink({ d, game, open, children }: {
   d: League; game: Game; open: (p: Player) => void; children: React.ReactNode;
@@ -229,9 +231,14 @@ function countdown(from: string | null, day: string) {
   return days === 0 ? "Tonight" : days === 1 ? "Tomorrow" : `In ${days} days`;
 }
 
+// The banner comes together once per loaded save, not on every visit.
+let introduced = "";
+
 function NextGame({ d, game, browse }: { d: League; game: Game; browse: BrowsePlayer }) {
+  const [intro] = useState(() => introduced !== d.version);
+  React.useEffect(() => { introduced = d.version; }, [d.version]);
   return (
-    <section className="split-hero next-hero" aria-label="Next game" style={matchStyle(d, game)}>
+    <section className="split-hero next-hero" data-intro={intro} aria-label="Next game" style={matchStyle(d, game)}>
       {[1, 0].map((side) => {
         const team = game.teams[side];
         return (
@@ -263,111 +270,55 @@ function SeasonHero({ d, team }: { d: League; team: number }) {
   );
 }
 
-function ClubSide({ d, team, preseason }: { d: League; team: number; preseason: boolean }) {
-  const { place, nickname } = nameParts(d.teams[team]);
-  const { simulationDate, season: { games } } = d.overview;
-  const last = games.filter((g) => g.preseason === preseason && clubResult(g, team) && (!simulationDate || g.day <= simulationDate)).at(-1);
-  const season = last && seasonThrough(games, last, team);
-  const record = preseason ? season : d.overview.season.records.find((r) => r.team === team);
-  return (
-    <>
-      <Crest d={d} team={team} />
-      <span className="club-name">
-        <span>{place}</span>
-        <strong style={fitName(nickname)}>{nickname}</strong>
-        <span className="club-line">
-          <b>{record ? `${record.wins}–${record.losses}–${record.otl}` : "0–0–0"}</b>
-          {record && !preseason && <span>{record.points} points</span>}
-          <span className="form-pips" aria-label="Last five games, newest last">
-            {season?.games.slice(-5).map((g) => {
-              const { outcome } = clubResult(g, team)!;
-              return <i key={g.day} data-outcome={outcome}>{outcome === "OTL" ? "OT" : outcome}</i>;
-            })}
-          </span>
-        </span>
-      </span>
-    </>
-  );
-}
-
 function TopPerformer({ d, team, stage, browse }: { d: League; team: number; stage: 0 | 9; browse: BrowsePlayer }) {
-  const { points, goalies } = clubSample(d, team, 0, stage);
+  const { points, goals, goalies } = clubSample(d, team, 0, stage);
   const [skater, goalie] = [points[0], goalies[0]];
   if (!skater && !goalie) return <p>Leaders appear after your first completed game.</p>;
-  const line = (values: [string, React.ReactNode][]) => (
-    <span className="stat-line">
-      {values.map(([label, value]) => <span key={label}><b>{value ?? "—"}</b>{label}</span>)}
-    </span>
-  );
+  const scorer = points.length && goals[0] && goals[0].player !== skater?.player ? goals[0] : undefined;
   return (
     <div className="performers">
       {skater && (
         <button className="lead-performer" onClick={() => browse(team, skater.player)}>
-          <Avatar p={skater.player} />
-          <span>
-            <strong>{skater.player.name}</strong>
-            {line([["goals", skater.v.goals], ["assists", skater.v.assists], ["points", skater.v.points]])}
+          <Crest d={d} team={team} />
+          <span className="lead-art"><Avatar p={skater.player} large key={skater.player.offset} /></span>
+          <span className="lead-name"><FitName name={skater.player.name} /></span>
+          <span className="lead-line">
+            {(["goals", "assists", "points"] as const).map((k) => <span key={k}><b>{skater.v[k] ?? "—"}</b>{k}</span>)}
           </span>
         </button>
       )}
-      {goalie && (
-        <button onClick={() => browse(team, goalie.player)}>
-          <Avatar p={goalie.player} />
-          <span>
-            <strong>{goalie.player.name}</strong>
-            {line([
-              ["record", [goalie.v.wins, goalie.v.losses, goalie.v.otl].map((n) => n ?? "—").join("–")],
-              ["save %", goalie.v.save_pct?.toFixed(3).replace(/^0/, "")],
-            ])}
-          </span>
-        </button>
-      )}
+      {scorer && <Second player={scorer.player} stats={[[scorer.v.goals, "goals"], [scorer.v.shots, "shots"]]} open={() => browse(team, scorer.player)} />}
+      {goalie && <Second player={goalie.player} open={() => browse(team, goalie.player)} stats={[
+        [[goalie.v.wins, goalie.v.losses, goalie.v.otl].map((n) => n ?? "—").join("–"), "record"],
+        [decimal("save_pct", goalie.v.save_pct), "save %"],
+      ]} />}
     </div>
   );
 }
 
-type BrowsePlayer = (team?: number, player?: Player) => void;
+function Second({ player, stats, open }: { player: Player; stats: [React.ReactNode, string][]; open: () => void }) {
+  return <button className="second-performer" onClick={open}>
+    <Avatar p={player} /><FitName name={player.name} />
+    {stats.map(([value, label]) => <span key={label}><b>{value ?? "—"}</b>{label}</span>)}
+  </button>;
+}
+
 function LeagueScoringLeaders({ d, gameType, browse }: { d: League; gameType: number; browse: BrowsePlayer }) {
   const keys = ["points", "goals", "assists", "save_pct"];
   const rows = d.players.flatMap((player) => player.stats.filter((stat) =>
     stat.year === d.overview.year && stat.league === 0 && stat.game_type === gameType &&
     (stat.values.gp ?? 0) > 0).map((stat) => ({player, stat})));
-  return <RotatingPanel label="NHL leaders" tabs={["Points", "Goals", "Assists", "SV%"]}>{(index) => {
+  return <RotatingPanel label="NHL leaders" tabs={["Points", "Goals", "Assists", "Save %"]}>{(index) => {
     const key = keys[index];
-    const leaders = rows.filter(({stat}) => stat.goalie === (index === 3) && stat.values[key] != null)
+    const most = index === 3 ? Math.max(0, ...rows.filter((r) => r.stat.goalie).map((r) => r.stat.values.gp ?? 0)) : 0;
+    const leaders = rows.filter(({stat}) => stat.goalie === (index === 3) && stat.values[key] != null && (stat.values.gp ?? 0) >= most / 3)
       .sort((a,b) => b.stat.values[key]! - a.stat.values[key]! || a.player.name.localeCompare(b.player.name)).slice(0, 5);
     return leaders.length ? <ol className="overview-leader-list">{leaders.map(({player, stat}, rank) =>
       <li key={player.offset + "/" + stat.team}><button onClick={() => browse(stat.team, player)}>
-        <span>{rank + 1}</span><Avatar p={player} /><span><strong>{player.name}</strong><small>{d.teams[stat.team]}</small></span>
-        <b>{index === 3 ? (stat.values[key]! * 100).toFixed(1) + "%" : stat.values[key]}</b>
+        <span>{rank + 1}</span><Avatar p={player} /><span><strong><FitName name={player.name} /></strong><small>{d.teams[stat.team]}</small></span>
+        <b>{decimal(key, stat.values[key])}</b>
       </button></li>)}</ol> : <p>No verified statistics for this selection.</p>;
   }}</RotatingPanel>;
-}
-
-function MatchupLeaders({ d, teamIds, league, gameType, browse }: {
-  d: League; teamIds: number[]; league: number; gameType: number; browse: BrowsePlayer;
-}) {
-  const pool = d.players.flatMap((player) => player.stats.filter((s) =>
-    s.year === d.overview.year && s.league === league &&
-    s.game_type === gameType && teamIds.includes(s.team) && (s.values.gp ?? 0) > 0
-  ).map((stat) => ({ player, stat })));
-  return <div className="matchup-leaders" aria-label="Scoring leaders">
-    {[["points", "Points"], ["goals", "Goals"], ["assists", "Assists"], ["save_pct", "Save %"]].map(([key, label]) => (
-      <div className="matchup-leader-row" key={key}>
-        {teamIds.map((team, index) => {
-          const leader = pool.filter(({ stat }) => stat.team === team && stat.goalie === (key === "save_pct") && stat.values[key] != null)
-            .sort((a, b) => b.stat.values[key]! - a.stat.values[key]! || a.player.name.localeCompare(b.player.name))[0];
-          return <React.Fragment key={team}>
-            {index === 1 && <small className="matchup-metric">{label}</small>}
-            {leader ? <button className={index ? "matchup-right-player" : "matchup-left-player"} onClick={() => browse(team, leader.player)}>
-              <Avatar p={leader.player} /><span>{leader.player.name}</span><b>{key === "save_pct" ? (leader.stat.values[key]! * 100).toFixed(1) + "%" : leader.stat.values[key]}</b>
-            </button> : <span className="matchup-unavailable">—</span>}
-          </React.Fragment>;
-        })}
-        {teamIds.length === 1 && <small className="matchup-metric">{label}</small>}
-      </div>
-    ))}
-  </div>;
 }
 
 function AffiliateOverview({ d, browse }: { d: League; browse: BrowsePlayer }) {
@@ -376,8 +327,8 @@ function AffiliateOverview({ d, browse }: { d: League; browse: BrowsePlayer }) {
   return <main className="dashboard viewport-overview">
     <div className="clubHeader">
       {team !== null && <Crest d={d} team={team} />}
-      <div><small>AHL · {d.slot}</small><h1>{team === null ? "Affiliate unavailable" : d.teams[team]}</h1>
-      <p>{roster.length} roster players · {d.overview.simulationDate ?? "Date unavailable"}</p></div>
+      <div><h1>{team === null ? "Affiliate unavailable" : d.teams[team]}</h1>
+      <p>{roster.length} roster players</p></div>
     </div>
     {team !== null && <>
       <div className="affiliate-overview">
@@ -387,7 +338,7 @@ function AffiliateOverview({ d, browse }: { d: League; browse: BrowsePlayer }) {
         <section className="nextGame"><h2>Affiliate roster</h2>
           {[...roster].sort((a, b) => (b.bio.overall ?? 0) - (a.bio.overall ?? 0)).slice(0, 5).map((p) => (
             <button className="contract-preview-row" key={p.offset} onClick={() => browse(team, p)}>
-              <Avatar p={p} /><strong>{p.name}</strong><span>{p.position} · {p.bio.overall ?? "—"} OVR</span>
+              <Avatar p={p} /><strong>{p.name}</strong><span>{p.position}, {p.bio.overall ?? "—"} OVR</span>
             </button>
           ))}
         </section>

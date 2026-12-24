@@ -57,13 +57,15 @@ def test_extension_refusals(saved, offer):
 
 
 # --- Real save -----------------------------------------------------------------
-slot_only = pytest.mark.skipif(not os.getenv("BLUE_OFFICE_SLOT"), reason="needs a disposable franchise slot")
+# Separate several slots with ";". Cover a one-piece save and a split one, because the export path differs.
+SLOTS = [s for s in os.getenv("BLUE_OFFICE_SLOT", "").split(";") if s]
+slot_only = pytest.mark.skipif(not SLOTS, reason="needs a disposable franchise slot")
 
 
-@pytest.fixture(scope="module")
-def saved():
+@pytest.fixture(scope="module", params=SLOTS or [None], ids=lambda s: Path(s).name if s else "no slot")
+def saved(request):
     from adapter import read
-    source = Path(os.environ["BLUE_OFFICE_SLOT"]).resolve(strict=True)
+    source = Path(request.param).resolve(strict=True)
     assert any(part.startswith("blueline-") for part in source.parts), "Use a disposable trial copy."
     docs = []
     league = read(source, capture=docs.append)
@@ -140,3 +142,13 @@ def test_ability_round_trip(saved, tmp_path):
     after, _ = export(saved, tmp_path, p, values=dict(xf_id_0=0, xf_tier_0=3))
     new = next(x for x in after.players if x.offset == p.offset)
     assert [(a.name, a.tier) for a in new.file.abilities] == [("Wheels", 3)]
+
+
+@slot_only
+def test_clause_round_trip(saved, tmp_path):
+    league, _ = saved
+    p = next(p for p in level(league, league.controlledTeam) if p.position != "G")
+    code = 0 if p.file.clauses[0] else 4
+    after, _ = export(saved, tmp_path, p, values=dict(clause_0=code))
+    assert next(x for x in after.players if x.offset == p.offset).file.clauses[0] == code
+    assert changed(league, after) == {p.offset}

@@ -12,8 +12,10 @@ import "./styles/workspace-theme.css";
 import "./styles/blue-line-design.css";
 import "./styles/broadcast.css";
 import "./styles/arena.css";
+import "./styles/rink.css";
+import "./styles/motion.css";
 
-import { Shell } from "./components/Shell";
+import { Shell, tabs } from "./components/Shell";
 import { SlotList } from "./components/SlotList";
 import { closeWorkspacePage } from "./components/WorkspacePanels";
 import { Contracts } from "./pages/Contracts";
@@ -28,6 +30,8 @@ import { Settings } from "./pages/Settings";
 import { StartMenu } from "./pages/StartMenu";
 import { Statistics } from "./pages/Statistics";
 import { Studio } from "./pages/Studio";
+import { carryPortrait, usePageMotion } from "./state/motion";
+import { rememberBoxes } from "./state/gameBoxes.mts";
 import type { League, Player } from "./types";
 
 const useStore = create<{
@@ -37,23 +41,17 @@ const useStore = create<{
   message: string;
 }>(() => ({ busy: false, message: "" }));
 
-async function run(action: "open" | "refresh" | "export", checkpoint?: string) {
+async function run(action: "open" | "refresh", checkpoint?: string) {
   useStore.setState({ busy: true, message: "" });
   try {
-    if (action === "export")
-      useStore.setState({ message: (await window.ice.save()) || "" });
-    else {
-      const league = await window.ice.open(checkpoint ?? action === "refresh");
-      if (league)
-        useStore.setState((s) => ({
-          league,
-          previous:
-            action === "refresh"
-              ? league.version === s.league?.version
-                ? s.previous
-                : s.league
-              : undefined,
-        }));
+    const league = await window.ice.open(checkpoint ?? action === "refresh");
+    if (league) {
+      const last = useStore.getState().league;
+      rememberBoxes(league);
+      useStore.setState((s) => ({
+        league,
+        previous: action !== "refresh" ? undefined : league.version === last?.version ? s.previous : last,
+      }));
     }
   } catch (e) {
     useStore.setState({ message: String(e) });
@@ -81,7 +79,20 @@ function App() {
   }, [league]);
   const [view, show] = useState<View | null>(null);
   const [page, setPage] = useState("Overview");
-  const [profile, open] = useState<Player>();
+  const [profile, setProfile] = useState<Player>();
+  const scroll = React.useRef(0);
+  const latest = React.useRef(0);
+  const motion = usePageMotion(tabs.findIndex(([name]) => name === page));
+  const open = (player: Player | undefined) => {
+    if (!profile) scroll.current = window.scrollY;
+    // The transition applies the change a frame later, so a newer navigation must win.
+    const request = ++latest.current;
+    carryPortrait(() => { if (request === latest.current) setProfile(player); });
+  };
+  // A profile starts at the top. Closing it returns to the same place in the list.
+  React.useLayoutEffect(() => {
+    window.scrollTo(0, profile ? 0 : scroll.current);
+  }, [profile?.offset]);
   const written = React.useRef<League | null>(null);
   React.useEffect(() => {
     const receive = (event: Event) => {
@@ -99,7 +110,7 @@ function App() {
           backup +
           " · Load this slot in NHL 27.",
       }));
-      open((old) =>
+      setProfile((old) =>
         old
           ? next.players.find(
               (p) => p.playerId === old.playerId && p.offset === old.offset,
@@ -132,7 +143,10 @@ function App() {
     closeWorkspacePage();
     show(view);
     setPage(page);
-    open(undefined);
+    latest.current++;
+    scroll.current = 0;
+    window.scrollTo(0, 0);
+    setProfile(undefined);
   };
   React.useEffect(() => {
     if (league) syncOnline(league);
@@ -141,7 +155,7 @@ function App() {
       return;
     }
     if (page !== "Results" && page !== "Online") navigate("Overview");
-    else open(undefined);
+    else setProfile(undefined);
   }, [league]);
   return (
     <>
@@ -159,7 +173,7 @@ function App() {
         page === "Online" && <header className="flex items-center"><button onClick={() => navigate("Overview")}>Back to franchises</button></header>
       )}
       {league && newVersion && page !== "Settings" && (
-        <div className="tools p-3 bg-slate-800" role="status">
+        <div className="app-status" role="status">
           Blue Line {newVersion} is available
           <button disabled={busy} onClick={() => navigate("Settings")}>
             Review update
@@ -167,8 +181,9 @@ function App() {
         </div>
       )}
       {(message || busy) && (
-        <div role="status" className="p-4 bg-slate-800">
+        <div role="status" className="app-status">
           {message || "Verifying save and loading franchise…"}
+          {busy && <i className="busy-line" />}
         </div>
       )}
       {league && profile && (
@@ -183,7 +198,7 @@ function App() {
         />
       )}
       <div id="workspace-page" hidden={!!profile} />
-      <div className="workspace-source" hidden={!!profile}>
+      <div className="workspace-source" ref={motion} hidden={!!profile}>
       {page === "Online" ? (
         <Online d={league} />
       ) : league ? (
@@ -198,17 +213,10 @@ function App() {
             />
           } />
         ) : page === "Results" ? (
-          <Results
-            openPlayer={open}
-            key={league.version}
-            d={league}
-            previous={previous}
-            status={status}
-            busy={busy}
-            reload={() => run("refresh")}
-          />
+          <Results openPlayer={open} key={league.version} d={league} previous={previous}
+            status={status} busy={busy} reload={() => run("refresh")} />
         ) : page === "Roster" ? (
-          <Roster key={league.version} d={league} open={open} contracts={() => navigate("Contracts")} />
+          <Roster key={league.version} d={league} open={open} />
         ) : page === "Statistics" ? (
           <Statistics key={league.version} d={league} open={open} />
         ) : page === "Front office" ? (

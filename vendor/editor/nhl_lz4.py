@@ -10,6 +10,8 @@ standard library.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
+from hashlib import sha256
 import struct
 
 
@@ -24,7 +26,21 @@ def _rotl32(value: int, count: int) -> int:
     return ((value << count) | (value >> (32 - count))) & 0xFFFFFFFF
 
 
+_XXH32_CACHE: dict[tuple[bytes, int], int] = {}
+
+
 def xxh32(data: bytes, seed: int = 0) -> int:
+    """XXH32, remembered by content. One export checks the same streams many times."""
+    key = sha256(data).digest(), seed
+    value = _XXH32_CACHE.get(key)
+    if value is None:
+        if len(_XXH32_CACHE) >= 4096:
+            _XXH32_CACHE.clear()
+        value = _XXH32_CACHE[key] = _xxh32_uncached(data, seed)
+    return value
+
+
+def _xxh32_uncached(data: bytes, seed: int = 0) -> int:
     """Return the standard XXH32 digest used by LZ4 frame checksums."""
     p1, p2, p3, p4, p5 = 0x9E3779B1, 0x85EBCA77, 0xC2B2AE3D, 0x27D4EB2F, 0x165667B1
     pos = 0
@@ -177,6 +193,18 @@ def _extended_length(data: bytes, pos: int, initial: int, limit: int) -> tuple[i
 
 
 def decode_block(block: bytes, dictionary: bytes = b"") -> bytes:
+    """Decode one raw LZ4 block. Independent blocks are remembered by content."""
+    if dictionary:
+        return _decode_block_uncached(block, dictionary)
+    return _decode_independent_block(bytes(block))
+
+
+@lru_cache(maxsize=256)  # At most about 32 MiB of 64 KiB blocks
+def _decode_independent_block(block: bytes) -> bytes:
+    return _decode_block_uncached(block)
+
+
+def _decode_block_uncached(block: bytes, dictionary: bytes = b"") -> bytes:
     """Decode one raw LZ4 block, optionally using a preceding 64 KiB dictionary."""
     source = 0
     output = bytearray(dictionary[-65536:])
@@ -261,16 +289,17 @@ class _BlockSequence:
 
 def _block_sequences(block: bytes) -> list[_BlockSequence]:
     """Return token and decoded boundaries for each sequence in a raw block."""
+    # Only positions are needed here, so the decoded bytes are not rebuilt.
     source = 0
-    decoded = bytearray()
+    decoded = 0
     sequences = []
     while source < len(block):
         encoded_start = source
-        decoded_start = len(decoded)
+        decoded_start = decoded
         token = block[source]
         source += 1
         literal_length, source = _extended_length(block, source, token >> 4, 15)
-        decoded.extend(block[source:source + literal_length])
+        decoded += len(block[source:source + literal_length])
         source += literal_length
         has_match = source < len(block)
         match_offset = 0
@@ -280,13 +309,12 @@ def _block_sequences(block: bytes) -> list[_BlockSequence]:
             source += 2
             match_length, source = _extended_length(block, source, token & 0x0F, 15)
             match_length += 4
-            match_pos = len(decoded) - match_offset
-            for _ in range(match_length):
-                decoded.append(decoded[match_pos])
-                match_pos += 1
+            if not 0 < match_offset <= decoded:
+                raise Lz4Error("invalid match offset")
+            decoded += match_length
         sequences.append(
             _BlockSequence(
-                encoded_start, source, decoded_start, len(decoded), has_match,
+                encoded_start, source, decoded_start, decoded, has_match,
                 literal_length, match_offset, match_length,
             )
         )
@@ -579,9 +607,12 @@ def trace_frame_origins(data: bytes, offset: int, output_offsets: list[int]) -> 
 
 
 def patch_frame_decoded_same_size(
-    data: bytes, offset: int, expected_decoded: bytes
+    data: bytes, offset: int, expected_decoded: bytes, thorough: bool = True
 ) -> bytes:
     """Change decoded bytes by redirecting LZ4 matches without resizing a frame.
+
+    thorough=False gives up once dense packing cannot fit a block, before the
+    slow searches that rarely succeed after that.
 
     A changed literal may feed multiple later matches.  The routine repeatedly
     compares the decoded result with *expected_decoded* and redirects each
@@ -700,6 +731,8 @@ def patch_frame_decoded_same_size(
                                 rewritten = encode_block_exact_size(
                                     expected_block, block_size
                                 )
+                            if rewritten is None and not thorough:
+                                raise Lz4Error("no quick same-size LZ4 representation")
                             if rewritten is None:
                                 rewritten = _rewrite_block_region_same_size(
                                     block, expected_block, relative

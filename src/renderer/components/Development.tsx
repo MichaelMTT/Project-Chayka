@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { League } from "../types";
+import type { League, Player } from "../types";
+import { useSort } from "./SortHeading";
 
 export function Development({ d }: { d: League }) {
   const [club, setClub] = useState(String(d.controlledTeam ?? "")),
@@ -99,38 +100,7 @@ export function Development({ d }: { d: League }) {
         {filtered.length} changes across{" "}
         {new Set(filtered.map((r) => r.playerId)).size} players
       </p>
-      {filtered.length > 0 && (
-        <div className="sheet">
-          <table>
-            <thead>
-              <tr>
-                {["Player", "Club", "Rating", "Before", "Now", "Change"].map(
-                  (t) => (
-                    <th key={t}>{t}</th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.slice(page * size, (page + 1) * size).map((r) => (
-                <tr key={r.playerId + "-" + r.field}>
-                  <td>{r.p.name}</td>
-                  <td>{d.teams[r.p.team] ?? "Unassigned"}</td>
-                  <td>{r.field}</td>
-                  <td>{r.before}</td>
-                  <td>{r.after}</td>
-                  <td>
-                    <b>
-                      {r.change > 0 ? "+" : ""}
-                      {r.change}
-                    </b>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {filtered.length > 0 && <Deltas d={d} rows={filtered} page={page} size={size} />}
       {last > 0 && (
         <div className="tools">
           <button disabled={!page} onClick={() => setPage(page - 1)}>
@@ -144,4 +114,21 @@ export function Development({ d }: { d: League }) {
       )}
     </section>
   );
+}
+type Delta = { p: Player; playerId: number; field: string; before: number; after: number; change: number };
+function Deltas({ d, rows: all, page, size }: { d: League; rows: Delta[]; page: number; size: number }) {
+  const { rows, headings } = useSort(all, [
+    { key: "name", label: "Player", value: (r) => r.p.name },
+    { key: "club", label: "Club", value: (r) => d.teams[r.p.team] },
+    { key: "field", label: "Rating", value: (r) => r.field },
+    { key: "before", label: "Before", value: (r) => r.before },
+    { key: "after", label: "Now", value: (r) => r.after },
+    { key: "change", label: "Change", value: (r) => r.change },
+  ]);
+  return <div className="sheet"><table><thead><tr>{headings}</tr></thead><tbody>
+    {rows.slice(page * size, (page + 1) * size).map((r) => <tr key={r.playerId + "-" + r.field}>
+      <td>{r.p.name}</td><td>{d.teams[r.p.team] ?? "Unassigned"}</td><td>{r.field}</td><td>{r.before}</td><td>{r.after}</td>
+      <td><b>{r.change > 0 ? "+" : ""}{r.change}</b></td>
+    </tr>)}
+  </tbody></table></div>;
 }

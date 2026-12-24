@@ -12,6 +12,7 @@ import front_office
 from nhl_db_schema import tables
 from profiles import GOALIE, COUNTRIES, STYLES, POSITIONS, POTENTIAL
 from nhl27_profile import ExportCancelled
+from nhl_lz4 import Lz4Error
 from nhl27_fields import FIELD_MAP, NHL27Field
 # Per-record fields in the verified 964-byte skater layout only. The editor
 # still handles encoding, compressed stream reconstruction and verification.
@@ -310,7 +311,8 @@ class Editor:
             self.preview=None
             return export_copy(staged,root,review,self.version)
 
-SLOT_HINT="In NHL 27, save the franchise to another manual slot, then edit that one. Nothing was exported."
+# A copy whose DATA grew by 47,260 bytes loaded, saved and reloaded in NHL 27.
+GROWTH_LIMIT=32768
 
 def export_copy(doc,root,review,version):
     root=Path(root).resolve()
@@ -321,20 +323,18 @@ def export_copy(doc,root,review,version):
     job.mkdir()
     stage_dir=job/"pending"
     if not doc.slot_name.startswith("BeAGM") or not doc.slot_name[5:].isdigit():raise ValueError("Unexpected slot name.")
-    # Bounded growth shifts later INDEX spans. A save grown by 2,051 bytes loaded, saved and
-    # reopened inside NHL 27. Slots whose INDEX holds extra section data stay excluded.
-    extras=getattr(doc,"index_extras_preserved",False)
     requested = []
     def approve_growth(size):
         requested.append(size)
-        return len(doc.inner)==11 and 0<size<4096 and not extras
+        return len(doc.inner)==11 and 0<size<=GROWTH_LIMIT
     try:output,report=doc.export(stage_dir,confirm_expand=approve_growth)
     except ExportCancelled as exc:
-        detail = f" by {requested[-1]:,} bytes" if requested else ""
-        raise ValueError(f"These changes would increase the save size{detail}. "+SLOT_HINT) from exc
-    except ValueError as exc:
-        if "INDEX" in str(exc):raise ValueError("This slot has no room for the change. "+SLOT_HINT) from exc
-        raise
+        if len(doc.inner)!=11:
+            raise ValueError("This save uses a layout that has not been tested with larger edits. Nothing was exported.") from exc
+        raise ValueError(f"These changes would grow the save by {requested[-1]:,} bytes. The tested limit is {GROWTH_LIMIT:,}. "
+                         "Make fewer changes at once. Nothing was exported.") from exc
+    except Lz4Error as exc:
+        raise ValueError("The game keeps this data at a fixed size, and the changes do not fit. Make fewer changes at once. Nothing was exported.") from exc
     checked=[]
     league=read(stage_dir,capture=checked.append)
     decoded=checked[0]

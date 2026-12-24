@@ -49,11 +49,20 @@ export const categories: Record<number, string> = {
   4: "Playoffs",
 };
 
-export const leagues: Record<number, string> = { 0: "NHL", 1: "AHL" };
+export const leagues: Record<number, string> = { 0: "NHL", 1: "AHL", 2: "OHL", 3: "QMJHL", 4: "WHL" };
+
+const ceilings = [
+  ["Franchise"], ["Elite"], ["Top 6 F", "Top 4 D", "Starter"], ["Top 9 F", "Top 6 D", "Fringe starter"], ["Bottom 6 F", "7th D", "Backup"],
+  ["Top 6 AHL F", "Top 2 AHL D", "AHL starter"], ["Bottom 6 AHL F", "Top 4 AHL D", "AHL backup"], ["4th line AHL", "Top 6 AHL D", "AHL fringe"],
+];
+/** Higher is better, so potential sorts by ceiling and not by spelling. */
+export const ceiling = (potential: string | null) => {
+  if (!potential) return null;
+  const at = ceilings.findIndex((names) => names.includes(potential));
+  return at < 0 ? 0 : ceilings.length - at;
+};
 
 export const skater = {
-  points_pg: "PTS/G",
-  goals_pg: "G/G",
   gp: "GP",
   goals: "G",
   assists: "A",
@@ -68,12 +77,13 @@ export const skater = {
   hits: "HIT",
   blocks: "BLK",
   toi_avg: "TOI/G",
+  points_pg: "PTS/G",
+  goals_pg: "G/G",
 };
 
 export const goalieNote = "W includes regulation, overtime and shootout wins. OTL includes shootout losses. Relief appearances can end without a decision. Unverified win totals are blank.";
 
 export const goalie = {
-  saves_pg: "SV/G",
   gp: "GP",
   wins: "W",
   losses: "L",
@@ -85,6 +95,7 @@ export const goalie = {
   save_pct: "SV%",
   gaa: "GAA",
   minutes: "MIN",
+  saves_pg: "SV/G",
 };
 
 export function fmt(key: string, v: number | null) {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { League } from "../types";
+import { useSort } from "./SortHeading";
 
 export function ChangeLog({ d }: { d: League }) {
   const [club, setClub] = useState(String(d.controlledTeam ?? ""));
@@ -7,12 +8,27 @@ export function ChangeLog({ d }: { d: League }) {
   const [field, filter] = useState("");
   const [limit, show] = useState(50);
   const events = d.observedChanges;
+  const label = (id: number) =>
+    d.teams[id] ?? (id < 0 ? "Unassigned" : "Club " + id);
+  const visible = (events ?? []).filter(
+    (e) =>
+      (!club || [e.oldTeam, e.newTeam].includes(Number(club))) &&
+      (!field || e.field === field) &&
+      e.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const { rows, headings } = useSort(visible, [
+    { key: "name", label: "Player", value: (e) => e.name },
+    { key: "team", label: "Current team", value: (e) => label(e.newTeam) },
+    { key: "field", label: "Change", value: (e) => e.field },
+    { key: "before", label: "Before", value: (e) => e.before },
+    { key: "after", label: "After", value: (e) => e.after },
+  ]);
   if (!events || !d.baseline)
     return (
       <section className="guide">
         <h2>Change log</h2>
         <p>
-          Save the same franchise again and choose Results → Reload results.
+          Save the same franchise again, then choose Reload beside the date.
           Comparison requires a previous import of this slot, the same
           controlled team and dates in order.
         </p>
@@ -20,14 +36,6 @@ export function ChangeLog({ d }: { d: League }) {
     );
   const teams = new Set(events.flatMap((e) => [e.oldTeam, e.newTeam]));
   if (d.controlledTeam != null) teams.add(d.controlledTeam);
-  const label = (id: number) =>
-    d.teams[id] ?? (id < 0 ? "Unassigned" : "Club " + id);
-  const visible = events.filter(
-    (e) =>
-      (!club || [e.oldTeam, e.newTeam].includes(Number(club))) &&
-      (!field || e.field === field) &&
-      e.name.toLowerCase().includes(query.trim().toLowerCase()),
-  );
   return (
     <section className="guide">
       <h2>Change log</h2>
@@ -84,17 +92,9 @@ export function ChangeLog({ d }: { d: League }) {
       {visible.length > 0 && (
         <div className="sheet">
           <table>
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th>Current team</th>
-                <th>Change</th>
-                <th>Before</th>
-                <th>After</th>
-              </tr>
-            </thead>
+            <thead><tr>{headings}</tr></thead>
             <tbody>
-              {visible.slice(0, limit).map((e) => (
+              {rows.slice(0, limit).map((e) => (
                 <tr key={e.playerId + "-" + e.field}>
                   <td>{e.name}</td>
                   <td>{label(e.newTeam)}</td>
