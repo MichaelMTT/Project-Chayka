@@ -1,9 +1,7 @@
 /**
- * Preview engine. A stand-in for Codex's simulation so the interface can be built and tested.
- *
- * It is a possession script with skating drawn on top. It is not a physics or tactics model, its
- * numbers are not validated, and it says so: info.preview labels every screen and saved result.
- * Only registry.mts may import this file. Delete it once the shared engine is registered.
+ * Frozen: the preview engine. A possession script with skating drawn on top, kept so games recorded
+ * on it still open. Its numbers are not validated, and info.preview labels every screen that shows
+ * them. Do not change its behaviour.
  */
 import {
   CONTRACT_VERSION,
@@ -31,7 +29,7 @@ import {
   type TeamSheet,
   type TeamStat,
   type TimedCommand,
-} from "./contract.mts";
+} from "./frozen/contract-1.mts";
 
 const info: EngineInfo = {
   id: "blue-line-preview",

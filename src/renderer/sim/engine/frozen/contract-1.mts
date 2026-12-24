@@ -1,0 +1,366 @@
+/** Frozen: contract 1, for the engines recorded with it. Do not edit. */
+/**
+ * The shared simulation API. Codex's engine implements it and the interface consumes it.
+ *
+ * The engine owns every fact about a game: positions, clock, score, statistics, expected goals and
+ * tactical effects. The interface only displays them and sends coaching commands back.
+ * Change this file and CONTRACT_VERSION together, and record it in docs/FRONTEND_REQUIREMENTS.md.
+ */
+export const CONTRACT_VERSION = 1;
+
+/** Feet, origin at centre ice. +x is the end the home club attacks in period 1. */
+export const RINK = { halfLength: 100, halfWidth: 42.5, goalLine: 89, blueLine: 25, corner: 28 };
+
+export type Side = "home" | "away";
+export type Position = "C" | "LW" | "RW" | "LD" | "RD" | "G";
+
+/** Every rating runs 0 to 99. */
+export type Ratings = {
+  skating: number;
+  shooting: number;
+  passing: number;
+  puck: number;
+  defence: number;
+  physical: number;
+  faceoffs: number;
+  goaltending: number;
+};
+export type PlayerSheet = {
+  id: string;
+  name: string;
+  number: number;
+  position: Position;
+  shoots: "L" | "R";
+  ratings: Ratings;
+};
+export type Lines = {
+  /** LW, C, RW */
+  forwards: [string, string, string][];
+  /** LD, RD */
+  defence: [string, string][];
+  /** Point, left flank, bumper, right flank, net front */
+  powerPlay: string[][];
+  /** Two forwards then two defenders */
+  penaltyKill: string[][];
+  /** Starter, backup */
+  goalies: [string, string];
+};
+
+export const tacticChoices = {
+  forecheck: ["1-2-2", "2-1-2", "2-3", "1-1-3", "1-3-1"],
+  neutralZone: ["1-2-2 trap", "1-3-1", "Left wing lock", "Aggressive gap"],
+  coverage: ["Zone", "Man-to-man", "Hybrid", "Collapse"],
+  offence: ["Cycle", "Overload", "Behind the net", "Net-front", "Point shots"],
+  breakout: ["Controlled", "Up the boards", "Stretch pass", "Reverse"],
+  entry: ["Balanced", "Carry in", "Dump and chase", "Drop pass"],
+  shooting: ["Work for the best chance", "Selective", "Balanced", "Shoot more", "Shoot on sight"],
+  powerPlay: ["1-3-1", "Umbrella", "Overload"],
+  penaltyKill: ["Box", "Diamond", "Wedge", "Aggressive"],
+  emptyNet: ["Assistant decides", "Only when I say"],
+} as const;
+export type Tactics = { [K in keyof typeof tacticChoices]: (typeof tacticChoices)[K][number] };
+export const defaultTactics: Tactics = {
+  forecheck: "1-2-2",
+  neutralZone: "1-2-2 trap",
+  coverage: "Zone",
+  offence: "Cycle",
+  breakout: "Controlled",
+  entry: "Balanced",
+  shooting: "Balanced",
+  powerPlay: "1-3-1",
+  penaltyKill: "Box",
+  emptyNet: "Assistant decides",
+};
+
+export const instructionChoices = {
+  shooting: ["Shoot less", "Team default", "Shoot more"],
+  risk: ["Safe plays", "Team default", "Take risks"],
+  physical: ["Avoid contact", "Team default", "Finish checks"],
+  shifts: ["Short shifts", "Team default", "Long shifts"],
+} as const;
+export type Instruction = {
+  [K in keyof typeof instructionChoices]?: (typeof instructionChoices)[K][number];
+};
+/** Send our unit out when theirs is on the ice. Indices start at 0. */
+export type MatchRule = { unit: "forwards" | "defence"; ours: number; theirs: number };
+
+export type TeamSheet = {
+  clubId: string;
+  name: string;
+  short: string;
+  /** field carries white text, trim is the accent */
+  colors: { field: string; trim: string };
+  players: PlayerSheet[];
+  lines: Lines;
+  tactics: Tactics;
+  matching: MatchRule[];
+  instructions: Record<string, Instruction>;
+};
+export type MatchSetup = {
+  matchId: string;
+  seed: number;
+  teams: [home: TeamSheet, away: TeamSheet];
+  rules: { playoff: boolean };
+};
+
+export type Command =
+  | { type: "tactics"; tactics: Partial<Tactics> }
+  | { type: "lines"; lines: Lines }
+  | { type: "matching"; rules: MatchRule[] }
+  | { type: "instruction"; playerId: string; instruction: Instruction }
+  | { type: "goalie"; playerId: string }
+  | { type: "empty-net"; pulled: boolean }
+  | { type: "timeout" };
+export type TimedCommand = { at: number; side: Side; command: Command };
+export type Receipt = {
+  /** Engine time the command was received. Replaying the log at these times reproduces the game. */
+  at: number;
+  side: Side;
+  command: Command;
+  status: "accepted" | "rejected";
+  applies: "immediately" | "next change" | "next whistle";
+  /** recorded means the engine stores the command but does not model its effect yet. */
+  effect: "modelled" | "recorded";
+  reason?: string;
+  period: number;
+  clock: number;
+};
+
+/** One tracking sample. Ten or more per second of game time. */
+export type Frame = {
+  t: number;
+  period: number;
+  /** Seconds left in the period */
+  clock: number;
+  running: boolean;
+  /** Everyone on the ice, including players still leaving on a change */
+  onIce: string[];
+  /** x, y, vx, vy for each id in onIce. Feet and feet per second. */
+  motion: Float32Array;
+  puck: { x: number; y: number; z: number };
+  carrier: string | null;
+  possession: Side | null;
+};
+
+export type EventType =
+  | "faceoff"
+  | "pass"
+  | "entry"
+  | "shot"
+  | "goal"
+  | "hit"
+  | "giveaway"
+  | "takeaway"
+  | "penalty"
+  | "stoppage"
+  | "goalie-change"
+  | "timeout"
+  | "injury"
+  | "period-start"
+  | "period-end"
+  | "shootout"
+  | "final";
+export type MatchEvent = {
+  id: number;
+  t: number;
+  period: number;
+  clock: number;
+  type: EventType;
+  side: Side | null;
+  /** Main player: shooter, passer, faceoff winner, penalised player */
+  player?: string;
+  /** Goalie, receiver, faceoff loser, fouled player */
+  other?: string;
+  assists?: string[];
+  /** Where it happened. to is the end of a pass or shot. */
+  x?: number;
+  y?: number;
+  to?: { x: number; y: number };
+  outcome?: "goal" | "saved" | "missed" | "blocked" | "complete" | "failed" | "carried" | "dumped";
+  shotType?: string;
+  /** Scoring probability from the engine. null when it has no model. */
+  xg?: number | null;
+  strength?: string;
+  minutes?: number;
+  days?: number;
+  score: [home: number, away: number];
+  /** 0 routine, 1 comprehensive, 2 extended, 3 key, 4 goal. Drives the highlight modes. */
+  importance: 0 | 1 | 2 | 3 | 4;
+  text: string;
+};
+
+export type StatLine = {
+  g: number;
+  a: number;
+  sog: number;
+  attempts: number;
+  xg: number | null;
+  /** Seconds */
+  toi: number;
+  ppToi: number;
+  pkToi: number;
+  plusMinus: number;
+  hits: number;
+  blocks: number;
+  pim: number;
+  fow: number;
+  fol: number;
+  passes: number;
+  passesCompleted: number;
+  giveaways: number;
+  takeaways: number;
+  /** On-ice shot attempts and expected goals at even strength */
+  onFor: number;
+  onAgainst: number;
+  onXgFor: number | null;
+  onXgAgainst: number | null;
+  /** Goalies */
+  sa: number;
+  ga: number;
+  xga: number | null;
+  /** Shots and goals against from the engine's high-danger class */
+  hdsa: number;
+  hdga: number;
+};
+export type TeamStat = {
+  score: number;
+  shots: number;
+  attempts: number;
+  xg: number | null;
+  hits: number;
+  blocks: number;
+  fow: number;
+  pim: number;
+  ppGoals: number;
+  ppChances: number;
+  /** Seconds of puck possession, and of possession in the attacking zone */
+  possession: number;
+  zone: number;
+  passes: number;
+  passesCompleted: number;
+  giveaways: number;
+  takeaways: number;
+  entries: number;
+  entriesCarried: number;
+};
+export type Penalty = {
+  player: string;
+  side: Side;
+  infraction: string;
+  minutes: number;
+  remaining: number;
+};
+/** Complete at time t. Sent at least every five seconds of play and with every score, shot or penalty. */
+export type GameState = {
+  t: number;
+  period: number;
+  clock: number;
+  strength: string;
+  penalties: Penalty[];
+  goalies: [string, string];
+  netEmpty: [boolean, boolean];
+  timeouts: [number, number];
+  /** Units on the ice, as indices into Lines. special replaces them on a power play. */
+  units: { forwards: number; defence: number; special: "pp" | "pk" | null }[];
+  /** 0 spent to 100 fresh. null when the engine does not model it. */
+  energy: Record<string, number> | null;
+  players: Record<string, StatLine>;
+  teams: [TeamStat, TeamStat];
+  byPeriod: [number[], number[]];
+};
+export type Batch = { frames: Frame[]; events: MatchEvent[]; states: GameState[]; done: boolean };
+export type Finish = "REG" | "OT" | "SO";
+export type MatchReport = {
+  matchId: string;
+  engine: EngineInfo;
+  finish: Finish;
+  score: [number, number];
+  final: GameState;
+  /** Without routine passes when the game ran without tracking */
+  events: MatchEvent[];
+  injuries: { player: string; description: string; days: number }[];
+  stars: string[];
+};
+
+export type EngineInfo = {
+  id: string;
+  name: string;
+  version: string;
+  contract: number;
+  /** true labels every screen and saved result as preview data */
+  preview: boolean;
+  /** Commands whose effects the engine models. The rest are recorded. */
+  models: Command["type"][];
+};
+export interface MatchSession {
+  readonly setup: MatchSetup;
+  readonly time: number;
+  /** Runs until engine time reaches t or the game ends. Returns only what is new. */
+  advance(t: number): Promise<Batch>;
+  send(side: Side, command: Command): Promise<Receipt>;
+  /** Available once the game is over. */
+  report(): MatchReport;
+  close(): void;
+}
+export interface SimulationEngine {
+  readonly info: EngineInfo;
+  /** The same setup and command log must always produce the same game. */
+  open(setup: MatchSetup, log?: TimedCommand[]): Promise<MatchSession>;
+  /** Result only, for games nobody watches. Same score and statistics as open would give. */
+  result(setup: MatchSetup, log?: TimedCommand[]): Promise<MatchReport>;
+}
+
+export const other = (side: Side): Side => (side === "home" ? "away" : "home");
+export const sideIndex = (side: Side) => (side === "home" ? 0 : 1);
+export const emptyStats = (): StatLine => ({
+  g: 0,
+  a: 0,
+  sog: 0,
+  attempts: 0,
+  xg: 0,
+  toi: 0,
+  ppToi: 0,
+  pkToi: 0,
+  plusMinus: 0,
+  hits: 0,
+  blocks: 0,
+  pim: 0,
+  fow: 0,
+  fol: 0,
+  passes: 0,
+  passesCompleted: 0,
+  giveaways: 0,
+  takeaways: 0,
+  onFor: 0,
+  onAgainst: 0,
+  onXgFor: 0,
+  onXgAgainst: 0,
+  sa: 0,
+  ga: 0,
+  xga: 0,
+  hdsa: 0,
+  hdga: 0,
+});
+
+/** Problems that would stop an engine from starting. Empty when the sheet is playable. */
+export function checkSheet(sheet: TeamSheet): string[] {
+  const known = new Map(sheet.players.map((p) => [p.id, p]));
+  return checkLines(sheet.lines, known);
+}
+export function checkLines(l: Lines, known: Map<string, { position: Position }>): string[] {
+  const out: string[] = [];
+  if (l.forwards.length !== 4 || l.forwards.some((x) => x.length !== 3)) out.push("Four forward lines of three are needed.");
+  if (l.defence.length !== 3 || l.defence.some((x) => x.length !== 2)) out.push("Three defence pairs are needed.");
+  if (l.powerPlay.length !== 2 || l.powerPlay.some((x) => x.length !== 5)) out.push("Two power-play units of five are needed.");
+  if (l.penaltyKill.length !== 2 || l.penaltyKill.some((x) => x.length !== 4)) out.push("Two penalty-kill units of four are needed.");
+  const even = [...l.forwards.flat(), ...l.defence.flat()];
+  if (new Set(even).size !== even.length) out.push("A skater is in two even-strength spots.");
+  for (const unit of [...l.powerPlay, ...l.penaltyKill])
+    if (new Set(unit).size !== unit.length) out.push("A skater is twice in one special-teams unit.");
+  const skaters = [...even, ...l.powerPlay.flat(), ...l.penaltyKill.flat()];
+  if (skaters.some((id) => !known.has(id))) out.push("A line includes someone who is not dressed.");
+  if (skaters.some((id) => known.get(id)?.position === "G")) out.push("A goalie is in a skater spot.");
+  if (l.goalies[0] === l.goalies[1] || l.goalies.some((id) => known.get(id)?.position !== "G"))
+    out.push("Two different goalies are needed.");
+  return [...new Set(out)];
+}

@@ -1,0 +1,82 @@
+{
+ "engine": "blue-line-live 0.2.0",
+ "source": "league",
+ "range": [1, 2624],
+ "workers": 12,
+ "seconds": 23.8,
+ "games": 2624,
+ "failed": [],
+ "finishPct": {
+  "REG": 85.79,
+  "OT": 6.06,
+  "SO": 8.16
+ },
+ "derived": {
+  "savePct": 0.8996,
+  "shootingPct": 0.1059,
+  "goalsPerXg": 1.004,
+  "powerPlayPct": 19.26,
+  "assistsPerGoal": 0.688,
+  "centreDrawPct": 4.5,
+  "defenderGoalPct": 7.6,
+  "passPct": 89.3,
+  "homeWinPct": 50.5,
+  "oneGoalPct": 27.97
+ },
+ "perGameBothClubs": {
+  "minutes": [60.552, 1.48],
+  "shots": [62.47, 8.51],
+  "attempts": [93.581, 10.85],
+  "xg": [6.589, 1.05],
+  "hits": [151.337, 15.97],
+  "blocks": [17.441, 4.3],
+  "giveaways": [375.924, 42.71],
+  "takeaways": [375.924, 42.71],
+  "ppGoals": [1.14, 1.05],
+  "ppChances": [5.92, 2.39],
+  "pim": [11.861, 4.8],
+  "passes": [584.045, 43.48],
+  "passesCompleted": [521.772, 39.71],
+  "entries": [272.134, 19.69],
+  "entriesCarried": [231.507, 46.53],
+  "goals": [6.614, 2.58],
+  "assists": [4.551, 2.15],
+  "faceoffs": [45.868, 6.77],
+  "centreDraws": [4.172, 3.57],
+  "dGoals": [0.502, 0.73],
+  "sa": [62.087, 8.54],
+  "ga": [6.231, 2.56],
+  "homeWin": [0.505, 0.5],
+  "injuries": [0, 0],
+  "injuryDays": [0, 0],
+  "suspensions": [0, 0],
+  "emptyNet": [0.383, 0.6],
+  "margin": [2.639, 1.5],
+  "penalties": [5.931, 2.4],
+  "majors": [0, 0],
+  "topHits": [17.846, 4.64],
+  "topPoints": [2.113, 0.8],
+  "offside": [2.184, 1.75],
+  "icing": [9.523, 3.26]
+ },
+ "infractions": {
+  "Minor": 5.9307
+ },
+ "shotTypes": {
+  "none": 93.4813
+ },
+ "iceTime": {
+  "forwardLines": [
+   17.2,
+   16.3,
+   14,
+   12.8
+  ],
+  "pairs": [
+   21.8,
+   19.7,
+   17.3
+  ]
+ },
+ "msPerGame": 102
+}
