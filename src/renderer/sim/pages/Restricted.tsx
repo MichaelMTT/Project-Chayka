@@ -208,7 +208,10 @@ export function OfferSheets({ l }: { l: League }) {
             key: "cost",
             label: "Cost in picks",
             text: true,
-            value: (r) => roundsText(compensation(l, r.ask.salary)),
+            value: (r) => {
+              const text = roundsText(compensation(l, r.ask.salary));
+              return text[0].toUpperCase() + text.slice(1);
+            },
           },
           {
             key: "go",

@@ -95,11 +95,15 @@ if (!isMainThread) {
     for (let s = 0; s < seasons; s++) {
       const year = l.season,
         bad = [],
-        seen = [];
+        seen = [],
+        moves = new Map();
       for (let i = 0; i < 400 && l.season === year; i++) {
-        l = (await x.advance(l, pooled, l.phase === "Free agency" ? "month" : "phase")).league;
+        l = (await x.advance(l, pooled, l.phase === "Free agency" ? "week" : "month")).league;
         if (l.draft && x.onClock(l)) l = x.runDraft(l, true);
         else if (x.blocker(l)) l = x.assistantRoster(l);
+        // The career keeps only the latest moves, so count them as they come.
+        for (const m of l.moves)
+          if (m.date >= year + "-10-01") moves.set(m.date + m.kind + m.text, m.kind);
         if (l.phase === "Playoffs" && !seen.length) {
           const table = x.standings(l);
           const done = l.schedule.filter((g) => g.result && !g.series);
@@ -149,8 +153,7 @@ if (!isMainThread) {
       if (Object.values(l.players).some((p) => p.status === "rights" && x.ageOf(l, p) >= 23))
         bad.push("rights never settled");
       if (l.picks.some((k) => !k.owner)) bad.push("lost pick");
-      const n = (kind) =>
-        l.moves.filter((m) => m.kind === kind && m.date >= year + "-10-01").length;
+      const n = (kind) => [...moves.values()].filter((k) => k === kind).length;
       const active = Object.values(l.players).filter((p) => p.status === "club");
       rows.push({
         seed,

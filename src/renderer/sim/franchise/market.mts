@@ -525,7 +525,8 @@ export function judge(l: League, d: Deal): Verdict {
     const left = roster(l, owner)
       .filter((p) => !d.players[i].includes(p.id))
       .concat(into);
-    if (left.filter((p) => p.position === "G").length < 2)
+    const goalies = (list: Player[]) => list.filter((p) => p.position === "G").length;
+    if (goalies(left) < 2 && goalies(out) > goalies(into))
       problems.push(`${clubOf(l, owner).short} would have fewer than two goalies.`);
   });
   const value = (i: number, forClub: string) => {

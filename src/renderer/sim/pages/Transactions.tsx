@@ -237,7 +237,11 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   <small>
                     {p.position}, {ageOf(l, p)}
                     {p.contract ? `, ${money(hit(p))} × ${p.contract.years}` : ", unsigned"}
-                    {p.contract?.noTrade ? ", no trade" : p.status !== "club" ? ", affiliate" : ""}
+                    {p.contract?.noTrade
+                      ? ", no trade"
+                      : p.status === "minors"
+                        ? ", affiliate"
+                        : ""}
                   </small>
                 </label>
               ))}

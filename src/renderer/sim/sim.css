@@ -1822,3 +1822,13 @@ ol.fx-list li:not(:has(*))::before {
 .fx-term select {
   width: 100%;
 }
+.fx-offers h2 .fx-name {
+  margin: 0;
+  font: inherit;
+}
+.fx-offers h2 {
+  justify-content: flex-start;
+}
+form.fx-talks {
+  max-width: 34rem;
+}
