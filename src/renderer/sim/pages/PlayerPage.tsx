@@ -13,6 +13,7 @@ import {
 } from "../franchise/core.mts";
 import { callUp, release, sendDown } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
+import { isRestricted } from "../franchise/restricted.mts";
 import { report } from "../franchise/scouting.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { Crest, Empty, Rating } from "../ui/parts";
@@ -42,7 +43,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const where = {
     club: "",
     minors: "Affiliate",
-    rights: "Unsigned pick",
+    rights: isRestricted(l, p) ? "Restricted free agent" : "Unsigned pick",
     free: "Free agent",
     pool: `${l.season + 1} draft prospect`,
     retired: "Retired",

@@ -1,0 +1,160 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const f = "../../src/renderer/sim/franchise/";
+const load = async () =>
+  Object.assign(
+    {},
+    ...(await Promise.all(
+      ["core", "create", "market", "restricted", "storage"].map((n) => import(f + n + ".mts")),
+    )),
+  );
+/** A league on July 1 with one restricted free agent for the user and one for a rival. */
+async function summer() {
+  const x = await load();
+  const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 3 });
+  l.phase = "Free agency";
+  l.date = x.seasonDates(l.season).market;
+  l.picks = l.picks.filter((k) => k.year > l.season + 1);
+  const foe = l.clubs.find((c) => c.id !== l.user);
+  const rfa = (clubId) => {
+    const p = x
+      .roster(l, clubId)
+      .filter((q) => q.position !== "G")
+      .sort((a, b) => x.overall(b) - x.overall(a))[2];
+    p.birth = l.season - 23 + "-01-01";
+    Object.assign(p, { status: "rights", contract: null });
+    return p;
+  };
+  const mine = rfa(l.user),
+    theirs = rfa(foe.id);
+  // Room to sign people
+  for (const id of [l.user, foe.id])
+    for (const p of x.roster(l, id).slice(0, 6)) {
+      p.contract.salary = l.config.minimum;
+      if (p === x.roster(l, id)[5]) p.status = "minors";
+    }
+  return { x, l, foe, mine, theirs };
+}
+const upTo = (x, l, date) => {
+  while (l.date < date) {
+    l.date = x.addDays(l.date, 1);
+    x.restrictedDay(l);
+  }
+};
+
+test("arbitration: the award sits between the two sides and signs the player", async () => {
+  const { x, l, mine } = await summer();
+  let n = x.fileArbitration(l, mine.id);
+  assert.throws(() => x.fileArbitration(n, mine.id), /already set/);
+  assert.match(x.canSheet(n, n.players[mine.id], "other"), /arbitration/);
+  const h = n.hearings[0];
+  assert.ok(h.club < h.player);
+  assert.throws(() => x.arbitrationOffer(n, mine.id, h.player + 1), /Argue/);
+  n = x.arbitrationOffer(n, mine.id, h.club + 100000);
+  upTo(x, n, h.date);
+  const { award } = n.hearings.find((q) => q.playerId === mine.id);
+  assert.ok(award.salary >= h.club && award.salary <= h.player + 25000);
+  assert.match(x.canTalk(n, n.players[mine.id], n.user), /arbitrator/);
+  upTo(x, n, x.addDays(h.date, 2));
+  const p = n.players[mine.id];
+  assert.equal(p.status, "club");
+  assert.equal(p.contract.salary, award.salary);
+  assert.equal(
+    n.hearings.some((q) => q.playerId === mine.id),
+    false,
+  );
+});
+
+test("arbitration: walking away needs a large award and frees the player", async () => {
+  const { x, l, mine } = await summer();
+  const hearing = (salary) => ({
+    ...l,
+    hearings: [
+      {
+        playerId: mine.id,
+        clubId: l.user,
+        date: l.date,
+        club: 1,
+        player: 2,
+        award: { salary, years: 1 },
+      },
+    ],
+  });
+  assert.throws(() => x.answerAward(hearing(l.config.cap * 0.04), mine.id, false), /binding/);
+  const n = x.answerAward(hearing(l.config.cap * 0.08), mine.id, false);
+  assert.equal(n.players[mine.id].status, "free");
+  assert.equal(n.players[mine.id].clubId, null);
+  assert.equal(n.hearings.length, 0);
+});
+
+test("offer sheets: price, promised picks, matching and compensation", async () => {
+  const { x, l, foe, theirs } = await summer();
+  assert.throws(
+    () => x.offerSheet({ ...l, phase: "Regular season" }, theirs.id, { salary: 1e6, years: 1 }),
+    /July 1/,
+  );
+  const ask = x.asks(l, theirs, l.user);
+  const low = x.offerSheet(l, theirs.id, { salary: ask.salary * 0.9, years: ask.years });
+  assert.equal(low.accepted, false);
+  const terms = { salary: Math.round(ask.salary * 1.12), years: Math.min(7, ask.years) };
+  const r = x.offerSheet(l, theirs.id, terms);
+  assert.ok(r.accepted, r.text);
+  const [s] = r.league.sheets;
+  assert.equal(s.picks.length, x.compensation(l, terms.salary).length);
+  assert.ok(s.picks.length > 0, "a good player costs picks");
+  // A promised pick cannot be traded as well.
+  const deal = {
+    id: "t",
+    date: l.date,
+    clubs: [l.user, foe.id],
+    players: [[], []],
+    picks: [[s.picks[0]], []],
+  };
+  assert.match(x.judge(r.league, deal).problems.join(), /promised/);
+  assert.ok(x.checkLeague(JSON.parse(JSON.stringify(r.league))));
+
+  const poor = structuredClone(r.league);
+  poor.players[x.roster(poor, foe.id)[0].id].contract.salary = poor.config.cap;
+  upTo(x, poor, s.until);
+  assert.equal(poor.players[theirs.id].clubId, l.user, "a club with no cap space cannot match");
+  assert.equal(poor.players[theirs.id].contract.salary, terms.salary);
+  for (const id of s.picks) assert.equal(poor.picks.find((k) => k.id === id).owner, foe.id);
+  assert.equal(poor.sheets.length, 0);
+
+  const without = structuredClone(l);
+  for (const k of without.picks) if (k.original === l.user) k.owner = foe.id;
+  assert.throws(() => x.offerSheet(without, theirs.id, terms), /no longer own/);
+});
+
+test("offer sheets for your player: match, or take the picks", async () => {
+  const { x, l, foe, mine } = await summer();
+  const salary = Math.round(l.config.cap * 0.06),
+    picks = x.sheetPicks(l, foe.id, salary);
+  l.sheets.push({
+    id: "o1",
+    playerId: mine.id,
+    from: l.user,
+    to: foe.id,
+    salary,
+    years: 3,
+    until: x.addDays(l.date, 7),
+    picks,
+  });
+  assert.match(x.canTalk(l, mine, l.user), /offer sheet/);
+  const stay = x.answerSheet(l, "o1", true);
+  assert.equal(stay.players[mine.id].clubId, l.user);
+  assert.equal(stay.players[mine.id].contract.salary, salary);
+  assert.ok(picks.every((id) => stay.picks.find((k) => k.id === id).owner === foe.id));
+  const go = x.answerSheet(l, "o1", false);
+  assert.equal(go.players[mine.id].clubId, foe.id);
+  assert.ok(picks.every((id) => go.picks.find((k) => k.id === id).owner === l.user));
+  upTo(x, l, x.addDays(l.date, 7));
+  assert.equal(l.players[mine.id].clubId, foe.id, "no answer means the player leaves");
+});
+
+test("by the end of summer every rival's restricted free agent has an answer", async () => {
+  const { x, l, theirs } = await summer();
+  upTo(x, l, x.summerDates(l.season).settle);
+  assert.notEqual(l.players[theirs.id].status, "rights");
+  assert.equal(l.hearings.length, 0);
+});

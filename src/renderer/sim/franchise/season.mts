@@ -33,6 +33,7 @@ import {
   toMinors,
 } from "./market.mts";
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
+import { restrictedDay } from "./restricted.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import type { Focus, Game, League, Player, Ratings, Series, Staff } from "./types.mts";
 
@@ -203,6 +204,7 @@ function nextDay(l: League) {
   if (date === addDays(dates.market, -2) && l.phase === "Draft") keepOwn(l);
   if (date === dates.market && l.phase === "Draft") openMarket(l);
   if (l.phase === "Free agency") {
+    restrictedDay(l);
     clubsShop(l, date < addDays(dates.market, 10) ? l.clubs.length : 4);
     if (roll(l) < 0.05) incomingOffer(l);
     if (date === dates.camp) openCamp(l);
@@ -392,7 +394,7 @@ function keepOwn(l: League) {
       p.status === "minors"
         ? ageOf(l, p) < 25
         : restricted(l, p)
-          ? 0.95
+          ? 0.8
           : ageOf(l, p) > 34
             ? 0.2
             : 0.55;
@@ -425,7 +427,7 @@ function openMarket(l: League) {
     }
     if (!p.contract || --p.contract.years > 0) continue;
     if (p.clubId === l.user) left.push(p.name);
-    if (p.clubId === l.user && restricted(l, p))
+    if (restricted(l, p) && (p.clubId === l.user || overall(p) >= 71))
       Object.assign(p, { status: "rights", contract: null });
     else release(p);
   }
@@ -459,6 +461,8 @@ function openCamp(l: League) {
   l.series = [];
   l.season++;
   l.phase = "Training camp";
+  l.hearings = [];
+  l.sheets = [];
   for (const p of Object.values(l.players)) {
     const age = ageOf(l, p),
       ovr = overall(p);

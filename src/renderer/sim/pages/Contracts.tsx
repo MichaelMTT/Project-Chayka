@@ -18,9 +18,10 @@ import { basicCols, dealCols, nameCol } from "../ui/bits";
 import { Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
+import { OwnRestricted } from "./Restricted";
 
 type Row = { p: Player };
-const tabs = ["Payroll", "Extensions", "League caps"] as const;
+const tabs = ["Payroll", "Extensions", "Restricted", "League caps"] as const;
 export function Contracts({ l }: { l: League }) {
   const [tab, setTab] = useTab("Contracts", tabs);
   const cap = payroll(l, l.user);
@@ -179,6 +180,7 @@ export function Contracts({ l }: { l: League }) {
           ]}
         />
       )}
+      {tab === "Restricted" && <OwnRestricted l={l} />}
       {tab === "League caps" && (
         <Table
           label="League caps"

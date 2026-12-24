@@ -117,6 +117,12 @@ export function asks(l: League, p: Player, clubId: string): Ask {
       : "Free agent",
   };
 }
+/** Picks promised in a pending offer sheet or a conditional trade. They cannot be traded again. */
+export const lockedPicks = (l: League) =>
+  new Set([
+    ...l.sheets.flatMap((s) => s.picks),
+    ...l.conditions.flatMap((c) => (c.otherwise ? [c.pick, c.otherwise] : [c.pick])),
+  ]);
 export type Reply = { answer: "accept" | "counter" | "reject"; text: string; ask: Ask };
 /** Shown before sending, so the user knows how an offer compares with what the player wants. */
 export function interest(
@@ -132,7 +138,13 @@ export function interest(
 }
 export function canTalk(l: League, p: Player, clubId: string): string | null {
   if (p.status === "retired" || p.status === "pool") return "This player cannot sign.";
-  if (p.clubId && p.clubId !== clubId) return "This player is under contract with another club.";
+  if (p.clubId && p.clubId !== clubId)
+    return p.status === "rights"
+      ? "Another club holds this player's rights."
+      : "This player is under contract with another club.";
+  if (l.sheets.some((s) => s.playerId === p.id)) return "The player has signed an offer sheet.";
+  if (l.hearings.some((h) => h.playerId === p.id && h.award))
+    return "The arbitrator has decided this contract.";
   if (p.clubId === clubId && p.contract && p.contract.years > 1)
     return "Extensions open in the last season of a contract.";
   if ((l.talks[p.id]?.until ?? "") > l.date)
@@ -216,6 +228,8 @@ export function sign(
     freshNumber(l, p);
   }
   delete l.talks[p.id];
+  l.hearings = l.hearings.filter((h) => h.playerId !== p.id);
+  l.sheets = l.sheets.filter((s) => s.playerId !== p.id);
   const text = `${p.name}, ${offer.years} year${offer.years > 1 ? "s" : ""} at ${money(offer.salary)}`;
   logMove(l, extension ? "Extension" : "Signing", text, clubId);
   if (clubId === l.user)
@@ -436,6 +450,7 @@ export function judge(l: League, d: Deal): Verdict {
   const share = (id: string) => d.retain?.[id] ?? 0;
   /** What the new club would pay, and what the old one keeps */
   const cost = (id: string) => hit(l.players[id]) - kept(l.players[id], share(id));
+  const locked = lockedPicks(l);
   [0, 1].forEach((i) => {
     const owner = d.clubs[i];
     for (const id of d.players[i]) {
@@ -444,6 +459,8 @@ export function judge(l: League, d: Deal): Verdict {
         problems.push(`${p.name} is no longer with ${clubOf(l, owner).short}.`);
       if (p.contract?.noTrade) problems.push(`${p.name} has a no-trade clause.`);
       if (l.waivers.some((w) => w.playerId === id)) problems.push(`${p.name} is on waivers.`);
+      if (l.sheets.some((s) => s.playerId === id) || l.hearings.some((h) => h.playerId === id))
+        problems.push(`${p.name}'s next contract is being decided.`);
       const before = p.contract?.retained ?? [];
       if (before.some((r) => r.clubId === d.clubs[1 - i]))
         problems.push(
@@ -468,9 +485,11 @@ export function judge(l: League, d: Deal): Verdict {
       problems.push(
         `${clubOf(l, owner).short} can keep at most ${money(l.config.cap * retainLimit.cap)} of salary.`,
       );
-    for (const id of d.picks[i])
+    for (const id of d.picks[i]) {
       if (l.picks.find((k) => k.id === id)?.owner !== owner)
         problems.push("A pick has already moved.");
+      if (locked.has(id)) problems.push("A pick is promised in another deal.");
+    }
     const cap = payroll(l, owner);
     const moving = (ids: string[]) =>
       ids.map((id) => l.players[id]).filter((p) => p.status === "club");

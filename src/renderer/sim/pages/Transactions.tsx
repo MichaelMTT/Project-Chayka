@@ -16,8 +16,9 @@ import { basicCols, clubCol, dealCols, nameCol } from "../ui/bits";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { act, openPlayer, use, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
+import { OfferSheets } from "./Restricted";
 
-const tabs = ["Trade", "Offers", "Free agents", "Waivers", "Log"] as const;
+const tabs = ["Trade", "Offers", "Free agents", "Offer sheets", "Waivers", "Log"] as const;
 type Row = { p: Player };
 export function Transactions({ l }: { l: League }) {
   const [tab, setTab] = useTab("Transactions", tabs);
@@ -50,6 +51,7 @@ export function Transactions({ l }: { l: League }) {
         />
       )}
       {tab === "Free agents" && <FreeAgents l={l} />}
+      {tab === "Offer sheets" && <OfferSheets l={l} />}
       {tab === "Waivers" && (
         <Table
           label="Waivers"
