@@ -1,5 +1,35 @@
 # jsim19 progress
 
+## v1.4 packaged checks and matchup report
+
+Branch `jsim19/v14-franchise-reports` starts at `c5d5ed254160f48d3d88c99e5657028bd827406e`, identical to v1.4.0. Report commit `033733660077bb8288183f55fc575dca2e28fd78`.
+
+### Packaged workflow reproduction
+
+Windows, disposable manual BeAGM1, Anaheim Ducks, November 1, 2026. Used separate copies of installed 1.3.0 and 1.4.0 with an Electron test entry point, one isolated profile and unchanged packaged renderers. Tested profile continuity across package versions and a 1.4 restart. The user installed the upgrade. Installer execution and second-PC discovery were not tested here.
+
+1. Seed a roster assignment, watchlist and individual test portrait under 1.3. Open the same revision in 1.4 and restart. Storage values matched and the app reported Custom portrait.
+2. Switch NHL/AHL Overview and Roster. The affiliate leaders included Phillips with 16 points. Rotating lineup groups shifted the action bar by 0 px. In Edit NHL lineup fill gaps, drag the first two occupied forward slots to swap, use Enter on both Swap buttons, clear the second slot and drop into it. All passed using synthetic drag events and Chromium keyboard input.
+3. In Statistics choose goalies and AHL. Move GP before SV/G in Customize columns. Advance to page 2 and open Full profile, then Back. AHL and G persisted. Reordering reset the page to 1. A separate pass without reordering retained page 2. The preference survived restart.
+4. Under Results choose All NHL teams, open a score and go back. The team scope persisted. Captured companion summaries for Tampa Bay at Nashville (REG), Buffalo at Los Angeles (OT) and Florida at Winnipeg (SO). Only final scores and finish were verified here.
+5. In Studio open Players, search Husso, open Full profile and return. Search persisted. Teams and Change Log opened. The latter had no prior revision in this isolated profile.
+
+| Emulated display | CSS viewport | AHL goalie pages for 69 records |
+| --- | --- | --- |
+| 1920 × 1080 | 1920 × 1080 | 6 |
+| 3440 × 1440 | 3440 × 1440 | 4 |
+| 1920 × 1080 at 125% | 1536 × 864 | 10 |
+
+### First feature batch
+
+In the rebuilt UI choose Overview → Matchup report. Ottawa at Anaheim showed both Kreider and Terry on six assists. The goalie table includes Brossoit’s Anaheim appearance sample even after reassignment. Club totals follow stored team, season, league and stage identifiers. The next fixture determines preseason versus regular season. Missing samples stay unavailable. The report fit the three viewports above and 1024 × 768 with no horizontal overflow. Back returned to Overview.
+
+The only integration is in Overview.tsx using the existing WorkspaceDialog and browse callback. No shared shell, styles, native writes or parser changes. Production build passed, 72 Node tests passed with zero skips, and git diff --check passed. No Python fixtures added.
+
+### Remaining batches
+
+No new direct NHL 27 checks in this pass. Next compare AHL player totals, decisions and standings with game screens. Keep affiliate schedules unavailable until verified. Then capture in-game REG/OT/SO evidence and coordinate Results integration, followed by scouting and career comparisons and two-profile commissioner planning.
+
 ## In-game follow-up for comments 4, 5 and 12
 
 This supersedes the initial estimates below. Tests used isolated copies on NHL 27. All 21 files in the original save manifest retained their hashes. No game data is included here.

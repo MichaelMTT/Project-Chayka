@@ -1,3 +1,4 @@
+import { MatchupReport } from "./MatchupReport";
 import { outcome } from "./feedback.mjs";
 import { Injuries } from "./InjuryReport";
 import { PlanningBackup } from "./PlanningBackup";
@@ -341,7 +342,7 @@ export default function Overview({
             <div className="matchup-date"><small>Next game</small><time>{next.day}</time><span>{next.preseason ? "Preseason" : "Regular season"}</span></div>
             <MatchupClub d={d} team={next.teams[0]} side="Home" />
           </div>
-          <MatchupLeaders d={d} teamIds={[next.teams[1], next.teams[0]]} gameType={preseason ? 9 : 0} league={0} browse={browse} />
+          <MatchupLeaders d={d} teamIds={[next.teams[1], next.teams[0]]} gameType={next.preseason ? 9 : 0} league={0} browse={browse} />
         </div>
       )}
       <div className="dashboard-performers">
@@ -404,6 +405,9 @@ export default function Overview({
       <div className="overview-actions">
         <WorkspaceDialog label="Planning backup"><PlanningBackup /></WorkspaceDialog>
         {multiplayer && <WorkspaceDialog label="GM inbox"><GMInbox key={d.version} d={d} open={(p) => browse(p.team, p)} /></WorkspaceDialog>}
+        {next && <WorkspaceDialog label="Matchup report">
+          <MatchupReport d={d} game={next} browse={browse} />
+        </WorkspaceDialog>}
         <WorkspaceDialog label="Roster outlook"><RosterOutlook d={d} open={(p) => browse(p.team, p)} /></WorkspaceDialog>
         <WorkspaceDialog label="Customize overview"><div className="flex flex-wrap gap-5">
           {widgets.map((w) => (
