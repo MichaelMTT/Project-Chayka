@@ -22,6 +22,7 @@ Branch `jsim19/engine-merge` from `michael/franchise-engine` at `4f4e84d`. It ha
 - Build passed. JavaScript 188 passed, 0 failed, 0 skipped. `git diff --check` was clean.
 - Python 225 passed, 1 failed, 8 skipped. The failure is `test_staged_app_keeps_relative_helpers`, which needs symlink rights. This worktree has no `.venv`, so the one in the main checkout was used.
 - `docs/validation/careers-0.3.0.json` was run again: 36 seasons, 0 failed, 0 with problems, no club over the cap at any monthly check and no season without a statistics check.
+- `docs/validation/careers-0.3.0-full.json`, 32 clubs and 82 games, was run again too: 3 seasons, 5,915 games, 0 failed, 0 with problems, no club over the cap at any monthly check.
 - Not checked: the app window, since nothing in the interface changed, and anything in NHL 27.
 
 ### Next
