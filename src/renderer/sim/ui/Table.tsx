@@ -4,7 +4,25 @@ import { Empty } from "./parts";
 
 export type Col<T> = Column<T> & { show?: (row: T) => ReactNode };
 /** The v2 sheet: sortable headings, a sticky first column and paging for long lists. */
-export function Table<T>({ rows, cols, id, sort, size = 50, selected, empty = "Nothing here.", label }: { rows: T[]; cols: Col<T>[]; id: (row: T) => string; sort?: Sort; size?: number; selected?: (row: T) => boolean; empty?: string; label: string }) {
+export function Table<T>({
+  rows,
+  cols,
+  id,
+  sort,
+  size = 50,
+  selected,
+  empty = "Nothing here.",
+  label,
+}: {
+  rows: T[];
+  cols: Col<T>[];
+  id: (row: T) => string;
+  sort?: Sort;
+  size?: number;
+  selected?: (row: T) => boolean;
+  empty?: string;
+  label: string;
+}) {
   const t = useSort(rows, cols, sort);
   const [page, setPage] = useState(0);
   const count = Math.max(1, Math.ceil(rows.length / size)),

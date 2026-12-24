@@ -50,7 +50,11 @@ export function Start() {
             if (!f) return;
             try {
               const l = checkLeague(JSON.parse(await f.text()));
-              if (saved?.some((s) => s.id === l.id) && !confirm("You already have this career. Replace it with the file?")) return;
+              if (
+                saved?.some((s) => s.id === l.id) &&
+                !confirm("You already have this career. Replace it with the file?")
+              )
+                return;
               enter(l);
             } catch (x) {
               fail(x);
@@ -59,7 +63,9 @@ export function Start() {
         />
       </div>
       <h2>Your careers</h2>
-      {saved && !saved.length && <p className="fx-empty">No careers yet. Start one, or import a career file.</p>}
+      {saved && !saved.length && (
+        <p className="fx-empty">No careers yet. Start one, or import a career file.</p>
+      )}
       <ul className="fx-saves">
         {saved?.map((l) => (
           <li key={l.id}>
@@ -78,7 +84,8 @@ export function Start() {
             </button>
             <button
               onClick={() => {
-                if (confirm(`Delete the ${clubName(l, l.user)} career? This cannot be undone.`)) void remove(l.id).then(read, fail);
+                if (confirm(`Delete the ${clubName(l, l.user)} career? This cannot be undone.`))
+                  void remove(l.id).then(read, fail);
               }}
             >
               Delete
@@ -98,22 +105,47 @@ function Create({ onBack }: { onBack: () => void }) {
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
   const clubs = data
-    ? data.file.clubs.map((x) => ({ city: x.city, nickname: x.nickname, short: x.short, field: x.field ?? "#38383c", trim: x.trim ?? "#d6d6da" }))
-    : clubSeeds.slice(0, c.clubs).map(([city, nickname, s, field, trim]) => ({ city, nickname, short: s, field, trim }));
+    ? data.file.clubs.map((x) => ({
+        city: x.city,
+        nickname: x.nickname,
+        short: x.short,
+        field: x.field ?? "#38383c",
+        trim: x.trim ?? "#d6d6da",
+      }))
+    : clubSeeds
+        .slice(0, c.clubs)
+        .map(([city, nickname, s, field, trim]) => ({ city, nickname, short: s, field, trim }));
   const per = Math.max(1, clubs.length / 4);
   const chosen = clubs.some((x) => x.short === short) ? short : clubs[0]?.short;
   const config = data ? { ...c, clubs: data.file.clubs.length as Config["clubs"] } : c;
-  const wrong = [...checkConfig(config), ...(data?.errors ?? []), ...(data && !agreed ? ["Confirm that you may use this data."] : [])];
-  const number = (k: "games" | "cap" | "floor" | "minimum" | "roster" | "draftRounds" | "startYear", label: string, step = 1) => (
+  const wrong = [
+    ...checkConfig(config),
+    ...(data?.errors ?? []),
+    ...(data && !agreed ? ["Confirm that you may use this data."] : []),
+  ];
+  const number = (
+    k: "games" | "cap" | "floor" | "minimum" | "roster" | "draftRounds" | "startYear",
+    label: string,
+    step = 1,
+  ) => (
     <label>
       {label}
-      <input type="number" step={step} value={c[k]} onChange={(e) => put({ [k]: Math.round(+e.target.value) })} />
+      <input
+        type="number"
+        step={step}
+        value={c[k]}
+        onChange={(e) => put({ [k]: Math.round(+e.target.value) })}
+      />
     </label>
   );
   function create() {
     setError("");
     try {
-      enter(data ? leagueFromFile(config, data, chosen, "The user confirmed they may use this data.") : createLeague(c, chosen.toLowerCase()));
+      enter(
+        data
+          ? leagueFromFile(config, data, chosen, "The user confirmed they may use this data.")
+          : createLeague(c, chosen.toLowerCase()),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -131,7 +163,11 @@ function Create({ onBack }: { onBack: () => void }) {
                   {divisions[d]} <span className="fx-muted">{conferences[d]}</span>
                 </legend>
                 {clubs.slice(d * per, (d + 1) * per).map((x) => (
-                  <button key={x.short} aria-pressed={x.short === chosen} onClick={() => setShort(x.short)}>
+                  <button
+                    key={x.short}
+                    aria-pressed={x.short === chosen}
+                    onClick={() => setShort(x.short)}
+                  >
                     <Crest club={x} size={34} />
                     <span>
                       {x.city} <b>{x.nickname}</b>
@@ -148,10 +184,30 @@ function Create({ onBack }: { onBack: () => void }) {
             Name
             <input value={c.name} maxLength={50} onChange={(e) => put({ name: e.target.value })} />
           </label>
-          {!data && <Pick label="Clubs" value={String(c.clubs)} list={["8", "16", "24", "32"]} onChange={(v) => put({ clubs: +v as Config["clubs"], playoffClubs: Math.min(c.playoffClubs, +v) })} />}
+          {!data && (
+            <Pick
+              label="Clubs"
+              value={String(c.clubs)}
+              list={["8", "16", "24", "32"]}
+              onChange={(v) =>
+                put({ clubs: +v as Config["clubs"], playoffClubs: Math.min(c.playoffClubs, +v) })
+              }
+            />
+          )}
           {number("games", "Games per club")}
-          <Pick label="Playoff clubs" value={String(c.playoffClubs)} list={["4", "8", "16"].filter((x) => +x <= config.clubs)} onChange={(v) => put({ playoffClubs: +v })} />
-          <Pick label="Playoff series" value={String(c.bestOf)} list={["3", "5", "7"]} names={{ 3: "Best of 3", 5: "Best of 5", 7: "Best of 7" }} onChange={(v) => put({ bestOf: +v as Config["bestOf"] })} />
+          <Pick
+            label="Playoff clubs"
+            value={String(c.playoffClubs)}
+            list={["4", "8", "16"].filter((x) => +x <= config.clubs)}
+            onChange={(v) => put({ playoffClubs: +v })}
+          />
+          <Pick
+            label="Playoff series"
+            value={String(c.bestOf)}
+            list={["3", "5", "7"]}
+            names={{ 3: "Best of 3", 5: "Best of 5", 7: "Best of 7" }}
+            onChange={(v) => put({ bestOf: +v as Config["bestOf"] })}
+          />
           {number("cap", "Salary cap", 500000)}
           {number("floor", "Cap floor", 500000)}
           {number("minimum", "Minimum salary", 25000)}
@@ -159,13 +215,27 @@ function Create({ onBack }: { onBack: () => void }) {
           {number("draftRounds", "Draft rounds")}
           {number("startYear", "First season")}
           <label className="fx-check">
-            <input type="checkbox" checked={c.injuries} onChange={(e) => put({ injuries: e.target.checked })} /> Injuries
+            <input
+              type="checkbox"
+              checked={c.injuries}
+              onChange={(e) => put({ injuries: e.target.checked })}
+            />{" "}
+            Injuries
           </label>
           <label className="fx-check">
-            <input type="checkbox" checked={c.tradeDeadline} onChange={(e) => put({ tradeDeadline: e.target.checked })} /> Trade deadline
+            <input
+              type="checkbox"
+              checked={c.tradeDeadline}
+              onChange={(e) => put({ tradeDeadline: e.target.checked })}
+            />{" "}
+            Trade deadline
           </label>
           <h2>Players</h2>
-          <p className="fx-muted">{data ? `${data.file.name}: ${data.file.clubs.length} clubs, ${data.file.players.length} players` : "Original Blue Line clubs and players."}</p>
+          <p className="fx-muted">
+            {data
+              ? `${data.file.name}: ${data.file.clubs.length} clubs, ${data.file.players.length} players`
+              : "Original Blue Line clubs and players."}
+          </p>
           <label className="fx-file">
             Use your own roster file (.json or .csv)
             <input
@@ -193,7 +263,8 @@ function Create({ onBack }: { onBack: () => void }) {
                 </p>
               ))}
               <label className="fx-check">
-                <input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} /> I own this data or have permission to use it.
+                <input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} />{" "}
+                I own this data or have permission to use it.
               </label>
               <button onClick={() => setData(null)}>Use the original players instead</button>
             </>

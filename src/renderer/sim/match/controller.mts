@@ -1,7 +1,25 @@
-import type { Command, EngineInfo, MatchEvent, MatchReport, MatchSession, MatchSetup, Receipt, Side, SimulationEngine, TimedCommand } from "../engine/contract.mts";
+import type {
+  Command,
+  EngineInfo,
+  MatchEvent,
+  MatchReport,
+  MatchSession,
+  MatchSetup,
+  Receipt,
+  Side,
+  SimulationEngine,
+  TimedCommand,
+} from "../engine/contract.mts";
 import { inMode, LEAD, sample, speeds, Tape, TAIL, type Mode } from "./playback.mts";
 
-export type Replay = { from: number; to: number; back: number; resume: boolean; event: MatchEvent; speed: number };
+export type Replay = {
+  from: number;
+  to: number;
+  back: number;
+  resume: boolean;
+  event: MatchEvent;
+  speed: number;
+};
 type Options = { log?: TimedCommand[]; mode?: Mode; speed?: number; autoReplay?: boolean };
 /**
  * Runs one match for the screen: keeps the engine a little ahead of the viewer, moves the viewing
@@ -37,7 +55,12 @@ export class MatchController {
   #handled = new Set<number>();
 
   static async open(engine: SimulationEngine, setup: MatchSetup, options: Options = {}) {
-    const c = new MatchController(await engine.open(setup, options.log), setup, options, engine.info);
+    const c = new MatchController(
+      await engine.open(setup, options.log),
+      setup,
+      options,
+      engine.info,
+    );
     await c.#pump();
     return c;
   }
@@ -62,9 +85,12 @@ export class MatchController {
   get ahead() {
     return this.#session.time;
   }
-  /** Commands to replay this game, in the form the engine takes. */
+  /** Commands to replay this game, oldest first, in the form the engine takes. */
   get log(): TimedCommand[] {
-    return this.receipts.filter((r) => r.status === "accepted").map(({ at, side, command }) => ({ at, side, command }));
+    return this.receipts
+      .filter((r) => r.status === "accepted")
+      .map(({ at, side, command }) => ({ at, side, command }))
+      .reverse();
   }
 
   async #pump() {
@@ -132,7 +158,11 @@ export class MatchController {
   #go(to: number) {
     const from = this.time;
     if (this.mode !== "Instant")
-      for (let i = Tape.at(this.tape.events, from) + 1; i < this.tape.events.length && this.tape.events[i].t <= to; i++) {
+      for (
+        let i = Tape.at(this.tape.events, from) + 1;
+        i < this.tape.events.length && this.tape.events[i].t <= to;
+        i++
+      ) {
         const e = this.tape.events[i];
         if (this.#handled.has(e.id)) continue;
         this.#handled.add(e.id);
@@ -141,7 +171,11 @@ export class MatchController {
           this.goal = { event: e, left: this.speed > 16 ? 1.2 : 3 };
           break;
         }
-        if (e.type === "period-end" && !this.#last(e) && !["Key", "Goals only"].includes(this.mode)) {
+        if (
+          e.type === "period-end" &&
+          !this.#last(e) &&
+          !["Key", "Goals only"].includes(this.mode)
+        ) {
           to = e.t;
           this.intermission = e;
           this.playing = false;
@@ -196,7 +230,14 @@ export class MatchController {
   watch(event: MatchEvent, auto = false) {
     const back = this.replay?.back ?? this.time;
     const resume = this.replay?.resume ?? (auto || this.playing);
-    this.replay = { from: Math.max(0, event.t - 6), to: event.t + 1.5, back, resume, event, speed: auto ? 1.5 : 1 };
+    this.replay = {
+      from: Math.max(0, event.t - 6),
+      to: event.t + 1.5,
+      back,
+      resume,
+      event,
+      speed: auto ? 1.5 : 1,
+    };
     this.time = this.replay.from;
     this.goal = null;
     this.#tell();

@@ -24,7 +24,8 @@ const line = (g: G, x: number, y: number, X: number, Y: number, color: string, w
     g.moveTo(x, y);
     g.lineTo(X, Y);
   });
-const circle = (g: G, x: number, y: number, r: number, color: string, width = 1 / 6) => stroke(g, color, width, () => g.arc(x, y, r, 0, Math.PI * 2));
+const circle = (g: G, x: number, y: number, r: number, color: string, width = 1 / 6) =>
+  stroke(g, color, width, () => g.arc(x, y, r, 0, Math.PI * 2));
 const dot = (g: G, x: number, y: number, r: number, color: string) => {
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
@@ -33,7 +34,11 @@ const dot = (g: G, x: number, y: number, r: number, color: string) => {
 };
 
 /** Regulation markings in feet around centre ice. Shared by the match, shot maps and heatmaps. */
-export function drawIce(g: G, club: { short: string; field: string; trim: string } | null, quiet = false) {
+export function drawIce(
+  g: G,
+  club: { short: string; field: string; trim: string } | null,
+  quiet = false,
+) {
   const { halfLength: L, halfWidth: W, goalLine, blueLine } = RINK;
   boards(g, 1.6);
   g.fillStyle = quiet ? "#3a3c42" : "#c9a23c";

@@ -28,7 +28,8 @@ app.on("will-quit", () => child?.stdin.end());
 app
   .whenReady()
   .then(async () => {
-    if (process.argv.includes("--standalone")) {
+    const page = process.argv.includes("--franchise") ? "franchise/franchise" : process.argv.includes("--standalone") ? "match" : null;
+    if (page) {
       const win = new BrowserWindow({
         width: 1440, height: 940, minWidth: 940, minHeight: 640,
         backgroundColor: "#090909", autoHideMenuBar: true,
@@ -36,7 +37,7 @@ app
       });
       win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       win.webContents.on("will-navigate", e => e.preventDefault());
-      await win.loadFile(path.join(root, "dist/match.html"));
+      await win.loadFile(path.join(root, `dist/${page}.html`));
       return;
     }
     const token = require("node:crypto").randomBytes(32).toString("hex");

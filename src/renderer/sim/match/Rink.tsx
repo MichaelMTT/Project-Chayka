@@ -6,12 +6,35 @@ import { sample, Tape } from "./playback.mts";
 
 export const cameras = ["Full rink", "Broadcast", "Follow puck", "Zone"] as const;
 export type Camera = (typeof cameras)[number];
-export type View = { camera: Camera; names: boolean; trail: boolean; passes: boolean; shots: boolean; energy: boolean };
-export const defaultView: View = { camera: "Full rink", names: false, trail: true, passes: true, shots: true, energy: false };
+export type View = {
+  camera: Camera;
+  names: boolean;
+  trail: boolean;
+  passes: boolean;
+  shots: boolean;
+  energy: boolean;
+};
+export const defaultView: View = {
+  camera: "Full rink",
+  names: false,
+  trail: true,
+  passes: true,
+  shots: true,
+  energy: false,
+};
 type G = CanvasRenderingContext2D;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-function ring(g: G, x: number, y: number, r: number, color: string, width: number, from = 0, to = Math.PI * 2) {
+function ring(
+  g: G,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  width: number,
+  from = 0,
+  to = Math.PI * 2,
+) {
   g.beginPath();
   g.arc(x, y, r, from, to);
   g.strokeStyle = color;
@@ -45,7 +68,8 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
     const canvas = ref.current!,
       g = canvas.getContext("2d")!;
     const [home, away] = match.setup.teams;
-    const paint = () => iceImage({ short: home.short, field: home.colors.field, trim: home.colors.trim });
+    const paint = () =>
+      iceImage({ short: home.short, field: home.colors.field, trim: home.colors.trim });
     let ice = paint(),
       live = true;
     // The centre-ice letters need the display font.
@@ -53,7 +77,9 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
       if (live) ice = paint();
     });
     const who = new Map<string, PlayerSheet & { side: 0 | 1 }>();
-    match.setup.teams.forEach((t, i) => t.players.forEach((p) => who.set(p.id, { ...p, side: i as 0 | 1 })));
+    match.setup.teams.forEach((t, i) =>
+      t.players.forEach((p) => who.set(p.id, { ...p, side: i as 0 | 1 })),
+    );
     let width = 0,
       height = 0,
       ratio = 1;
@@ -83,7 +109,10 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
       const v = latest.current,
         { puck } = s,
         t = match.time;
-      const base = Math.min(width / ((RINK.halfLength + MARGIN) * 2), height / ((RINK.halfWidth + MARGIN) * 2));
+      const base = Math.min(
+        width / ((RINK.halfLength + MARGIN) * 2),
+        height / ((RINK.halfWidth + MARGIN) * 2),
+      );
 
       const kind = match.replay ? "Follow puck" : v.camera;
       if (Math.abs(puck.x) > 32) zone = Math.sign(puck.x);
@@ -96,7 +125,9 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
             : kind === "Zone"
               ? { zoom: 1.7, x: zone * 56, y: 0 }
               : { zoom: 1, x: 0, y: 0 };
-      const ease = calm ? 1 : 1 - Math.exp(-dt * (kind === "Follow puck" ? 3.2 : 2.2) * clamp(match.speed / 6, 1, 6));
+      const ease = calm
+        ? 1
+        : 1 - Math.exp(-dt * (kind === "Follow puck" ? 3.2 : 2.2) * clamp(match.speed / 6, 1, 6));
       cam.zoom += (want.zoom - cam.zoom) * ease;
       cam.x += (want.x - cam.x) * ease;
       cam.y += (want.y - cam.y) * ease;
@@ -112,7 +143,13 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
       g.scale(scale, scale);
       g.translate(-cam.x, -cam.y);
       g.imageSmoothingQuality = "high";
-      g.drawImage(ice, -RINK.halfLength - MARGIN, -RINK.halfWidth - MARGIN, (RINK.halfLength + MARGIN) * 2, (RINK.halfWidth + MARGIN) * 2);
+      g.drawImage(
+        ice,
+        -RINK.halfLength - MARGIN,
+        -RINK.halfWidth - MARGIN,
+        (RINK.halfLength + MARGIN) * 2,
+        (RINK.halfWidth + MARGIN) * 2,
+      );
 
       // Recent passes and shots stay visible for about a second of real time.
       const pace = match.replay ? 1 : match.speed;
@@ -122,11 +159,34 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
         const e = events[i];
         const fade = 1 - (t - e.t) / keep;
         const club = e.side ? match.setup.teams[sideIndex(e.side)] : home;
-        if (v.passes && e.type === "pass" && pace <= 16) arrow(g, e, e.outcome === "complete" ? club.colors.field : "#8a8f98", 0.35, true, fade * 0.7);
+        if (v.passes && e.type === "pass" && pace <= 16)
+          arrow(
+            g,
+            e,
+            e.outcome === "complete" ? club.colors.field : "#8a8f98",
+            0.35,
+            true,
+            fade * 0.7,
+          );
         if (v.shots && ["shot", "goal", "shootout"].includes(e.type)) {
           const goal = e.outcome === "goal";
-          arrow(g, e, goal ? "#e8a200" : club.colors.field, goal ? 0.9 : 0.55, e.outcome === "blocked", fade);
-          if (goal && e.to) ring(g, e.to.x, e.to.y, 3 + (calm ? 3 : (1 - fade) * 14), `rgba(232,162,0,${fade})`, 0.8);
+          arrow(
+            g,
+            e,
+            goal ? "#e8a200" : club.colors.field,
+            goal ? 0.9 : 0.55,
+            e.outcome === "blocked",
+            fade,
+          );
+          if (goal && e.to)
+            ring(
+              g,
+              e.to.x,
+              e.to.y,
+              3 + (calm ? 3 : (1 - fade) * 14),
+              `rgba(232,162,0,${fade})`,
+              0.8,
+            );
         }
       }
       if (v.trail) {
@@ -149,7 +209,10 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
         const dark = p.side === 0,
           goalie = p.position === "G";
         const has = s.frame.carrier === b.id;
-        const angle = Math.hypot(b.vx, b.vy) > 2 ? Math.atan2(b.vy, b.vx) : Math.atan2(puck.y - b.y, puck.x - b.x);
+        const angle =
+          Math.hypot(b.vx, b.vy) > 2
+            ? Math.atan2(b.vy, b.vx)
+            : Math.atan2(puck.y - b.y, puck.x - b.x);
         g.save();
         g.translate(b.x, b.y);
         g.beginPath();
@@ -187,7 +250,17 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
         g.strokeStyle = dark ? trim : field;
         g.stroke();
         const left = energy?.[b.id];
-        if (left !== undefined && !goalie) ring(g, 0, 0, r + 0.4, left > 60 ? "#2c9c63" : left > 35 ? "#d9940f" : "#d23b3b", 0.45, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * left) / 100);
+        if (left !== undefined && !goalie)
+          ring(
+            g,
+            0,
+            0,
+            r + 0.4,
+            left > 60 ? "#2c9c63" : left > 35 ? "#d9940f" : "#d23b3b",
+            0.45,
+            -Math.PI / 2,
+            -Math.PI / 2 + (Math.PI * 2 * left) / 100,
+          );
         g.fillStyle = dark ? "#fff" : field;
         g.font = '800 2.9px "Barlow Condensed", sans-serif';
         g.textAlign = "center";
@@ -227,5 +300,12 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
       size.disconnect();
     };
   }, [match]);
-  return <canvas ref={ref} className="mx-ice" role="img" aria-label="Overhead rink with every skater, both goalies and the puck. The play-by-play describes the same events." />;
+  return (
+    <canvas
+      ref={ref}
+      className="mx-ice"
+      role="img"
+      aria-label="Overhead rink with every skater, both goalies and the puck. The play-by-play describes the same events."
+    />
+  );
 }

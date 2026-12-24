@@ -3,19 +3,41 @@ import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import { overallAs } from "../franchise/core.mts";
 import { Energy, Rating } from "./parts";
 
-type Spot = { group: "forwards" | "defence" | "powerPlay" | "penaltyKill" | "goalies"; unit: number; at: number };
+type Spot = {
+  group: "forwards" | "defence" | "powerPlay" | "penaltyKill" | "goalies";
+  unit: number;
+  at: number;
+};
 const groups = {
   forwards: { title: "Forward lines", unit: "Line", spots: ["LW", "C", "RW"] },
   defence: { title: "Defence pairs", unit: "Pair", spots: ["LD", "RD"] },
-  powerPlay: { title: "Power play", unit: "Unit", spots: ["Point", "Left", "Bumper", "Right", "Net"] },
+  powerPlay: {
+    title: "Power play",
+    unit: "Unit",
+    spots: ["Point", "Left", "Bumper", "Right", "Net"],
+  },
   penaltyKill: { title: "Penalty kill", unit: "Unit", spots: ["F", "F", "D", "D"] },
   goalies: { title: "Goalies", unit: "", spots: ["Starter", "Backup"] },
 } as const;
-const unitOf = (l: Lines, s: Spot): string[] => (s.group === "goalies" ? l.goalies : l[s.group][s.unit]);
-const same = (a: Spot | null, b: Spot) => !!a && a.group === b.group && a.unit === b.unit && a.at === b.at;
+const unitOf = (l: Lines, s: Spot): string[] =>
+  s.group === "goalies" ? l.goalies : l[s.group][s.unit];
+const same = (a: Spot | null, b: Spot) =>
+  !!a && a.group === b.group && a.unit === b.unit && a.at === b.at;
 
 /** Pick a spot, then the player who takes it. Drag works too. Two players in the same group swap. */
-export function LineEditor({ lines, players, energy, onChange, scratches = true }: { lines: Lines; players: PlayerSheet[]; energy?: Record<string, number> | null; onChange: (l: Lines) => void; scratches?: boolean }) {
+export function LineEditor({
+  lines,
+  players,
+  energy,
+  onChange,
+  scratches = true,
+}: {
+  lines: Lines;
+  players: PlayerSheet[];
+  energy?: Record<string, number> | null;
+  onChange: (l: Lines) => void;
+  scratches?: boolean;
+}) {
   const [held, hold] = useState<Spot | null>(null);
   const by = new Map(players.map((p) => [p.id, p]));
   function put(target: Spot, id: string) {
@@ -24,7 +46,12 @@ export function LineEditor({ lines, players, energy, onChange, scratches = true 
       old = unit[target.at];
     if (old === id) return hold(null);
     // Even strength allows one spot each. A special-teams unit only checks itself.
-    const area = target.group === "forwards" || target.group === "defence" ? [...next.forwards, ...next.defence] : target.group === "goalies" ? [next.goalies] : [unit];
+    const area =
+      target.group === "forwards" || target.group === "defence"
+        ? [...next.forwards, ...next.defence]
+        : target.group === "goalies"
+          ? [next.goalies]
+          : [unit];
     for (const u of area as string[][]) {
       const k = u.indexOf(id);
       if (k >= 0) u[k] = old;
@@ -74,7 +101,13 @@ export function LineEditor({ lines, players, energy, onChange, scratches = true 
       </button>
     );
   };
-  const choices = held ? players.filter((p) => (p.position === "G") === (held.group === "goalies") && (held.group === "powerPlay" || held.group === "penaltyKill" ? dressed.has(p.id) : true)) : [];
+  const choices = held
+    ? players.filter(
+        (p) =>
+          (p.position === "G") === (held.group === "goalies") &&
+          (held.group === "powerPlay" || held.group === "penaltyKill" ? dressed.has(p.id) : true),
+      )
+    : [];
   return (
     <div className="le" onKeyDown={(e) => e.key === "Escape" && hold(null)}>
       {(Object.keys(groups) as Spot["group"][]).map((group) => {
@@ -84,7 +117,13 @@ export function LineEditor({ lines, players, energy, onChange, scratches = true 
           <section key={group}>
             <h3>{g.title}</h3>
             {units.map((_, unit) => (
-              <div key={unit} className="le-unit" style={{ gridTemplateColumns: `${g.unit ? "1.4rem " : ""}repeat(${g.spots.length},minmax(0,1fr))` }}>
+              <div
+                key={unit}
+                className="le-unit"
+                style={{
+                  gridTemplateColumns: `${g.unit ? "1.4rem " : ""}repeat(${g.spots.length},minmax(0,1fr))`,
+                }}
+              >
                 {g.unit && <b aria-label={`${g.unit} ${unit + 1}`}>{unit + 1}</b>}
                 {g.spots.map((title, at) => cell({ group, unit, at }, title))}
               </div>

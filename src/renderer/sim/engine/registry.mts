@@ -1,11 +1,11 @@
 import { CONTRACT_VERSION, type SimulationEngine } from "./contract.mts";
-import { previewEngine } from "./preview.mts";
+import { liveEngine } from "./liveEngine.mts";
 
 /**
- * The only place that chooses an engine. Codex's engine calls registerEngine at startup, or the
- * import below is replaced. Nothing else in the interface may import preview.mts.
+ * The only place that chooses an engine. The app always runs Codex's live engine. preview.mts is a
+ * stand-in for tests and must never be imported here, so it stays out of the built app.
  */
-let active: SimulationEngine = previewEngine;
+let active: SimulationEngine = liveEngine;
 export function registerEngine(engine: SimulationEngine) {
   if (engine.info.contract !== CONTRACT_VERSION)
     throw Error(

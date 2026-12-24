@@ -154,7 +154,16 @@ export type Season = {
   runnerUp: string;
   best: { clubId: string; pts: number };
   awards: { name: string; playerId: string; name2: string; value: string }[];
-  standings: { clubId: string; gp: number; w: number; l: number; otl: number; pts: number; gf: number; ga: number }[];
+  standings: {
+    clubId: string;
+    gp: number;
+    w: number;
+    l: number;
+    otl: number;
+    pts: number;
+    gf: number;
+    ga: number;
+  }[];
 };
 export type League = {
   schema: 1;
@@ -183,7 +192,10 @@ export type League = {
   offers: Deal[];
   talks: Record<string, { rounds: number; until: string }>;
   scouting: { knowledge: Record<string, number>; assigned: Record<string, string>; list: string[] };
-  draft: { order: string[]; made: { overall: number; pickId: string; clubId: string; playerId: string }[] } | null;
+  draft: {
+    order: string[];
+    made: { overall: number; pickId: string; clubId: string; playerId: string }[];
+  } | null;
   news: News[];
   moves: { date: string; kind: string; text: string; clubs: string[] }[];
   history: Season[];

@@ -13,5 +13,14 @@ import "../styles/arena.css";
 import "../styles/rink.css";
 import "./sim.css";
 import { App } from "./App";
+import { pooled } from "./engine/pool.mts";
+import { engine, registerEngine } from "./engine/registry.mts";
+
+registerEngine(
+  pooled(
+    engine(),
+    () => new Worker(new URL("./engine/worker.mts", import.meta.url), { type: "module" }),
+  ),
+);
 
 createRoot(document.getElementById("root")!).render(<App />);

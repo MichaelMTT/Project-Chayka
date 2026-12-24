@@ -1,6 +1,14 @@
 import { useMemo, useState } from "react";
 import { checkLines, type PlayerSheet } from "../engine/contract.mts";
-import { ageOf, clubName, clubOf, healthy, overall, roster, shortDate } from "../franchise/core.mts";
+import {
+  ageOf,
+  clubName,
+  clubOf,
+  healthy,
+  overall,
+  roster,
+  shortDate,
+} from "../franchise/core.mts";
 import { autoLines, repairLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
 import { assistantRoster, coaching, nextUserGame } from "../franchise/season.mts";
@@ -12,8 +20,24 @@ import { Empty, Rating, Tabs } from "../ui/parts";
 import { act, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
-const tabs = ["Players", "Lines", "Tactics", "Instructions", "Matchups", "Affiliate", "Development", "Injuries"] as const;
-const sheet = (p: Player): PlayerSheet => ({ id: p.id, name: p.name, number: p.number, position: p.position, shoots: p.shoots, ratings: p.ratings });
+const tabs = [
+  "Players",
+  "Lines",
+  "Tactics",
+  "Instructions",
+  "Matchups",
+  "Affiliate",
+  "Development",
+  "Injuries",
+] as const;
+const sheet = (p: Player): PlayerSheet => ({
+  id: p.id,
+  name: p.name,
+  number: p.number,
+  position: p.position,
+  shoots: p.shoots,
+  ratings: p.ratings,
+});
 export function Roster({ l }: { l: League }) {
   const [tab, setTab] = useTab("Roster", tabs);
   const club = clubOf(l, l.user);
@@ -36,7 +60,9 @@ export function Roster({ l }: { l: League }) {
         <span className="fx-muted">
           {own.length} of {l.config.roster} players
         </span>
-        <button onClick={() => act(assistantRoster, "The assistant checked the roster.")}>Ask the assistant to fix the roster</button>
+        <button onClick={() => act(assistantRoster, "The assistant checked the roster.")}>
+          Ask the assistant to fix the roster
+        </button>
       </div>
       <Tabs label="Roster" list={tabs} value={tab} onChange={setTab} />
       {tab === "Players" && <Players l={l} list={own} />}
@@ -46,25 +72,54 @@ export function Roster({ l }: { l: League }) {
           <>
             <div className="fx-actions">
               <button onClick={() => edit((c) => (c.lines = autoLines(fit)))}>Best lines</button>
-              <span className="fx-muted">{checkLines(lines, new Map(fit.map((p) => [p.id, p])))[0] ?? "Select a spot, then the player who takes it."}</span>
+              <span className="fx-muted">
+                {checkLines(lines, new Map(fit.map((p) => [p.id, p])))[0] ??
+                  "Select a spot, then the player who takes it."}
+              </span>
             </div>
-            <LineEditor lines={lines} players={fit.map(sheet)} onChange={(x) => edit((c) => (c.lines = x))} />
+            <LineEditor
+              lines={lines}
+              players={fit.map(sheet)}
+              onChange={(x) => edit((c) => (c.lines = x))}
+            />
           </>
         ) : (
           <Empty>You need 18 healthy skaters and 2 goalies to set lines.</Empty>
         ))}
       {tab === "Tactics" && (
         <>
-          <p className="fx-muted">These go to the simulation engine at the start of every game. You can change them from the bench during a match.</p>
-          <TacticsForm value={club.tactics} onChange={(t) => edit((c) => Object.assign(c.tactics, t))} />
+          <p className="fx-muted">
+            These go to the simulation engine at the start of every game. You can change them from
+            the bench during a match.
+          </p>
+          <TacticsForm
+            value={club.tactics}
+            onChange={(t) => edit((c) => Object.assign(c.tactics, t))}
+          />
         </>
       )}
-      {tab === "Instructions" && <InstructionTable players={own.map(sheet)} value={club.instructions} onChange={(id, i) => edit((c) => (c.instructions[id] = i))} />}
+      {tab === "Instructions" && (
+        <InstructionTable
+          players={own.map(sheet)}
+          value={club.instructions}
+          onChange={(id, i) => edit((c) => (c.instructions[id] = i))}
+        />
+      )}
       {tab === "Matchups" &&
         (lines ? (
           <>
-            <p className="fx-muted">{foe ? `Lines shown are ${clubName(foe)}, your next opponent.` : "Used for every opponent."}</p>
-            <MatchupForm lines={lines} foe={foe ? repairLines(l, foe).lines : null} names={names} value={club.matching} onChange={(r) => edit((c) => (c.matching = r))} />
+            <p className="fx-muted">
+              {foe
+                ? `Lines shown are ${clubName(foe)}, your next opponent.`
+                : "Used for every opponent."}
+            </p>
+            <MatchupForm
+              lines={lines}
+              foe={foe ? repairLines(l, foe).lines : null}
+              names={names}
+              value={club.matching}
+              onChange={(r) => edit((c) => (c.matching = r))}
+            />
           </>
         ) : (
           <Empty>Set your lines first.</Empty>
@@ -73,10 +128,22 @@ export function Roster({ l }: { l: League }) {
       {tab === "Injuries" && (
         <Table
           label="Injuries"
-          rows={Object.values(l.players).filter((p) => p.clubId === l.user && !healthy(l, p)).map((p) => ({ p }))}
+          rows={Object.values(l.players)
+            .filter((p) => p.clubId === l.user && !healthy(l, p))
+            .map((p) => ({ p }))}
           id={(r: { p: Player }) => r.p.id}
           empty="Everyone is healthy."
-          cols={[nameCol(l), ...basicCols<{ p: Player }>(l), { key: "what", label: "Injury", text: true, value: (r) => r.p.injury!.description }, { key: "back", label: "Expected back", value: (r) => r.p.injury!.until, show: (r) => shortDate(r.p.injury!.until) }]}
+          cols={[
+            nameCol(l),
+            ...basicCols<{ p: Player }>(l),
+            { key: "what", label: "Injury", text: true, value: (r) => r.p.injury!.description },
+            {
+              key: "back",
+              label: "Expected back",
+              value: (r) => r.p.injury!.until,
+              show: (r) => shortDate(r.p.injury!.until),
+            },
+          ]}
         />
       )}
     </main>
@@ -100,36 +167,93 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
           disabled={!healthy(l, p)}
           title={needsWaivers(l, p) ? "Has to clear waivers" : "Does not need waivers"}
           onClick={() => {
-            if (!needsWaivers(l, p) || confirm(`${p.name} has to clear waivers. Another club may claim them. Continue?`)) act((x) => sendDown(x, p.id), needsWaivers(l, p) ? `${p.name} is on waivers until tomorrow.` : `${p.name} sent to the affiliate.`);
+            if (
+              !needsWaivers(l, p) ||
+              confirm(`${p.name} has to clear waivers. Another club may claim them. Continue?`)
+            )
+              act(
+                (x) => sendDown(x, p.id),
+                needsWaivers(l, p)
+                  ? `${p.name} is on waivers until tomorrow.`
+                  : `${p.name} sent to the affiliate.`,
+              );
           }}
         >
           Send down
         </button>
       ),
   };
-  const ratings: Col<Row>[] = (["skating", "shooting", "passing", "puck", "defence", "physical", "faceoffs", "goaltending"] as const).map((k) => ({ key: k, label: { skating: "SKA", shooting: "SHO", passing: "PAS", puck: "PUC", defence: "DEF", physical: "PHY", faceoffs: "FO", goaltending: "GOA" }[k], title: k, value: (r) => r.p.ratings[k], show: (r) => <Rating v={r.p.ratings[k]} /> }));
-  const shown = rows.filter((r) => (kind === "Ratings" ? true : (r.p.position === "G") === (kind === "Goalies")));
+  const ratings: Col<Row>[] = (
+    [
+      "skating",
+      "shooting",
+      "passing",
+      "puck",
+      "defence",
+      "physical",
+      "faceoffs",
+      "goaltending",
+    ] as const
+  ).map((k) => ({
+    key: k,
+    label: {
+      skating: "SKA",
+      shooting: "SHO",
+      passing: "PAS",
+      puck: "PUC",
+      defence: "DEF",
+      physical: "PHY",
+      faceoffs: "FO",
+      goaltending: "GOA",
+    }[k],
+    title: k,
+    value: (r) => r.p.ratings[k],
+    show: (r) => <Rating v={r.p.ratings[k]} />,
+  }));
+  const shown = rows.filter((r) =>
+    kind === "Ratings" ? true : (r.p.position === "G") === (kind === "Goalies"),
+  );
   return (
     <>
-      <Tabs label="Player columns" list={["Skaters", "Goalies", "Ratings"] as const} value={kind} onChange={setKind} />
+      <Tabs
+        label="Player columns"
+        list={["Skaters", "Goalies", "Ratings"] as const}
+        value={kind}
+        onChange={setKind}
+      />
       <Table<Row>
         key={kind}
         label="Players"
         rows={shown}
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
-        cols={[{ key: "no", label: "#", value: (r: Row) => r.p.number }, nameCol<Row>(l), ...basicCols<Row>(l), ...(kind === "Ratings" ? ratings : [...dealCols<Row>(), ...(kind === "Goalies" ? goalieCols<Row>() : skaterCols<Row>())]), move].sort((a, b) => Number(b.key === "name") - Number(a.key === "name"))}
+        cols={[
+          { key: "no", label: "#", value: (r: Row) => r.p.number },
+          nameCol<Row>(l),
+          ...basicCols<Row>(l),
+          ...(kind === "Ratings"
+            ? ratings
+            : [
+                ...dealCols<Row>(),
+                ...(kind === "Goalies" ? goalieCols<Row>() : skaterCols<Row>()),
+              ]),
+          move,
+        ].sort((a, b) => Number(b.key === "name") - Number(a.key === "name"))}
       />
     </>
   );
 }
 function Development({ l }: { l: League }) {
-  const list = Object.values(l.players).filter((p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status));
+  const list = Object.values(l.players).filter(
+    (p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status),
+  );
   type Row = { p: Player };
   return (
     <>
       <p className="fx-muted">
-        Players develop once a month. Skater coaching {Math.round(coaching(l, l.user, false))}, goalie coaching {Math.round(coaching(l, l.user, true))}. Focus moves growth toward one skill.
+        Players develop once a month. Skater coaching {Math.round(coaching(l, l.user, false))},
+        goalie coaching {Math.round(coaching(l, l.user, true))}. Focus moves growth toward one
+        skill.
       </p>
       <Table<Row>
         label="Development"
@@ -139,10 +263,36 @@ function Development({ l }: { l: League }) {
         cols={[
           nameCol(l),
           ...basicCols<Row>(l),
-          { key: "pot", label: "Potential", value: (r) => r.p.potential, show: (r) => <Rating v={r.p.potential} /> },
-          { key: "room", label: "Room", title: "Potential minus overall", value: (r) => (ageOf(l, r.p) < 27 ? Math.max(0, r.p.potential - overall(r.p)) : 0) },
-          { key: "since", label: "This season", title: "Change in overall since the season began", value: (r) => (r.p.growth.length ? overall(r.p) - r.p.growth.at(-1)!.overall : null), show: (r) => (r.p.growth.length ? (overall(r.p) > r.p.growth.at(-1)!.overall ? "+" : "") + (overall(r.p) - r.p.growth.at(-1)!.overall) : "—") },
-          { key: "where", label: "Status", text: true, value: (r) => ({ club: "Roster", minors: "Affiliate", rights: "Unsigned" })[r.p.status as "club"] },
+          {
+            key: "pot",
+            label: "Potential",
+            value: (r) => r.p.potential,
+            show: (r) => <Rating v={r.p.potential} />,
+          },
+          {
+            key: "room",
+            label: "Room",
+            title: "Potential minus overall",
+            value: (r) => (ageOf(l, r.p) < 27 ? Math.max(0, r.p.potential - overall(r.p)) : 0),
+          },
+          {
+            key: "since",
+            label: "This season",
+            title: "Change in overall since the season began",
+            value: (r) => (r.p.growth.length ? overall(r.p) - r.p.growth.at(-1)!.overall : null),
+            show: (r) =>
+              r.p.growth.length
+                ? (overall(r.p) > r.p.growth.at(-1)!.overall ? "+" : "") +
+                  (overall(r.p) - r.p.growth.at(-1)!.overall)
+                : "—",
+          },
+          {
+            key: "where",
+            label: "Status",
+            text: true,
+            value: (r) =>
+              ({ club: "Roster", minors: "Affiliate", rights: "Unsigned" })[r.p.status as "club"],
+          },
           {
             key: "focus",
             label: "Focus",
@@ -154,12 +304,22 @@ function Development({ l }: { l: League }) {
                 value={r.p.focus}
                 onChange={(e) => {
                   const focus = e.target.value as Focus;
-                  act((x) => ({ ...x, players: { ...x.players, [r.p.id]: { ...x.players[r.p.id], focus } } }));
+                  act((x) => ({
+                    ...x,
+                    players: { ...x.players, [r.p.id]: { ...x.players[r.p.id], focus } },
+                  }));
                 }}
               >
-                {focuses.filter((f) => (r.p.position === "G" ? ["Balanced", "Goaltending"] : focuses.filter((g) => g !== "Goaltending")).includes(f)).map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
+                {focuses
+                  .filter((f) =>
+                    (r.p.position === "G"
+                      ? ["Balanced", "Goaltending"]
+                      : focuses.filter((g) => g !== "Goaltending")
+                    ).includes(f),
+                  )
+                  .map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
               </select>
             ),
           },

@@ -21,7 +21,14 @@ export function Players({ l }: { l: League }) {
       <div className="fx-champion">
         <Crest club={club} size={64} />
         <div>
-          <Pick label="Club" hide value={id} list={l.clubs.map((c) => c.id)} names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))} onChange={setId} />
+          <Pick
+            label="Club"
+            hide
+            value={id}
+            list={l.clubs.map((c) => c.id)}
+            names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
+            onChange={setId}
+          />
           <span>
             {recordText(row)}, {row.pts} points. {club.division}
           </span>
@@ -30,7 +37,13 @@ export function Players({ l }: { l: League }) {
           </span>
         </div>
       </div>
-      <Table<R> label={clubName(club)} rows={rows} id={(r) => r.p.id} sort={{ key: "ovr", dir: -1 }} cols={[nameCol(l), ...basicCols<R>(l), ...dealCols<R>(), ...skaterCols<R>()]} />
+      <Table<R>
+        label={clubName(club)}
+        rows={rows}
+        id={(r) => r.p.id}
+        sort={{ key: "ovr", dir: -1 }}
+        cols={[nameCol(l), ...basicCols<R>(l), ...dealCols<R>(), ...skaterCols<R>()]}
+      />
     </>
   );
 }

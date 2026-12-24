@@ -1,8 +1,30 @@
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
-import { addDays, ageOn, bell, between, clamp, group, overall, overallAs, pick, roll } from "./core.mts";
+import {
+  addDays,
+  ageOn,
+  bell,
+  between,
+  clamp,
+  group,
+  overall,
+  overallAs,
+  pick,
+  roll,
+} from "./core.mts";
 import { autoLines } from "./lines.mts";
 import { clubSeeds, conferences, divisions, person } from "./names.mts";
-import type { Club, Config, Contract, Game, League, Pick, Player, Ratings, Staff, StaffRole } from "./types.mts";
+import type {
+  Club,
+  Config,
+  Contract,
+  Game,
+  League,
+  Pick,
+  Player,
+  Ratings,
+  Staff,
+  StaffRole,
+} from "./types.mts";
 
 export const defaultConfig = (): Config => ({
   name: "Blue Line League",
@@ -23,7 +45,8 @@ export const defaultConfig = (): Config => ({
 export function checkConfig(c: Config): string[] {
   const out: string[] = [];
   const whole = (v: number, a: number, b: number, name: string) => {
-    if (!Number.isInteger(v) || v < a || v > b) out.push(`${name} must be from ${a.toLocaleString()} to ${b.toLocaleString()}.`);
+    if (!Number.isInteger(v) || v < a || v > b)
+      out.push(`${name} must be from ${a.toLocaleString()} to ${b.toLocaleString()}.`);
   };
   if (!c.name.trim()) out.push("Give the league a name.");
   if (![8, 16, 24, 32].includes(c.clubs)) out.push("Choose 8, 16, 24 or 32 clubs.");
@@ -32,7 +55,8 @@ export function checkConfig(c: Config): string[] {
   whole(c.floor, 0, c.cap, "Cap floor");
   whole(c.minimum, 100_000, 5_000_000, "Minimum salary");
   whole(c.roster, 20, 26, "Roster size");
-  if (![4, 8, 16].includes(c.playoffClubs) || c.playoffClubs > c.clubs) out.push("Playoff places must be 4, 8 or 16, and no more than the number of clubs.");
+  if (![4, 8, 16].includes(c.playoffClubs) || c.playoffClubs > c.clubs)
+    out.push("Playoff places must be 4, 8 or 16, and no more than the number of clubs.");
   if (![3, 5, 7].includes(c.bestOf)) out.push("A series is best of 3, 5 or 7.");
   whole(c.draftRounds, 1, 7, "Draft rounds");
   whole(c.startYear, 1950, 2200, "First season");
@@ -49,7 +73,12 @@ export const seasonDates = (year: number) => ({
 });
 
 /** Repeated round robin. Every club plays the full number of games and never twice in a day. */
-export function makeSchedule(l: { rng: number }, ids: string[], games: number, year: number): Game[] {
+export function makeSchedule(
+  l: { rng: number },
+  ids: string[],
+  games: number,
+  year: number,
+): Game[] {
   const order = [...ids];
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(roll(l) * (i + 1));
@@ -85,17 +114,34 @@ const shape: Record<string, Partial<Record<keyof Ratings, number>>> = {
 export function makeRatings(l: { rng: number }, position: Position, target: number): Ratings {
   const g = group(position);
   const r = {} as Ratings;
-  const keys: (keyof Ratings)[] = ["skating", "shooting", "passing", "puck", "defence", "physical", "faceoffs", "goaltending"];
+  const keys: (keyof Ratings)[] = [
+    "skating",
+    "shooting",
+    "passing",
+    "puck",
+    "defence",
+    "physical",
+    "faceoffs",
+    "goaltending",
+  ];
   for (const k of keys) {
     const goalie = g === "G";
-    const mean = goalie ? (k === "goaltending" ? target : 35) : k === "goaltending" ? 12 : target + (shape[g][k] ?? 0);
+    const mean = goalie
+      ? k === "goaltending"
+        ? target
+        : 35
+      : k === "goaltending"
+        ? 12
+        : target + (shape[g][k] ?? 0);
     r[k] = Math.round(clamp(mean + bell(l) * (goalie && k === "goaltending" ? 0.4 : 4.5), 5, 99));
   }
   // Settle on the target overall so clubs come out as intended.
   for (let i = 0; i < 12; i++) {
     const gap = target - overallAs(r, position);
     if (!gap) break;
-    for (const k of keys) if (g === "G" ? k === "goaltending" : k !== "goaltending" && k !== "faceoffs") r[k] = clamp(r[k] + gap, 5, 99);
+    for (const k of keys)
+      if (g === "G" ? k === "goaltending" : k !== "goaltending" && k !== "faceoffs")
+        r[k] = clamp(r[k] + gap, 5, 99);
   }
   return r;
 }
@@ -106,7 +152,13 @@ export function worth(ovr: number, c: Pick2) {
 }
 type Pick2 = { cap: number; minimum: number };
 
-export function makePlayer(l: { rng: number; serial: number }, position: Position, target: number, age: number, date: string): Player {
+export function makePlayer(
+  l: { rng: number; serial: number },
+  position: Position,
+  target: number,
+  age: number,
+  date: string,
+): Player {
   const who = person(() => roll(l));
   const ratings = makeRatings(l, position, target);
   const now = overallAs(ratings, position);
@@ -116,7 +168,18 @@ export function makePlayer(l: { rng: number; serial: number }, position: Positio
     name: who.name,
     number: position === "G" ? pick(l, [1, 30, 31, 33, 35, 40, 41]) : between(l, 2, 97),
     position,
-    shoots: position === "LW" || position === "LD" ? (roll(l) < 0.85 ? "L" : "R") : position === "RW" || position === "RD" ? (roll(l) < 0.75 ? "R" : "L") : roll(l) < 0.6 ? "L" : "R",
+    shoots:
+      position === "LW" || position === "LD"
+        ? roll(l) < 0.85
+          ? "L"
+          : "R"
+        : position === "RW" || position === "RD"
+          ? roll(l) < 0.75
+            ? "R"
+            : "L"
+          : roll(l) < 0.6
+            ? "L"
+            : "R",
     birth: addDays(`${+date.slice(0, 4) - age}-${date.slice(5)}`, -between(l, 1, 360)),
     nation: who.nation,
     ratings,
@@ -132,10 +195,19 @@ export function makePlayer(l: { rng: number; serial: number }, position: Positio
   };
 }
 export function makeContract(l: { rng: number }, p: Player, age: number, c: Pick2): Contract {
-  if (age <= 21) return { salary: Math.max(c.minimum, Math.round(c.cap * 0.0095 / 25000) * 25000), years: between(l, 1, 3), noTrade: false, entry: true };
+  if (age <= 21)
+    return {
+      salary: Math.max(c.minimum, Math.round((c.cap * 0.0095) / 25000) * 25000),
+      years: between(l, 1, 3),
+      noTrade: false,
+      entry: true,
+    };
   const ovr = overall(p);
   return {
-    salary: Math.max(c.minimum, Math.round((worth(ovr, c) * (0.85 + roll(l) * 0.25)) / 25000) * 25000),
+    salary: Math.max(
+      c.minimum,
+      Math.round((worth(ovr, c) * (0.85 + roll(l) * 0.25)) / 25000) * 25000,
+    ),
     years: between(l, 1, age > 33 ? 2 : ovr > 80 ? 6 : 3),
     noTrade: ovr >= 84 && age >= 27 && roll(l) < 0.5,
     entry: false,
@@ -153,7 +225,19 @@ export function makeClass(l: League, year: number) {
   const date = `${year}-09-15`;
   const count = l.clubs.length * l.config.draftRounds + 24;
   for (let i = 0; i < count; i++) {
-    const position = pick(l, ["C", "C", "LW", "LW", "RW", "RW", "LD", "LD", "RD", "RD", "G"] as Position[]);
+    const position = pick(l, [
+      "C",
+      "C",
+      "LW",
+      "LW",
+      "RW",
+      "RW",
+      "LD",
+      "LD",
+      "RD",
+      "RD",
+      "G",
+    ] as Position[]);
     const rank = i / count;
     const now = Math.round(clamp(66 - rank * 16 + bell(l) * 2.5, 40, 76));
     const p = makePlayer(l, position, now, 18, date);
@@ -162,18 +246,52 @@ export function makeClass(l: League, year: number) {
     l.players[p.id] = p;
   }
 }
-export function makeStaff(l: { rng: number; serial: number }, role: StaffRole, clubId: string | null): Staff {
+export function makeStaff(
+  l: { rng: number; serial: number },
+  role: StaffRole,
+  clubId: string | null,
+): Staff {
   const rating = Math.round(clamp(66 + bell(l) * 10, 40, 95));
-  return { id: "s" + ++l.serial, name: person(() => roll(l)).name, role, rating, salary: Math.round((250 + ((rating - 40) / 55) ** 2 * (role === "Head coach" ? 4200 : 900)) / 25) * 25000, years: between(l, 1, 4), clubId };
+  return {
+    id: "s" + ++l.serial,
+    name: person(() => roll(l)).name,
+    role,
+    rating,
+    salary:
+      Math.round((250 + ((rating - 40) / 55) ** 2 * (role === "Head coach" ? 4200 : 900)) / 25) *
+      25000,
+    years: between(l, 1, 4),
+    clubId,
+  };
 }
 export function makePicks(l: { clubs: { id: string }[]; config: Config }, year: number): Pick[] {
   return Array.from({ length: l.config.draftRounds }, (_, r) =>
-    l.clubs.map((c) => ({ id: `${year}-${r + 1}-${c.id}`, year, round: r + 1, original: c.id, owner: c.id })),
+    l.clubs.map((c) => ({
+      id: `${year}-${r + 1}-${c.id}`,
+      year,
+      round: r + 1,
+      original: c.id,
+      owner: c.id,
+    })),
   ).flat();
 }
-export function makeClub(l: { rng: number }, id: string, seed: (typeof clubSeeds)[number], division: number): Club {
+export function makeClub(
+  l: { rng: number },
+  id: string,
+  seed: (typeof clubSeeds)[number],
+  division: number,
+): Club {
   const tactics = { ...defaultTactics };
-  for (const k of ["forecheck", "neutralZone", "coverage", "offence", "breakout", "entry", "powerPlay", "penaltyKill"] as const)
+  for (const k of [
+    "forecheck",
+    "neutralZone",
+    "coverage",
+    "offence",
+    "breakout",
+    "entry",
+    "powerPlay",
+    "penaltyKill",
+  ] as const)
     (tactics as Record<string, string>)[k] = pick(l, tacticChoices[k]);
   return {
     id,
@@ -256,13 +374,36 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
       l.players[p.id] = p;
     };
     for (const [[position], list] of targets)
-      for (const t of list) add(position, t + tilt + bell(l) * 2, clamp(Math.round(27 + bell(l) * 4), 20, 38), "club");
-    for (const position of ["C", "C", "LW", "LW", "RW", "RW", "LD", "LD", "RD", "RD", "G", "G"] as Position[])
+      for (const t of list)
+        add(position, t + tilt + bell(l) * 2, clamp(Math.round(27 + bell(l) * 4), 20, 38), "club");
+    for (const position of [
+      "C",
+      "C",
+      "LW",
+      "LW",
+      "RW",
+      "RW",
+      "LD",
+      "LD",
+      "RD",
+      "RD",
+      "G",
+      "G",
+    ] as Position[])
       add(position, 67 + bell(l) * 3, between(l, 19, 25), "minors");
-    fixNumbers(l, Object.values(l.players).filter((p) => p.clubId === club.id));
+    fixNumbers(
+      l,
+      Object.values(l.players).filter((p) => p.clubId === club.id),
+    );
   }
   for (let i = 0; i < config.clubs * 3; i++) {
-    const p = makePlayer(l, pick(l, ["C", "LW", "RW", "LD", "RD", "G"] as Position[]), Math.round(70 + bell(l) * 3.5), between(l, 23, 36), l.date);
+    const p = makePlayer(
+      l,
+      pick(l, ["C", "LW", "RW", "LD", "RD", "G"] as Position[]),
+      Math.round(70 + bell(l) * 3.5),
+      between(l, 23, 36),
+      l.date,
+    );
     l.players[p.id] = p;
   }
   finishLeague(l);
@@ -272,21 +413,48 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
 export function finishLeague(l: League) {
   const { config } = l;
   for (const club of l.clubs) {
-    for (const role of ["Head coach", "Assistant coach", "Goalie coach", "Scout", "Scout", "Scout", "Trainer"] as StaffRole[])
+    for (const role of [
+      "Head coach",
+      "Assistant coach",
+      "Goalie coach",
+      "Scout",
+      "Scout",
+      "Scout",
+      "Trainer",
+    ] as StaffRole[])
       l.staff.push(makeStaff(l, role, club.id));
     // Fit under the cap by scaling deals, and keep every club near a normal payroll.
-    const own = Object.values(l.players).filter((p) => p.clubId === club.id && p.status === "club" && p.contract);
+    const own = Object.values(l.players).filter(
+      (p) => p.clubId === club.id && p.status === "club" && p.contract,
+    );
     const total = own.reduce((n, p) => n + p.contract!.salary, 0);
     const goal = clamp(total, config.cap * 0.82, config.cap * 0.965);
     if (l.source.kind === "original" && goal !== total)
-      for (const p of own) p.contract!.salary = Math.max(config.minimum, Math.round((p.contract!.salary * goal) / total / 25000) * 25000);
+      for (const p of own)
+        p.contract!.salary = Math.max(
+          config.minimum,
+          Math.round((p.contract!.salary * goal) / total / 25000) * 25000,
+        );
     club.lines = autoLines(own);
   }
-  for (const role of ["Head coach", "Assistant coach", "Goalie coach", "Scout", "Scout", "Trainer"] as StaffRole[])
+  for (const role of [
+    "Head coach",
+    "Assistant coach",
+    "Goalie coach",
+    "Scout",
+    "Scout",
+    "Trainer",
+  ] as StaffRole[])
     for (let i = 0; i < 3; i++) l.staff.push(makeStaff(l, role, null));
   for (let y = 1; y <= 3; y++) l.picks.push(...makePicks(l, config.startYear + y));
-  l.schedule = makeSchedule(l, l.clubs.map((c) => c.id), config.games, config.startYear);
+  l.schedule = makeSchedule(
+    l,
+    l.clubs.map((c) => c.id),
+    config.games,
+    config.startYear,
+  );
   makeClass(l, config.startYear);
-  for (const p of Object.values(l.players)) if (p.status !== "pool") p.growth.push({ season: l.season, overall: overall(p) });
+  for (const p of Object.values(l.players))
+    if (p.status !== "pool") p.growth.push({ season: l.season, overall: overall(p) });
 }
 export { ageOn };

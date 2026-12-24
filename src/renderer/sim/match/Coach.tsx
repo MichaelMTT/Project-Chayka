@@ -32,16 +32,36 @@ export const tacticNames: Record<keyof Tactics, string> = {
   penaltyKill: "Penalty kill",
   emptyNet: "Pulling the goalie",
 };
-export function TacticsForm({ value, onChange }: { value: Tactics; onChange: (t: Partial<Tactics>) => void }) {
+export function TacticsForm({
+  value,
+  onChange,
+}: {
+  value: Tactics;
+  onChange: (t: Partial<Tactics>) => void;
+}) {
   return (
     <div className="mx-tactics">
       {(Object.keys(tacticChoices) as (keyof Tactics)[]).map((k) => (
-        <Pick key={k} label={tacticNames[k]} value={value[k]} list={tacticChoices[k] as readonly string[]} onChange={(v) => onChange({ [k]: v } as Partial<Tactics>)} />
+        <Pick
+          key={k}
+          label={tacticNames[k]}
+          value={value[k]}
+          list={tacticChoices[k] as readonly string[]}
+          onChange={(v) => onChange({ [k]: v } as Partial<Tactics>)}
+        />
       ))}
     </div>
   );
 }
-export function InstructionTable({ players, value, onChange }: { players: PlayerSheet[]; value: Record<string, Instruction>; onChange: (id: string, i: Instruction) => void }) {
+export function InstructionTable({
+  players,
+  value,
+  onChange,
+}: {
+  players: PlayerSheet[];
+  value: Record<string, Instruction>;
+  onChange: (id: string, i: Instruction) => void;
+}) {
   return (
     <table className="fx-table mx-instructions">
       <thead>
@@ -67,7 +87,9 @@ export function InstructionTable({ players, value, onChange }: { players: Player
                     aria-label={`${p.name}, ${k}`}
                     data-set={(value[p.id]?.[k] ?? "Team default") !== "Team default" || undefined}
                     value={value[p.id]?.[k] ?? "Team default"}
-                    onChange={(e) => onChange(p.id, { ...value[p.id], [k]: e.target.value } as Instruction)}
+                    onChange={(e) =>
+                      onChange(p.id, { ...value[p.id], [k]: e.target.value } as Instruction)
+                    }
                   >
                     {instructionChoices[k].map((v) => (
                       <option key={v}>{v}</option>
@@ -81,9 +103,24 @@ export function InstructionTable({ players, value, onChange }: { players: Player
     </table>
   );
 }
-export function MatchupForm({ lines, foe, names, value, onChange }: { lines: Lines; foe: Lines | null; names: (id: string) => string; value: MatchRule[]; onChange: (r: MatchRule[]) => void }) {
+export function MatchupForm({
+  lines,
+  foe,
+  names,
+  value,
+  onChange,
+}: {
+  lines: Lines;
+  foe: Lines | null;
+  names: (id: string) => string;
+  value: MatchRule[];
+  onChange: (r: MatchRule[]) => void;
+}) {
   const set = (unit: MatchRule["unit"], theirs: number, ours: string) =>
-    onChange([...value.filter((r) => r.unit !== unit || r.theirs !== theirs), ...(ours === "" ? [] : [{ unit, theirs, ours: +ours }])]);
+    onChange([
+      ...value.filter((r) => r.unit !== unit || r.theirs !== theirs),
+      ...(ours === "" ? [] : [{ unit, theirs, ours: +ours }]),
+    ]);
   const label = (ids: string[]) => ids.map(names).join(", ");
   return (
     <table className="fx-table">
@@ -102,7 +139,11 @@ export function MatchupForm({ lines, foe, names, value, onChange }: { lines: Lin
                 {foe && <span className="fx-muted"> {label(foe[unit][theirs])}</span>}
               </td>
               <td>
-                <select aria-label={`Against ${unit === "forwards" ? "line" : "pair"} ${theirs + 1}`} value={value.find((r) => r.unit === unit && r.theirs === theirs)?.ours ?? ""} onChange={(e) => set(unit, theirs, e.target.value)}>
+                <select
+                  aria-label={`Against ${unit === "forwards" ? "line" : "pair"} ${theirs + 1}`}
+                  value={value.find((r) => r.unit === unit && r.theirs === theirs)?.ours ?? ""}
+                  onChange={(e) => set(unit, theirs, e.target.value)}
+                >
                   <option value="">No preference</option>
                   {lines[unit].map((ids, i) => (
                     <option key={i} value={i}>
@@ -123,7 +164,9 @@ const sections = ["Tactics", "Lines", "Players", "Matchups", "Bench"] as const;
 function say(c: Command, names: (id: string) => string) {
   switch (c.type) {
     case "tactics":
-      return Object.entries(c.tactics).map(([k, v]) => `${tacticNames[k as keyof Tactics]}: ${v}`).join(", ");
+      return Object.entries(c.tactics)
+        .map(([k, v]) => `${tacticNames[k as keyof Tactics]}: ${v}`)
+        .join(", ");
     case "lines":
       return "New lines";
     case "matching":
@@ -139,9 +182,19 @@ function say(c: Command, names: (id: string) => string) {
   }
 }
 /** Every control sends a command to the engine. This panel never works out what the command does. */
-export function Coach({ match, side, state }: { match: MatchController; side: Side; state: GameState }) {
+export function Coach({
+  match,
+  side,
+  state,
+}: {
+  match: MatchController;
+  side: Side;
+  state: GameState;
+}) {
   const [tab, setTab] = useState<(typeof sections)[number]>("Tactics");
-  const [sheet, setSheet] = useState<TeamSheet>(() => structuredClone(match.setup.teams[sideIndex(side)]));
+  const [sheet, setSheet] = useState<TeamSheet>(() =>
+    structuredClone(match.setup.teams[sideIndex(side)]),
+  );
   const [draft, setDraft] = useState<Lines>(() => structuredClone(sheet.lines));
   const [error, setError] = useState("");
   const i = sideIndex(side),
@@ -174,12 +227,33 @@ export function Coach({ match, side, state }: { match: MatchController; side: Si
       <Tabs label="Coaching" list={sections} value={tab} onChange={setTab} />
       <fieldset disabled={!live}>
         <legend className="sr-only">Coaching controls</legend>
-        {tab === "Tactics" && <TacticsForm value={sheet.tactics} onChange={(t) => void send({ type: "tactics", tactics: t }, (s) => Object.assign(s.tactics, t))} />}
+        {tab === "Tactics" && (
+          <TacticsForm
+            value={sheet.tactics}
+            onChange={(t) =>
+              void send({ type: "tactics", tactics: t }, (s) => Object.assign(s.tactics, t))
+            }
+          />
+        )}
         {tab === "Lines" && (
           <>
-            <LineEditor lines={draft} players={sheet.players} energy={state.energy} onChange={setDraft} />
+            <LineEditor
+              lines={draft}
+              players={sheet.players}
+              energy={state.energy}
+              onChange={setDraft}
+            />
             <div className="mx-send">
-              <button className="primary" disabled={!edited || wrong.length > 0} onClick={() => void send({ type: "lines", lines: draft }, (s) => (s.lines = structuredClone(draft)))}>
+              <button
+                className="primary"
+                disabled={!edited || wrong.length > 0}
+                onClick={() =>
+                  void send(
+                    { type: "lines", lines: draft },
+                    (s) => (s.lines = structuredClone(draft)),
+                  )
+                }
+              >
                 Send lines
               </button>
               <button disabled={!edited} onClick={() => setDraft(structuredClone(sheet.lines))}>
@@ -189,8 +263,29 @@ export function Coach({ match, side, state }: { match: MatchController; side: Si
             </div>
           </>
         )}
-        {tab === "Players" && <InstructionTable players={sheet.players} value={sheet.instructions} onChange={(id, x) => void send({ type: "instruction", playerId: id, instruction: x }, (s) => (s.instructions[id] = x))} />}
-        {tab === "Matchups" && <MatchupForm lines={sheet.lines} foe={foe.lines} names={names} value={sheet.matching} onChange={(rules) => void send({ type: "matching", rules }, (s) => (s.matching = rules))} />}
+        {tab === "Players" && (
+          <InstructionTable
+            players={sheet.players}
+            value={sheet.instructions}
+            onChange={(id, x) =>
+              void send(
+                { type: "instruction", playerId: id, instruction: x },
+                (s) => (s.instructions[id] = x),
+              )
+            }
+          />
+        )}
+        {tab === "Matchups" && (
+          <MatchupForm
+            lines={sheet.lines}
+            foe={foe.lines}
+            names={names}
+            value={sheet.matching}
+            onChange={(rules) =>
+              void send({ type: "matching", rules }, (s) => (s.matching = rules))
+            }
+          />
+        )}
         {tab === "Bench" && (
           <div className="mx-bench">
             {sheet.players
@@ -199,9 +294,18 @@ export function Coach({ match, side, state }: { match: MatchController; side: Si
                 <div key={p.id}>
                   <span>
                     <b>{p.name}</b>
-                    <small>{p.id === goalie ? (state.netEmpty[i] ? "On the bench, net empty" : "In goal") : "Backup"}</small>
+                    <small>
+                      {p.id === goalie
+                        ? state.netEmpty[i]
+                          ? "On the bench, net empty"
+                          : "In goal"
+                        : "Backup"}
+                    </small>
                   </span>
-                  <button disabled={p.id === goalie} onClick={() => void send({ type: "goalie", playerId: p.id })}>
+                  <button
+                    disabled={p.id === goalie}
+                    onClick={() => void send({ type: "goalie", playerId: p.id })}
+                  >
                     Put in goal
                   </button>
                 </div>
@@ -211,7 +315,9 @@ export function Coach({ match, side, state }: { match: MatchController; side: Si
                 <b>Empty net</b>
                 <small>{state.netEmpty[i] ? "Extra skater on" : "Goalie in"}</small>
               </span>
-              <button onClick={() => void send({ type: "empty-net", pulled: !state.netEmpty[i] })}>{state.netEmpty[i] ? "Put the goalie back" : "Pull the goalie"}</button>
+              <button onClick={() => void send({ type: "empty-net", pulled: !state.netEmpty[i] })}>
+                {state.netEmpty[i] ? "Put the goalie back" : "Pull the goalie"}
+              </button>
             </div>
             <div>
               <span>
@@ -236,11 +342,19 @@ export function Coach({ match, side, state }: { match: MatchController; side: Si
                 {periodName(r.period, match.setup.rules.playoff)} {clock(r.clock)}
               </span>
               {say(r.command, names)}
-              <small>{r.status === "rejected" ? "Rejected" : r.effect === "recorded" ? `Received, not modelled by ${match.engine.name}` : "Applies " + (r.applies === "immediately" ? "now" : "at the " + r.applies)}</small>
+              <small>
+                {r.status === "rejected"
+                  ? "Rejected"
+                  : r.effect === "recorded"
+                    ? `Received, not modelled by ${match.engine.name}`
+                    : "Applies " + (r.applies === "immediately" ? "now" : "at the " + r.applies)}
+              </small>
             </p>
           ))
         )}
-        {!recent.length && !error && !match.over && <p>Changes go to the engine as you make them.</p>}
+        {!recent.length && !error && !match.over && (
+          <p>Changes go to the engine as you make them.</p>
+        )}
       </div>
     </div>
   );

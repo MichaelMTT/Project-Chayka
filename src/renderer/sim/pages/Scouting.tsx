@@ -3,7 +3,16 @@ import { ageOf, clubName, clubOf, group, shortDate } from "../franchise/core.mts
 import { seasonDates } from "../franchise/create.mts";
 import { entryDeal } from "../franchise/market.mts";
 import { nations } from "../franchise/names.mts";
-import { assignScout, draftPlayer, onClock, prospects, report, runDraft, shortlist, type Report } from "../franchise/scouting.mts";
+import {
+  assignScout,
+  draftPlayer,
+  onClock,
+  prospects,
+  report,
+  runDraft,
+  shortlist,
+  type Report,
+} from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { basicCols, ClubCell, nameCol } from "../ui/bits";
 import { Empty, Pick, Tabs } from "../ui/parts";
@@ -26,21 +35,94 @@ export function Scouting({ l }: { l: League }) {
   );
   const clock = onClock(l);
   const mine = clock?.clubId === l.user;
-  const rows = board.filter(({ p }) => (kind === "All" ? true : kind === "Shortlist" ? l.scouting.list.includes(p.id) : kind === "F" ? "CW".includes(group(p.position)) : group(p.position) === kind));
+  const rows = board.filter(({ p }) =>
+    kind === "All"
+      ? true
+      : kind === "Shortlist"
+        ? l.scouting.list.includes(p.id)
+        : kind === "F"
+          ? "CW".includes(group(p.position))
+          : group(p.position) === kind,
+  );
   const cols: Col<Row>[] = [
     { key: "rank", label: "Rank", value: (r) => -r.rank, show: (r) => r.rank },
-    { key: "name", label: "Player", text: true, value: (r) => r.p.name, show: (r) => <button className="fx-name" onClick={() => openPlayer(r.p.id)}>{r.p.name}</button> },
+    {
+      key: "name",
+      label: "Player",
+      text: true,
+      value: (r) => r.p.name,
+      show: (r) => (
+        <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
+          {r.p.name}
+        </button>
+      ),
+    },
     { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
     { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
     { key: "nat", label: "Nation", text: true, value: (r) => r.p.nation },
-    { key: "now", label: "Overall now", value: (r) => r.r.now[0] + r.r.now[1], show: (r) => span(r.r.now) },
-    { key: "top", label: "Potential", value: (r) => r.r.ceiling[0] + r.r.ceiling[1], show: (r) => <b>{span(r.r.ceiling)}</b> },
+    {
+      key: "now",
+      label: "Overall now",
+      value: (r) => r.r.now[0] + r.r.now[1],
+      show: (r) => span(r.r.now),
+    },
+    {
+      key: "top",
+      label: "Potential",
+      value: (r) => r.r.ceiling[0] + r.r.ceiling[1],
+      show: (r) => <b>{span(r.r.ceiling)}</b>,
+    },
     { key: "known", label: "Scouted", value: (r) => r.r.known, show: (r) => r.r.known + "%" },
-    { key: "list", label: "", value: () => null, show: (r) => <button aria-pressed={l.scouting.list.includes(r.p.id)} onClick={() => use(shortlist(l, r.p.id))}>{l.scouting.list.includes(r.p.id) ? "On shortlist" : "Shortlist"}</button> },
-    ...(mine ? [{ key: "draft", label: "", value: () => null, show: (r: Row) => <button className="primary" onClick={() => act((x) => draftPlayer(x, r.p.id), `${r.p.name} drafted.`)}>Draft</button> }] : []),
+    {
+      key: "list",
+      label: "",
+      value: () => null,
+      show: (r) => (
+        <button
+          aria-pressed={l.scouting.list.includes(r.p.id)}
+          onClick={() => use(shortlist(l, r.p.id))}
+        >
+          {l.scouting.list.includes(r.p.id) ? "On shortlist" : "Shortlist"}
+        </button>
+      ),
+    },
+    ...(mine
+      ? [
+          {
+            key: "draft",
+            label: "",
+            value: () => null,
+            show: (r: Row) => (
+              <button
+                className="primary"
+                onClick={() => act((x) => draftPlayer(x, r.p.id), `${r.p.name} drafted.`)}
+              >
+                Draft
+              </button>
+            ),
+          },
+        ]
+      : []),
   ];
-  const filter = <Pick label="Show" value={kind} list={["All", "Shortlist", "F", "D", "G"] as const} names={{ All: "Everyone", F: "Forwards", D: "Defenders", G: "Goalies" }} onChange={setKind} />;
-  const table = <Table label="Prospects" rows={rows} id={(r) => r.p.id} sort={{ key: "rank", dir: -1 }} cols={cols} empty={board.length ? "Nobody matches." : "The next draft class arrives at training camp."} />;
+  const filter = (
+    <Pick
+      label="Show"
+      value={kind}
+      list={["All", "Shortlist", "F", "D", "G"] as const}
+      names={{ All: "Everyone", F: "Forwards", D: "Defenders", G: "Goalies" }}
+      onChange={setKind}
+    />
+  );
+  const table = (
+    <Table
+      label="Prospects"
+      rows={rows}
+      id={(r) => r.p.id}
+      sort={{ key: "rank", dir: -1 }}
+      cols={cols}
+      empty={board.length ? "Nobody matches." : "The next draft class arrives at training camp."}
+    />
+  );
   return (
     <main className="work fx-page">
       <div className="fx-head">
@@ -54,7 +136,9 @@ export function Scouting({ l }: { l: League }) {
         <>
           <div className="fx-actions">
             {filter}
-            <span className="fx-muted">Ranges narrow as your scouts watch more. You never see a prospect's exact rating.</span>
+            <span className="fx-muted">
+              Ranges narrow as your scouts watch more. You never see a prospect's exact rating.
+            </span>
           </div>
           {table}
         </>
@@ -70,13 +154,24 @@ export function Scouting({ l }: { l: League }) {
                   <strong>
                     Round {clock.round}, pick {clock.overall}
                   </strong>
-                  <span>{mine ? "You are on the clock." : `${clubName(clubOf(l, clock.clubId))} are on the clock.`}</span>
+                  <span>
+                    {mine
+                      ? "You are on the clock."
+                      : `${clubName(clubOf(l, clock.clubId))} are on the clock.`}
+                  </span>
                   {!mine && (
                     <button className="primary" onClick={() => act((x) => runDraft(x))}>
                       Go to my next pick
                     </button>
                   )}
-                  <button onClick={() => confirm("Let the assistant make your remaining picks?") && act((x) => runDraft(x, true), "The draft is over.")}>Finish the draft</button>
+                  <button
+                    onClick={() =>
+                      confirm("Let the assistant make your remaining picks?") &&
+                      act((x) => runDraft(x, true), "The draft is over.")
+                    }
+                  >
+                    Finish the draft
+                  </button>
                 </>
               ) : (
                 <strong>The draft is over</strong>
@@ -118,7 +213,15 @@ export function Scouting({ l }: { l: League }) {
               label: "Assignment",
               text: true,
               value: (s) => l.scouting.assigned[s.id] ?? "Everywhere",
-              show: (s) => <Pick hide label={`Assignment for ${s.name}`} value={l.scouting.assigned[s.id] ?? "Everywhere"} list={["Everywhere", "Shortlist", ...nations]} onChange={(w) => use(assignScout(l, s.id, w))} />,
+              show: (s) => (
+                <Pick
+                  hide
+                  label={`Assignment for ${s.name}`}
+                  value={l.scouting.assigned[s.id] ?? "Everywhere"}
+                  list={["Everywhere", "Shortlist", ...nations]}
+                  onChange={(w) => use(assignScout(l, s.id, w))}
+                />
+              ),
             },
           ]}
         />
@@ -126,15 +229,32 @@ export function Scouting({ l }: { l: League }) {
       {tab === "Unsigned picks" && (
         <Table
           label="Unsigned picks"
-          rows={Object.values(l.players).filter((p) => p.clubId === l.user && p.status === "rights").map((p) => ({ p }))}
+          rows={Object.values(l.players)
+            .filter((p) => p.clubId === l.user && p.status === "rights")
+            .map((p) => ({ p }))}
           id={(r) => r.p.id}
           empty="You hold no unsigned rights."
           cols={[
             nameCol(l),
             ...basicCols<{ p: Player }>(l),
             { key: "pot", label: "Potential", value: (r) => r.p.potential },
-            { key: "from", label: "Drafted", text: true, value: (r) => (r.p.drafted ? `${r.p.drafted.year}, ${r.p.drafted.overall} overall` : "—") },
-            { key: "deal", label: "", value: () => null, show: (r) => <button onClick={() => openPlayer(r.p.id)}>{entryDeal(r.p) ? "Offer entry-level deal" : "Negotiate"}</button> },
+            {
+              key: "from",
+              label: "Drafted",
+              text: true,
+              value: (r) =>
+                r.p.drafted ? `${r.p.drafted.year}, ${r.p.drafted.overall} overall` : "—",
+            },
+            {
+              key: "deal",
+              label: "",
+              value: () => null,
+              show: (r) => (
+                <button onClick={() => openPlayer(r.p.id)}>
+                  {entryDeal(r.p) ? "Offer entry-level deal" : "Negotiate"}
+                </button>
+              ),
+            },
           ]}
         />
       )}
@@ -142,7 +262,9 @@ export function Scouting({ l }: { l: League }) {
   );
 }
 function Order({ l }: { l: League }) {
-  const picks = l.picks.filter((k) => k.owner === l.user).sort((a, b) => a.year - b.year || a.round - b.round);
+  const picks = l.picks
+    .filter((k) => k.owner === l.user)
+    .sort((a, b) => a.year - b.year || a.round - b.round);
   return picks.length ? (
     <Table
       label="Your picks"
@@ -151,7 +273,12 @@ function Order({ l }: { l: League }) {
       cols={[
         { key: "year", label: "Draft", text: true, value: (k) => k.year },
         { key: "round", label: "Round", value: (k) => k.round },
-        { key: "from", label: "Original club", text: true, value: (k) => clubName(clubOf(l, k.original)) },
+        {
+          key: "from",
+          label: "Original club",
+          text: true,
+          value: (k) => clubName(clubOf(l, k.original)),
+        },
       ]}
     />
   ) : (

@@ -14,8 +14,21 @@ export function Crest({ club, size = 28 }: { club: Look; size?: number }) {
         <rect width="40" height="40" fill={club.field} />
         <path d="M-2 33 30 -6h9L4 42Z" fill={club.trim} opacity=".3" />
       </g>
-      <path d="M4 5h32v17c0 8-8 13-16 16C12 35 4 30 4 22Z" fill="none" stroke={club.trim} strokeWidth="2.4" />
-      <text x="20" y="22.5" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="800" fontFamily="var(--bl-display)">
+      <path
+        d="M4 5h32v17c0 8-8 13-16 16C12 35 4 30 4 22Z"
+        fill="none"
+        stroke={club.trim}
+        strokeWidth="2.4"
+      />
+      <text
+        x="20"
+        y="22.5"
+        textAnchor="middle"
+        fill="#fff"
+        fontSize="13"
+        fontWeight="800"
+        fontFamily="var(--bl-display)"
+      >
         {club.short}
       </text>
     </svg>
@@ -30,7 +43,19 @@ export function ClubTag({ club, full }: { club: Club; full?: boolean }) {
   );
 }
 /** Tabs with arrow-key movement, as the pattern expects. */
-export function Tabs<T extends string>({ list, value, onChange, label, names }: { list: readonly T[]; value: T; onChange: (v: T) => void; label: string; names?: Partial<Record<T, ReactNode>> }) {
+export function Tabs<T extends string>({
+  list,
+  value,
+  onChange,
+  label,
+  names,
+}: {
+  list: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+  names?: Partial<Record<T, ReactNode>>;
+}) {
   const box = useRef<HTMLDivElement>(null);
   function key(e: KeyboardEvent) {
     const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
@@ -44,14 +69,34 @@ export function Tabs<T extends string>({ list, value, onChange, label, names }: 
   return (
     <div className="fx-tabs" role="tablist" aria-label={label} ref={box} onKeyDown={key}>
       {list.map((t) => (
-        <button key={t} role="tab" aria-selected={t === value} tabIndex={t === value ? 0 : -1} onClick={() => onChange(t)}>
+        <button
+          key={t}
+          role="tab"
+          aria-selected={t === value}
+          tabIndex={t === value ? 0 : -1}
+          onClick={() => onChange(t)}
+        >
           {names?.[t] ?? t}
         </button>
       ))}
     </div>
   );
 }
-export function Pick<T extends string>({ label, value, list, onChange, names, hide }: { label: string; value: T; list: readonly T[]; onChange: (v: T) => void; names?: Partial<Record<T, string>>; hide?: boolean }) {
+export function Pick<T extends string>({
+  label,
+  value,
+  list,
+  onChange,
+  names,
+  hide,
+}: {
+  label: string;
+  value: T;
+  list: readonly T[];
+  onChange: (v: T) => void;
+  names?: Partial<Record<T, string>>;
+  hide?: boolean;
+}) {
   return (
     <label className="fx-pick">
       <span className={hide ? "sr-only" : undefined}>{label}</span>
@@ -65,9 +110,23 @@ export function Pick<T extends string>({ label, value, list, onChange, names, hi
     </label>
   );
 }
-export const Empty = ({ children }: { children: ReactNode }) => <p className="fx-empty">{children}</p>;
+export const Empty = ({ children }: { children: ReactNode }) => (
+  <p className="fx-empty">{children}</p>
+);
 /** Two clubs' numbers either side of a label, with a bar in their colours. */
-export function Versus({ label, a, b, colors, show = String }: { label: string; a: number | null; b: number | null; colors: [string, string]; show?: (v: number) => string }) {
+export function Versus({
+  label,
+  a,
+  b,
+  colors,
+  show = String,
+}: {
+  label: string;
+  a: number | null;
+  b: number | null;
+  colors: [string, string];
+  show?: (v: number) => string;
+}) {
   const total = (a ?? 0) + (b ?? 0);
   return (
     <div className="fx-versus">
@@ -75,7 +134,9 @@ export function Versus({ label, a, b, colors, show = String }: { label: string; 
       <span>{label}</span>
       <b>{b === null ? "—" : show(b)}</b>
       <i aria-hidden="true" style={{ background: colors[1] }}>
-        <i style={{ width: (total ? (100 * (a ?? 0)) / total : 50) + "%", background: colors[0] }} />
+        <i
+          style={{ width: (total ? (100 * (a ?? 0)) / total : 50) + "%", background: colors[0] }}
+        />
       </i>
     </div>
   );
@@ -83,7 +144,13 @@ export function Versus({ label, a, b, colors, show = String }: { label: string; 
 export function Energy({ value }: { value: number | undefined }) {
   if (value === undefined) return null;
   return (
-    <i className="fx-energy" role="img" aria-label={`Energy ${Math.round(value)}`} title={`Energy ${Math.round(value)}`} data-low={value < 40 || undefined}>
+    <i
+      className="fx-energy"
+      role="img"
+      aria-label={`Energy ${Math.round(value)}`}
+      title={`Energy ${Math.round(value)}`}
+      data-low={value < 40 || undefined}
+    >
       <i style={{ width: value + "%" }} />
     </i>
   );

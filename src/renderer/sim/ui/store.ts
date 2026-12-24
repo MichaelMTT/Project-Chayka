@@ -2,13 +2,24 @@ import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
 import { engine } from "../engine/registry.mts";
 import { recordWatched, advance, type Target } from "../franchise/season.mts";
+import { longDate } from "../franchise/core.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { deleteLeague, loadGame, saveGame, saveLeague } from "../franchise/storage.mts";
 import type { Archive, Game, League } from "../franchise/types.mts";
 import { MatchController } from "../match/controller.mts";
 import type { Mode } from "../match/playback.mts";
 
-export const pages = ["Home", "Roster", "Contracts", "Transactions", "Scouting", "League", "Analytics", "Staff", "Settings"] as const;
+export const pages = [
+  "Home",
+  "Roster",
+  "Contracts",
+  "Transactions",
+  "Scouting",
+  "League",
+  "Analytics",
+  "Staff",
+  "Settings",
+] as const;
 export type Page = (typeof pages)[number];
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 type State = {
@@ -22,14 +33,31 @@ type State = {
   note: string;
   open: Open | null;
 };
-export const useFranchise = create<State>(() => ({ league: null, page: "Home", tab: {}, player: null, game: null, busy: "", error: "", note: "", open: null }));
+export const useFranchise = create<State>(() => ({
+  league: null,
+  page: "Home",
+  tab: {},
+  player: null,
+  game: null,
+  busy: "",
+  error: "",
+  note: "",
+  open: null,
+}));
 const set = useFranchise.setState,
   get = useFranchise.getState;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export const fail = (e: unknown) => set({ error: message(e) });
 
 export const go = (page: Page, tab?: string) => {
-  set((s) => ({ page, player: null, game: null, error: "", note: "", tab: tab ? { ...s.tab, [page]: tab } : s.tab }));
+  set((s) => ({
+    page,
+    player: null,
+    game: null,
+    error: "",
+    note: "",
+    tab: tab ? { ...s.tab, [page]: tab } : s.tab,
+  }));
   window.scrollTo(0, 0);
 };
 export const openPlayer = (id: string) => {
@@ -38,7 +66,10 @@ export const openPlayer = (id: string) => {
 };
 export const useTab = <T extends string>(page: Page, list: readonly T[]) => {
   const v = useFranchise((s) => s.tab[page]) as T;
-  return [list.includes(v) ? v : list[0], (t: T) => set((s) => ({ tab: { ...s.tab, [page]: t } }))] as const;
+  return [
+    list.includes(v) ? v : list[0],
+    (t: T) => set((s) => ({ tab: { ...s.tab, [page]: t } })),
+  ] as const;
 };
 
 // Saves run one after another, and only the newest waiting one is kept.
@@ -53,7 +84,11 @@ function store(l: League) {
       try {
         await saveLeague(next);
       } catch (e) {
-        set({ error: "The career could not be saved. Export it from Settings to keep your progress. " + message(e) });
+        set({
+          error:
+            "The career could not be saved. Export it from Settings to keep your progress. " +
+            message(e),
+        });
       }
     }
     saving = null;
@@ -89,7 +124,13 @@ export async function remove(id: string) {
   await deleteLeague(id);
 }
 
-const archive = (l: League, game: Game, setup: MatchSetup, log: Archive["log"], score: [number, number]): Archive => ({
+const archive = (
+  l: League,
+  game: Game,
+  setup: MatchSetup,
+  log: Archive["log"],
+  score: [number, number],
+): Archive => ({
   key: l.id + "/" + game.id,
   gameId: game.id,
   season: l.season,
@@ -150,7 +191,8 @@ export function closeMatch() {
   get().open?.match.close();
   set({ open: null });
 }
-const titleOf = (l: League, g: Game) => (g.series ? "Playoffs" : l.config.name) + ", " + g.date;
+const titleOf = (l: League, g: Game) =>
+  (g.series ? "Playoffs" : l.config.name) + ", " + longDate(g.date);
 export const watchGame = (game: Game, mode: Mode = "Full match") =>
   start(async () => {
     const l = get().league!;
@@ -172,18 +214,35 @@ export async function finishGame() {
   }
 }
 /** Runs a stored game again and refuses to show it if the engine no longer gives the same score. */
-export async function reopen(gameId: string, options: { mode?: Mode } = {}): Promise<MatchController> {
+export async function reopen(
+  gameId: string,
+  options: { mode?: Mode } = {},
+): Promise<MatchController> {
   const l = get().league!;
   const a = await loadGame(l.id, gameId);
   if (!a) throw Error("Only your own games keep a replay, and this one has none.");
   const { info } = engine();
-  if (a.engine.id !== info.id || a.engine.version !== info.version) throw Error(`This game was played on ${a.engine.id} ${a.engine.version}. It cannot be replayed on ${info.name} ${info.version}.`);
+  if (a.engine.id !== info.id || a.engine.version !== info.version)
+    throw Error(
+      `This game was played on ${a.engine.id} ${a.engine.version}. It cannot be replayed on ${info.name} ${info.version}.`,
+    );
   const check = await engine().result(a.setup, a.log);
-  if (check.score.join() !== a.score.join()) throw Error("The engine no longer reproduces this game, so the replay is not shown.");
+  if (check.score.join() !== a.score.join())
+    throw Error("The engine no longer reproduces this game, so the replay is not shown.");
   return MatchController.open(engine(), a.setup, { log: a.log, ...options });
 }
-export const replayGame = (game: Game) => start(async () => ({ match: await reopen(game.id), title: "Replay, " + game.date, side: null }));
-export const demo = (setup: MatchSetup) => start(async () => ({ match: await MatchController.open(engine(), setup), title: "Exhibition. Nothing is saved", side: "home" }));
+export const replayGame = (game: Game) =>
+  start(async () => ({
+    match: await reopen(game.id),
+    title: "Replay, " + longDate(game.date),
+    side: null,
+  }));
+export const demo = (setup: MatchSetup) =>
+  start(async () => ({
+    match: await MatchController.open(engine(), setup),
+    title: "Exhibition. Nothing is saved",
+    side: "home",
+  }));
 export function download(name: string, text: string, type = "application/json") {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement("a");

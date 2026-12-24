@@ -1,6 +1,17 @@
 import { useState } from "react";
 import { ageOf, clubOf, money, overall, roster, seasonLabel } from "../franchise/core.mts";
-import { asks, buyout, buyoutCost, canTalk, committed, interest, offerContract, payroll, restricted, type Reply } from "../franchise/market.mts";
+import {
+  asks,
+  buyout,
+  buyoutCost,
+  canTalk,
+  committed,
+  interest,
+  offerContract,
+  payroll,
+  restricted,
+  type Reply,
+} from "../franchise/market.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol } from "../ui/bits";
 import { Tabs } from "../ui/parts";
@@ -36,11 +47,19 @@ export function Contracts({ l }: { l: League }) {
           </div>
         ))}
       </dl>
-      {cap.used < l.config.floor && <p className="fx-alert">You are {money(l.config.floor - cap.used)} under the cap floor.</p>}
+      {cap.used < l.config.floor && (
+        <p className="fx-alert">You are {money(l.config.floor - cap.used)} under the cap floor.</p>
+      )}
       <Tabs label="Contracts" list={tabs} value={tab} onChange={setTab} />
       {tab === "Payroll" && (
         <>
-          <div className="fx-outlook" role="img" aria-label={years.map((y) => `${seasonLabel(l.season + y)} ${money(committed(l, l.user, y))}`).join(", ")}>
+          <div
+            className="fx-outlook"
+            role="img"
+            aria-label={years
+              .map((y) => `${seasonLabel(l.season + y)} ${money(committed(l, l.user, y))}`)
+              .join(", ")}
+          >
             {years.map((y) => (
               <div key={y}>
                 <span>{seasonLabel(l.season + y)}</span>
@@ -59,10 +78,32 @@ export function Contracts({ l }: { l: League }) {
             cols={[
               nameCol(l),
               ...basicCols<Row>(l),
-              { key: "where", label: "Status", text: true, value: (r) => (r.p.status === "club" ? "Roster" : "Affiliate") },
+              {
+                key: "where",
+                label: "Status",
+                text: true,
+                value: (r) => (r.p.status === "club" ? "Roster" : "Affiliate"),
+              },
               ...dealCols<Row>(),
-              { key: "type", label: "Type", text: true, value: (r) => (r.p.contract!.entry ? "Entry level" : r.p.contract!.noTrade ? "No trade" : "Standard") },
-              { key: "then", label: "Then", text: true, title: "Status when the contract ends", value: (r) => (ageOf(l, r.p) + r.p.contract!.years < 27 ? "Restricted" : "Unrestricted") },
+              {
+                key: "type",
+                label: "Type",
+                text: true,
+                value: (r) =>
+                  r.p.contract!.entry
+                    ? "Entry level"
+                    : r.p.contract!.noTrade
+                      ? "No trade"
+                      : "Standard",
+              },
+              {
+                key: "then",
+                label: "Then",
+                text: true,
+                title: "Status when the contract ends",
+                value: (r) =>
+                  ageOf(l, r.p) + r.p.contract!.years < 27 ? "Restricted" : "Unrestricted",
+              },
               {
                 key: "buyout",
                 label: "",
@@ -71,7 +112,12 @@ export function Contracts({ l }: { l: League }) {
                   <button
                     onClick={() => {
                       const c = buyoutCost(r.p);
-                      if (confirm(`Buy out ${r.p.name}? It costs ${money(c.amount)} of cap space a season for ${c.years} seasons, and they become a free agent.`)) act((x) => buyout(x, r.p.id), `${r.p.name} bought out.`);
+                      if (
+                        confirm(
+                          `Buy out ${r.p.name}? It costs ${money(c.amount)} of cap space a season for ${c.years} seasons, and they become a free agent.`,
+                        )
+                      )
+                        act((x) => buyout(x, r.p.id), `${r.p.name} bought out.`);
                     }}
                   >
                     Buy out
@@ -93,26 +139,72 @@ export function Contracts({ l }: { l: League }) {
             nameCol(l),
             ...basicCols<Row>(l),
             ...dealCols<Row>(),
-            { key: "type", label: "Status", text: true, value: (r) => (restricted(l, r.p) ? "Restricted" : "Unrestricted") },
-            { key: "ask", label: "Asking", value: (r) => asks(l, r.p, l.user).salary, show: (r) => `${money(asks(l, r.p, l.user).salary)} × ${asks(l, r.p, l.user).years}` },
-            { key: "talk", label: "", value: () => null, show: (r) => <button onClick={() => openPlayer(r.p.id)}>Negotiate</button> },
+            {
+              key: "type",
+              label: "Status",
+              text: true,
+              value: (r) => (restricted(l, r.p) ? "Restricted" : "Unrestricted"),
+            },
+            {
+              key: "ask",
+              label: "Asking",
+              value: (r) => asks(l, r.p, l.user).salary,
+              show: (r) => `${money(asks(l, r.p, l.user).salary)} × ${asks(l, r.p, l.user).years}`,
+            },
+            {
+              key: "talk",
+              label: "",
+              value: () => null,
+              show: (r) => <button onClick={() => openPlayer(r.p.id)}>Negotiate</button>,
+            },
           ]}
         />
       )}
       {tab === "League caps" && (
         <Table
           label="League caps"
-          rows={l.clubs.map((c) => ({ c, cap: payroll(l, c.id), avg: roster(l, c.id).reduce((n, p) => n + overall(p), 0) / Math.max(1, roster(l, c.id).length) }))}
+          rows={l.clubs.map((c) => ({
+            c,
+            cap: payroll(l, c.id),
+            avg:
+              roster(l, c.id).reduce((n, p) => n + overall(p), 0) /
+              Math.max(1, roster(l, c.id).length),
+          }))}
           id={(r) => r.c.id}
           sort={{ key: "space", dir: -1 }}
           selected={(r) => r.c.id === l.user}
           cols={[
-            { key: "club", label: "Club", text: true, value: (r) => clubOf(l, r.c.id).city + " " + r.c.nickname },
+            {
+              key: "club",
+              label: "Club",
+              text: true,
+              value: (r) => clubOf(l, r.c.id).city + " " + r.c.nickname,
+            },
             { key: "count", label: "Players", value: (r) => r.cap.count },
-            { key: "avg", label: "Average OVR", value: (r) => r.avg, show: (r) => r.avg.toFixed(1) },
-            { key: "used", label: "Cap used", value: (r) => r.cap.used, show: (r) => money(r.cap.used) },
-            { key: "dead", label: "Buyouts", value: (r) => r.cap.dead, show: (r) => money(r.cap.dead) },
-            { key: "space", label: "Space", value: (r) => r.cap.space, show: (r) => money(r.cap.space) },
+            {
+              key: "avg",
+              label: "Average OVR",
+              value: (r) => r.avg,
+              show: (r) => r.avg.toFixed(1),
+            },
+            {
+              key: "used",
+              label: "Cap used",
+              value: (r) => r.cap.used,
+              show: (r) => money(r.cap.used),
+            },
+            {
+              key: "dead",
+              label: "Buyouts",
+              value: (r) => r.cap.dead,
+              show: (r) => money(r.cap.dead),
+            },
+            {
+              key: "space",
+              label: "Space",
+              value: (r) => r.cap.space,
+              show: (r) => money(r.cap.space),
+            },
           ]}
         />
       )}
@@ -142,7 +234,11 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               const r = offerContract(l, p.id, { salary: Math.round(salary), years, noTrade });
               use(r.league);
               setReply(r.reply);
-              useFranchise.setState({ error: "" });
+              // Signing changes the form, so the answer also goes in the message bar.
+              useFranchise.setState({
+                error: "",
+                note: r.reply.answer === "accept" ? r.reply.text : "",
+              });
             } catch (x) {
               fail(x);
             }
@@ -153,18 +249,46 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           </p>
           <label>
             Salary
-            <input type="number" min={l.config.minimum} step={25000} value={salary} onChange={(e) => setSalary(+e.target.value)} />
+            <input
+              type="number"
+              min={l.config.minimum}
+              step={25000}
+              value={salary}
+              onChange={(e) => setSalary(+e.target.value)}
+            />
           </label>
           <label>
             Years
-            <input type="number" min={1} max={8} value={years} onChange={(e) => setYears(+e.target.value)} />
+            <input
+              type="number"
+              min={1}
+              max={8}
+              value={years}
+              onChange={(e) => setYears(+e.target.value)}
+            />
           </label>
           <label className="fx-check">
-            <input type="checkbox" checked={noTrade} onChange={(e) => setNoTrade(e.target.checked)} /> No-trade clause
+            <input
+              type="checkbox"
+              checked={noTrade}
+              onChange={(e) => setNoTrade(e.target.checked)}
+            />{" "}
+            No-trade clause
           </label>
           <div className="fx-interest">
-            <i style={{ width: Math.min(100, Math.max(4, score * 100)) + "%" }} data-ok={score >= 0.97 || undefined} />
-            <span>{score >= 0.97 ? "Likely to accept" : score >= 0.85 ? "Close" : score >= 0.72 ? "Wants more" : "May end talks"}</span>
+            <i
+              style={{ width: Math.min(100, Math.max(4, score * 100)) + "%" }}
+              data-ok={score >= 0.97 || undefined}
+            />
+            <span>
+              {score >= 0.97
+                ? "Likely to accept"
+                : score >= 0.85
+                  ? "Close"
+                  : score >= 0.72
+                    ? "Wants more"
+                    : "May end talks"}
+            </span>
           </div>
           <button className="primary" disabled={!!busy}>
             Send offer

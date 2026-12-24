@@ -15,17 +15,34 @@ export function SettingsPage({ l }: { l: League }) {
           <h2>Career</h2>
           <p>Your career saves on this computer after every change.</p>
           <div className="fx-actions">
-            <button className="primary" onClick={() => download(`${c.name} ${l.date}.json`, JSON.stringify(l))}>
+            <button
+              className="primary"
+              onClick={() => download(`${c.name} ${l.date}.json`, JSON.stringify(l))}
+            >
               Export career
             </button>
             <button onClick={() => void leave()}>Close career</button>
           </div>
-          <p className="fx-muted">Replays of your games stay on this computer and are not part of the export.</p>
+          <p className="fx-muted">
+            Replays of your games stay on this computer and are not part of the export.
+          </p>
           <h2>Roster file</h2>
           <p>Export this league's clubs and players, edit the file, and use it for a new career.</p>
           <div className="fx-actions">
-            <button onClick={() => download(`${c.name} roster.json`, JSON.stringify(rosterFileFrom(l), null, 1))}>Export rosters</button>
-            <button onClick={() => download("Blue Line roster template.csv", csvColumns.join(",") + "\n", "text/csv")}>CSV template</button>
+            <button
+              onClick={() =>
+                download(`${c.name} roster.json`, JSON.stringify(rosterFileFrom(l), null, 1))
+              }
+            >
+              Export rosters
+            </button>
+            <button
+              onClick={() =>
+                download("Blue Line roster template.csv", csvColumns.join(",") + "\n", "text/csv")
+              }
+            >
+              CSV template
+            </button>
           </div>
         </section>
         <section>
@@ -38,15 +55,31 @@ export function SettingsPage({ l }: { l: League }) {
               </dd>
             </div>
             <div>
-              <dt>Status</dt>
-              <dd>{info.preview ? "Preview" : "Production"}</dd>
-            </div>
-            <div>
               <dt>Coaching it models</dt>
-              <dd>{info.models.join(", ") || "None"}</dd>
+              <dd>
+                {info.models
+                  .map(
+                    (m) =>
+                      ({
+                        tactics: "Tactics",
+                        lines: "Lines",
+                        matching: "Line matching",
+                        instruction: "Player instructions",
+                        goalie: "Goalie changes",
+                        "empty-net": "Empty net",
+                        timeout: "Timeouts",
+                      })[m] ?? m,
+                  )
+                  .join(", ") || "None"}
+              </dd>
             </div>
           </dl>
-          {info.preview && <p className="fx-alert">Results and statistics come from a stand-in engine. They are not validated and will change when the full simulation engine arrives.</p>}
+          {info.preview && (
+            <p className="fx-alert">
+              Results and statistics come from a stand-in engine. They are not validated and will
+              change when the full simulation engine arrives.
+            </p>
+          )}
           <h2>Match keys</h2>
           <dl className="fx-facts">
             {[

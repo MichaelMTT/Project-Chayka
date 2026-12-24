@@ -10,7 +10,10 @@ import { openPlayer, reopen, replayGame, useFranchise } from "../ui/store";
 
 /** Loads a stored game and runs it to the end so every report can read it. */
 export function useFinishedGame(gameId: string | null) {
-  const [state, set] = useState<{ match: MatchController | null; error: string }>({ match: null, error: "" });
+  const [state, set] = useState<{ match: MatchController | null; error: string }>({
+    match: null,
+    error: "",
+  });
   useEffect(() => {
     set({ match: null, error: "" });
     if (!gameId) return;
@@ -26,7 +29,9 @@ export function useFinishedGame(gameId: string | null) {
         if (live) set({ match: m, error: "" });
         else m.close();
       })
-      .catch((e) => live && set({ match: null, error: e instanceof Error ? e.message : String(e) }));
+      .catch(
+        (e) => live && set({ match: null, error: e instanceof Error ? e.message : String(e) }),
+      );
     return () => {
       live = false;
       made?.close();
@@ -55,9 +60,17 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
         {r.finish !== "REG" && ` (${r.finish})`}
       </h1>
       <p className="fx-muted">
-        {longDate(game.date)}. {r.preview ? `Played on the preview engine (${r.engine}).` : `Engine: ${r.engine}.`}
+        {longDate(game.date)}.{" "}
+        {r.preview ? `Played on the preview engine (${r.engine}).` : `Engine: ${r.engine}.`}
       </p>
-      {own && match && <Tabs label="Game report" list={["Summary", "Players", "Analytics"] as const} value={tab} onChange={setTab} />}
+      {own && match && (
+        <Tabs
+          label="Game report"
+          list={["Summary", "Players", "Analytics"] as const}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
       {(tab === "Summary" || !match) && (
         <div className="fx-columns">
           <section>
@@ -77,10 +90,21 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
                         </span>
                       </td>
                       <td data-text>
-                        <button className="fx-name" disabled={!l.players[g.player]} onClick={() => openPlayer(g.player)}>
+                        <button
+                          className="fx-name"
+                          disabled={!l.players[g.player]}
+                          onClick={() => openPlayer(g.player)}
+                        >
                           {l.players[g.player]?.name ?? "Retired player"}
                         </button>
-                        <span className="fx-muted">{g.assists.length ? " from " + g.assists.map((a) => l.players[a]?.name ?? "retired player").join(", ") : " unassisted"}</span>
+                        <span className="fx-muted">
+                          {g.assists.length
+                            ? " from " +
+                              g.assists
+                                .map((a) => l.players[a]?.name ?? "retired player")
+                                .join(", ")
+                            : " unassisted"}
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -113,7 +137,11 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
                     </div>
                   ))}
                 </dl>
-                {own ? <Empty>{error || "Loading the full report."}</Empty> : <Empty>Full reports are kept for your own games.</Empty>}
+                {own ? (
+                  <Empty>{error || "Loading the full report."}</Empty>
+                ) : (
+                  <Empty>Full reports are kept for your own games.</Empty>
+                )}
               </>
             )}
           </section>
@@ -128,7 +156,14 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
           ))}
         </div>
       )}
-      {tab === "Analytics" && match && <Reports setup={match.setup} tape={match.tape} events={match.tape.events} until={match.tape.end} />}
+      {tab === "Analytics" && match && (
+        <Reports
+          setup={match.setup}
+          tape={match.tape}
+          events={match.tape.events}
+          until={match.tape.end}
+        />
+      )}
     </main>
   );
 }

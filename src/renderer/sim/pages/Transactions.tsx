@@ -1,5 +1,14 @@
 import { useMemo, useState } from "react";
-import { ageOf, clubName, clubOf, group, money, overall, seasonLabel, shortDate } from "../franchise/core.mts";
+import {
+  ageOf,
+  clubName,
+  clubOf,
+  group,
+  money,
+  overall,
+  seasonLabel,
+  shortDate,
+} from "../franchise/core.mts";
 import { asks, claim, counter, judge, payroll, pickLabel, trade } from "../franchise/market.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
 import { basicCols, clubCol, dealCols, nameCol } from "../ui/bits";
@@ -15,13 +24,25 @@ export function Transactions({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <h1>Transactions</h1>
-      <Tabs label="Transactions" list={tabs} value={tab} onChange={setTab} names={l.offers.length ? { Offers: `Offers (${l.offers.length})` } : undefined} />
+      <Tabs
+        label="Transactions"
+        list={tabs}
+        value={tab}
+        onChange={setTab}
+        names={l.offers.length ? { Offers: `Offers (${l.offers.length})` } : undefined}
+      />
       {tab === "Trade" && <TradeDesk l={l} deal={draft} onChange={setDraft} />}
       {tab === "Offers" && (
         <Offers
           l={l}
           onCounter={(d) => {
-            setDraft({ ...d, id: "draft", clubs: [d.clubs[1], d.clubs[0]], players: [d.players[1], d.players[0]], picks: [d.picks[1], d.picks[0]] });
+            setDraft({
+              ...d,
+              id: "draft",
+              clubs: [d.clubs[1], d.clubs[0]],
+              players: [d.players[1], d.players[0]],
+              picks: [d.picks[1], d.picks[0]],
+            });
             setTab("Trade");
           }}
         />
@@ -42,7 +63,14 @@ export function Transactions({ l }: { l: League }) {
               key: "claim",
               label: "",
               value: () => null,
-              show: (r) => (r.w.clubId === l.user ? <span className="fx-muted">Yours. Settles tomorrow</span> : <button onClick={() => act((x) => claim(x, r.p.id))}>{r.w.claims.includes(l.user) ? "Withdraw claim" : "Claim"}</button>),
+              show: (r) =>
+                r.w.clubId === l.user ? (
+                  <span className="fx-muted">Yours. Settles tomorrow</span>
+                ) : (
+                  <button onClick={() => act((x) => claim(x, r.p.id))}>
+                    {r.w.claims.includes(l.user) ? "Withdraw claim" : "Claim"}
+                  </button>
+                ),
             },
           ]}
         />
@@ -50,12 +78,24 @@ export function Transactions({ l }: { l: League }) {
       {tab === "Log" && (
         <Table
           label="Transaction log"
+          empty="No moves yet."
           rows={l.moves.map((m, i) => ({ ...m, i }))}
           id={(r) => String(r.i)}
           cols={[
-            { key: "date", label: "Date", text: true, value: (r) => r.date, show: (r) => shortDate(r.date) },
+            {
+              key: "date",
+              label: "Date",
+              text: true,
+              value: (r) => r.date,
+              show: (r) => shortDate(r.date),
+            },
             { key: "kind", label: "Type", text: true, value: (r) => r.kind },
-            { key: "clubs", label: "Clubs", text: true, value: (r) => r.clubs.map((c) => clubOf(l, c).short).join(", ") },
+            {
+              key: "clubs",
+              label: "Clubs",
+              text: true,
+              value: (r) => r.clubs.map((c) => clubOf(l, c).short).join(", "),
+            },
             { key: "text", label: "Details", text: true, value: (r) => r.text },
           ]}
         />
@@ -63,12 +103,24 @@ export function Transactions({ l }: { l: League }) {
     </main>
   );
 }
-const fresh = (l: League): Deal => ({ id: "draft", date: l.date, clubs: [l.user, l.clubs.find((c) => c.id !== l.user)!.id], players: [[], []], picks: [[], []] });
+const fresh = (l: League): Deal => ({
+  id: "draft",
+  date: l.date,
+  clubs: [l.user, l.clubs.find((c) => c.id !== l.user)!.id],
+  players: [[], []],
+  picks: [[], []],
+});
 function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d: Deal) => void }) {
   // Pieces that moved since the draft was built drop out of it.
   const clean = useMemo((): Deal => {
-    const at = (i: 0 | 1) => deal.players[i].filter((id) => l.players[id]?.clubId === deal.clubs[i] && ["club", "minors", "rights"].includes(l.players[id].status));
-    const pk = (i: 0 | 1) => deal.picks[i].filter((id) => l.picks.find((k) => k.id === id)?.owner === deal.clubs[i]);
+    const at = (i: 0 | 1) =>
+      deal.players[i].filter(
+        (id) =>
+          l.players[id]?.clubId === deal.clubs[i] &&
+          ["club", "minors", "rights"].includes(l.players[id].status),
+      );
+    const pk = (i: 0 | 1) =>
+      deal.picks[i].filter((id) => l.picks.find((k) => k.id === id)?.owner === deal.clubs[i]);
     return { ...deal, players: [at(0), at(1)], picks: [pk(0), pk(1)] };
   }, [deal, l]);
   const verdict = judge(l, clean);
@@ -76,7 +128,9 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const [tip, setTip] = useState("");
   const toggle = (kind: "players" | "picks", i: 0 | 1, id: string) => {
     const next = structuredClone(clean);
-    next[kind][i] = next[kind][i].includes(id) ? next[kind][i].filter((x) => x !== id) : [...next[kind][i], id];
+    next[kind][i] = next[kind][i].includes(id)
+      ? next[kind][i].filter((x) => x !== id)
+      : [...next[kind][i], id];
     setTip("");
     onChange(next);
   };
@@ -93,7 +147,21 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             <header>
               <Crest club={club} size={40} />
               {i ? (
-                <Pick label="Trade with" hide value={club.id} list={l.clubs.filter((c) => c.id !== l.user).map((c) => c.id)} names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))} onChange={(id) => onChange({ ...clean, clubs: [l.user, id], players: [clean.players[0], []], picks: [clean.picks[0], []] })} />
+                <Pick
+                  label="Trade with"
+                  hide
+                  value={club.id}
+                  list={l.clubs.filter((c) => c.id !== l.user).map((c) => c.id)}
+                  names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
+                  onChange={(id) =>
+                    onChange({
+                      ...clean,
+                      clubs: [l.user, id],
+                      players: [clean.players[0], []],
+                      picks: [clean.picks[0], []],
+                    })
+                  }
+                />
               ) : (
                 <h2>{clubName(club)}</h2>
               )}
@@ -101,15 +169,27 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                 {club.plan}. {money(cap.space)} space, {cap.count} players
               </span>
             </header>
-            <div className="fx-assets" tabIndex={0} role="group" aria-label={`${clubName(club)} players and picks`}>
+            <div
+              className="fx-assets"
+              tabIndex={0}
+              role="group"
+              aria-label={`${clubName(club)} players and picks`}
+            >
               {list.map((p) => (
                 <label key={p.id}>
-                  <input type="checkbox" disabled={p.contract?.noTrade} checked={clean.players[i].includes(p.id)} onChange={() => toggle("players", i, p.id)} />
+                  <input
+                    type="checkbox"
+                    disabled={p.contract?.noTrade}
+                    checked={clean.players[i].includes(p.id)}
+                    onChange={() => toggle("players", i, p.id)}
+                  />
                   <Rating v={overall(p)} />
                   <span>{p.name}</span>
                   <small>
                     {p.position}, {ageOf(l, p)}
-                    {p.contract ? `, ${money(p.contract.salary)} × ${p.contract.years}` : ", unsigned"}
+                    {p.contract
+                      ? `, ${money(p.contract.salary)} × ${p.contract.years}`
+                      : ", unsigned"}
                     {p.contract?.noTrade ? ", no trade" : p.status !== "club" ? ", affiliate" : ""}
                   </small>
                 </label>
@@ -118,7 +198,11 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                 .filter((k) => k.owner === club.id && (!l.draft || k.year > l.season + 1))
                 .map((k) => (
                   <label key={k.id}>
-                    <input type="checkbox" checked={clean.picks[i].includes(k.id)} onChange={() => toggle("picks", i, k.id)} />
+                    <input
+                      type="checkbox"
+                      checked={clean.picks[i].includes(k.id)}
+                      onChange={() => toggle("picks", i, k.id)}
+                    />
                     <span>{pickLabel(l, k)}</span>
                   </label>
                 ))}
@@ -132,7 +216,14 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
         {some && (
           <>
             <div className="fx-interest">
-              <i data-ok={verdict.ok || undefined} style={{ width: Math.min(100, Math.max(3, (verdict.get / Math.max(0.1, verdict.need)) * 100)) + "%" }} />
+              <i
+                data-ok={verdict.ok || undefined}
+                style={{
+                  width:
+                    Math.min(100, Math.max(3, (verdict.get / Math.max(0.1, verdict.need)) * 100)) +
+                    "%",
+                }}
+              />
               <span>{verdict.text}</span>
             </div>
             {verdict.problems.slice(1).map((p) => (
@@ -147,7 +238,8 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             className="primary"
             disabled={!verdict.ok}
             onClick={() => {
-              if (act((x) => trade(x, clean), "Trade completed.")) onChange({ ...fresh(l), clubs: clean.clubs });
+              if (act((x) => trade(x, clean), "Trade completed."))
+                onChange({ ...fresh(l), clubs: clean.clubs });
             }}
           >
             Complete trade
@@ -186,7 +278,12 @@ function Terms({ l, d }: { l: League; d: Deal }) {
             </button>
           ))}
           {d.picks[i].map((id) => (
-            <span key={id}>{pickLabel(l, l.picks.find((k) => k.id === id)!)}</span>
+            <span key={id}>
+              {pickLabel(
+                l,
+                l.picks.find((k) => k.id === id)!,
+              )}
+            </span>
           ))}
           {!d.players[i].length && !d.picks[i].length && <span className="fx-muted">Nothing</span>}
         </div>
@@ -195,7 +292,8 @@ function Terms({ l, d }: { l: League; d: Deal }) {
   );
 }
 function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
-  if (!l.offers.length) return <Empty>No offers right now. Other clubs call when they want one of your players.</Empty>;
+  if (!l.offers.length)
+    return <Empty>No offers right now. Other clubs call when they want one of your players.</Empty>;
   const drop = (d: Deal) => use({ ...l, offers: l.offers.filter((o) => o.id !== d.id) });
   return (
     <div className="fx-offers">
@@ -210,7 +308,11 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
             <Terms l={l} d={d} />
             {v.problems[0] && <p className="fx-alert">{v.problems[0]}</p>}
             <div className="fx-actions">
-              <button className="primary" disabled={v.problems.length > 0} onClick={() => act((x) => trade(x, d, false), "Trade completed.")}>
+              <button
+                className="primary"
+                disabled={v.problems.length > 0}
+                onClick={() => act((x) => trade(x, d, false), "Trade completed.")}
+              >
                 Accept
               </button>
               <button onClick={() => onCounter(d)}>Change it</button>
@@ -231,9 +333,16 @@ function FreeAgents({ l }: { l: League }) {
   return (
     <>
       <div className="fx-actions">
-        <Pick label="Position" value={kind} list={["All", "C", "W", "D", "G"] as const} names={{ All: "All positions", C: "Centres", W: "Wingers", D: "Defenders", G: "Goalies" }} onChange={setKind} />
+        <Pick
+          label="Position"
+          value={kind}
+          list={["All", "C", "W", "D", "G"] as const}
+          names={{ All: "All positions", C: "Centres", W: "Wingers", D: "Defenders", G: "Goalies" }}
+          onChange={setKind}
+        />
         <span className="fx-muted">
-          {money(payroll(l, l.user).space)} space, {payroll(l, l.user).count} of {l.config.roster} players, {seasonLabel(l.season)}
+          {money(payroll(l, l.user).space)} space, {payroll(l, l.user).count} of {l.config.roster}{" "}
+          players, {seasonLabel(l.season)}
         </span>
       </div>
       <Table<R>
@@ -245,9 +354,19 @@ function FreeAgents({ l }: { l: League }) {
           nameCol(l),
           ...basicCols<R>(l),
           { key: "pot", label: "Potential", value: (r) => r.p.potential },
-          { key: "ask", label: "Asking", value: (r) => r.ask.salary, show: (r) => money(r.ask.salary) },
+          {
+            key: "ask",
+            label: "Asking",
+            value: (r) => r.ask.salary,
+            show: (r) => money(r.ask.salary),
+          },
           { key: "yrs", label: "Years", value: (r) => r.ask.years },
-          { key: "go", label: "", value: () => null, show: (r) => <button onClick={() => openPlayer(r.p.id)}>Negotiate</button> },
+          {
+            key: "go",
+            label: "",
+            value: () => null,
+            show: (r) => <button onClick={() => openPlayer(r.p.id)}>Negotiate</button>,
+          },
         ]}
       />
     </>

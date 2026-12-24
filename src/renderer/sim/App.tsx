@@ -1,4 +1,17 @@
-import { ArrowLeftRight, CalendarDays, ChartNoAxesCombined, FastForward, House, Search, Settings2, Telescope, Trophy, UserCog, Users, Wallet } from "lucide-react";
+import {
+  ArrowLeftRight,
+  CalendarDays,
+  ChartNoAxesCombined,
+  FastForward,
+  House,
+  Search,
+  Settings2,
+  Telescope,
+  Trophy,
+  UserCog,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { matches } from "../models/format";
 import { engine } from "./engine/registry.mts";
@@ -21,10 +34,40 @@ import { Start } from "./pages/Start";
 import { Transactions } from "./pages/Transactions";
 import { rowOf } from "./pages/text";
 import { Crest } from "./ui/parts";
-import { closeMatch, finishGame, go, halt, moveOn, openPlayer, pages, useFranchise, watchGame } from "./ui/store";
+import {
+  closeMatch,
+  finishGame,
+  go,
+  halt,
+  moveOn,
+  openPlayer,
+  pages,
+  useFranchise,
+  watchGame,
+} from "./ui/store";
 
-const icons = { Home: House, Roster: Users, Contracts: Wallet, Transactions: ArrowLeftRight, Scouting: Telescope, League: Trophy, Analytics: ChartNoAxesCombined, Staff: UserCog, Settings: Settings2 };
-const views = { Home, Roster, Contracts, Transactions, Scouting, League: LeaguePage, Analytics, Staff: StaffPage, Settings: SettingsPage };
+const icons = {
+  Home: House,
+  Roster: Users,
+  Contracts: Wallet,
+  Transactions: ArrowLeftRight,
+  Scouting: Telescope,
+  League: Trophy,
+  Analytics: ChartNoAxesCombined,
+  Staff: UserCog,
+  Settings: Settings2,
+};
+const views = {
+  Home,
+  Roster,
+  Contracts,
+  Transactions,
+  Scouting,
+  League: LeaguePage,
+  Analytics,
+  Staff: StaffPage,
+  Settings: SettingsPage,
+};
 
 export function App() {
   const { league: l, page, player, game, error, note, open, busy } = useFranchise();
@@ -38,24 +81,45 @@ export function App() {
   const seen = l && game ? l.schedule.find((g) => g.id === game && g.result) : undefined;
   const watching = open && !open.match.over && !!open.game;
   const exit = () => {
-    if (!watching || confirm("Leave this match? The result is not recorded, and the game starts again next time.")) closeMatch();
+    if (
+      !watching ||
+      confirm("Leave this match? The result is not recorded, and the game starts again next time.")
+    )
+      closeMatch();
   };
   return (
     <>
       <Bar l={l} locked={!!open} onLeave={exit} />
       {(error || note) && (
-        <div className="fx-message" role={error ? "alert" : "status"} data-error={!!error || undefined}>
+        <div
+          className="fx-message"
+          role={error ? "alert" : "status"}
+          data-error={!!error || undefined}
+        >
           <span>{error || note}</span>
           <button onClick={() => useFranchise.setState({ error: "", note: "" })}>Dismiss</button>
         </div>
       )}
       {open ? (
-        <MatchCentre key={open.match.setup.matchId + open.title} match={open.match} title={open.title} side={open.side} onBack={exit} onFinish={open.game ? () => void finishGame() : undefined} />
+        <MatchCentre
+          key={open.match.setup.matchId + open.title}
+          match={open.match}
+          title={open.title}
+          side={open.side}
+          onBack={exit}
+          onFinish={open.game ? () => void finishGame() : undefined}
+        />
       ) : !l ? (
         <Start />
       ) : (
         <div inert={busy ? true : undefined} data-busy={!!busy || undefined} className="fx-body">
-          {player && l.players[player] ? <PlayerPage key={player} l={l} p={l.players[player]} /> : seen ? <GamePage key={seen.id} l={l} game={seen} /> : <View l={l} />}
+          {player && l.players[player] ? (
+            <PlayerPage key={player} l={l} p={l.players[player]} />
+          ) : seen ? (
+            <GamePage key={seen.id} l={l} game={seen} />
+          ) : (
+            <View l={l} />
+          )}
         </div>
       )}
     </>
@@ -120,7 +184,10 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
   );
 }
 const Preview = () => (
-  <span className="fx-preview" title="Games run on a stand-in until the full simulation engine is connected. Its results and statistics are not validated.">
+  <span
+    className="fx-preview"
+    title="Games run on a stand-in until the full simulation engine is connected. Its results and statistics are not validated."
+  >
     Preview engine: results are not validated
   </span>
 );
@@ -200,7 +267,8 @@ function Advance({ l }: { l: League }) {
         </button>
       ) : (
         <button className="primary" disabled={!!stop} onClick={() => void moveOn("game")}>
-          <FastForward size={16} /> {l.phase === "Regular season" || l.phase === "Playoffs" ? "Next game" : "Continue"}
+          <FastForward size={16} />{" "}
+          {l.phase === "Regular season" || l.phase === "Playoffs" ? "Next game" : "Continue"}
         </button>
       )}
       <select

@@ -82,34 +82,146 @@ function generator(seed: number) {
 /** Spots for each unit size, facing +x. Attack is in the offensive zone, defend in the own zone. */
 const shapes: Record<string, { attack: Point[]; rush: Point[]; defend: Point[]; back: Point[] }> = {
   even5: {
-    attack: [[70, -26], [74, 4], [70, 26], [33, -17], [33, 17]],
-    rush: [[12, -28], [2, 0], [12, 28], [-14, -14], [-14, 14]],
-    defend: [[-46, -18], [-66, 0], [-46, 18], [-78, -8], [-78, 8]],
-    back: [[-4, -22], [-8, 0], [-4, 22], [-26, -12], [-26, 12]],
+    attack: [
+      [70, -26],
+      [74, 4],
+      [70, 26],
+      [33, -17],
+      [33, 17],
+    ],
+    rush: [
+      [12, -28],
+      [2, 0],
+      [12, 28],
+      [-14, -14],
+      [-14, 14],
+    ],
+    defend: [
+      [-46, -18],
+      [-66, 0],
+      [-46, 18],
+      [-78, -8],
+      [-78, 8],
+    ],
+    back: [
+      [-4, -22],
+      [-8, 0],
+      [-4, 22],
+      [-26, -12],
+      [-26, 12],
+    ],
   },
   pp5: {
-    attack: [[36, 0], [56, -27], [62, 0], [56, 27], [84, 0]],
-    rush: [[-14, -12], [10, -28], [2, 0], [10, 28], [-12, 12]],
-    defend: [[-78, -8], [-46, -18], [-66, 0], [-46, 18], [-78, 8]],
-    back: [[-26, -12], [-4, -22], [-8, 0], [-4, 22], [-26, 12]],
+    attack: [
+      [36, 0],
+      [56, -27],
+      [62, 0],
+      [56, 27],
+      [84, 0],
+    ],
+    rush: [
+      [-14, -12],
+      [10, -28],
+      [2, 0],
+      [10, 28],
+      [-12, 12],
+    ],
+    defend: [
+      [-78, -8],
+      [-46, -18],
+      [-66, 0],
+      [-46, 18],
+      [-78, 8],
+    ],
+    back: [
+      [-26, -12],
+      [-4, -22],
+      [-8, 0],
+      [-4, 22],
+      [-26, 12],
+    ],
   },
   4: {
-    attack: [[72, 12], [66, -22], [34, -15], [34, 15]],
-    rush: [[4, 0], [12, -24], [-12, -13], [-12, 13]],
-    defend: [[-54, -9], [-54, 9], [-77, -8], [-77, 8]],
-    back: [[-6, -8], [-14, 8], [-26, -12], [-26, 12]],
+    attack: [
+      [72, 12],
+      [66, -22],
+      [34, -15],
+      [34, 15],
+    ],
+    rush: [
+      [4, 0],
+      [12, -24],
+      [-12, -13],
+      [-12, 13],
+    ],
+    defend: [
+      [-54, -9],
+      [-54, 9],
+      [-77, -8],
+      [-77, 8],
+    ],
+    back: [
+      [-6, -8],
+      [-14, 8],
+      [-26, -12],
+      [-26, 12],
+    ],
   },
   3: {
-    attack: [[68, 0], [60, -22], [38, 14]],
-    rush: [[4, 0], [10, -22], [-12, 8]],
-    defend: [[-58, 0], [-76, -8], [-76, 8]],
-    back: [[-6, 0], [-24, -10], [-24, 10]],
+    attack: [
+      [68, 0],
+      [60, -22],
+      [38, 14],
+    ],
+    rush: [
+      [4, 0],
+      [10, -22],
+      [-12, 8],
+    ],
+    defend: [
+      [-58, 0],
+      [-76, -8],
+      [-76, 8],
+    ],
+    back: [
+      [-6, 0],
+      [-24, -10],
+      [-24, 10],
+    ],
   },
   6: {
-    attack: [[70, -26], [74, 4], [70, 26], [33, -17], [33, 17], [83, -3]],
-    rush: [[12, -28], [2, 0], [12, 28], [-14, -14], [-14, 14], [15, 6]],
-    defend: [[-46, -18], [-66, 0], [-46, 18], [-78, -8], [-78, 8], [-60, 0]],
-    back: [[-4, -22], [-8, 0], [-4, 22], [-26, -12], [-26, 12], [-14, 0]],
+    attack: [
+      [70, -26],
+      [74, 4],
+      [70, 26],
+      [33, -17],
+      [33, 17],
+      [83, -3],
+    ],
+    rush: [
+      [12, -28],
+      [2, 0],
+      [12, 28],
+      [-14, -14],
+      [-14, 14],
+      [15, 6],
+    ],
+    defend: [
+      [-46, -18],
+      [-66, 0],
+      [-46, 18],
+      [-78, -8],
+      [-78, 8],
+      [-60, 0],
+    ],
+    back: [
+      [-4, -22],
+      [-8, 0],
+      [-4, 22],
+      [-26, -12],
+      [-26, 12],
+      [-14, 0],
+    ],
   },
 };
 const infractions = [
@@ -269,7 +381,8 @@ class PreviewSession implements MatchSession {
 
   #run(until: number) {
     while (!this.#done && this.#t < until) {
-      while (this.#log.length && this.#log[0].at <= this.#t + 1e-9) this.#receive(this.#log.shift()!);
+      while (this.#log.length && this.#log[0].at <= this.#t + 1e-9)
+        this.#receive(this.#log.shift()!);
       if (this.#period === 5 && !this.setup.rules.playoff) this.#attempt();
       else if (this.#faceoff) this.#drop();
       else this.#live();
@@ -346,7 +459,8 @@ class PreviewSession implements MatchSession {
         club.pending = [...club.pending.filter((c) => c.type !== "goalie"), command];
         return receipt("accepted", "next whistle");
       case "timeout":
-        if (!club.timeouts) return receipt("rejected", "next whistle", "The timeout is already used.");
+        if (!club.timeouts)
+          return receipt("rejected", "next whistle", "The timeout is already used.");
         if (club.pending.some((c) => c.type === "timeout"))
           return receipt("rejected", "next whistle", "A timeout is already called.");
         club.pending.push(command);
@@ -355,10 +469,19 @@ class PreviewSession implements MatchSession {
         if (this.#period === 5 && !this.setup.rules.playoff)
           return receipt("rejected", "immediately", "Goalies stay in for the shootout.");
         if (club.pulled === command.pulled)
-          return receipt("rejected", "immediately", command.pulled ? "The net is already empty." : "The goalie is already in net.");
+          return receipt(
+            "rejected",
+            "immediately",
+            command.pulled ? "The net is already empty." : "The goalie is already in net.",
+          );
         club.pulled = command.pulled;
         club.autoPull = false;
-        this.#emit("goalie-change", side, `${club.sheet.short} ${command.pulled ? "pull the goalie" : "put the goalie back in"}.`, { importance: 1 });
+        this.#emit(
+          "goalie-change",
+          side,
+          `${club.sheet.short} ${command.pulled ? "pull the goalie" : "put the goalie back in"}.`,
+          { importance: 1 },
+        );
         this.#change(club);
         this.#snapshot(true);
         return receipt("accepted", "immediately");
@@ -368,11 +491,16 @@ class PreviewSession implements MatchSession {
     for (const club of this.#clubs) {
       for (const command of club.pending) {
         if (command.type === "goalie") {
-          this.#emit("goalie-change", club.side, `${this.#name(command.playerId)} replaces ${this.#name(club.goalie)}.`, {
-            player: command.playerId,
-            other: club.goalie,
-            importance: 1,
-          });
+          this.#emit(
+            "goalie-change",
+            club.side,
+            `${this.#name(command.playerId)} replaces ${this.#name(club.goalie)}.`,
+            {
+              player: command.playerId,
+              other: club.goalie,
+              importance: 1,
+            },
+          );
           club.goalie = command.playerId;
         } else if (command.type === "timeout") {
           club.timeouts--;
@@ -428,7 +556,8 @@ class PreviewSession implements MatchSession {
         .filter((p) => p.position !== "G" && ok(p.id) && !chosen.includes(p.id))
         .sort(
           (a, b) =>
-            Number(/D$/.test(b.position) === defender) - Number(/D$/.test(a.position) === defender) ||
+            Number(/D$/.test(b.position) === defender) -
+              Number(/D$/.test(a.position) === defender) ||
             this.#energy[b.id] - this.#energy[a.id] ||
             a.id.localeCompare(b.id),
         )[0];
@@ -520,7 +649,10 @@ class PreviewSession implements MatchSession {
       for (const id of c.byId.keys()) {
         if (!on.has(id)) {
           if (c.byId.get(id)!.position !== "G")
-            this.#energy[id] = Math.min(100 - this.#stats[id].toi / 90, this.#energy[id] + dur * 0.33);
+            this.#energy[id] = Math.min(
+              100 - this.#stats[id].toi / 90,
+              this.#energy[id] + dur * 0.33,
+            );
           continue;
         }
         const s = this.#stats[id];
@@ -542,7 +674,12 @@ class PreviewSession implements MatchSession {
   #endPeriod() {
     const [a, b] = this.#teams.map((x) => x.score);
     const names = ["", "first period", "second period", "third period"];
-    this.#emit("period-end", null, this.#period <= 3 ? `End of the ${names[this.#period]}.` : "End of overtime.", { importance: 1 });
+    this.#emit(
+      "period-end",
+      null,
+      this.#period <= 3 ? `End of the ${names[this.#period]}.` : "End of overtime.",
+      { importance: 1 },
+    );
     if (this.#period >= 3 && a !== b) return this.#final();
     this.#play({ kind: "dead", live: false, dur: 3, to: this.#puck });
     this.#period++;
@@ -567,7 +704,11 @@ class PreviewSession implements MatchSession {
     this.#byPeriod.forEach((x) => x.push(0));
     this.#faceoff = [0, 0];
     this.#pause = 4;
-    this.#emit("period-start", null, this.#period > 3 ? "Overtime." : `Start of the ${names[this.#period]}.`);
+    this.#emit(
+      "period-start",
+      null,
+      this.#period > 3 ? "Overtime." : `Start of the ${names[this.#period]}.`,
+    );
   }
   #final() {
     this.#emit("final", null, "Final.", { importance: 1 });
@@ -601,7 +742,8 @@ class PreviewSession implements MatchSession {
       [...c.ice].sort((a, b) => this.#rating(b, "faceoffs") - this.#rating(a, "faceoffs"))[0];
     const [h, a] = this.#clubs.map(taker);
     const home =
-      this.#rng() < clamp(0.5 + (this.#rating(h, "faceoffs") - this.#rating(a, "faceoffs")) / 200, 0.25, 0.75);
+      this.#rng() <
+      clamp(0.5 + (this.#rating(h, "faceoffs") - this.#rating(a, "faceoffs")) / 200, 0.25, 0.75);
     const [won, lost, side]: [string, string, Side] = home ? [h, a, "home"] : [a, h, "away"];
     this.#stats[won].fow++;
     this.#stats[lost].fol++;
@@ -618,7 +760,8 @@ class PreviewSession implements MatchSession {
     const dir = this.#dir(side);
     const to: Point = [clamp(spot[0] - dir * 14, -90, 90), clamp(spot[1] * 0.8, -36, 36)];
     this.#carrier = back;
-    if (this.#play({ kind: "pass", live: true, dur: 1.1, to, carrier: won, receiver: back })) this.#puck = to;
+    if (this.#play({ kind: "pass", live: true, dur: 1.1, to, carrier: won, receiver: back }))
+      this.#puck = to;
   }
   #pullCheck() {
     for (const c of this.#clubs) {
@@ -628,7 +771,12 @@ class PreviewSession implements MatchSession {
       const pull = (gap === 1 && this.#clock < 95) || (gap === 2 && this.#clock < 150);
       if (pull === c.pulled) continue;
       c.pulled = pull;
-      this.#emit("goalie-change", c.side, `${c.sheet.short} ${pull ? "pull the goalie" : "put the goalie back in"}.`, { importance: 1 });
+      this.#emit(
+        "goalie-change",
+        c.side,
+        `${c.sheet.short} ${pull ? "pull the goalie" : "put the goalie back in"}.`,
+        { importance: 1 },
+      );
       this.#change(c);
     }
   }
@@ -685,11 +833,21 @@ class PreviewSession implements MatchSession {
     if (forced) {
       this.#stats[near].takeaways++;
       this.#teams[i].takeaways++;
-      this.#emit("takeaway", side, `${this.#name(near)} takes the puck.`, { player: near, other: giver, x: to[0], y: to[1] });
+      this.#emit("takeaway", side, `${this.#name(near)} takes the puck.`, {
+        player: near,
+        other: giver,
+        x: to[0],
+        y: to[1],
+      });
     } else {
       this.#stats[giver].giveaways++;
       this.#teams[1 - i].giveaways++;
-      this.#emit("giveaway", other(side), `${this.#name(giver)} gives the puck away.`, { player: giver, other: near, x: to[0], y: to[1] });
+      this.#emit("giveaway", other(side), `${this.#name(giver)} gives the puck away.`, {
+        player: giver,
+        other: near,
+        x: to[0],
+        y: to[1],
+      });
     }
   }
   #live() {
@@ -708,7 +866,8 @@ class PreviewSession implements MatchSession {
     if (this.#chase) {
       this.#chase = false;
       const dur = this.#rebound ? 0.6 : 1.3;
-      if (!this.#play({ kind: "loose", live: true, dur, to: this.#puck, receiver: this.#carrier })) return;
+      if (!this.#play({ kind: "loose", live: true, dur, to: this.#puck, receiver: this.#carrier }))
+        return;
     }
     const x = this.#puck[0] * dir;
     const edge =
@@ -738,7 +897,16 @@ class PreviewSession implements MatchSession {
       if (r < 0.1 - edge) return void this.#loose(rng() < 0.5);
       if (r < 0.12) {
         // Icing
-        if (!this.#play({ kind: "loose", live: true, dur: 2.6, to: [95 * dir, 20 * (rng() - 0.5)], carrier: this.#carrier })) return;
+        if (
+          !this.#play({
+            kind: "loose",
+            live: true,
+            dur: 2.6,
+            to: [95 * dir, 20 * (rng() - 0.5)],
+            carrier: this.#carrier,
+          })
+        )
+          return;
         this.#emit("stoppage", side, `Icing, ${club.sheet.short}.`);
         return this.#stop(this.#dot(-69, dir));
       }
@@ -761,15 +929,25 @@ class PreviewSession implements MatchSession {
         ? [(made ? 34 + rng() * 16 : 24) * dir, clamp(this.#puck[1] + (rng() - 0.5) * 36, -36, 36)]
         : [93 * dir, (rng() < 0.5 ? -1 : 1) * (22 + rng() * 10)];
       const who = this.#carrier;
-      if (carried ? !this.#carry(to) : !this.#play({ kind: "loose", live: true, dur: 2.2, to, carrier: who })) return;
+      if (
+        carried
+          ? !this.#carry(to)
+          : !this.#play({ kind: "loose", live: true, dur: 2.2, to, carrier: who })
+      )
+        return;
       if (made && carried) team.entriesCarried++;
-      this.#emit("entry", side, `${this.#name(who)} ${carried ? (made ? "carries it in" : "is stopped at the line") : "dumps it in"}.`, {
-        player: who,
-        x: from[0],
-        y: from[1],
-        to: { x: to[0], y: to[1] },
-        outcome: !made ? "failed" : carried ? "carried" : "dumped",
-      });
+      this.#emit(
+        "entry",
+        side,
+        `${this.#name(who)} ${carried ? (made ? "carries it in" : "is stopped at the line") : "dumps it in"}.`,
+        {
+          player: who,
+          x: from[0],
+          y: from[1],
+          to: { x: to[0], y: to[1] },
+          outcome: !made ? "failed" : carried ? "carried" : "dumped",
+        },
+      );
       if (!made) return void this.#turnover(to, who, carried);
       if (!carried) {
         this.#puck = to;
@@ -781,7 +959,9 @@ class PreviewSession implements MatchSession {
     const d = Math.hypot(RINK.goalLine - x, this.#puck[1]);
     const behind = x > RINK.goalLine - 3;
     const open = foe.pulled ? 0.3 : 0;
-    const shoot = behind ? 0 : (this.#rebound ? 0.45 : d < 24 ? 0.24 : d < 42 ? 0.135 : 0.08) + open;
+    const shoot = behind
+      ? 0
+      : (this.#rebound ? 0.45 : d < 24 ? 0.24 : d < 42 ? 0.135 : 0.08) + open;
     const r = rng();
     if (r < shoot) return this.#shoot(d);
     if (r < shoot + 0.13 - edge) return void this.#loose(rng() < 0.55);
@@ -795,14 +975,27 @@ class PreviewSession implements MatchSession {
   }
   #carry(target: Point) {
     const far = Math.hypot(target[0] - this.#puck[0], target[1] - this.#puck[1]);
-    if (!this.#play({ kind: "carry", live: true, dur: clamp(far / 21, 0.8, 4.5), to: target, carrier: this.#carrier })) return false;
+    if (
+      !this.#play({
+        kind: "carry",
+        live: true,
+        dur: clamp(far / 21, 0.8, 4.5),
+        to: target,
+        carrier: this.#carrier,
+      })
+    )
+      return false;
     this.#puck = target;
     return true;
   }
   #loose(forced: boolean) {
-    const to: Point = [clamp(this.#puck[0] + (this.#rng() - 0.5) * 12, -96, 96), clamp(this.#puck[1] + (this.#rng() - 0.5) * 12, -39, 39)];
+    const to: Point = [
+      clamp(this.#puck[0] + (this.#rng() - 0.5) * 12, -96, 96),
+      clamp(this.#puck[1] + (this.#rng() - 0.5) * 12, -39, 39),
+    ];
     const giver = this.#carrier;
-    if (this.#play({ kind: "loose", live: true, dur: 0.8, to, carrier: giver })) this.#turnover(to, giver, forced);
+    if (this.#play({ kind: "loose", live: true, dur: 0.8, to, carrier: giver }))
+      this.#turnover(to, giver, forced);
   }
   #pass(edge: number, ahead: Point | null) {
     const rng = this.#rng,
@@ -814,13 +1007,26 @@ class PreviewSession implements MatchSession {
     const mates = club.ice.map((id, k) => ({ id, k })).filter((m) => m.id !== from);
     const mate = mates[Math.floor(rng() * mates.length)];
     const base = this.#place(club, mate.k, ahead ? [ahead[0] * dir, this.#puck[1]] : this.#puck);
-    const to: Point = [clamp(base[0] + (rng() - 0.5) * 12, -94, 94), clamp(base[1] + (rng() - 0.5) * 10, -39, 39)];
+    const to: Point = [
+      clamp(base[0] + (rng() - 0.5) * 12, -94, 94),
+      clamp(base[1] + (rng() - 0.5) * 10, -39, 39),
+    ];
     const start = [...this.#puck] as Point;
     const far = Math.hypot(to[0] - start[0], to[1] - start[1]);
     const good = rng() < 0.87 + edge + (this.#rating(from, "passing") - 72) / 400 - far / 900;
     this.#stats[from].passes++;
     this.#teams[i].passes++;
-    if (!this.#play({ kind: "pass", live: true, dur: clamp(far / 52, 0.45, 2) + 0.55, to, carrier: from, receiver: mate.id })) return;
+    if (
+      !this.#play({
+        kind: "pass",
+        live: true,
+        dur: clamp(far / 52, 0.45, 2) + 0.55,
+        to,
+        carrier: from,
+        receiver: mate.id,
+      })
+    )
+      return;
     this.#emit("pass", side, `${this.#name(from)} to ${this.#name(mate.id)}.`, {
       player: from,
       other: mate.id,
@@ -832,7 +1038,10 @@ class PreviewSession implements MatchSession {
     if (!good) return this.#turnover(to, from, rng() < 0.5);
     this.#stats[from].passesCompleted++;
     this.#teams[i].passesCompleted++;
-    this.#passers = [from, ...this.#passers.filter((id) => id !== from && id !== mate.id)].slice(0, 2);
+    this.#passers = [from, ...this.#passers.filter((id) => id !== from && id !== mate.id)].slice(
+      0,
+      2,
+    );
     this.#carrier = mate.id;
     this.#puck = to;
   }
@@ -867,7 +1076,15 @@ class PreviewSession implements MatchSession {
           0.006,
           0.6,
         );
-    const shotType = this.#rebound ? "Rebound" : d > 48 ? "Slap shot" : d < 12 ? "Tip-in" : rng() < 0.65 ? "Wrist shot" : "Snap shot";
+    const shotType = this.#rebound
+      ? "Rebound"
+      : d > 48
+        ? "Slap shot"
+        : d < 12
+          ? "Tip-in"
+          : rng() < 0.65
+            ? "Wrist shot"
+            : "Snap shot";
     const blocked = !foe.pulled && rng() < clamp(0.1 + d / 260, 0.08, 0.34);
     const goal = !blocked && rng() < xg;
     const missed = !blocked && !goal && rng() < 0.3;
@@ -878,7 +1095,8 @@ class PreviewSession implements MatchSession {
       : missed
         ? [97 * dir, (rng() < 0.5 ? -1 : 1) * (5 + rng() * 12)]
         : [(goal ? 91 : 85.5) * dir, (rng() - 0.5) * 4.6];
-    if (!this.#play({ kind: "shot", live: true, dur: clamp(d / 95, 0.3, 0.8), to, carrier: id })) return;
+    if (!this.#play({ kind: "shot", live: true, dur: clamp(d / 95, 0.3, 0.8), to, carrier: id }))
+      return;
     s.attempts++;
     this.#teams[i].attempts++;
     const even = strength === "EV";
@@ -897,7 +1115,15 @@ class PreviewSession implements MatchSession {
         }
     s.xg! += chance;
     this.#teams[i].xg! += chance;
-    const facts = { player: id, x: from[0], y: from[1], to: { x: to[0], y: to[1] }, shotType, strength, xg: blocked ? null : xg };
+    const facts = {
+      player: id,
+      x: from[0],
+      y: from[1],
+      to: { x: to[0], y: to[1] },
+      shotType,
+      strength,
+      xg: blocked ? null : xg,
+    };
     const importance = blocked ? 0 : xg >= 0.17 ? 3 : xg >= 0.09 ? 2 : missed ? 0 : 1;
     this.#rebound = false;
     this.#puck = to;
@@ -919,18 +1145,33 @@ class PreviewSession implements MatchSession {
     if (blocked) {
       this.#stats[blocker].blocks++;
       this.#teams[1 - i].blocks++;
-      this.#emit("shot", side, `${this.#name(blocker)} blocks ${this.#name(id)}.`, { ...facts, other: blocker, outcome: "blocked", importance });
+      this.#emit("shot", side, `${this.#name(blocker)} blocks ${this.#name(id)}.`, {
+        ...facts,
+        other: blocker,
+        outcome: "blocked",
+        importance,
+      });
       if (rng() < 0.62) this.#take(foe, to);
       else this.#recover(club);
       return;
     }
     if (missed) {
-      this.#emit("shot", side, `${this.#name(id)} misses the net.`, { ...facts, other: keeper, outcome: "missed", importance });
+      this.#emit("shot", side, `${this.#name(id)} misses the net.`, {
+        ...facts,
+        other: keeper,
+        outcome: "missed",
+        importance,
+      });
       if (rng() < 0.55) this.#take(foe, to);
       else this.#recover(club);
       return;
     }
-    this.#emit("shot", side, `${this.#name(keeper)} stops ${this.#name(id)}.`, { ...facts, other: keeper, outcome: "saved", importance });
+    this.#emit("shot", side, `${this.#name(keeper)} stops ${this.#name(id)}.`, {
+      ...facts,
+      other: keeper,
+      outcome: "saved",
+      importance,
+    });
     const r = rng();
     if (r < 0.34) {
       this.#emit("stoppage", foe.side, `${this.#name(keeper)} covers the puck.`);
@@ -961,7 +1202,9 @@ class PreviewSession implements MatchSession {
     this.#stats[id].g++;
     this.#teams[i].score++;
     this.#byPeriod[i][this.#period - 1]++;
-    const assists = this.#passers.filter((p) => p !== id && club.byId.has(p)).slice(0, this.#rng() < 0.75 ? 2 : 1);
+    const assists = this.#passers
+      .filter((p) => p !== id && club.byId.has(p))
+      .slice(0, this.#rng() < 0.75 ? 2 : 1);
     for (const a of assists) this.#stats[a].a++;
     if (strength === "PP") {
       this.#teams[i].ppGoals++;
@@ -978,7 +1221,13 @@ class PreviewSession implements MatchSession {
       outcome: "goal",
       importance: 4,
     });
-    this.#play({ kind: "celebrate", live: false, dur: 6, to: [74 * this.#dir(side), 34], carrier: id });
+    this.#play({
+      kind: "celebrate",
+      live: false,
+      dur: 6,
+      to: [74 * this.#dir(side), 34],
+      carrier: id,
+    });
     if (this.#period > 3) return this.#final();
     this.#stop([0, 0], 6);
   }
@@ -990,13 +1239,18 @@ class PreviewSession implements MatchSession {
     const i = sideIndex(club.side);
     this.#teams[i].pim += 2;
     this.#teams[1 - i].ppChances++;
-    this.#emit("penalty", club.side, `${this.#name(id)}, two minutes for ${infraction.toLowerCase()}.`, {
-      player: id,
-      minutes: 2,
-      importance: 2,
-      x: this.#puck[0],
-      y: this.#puck[1],
-    });
+    this.#emit(
+      "penalty",
+      club.side,
+      `${this.#name(id)}, two minutes for ${infraction.toLowerCase()}.`,
+      {
+        player: id,
+        minutes: 2,
+        importance: 2,
+        x: this.#puck[0],
+        y: this.#puck[1],
+      },
+    );
     this.#stop(this.#dot(-69, this.#dir(club.side)), 7);
   }
   #injure(club: Club, id: string) {
@@ -1004,7 +1258,11 @@ class PreviewSession implements MatchSession {
     const days = Math.max(2, Math.round(base * (0.5 + this.#rng() * 1.5)));
     club.out.add(id);
     this.#injuries.push({ player: id, description, days });
-    this.#emit("injury", club.side, `${this.#name(id)} leaves the game. ${description}.`, { player: id, days, importance: 1 });
+    this.#emit("injury", club.side, `${this.#name(id)} leaves the game. ${description}.`, {
+      player: id,
+      days,
+      importance: 1,
+    });
     this.#change(club);
   }
   #attempt() {
@@ -1028,25 +1286,38 @@ class PreviewSession implements MatchSession {
     this.#play({ kind: "carry", live: false, dur: 3.8, to: at, carrier: id });
     this.#puck = at;
     const goal =
-      this.#rng() < clamp(0.32 + (this.#rating(id, "shooting") - this.#rating(foe.goalie, "goaltending")) / 160, 0.12, 0.55);
+      this.#rng() <
+      clamp(
+        0.32 + (this.#rating(id, "shooting") - this.#rating(foe.goalie, "goaltending")) / 160,
+        0.12,
+        0.55,
+      );
     const to: Point = [(goal ? 91 : 85.5) * dir, (this.#rng() - 0.5) * 4.6];
     this.#play({ kind: "shot", live: false, dur: 0.35, to, carrier: id });
     if (goal) so.goals[turn]++;
     so.round++;
-    this.#emit("shootout", club.side, goal ? `${this.#name(id)} scores in the shootout.` : `${this.#name(foe.goalie)} stops ${this.#name(id)}.`, {
-      player: id,
-      other: foe.goalie,
-      outcome: goal ? "goal" : "saved",
-      importance: 3,
-      x: at[0],
-      y: at[1],
-      to: { x: to[0], y: to[1] },
-    });
+    this.#emit(
+      "shootout",
+      club.side,
+      goal
+        ? `${this.#name(id)} scores in the shootout.`
+        : `${this.#name(foe.goalie)} stops ${this.#name(id)}.`,
+      {
+        player: id,
+        other: foe.goalie,
+        outcome: goal ? "goal" : "saved",
+        importance: 3,
+        x: at[0],
+        y: at[1],
+        to: { x: to[0], y: to[1] },
+      },
+    );
     this.#play({ kind: "dead", live: false, dur: 1.2, to });
     const taken = [Math.ceil(so.round / 2), Math.floor(so.round / 2)];
     const left = taken.map((n) => Math.max(0, 3 - n));
     const [h, a] = so.goals;
-    const settled = so.round >= 6 ? taken[0] === taken[1] && h !== a : h > a + left[1] || a > h + left[0];
+    const settled =
+      so.round >= 6 ? taken[0] === taken[1] && h !== a : h > a + left[1] || a > h + left[0];
     if (!settled) return;
     const winner = h > a ? 0 : 1;
     // The winning club gets one goal in the final score. No player or goalie is charged for it.
@@ -1067,7 +1338,8 @@ class PreviewSession implements MatchSession {
         u = clamp(gone / (dur || 1), 0, 1);
       const ids: string[] = [];
       const targets: { id: string; to: Point; top: number; due?: number }[] = [];
-      const puckAim: Point = p.kind === "pass" || p.kind === "carry" ? p.to : [this.#seen.x, this.#seen.y];
+      const puckAim: Point =
+        p.kind === "pass" || p.kind === "carry" ? p.to : [this.#seen.x, this.#seen.y];
       this.#clubs.forEach((c, ci) => {
         const dir = dirs[ci];
         c.ice.forEach((id, i) => {
@@ -1079,11 +1351,17 @@ class PreviewSession implements MatchSession {
             due = dur - gone;
           } else if (p.spot) to = this.#lineup(c, i, p.spot);
           else if (p.kind === "celebrate") {
-            to = c.side === this.#with ? [p.to[0] + ((i % 3) - 1) * 5, p.to[1] - (i % 2) * 5] : this.#lineup(c, i, [0, 0]);
+            to =
+              c.side === this.#with
+                ? [p.to[0] + ((i % 3) - 1) * 5, p.to[1] - (i % 2) * 5]
+                : this.#lineup(c, i, [0, 0]);
             top = 18;
           } else {
             to = this.#place(c, i, puckAim);
-            to = [to[0] + Math.sin(now * 0.7 + i * 2 + ci) * 3, to[1] + Math.cos(now * 0.6 + i * 3 + ci) * 3];
+            to = [
+              to[0] + Math.sin(now * 0.7 + i * 2 + ci) * 3,
+              to[1] + Math.cos(now * 0.6 + i * 3 + ci) * 3,
+            ];
           }
           if (p.live && (id === p.receiver || (id === p.carrier && p.kind === "carry"))) {
             to = p.to;
@@ -1106,7 +1384,11 @@ class PreviewSession implements MatchSession {
           const ax = this.#seen.x - gx,
             ay = this.#seen.y;
           const n = Math.hypot(ax, ay) || 1;
-          targets.push({ id: c.goalie, to: [gx + dir * Math.max(1.5, (Math.abs(ax) / n) * 5), clamp((ay / n) * 5, -3.4, 3.4)], top: 14 });
+          targets.push({
+            id: c.goalie,
+            to: [gx + dir * Math.max(1.5, (Math.abs(ax) / n) * 5), clamp((ay / n) * 5, -3.4, 3.4)],
+            top: 14,
+          });
         }
       });
       for (const [id, gone] of this.#leaving) {
@@ -1122,9 +1404,10 @@ class PreviewSession implements MatchSession {
         let b = this.#bodies.get(id);
         if (!b) {
           const c = this.#clubs[0].byId.has(id) ? 0 : 1;
-          b = this.#clubs[c].goalie === id
-            ? { x: to[0], y: to[1], vx: 0, vy: 0 }
-            : { x: c ? 18 : -18, y: -41, vx: 0, vy: 12 };
+          b =
+            this.#clubs[c].goalie === id
+              ? { x: to[0], y: to[1], vx: 0, vy: 0 }
+              : { x: c ? 18 : -18, y: -41, vx: 0, vy: 12 };
           this.#bodies.set(id, b);
         }
         let vx = to[0] - b.x,
@@ -1159,7 +1442,12 @@ class PreviewSession implements MatchSession {
           s = stick(p.carrier),
           r = stick(p.receiver);
         const w = clamp((u - hold) / (1 - hold), 0, 1);
-        puck = w ? [this.#release[0] + (r[0] - this.#release[0]) * w, this.#release[1] + (r[1] - this.#release[1]) * w] : [from.x + (s[0] - from.x) * (u / hold), from.y + (s[1] - from.y) * (u / hold)];
+        puck = w
+          ? [
+              this.#release[0] + (r[0] - this.#release[0]) * w,
+              this.#release[1] + (r[1] - this.#release[1]) * w,
+            ]
+          : [from.x + (s[0] - from.x) * (u / hold), from.y + (s[1] - from.y) * (u / hold)];
         if (!w) this.#release = puck;
       } else if (p.kind === "shot") {
         puck = [from.x + (p.to[0] - from.x) * u, from.y + (p.to[1] - from.y) * u];
@@ -1190,10 +1478,20 @@ class PreviewSession implements MatchSession {
   #lineup(club: Club, i: number, spot: Point): Point {
     const dir = this.#dir(club.side);
     // The best faceoff player takes the dot, defenders stay back.
-    const taker = [...club.ice].sort((a, b) => this.#rating(b, "faceoffs") - this.#rating(a, "faceoffs"))[0];
+    const taker = [...club.ice].sort(
+      (a, b) => this.#rating(b, "faceoffs") - this.#rating(a, "faceoffs"),
+    )[0];
     if (club.ice[i] === taker) return [spot[0] - dir * 2.6, spot[1]];
     const slot = club.ice.filter((id) => id !== taker).indexOf(club.ice[i]);
-    const [dx, dy] = ([[3, -16], [3, 16], [18, -9], [18, 9], [10, 0]] as Point[])[slot];
+    const [dx, dy] = (
+      [
+        [3, -16],
+        [3, 16],
+        [18, -9],
+        [18, 9],
+        [10, 0],
+      ] as Point[]
+    )[slot];
     return [clamp(spot[0] - dir * dx, -97, 97), clamp(spot[1] + dy, -39, 39)];
   }
 }

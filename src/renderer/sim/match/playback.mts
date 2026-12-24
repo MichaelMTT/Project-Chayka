@@ -1,6 +1,13 @@
 import type { Batch, Frame, GameState, MatchEvent } from "../engine/contract.mts";
 
-export const modes = ["Full match", "Comprehensive", "Extended", "Key", "Goals only", "Instant"] as const;
+export const modes = [
+  "Full match",
+  "Comprehensive",
+  "Extended",
+  "Key",
+  "Goals only",
+  "Instant",
+] as const;
 export type Mode = (typeof modes)[number];
 export const modeNames: Record<Mode, string> = {
   "Full match": "Full match",
@@ -11,10 +18,19 @@ export const modeNames: Record<Mode, string> = {
   Instant: "Instant simulation",
 };
 export const speeds = [1, 2, 4, 8, 16, 30, 60, 120] as const;
-const least: Record<Mode, number> = { "Full match": 0, Comprehensive: 1, Extended: 2, Key: 3, "Goals only": 4, Instant: 9 };
+const least: Record<Mode, number> = {
+  "Full match": 0,
+  Comprehensive: 1,
+  Extended: 2,
+  Key: 3,
+  "Goals only": 4,
+  Instant: 9,
+};
 /** The engine rates each event. The interface only compares the rating with the chosen mode. */
 export const inMode = (e: MatchEvent, mode: Mode) =>
-  mode === "Goals only" ? e.type === "goal" || (e.type === "shootout" && e.outcome === "goal") : e.importance >= least[mode];
+  mode === "Goals only"
+    ? e.type === "goal" || (e.type === "shootout" && e.outcome === "goal")
+    : e.importance >= least[mode];
 export const LEAD = 8;
 export const TAIL = 3;
 
@@ -55,16 +71,27 @@ export class Tape {
   }
   /** The next moment to show in a highlight mode, or undefined when none has been simulated yet. */
   next(t: number, mode: Mode) {
-    for (let i = Tape.at(this.events, t - TAIL) + 1; i < this.events.length; i++) if (inMode(this.events[i], mode)) return this.events[i];
+    for (let i = Tape.at(this.events, t - TAIL) + 1; i < this.events.length; i++)
+      if (inMode(this.events[i], mode)) return this.events[i];
   }
 }
 export type Body = { id: string; x: number; y: number; vx: number; vy: number };
-export type Shot = { frame: Frame; clock: number; bodies: Body[]; puck: { x: number; y: number; z: number } };
+export type Shot = {
+  frame: Frame;
+  clock: number;
+  bodies: Body[];
+  puck: { x: number; y: number; z: number };
+};
 /** Hermite between two samples, using the engine's own velocities. */
 export function curve(a: number, va: number, b: number, vb: number, u: number, dt: number) {
   const u2 = u * u,
     u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * dt * va + (3 * u2 - 2 * u3) * b + (u3 - u2) * dt * vb;
+  return (
+    (2 * u3 - 3 * u2 + 1) * a +
+    (u3 - 2 * u2 + u) * dt * va +
+    (3 * u2 - 2 * u3) * b +
+    (u3 - u2) * dt * vb
+  );
 }
 export function sample(frames: Frame[], t: number): Shot | undefined {
   const i = Tape.at(frames, t);
@@ -82,7 +109,13 @@ export function sample(frames: Frame[], t: number): Shot | undefined {
     const [X, Y, VX, VY] = b.motion.subarray(j * 4, j * 4 + 4);
     // A jump between samples is a reset, such as a period change.
     if (Math.hypot(X - x, Y - y) > 12) return { id, x, y, vx, vy };
-    return { id, x: curve(x, vx, X, VX, u, dt), y: curve(y, vy, Y, VY, u, dt), vx: vx + (VX - vx) * u, vy: vy + (VY - vy) * u };
+    return {
+      id,
+      x: curve(x, vx, X, VX, u, dt),
+      y: curve(y, vy, Y, VY, u, dt),
+      vx: vx + (VX - vx) * u,
+      vy: vy + (VY - vy) * u,
+    };
   });
   const leap = u ? Math.hypot(b.puck.x - a.puck.x, b.puck.y - a.puck.y) : 0;
   const w = leap > 25 ? 0 : u;
@@ -91,6 +124,8 @@ export function sample(frames: Frame[], t: number): Shot | undefined {
     frame: a,
     clock: u && b.period === a.period ? a.clock + (b.clock - a.clock) * u : a.clock,
     bodies,
-    puck: w ? { x: mix(a.puck.x, b.puck.x), y: mix(a.puck.y, b.puck.y), z: mix(a.puck.z, b.puck.z) } : a.puck,
+    puck: w
+      ? { x: mix(a.puck.x, b.puck.x), y: mix(a.puck.y, b.puck.y), z: mix(a.puck.z, b.puck.z) }
+      : a.puck,
   };
 }

@@ -1,4 +1,10 @@
-import { checkLines, type Lines, type MatchSetup, type Position, type TeamSheet } from "../engine/contract.mts";
+import {
+  checkLines,
+  type Lines,
+  type MatchSetup,
+  type Position,
+  type TeamSheet,
+} from "../engine/contract.mts";
 import { clubName, group, healthy, overall, overallAs, roster } from "./core.mts";
 import type { Club, Game, League, Player } from "./types.mts";
 
@@ -35,7 +41,8 @@ export function autoLines(players: Player[]): Lines | null {
   const f = forwards.flat() as Player[],
     d = defence.flat() as Player[];
   const attack = (p: Player) => p.ratings.shooting + p.ratings.passing + p.ratings.puck;
-  const guard = (p: Player) => p.ratings.defence * 1.6 + p.ratings.skating + p.ratings.physical * 0.4;
+  const guard = (p: Player) =>
+    p.ratings.defence * 1.6 + p.ratings.skating + p.ratings.physical * 0.4;
   const top = [...f].sort((a, b) => attack(b) - attack(a)),
     points = [...d].sort((a, b) => attack(b) - attack(a));
   const kill = [...f].sort((a, b) => guard(b) - guard(a)),
@@ -43,8 +50,12 @@ export function autoLines(players: Player[]): Lines | null {
   return {
     forwards: forwards.map((x) => x.map((p) => p!.id)) as Lines["forwards"],
     defence: defence.map((x) => x.map((p) => p!.id)) as Lines["defence"],
-    powerPlay: [0, 1].map((u) => [points[u], top[u * 4 + 1], top[u * 4], top[u * 4 + 2], top[u * 4 + 3]].map((p) => p.id)),
-    penaltyKill: [0, 1].map((u) => [kill[u * 2], kill[u * 2 + 1], stay[u * 2], stay[u * 2 + 1]].map((p) => p.id)),
+    powerPlay: [0, 1].map((u) =>
+      [points[u], top[u * 4 + 1], top[u * 4], top[u * 4 + 2], top[u * 4 + 3]].map((p) => p.id),
+    ),
+    penaltyKill: [0, 1].map((u) =>
+      [kill[u * 2], kill[u * 2 + 1], stay[u * 2], stay[u * 2 + 1]].map((p) => p.id),
+    ),
     goalies: goalies.map((p) => p!.id) as [string, string],
   };
 }
@@ -56,7 +67,9 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
   if (!checkLines(club.lines, ok).length) return { lines: club.lines, changed: [] };
   const lines = structuredClone(club.lines),
     changed: string[] = [];
-  const used = new Set([...lines.forwards.flat(), ...lines.defence.flat()].filter((id) => ok.has(id)));
+  const used = new Set(
+    [...lines.forwards.flat(), ...lines.defence.flat()].filter((id) => ok.has(id)),
+  );
   const fill = (unit: string[], i: number, slot: Position, taken: Set<string>) => {
     if (ok.has(unit[i])) return true;
     const best = available
@@ -69,8 +82,10 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
     return true;
   };
   let good = true;
-  for (const line of lines.forwards) slots.forwards.forEach((s, i) => (good = fill(line, i, s, used) && good));
-  for (const pair of lines.defence) slots.defence.forEach((s, i) => (good = fill(pair, i, s, used) && good));
+  for (const line of lines.forwards)
+    slots.forwards.forEach((s, i) => (good = fill(line, i, s, used) && good));
+  for (const pair of lines.defence)
+    slots.defence.forEach((s, i) => (good = fill(pair, i, s, used) && good));
   const nets = new Set(lines.goalies.filter((id) => ok.has(id)));
   [0, 1].forEach((i) => (good = fill(lines.goalies, i, "G", nets) && good));
   if (!good) return { lines: autoLines(available), changed: [] };
@@ -86,7 +101,9 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
   };
   lines.powerPlay.forEach((u) => patch(u, (i) => i === 0));
   lines.penaltyKill.forEach((u) => patch(u, (i) => i > 1));
-  return checkLines(lines, ok).length ? { lines: autoLines(available), changed: [] } : { lines, changed };
+  return checkLines(lines, ok).length
+    ? { lines: autoLines(available), changed: [] }
+    : { lines, changed };
 }
 export function sheetFor(l: League, club: Club): TeamSheet {
   const { lines } = repairLines(l, club);
@@ -99,7 +116,14 @@ export function sheetFor(l: League, club: Club): TeamSheet {
     colors: { field: club.field, trim: club.trim },
     players: [...ids].map((id) => {
       const p = l.players[id];
-      return { id, name: p.name, number: p.number, position: p.position, shoots: p.shoots, ratings: { ...p.ratings } };
+      return {
+        id,
+        name: p.name,
+        number: p.number,
+        position: p.position,
+        shoots: p.shoots,
+        ratings: { ...p.ratings },
+      };
     }),
     lines: structuredClone(lines),
     tactics: { ...club.tactics },
@@ -113,10 +137,16 @@ function hash(s: string) {
   return h >>> 0;
 }
 export function setupFor(l: League, game: Game): MatchSetup {
-  const [home, away] = [game.home, game.away].map((id) => sheetFor(l, l.clubs.find((c) => c.id === id)!));
+  const [home, away] = [game.home, game.away].map((id) =>
+    sheetFor(
+      l,
+      l.clubs.find((c) => c.id === id)!,
+    ),
+  );
   // Rest the starter now and then. Clubs the user does not run have no bench coach to do it.
   for (const sheet of [home, away])
-    if (sheet.clubId !== l.user && hash(game.id + sheet.clubId) % 5 === 0 && !game.series) sheet.lines.goalies.reverse();
+    if (sheet.clubId !== l.user && hash(game.id + sheet.clubId) % 5 === 0 && !game.series)
+      sheet.lines.goalies.reverse();
   return {
     matchId: game.id,
     seed: (l.config.seed ^ hash(l.season + game.id)) >>> 0,

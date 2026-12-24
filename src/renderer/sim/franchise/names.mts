@@ -1,5 +1,11 @@
 /** Original clubs and name lists. No real league, club or player data. */
-export const clubSeeds: [city: string, nickname: string, short: string, field: string, trim: string][] = [
+export const clubSeeds: [
+  city: string,
+  nickname: string,
+  short: string,
+  field: string,
+  trim: string,
+][] = [
   ["Northport", "Aurora", "NOR", "#0f5f92", "#6fc7f2"],
   ["Harbour City", "Wolves", "HAR", "#5b1240", "#e08fbe"],
   ["Cedar Valley", "Stags", "CED", "#1f5b43", "#d9c58a"],
@@ -73,7 +79,12 @@ const people: [nation: string, weight: number, first: string, last: string][] = 
     "Balaz Cernak Durica Halko Kovac Lesko Mihalik Ondrus Sykora Toth Valko",
   ],
 ];
-const pool = people.map(([nation, weight, f, s]) => ({ nation, weight, first: f.split(" "), last: s.split(" ") }));
+const pool = people.map(([nation, weight, f, s]) => ({
+  nation,
+  weight,
+  first: f.split(" "),
+  last: s.split(" "),
+}));
 export const nations = pool.map((p) => p.nation);
 export function person(random: () => number) {
   let n = random() * pool.reduce((sum, p) => sum + p.weight, 0);

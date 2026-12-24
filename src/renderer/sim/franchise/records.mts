@@ -18,7 +18,23 @@ export type Row = {
 };
 export function standings(l: League, filter: (clubId: string) => boolean = () => true): Row[] {
   const map = new Map(
-    l.clubs.map((c): [string, Row] => [c.id, { clubId: c.id, gp: 0, w: 0, l: 0, otl: 0, pts: 0, rw: 0, gf: 0, ga: 0, home: [0, 0, 0], away: [0, 0, 0], form: [] }]),
+    l.clubs.map((c): [string, Row] => [
+      c.id,
+      {
+        clubId: c.id,
+        gp: 0,
+        w: 0,
+        l: 0,
+        otl: 0,
+        pts: 0,
+        rw: 0,
+        gf: 0,
+        ga: 0,
+        home: [0, 0, 0],
+        away: [0, 0, 0],
+        form: [],
+      },
+    ]),
   );
   for (const g of l.schedule) {
     if (!g.result || g.series) continue;
@@ -48,9 +64,15 @@ export function standings(l: League, filter: (clubId: string) => boolean = () =>
   return [...map.values()].filter((r) => filter(r.clubId)).sort(byRank);
 }
 const byRank = (a: Row, b: Row) =>
-  b.pts - a.pts || a.gp - b.gp || b.rw - a.rw || b.w - a.w || b.gf - b.ga - (a.gf - a.ga) || a.clubId.localeCompare(b.clubId);
+  b.pts - a.pts ||
+  a.gp - b.gp ||
+  b.rw - a.rw ||
+  b.w - a.w ||
+  b.gf - b.ga - (a.gf - a.ga) ||
+  a.clubId.localeCompare(b.clubId);
 export const recordText = (r: Pick<Row, "w" | "l" | "otl">) => `${r.w}-${r.l}-${r.otl}`;
-export const conferenceOf = (l: League, name: string) => standings(l, (id) => clubOf(l, id).conference === name);
+export const conferenceOf = (l: League, name: string) =>
+  standings(l, (id) => clubOf(l, id).conference === name);
 
 const blank = (season: number, playoffs: boolean, clubId: string): SeasonLine => ({
   ...emptyStats(),
@@ -66,11 +88,18 @@ const blank = (season: number, playoffs: boolean, clubId: string): SeasonLine =>
 export function addStats<T extends StatLine>(into: T, s: StatLine) {
   for (const k of Object.keys(s) as (keyof StatLine)[])
     // An engine without expected goals sends null. A season total is then unknown, not zero.
-    (into as StatLine)[k] = (into[k] === null || s[k] === null ? null : (into[k] as number) + (s[k] as number)) as number;
+    (into as StatLine)[k] = (
+      into[k] === null || s[k] === null ? null : (into[k] as number) + (s[k] as number)
+    ) as number;
   return into;
 }
 /** Files a finished game: result, season statistics and injuries. */
-export function fileGame(l: League, game: Game, r: MatchReport, injuryDate: (days: number) => string) {
+export function fileGame(
+  l: League,
+  game: Game,
+  r: MatchReport,
+  injuryDate: (days: number) => string,
+) {
   if (game.result) throw Error("This game already has a result.");
   if (r.matchId !== game.id) throw Error("That result belongs to another game.");
   const clubs = [game.home, game.away];
@@ -84,7 +113,13 @@ export function fileGame(l: League, game: Game, r: MatchReport, injuryDate: (day
     stars: r.stars,
     goals: r.events
       .filter((e) => e.type === "goal")
-      .map((e) => ({ player: e.player!, clubId: clubs[e.side === "home" ? 0 : 1], period: e.period, clock: e.clock, assists: e.assists ?? [] })),
+      .map((e) => ({
+        player: e.player!,
+        clubId: clubs[e.side === "home" ? 0 : 1],
+        period: e.period,
+        clock: e.clock,
+        assists: e.assists ?? [],
+      })),
   };
   const book = game.series ? l.playoffStats : l.stats;
   for (const [id, s] of Object.entries(r.final.players)) {
@@ -116,6 +151,8 @@ export const clock = (n: number) => {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 };
 export const share = (a: number, b: number) => (a + b ? a / (a + b) : null);
-export const percent = (v: number | null, digits = 1) => (v === null ? "—" : (v * 100).toFixed(digits) + "%");
+export const percent = (v: number | null, digits = 1) =>
+  v === null ? "—" : (v * 100).toFixed(digits) + "%";
 export const threes = (v: number | null) => (v === null ? "—" : v.toFixed(3).replace(/^0/, ""));
-export const num = (v: number | null | undefined, digits = 0) => (v === null || v === undefined ? "—" : v.toFixed(digits));
+export const num = (v: number | null | undefined, digits = 0) =>
+  v === null || v === undefined ? "—" : v.toFixed(digits);
