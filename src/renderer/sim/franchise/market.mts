@@ -38,7 +38,8 @@ const change = (l: League, edit: (next: League) => void) => {
 };
 
 // Salary cap
-const buried = 1_150_000;
+/** The most a player in the minors takes off the cap */
+export const buried = 1_150_000;
 export function payroll(l: League, clubId: string) {
   // Someone on waivers counts as sent down already, or the calendar could never move on.
   const all = roster(l, clubId),

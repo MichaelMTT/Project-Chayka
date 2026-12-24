@@ -1,5 +1,7 @@
 # Frontend and franchise progress
 
+> Engine 0.3.0 and later work: read [JSIM_HANDOFF.md](JSIM_HANDOFF.md) first. The text below predates it.
+
 Worktree `BlueLine-Frontend`, branch `local/franchise-interface`, based on `local/match-centre` at b6fb788. Codex's `local/simulation-engine` (896e085, engine 0.2.0) is merged in and unchanged. Nothing is pushed.
 
 ## Start it

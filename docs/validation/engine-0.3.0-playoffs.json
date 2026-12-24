@@ -1,0 +1,99 @@
+{
+ "engine": "blue-line-live 0.3.0",
+ "source": "playoffs",
+ "range": [60000, 61499],
+ "workers": 11,
+ "seconds": 14.3,
+ "games": 1500,
+ "failed": [],
+ "finishPct": {
+  "REG": 83.13,
+  "OT": 16.87,
+  "SO": 0
+ },
+ "derived": {
+  "savePct": 0.9005,
+  "shootingPct": 0.1091,
+  "goalsPerXg": 1.008,
+  "powerPlayPct": 22.86,
+  "assistsPerGoal": 1.515,
+  "centreDrawPct": 91.5,
+  "defenderGoalPct": 11.9,
+  "passPct": 74.3,
+  "homeWinPct": 52.5,
+  "oneGoalPct": 33.33
+ },
+ "perGameBothClubs": {
+  "minutes": [68.212, 6.33],
+  "shots": [58.049, 10.12],
+  "attempts": [120.267, 17.85],
+  "xg": [6.286, 1.24],
+  "hits": [48.231, 8.74],
+  "blocks": [31.524, 7.3],
+  "giveaways": [20.164, 5.08],
+  "takeaways": [19.713, 5.14],
+  "ppGoals": [1.558, 1.28],
+  "ppChances": [6.816, 2.59],
+  "pim": [16.176, 7.13],
+  "passes": [1134.275, 117.17],
+  "passesCompleted": [842.762, 90.16],
+  "entries": [178.124, 22.02],
+  "entriesCarried": [120.687, 19.89],
+  "goals": [6.335, 2.55],
+  "assists": [9.6, 4.26],
+  "faceoffs": [53.091, 8.67],
+  "centreDraws": [97.199, 17.08],
+  "dGoals": [0.751, 0.93],
+  "sa": [57.429, 10.19],
+  "ga": [5.715, 2.47],
+  "homeWin": [0.525, 0.5],
+  "injuries": [0.328, 0.58],
+  "injuryDays": [8.389, 26.28],
+  "suspensions": [0.041, 0.21],
+  "emptyNet": [0.62, 0.78],
+  "margin": [2.545, 1.44],
+  "penalties": [7.479, 2.91],
+  "majors": [0.216, 0.61],
+  "topHits": [4.608, 1.11],
+  "topPoints": [2.308, 0.83],
+  "offside": [3.944, 2.06],
+  "icing": [10.405, 3.57]
+ },
+ "infractions": {
+  "Slashing": 0.804,
+  "Interference": 0.6875,
+  "Hooking": 0.9706,
+  "Holding": 1.0661,
+  "Tripping": 1.2706,
+  "Charging": 0.1594,
+  "Roughing": 1.0853,
+  "Boarding": 0.1107,
+  "Cross-checking": 0.4254,
+  "High-sticking": 0.272,
+  "Delay of game": 0.3733,
+  "Fighting": 0.1747,
+  "Illegal check to the head": 0.08
+ },
+ "shotTypes": {
+  "Wrist shot": 56.8608,
+  "One-timer": 26.2108,
+  "Tip": 3.2501,
+  "Slap shot": 14.6014,
+  "Snap shot": 17.2767,
+  "Backhand": 2.068
+ },
+ "iceTime": {
+  "forwardLines": [
+   20.2,
+   17.7,
+   13.9,
+   10.7
+  ],
+  "pairs": [
+   23.9,
+   20.4,
+   16.1
+  ]
+ },
+ "msPerGame": 98.5
+}

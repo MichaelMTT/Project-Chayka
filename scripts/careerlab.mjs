@@ -96,9 +96,23 @@ if (!isMainThread) {
       const year = l.season,
         bad = [],
         seen = [],
+        over = [],
         moves = new Map();
       for (let i = 0; i < 400 && l.season === year; i++) {
-        l = (await x.advance(l, pooled, l.phase === "Free agency" ? "week" : "month")).league;
+        // Never step over the first day of the playoffs, when the season's statistics are checked.
+        const last = l.schedule.reduce((d, g) => (!g.series && g.date > d ? g.date : d), "");
+        const step =
+          l.phase === "Free agency"
+            ? "week"
+            : l.phase === "Regular season" && x.addDays(l.date, 30) >= last
+              ? "phase"
+              : "month";
+        l = (await x.advance(l, pooled, step)).league;
+        if (l.phase === "Regular season" || l.phase === "Playoffs")
+          for (const c of l.clubs) {
+            const { space } = x.payroll(l, c.id);
+            if (c.id !== l.user && space < 0) over.push(Math.round(-space / 1000));
+          }
         if (l.draft && x.onClock(l)) l = x.runDraft(l, true);
         else if (x.blocker(l)) l = x.assistantRoster(l);
         // The career keeps only the latest moves, so count them as they come.
@@ -134,6 +148,7 @@ if (!isMainThread) {
           });
         }
       }
+      if (!seen.length) bad.push("the season's statistics were not checked");
       if (l.season === year)
         bad.push(
           `season did not end: ${l.phase} ${l.date}. ${x.blocker(l)?.text} ${groups(l, l.user)}`,
@@ -141,7 +156,13 @@ if (!isMainThread) {
       for (const c of l.clubs) {
         if (c.id === l.user) continue;
         const cap = x.payroll(l, c.id);
-        if (cap.space < 0) bad.push(c.id + " over the cap");
+        if (cap.space < 0) {
+          const { used, active, dead, retained, minors, relief } = cap;
+          bad.push(
+            `${c.id} over the cap by ${-cap.space}: ` +
+              JSON.stringify({ used, active, dead, retained, minors, relief }),
+          );
+        }
         if (cap.count > l.config.roster) bad.push(c.id + " over the roster limit");
         if (!x.repairLines(l, c).lines) bad.push(c.id + " cannot dress");
       }
@@ -167,6 +188,8 @@ if (!isMainThread) {
         arbitration: n("Arbitration"),
         offerSheets: n("Offer sheet"),
         suspensions: n("Suspension"),
+        // Clubs over the cap at each month's check during play, in thousands
+        overInSeason: over,
         bad,
       });
       console.log(JSON.stringify(rows.at(-1)));

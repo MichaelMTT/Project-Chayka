@@ -36,6 +36,7 @@ import {
   clubsShop,
   entryDeal,
   incomingOffer,
+  buried,
   payroll,
   release,
   restricted,
@@ -170,7 +171,7 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
   // Nobody plays twice in a day, so the games can run side by side. They are filed in order.
   const today = gamesOn(l, l.date).filter((g) => !g.result);
   const setups = today.map((g) => {
-    for (const id of [g.home, g.away]) if (id !== l.user) upkeep(l, id);
+    for (const id of [g.home, g.away]) if (id !== l.user) fitCap(l, id, (p) => waive(l, p));
     return setupFor(l, g);
   });
   const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.score);
@@ -549,16 +550,35 @@ function camp(l: League, clubId: string) {
       .sort((a, b) => overall(b) - overall(a));
     list.forEach((p, i) => (p.status = i < wanted[kind] ? "club" : "minors"));
   }
-  for (let i = 0; i < 15 && payroll(l, clubId).space < 0; i++) {
+  fitCap(l, clubId, (p) => (hit(p) > l.config.minimum * 2 ? buyOut(l, p) : release(p)));
+}
+/** Sheds the worst deals until the club is under the cap and can still dress a team. */
+function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
+  upkeep(l, clubId);
+  for (let i = 0; i < 20 && payroll(l, clubId).space < 0; i++) {
+    // Someone on the minimum saves nothing, because his replacement costs as much.
     const worst = roster(l, clubId)
-      .filter((p) => healthy(l, p))
+      .filter((p) => healthy(l, p) && hit(p) > l.config.minimum)
       .sort(
         (a, b) => hit(b) - worth(overall(b), l.config) - (hit(a) - worth(overall(a), l.config)),
       )[0];
-    if (hit(worst) > l.config.minimum * 2) buyOut(l, worst);
-    else release(worst);
+    if (!worst) return;
+    shed(worst);
+    upkeep(l, clubId);
   }
-  upkeep(l, clubId);
+}
+/** During the season a club over the cap loses a player on waivers to the club with most room. */
+function waive(l: League, p: Player) {
+  const from = p.clubId!;
+  const to = l.clubs
+    .filter((c) => c.id !== from && c.id !== l.user)
+    .map((c) => ({ id: c.id, ...payroll(l, c.id) }))
+    .filter((c) => c.space >= hit(p) && c.count < l.config.roster)
+    .sort((a, b) => b.space - a.space)[0];
+  if (!to) return release(p);
+  p.clubId = to.id;
+  p.status = "club";
+  logMove(l, "Waivers", `${p.name} claimed from ${clubOf(l, from).short}`, to.id);
 }
 /** Keeps a club able to dress a team: recalls, minimum-salary signings and cuts. */
 export function upkeep(l: League, clubId: string) {
@@ -571,7 +591,12 @@ export function upkeep(l: League, clubId: string) {
         list
           .filter((p) => group(p.position) === kind && available(l, p))
           .sort((a, b) => overall(b) - overall(a))[0];
-      const up = best(roster(l, clubId, "minors"));
+      const { space } = payroll(l, clubId);
+      const up = best(
+        roster(l, clubId, "minors").filter(
+          (p) => clubId === l.user || Math.min(hit(p), buried) <= Math.max(space, l.config.minimum),
+        ),
+      );
       if (up) {
         up.status = "club";
         logMove(l, "Recall", `${up.name} recalled`, clubId);

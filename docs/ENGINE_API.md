@@ -1,30 +1,62 @@
-# Blue Line live engine v1
+# Blue Line Live engine
 
-Use the frontend contract at src/renderer/sim/engine/contract.mts. This supersedes the first API draft. The integration entry is liveEngine from src/renderer/sim/engine/liveEngine.mts. The lower-level quarter-second simulation in src/renderer/engine/live.mts is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.3.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
-## Local integration for Claude
+## Use
 
-Worktree BlueLine-Engine, local/simulation-engine, based on b6fb788. Frontend worktree and master remain untouched. After combining both branches in the integration worktree, import liveEngine into the frontend registry and initialise active to liveEngine. Keep previewEngine available for old preview replays. Store engine id/version, original MatchSetup and accepted receipts as TimedCommand records in insertion order. Skip rejected commands. Do not silently resimulate historical results using a different version.
-
-    import {liveEngine} from "./liveEngine.mts"
+    import { liveEngine } from "./liveEngine.mts"
     const game = await liveEngine.open(setup)
-    const opening = await game.advance(0)
     const batch = await game.advance(10)
-    const receipt = await game.send("home", {type:"tactics", tactics:{forecheck:"2-1-2"}})
-    const log = [{at:receipt.at, side:receipt.side, command:receipt.command}]
-    while (!(await game.advance(game.time+10)).done) {}
+    const receipt = await game.send("home", { type: "tactics", tactics: { forecheck: "2-1-2" } })
+    const log = [{ at: receipt.at, side: receipt.side, command: receipt.command }]
+    while (!(await game.advance(game.time + 10)).done) {}
     const report = game.report()
-    game.close()
-    const replay = await liveEngine.open(setup, log)
     const instant = await liveEngine.result(setup, log)
 
-Time arguments are absolute seconds. The engine rounds up to a quarter-second boundary. Pause by withholding calls. Commands apply at engine time so keep the live buffer short. Track frames at 10 Hz, interpolated from 4 Hz simulation ticks. Coordinates and velocities follow the contract in feet relative to centre ice. Positive x points to the first-period home attack. Shot height is an illustrative arc. Loose-puck motion uses 60 Hz board and drag substeps. Render frame motion directly. Use batches of 5 to 30 simulated seconds for playback to bound memory. A result-only simulation skips tracking. Use a worker for season batches to avoid blocking input.
+- Times are absolute seconds. `advance(t)` always reaches t or the end of the game. The engine runs ten ticks a second, and each tick is one frame.
+- Keep accepted receipts, oldest first. The setup and that list reproduce the game exactly, watched or not. Skip rejected commands.
+- Coordinates are feet from centre ice. The home club attacks positive x in period 1. Positive y is the right-hand side of a club attacking positive x.
+- `result` skips frames. It takes about 70 ms alone and about 110 ms when 11 run side by side.
 
-## Model coverage
+## Contract 2
 
-- Seeded movement, possession, pressure, pass selection and interceptions, shot distance, contested shots, blocks, saves, rebounds, hits, faceoffs, up to two active minors per team, special teams and fatigue.
-- Three regulation periods, regular-season 3-on-3 overtime and shootout, repeated five-on-five playoff overtime. Shootouts use event records at the final clock, without individual tracking. The deciding goal only counts toward the team score.
-- Bench commands include lines, matching, skater instructions, goalie selection, empty net and one timeout. Changes to on-ice personnel wait until the puck is no longer in flight. Shifts use direct substitutions. Assistant empty-net decisions are simplified.
-- Version 0.2.0 adds forecheck and neutral-zone formations, coverage, offensive spacing, breakout lanes, controlled and dump entries, PP and PK positioning, and shot tendencies. The assistant setting for empty nets also enables a simple third-period coaching plan. Every 30 game seconds it considers the score, shots and time remaining. Manual goalie pulls override automated pulls.
-- The stoppage feed includes goalie covers, offside, icing and delayed minor whistles. Offside checks use the skater position and a small tolerance near the blue line. Icing applies to selected long clearances and locks automatic line rotation for five game seconds. Minor penalties are assessed at a whistle after the offending team gains possession. Equal-strength goals can wash out a pending minor. Strength changes account for overlapping minors and regular-season overtime.
-- Limitations include simplified substitutions, short stoppages on the game clock, no hybrid icing races, no major penalties or injuries, no full collision solver, and no separate bench intelligence settings in contract v1. Shot outcomes still use a probability model. Keep engine versions pinned because the same seed can produce different timelines across versions. Legacy live v0.1.0 is at 5d3ffae.
+It only adds optional fields, so contract 1 setups and engines still work. Left out means no effect.
+
+| Field | Neutral | What it does in 0.3.0 |
+| --- | --- | --- |
+| `players[].freshness` | 100 | Upper limit on energy for the night. Energy affects speed and every rating |
+| `teams[].staff.coach` | 60 | Reads of the opponent's passes, when to press or pull the goalie |
+| `teams[].staff.assistants` | 60 | Passing on the power play and pass reading while short |
+| `teams[].staff.goalies` | 60 | Chance of a goal against |
+| `teams[].staff.trainer` | 60 | Recovery on the bench during the game |
+| `teams[].chemistry` | 50 | Passing choice, accuracy and reception at five on five |
+| `rules.injuries` | on | `false` turns injuries off |
+
+Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and the type `coaching`, sent when a change reaches the ice.
+
+## What it models
+
+- Movement, checking, passes, interceptions, loose pucks, board play, entries, forechecks and coverage for every tactic in the contract.
+- One event for each shot attempt, with outcome, shot type and one expected goals value. A goal is a `goal` event and not also a `shot`.
+- Hits only for body contact, one for each collision. Takeaways and giveaways only when a player takes or gives away a controlled puck.
+- Up to two assists for the last two teammates who touched the puck in the same possession.
+- Named infractions from the play they happen in. Minors, double minors, majors, coincidental minors, delayed calls, five on three, and suspensions for the worst majors.
+- Injuries from hits, blocked shots and, rarely, saves. The player leaves the game and the lines adjust.
+- Three-on-three overtime and a tracked shootout in the regular season. Full five-on-five overtime in the playoffs.
+
+## Limits
+
+- Shots are decided by a probability model fed by the tracked situation, not by puck physics at the net.
+- No video review, penalty shots or hybrid icing races. A fight is a pair of majors, without its own animation.
+- The values behind tactics, staff and chemistry are design choices, balanced so that no option is a free win. They are not fitted to real clubs.
+- Changing how the engine plays needs a new version. First copy the released one into `sim/engine/frozen` and add it to `known` in `registry.mts`, or older recordings cannot be watched. `scripts/engine-fixtures.mjs` records reference games, and `tests/js/recordings.test.cjs` replays them.
+
+## Versions
+
+| Version | Where | Contract |
+| --- | --- | --- |
+| 0.3.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.2.0 | `sim/engine/frozen/live-0.2.0` | 1 |
+| Preview 1 | `sim/engine/preview.mts` | 1 |
+
+A recording names its engine and version, and carries a digest of the whole game. It opens only if playing it again gives the same digest. Recordings from before digests are compared by score.
