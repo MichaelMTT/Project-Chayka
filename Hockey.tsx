@@ -122,6 +122,7 @@ function fmt(key: string, v: number | null) {
   return String(v);
 }
 export type Props = { d: League; open: (p: Player) => void };
+import { CardHero, CardSkills } from "./PlayerCard";
 import PlayerEditor from "./PlayerEditor";
 
 export function Profile({
@@ -135,7 +136,7 @@ export function Profile({
   p: Player;
   close: () => void;
 }) {
-  const [panel, selectPanel] = useState("Overview");
+  const editing = sessionStorage.getItem("blue-edit-mode") === "on";
   const profilePage = useRef<HTMLElement>(null);
   function dismiss() {
     const editor = profilePage.current?.querySelector(".editbox");
@@ -147,116 +148,34 @@ export function Profile({
       return;
     close();
   }
-  const b = p.bio;
   const watch = useWatchlist(d);
   const tracked = watch.players.includes(p);
   return (
-    <main ref={profilePage} className="work profile profile-page">
-      <div className="flex justify-between items-center gap-4">
-        <small className="profileClub">
-          <Crest d={d} team={p.team} />
-          {d.teams[p.team]}　/　{pos(p)}
-        </small>
+    <main ref={profilePage} className="work profile profile-page player-card">
+      <div className="pc-actions">
         <button onClick={dismiss}>← Back</button>
+        <details>
+          <summary>Watchlists</summary>
+          {watch.controls}
+        </details>
+        {watch.active && (
+          <button className="watchPlayer" aria-pressed={tracked} onClick={() => watch.toggle(p)}>
+            {tracked ? "Remove from watchlist" : "Add to watchlist"}
+          </button>
+        )}
       </div>
-      <div className="flex items-center gap-5">
-        <Avatar p={p} large />
-        <strong className="ovr">
-          {b.overall ?? "—"}
-          <small>OVR</small>
-        </strong>
-        <div>
-          <h1>{p.name}</h1>
-          {[
-            b.number ? "#" + b.number : null,
-            b.style,
-            b.potential && "Stored " + b.potential + " potential",
-            b.hand && (p.position === "G" ? "Catches " : "Shoots ") + b.hand,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-      </div>
-      {watch.controls}
-      <button
-        className="watchPlayer"
-        disabled={!watch.active}
-        aria-pressed={tracked}
-        onClick={() => watch.toggle(p)}
-      >
-        {tracked ? "Remove from watchlist" : "Add to watchlist"}
-      </button>
       {saved && <p role="status">{saved}</p>}
-      {(age(p, d) ?? 0) >= 27 && (
-        <p className="notice">
-          Check the player card for Exact potential. NHL 27 can use current overall
-          for that label even when the stored potential changes.
+      <CardHero p={p} d={d} years={age(p, d)} contract={breakdown(p)} />
+      {p.injury && <p className="notice">{injuryText(p.injury)}</p>}
+      {editing && <>
+        <p>Changing potential does not recalculate overall. Load the edited manual slot and check Player Info.
+          {(age(p, d) ?? 0) >= 27 && " Exact potential can follow overall even when stored potential changes."}
         </p>
-      )}
-      {sessionStorage.getItem("blue-edit-mode") === "on" && <PlayerEditor d={d} p={p} />}
-      <nav className="profileNav" aria-label="Player sections">
-        {["Overview", "Statistics", "Contract", "Player attributes", "Abilities and gear", "Portrait"].map(
-          (tab) => (
-            <button
-              key={tab}
-              aria-pressed={panel === tab}
-              onClick={() => selectPanel(tab)}
-            >
-              {tab}
-            </button>
-          ),
-        )}
-      </nav>
-      {panel === "Abilities and gear" && (
-        <ProfileEquipment p={p} version={d.version} />
-      )}
-      <section hidden={panel !== "Portrait"}>
-        <PhotoControls p={p} version={d.version} />
-        <small>
-          {p.portraitEnabled && p.portraitId > 0
-            ? "Portrait ID " + p.portraitId
-            : "No enabled portrait ID"}
-        </small>
-      </section>
-      <section hidden={panel !== "Overview"}>
-        <div className="facts">
-          {[
-            [
-              "Born",
-              [b.birth, age(p, d) != null ? "Age " + age(p, d) : null]
-                .filter(Boolean)
-                .join(" · "),
-            ],
-            ["Size", [b.height, b.weight].filter(Boolean).join(" · ")],
-            ["Draft", b.draft],
-            ["Contract", breakdown(p)],
-            ["Rights holder", p.owner >= 0 ? d.teams[p.owner] : null],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <small>{k}</small>
-              {v || "Unavailable"}
-            </div>
-          ))}
-        </div>
-        <p>Changing potential does not recalculate overall. Load the edited manual slot in NHL 27 and check Player Info. Potential accuracy is a separate setting.</p>
-        {p.injury && (
-          <p className="notice">
-            {injuryText(p.injury)}
-          </p>
-        )}
-      </section>
-      <section hidden={panel !== "Contract"}>
-        <h2>Contract</h2>
-        <div className="facts">
-          <div><small>Annual salary</small>{signed(p) && p.salary > 0 ? cash(p.salary) : "Unavailable"}</div>
-          <div><small>Remaining term</small>{signed(p) ? p.term + " yr" : "Unavailable"}</div>
-          <div><small>Type</small>{signed(p) ? (["One-way", "Two-way"][p.typeCode] ?? "Unavailable") : "Unavailable"}</div>
-          <div><small>Rights holder</small>{d.teams[p.owner] ?? "Unavailable"}</div>
-        </div>
-      </section>
-      <section hidden={panel !== "Statistics"}>
+        <PlayerEditor d={d} p={p} />
+      </>}
+      <CardSkills p={p} />
+      <section className="pc-stats">
         <h2>Season statistics</h2>
-        {p.stats.some((s) => s.goalie) && <p>{goalieNote}</p>}
         {!p.stats.length && (
           <p>
             {d.statsError
@@ -265,7 +184,7 @@ export function Profile({
           </p>
         )}
         {[false, true].map((g) => {
-          const lines = p.stats.filter((l) => l.goalie === g);
+          const lines = p.stats.filter((l) => l.goalie === g).map(rates);
           const columns = Object.entries(g ? goalie : skater);
           return lines.length ? (
             <div className="sheet" key={String(g)}>
@@ -299,20 +218,11 @@ export function Profile({
           ) : null;
         })}
       </section>
-      <section hidden={panel !== "Player attributes"}>
-        <h2>Attributes</h2>
-        <div className="ratings">
-          {Object.entries(b.attributes)
-            .sort((a, b) => b[1] - a[1])
-            .map(([k, v]) => (
-              <div key={k}>
-                <strong>{v}</strong>
-                {k}
-                <meter min="0" max="99" value={v} />
-              </div>
-            ))}
-        </div>
-      </section>
+      {editing && <details className="pc-tools">
+        <summary>Appearance and equipment</summary>
+        <PhotoControls p={p} version={d.version} />
+        <ProfileEquipment p={p} version={d.version} />
+      </details>}
     </main>
   );
 }
