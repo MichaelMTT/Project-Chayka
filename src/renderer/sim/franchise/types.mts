@@ -211,4 +211,6 @@ export type Archive = {
   log: TimedCommand[];
   engine: { id: string; version: string };
   score: [number, number];
+  /** Fingerprint of the whole game, from engine/digest.mts. Older recordings have none. */
+  digest?: string;
 };

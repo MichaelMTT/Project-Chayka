@@ -4,6 +4,7 @@ import { engine, engineFor } from "../engine/registry.mts";
 import { recordWatched, advance, type Target } from "../franchise/season.mts";
 import { longDate } from "../franchise/core.mts";
 import { setupFor } from "../franchise/lines.mts";
+import { archive, verify } from "../franchise/replay.mts";
 import { deleteLeague, loadGame, saveGame, saveLeague } from "../franchise/storage.mts";
 import type { Archive, Game, League } from "../franchise/types.mts";
 import { MatchController } from "../match/controller.mts";
@@ -124,22 +125,6 @@ export async function remove(id: string) {
   await deleteLeague(id);
 }
 
-const archive = (
-  l: League,
-  game: Game,
-  setup: MatchSetup,
-  log: Archive["log"],
-  score: [number, number],
-): Archive => ({
-  key: l.id + "/" + game.id,
-  gameId: game.id,
-  season: l.season,
-  date: game.date,
-  setup,
-  log,
-  engine: { id: engine().info.id, version: engine().info.version },
-  score,
-});
 let stop = false;
 export const halt = () => void (stop = true);
 export async function moveOn(target: Target) {
@@ -160,7 +145,7 @@ export async function moveOn(target: Target) {
         set({ busy: l.date });
       },
       () => stop,
-      (l, game, setup) => kept.push(archive(l, game, setup, [], game.result!.score)),
+      (l, game, setup, report) => kept.push(archive(l, game, setup, [], report)),
     );
     use(r.league);
     set({ note: r.note });
@@ -208,12 +193,12 @@ export async function finishGame() {
   const { league: next } = get();
   closeMatch();
   try {
-    await saveGame(archive(next!, game, match.setup, match.log, match.report!.score));
+    await saveGame(archive(next!, game, match.setup, match.log, match.report!));
   } catch (e) {
     set({ error: "The result is saved, but not the replay. " + message(e) });
   }
 }
-/** Runs a stored game again and refuses to show it if the engine no longer gives the same score. */
+/** Runs a stored game again, and refuses to show it unless it is the same game. */
 export async function reopen(
   gameId: string,
   options: { mode?: Mode } = {},
@@ -221,15 +206,7 @@ export async function reopen(
   const l = get().league!;
   const a = await loadGame(l.id, gameId);
   if (!a) throw Error("Only your own games keep a replay, and this one has none.");
-  const played = engineFor(a.engine);
-  if (!played)
-    throw Error(
-      `This game was played on ${a.engine.id} ${a.engine.version}, which this version of Blue Line does not include.`,
-    );
-  const check = await played.result(a.setup, a.log);
-  if (check.score.join() !== a.score.join())
-    throw Error("The engine no longer reproduces this game, so the replay is not shown.");
-  return MatchController.open(played, a.setup, { log: a.log, ...options });
+  return MatchController.open(await verify(a, engineFor), a.setup, { log: a.log, ...options });
 }
 export const replayGame = (game: Game) =>
   start(async () => ({

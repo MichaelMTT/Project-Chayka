@@ -1,11 +1,16 @@
 /**
- * The shared simulation API. Codex's engine implements it and the interface consumes it.
+ * The shared simulation API. Engines implement it and the interface consumes it.
  *
  * The engine owns every fact about a game: positions, clock, score, statistics, expected goals and
  * tactical effects. The interface only displays them and sends coaching commands back.
  * Change this file and CONTRACT_VERSION together, and record it in docs/FRONTEND_REQUIREMENTS.md.
  */
-export const CONTRACT_VERSION = 1;
+export const CONTRACT_VERSION = 2;
+/**
+ * Contract 2 only adds optional fields: staff, chemistry, freshness, injuries on or off, suspensions,
+ * infractions and highlight build-up. Contract 1 engines ignore them, so their games still replay.
+ */
+export const SUPPORTED_CONTRACTS = [1, 2];
 
 /** Feet, origin at centre ice. +x is the end the home club attacks in period 1. */
 export const RINK = { halfLength: 100, halfWidth: 42.5, goalLine: 89, blueLine: 25, corner: 28 };
@@ -31,6 +36,8 @@ export type PlayerSheet = {
   position: Position;
   shoots: "L" | "R";
   ratings: Ratings;
+  /** 100 is fully rested. Recent games lower it. Left out means 100. */
+  freshness?: number;
 };
 export type Lines = {
   /** LW, C, RW */
@@ -94,12 +101,19 @@ export type TeamSheet = {
   tactics: Tactics;
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
+  staff?: BenchStaff;
+  /** How well each unit knows each other, 0 to 100. Left out means 50, which has no effect. */
+  chemistry?: { forwards: number[]; defence: number[] };
 };
+/** Ratings 0 to 99 of the people behind the bench. Left out means neutralStaff, which has no effect. */
+export type BenchStaff = { coach: number; assistants: number; goalies: number; trainer: number };
+export const neutralStaff: BenchStaff = { coach: 60, assistants: 60, goalies: 60, trainer: 60 };
 export type MatchSetup = {
   matchId: string;
   seed: number;
   teams: [home: TeamSheet, away: TeamSheet];
-  rules: { playoff: boolean };
+  /** Injuries happen unless this is false. */
+  rules: { playoff: boolean; injuries?: boolean };
 };
 
 export type Command =
@@ -158,6 +172,7 @@ export type EventType =
   | "period-start"
   | "period-end"
   | "shootout"
+  | "coaching"
   | "final";
 export type MatchEvent = {
   id: number;
@@ -181,7 +196,12 @@ export type MatchEvent = {
   xg?: number | null;
   strength?: string;
   minutes?: number;
+  infraction?: string;
+  /** Games suspended, on the penalty that caused it */
+  games?: number;
   days?: number;
+  /** When the play leading here began, so a highlight can start there */
+  from?: number;
   score: [home: number, away: number];
   /** 0 routine, 1 comprehensive, 2 extended, 3 key, 4 goal. Drives the highlight modes. */
   importance: 0 | 1 | 2 | 3 | 4;
@@ -278,6 +298,10 @@ export type MatchReport = {
   /** Without routine passes when the game ran without tracking */
   events: MatchEvent[];
   injuries: { player: string; description: string; days: number }[];
+  /** Games each player must sit out afterwards */
+  suspensions?: { player: string; reason: string; games: number }[];
+  /** Why the puck changed clubs, by cause. Most changes earn nobody a giveaway or takeaway. */
+  changes?: Record<string, number>;
   stars: string[];
 };
 
@@ -348,17 +372,23 @@ export function checkSheet(sheet: TeamSheet): string[] {
 }
 export function checkLines(l: Lines, known: Map<string, { position: Position }>): string[] {
   const out: string[] = [];
-  if (l.forwards.length !== 4 || l.forwards.some((x) => x.length !== 3)) out.push("Four forward lines of three are needed.");
-  if (l.defence.length !== 3 || l.defence.some((x) => x.length !== 2)) out.push("Three defence pairs are needed.");
-  if (l.powerPlay.length !== 2 || l.powerPlay.some((x) => x.length !== 5)) out.push("Two power-play units of five are needed.");
-  if (l.penaltyKill.length !== 2 || l.penaltyKill.some((x) => x.length !== 4)) out.push("Two penalty-kill units of four are needed.");
+  if (l.forwards.length !== 4 || l.forwards.some((x) => x.length !== 3))
+    out.push("Four forward lines of three are needed.");
+  if (l.defence.length !== 3 || l.defence.some((x) => x.length !== 2))
+    out.push("Three defence pairs are needed.");
+  if (l.powerPlay.length !== 2 || l.powerPlay.some((x) => x.length !== 5))
+    out.push("Two power-play units of five are needed.");
+  if (l.penaltyKill.length !== 2 || l.penaltyKill.some((x) => x.length !== 4))
+    out.push("Two penalty-kill units of four are needed.");
   const even = [...l.forwards.flat(), ...l.defence.flat()];
   if (new Set(even).size !== even.length) out.push("A skater is in two even-strength spots.");
   for (const unit of [...l.powerPlay, ...l.penaltyKill])
-    if (new Set(unit).size !== unit.length) out.push("A skater is twice in one special-teams unit.");
+    if (new Set(unit).size !== unit.length)
+      out.push("A skater is twice in one special-teams unit.");
   const skaters = [...even, ...l.powerPlay.flat(), ...l.penaltyKill.flat()];
   if (skaters.some((id) => !known.has(id))) out.push("A line includes someone who is not dressed.");
-  if (skaters.some((id) => known.get(id)?.position === "G")) out.push("A goalie is in a skater spot.");
+  if (skaters.some((id) => known.get(id)?.position === "G"))
+    out.push("A goalie is in a skater spot.");
   if (l.goalies[0] === l.goalies[1] || l.goalies.some((id) => known.get(id)?.position !== "G"))
     out.push("Two different goalies are needed.");
   return [...new Set(out)];

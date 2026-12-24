@@ -1,0 +1,141 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { Worker } = require("node:worker_threads");
+const sim = "../../src/renderer/sim/";
+const load = async () =>
+  Object.assign(
+    {},
+    ...(await Promise.all(
+      [
+        "engine/registry",
+        "engine/digest",
+        "engine/pool",
+        "engine/contract",
+        "franchise/replay",
+        "franchise/create",
+        "franchise/lines",
+        "match/controller",
+      ].map((f) => import(sim + f + ".mts")),
+    )),
+  );
+const games = (x) => {
+  const l = x.createLeague({
+    ...x.defaultConfig(),
+    clubs: 8,
+    playoffClubs: 4,
+    games: 28,
+    seed: 77,
+  });
+  return { l, setups: l.schedule.slice(0, 6).map((g) => x.setupFor(l, g)) };
+};
+const versions = [
+  { id: "blue-line-live", version: "0.2.0" },
+  { id: "blue-line-preview", version: "1" },
+];
+
+test("real threads run mixed jobs for different engines at the same time", async () => {
+  const x = await load(),
+    { setups } = games(x);
+  const threads = [];
+  const make = () => {
+    const w = new Worker(path.join(__dirname, "support/browser-worker.mjs"));
+    threads.push(w);
+    const shim = {
+      onmessage: null,
+      onerror: null,
+      postMessage: (d) => w.postMessage(d),
+      terminate: () => w.terminate(),
+    };
+    w.on("message", (data) => shim.onmessage({ data }));
+    w.on("error", (e) => shim.onerror(e));
+    return shim;
+  };
+  const engines = [x.engine(), ...versions.map(x.engineFor)];
+  const pools = engines.map((e) => x.pooled(e, make, 2));
+  try {
+    const jobs = setups.slice(0, 4).flatMap((s) => pools.map((p, i) => [s, p, engines[i]]));
+    const reports = await Promise.all(jobs.map(([s, p]) => p.result(s)));
+    assert.ok(threads.length > 3);
+    for (const [k, [s, , e]] of jobs.entries()) {
+      assert.deepEqual(reports[k].engine, e.info);
+      assert.equal(x.digest(reports[k]), x.digest(await e.result(s)));
+    }
+    const lost = x.pooled({ ...x.engine(), info: { ...x.engine().info, version: "9" } }, make, 1);
+    await assert.rejects(lost.result(setups[0]), /not in this build/);
+  } finally {
+    await Promise.all(threads.map((w) => w.terminate()));
+  }
+});
+
+test("a recording opens only if it is the same game, not just the same score", async () => {
+  const x = await load(),
+    { l, setups } = games(x);
+  for (const e of [x.engine(), ...versions.map(x.engineFor)]) {
+    const r = await e.result(setups[0]);
+    const a = x.archive(l, l.schedule[0], setups[0], [], r);
+    assert.deepEqual(a.engine, { id: e.info.id, version: e.info.version });
+    assert.equal((await x.verify(a, x.engineFor)).info.version, e.info.version);
+    // Watching gives the same fingerprint as the quick result.
+    const s = await e.open(setups[0]);
+    while (!(await s.advance(s.time + 300)).done);
+    assert.equal(x.digest(s.report()), a.digest);
+    // From before digests
+    const { digest: _, ...old } = a;
+    assert.ok(await x.verify(old, x.engineFor));
+    // Same score, other game
+    await assert.rejects(
+      x.verify({ ...a, digest: a.digest.slice(0, -1) + "x" }, x.engineFor),
+      /different game/,
+    );
+    await assert.rejects(x.verify({ ...a, score: [99, 0] }, x.engineFor), /different game/);
+    // A digest made by a later recipe cannot be compared, so the score decides.
+    assert.ok(await x.verify({ ...a, digest: "2:abc" }, x.engineFor));
+  }
+});
+
+test("a missing version says so and keeps the result", async () => {
+  const x = await load(),
+    { l, setups } = games(x);
+  const a = x.archive(l, l.schedule[0], setups[0], [], await x.engine().result(setups[0]));
+  await assert.rejects(
+    x.verify({ ...a, engine: { id: "blue-line-live", version: "0.1.0" } }, x.engineFor),
+    /0\.1\.0.*result is kept/s,
+  );
+});
+
+test("a digest notices a change to one statistic or event", async () => {
+  const x = await load(),
+    { setups } = games(x);
+  const r = await x.engine().result(setups[1]),
+    base = x.digest(r);
+  const change = (f) => {
+    const n = structuredClone(r);
+    f(n);
+    return x.digest(n);
+  };
+  assert.equal(
+    change(() => {}),
+    base,
+  );
+  assert.notEqual(
+    change((n) => Object.values(n.final.players)[0].hits++),
+    base,
+  );
+  assert.notEqual(
+    change((n) => n.events.reverse()),
+    base,
+  );
+  assert.notEqual(
+    change((n) => (n.events.findLast((e) => e.type !== "pass").t += 0.1)),
+    base,
+  );
+});
+
+test("a recording takes no coaching", async () => {
+  const x = await load(),
+    { setups } = games(x);
+  const c = await x.MatchController.open(x.engine(), setups[0], { log: [] });
+  await assert.rejects(c.send("home", { type: "timeout" }), /recording/);
+  c.close();
+});

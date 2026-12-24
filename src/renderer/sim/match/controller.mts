@@ -35,6 +35,8 @@ export class MatchController {
   mode: Mode;
   speed: number;
   playing = false;
+  /** A finished game played again. It takes no commands. */
+  readonly recorded: boolean;
   autoReplay: boolean;
   replay: Replay | null = null;
   /** The goal being celebrated */
@@ -68,6 +70,7 @@ export class MatchController {
     this.engine = engine;
     this.#session = session;
     this.setup = setup;
+    this.recorded = !!options.log;
     this.mode = options.mode ?? "Full match";
     this.speed = options.speed ?? 4;
     this.autoReplay = options.autoReplay ?? true;
@@ -251,6 +254,7 @@ export class MatchController {
     this.#tell();
   }
   async send(side: Side, command: Command) {
+    if (this.recorded) throw Error("This is a recording. Coaching changes cannot be made.");
     try {
       const r = await this.#session.send(side, command);
       this.receipts = [r, ...this.receipts];

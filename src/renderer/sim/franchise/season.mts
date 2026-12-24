@@ -132,7 +132,7 @@ export async function advance(
   return { league: n, note };
 }
 /** Called for each of the user's games, so the interface can keep what a replay needs. */
-export type Played = (l: League, game: Game, setup: MatchSetup) => void;
+export type Played = (l: League, game: Game, setup: MatchSetup, report: MatchReport) => void;
 export async function playGames(l: League, engine: SimulationEngine, played?: Played) {
   // Nobody plays twice in a day, so the games can run side by side. They are filed in order.
   const today = gamesOn(l, l.date).filter((g) => !g.result);
@@ -143,7 +143,7 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
   const reports = await Promise.all(setups.map((s) => engine.result(s)));
   today.forEach((g, i) => {
     recordGame(l, g, reports[i]);
-    if ([g.home, g.away].includes(l.user)) played?.(l, g, setups[i]);
+    if ([g.home, g.away].includes(l.user)) played?.(l, g, setups[i], reports[i]);
   });
 }
 function nextDay(l: League) {
