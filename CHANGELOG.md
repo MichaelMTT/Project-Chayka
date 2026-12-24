@@ -1,3 +1,32 @@
+# 1.4.1
+
+## Redesigned player cards
+
+- Redesigned full player profiles with a consolidated layout, personalized home jerseys, color-coded overall ratings and expanded biographies.
+- Added potential accuracy indicators and streamlined appearance and equipment controls into Edit Mode.
+
+## Attributes and player statistics
+
+- Grouped skater and goaltender attributes with color-coded ratings and skill radar charts on a 50–99 scale.
+- Added season and season-type filters, statistics and team game results.
+- Added experimental X-Factor detection with initial Elite Edges support.
+
+## Matchup reports
+
+- Added upcoming NHL matchup reports from Overview, including recent results, scoring leaders and goaltender appearances.
+- Improved handling of tied leaders and traded players.
+
+## Compatibility and testing
+
+- Improved standard, ultrawide and scaled display layouts.
+- Integrated PR #13 and PR #14. The release workflow runs automated tests before packaging.
+
+## Known limitations
+
+- Individual player game logs remain unavailable; supported game logs show team results.
+- X-Factor detection is experimental. Exact potential accuracy is age-based.
+- Jersey artwork is stylized. AHL schedules, detailed box scores and native forced trade writes remain unverified.
+
 # 1.4.0
 
 - Redesigned Overview, Roster, League, Statistics, Contracts, Results and Studio for 16:9 and ultrawide layouts. Added in-app profile and tool pages.
