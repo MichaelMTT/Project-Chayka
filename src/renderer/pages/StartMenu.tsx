@@ -19,7 +19,7 @@ const kind = (slot: string) => {
 const played = (value?: string) => value
   ? new Date(value + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "Date unavailable";
 
-export function StartMenu({ open, choose, busy, online }: { open: (slot: string) => void; choose: () => void; busy: boolean; online: () => void }) {
+export function StartMenu({ open, choose, busy, online, career }: { career:()=>void; open: (slot: string) => void; choose: () => void; busy: boolean; online: () => void }) {
   const [folders, set] = useState<Folders>();
   const [settings, showSettings] = useState(false);
   const [error, fail] = useState("");
@@ -34,12 +34,12 @@ export function StartMenu({ open, choose, busy, online }: { open: (slot: string)
   if (!folders) return <main className="start"><p role="status">{error || "Looking for NHL 27…"}</p></main>;
   if (settings) return <main className="start start-settings"><button onClick={() => { showSettings(false); void load(); }}>Back to franchises</button><Settings /></main>;
   return folders.saves && folders.game && folders.faceoff || folders.saves && localStorage.getItem("blue-setup-skipped")
-    ? <Select open={open} choose={choose} busy={busy} online={online} settings={() => showSettings(true)} />
-    : <Setup folders={folders} load={load} error={error} choose={choose} busy={busy}
+    ? <Select career={career} open={open} choose={choose} busy={busy} online={online} settings={() => showSettings(true)} />
+    : <Setup career={career} folders={folders} load={load} error={error} choose={choose} busy={busy}
         skip={() => { localStorage.setItem("blue-setup-skipped", "yes"); set({ ...folders }); }} />;
 }
 
-function Setup({ folders, load, error, choose, busy, skip }: { folders: Folders; load: (key?: string) => Promise<void>; error: string; choose: () => void; busy: boolean; skip: () => void }) {
+function Setup({ folders, load, error, choose, busy, skip, career }: { career:()=>void; folders: Folders; load: (key?: string) => Promise<void>; error: string; choose: () => void; busy: boolean; skip: () => void }) {
   return <main className="start setup">
     <h1>Set up Blue Line</h1>
     <p>Show Blue Line where your game and saves are. You only do this once, and nothing in these folders changes.</p>
@@ -50,11 +50,11 @@ function Setup({ folders, load, error, choose, busy, skip }: { folders: Folders;
     {error && <p role="alert">{error}</p>}
     <div className="tools"><button onClick={() => load("defaults")}>Search again</button>
       {folders.saves && <button onClick={skip}>Continue without {folders.game ? "Faceoff" : "game artwork"}</button>}
-      <button disabled={busy} onClick={choose}>Open a single save folder</button></div>
+      <button disabled={busy} onClick={choose}>Open a single save folder</button><button disabled={busy} onClick={career}>Standalone career</button></div>
   </main>;
 }
 
-function Select({ open, choose, busy, online, settings }: { open: (slot: string) => void; choose: () => void; busy: boolean; online: () => void; settings: () => void }) {
+function Select({ open, choose, busy, online, settings, career }: { career:()=>void; open: (slot: string) => void; choose: () => void; busy: boolean; online: () => void; settings: () => void }) {
   const [cards, set] = useState<Card[]>([]);
   const [chosen, choice] = useState<string>();
   const [message, tell] = useState("Reading your franchises…");
@@ -113,7 +113,7 @@ function Select({ open, choose, busy, online, settings }: { open: (slot: string)
         <span className="slot-record">{c.record ?? ""}<small>{c.date ? played(c.date) : ""}</small></span>
         <time>{c.modified ? new Date(c.modified).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}</time>
       </button>)}</div>
-      <div className="tools"><button onClick={() => void refresh()}>Refresh</button><button disabled={busy} onClick={choose}>Open another folder</button><button onClick={online}>Join online league</button><button onClick={settings}>Settings</button></div>
+      <div className="tools"><button onClick={() => void refresh()}>Refresh</button><button disabled={busy} onClick={choose}>Open another folder</button><button disabled={busy} onClick={career}>Standalone career</button><button onClick={online}>Join online league</button><button onClick={settings}>Settings</button></div>
     </section>
   </main>;
 }

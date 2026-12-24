@@ -1,0 +1,258 @@
+.sa-app {
+  min-height: 100vh;
+  background: #0b1724;
+  color: #d6e4f0;
+  font-family: "Manrope Variable", "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+.sa-app * {
+  box-sizing: border-box;
+}
+.sa-app button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 7px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.sa-app h1 {
+  font-size: clamp(28px, 3.5vw, 43px);
+  line-height: 1.15;
+  margin: 5px 0 16px;
+  letter-spacing: -1.5px;
+}
+.sa-app h2 {
+  font-size: 18px;
+  line-height: 1.3;
+  margin: 0 0 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  letter-spacing: 0;
+}
+.sa-app small {
+  font-size: 10px;
+  letter-spacing: 1.8px;
+  color: #78d9ff;
+}
+.sa-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 4%;
+  background: #0c1b2b;
+  border-bottom: 1px solid #24394a;
+  gap: 10px;
+}
+.sa-brand,
+.sa-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sa-brand-symbol {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  background: #73d7f9;
+  color: #092034;
+  font-size: 17px;
+  font-weight: 950;
+  border-radius: 10px;
+  transform: skew(-6deg);
+}
+.sa-brand strong {
+  display: block;
+  letter-spacing: 2px;
+  color: #f2faff;
+  font-size: 17px;
+}
+.sa-brand span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #81a7be;
+  letter-spacing: 1px;
+}
+.sa-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 35px;
+  border-radius: 6px;
+  color: white;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 1px;
+  flex: none;
+  box-shadow: inset 0 0 0 1px #ffffff28;
+}
+.sa-main {
+  max-width: 1530px;
+  margin: auto;
+  padding: 24px 4% 32px;
+}
+.sa-start {
+  max-width: 930px;
+  margin: 0 auto;
+  padding-top: 62px;
+}
+.sa-start-heading p {
+  max-width: 650px;
+  font-size: 16px;
+  color: #a9bdce;
+  margin: 0 0 30px;
+}
+.sa-panel {
+  padding: 18px;
+  border: 1px solid #263b4e;
+  border-radius: 12px;
+  background: #112236;
+  overflow: auto;
+  margin-bottom: 16px;
+}
+.sa-clubs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.sa-clubs button {
+  justify-content: flex-start;
+  padding: 16px;
+  text-align: left;
+  white-space: normal;
+  background: #12273a;
+}
+.sa-app button.sa-chosen,
+.sa-app button[aria-pressed="true"],
+.sa-app button[aria-current="page"] {
+  border-color: #72d2f4;
+  background: #1c4058;
+  color: #f5fbff;
+}
+.sa-title,
+.sa-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sa-title h1 {
+  margin-bottom: 8px;
+}
+.sa-round {
+  background: #192d40;
+  border: 1px solid #2c4659;
+  padding: 7px 13px;
+  border-radius: 7px;
+  color: #b9d9e9;
+}
+.sa-nav {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+.sa-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.sa-kpis section {
+  background: linear-gradient(145deg, #173248, #102236);
+  padding: 15px 18px;
+  border-color: #2b4356;
+}
+.sa-kpis span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #8aaec7;
+  font-weight: 700;
+}
+.sa-kpis strong {
+  display: block;
+  font-size: 30px;
+  color: #f1fbff;
+  line-height: 1.3;
+}
+.sa-career-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+}
+.sa-fixture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 13px 0;
+  border-top: 1px solid #2b4053;
+  align-items: center;
+}
+.sa-fixture > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sa-fixture > div span:not(.sa-mark) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-fixture strong {
+  font-size: 13px;
+  color: #7e9db6;
+}
+.sa-fixture button {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.sa-muted {
+  font-size: 12px;
+  color: #90a8bd;
+}
+.sa-tactics {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.sa-tactics button {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  white-space: normal;
+  text-align: left;
+  padding: 10px 12px;
+  gap: 3px;
+}
+.sa-tactics span {
+  color: #b5c7d8;
+  font-size: 12px;
+  font-weight: 400;
+}
+.sa-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #8ba5bb;
+  font-size: 12px;
+  gap: 10px;
+}
+.sa-error {
+  padding: 12px 4%;
+  background: #642d28;
+  color: white;
+}
+.sa-footer-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.sa-footer-actions button {
+  font-size: 12px;
+}

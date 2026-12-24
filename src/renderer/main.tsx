@@ -60,7 +60,13 @@ async function run(action: "open" | "refresh", checkpoint?: string) {
   }
 }
 
+const CareerView=React.lazy(async()=>{
+  await import("./career/career.css");
+  await import("./career/match.css");
+  return {default:(await import("./career/Career")).Standalone}
+})
 function App() {
+  const [inCareer,enterCareer]=useState(false);
   const { league, previous, busy, message } = useStore();
   const [status, setStatus] = useState("checking");
   React.useEffect(() => {
@@ -239,7 +245,8 @@ function App() {
           />
         )
       ) : (
-        <StartMenu busy={busy} open={(slot) => run("open", slot)} choose={() => run("open")} online={() => navigate("Online")} />
+        inCareer ? <React.Suspense fallback={<p>Opening career...</p>}><CareerView onBack={()=>enterCareer(false)}/></React.Suspense> :
+        <StartMenu career={()=>enterCareer(true)} busy={busy} open={(slot) => run("open", slot)} choose={() => run("open")} online={() => navigate("Online")} />
       )}
       </div>
     </>

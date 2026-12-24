@@ -13,8 +13,12 @@
   "scripts": {
     "start": "npm run build && electron .",
     "dev": "vite",
+    "standalone": "npm run build && electron . --standalone",
+    "match": "vite --host 127.0.0.1 --open /match.html",
+    "match:offline": "node scripts/match-offline.mjs",
+    "test:match": "node --test tests/js/standalone.test.cjs tests/js/playback.test.cjs",
     "typecheck": "tsc",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && npm run match:offline",
     "test": "npm run test:js && npm run test:python",
     "test:js": "node --test \"tests/js/*.test.cjs\"",
     "test:python": ".venv\\Scripts\\python.exe -m pytest -q",

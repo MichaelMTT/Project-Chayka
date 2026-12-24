@@ -28,6 +28,17 @@ app.on("will-quit", () => child?.stdin.end());
 app
   .whenReady()
   .then(async () => {
+    if (process.argv.includes("--standalone")) {
+      const win = new BrowserWindow({
+        width: 1440, height: 940, minWidth: 940, minHeight: 640,
+        backgroundColor: "#090909", autoHideMenuBar: true,
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+      });
+      win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      win.webContents.on("will-navigate", e => e.preventDefault());
+      await win.loadFile(path.join(root, "dist/match.html"));
+      return;
+    }
     const token = require("node:crypto").randomBytes(32).toString("hex");
     child = spawn(
       portable
