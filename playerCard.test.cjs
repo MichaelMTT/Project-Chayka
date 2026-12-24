@@ -68,3 +68,74 @@ test("jersey lettering keeps punctuation and particles, palettes use the display
   );
   assert.deepEqual(sweater("toString"), sweater("Unknown"));
 });
+
+test("radar floor does not change raw attribute values", async () => {
+  const { radarRadius } = await import("./cardModel.mts");
+  assert.deepEqual([20, 50, 74.5, 99, 110].map(radarRadius), [0, 0, 0.5, 1, 1]);
+});
+test("stored potential precision and experimental tier stay distinct from age inference", async () => {
+  const { accuracy, savedDetails } = await import("./cardModel.mts");
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5].map((v) => accuracy(v, 26).stored),
+    ["High", "Medium", "Medium", "Medium", "Low", "Low"],
+  );
+  assert.deepEqual(accuracy(4, 27), { stored: "Low", estimatedExact: true });
+  assert.equal(accuracy(undefined, 32), null);
+  assert.equal(accuracy(6, 20), null);
+  assert.equal(savedDetails({}).edge, undefined);
+  assert.equal(
+    savedDetails({ elite_edges_tier: { value: 2, choices: { 2: "All-Star" } } })
+      .edge,
+    "All-Star",
+  );
+});
+test("season filters preserve zero game type and restrict logs to verified NHL club games", async () => {
+  const { filterStats, clubGames } = await import("./cardModel.mts");
+  const line = { year: 2026, game_type: 0, league: 0, team: 0 };
+  const rows = [line, { ...line, year: 2025 }, { ...line, game_type: 9 }];
+  assert.deepEqual(filterStats(rows, "2026", "0"), [line]);
+  assert.equal(filterStats(rows, "", "").length, 3);
+  const g = {
+    day: "2026-10-01",
+    teams: [0, 2],
+    result: { home: 3, away: 2 },
+    preseason: false,
+  };
+  const d = {
+    overview: {
+      year: 2026,
+      simulationDate: "2026-11-01",
+      season: {
+        games: [
+          g,
+          { ...g, result: null },
+          { ...g, day: "2027-01-01" },
+          { ...g, preseason: true },
+          { ...g, teams: [1, 2] },
+        ],
+      },
+    },
+  };
+  assert.deepEqual(
+    clubGames(d, [line, { ...line, team: 2 }]).filter((x) =>
+      x.teams.includes(0),
+    ),
+    [g],
+  );
+  for (const bad of [
+    { year: 2025 },
+    { league: 1 },
+    { game_type: 4 },
+    { team: 4 },
+  ])
+    assert.deepEqual(clubGames(d, [{ ...line, ...bad }]), []);
+});
+test("all mapped nationalities resolve to local SVGs", async () => {
+  const { countries } = await import("./cardModel.mts");
+  for (const code of Object.values(countries))
+    assert.ok(
+      require("fs").existsSync(
+        require("path").join(__dirname, "cardFlags", code + ".svg"),
+      ),
+    );
+});

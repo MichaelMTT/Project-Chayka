@@ -122,6 +122,7 @@ function fmt(key: string, v: number | null) {
   return String(v);
 }
 export type Props = { d: League; open: (p: Player) => void };
+import { CardStats } from "./CardStats";
 import { CardHero, CardSkills } from "./PlayerCard";
 import PlayerEditor from "./PlayerEditor";
 
@@ -174,19 +175,12 @@ export function Profile({
         <PlayerEditor d={d} p={p} />
       </>}
       <CardSkills p={p} />
-      <section className="pc-stats">
-        <h2>Season statistics</h2>
-        {!p.stats.length && (
-          <p>
-            {d.statsError
-              ? "Stats unavailable"
-              : "No season lines for this player."}
-          </p>
-        )}
+      <CardStats d={d} p={p} categories={categories} seasonName={seasonName}>
+        {(lines) => <>
         {[false, true].map((g) => {
-          const lines = p.stats.filter((l) => l.goalie === g).map(rates);
+          const rows = lines.filter((l) => l.goalie === g).map(rates);
           const columns = Object.entries(g ? goalie : skater);
-          return lines.length ? (
+          return rows.length ? (
             <div className="sheet" key={String(g)}>
               <table>
                 <thead>
@@ -199,7 +193,7 @@ export function Profile({
                   </tr>
                 </thead>
                 <tbody>
-                  {lines.map((l, i) => (
+                  {rows.map((l, i) => (
                     <tr key={i}>
                       <td>
                         {seasonName(l.year)} ·{" "}
@@ -217,7 +211,8 @@ export function Profile({
             </div>
           ) : null;
         })}
-      </section>
+        </>}
+      </CardStats>
       {editing && <details className="pc-tools">
         <summary>Appearance and equipment</summary>
         <PhotoControls p={p} version={d.version} />

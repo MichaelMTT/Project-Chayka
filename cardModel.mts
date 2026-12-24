@@ -1,3 +1,4 @@
+import type { League, Player } from "./main";
 const skater = {
   Skating: ["Speed", "Acceleration", "Agility", "Balance", "Endurance"],
   Shooting: [
@@ -171,5 +172,90 @@ export function sweater(team: string) {
     base: "#" + base,
     trim: "#" + trim,
     ink: ["ffb81c", "bb9955"].includes(base) ? "#0a2038" : "#fff",
+  };
+}
+
+export function radarRadius(value: number) {
+  return Math.min(1, Math.max(0, (value - 50) / 49));
+}
+export function accuracy(code: number | undefined, age: number | null) {
+  if (code == null || !Number.isInteger(code) || code < 0 || code > 5)
+    return null;
+  const stored = code === 0 ? "High" : code <= 3 ? "Medium" : "Low";
+  return { stored, estimatedExact: age != null && age >= 27 };
+}
+export function filterStats<T extends { year: number; game_type: number }>(
+  rows: T[],
+  year: string,
+  stage: string,
+) {
+  return rows.filter(
+    (r) =>
+      (!year || String(r.year) === year) &&
+      (!stage || String(r.game_type) === stage),
+  );
+}
+export const countries: Record<string, string> = {
+  Canada: "ca",
+  "United States": "us",
+  Denmark: "dk",
+  Finland: "fi",
+  Norway: "no",
+  Sweden: "se",
+  Belarus: "by",
+  Estonia: "ee",
+  Kazakhstan: "kz",
+  Latvia: "lv",
+  Lithuania: "lt",
+  Russia: "ru",
+  Ukraine: "ua",
+  Austria: "at",
+  Belgium: "be",
+  Croatia: "hr",
+  Czechia: "cz",
+  "Great Britain": "gb",
+  France: "fr",
+  Germany: "de",
+  Hungary: "hu",
+  Italy: "it",
+  Netherlands: "nl",
+  Poland: "pl",
+  Slovakia: "sk",
+  Slovenia: "si",
+  Switzerland: "ch",
+  Australia: "au",
+  China: "cn",
+  Japan: "jp",
+  "South Korea": "kr",
+};
+
+export function clubGames(d: League, lines: Player["stats"]) {
+  const eligible = lines.filter(
+    (s) =>
+      s.year === d.overview.year &&
+      s.league === 0 &&
+      (s.game_type === 0 || s.game_type === 9),
+  );
+  const games = d.overview.season.games
+    .filter(
+      (g) =>
+        g.result &&
+        (!d.overview.simulationDate || g.day <= d.overview.simulationDate) &&
+        eligible.some(
+          (s) =>
+            s.game_type === (g.preseason ? 9 : 0) && g.teams.includes(s.team),
+        ),
+    )
+    .sort((a, b) => b.day.localeCompare(a.day));
+
+  return games;
+}
+export function savedDetails(
+  fields: Record<string, { value: number; choices?: Record<number, string> }>,
+) {
+  const edge = fields.elite_edges_tier;
+  return {
+    precision: fields.precision?.value,
+    edge: edge?.choices?.[edge.value],
   };
 }

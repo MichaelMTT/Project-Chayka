@@ -1,92 +1,144 @@
-import { useId, type CSSProperties } from "react";
+import { useId, useEffect, useState, type CSSProperties } from "react";
 import type { Player, League } from "./main";
 import { Avatar, Crest } from "./Workspace";
-import { groups, ratingColor, surname, sweater } from "./cardModel.mjs";
+import {
+  accuracy,
+  savedDetails,
+  countries,
+  radarRadius,
+  groups,
+  ratingColor,
+  surname,
+  sweater,
+} from "./cardModel.mjs";
 import "./playerCard.css";
 
 function Jersey({ p, club }: { p: Player; club: string }) {
   const id = useId(),
     { base, trim, ink } = sweater(club),
     name = surname(p.name);
+  const ducks = club === "Anaheim Ducks",
+    blues = club === "St. Louis Blues";
+  const shoulders = [
+    "Boston Bruins",
+    "Nashville Predators",
+    "Colorado Avalanche",
+    "Edmonton Oilers",
+    "Seattle Kraken",
+    "Columbus Blue Jackets",
+    "Minnesota Wild",
+    "Winnipeg Jets",
+  ].includes(club);
+  const stripe = ducks ? "#bb9564" : trim;
+  const yoke = blues ? "#071e46" : shoulders ? trim : base;
+  const sleeves = ducks || club === "Philadelphia Flyers" ? trim : base;
   return (
-    <svg className="pc-jersey" aria-hidden="true" viewBox="0 0 252 232">
+    <svg className="pc-jersey" aria-hidden="true" viewBox="0 0 246 222">
       <defs>
         <path
-          id={id + "shirt"}
-          d="M94 9Q126 0 158 9L164 18 212 34 Q220 37 224 53 L251 174 213 189 195 114 201 223Q126 234 51 223L57 114 39 189 1 174 28 53Q32 37 40 34L88 18Z"
+          id={id + "body"}
+          d="M95 6L108 12H138L151 6L198 22Q209 25 213 40L244 164L208 176L188 118L191 216H55L58 118L38 176L2 164L33 40Q37 25 48 22Z"
         />
-        <linearGradient id={id + "shade"}>
-          <stop stopOpacity=".42" />
-          <stop offset=".18" stopColor="#fff" stopOpacity=".12" />
-          <stop offset=".24" stopOpacity=".35" />
-          <stop offset=".33" stopColor="#fff" stopOpacity=".04" />
-          <stop offset=".65" stopOpacity=".06" />
-          <stop offset=".76" stopOpacity=".32" />
-          <stop offset=".84" stopColor="#fff" stopOpacity=".12" />
-          <stop offset="1" stopOpacity=".46" />
-        </linearGradient>
         <clipPath id={id + "mask"}>
-          <use href={"#" + id + "shirt"} />
+          <use href={"#" + id + "body"} />
         </clipPath>
       </defs>
-      <g clipPath={"url(#" + id + "mask)"}>
-        <rect width="252" height="232" fill={base} />
-        <path d="M0 39Q126 17 252 39V0H0Z" fill={trim} />
+      <g clipPath={"url(#" + id + "mask)"} fill={base}>
+        <rect width="246" height="222" />
         <path
-          d="M88 8Q126 35 164 8M-3 127L54 145M255 127L198 145M50 196Q126 204 202 196"
-          stroke={ink}
-          strokeWidth="19"
-          fill="none"
+          fill={sleeves}
+          d="M0 0H40L58 118L30 190H0ZM246 0H206L188 118L216 190H246Z"
         />
+        <path fill={yoke} d="M0 0H246V48L200 36Q123 23 46 36L0 48Z" />
         <path
-          d="M-3 127L54 145M255 127L198 145M50 196Q126 204 202 196"
-          stroke={trim}
+          d="M91 7Q123 30 155 7"
+          stroke={ink}
           strokeWidth="11"
           fill="none"
         />
         <path
-          d="M36 35Q60 57 57 114M216 35Q192 57 195 114"
+          d="M91 5Q123 26 155 5"
+          stroke={trim}
+          strokeWidth="8"
           fill="none"
-          stroke="#000"
-          opacity=".35"
-          strokeWidth="2"
         />
-        <text
-          x="126"
-          y="65"
+        <g fill="none">
+          <path
+            d="M0 111L53 128M193 128L246 111M54 191H192"
+            stroke={ducks ? "#16181b" : blues ? "#071e46" : ink}
+            strokeWidth="30"
+          />
+          <path
+            d="M0 107L53 124M193 124L246 107M54 187H192"
+            stroke={ink}
+            strokeWidth="19"
+          />
+          <path
+            d="M0 107L53 124M193 124L246 107M54 187H192"
+            stroke={stripe}
+            strokeWidth="11"
+          />
+          <path
+            d="M40 25L58 118L55 215M206 25L188 118L191 215"
+            stroke="#000"
+            strokeWidth="3"
+            opacity=".18"
+          />
+        </g>
+        <g
           fill={ink}
-          fontSize="18"
           fontWeight="900"
           textAnchor="middle"
-          letterSpacing="1"
-          textLength={Math.min(133, Math.max(36, name.length * 13))}
-          lengthAdjust="spacingAndGlyphs"
+          fontFamily="Arial, sans-serif"
         >
-          {name}
-        </text>
-        {p.bio.number != null && (
           <text
-            x="126"
-            y="168"
-            fill={ink}
-            textAnchor="middle"
-            stroke={trim}
-            strokeWidth="5"
-            paintOrder="stroke"
-            fontSize="105"
-            fontWeight="1000"
-            textLength={p.bio.number > 9 ? 114 : 54}
+            x="123"
+            y="59"
+            fontSize="21"
+            letterSpacing="1"
+            textLength={Math.min(130, Math.max(40, name.length * 15))}
             lengthAdjust="spacingAndGlyphs"
           >
-            {p.bio.number}
+            {name}
           </text>
-        )}
-        <use href={"#" + id + "shirt"} fill={"url(#" + id + "shade)"} />
+          {p.bio.number != null && (
+            <>
+              <text
+                x="123"
+                y="158"
+                fontSize="110"
+                stroke={trim}
+                strokeWidth="6"
+                paintOrder="stroke"
+                textLength={p.bio.number > 9 ? 113 : 57}
+                lengthAdjust="spacingAndGlyphs"
+              >
+                {p.bio.number}
+              </text>
+              {[35, 211].map((x) => (
+                <text
+                  key={x}
+                  x={x}
+                  y="88"
+                  fontSize="20"
+                  transform={`rotate(${x < 100 ? 16 : -16} ${x} 82)`}
+                >
+                  {p.bio.number}
+                </text>
+              ))}
+            </>
+          )}
+        </g>
       </g>
+      <use
+        href={"#" + id + "body"}
+        fill="none"
+        stroke="#ffffff35"
+        strokeWidth="1.5"
+      />
     </svg>
   );
 }
-
 function Overall({ value }: { value: number | null }) {
   const color = value == null ? "#aab4c7" : ratingColor(value);
   return (
@@ -122,7 +174,7 @@ function Overall({ value }: { value: number | null }) {
       </svg>
       <div>
         <b style={{ color }}>{value ?? "—"}</b>
-        <small>OVR / 99</small>
+        <small>OVR</small>
       </div>
     </div>
   );
@@ -142,6 +194,45 @@ export function CardHero({
   const b = p.bio,
     club = d.teams[p.team] ?? "Unassigned",
     palette = sweater(club);
+  const country =
+    b.nationality && Object.hasOwn(countries, b.nationality)
+      ? countries[b.nationality]
+      : null;
+  const [extras, setExtras] = useState<{
+    precision?: number;
+    edge?: string;
+  } | null>();
+  useEffect(() => {
+    let active = true;
+    setExtras(undefined);
+    window.ice
+      .edit("fields", {
+        version: d.version,
+        offset: p.offset,
+        playerId: p.playerId,
+        values: {},
+      })
+      .then((result) => {
+        if (!active) return;
+        setExtras(savedDetails(result as Parameters<typeof savedDetails>[0]));
+      })
+      .catch(() => {
+        if (active) setExtras(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [d.version, p.offset, p.playerId]);
+  const confidence = accuracy(extras?.precision, years);
+  const born =
+    b.birth &&
+    new Date(b.birth + "T12:00:00Z").toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+
   return (
     <div
       className="pc-hero"
@@ -164,38 +255,84 @@ export function CardHero({
             .join("  ·  ")}
         </div>
         <h1>{p.name}</h1>
-        <div className="pc-bio">
-          {[
-            years != null ? years + " yrs" : null,
-            b.birth &&
-              new Date(b.birth + "T12:00:00Z").toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-                timeZone: "UTC",
-              }),
-            b.height,
-            b.weight,
-            b.hand && (p.position === "G" ? "Catches " : "Shoots ") + b.hand,
-            b.nationality,
-          ]
-            .filter(Boolean)
-            .map((v) => (
-              <span key={v}>{v}</span>
-            ))}
-        </div>
-        <div className="pc-draft">
-          <b>Draft</b> {b.draft ?? "—"}
-        </div>
+        <dl className="pc-bio">
+          <div>
+            <dt>Born</dt>
+            <dd>
+              {born ?? "—"}
+              {years != null ? " (" + years + ")" : ""}
+            </dd>
+          </div>
+          <div>
+            <dt>Height</dt>
+            <dd>{b.height ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Weight</dt>
+            <dd>{b.weight ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Nationality</dt>
+            <dd>
+              {country && (
+                <img
+                  alt=""
+                  src={
+                    new URL(`./cardFlags/${country}.svg`, import.meta.url).href
+                  }
+                />
+              )}
+              {b.nationality ?? "—"}
+            </dd>
+          </div>
+          <div>
+            <dt>{p.position === "G" ? "Catches" : "Shoots"}</dt>
+            <dd>{b.hand ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Draft</dt>
+            <dd>{b.draft ?? "—"}</dd>
+          </div>
+        </dl>
       </div>
       <Overall value={b.overall} />
       <div className="pc-facts">
         {[
           ["Potential", b.potential],
+          [
+            "Accuracy",
+            !b.potential
+              ? "—"
+              : confidence
+                ? confidence.estimatedExact
+                  ? "Exact (est.)"
+                  : confidence.stored
+                : extras === undefined
+                  ? "…"
+                  : "Unavailable",
+          ],
           ["Contract", contract],
           ["Rights holder", p.owner >= 0 ? d.teams[p.owner] : null],
+          [
+            "X-Factors",
+            extras?.edge
+              ? "Elite Edges · " + extras.edge + " (experimental)"
+              : extras === undefined
+                ? "…"
+                : "Unavailable",
+          ],
         ].map(([k, v]) => (
-          <div key={k}>
+          <div
+            key={k}
+            title={
+              k === "Accuracy" && confidence?.estimatedExact
+                ? "Estimated from age 27+. Stored accuracy: " +
+                  confidence.stored
+                : k === "X-Factors"
+                  ? "Only verified Elite Edges layouts are recognized. Other abilities may be present."
+                  : undefined
+            }
+          >
             <small>{k}</small>
             <strong>{v ?? "—"}</strong>
           </div>
@@ -218,7 +355,7 @@ function Radar({ axes }: { axes: Axis[] }) {
       viewBox="0 0 360 286"
       role="img"
       aria-label={
-        "Attribute averages out of 99. " +
+        "Category averages, radar starts at 50. " +
         axes.map((a) => a.label + " " + (a.average ?? "unavailable")).join(", ")
       }
     >
@@ -246,7 +383,7 @@ function Radar({ axes }: { axes: Axis[] }) {
       {axes.every((a) => a.average != null) && (
         <polygon
           points={axes
-            .map((a, i) => point(i, (101 * a.average!) / 99))
+            .map((a, i) => point(i, 101 * radarRadius(a.average!)))
             .join(" ")}
           fill="var(--club-accent,#81caff)"
           fillOpacity=".19"
@@ -255,7 +392,7 @@ function Radar({ axes }: { axes: Axis[] }) {
         />
       )}
       {axes.map((a, i) => {
-        const [x, y] = point(i, (101 * (a.average ?? 0)) / 99),
+        const [x, y] = point(i, 101 * radarRadius(a.average ?? 0)),
           [lx, ly] = point(i, 126),
           color = a.average == null ? "#abb6c6" : ratingColor(a.average);
         return (
@@ -334,7 +471,7 @@ export function CardSkills({ p }: { p: Player }) {
       <div className="pc-chart">
         <h2>Skill profile</h2>
         <Radar axes={axes} />
-        <small>Category averages · out of 99</small>
+        <small>Category averages</small>
       </div>
       <div className="pc-grid">
         {axes.map((a) => (

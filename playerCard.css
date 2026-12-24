@@ -72,11 +72,10 @@
 .pc-jersey {
   position: absolute;
   right: 0;
-  bottom: -6%;
-  height: 102%;
+  bottom: 2%;
+  height: 94%;
   width: 68%;
   filter: drop-shadow(0 5px 10px #0006);
-  transform: rotate(5deg);
 }
 .pc-art .avatar.heroPhoto {
   position: absolute;
@@ -98,7 +97,7 @@
   object-position: bottom center;
 }
 .pc-info {
-  padding: 1.05em 1.3em;
+  padding: 0.72em 1.15em;
   min-width: 0;
 }
 .pc-team {
@@ -124,23 +123,49 @@
   color: white;
 }
 .pc-bio {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3em 0;
-  color: #d5deee;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.45fr;
+  gap: 0.5em 1.1em;
+  margin: 0;
 }
-.pc-bio span + span:before {
-  content: "·";
-  margin: 0 0.54em;
-  color: #899eba;
-}
-.pc-draft {
-  margin-top: 0.48em;
-  color: #ced7e7;
-}
-.pc-draft b {
+.pc-bio dt {
   color: var(--sub);
-  margin-right: 0.4em;
+  font-size: 0.76em;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.pc-bio dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 0.94em;
+  font-weight: 600;
+}
+.pc-bio img {
+  width: 1.35em;
+  height: 1em;
+  box-shadow: 0 0 0 1px #ffffff35;
+  border-radius: 2px;
+}
+.pc-filters {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pc-filters h2 {
+  margin-right: auto !important;
+  align-self: center !important;
+}
+.pc-filters select {
+  padding: 0.32em 0.6em;
+  font-size: 0.9em;
+}
+.pc-stats caption {
+  text-align: left;
+  padding-bottom: 0.4em;
 }
 .pc-overall {
   display: grid;
@@ -173,7 +198,7 @@
   display: flex;
   flex-wrap: wrap;
   background: #08111dc9;
-  padding: 0.78em 1em;
+  padding: 0.55em 0.85em;
   gap: 0.4em;
   border-top: 1px solid #ffffff18;
 }
@@ -300,9 +325,9 @@
     grid-template-columns: 24% 1fr;
   }
 }
-@media (max-width: 1170px) {
+@media (max-width: 1450px) {
   .pc-row > i {
-    display: none;
+    width: 17%;
   }
   .pc-facts > div {
     flex-direction: column;
@@ -370,5 +395,39 @@
   }
   .pc-chart {
     padding: 0.52em;
+  }
+}
+
+@media (max-width: 1170px) {
+  .pc-row > i {
+    display: none;
+  }
+  .pc-bio {
+    gap: 0.35em 0.55em;
+  }
+  .pc-bio dd {
+    font-size: 0.88em;
+  }
+}
+@media (max-height: 890px) {
+  .profile.player-card {
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .pc-row {
+    line-height: 19px;
+  }
+  .pc-facts {
+    padding: 0.4em;
+  }
+  .pc-stats {
+    padding: 0.46em 0.8em;
+  }
+  .pc-info {
+    padding: 0.48em 1em;
+  }
+  .pc-group h3 {
+    padding-bottom: 0.25em;
+    margin-bottom: 0.16em;
   }
 }
