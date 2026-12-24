@@ -229,6 +229,10 @@ function nextDay(l: League) {
     l.phase = "Regular season";
     tell(l, "League", "Opening night", `The ${l.season} season starts today.`);
   }
+  // Relief for a long injury ends before the player is back, often on a day the club does not play.
+  if (l.phase === "Regular season" || l.phase === "Playoffs")
+    for (const { id } of l.clubs)
+      if (id !== l.user && payroll(l, id).space < 0) fitCap(l, id, (p) => waive(l, p));
 }
 
 // Playoffs

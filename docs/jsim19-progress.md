@@ -1,5 +1,33 @@
 # jsim19 progress
 
+## Engine merge, December 24, 2026
+
+Branch `jsim19/engine-merge` from `michael/franchise-engine` at `4f4e84d`. It has its own worktree, so the unfinished Advance day work on `jsim19/box-score-checks` is untouched.
+
+### First checks, before any change
+
+- `npm run build` passed. JavaScript 186 passed, 0 failed, 0 skipped.
+- Career lab, seeds 100 to 105, six seasons each: 36 seasons, 0 failed, 0 with problems. Seed 104 was over the cap at three monthly checks, by 0.675, 5.15 and 1.05 million. This matches the handoff.
+
+### Salary cap during the season
+
+- Cause, confirmed by checking every club every day: relief for a long injury ends 24 days before the player is back. Computer clubs were checked only on days they play. A club could stay over until its next game, and a club out of the playoffs was never checked again. All 10 cases found started on a day relief ended.
+- Fix: `nextDay` in `sim/franchise/season.mts` now checks every computer club each day of the season and playoffs. Only a club over the cap is changed, with the same waiver rule as before. The user's club is still left to the user.
+- Test: `tests/js/salaryCap.test.cjs`. The computer club test failed before the fix, both cases pass now.
+- Daily check on seed 104 with the live engine and seeds 1 to 6 with the preview engine: 55 club-days over the cap before, 0 after, of about 36,700.
+- How games play did not change, so the engine stays at 0.3.0.
+
+### Checks after the fix
+
+- Build passed. JavaScript 188 passed, 0 failed, 0 skipped. `git diff --check` was clean.
+- Python 225 passed, 1 failed, 8 skipped. The failure is `test_staged_app_keeps_relative_helpers`, which needs symlink rights. This worktree has no `.venv`, so the one in the main checkout was used.
+- `docs/validation/careers-0.3.0.json` was run again: 36 seasons, 0 failed, 0 with problems, no club over the cap at any monthly check and no season without a statistics check.
+- Not checked: the app window, since nothing in the interface changed, and anything in NHL 27.
+
+### Next
+
+A plan for calibration and for connecting the companion waits for jsim19's OK. Engine 0.3.0 is frozen as the first step of that work, before any change to how games play.
+
 ## v1.4 packaged checks and matchup report
 
 Branch `jsim19/v14-franchise-reports` starts at `c5d5ed254160f48d3d88c99e5657028bd827406e`, identical to v1.4.0. Report commit `033733660077bb8288183f55fc575dca2e28fd78`.
