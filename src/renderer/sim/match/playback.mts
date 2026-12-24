@@ -1,0 +1,96 @@
+import type { Batch, Frame, GameState, MatchEvent } from "../engine/contract.mts";
+
+export const modes = ["Full match", "Comprehensive", "Extended", "Key", "Goals only", "Instant"] as const;
+export type Mode = (typeof modes)[number];
+export const modeNames: Record<Mode, string> = {
+  "Full match": "Full match",
+  Comprehensive: "Comprehensive highlights",
+  Extended: "Extended highlights",
+  Key: "Key highlights",
+  "Goals only": "Goals only",
+  Instant: "Instant simulation",
+};
+export const speeds = [1, 2, 4, 8, 16, 30, 60, 120] as const;
+const least: Record<Mode, number> = { "Full match": 0, Comprehensive: 1, Extended: 2, Key: 3, "Goals only": 4, Instant: 9 };
+/** The engine rates each event. The interface only compares the rating with the chosen mode. */
+export const inMode = (e: MatchEvent, mode: Mode) =>
+  mode === "Goals only" ? e.type === "goal" || (e.type === "shootout" && e.outcome === "goal") : e.importance >= least[mode];
+export const LEAD = 8;
+export const TAIL = 3;
+
+/** Everything the engine has sent so far, indexed by engine time. */
+export class Tape {
+  frames: Frame[] = [];
+  events: MatchEvent[] = [];
+  states: GameState[] = [];
+  done = false;
+  add(b: Batch) {
+    for (const f of b.frames) this.frames.push(f);
+    for (const e of b.events) this.events.push(e);
+    for (const s of b.states) this.states.push(s);
+    this.done ||= b.done;
+  }
+  get end() {
+    return Math.max(this.frames.at(-1)?.t ?? 0, this.events.at(-1)?.t ?? 0);
+  }
+  /** Last item at or before t */
+  static at<T extends { t: number }>(list: T[], t: number) {
+    let lo = 0,
+      hi = list.length - 1,
+      found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].t <= t + 1e-9) {
+        found = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    return found;
+  }
+  state(t: number): GameState | undefined {
+    return this.states[Math.max(0, Tape.at(this.states, t))];
+  }
+  eventsTo(t: number) {
+    return this.events.slice(0, Tape.at(this.events, t) + 1);
+  }
+  /** The next moment to show in a highlight mode, or undefined when none has been simulated yet. */
+  next(t: number, mode: Mode) {
+    for (let i = Tape.at(this.events, t - TAIL) + 1; i < this.events.length; i++) if (inMode(this.events[i], mode)) return this.events[i];
+  }
+}
+export type Body = { id: string; x: number; y: number; vx: number; vy: number };
+export type Shot = { frame: Frame; clock: number; bodies: Body[]; puck: { x: number; y: number; z: number } };
+/** Hermite between two samples, using the engine's own velocities. */
+export function curve(a: number, va: number, b: number, vb: number, u: number, dt: number) {
+  const u2 = u * u,
+    u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * dt * va + (3 * u2 - 2 * u3) * b + (u3 - u2) * dt * vb;
+}
+export function sample(frames: Frame[], t: number): Shot | undefined {
+  const i = Tape.at(frames, t);
+  const a = frames[Math.max(0, i)];
+  if (!a) return;
+  const b = frames[i + 1];
+  const dt = b ? b.t - a.t : 0;
+  // A gap means a stoppage the engine did not track. Hold instead of sliding across it.
+  const u = b && i >= 0 && dt < 1 ? Math.min(1, Math.max(0, (t - a.t) / dt)) : 0;
+  const bodies = a.onIce.map((id, k): Body => {
+    const [x, y, vx, vy] = a.motion.subarray(k * 4, k * 4 + 4);
+    let j = -1;
+    if (u) j = b.onIce[k] === id ? k : b.onIce.indexOf(id);
+    if (j < 0) return { id, x, y, vx, vy };
+    const [X, Y, VX, VY] = b.motion.subarray(j * 4, j * 4 + 4);
+    // A jump between samples is a reset, such as a period change.
+    if (Math.hypot(X - x, Y - y) > 12) return { id, x, y, vx, vy };
+    return { id, x: curve(x, vx, X, VX, u, dt), y: curve(y, vy, Y, VY, u, dt), vx: vx + (VX - vx) * u, vy: vy + (VY - vy) * u };
+  });
+  const leap = u ? Math.hypot(b.puck.x - a.puck.x, b.puck.y - a.puck.y) : 0;
+  const w = leap > 25 ? 0 : u;
+  const mix = (p: number, q: number) => p + (q - p) * w;
+  return {
+    frame: a,
+    clock: u && b.period === a.period ? a.clock + (b.clock - a.clock) * u : a.clock,
+    bodies,
+    puck: w ? { x: mix(a.puck.x, b.puck.x), y: mix(a.puck.y, b.puck.y), z: mix(a.puck.z, b.puck.z) } : a.puck,
+  };
+}

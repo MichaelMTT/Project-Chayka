@@ -1,0 +1,292 @@
+import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
+import { addDays, ageOn, bell, between, clamp, group, overall, overallAs, pick, roll } from "./core.mts";
+import { autoLines } from "./lines.mts";
+import { clubSeeds, conferences, divisions, person } from "./names.mts";
+import type { Club, Config, Contract, Game, League, Pick, Player, Ratings, Staff, StaffRole } from "./types.mts";
+
+export const defaultConfig = (): Config => ({
+  name: "Blue Line League",
+  clubs: 32,
+  games: 82,
+  cap: 104_000_000,
+  floor: 76_900_000,
+  minimum: 850_000,
+  roster: 23,
+  playoffClubs: 16,
+  bestOf: 7,
+  draftRounds: 7,
+  injuries: true,
+  tradeDeadline: true,
+  startYear: 2026,
+  seed: (Date.now() ^ (Math.random() * 2 ** 32)) >>> 0,
+});
+export function checkConfig(c: Config): string[] {
+  const out: string[] = [];
+  const whole = (v: number, a: number, b: number, name: string) => {
+    if (!Number.isInteger(v) || v < a || v > b) out.push(`${name} must be from ${a.toLocaleString()} to ${b.toLocaleString()}.`);
+  };
+  if (!c.name.trim()) out.push("Give the league a name.");
+  if (![8, 16, 24, 32].includes(c.clubs)) out.push("Choose 8, 16, 24 or 32 clubs.");
+  whole(c.games, 10, 84, "Games per club");
+  whole(c.cap, 20_000_000, 400_000_000, "Salary cap");
+  whole(c.floor, 0, c.cap, "Cap floor");
+  whole(c.minimum, 100_000, 5_000_000, "Minimum salary");
+  whole(c.roster, 20, 26, "Roster size");
+  if (![4, 8, 16].includes(c.playoffClubs) || c.playoffClubs > c.clubs) out.push("Playoff places must be 4, 8 or 16, and no more than the number of clubs.");
+  if (![3, 5, 7].includes(c.bestOf)) out.push("A series is best of 3, 5 or 7.");
+  whole(c.draftRounds, 1, 7, "Draft rounds");
+  whole(c.startYear, 1950, 2200, "First season");
+  return out;
+}
+export const seasonDates = (year: number) => ({
+  open: `${year}-10-07`,
+  deadline: `${year + 1}-03-06`,
+  close: `${year + 1}-04-14`,
+  playoffs: `${year + 1}-04-18`,
+  draft: `${year + 1}-06-26`,
+  market: `${year + 1}-07-01`,
+  camp: `${year + 1}-09-20`,
+});
+
+/** Repeated round robin. Every club plays the full number of games and never twice in a day. */
+export function makeSchedule(l: { rng: number }, ids: string[], games: number, year: number): Game[] {
+  const order = [...ids];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(roll(l) * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const { open } = seasonDates(year);
+  const n = order.length,
+    span = 188,
+    out: Game[] = [];
+  for (let r = 0; r < games; r++) {
+    const k = r % (n - 1),
+      lap = Math.floor(r / (n - 1));
+    const ring = [order[0], ...order.slice(1).map((_, i, rest) => rest[(i + k) % (n - 1)])];
+    const day = Math.floor((r * span) / games);
+    for (let i = 0; i < n / 2; i++) {
+      const a = ring[i],
+        b = ring[n - 1 - i];
+      const flip = (i === 0 ? k : i) % 2 === lap % 2;
+      const [home, away] = flip ? [b, a] : [a, b];
+      // Half of each round is a day later so most days have games.
+      const date = addDays(open, day + (span / games >= 2 ? (i + r) % 2 : 0));
+      out.push({ id: `${year}-${r + 1}-${home}-${away}`, date, home, away });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+}
+
+const shape: Record<string, Partial<Record<keyof Ratings, number>>> = {
+  C: { passing: 2, faceoffs: 6, physical: -4 },
+  W: { shooting: 3, skating: 1, faceoffs: -20, physical: -2 },
+  D: { defence: 5, shooting: -9, puck: -4, faceoffs: -38, physical: 3 },
+};
+export function makeRatings(l: { rng: number }, position: Position, target: number): Ratings {
+  const g = group(position);
+  const r = {} as Ratings;
+  const keys: (keyof Ratings)[] = ["skating", "shooting", "passing", "puck", "defence", "physical", "faceoffs", "goaltending"];
+  for (const k of keys) {
+    const goalie = g === "G";
+    const mean = goalie ? (k === "goaltending" ? target : 35) : k === "goaltending" ? 12 : target + (shape[g][k] ?? 0);
+    r[k] = Math.round(clamp(mean + bell(l) * (goalie && k === "goaltending" ? 0.4 : 4.5), 5, 99));
+  }
+  // Settle on the target overall so clubs come out as intended.
+  for (let i = 0; i < 12; i++) {
+    const gap = target - overallAs(r, position);
+    if (!gap) break;
+    for (const k of keys) if (g === "G" ? k === "goaltending" : k !== "goaltending" && k !== "faceoffs") r[k] = clamp(r[k] + gap, 5, 99);
+  }
+  return r;
+}
+/** Yearly salary a player of this quality expects. */
+export function worth(ovr: number, c: Pick2) {
+  const share = 0.0082 + 0.132 * Math.max(0, (ovr - 70) / 22) ** 2.2;
+  return Math.max(c.minimum, Math.round((c.cap * share) / 25000) * 25000);
+}
+type Pick2 = { cap: number; minimum: number };
+
+export function makePlayer(l: { rng: number; serial: number }, position: Position, target: number, age: number, date: string): Player {
+  const who = person(() => roll(l));
+  const ratings = makeRatings(l, position, target);
+  const now = overallAs(ratings, position);
+  const room = age >= 27 ? 0 : (27 - age) * (0.6 + roll(l) * 1.3);
+  return {
+    id: "p" + ++l.serial,
+    name: who.name,
+    number: position === "G" ? pick(l, [1, 30, 31, 33, 35, 40, 41]) : between(l, 2, 97),
+    position,
+    shoots: position === "LW" || position === "LD" ? (roll(l) < 0.85 ? "L" : "R") : position === "RW" || position === "RD" ? (roll(l) < 0.75 ? "R" : "L") : roll(l) < 0.6 ? "L" : "R",
+    birth: addDays(`${+date.slice(0, 4) - age}-${date.slice(5)}`, -between(l, 1, 360)),
+    nation: who.nation,
+    ratings,
+    potential: Math.round(clamp(now + room, now, 97)),
+    clubId: null,
+    status: "free",
+    contract: null,
+    injury: null,
+    focus: "Balanced",
+    drafted: null,
+    career: [],
+    growth: [],
+  };
+}
+export function makeContract(l: { rng: number }, p: Player, age: number, c: Pick2): Contract {
+  if (age <= 21) return { salary: Math.max(c.minimum, Math.round(c.cap * 0.0095 / 25000) * 25000), years: between(l, 1, 3), noTrade: false, entry: true };
+  const ovr = overall(p);
+  return {
+    salary: Math.max(c.minimum, Math.round((worth(ovr, c) * (0.85 + roll(l) * 0.25)) / 25000) * 25000),
+    years: between(l, 1, age > 33 ? 2 : ovr > 80 ? 6 : 3),
+    noTrade: ovr >= 84 && age >= 27 && roll(l) < 0.5,
+    entry: false,
+  };
+}
+/** Gives everyone in a club a different number. */
+export function fixNumbers(l: { rng: number }, players: Player[]) {
+  const used = new Set<number>();
+  for (const p of [...players].sort((a, b) => overall(b) - overall(a))) {
+    while (used.has(p.number) || p.number < 1 || p.number > 98) p.number = between(l, 2, 98);
+    used.add(p.number);
+  }
+}
+export function makeClass(l: League, year: number) {
+  const date = `${year}-09-15`;
+  const count = l.clubs.length * l.config.draftRounds + 24;
+  for (let i = 0; i < count; i++) {
+    const position = pick(l, ["C", "C", "LW", "LW", "RW", "RW", "LD", "LD", "RD", "RD", "G"] as Position[]);
+    const rank = i / count;
+    const now = Math.round(clamp(66 - rank * 16 + bell(l) * 2.5, 40, 76));
+    const p = makePlayer(l, position, now, 18, date);
+    p.potential = Math.round(clamp(89 - rank * 24 + bell(l) * 5, now + 3, 97));
+    p.status = "pool";
+    l.players[p.id] = p;
+  }
+}
+export function makeStaff(l: { rng: number; serial: number }, role: StaffRole, clubId: string | null): Staff {
+  const rating = Math.round(clamp(66 + bell(l) * 10, 40, 95));
+  return { id: "s" + ++l.serial, name: person(() => roll(l)).name, role, rating, salary: Math.round((250 + ((rating - 40) / 55) ** 2 * (role === "Head coach" ? 4200 : 900)) / 25) * 25000, years: between(l, 1, 4), clubId };
+}
+export function makePicks(l: { clubs: { id: string }[]; config: Config }, year: number): Pick[] {
+  return Array.from({ length: l.config.draftRounds }, (_, r) =>
+    l.clubs.map((c) => ({ id: `${year}-${r + 1}-${c.id}`, year, round: r + 1, original: c.id, owner: c.id })),
+  ).flat();
+}
+export function makeClub(l: { rng: number }, id: string, seed: (typeof clubSeeds)[number], division: number): Club {
+  const tactics = { ...defaultTactics };
+  for (const k of ["forecheck", "neutralZone", "coverage", "offence", "breakout", "entry", "powerPlay", "penaltyKill"] as const)
+    (tactics as Record<string, string>)[k] = pick(l, tacticChoices[k]);
+  return {
+    id,
+    city: seed[0],
+    nickname: seed[1],
+    short: seed[2],
+    field: seed[3],
+    trim: seed[4],
+    division: divisions[division],
+    conference: conferences[division],
+    lines: null,
+    tactics,
+    matching: [],
+    instructions: {},
+    plan: "Building",
+  };
+}
+
+const targets: [Position[], number[]][] = [
+  [["C"], [87, 82, 77, 73]],
+  [["LW"], [86, 81, 77, 73]],
+  [["RW"], [86, 81, 77, 73]],
+  [["LD"], [86, 80, 75]],
+  [["RD"], [86, 80, 75]],
+  [["G"], [85, 77]],
+  [["C"], [71]],
+  [["LW"], [71]],
+  [["LD"], [71]],
+];
+export function emptyLeague(config: Config, clubs: Club[], rng: number): League {
+  const wrong = checkConfig(config);
+  if (wrong.length) throw Error(wrong[0]);
+  return {
+    schema: 1,
+    id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
+    config: { ...config },
+    source: { kind: "original", label: "Original Blue Line players" },
+    engine: "",
+    rng,
+    user: "",
+    season: config.startYear,
+    date: seasonDates(config.startYear).open,
+    phase: "Regular season",
+    clubs,
+    players: {},
+    staff: [],
+    schedule: [],
+    stats: {},
+    playoffStats: {},
+    series: [],
+    picks: [],
+    dead: [],
+    waivers: [],
+    offers: [],
+    talks: {},
+    scouting: { knowledge: {}, assigned: {}, list: [] },
+    draft: null,
+    news: [],
+    moves: [],
+    history: [],
+    serial: 0,
+  };
+}
+export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase()): League {
+  const box = { rng: config.seed >>> 0 };
+  const per = config.clubs / 4;
+  const clubs = clubSeeds
+    .slice(0, config.clubs)
+    .map((seed, i) => makeClub(box, seed[2].toLowerCase(), seed, Math.floor(i / per)));
+  const l = emptyLeague(config, clubs, box.rng);
+  if (!clubs.some((c) => c.id === user)) throw Error("Choose a club in this league.");
+  l.user = user;
+  for (const club of clubs) {
+    const tilt = bell(l) * 1.6;
+    club.plan = tilt > 1 ? "Contending" : tilt < -1.2 ? "Rebuilding" : "Building";
+    const add = (position: Position, target: number, age: number, status: "club" | "minors") => {
+      const p = makePlayer(l, position, Math.round(clamp(target, 50, 96)), age, l.date);
+      Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
+      if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
+      l.players[p.id] = p;
+    };
+    for (const [[position], list] of targets)
+      for (const t of list) add(position, t + tilt + bell(l) * 2, clamp(Math.round(27 + bell(l) * 4), 20, 38), "club");
+    for (const position of ["C", "C", "LW", "LW", "RW", "RW", "LD", "LD", "RD", "RD", "G", "G"] as Position[])
+      add(position, 67 + bell(l) * 3, between(l, 19, 25), "minors");
+    fixNumbers(l, Object.values(l.players).filter((p) => p.clubId === club.id));
+  }
+  for (let i = 0; i < config.clubs * 3; i++) {
+    const p = makePlayer(l, pick(l, ["C", "LW", "RW", "LD", "RD", "G"] as Position[]), Math.round(70 + bell(l) * 3.5), between(l, 23, 36), l.date);
+    l.players[p.id] = p;
+  }
+  finishLeague(l);
+  return l;
+}
+/** Everything a league needs besides clubs and players. Shared with roster imports. */
+export function finishLeague(l: League) {
+  const { config } = l;
+  for (const club of l.clubs) {
+    for (const role of ["Head coach", "Assistant coach", "Goalie coach", "Scout", "Scout", "Scout", "Trainer"] as StaffRole[])
+      l.staff.push(makeStaff(l, role, club.id));
+    // Fit under the cap by scaling deals, and keep every club near a normal payroll.
+    const own = Object.values(l.players).filter((p) => p.clubId === club.id && p.status === "club" && p.contract);
+    const total = own.reduce((n, p) => n + p.contract!.salary, 0);
+    const goal = clamp(total, config.cap * 0.82, config.cap * 0.965);
+    if (l.source.kind === "original" && goal !== total)
+      for (const p of own) p.contract!.salary = Math.max(config.minimum, Math.round((p.contract!.salary * goal) / total / 25000) * 25000);
+    club.lines = autoLines(own);
+  }
+  for (const role of ["Head coach", "Assistant coach", "Goalie coach", "Scout", "Scout", "Trainer"] as StaffRole[])
+    for (let i = 0; i < 3; i++) l.staff.push(makeStaff(l, role, null));
+  for (let y = 1; y <= 3; y++) l.picks.push(...makePicks(l, config.startYear + y));
+  l.schedule = makeSchedule(l, l.clubs.map((c) => c.id), config.games, config.startYear);
+  makeClass(l, config.startYear);
+  for (const p of Object.values(l.players)) if (p.status !== "pool") p.growth.push({ season: l.season, overall: overall(p) });
+}
+export { ageOn };

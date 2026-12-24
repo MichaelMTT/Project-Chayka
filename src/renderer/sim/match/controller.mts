@@ -1,0 +1,240 @@
+import type { Command, EngineInfo, MatchEvent, MatchReport, MatchSession, MatchSetup, Receipt, Side, SimulationEngine, TimedCommand } from "../engine/contract.mts";
+import { inMode, LEAD, sample, speeds, Tape, TAIL, type Mode } from "./playback.mts";
+
+export type Replay = { from: number; to: number; back: number; resume: boolean; event: MatchEvent; speed: number };
+type Options = { log?: TimedCommand[]; mode?: Mode; speed?: number; autoReplay?: boolean };
+/**
+ * Runs one match for the screen: keeps the engine a little ahead of the viewer, moves the viewing
+ * time and passes coaching commands on. It holds no hockey logic.
+ */
+export class MatchController {
+  readonly tape = new Tape();
+  readonly setup: MatchSetup;
+  readonly engine: EngineInfo;
+  time = 0;
+  /** Furthest moment seen. The interface never shows results past it. */
+  seen = 0;
+  mode: Mode;
+  speed: number;
+  playing = false;
+  autoReplay: boolean;
+  replay: Replay | null = null;
+  /** The goal being celebrated */
+  goal: { event: MatchEvent; left: number } | null = null;
+  /** Shown between periods until the user goes on */
+  intermission: MatchEvent | null = null;
+  over = false;
+  receipts: Receipt[] = [];
+  error = "";
+  waiting = false;
+  report: MatchReport | null = null;
+  version = 0;
+  #session: MatchSession;
+  #busy = false;
+  #closed = false;
+  #listeners = new Set<() => void>();
+  #told = 0;
+  #handled = new Set<number>();
+
+  static async open(engine: SimulationEngine, setup: MatchSetup, options: Options = {}) {
+    const c = new MatchController(await engine.open(setup, options.log), setup, options, engine.info);
+    await c.#pump();
+    return c;
+  }
+  constructor(session: MatchSession, setup: MatchSetup, options: Options, engine: EngineInfo) {
+    this.engine = engine;
+    this.#session = session;
+    this.setup = setup;
+    this.mode = options.mode ?? "Full match";
+    this.speed = options.speed ?? 4;
+    this.autoReplay = options.autoReplay ?? true;
+  }
+  subscribe = (f: () => void) => {
+    this.#listeners.add(f);
+    return () => void this.#listeners.delete(f);
+  };
+  snapshot = () => this.version;
+  #tell() {
+    this.version++;
+    this.#told = performance.now();
+    this.#listeners.forEach((f) => f());
+  }
+  get ahead() {
+    return this.#session.time;
+  }
+  /** Commands to replay this game, in the form the engine takes. */
+  get log(): TimedCommand[] {
+    return this.receipts.filter((r) => r.status === "accepted").map(({ at, side, command }) => ({ at, side, command }));
+  }
+
+  async #pump() {
+    if (this.#busy || this.tape.done || this.#closed) return;
+    this.#busy = true;
+    try {
+      const need = () =>
+        this.mode === "Instant"
+          ? Infinity
+          : this.mode === "Full match"
+            ? this.time + Math.max(3, this.speed * 0.5)
+            : // Highlights look for the next moment worth showing.
+              (this.tape.next(this.time, this.mode)?.t ?? Infinity) + TAIL + 1;
+      while (!this.tape.done && !this.#closed && this.#session.time < need()) {
+        const step = this.mode === "Full match" ? need() : this.#session.time + 45;
+        this.tape.add(await this.#session.advance(step));
+        // Leave time to draw during long searches.
+        if (this.mode !== "Full match") await new Promise((done) => setTimeout(done));
+      }
+      if (this.tape.done && !this.report && !this.#closed) this.report = this.#session.report();
+      this.error = "";
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+      this.playing = false;
+    } finally {
+      this.#busy = false;
+      this.#tell();
+    }
+  }
+
+  /** Called once per drawn frame with real seconds. */
+  tick(dt: number) {
+    if (this.#closed) return;
+    if (this.replay) {
+      const r = this.replay;
+      this.time += dt * r.speed;
+      if (this.time >= r.to) this.endReplay();
+      this.#paint();
+      return;
+    }
+    if (this.goal) {
+      this.goal.left -= dt;
+      if (this.goal.left <= 0) {
+        const { event } = this.goal;
+        this.goal = null;
+        // At high speed an automatic replay would take longer than the period.
+        if (this.autoReplay && this.speed <= 16 && this.playing) this.watch(event, true);
+      }
+    }
+    if (!this.playing || this.over || this.intermission) return void this.#paint();
+    const pace = this.goal ? Math.min(this.speed, 2) : this.speed;
+    let to = this.time + dt * pace;
+    if (this.mode === "Instant") to = this.tape.done ? this.tape.end : this.time;
+    else if (this.mode !== "Full match") {
+      const e = this.tape.next(this.time, this.mode);
+      if (e) to = Math.max(to, e.t - LEAD);
+      else to = this.tape.done ? this.tape.end : this.time;
+    }
+    const limit = this.tape.done ? this.tape.end : Math.max(this.time, this.tape.end - 0.2);
+    this.waiting = to > limit && !this.tape.done;
+    this.#go(Math.min(to, limit));
+    void this.#pump();
+    this.#paint();
+  }
+  #go(to: number) {
+    const from = this.time;
+    if (this.mode !== "Instant")
+      for (let i = Tape.at(this.tape.events, from) + 1; i < this.tape.events.length && this.tape.events[i].t <= to; i++) {
+        const e = this.tape.events[i];
+        if (this.#handled.has(e.id)) continue;
+        this.#handled.add(e.id);
+        if (e.type === "goal") {
+          to = e.t;
+          this.goal = { event: e, left: this.speed > 16 ? 1.2 : 3 };
+          break;
+        }
+        if (e.type === "period-end" && !this.#last(e) && !["Key", "Goals only"].includes(this.mode)) {
+          to = e.t;
+          this.intermission = e;
+          this.playing = false;
+          break;
+        }
+      }
+    this.time = to;
+    this.seen = Math.max(this.seen, to);
+    if (this.tape.done && to >= this.tape.end - 0.001) {
+      this.over = true;
+      this.playing = false;
+      this.goal = null;
+    }
+  }
+  #last(e: MatchEvent) {
+    return this.tape.events.some((x) => x.type === "final" && Math.abs(x.t - e.t) < 0.01);
+  }
+  #paint() {
+    // Panels update eight times a second. The rink draws every frame on its own.
+    if (performance.now() - this.#told > 125) this.#tell();
+  }
+
+  play(on = !this.playing) {
+    if (this.replay) return this.endReplay();
+    if (on && this.intermission) this.intermission = null;
+    this.playing = on && !this.over;
+    if (this.playing) void this.#pump();
+    this.#tell();
+  }
+  setMode(mode: Mode) {
+    this.mode = mode;
+    if (mode === "Instant") {
+      this.intermission = null;
+      this.replay = null;
+      this.playing = true;
+    }
+    void this.#pump();
+    this.#tell();
+  }
+  setSpeed(speed: number) {
+    this.speed = Math.min(speeds.at(-1)!, Math.max(speeds[0], speed));
+    void this.#pump();
+    this.#tell();
+  }
+  /** Moves within what has been seen. */
+  seek(t: number) {
+    if (this.replay) this.replay = null;
+    this.goal = this.intermission = null;
+    this.time = Math.max(0, Math.min(this.over ? this.tape.end : this.seen, t));
+    this.#tell();
+  }
+  watch(event: MatchEvent, auto = false) {
+    const back = this.replay?.back ?? this.time;
+    const resume = this.replay?.resume ?? (auto || this.playing);
+    this.replay = { from: Math.max(0, event.t - 6), to: event.t + 1.5, back, resume, event, speed: auto ? 1.5 : 1 };
+    this.time = this.replay.from;
+    this.goal = null;
+    this.#tell();
+  }
+  endReplay() {
+    if (!this.replay) return;
+    const { back, resume } = this.replay;
+    this.replay = null;
+    this.time = back;
+    this.playing = resume && !this.over;
+    this.#tell();
+  }
+  async send(side: Side, command: Command) {
+    try {
+      const r = await this.#session.send(side, command);
+      this.receipts = [r, ...this.receipts];
+      // A command can change the engine's state at once.
+      this.tape.add(await this.#session.advance(this.#session.time));
+      return r;
+    } finally {
+      this.#tell();
+    }
+  }
+  shot() {
+    return sample(this.tape.frames, this.time);
+  }
+  state() {
+    return this.tape.state(this.time);
+  }
+  events() {
+    return this.tape.eventsTo(this.time);
+  }
+  marks() {
+    return this.tape.events.filter((e) => e.t <= this.seen && inMode(e, "Goals only"));
+  }
+  close() {
+    this.#closed = true;
+    this.#session.close();
+    this.#listeners.clear();
+  }
+}

@@ -1,0 +1,92 @@
+import type { League, Player, SeasonLine } from "../franchise/types.mts";
+import { ageOf, clubOf, healthy, money, overall, shortDate } from "../franchise/core.mts";
+import { clock, gaa, num, percent, points, recordText, savePct, threes } from "../franchise/records.mts";
+import { Crest, Rating } from "./parts";
+import { openPlayer } from "./store";
+import type { Col } from "./Table";
+
+export const Name = ({ l, p }: { l: League; p: Player }) => (
+  <button className="fx-name" onClick={() => openPlayer(p.id)}>
+    {p.name}
+    {!healthy(l, p) && (
+      <em title={`${p.injury!.description}, until ${shortDate(p.injury!.until)}`}>Injured</em>
+    )}
+  </button>
+);
+export const ClubCell = ({ l, id }: { l: League; id: string | null }) =>
+  id ? (
+    <span className="fx-club">
+      <Crest club={clubOf(l, id)} size={20} />
+      {clubOf(l, id).short}
+    </span>
+  ) : (
+    <span className="fx-muted">Free agent</span>
+  );
+type P = { p: Player };
+export const nameCol = <T extends P>(l: League): Col<T> => ({ key: "name", label: "Player", text: true, value: (r) => r.p.name, show: (r) => <Name l={l} p={r.p} /> });
+export const clubCol = <T extends P>(l: League): Col<T> => ({ key: "club", label: "Club", text: true, value: (r) => (r.p.clubId ? clubOf(l, r.p.clubId).short : ""), show: (r) => <ClubCell l={l} id={r.p.clubId} /> });
+export const basicCols = <T extends P>(l: League): Col<T>[] => [
+  { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+  { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
+  { key: "ovr", label: "OVR", value: (r) => overall(r.p), show: (r) => <Rating v={overall(r.p)} /> },
+];
+export const dealCols = <T extends P>(): Col<T>[] => [
+  { key: "salary", label: "Salary", value: (r) => r.p.contract?.salary, show: (r) => (r.p.contract ? money(r.p.contract.salary) : "—") },
+  { key: "years", label: "Years", value: (r) => r.p.contract?.years },
+];
+type S = { s: SeasonLine | undefined };
+const n = (v: number | null | undefined, d = 0) => num(v, d);
+export const skaterCols = <T extends S>(): Col<T>[] => [
+  { key: "gp", label: "GP", value: (r) => r.s?.gp },
+  { key: "g", label: "G", value: (r) => r.s?.g },
+  { key: "a", label: "A", value: (r) => r.s?.a },
+  { key: "pts", label: "PTS", value: (r) => r.s && points(r.s), show: (r) => <b>{r.s ? points(r.s) : "—"}</b> },
+  { key: "pm", label: "+/-", value: (r) => r.s?.plusMinus },
+  { key: "sog", label: "S", title: "Shots on goal", value: (r) => r.s?.sog },
+  { key: "sp", label: "S%", value: (r) => (r.s?.sog ? r.s.g / r.s.sog : null), show: (r) => percent(r.s?.sog ? r.s.g / r.s.sog : null) },
+  { key: "xg", label: "xG", title: "Expected goals", value: (r) => r.s?.xg, show: (r) => n(r.s?.xg, 1) },
+  { key: "hits", label: "HIT", value: (r) => r.s?.hits },
+  { key: "blocks", label: "BLK", value: (r) => r.s?.blocks },
+  { key: "pim", label: "PIM", value: (r) => r.s?.pim },
+  { key: "toi", label: "TOI/G", value: (r) => (r.s?.gp ? r.s.toi / r.s.gp : null), show: (r) => (r.s?.gp ? clock(r.s.toi / r.s.gp) : "—") },
+];
+export const advancedCols = <T extends S>(): Col<T>[] => {
+  const per = (r: T, v: number | null | undefined) => (r.s?.toi && v != null ? (v * 3600) / r.s.toi : null);
+  const rate = (key: string, label: string, title: string, v: (s: SeasonLine) => number | null): Col<T> => ({ key, label, title, value: (r) => per(r, r.s && v(r.s)), show: (r) => n(per(r, r.s && v(r.s)), 2) });
+  const part = (key: string, label: string, title: string, a: (s: SeasonLine) => number | null, b: (s: SeasonLine) => number | null): Col<T> => {
+    const v = (r: T) => {
+      const x = r.s && a(r.s),
+        y = r.s && b(r.s);
+      return x != null && y != null && x + y ? x / (x + y) : null;
+    };
+    return { key, label, title, value: v, show: (r) => percent(v(r)) };
+  };
+  return [
+    { key: "gp", label: "GP", value: (r) => r.s?.gp },
+    rate("g60", "G/60", "Goals per 60 minutes", (s) => s.g),
+    rate("p60", "P/60", "Points per 60 minutes", points),
+    rate("s60", "S/60", "Shots per 60 minutes", (s) => s.sog),
+    rate("x60", "xG/60", "Expected goals per 60 minutes", (s) => s.xg),
+    { key: "gax", label: "G-xG", title: "Goals above expected", value: (r) => (r.s && r.s.xg !== null ? r.s.g - r.s.xg : null), show: (r) => n(r.s && r.s.xg !== null ? r.s.g - r.s.xg : null, 1) },
+    part("cf", "CF%", "Share of shot attempts on the ice, even strength", (s) => s.onFor, (s) => s.onAgainst),
+    part("xgf", "xGF%", "Share of expected goals on the ice, even strength", (s) => s.onXgFor, (s) => s.onXgAgainst),
+    part("fo", "FO%", "Faceoffs won", (s) => s.fow, (s) => s.fol),
+    part("pass", "Pass%", "Passes completed", (s) => s.passesCompleted, (s) => s.passes - s.passesCompleted),
+    { key: "ta", label: "TKA", value: (r) => r.s?.takeaways },
+    { key: "gv", label: "GVA", value: (r) => r.s?.giveaways },
+    { key: "pp", label: "PP/G", title: "Power-play time per game", value: (r) => (r.s?.gp ? r.s.ppToi / r.s.gp : null), show: (r) => (r.s?.gp ? clock(r.s.ppToi / r.s.gp) : "—") },
+    { key: "pk", label: "PK/G", title: "Penalty-kill time per game", value: (r) => (r.s?.gp ? r.s.pkToi / r.s.gp : null), show: (r) => (r.s?.gp ? clock(r.s.pkToi / r.s.gp) : "—") },
+  ];
+};
+export const goalieCols = <T extends S>(): Col<T>[] => [
+  { key: "gp", label: "GP", value: (r) => r.s?.gp },
+  { key: "rec", label: "Record", value: (r) => r.s?.w, show: (r) => (r.s ? recordText(r.s) : "—") },
+  { key: "sa", label: "SA", value: (r) => r.s?.sa },
+  { key: "ga", label: "GA", value: (r) => r.s?.ga },
+  { key: "sv", label: "SV%", value: (r) => r.s && savePct(r.s), show: (r) => <b>{threes(r.s ? savePct(r.s) : null)}</b> },
+  { key: "gaa", label: "GAA", value: (r) => r.s && -(gaa(r.s) ?? 99), show: (r) => n(r.s ? gaa(r.s) : null, 2) },
+  { key: "xga", label: "xGA", title: "Expected goals against", value: (r) => r.s?.xga, show: (r) => n(r.s?.xga, 1) },
+  { key: "gsax", label: "GSAx", title: "Goals saved above expected", value: (r) => (r.s && r.s.xga !== null ? r.s.xga - r.s.ga : null), show: (r) => n(r.s && r.s.xga !== null ? r.s.xga - r.s.ga : null, 1) },
+  { key: "hd", label: "HDSV%", title: "High-danger save percentage", value: (r) => r.s && savePct({ sa: r.s.hdsa, ga: r.s.hdga }), show: (r) => threes(r.s ? savePct({ sa: r.s.hdsa, ga: r.s.hdga }) : null) },
+  { key: "so", label: "SO", value: (r) => r.s?.so },
+];

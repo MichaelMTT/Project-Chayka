@@ -1,0 +1,220 @@
+import { ArrowLeftRight, CalendarDays, ChartNoAxesCombined, FastForward, House, Search, Settings2, Telescope, Trophy, UserCog, Users, Wallet } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { matches } from "../models/format";
+import { engine } from "./engine/registry.mts";
+import { clubName, clubOf, longDate, overall } from "./franchise/core.mts";
+import { recordText } from "./franchise/records.mts";
+import { blocker, userGame } from "./franchise/season.mts";
+import type { League } from "./franchise/types.mts";
+import { MatchCentre } from "./match/MatchCentre";
+import { Analytics } from "./pages/Analytics";
+import { Contracts } from "./pages/Contracts";
+import { GamePage } from "./pages/GamePage";
+import { Home } from "./pages/Home";
+import { LeaguePage } from "./pages/League";
+import { PlayerPage } from "./pages/PlayerPage";
+import { Roster } from "./pages/Roster";
+import { Scouting } from "./pages/Scouting";
+import { SettingsPage } from "./pages/SettingsPage";
+import { StaffPage } from "./pages/StaffPage";
+import { Start } from "./pages/Start";
+import { Transactions } from "./pages/Transactions";
+import { rowOf } from "./pages/text";
+import { Crest } from "./ui/parts";
+import { closeMatch, finishGame, go, halt, moveOn, openPlayer, pages, useFranchise, watchGame } from "./ui/store";
+
+const icons = { Home: House, Roster: Users, Contracts: Wallet, Transactions: ArrowLeftRight, Scouting: Telescope, League: Trophy, Analytics: ChartNoAxesCombined, Staff: UserCog, Settings: Settings2 };
+const views = { Home, Roster, Contracts, Transactions, Scouting, League: LeaguePage, Analytics, Staff: StaffPage, Settings: SettingsPage };
+
+export function App() {
+  const { league: l, page, player, game, error, note, open, busy } = useFranchise();
+  const club = l ? clubOf(l, l.user) : null;
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty("--club-accent", club?.trim ?? "#d6d6da");
+    root.setProperty("--club-field", club?.field ?? "#38383c");
+  }, [club?.trim, club?.field]);
+  const View = views[page];
+  const seen = l && game ? l.schedule.find((g) => g.id === game && g.result) : undefined;
+  const watching = open && !open.match.over && !!open.game;
+  const exit = () => {
+    if (!watching || confirm("Leave this match? The result is not recorded, and the game starts again next time.")) closeMatch();
+  };
+  return (
+    <>
+      <Bar l={l} locked={!!open} onLeave={exit} />
+      {(error || note) && (
+        <div className="fx-message" role={error ? "alert" : "status"} data-error={!!error || undefined}>
+          <span>{error || note}</span>
+          <button onClick={() => useFranchise.setState({ error: "", note: "" })}>Dismiss</button>
+        </div>
+      )}
+      {open ? (
+        <MatchCentre key={open.match.setup.matchId + open.title} match={open.match} title={open.title} side={open.side} onBack={exit} onFinish={open.game ? () => void finishGame() : undefined} />
+      ) : !l ? (
+        <Start />
+      ) : (
+        <div inert={busy ? true : undefined} data-busy={!!busy || undefined} className="fx-body">
+          {player && l.players[player] ? <PlayerPage key={player} l={l} p={l.players[player]} /> : seen ? <GamePage key={seen.id} l={l} game={seen} /> : <View l={l} />}
+        </div>
+      )}
+    </>
+  );
+}
+function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeave: () => void }) {
+  const { page, player, game, busy } = useFranchise();
+  const { info } = engine();
+  const row = l && rowOf(l, l.user);
+  const club = l && clubOf(l, l.user);
+  return (
+    <header className="management">
+      <nav aria-label="Main">
+        <div className="brand">
+          <i />
+          Blue Line
+        </div>
+        {l &&
+          pages.map((name) => {
+            const Icon = icons[name];
+            return (
+              <button
+                key={name}
+                title={name}
+                aria-label={name}
+                aria-current={!locked && page === name && !player && !game ? "page" : undefined}
+                disabled={!!busy}
+                onClick={() => {
+                  if (locked) onLeave();
+                  if (!useFranchise.getState().open) go(name);
+                }}
+              >
+                <Icon size={18} />
+                <span>{name}</span>
+              </button>
+            );
+          })}
+      </nav>
+      {l && club && row && !locked && (
+        <div className="toolbar">
+          <div className="club-wire" aria-label="Your club">
+            <Crest club={club} size={28} />
+            <strong>{clubName(club)}</strong>
+            <span>{recordText(row)}</span>
+            <b>{row.pts} PTS</b>
+          </div>
+          <div className="crumb">
+            <time dateTime={l.date}>{longDate(busy && /^\d/.test(busy) ? busy : l.date)}</time>
+            <span>{l.phase}</span>
+            {info.preview && <Preview />}
+          </div>
+          <Finder l={l} />
+          <Advance l={l} />
+        </div>
+      )}
+      {(!l || locked) && info.preview && (
+        <div className="toolbar">
+          <Preview />
+        </div>
+      )}
+    </header>
+  );
+}
+const Preview = () => (
+  <span className="fx-preview" title="Games run on a stand-in until the full simulation engine is connected. Its results and statistics are not validated.">
+    Preview engine: results are not validated
+  </span>
+);
+function Finder({ l }: { l: League }) {
+  const [q, set] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const found = q.trim()
+    ? Object.values(l.players)
+        .filter((p) => p.status !== "pool" && matches(p.name, q))
+        .sort((a, b) => overall(b) - overall(a))
+        .slice(0, 7)
+    : [];
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      input.current?.focus();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const choose = (id: string) => {
+    openPlayer(id);
+    set("");
+  };
+  return (
+    <div className="quick">
+      <Search size={16} />
+      <input
+        ref={input}
+        value={q}
+        placeholder="Find a player"
+        aria-label="Find a player"
+        onChange={(e) => set(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") set("");
+          if (e.key === "Enter" && found[0]) choose(found[0].id);
+        }}
+      />
+      {!q && <kbd>Ctrl K</kbd>}
+      {q.trim() && (
+        <section>
+          {found.length ? (
+            found.map((p) => (
+              <button key={p.id} onClick={() => choose(p.id)}>
+                {p.name}
+                <span>
+                  {p.position}, {p.clubId ? clubOf(l, p.clubId).short : "no club"}
+                </span>
+              </button>
+            ))
+          ) : (
+            <p>No matching players</p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+function Advance({ l }: { l: League }) {
+  const busy = useFranchise((s) => s.busy);
+  const stop = blocker(l),
+    today = userGame(l);
+  if (busy)
+    return (
+      <div className="fx-advance">
+        <button className="primary" onClick={halt}>
+          Stop
+        </button>
+      </div>
+    );
+  return (
+    <div className="fx-advance" title={stop?.text}>
+      {today ? (
+        <button className="primary" disabled={!!stop} onClick={() => void watchGame(today)}>
+          <CalendarDays size={16} /> Match
+        </button>
+      ) : (
+        <button className="primary" disabled={!!stop} onClick={() => void moveOn("game")}>
+          <FastForward size={16} /> {l.phase === "Regular season" || l.phase === "Playoffs" ? "Next game" : "Continue"}
+        </button>
+      )}
+      <select
+        aria-label="Advance the calendar"
+        value=""
+        disabled={!!stop}
+        onChange={(e) => void moveOn(e.target.value as "day")}
+      >
+        <option value="">Advance</option>
+        <option value="day">{today ? "Simulate today" : "One day"}</option>
+        <option value="week">One week</option>
+        <option value="month">One month</option>
+        <option value="phase">To the end of this phase</option>
+      </select>
+    </div>
+  );
+}

@@ -1,0 +1,181 @@
+import { useState } from "react";
+import { ageOf, clubOf, money, overall, roster, seasonLabel } from "../franchise/core.mts";
+import { asks, buyout, buyoutCost, canTalk, committed, interest, offerContract, payroll, restricted, type Reply } from "../franchise/market.mts";
+import type { League, Player } from "../franchise/types.mts";
+import { basicCols, dealCols, nameCol } from "../ui/bits";
+import { Tabs } from "../ui/parts";
+import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
+import { Table } from "../ui/Table";
+
+type Row = { p: Player };
+const tabs = ["Payroll", "Extensions", "League caps"] as const;
+export function Contracts({ l }: { l: League }) {
+  const [tab, setTab] = useTab("Contracts", tabs);
+  const cap = payroll(l, l.user);
+  const years = [0, 1, 2, 3, 4];
+  const own = Object.values(l.players).filter((p) => p.clubId === l.user && p.contract);
+  const most = Math.max(l.config.cap, ...years.map((y) => committed(l, l.user, y)));
+  return (
+    <main className="work fx-page">
+      <h1>Contracts</h1>
+      <dl className="fx-facts fx-facts-row">
+        {(
+          [
+            ["Cap space", cap.space],
+            ["Cap used", cap.used],
+            ["Roster", cap.active],
+            ["Affiliate over the limit", cap.minors],
+            ["Buyouts", cap.dead],
+            ["Injury relief", -cap.relief],
+            ["Staff, not on the cap", cap.staff],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd data-bad={(k === "Cap space" && v < 0) || undefined}>{money(v)}</dd>
+          </div>
+        ))}
+      </dl>
+      {cap.used < l.config.floor && <p className="fx-alert">You are {money(l.config.floor - cap.used)} under the cap floor.</p>}
+      <Tabs label="Contracts" list={tabs} value={tab} onChange={setTab} />
+      {tab === "Payroll" && (
+        <>
+          <div className="fx-outlook" role="img" aria-label={years.map((y) => `${seasonLabel(l.season + y)} ${money(committed(l, l.user, y))}`).join(", ")}>
+            {years.map((y) => (
+              <div key={y}>
+                <span>{seasonLabel(l.season + y)}</span>
+                <i>
+                  <i style={{ width: (committed(l, l.user, y) / most) * 100 + "%" }} />
+                </i>
+                <b>{money(committed(l, l.user, y))}</b>
+              </div>
+            ))}
+          </div>
+          <Table<Row>
+            label="Payroll"
+            rows={own.map((p) => ({ p }))}
+            id={(r) => r.p.id}
+            sort={{ key: "salary", dir: -1 }}
+            cols={[
+              nameCol(l),
+              ...basicCols<Row>(l),
+              { key: "where", label: "Status", text: true, value: (r) => (r.p.status === "club" ? "Roster" : "Affiliate") },
+              ...dealCols<Row>(),
+              { key: "type", label: "Type", text: true, value: (r) => (r.p.contract!.entry ? "Entry level" : r.p.contract!.noTrade ? "No trade" : "Standard") },
+              { key: "then", label: "Then", text: true, title: "Status when the contract ends", value: (r) => (ageOf(l, r.p) + r.p.contract!.years < 27 ? "Restricted" : "Unrestricted") },
+              {
+                key: "buyout",
+                label: "",
+                value: () => null,
+                show: (r) => (
+                  <button
+                    onClick={() => {
+                      const c = buyoutCost(r.p);
+                      if (confirm(`Buy out ${r.p.name}? It costs ${money(c.amount)} of cap space a season for ${c.years} seasons, and they become a free agent.`)) act((x) => buyout(x, r.p.id), `${r.p.name} bought out.`);
+                    }}
+                  >
+                    Buy out
+                  </button>
+                ),
+              },
+            ]}
+          />
+        </>
+      )}
+      {tab === "Extensions" && (
+        <Table<Row>
+          label="Extensions"
+          rows={own.filter((p) => p.contract!.years === 1).map((p) => ({ p }))}
+          id={(r) => r.p.id}
+          sort={{ key: "ovr", dir: -1 }}
+          empty="Nobody is in the last season of a contract."
+          cols={[
+            nameCol(l),
+            ...basicCols<Row>(l),
+            ...dealCols<Row>(),
+            { key: "type", label: "Status", text: true, value: (r) => (restricted(l, r.p) ? "Restricted" : "Unrestricted") },
+            { key: "ask", label: "Asking", value: (r) => asks(l, r.p, l.user).salary, show: (r) => `${money(asks(l, r.p, l.user).salary)} × ${asks(l, r.p, l.user).years}` },
+            { key: "talk", label: "", value: () => null, show: (r) => <button onClick={() => openPlayer(r.p.id)}>Negotiate</button> },
+          ]}
+        />
+      )}
+      {tab === "League caps" && (
+        <Table
+          label="League caps"
+          rows={l.clubs.map((c) => ({ c, cap: payroll(l, c.id), avg: roster(l, c.id).reduce((n, p) => n + overall(p), 0) / Math.max(1, roster(l, c.id).length) }))}
+          id={(r) => r.c.id}
+          sort={{ key: "space", dir: -1 }}
+          selected={(r) => r.c.id === l.user}
+          cols={[
+            { key: "club", label: "Club", text: true, value: (r) => clubOf(l, r.c.id).city + " " + r.c.nickname },
+            { key: "count", label: "Players", value: (r) => r.cap.count },
+            { key: "avg", label: "Average OVR", value: (r) => r.avg, show: (r) => r.avg.toFixed(1) },
+            { key: "used", label: "Cap used", value: (r) => r.cap.used, show: (r) => money(r.cap.used) },
+            { key: "dead", label: "Buyouts", value: (r) => r.cap.dead, show: (r) => money(r.cap.dead) },
+            { key: "space", label: "Space", value: (r) => r.cap.space, show: (r) => money(r.cap.space) },
+          ]}
+        />
+      )}
+    </main>
+  );
+}
+/** Talks with one player: extension, free agent or draft pick. */
+export function Talks({ l, p }: { l: League; p: Player }) {
+  const ask = asks(l, p, l.user);
+  const [salary, setSalary] = useState(ask.salary);
+  const [years, setYears] = useState(ask.years);
+  const [noTrade, setNoTrade] = useState(false);
+  const [reply, setReply] = useState<Reply | null>(null);
+  const stop = canTalk(l, p, l.user);
+  const { score } = interest(l, p, l.user, { salary, years, noTrade });
+  const busy = useFranchise((s) => s.busy);
+  return (
+    <section className="fx-talks">
+      <h2>{p.contract ? "Extension" : "Contract offer"}</h2>
+      {stop ? (
+        <p className="fx-muted">{stop}</p>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            try {
+              const r = offerContract(l, p.id, { salary: Math.round(salary), years, noTrade });
+              use(r.league);
+              setReply(r.reply);
+              useFranchise.setState({ error: "" });
+            } catch (x) {
+              fail(x);
+            }
+          }}
+        >
+          <p>
+            Asking {money(ask.salary)} for {ask.years} year{ask.years > 1 ? "s" : ""}. {ask.reason}.
+          </p>
+          <label>
+            Salary
+            <input type="number" min={l.config.minimum} step={25000} value={salary} onChange={(e) => setSalary(+e.target.value)} />
+          </label>
+          <label>
+            Years
+            <input type="number" min={1} max={8} value={years} onChange={(e) => setYears(+e.target.value)} />
+          </label>
+          <label className="fx-check">
+            <input type="checkbox" checked={noTrade} onChange={(e) => setNoTrade(e.target.checked)} /> No-trade clause
+          </label>
+          <div className="fx-interest">
+            <i style={{ width: Math.min(100, Math.max(4, score * 100)) + "%" }} data-ok={score >= 0.97 || undefined} />
+            <span>{score >= 0.97 ? "Likely to accept" : score >= 0.85 ? "Close" : score >= 0.72 ? "Wants more" : "May end talks"}</span>
+          </div>
+          <button className="primary" disabled={!!busy}>
+            Send offer
+          </button>
+        </form>
+      )}
+      {reply && (
+        <p role="status" className="fx-alert">
+          {reply.text}
+        </p>
+      )}
+    </section>
+  );
+}

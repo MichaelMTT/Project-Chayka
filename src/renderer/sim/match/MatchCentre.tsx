@@ -1,0 +1,550 @@
+import { ArrowLeft, Pause, Play, RotateCcw, SkipForward, StepBack, StepForward } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import type { GameState, MatchEvent, MatchSetup, Side, StatLine } from "../engine/contract.mts";
+import { periodName, Reports } from "../analytics/charts";
+import { clock, percent, savePct, share } from "../franchise/records.mts";
+import { Crest, Empty, Energy, Pick, Tabs, Versus } from "../ui/parts";
+import { Coach } from "./Coach";
+import type { MatchController } from "./controller.mts";
+import { modeNames, modes, speeds } from "./playback.mts";
+import { cameras, defaultView, Rink, type View } from "./Rink";
+
+const last = (name = "") => name.split(" ").slice(1).join(" ") || name;
+const viewKey = "blue-line-match-view";
+function savedView(): View {
+  try {
+    const v = { ...defaultView, ...JSON.parse(localStorage.getItem(viewKey) ?? "{}") };
+    return cameras.includes(v.camera) ? v : defaultView;
+  } catch {
+    return defaultView;
+  }
+}
+type Props = {
+  match: MatchController;
+  title: string;
+  /** The bench the user coaches, if any */
+  side: Side | null;
+  onBack: () => void;
+  /** Files the result. Absent for replays and demos. */
+  onFinish?: () => void;
+};
+export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
+  useSyncExternalStore(match.subscribe, match.snapshot);
+  const [view, setView] = useState(savedView);
+  const [tab, setTab] = useState<"Plays" | "Box score" | "Coach" | "Analytics">(side ? "Coach" : "Plays");
+  const { setup } = match;
+  const change = (v: Partial<View>) => {
+    const next = { ...view, ...v };
+    setView(next);
+    try {
+      localStorage.setItem(viewKey, JSON.stringify(next));
+    } catch {
+      // The view still applies for this game.
+    }
+  };
+  const state = match.state()!;
+  const shot = match.shot();
+  const events = match.events();
+  const faster = (by: number) => match.setSpeed(speeds[Math.max(0, Math.min(speeds.length - 1, speeds.indexOf(match.speed as 1) + by))]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
+      const act: Record<string, () => void> = {
+        " ": () => match.play(),
+        ArrowLeft: () => match.seek(match.time - 10),
+        ArrowRight: () => match.seek(match.time + 10),
+        "+": () => faster(1),
+        "=": () => faster(1),
+        "-": () => faster(-1),
+        c: () => change({ camera: cameras[(cameras.indexOf(view.camera) + 1) % cameras.length] }),
+        n: () => change({ names: !view.names }),
+      };
+      // Space and Enter keep their normal job on a focused button.
+      if (e.key === " " && el.tagName === "BUTTON") return;
+      if (!act[e.key]) return;
+      e.preventDefault();
+      act[e.key]();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  const final = match.over && !match.replay;
+  const [home, away] = setup.teams;
+  const possession = shot?.frame.possession;
+  const now = shot?.frame ?? state;
+  const watch = (e: MatchEvent) => match.watch(e);
+  const data = { setup, tape: match.tape, events, until: match.time, onEvent: watch };
+  return (
+    <main className="mx" style={{ "--away": away.colors.field, "--home": home.colors.field } as CSSProperties}>
+      <header className="mx-score">
+        {[away, home].map((t, k) => {
+          const i = 1 - k,
+            s: Side = i ? "away" : "home";
+          return (
+            <div key={t.clubId} className={i ? "away-side" : "home-side"} data-puck={possession === s || undefined}>
+              <Crest club={{ short: t.short, ...t.colors }} size={46} />
+              <div>
+                <strong>{t.name}</strong>
+                <span>
+                  {state.teams[i].shots} shots
+                  {state.netEmpty[i] && <em>Empty net</em>}
+                  {possession === s && <em>Puck</em>}
+                </span>
+              </div>
+              <b>{state.teams[i].score}</b>
+            </div>
+          );
+        })}
+        <div className="mx-clock" role="timer">
+          <b>{final ? "Final" : state.strength === "Shootout" ? "SO" : clock(shot?.clock ?? state.clock)}</b>
+          <span>{final ? (match.report?.finish === "REG" ? "Regulation" : match.report?.finish) : periodName(now.period, setup.rules.playoff)}</span>
+          {!final && <span data-special={/5 on 5|Shootout/.test(state.strength) ? undefined : true}>{state.strength}</span>}
+        </div>
+      </header>
+      <div className="mx-body">
+        <section className="mx-stage">
+          <div className="mx-rink">
+            <Rink match={match} view={view} />
+            {match.replay && <div className="mx-tag">Replay</div>}
+            {match.waiting && <div className="mx-tag">Simulating</div>}
+            {match.goal && !match.replay && <Goal event={match.goal.event} setup={setup} />}
+            {match.intermission && <Break match={match} state={state} title={match.intermission.text} />}
+            {final && match.report && <Break match={match} state={state} title="Final" onFinish={onFinish} onBack={onBack} />}
+            <Penalties state={state} setup={setup} />
+          </div>
+          <Timeline match={match} />
+          <div className="mx-controls">
+            <button onClick={onBack}>
+              <ArrowLeft size={16} /> {onFinish && !match.over ? "Leave" : "Back"}
+            </button>
+            <button className="primary" onClick={() => (match.over && !match.replay ? match.seek(0) : match.play())}>
+              {match.replay ? <SkipForward size={17} /> : match.over ? <RotateCcw size={17} /> : match.playing ? <Pause size={17} /> : <Play size={17} />}
+              {match.replay ? "End replay" : match.over ? "Watch again" : match.playing ? "Pause" : "Play"}
+            </button>
+            <button aria-label="Back 10 seconds" title="Back 10 seconds" onClick={() => match.seek(match.time - 10)}>
+              <StepBack size={16} />
+            </button>
+            <button aria-label="Forward 10 seconds" title="Forward 10 seconds" onClick={() => match.seek(match.time + 10)}>
+              <StepForward size={16} />
+            </button>
+            <Pick label="Speed" value={String(match.speed)} list={speeds.map(String)} names={Object.fromEntries(speeds.map((s) => [s, s + "×"]))} onChange={(v) => match.setSpeed(+v)} />
+            <Pick label="Show" value={match.mode} list={modes} names={modeNames} onChange={(v) => match.setMode(v)} />
+            <Pick label="Camera" value={view.camera} list={cameras} onChange={(camera) => change({ camera })} />
+            <details className="mx-layers">
+              <summary>Layers</summary>
+              <div>
+                {(["names", "passes", "shots", "trail", "energy"] as const).map((k) => (
+                  <label key={k}>
+                    <input type="checkbox" checked={view[k]} onChange={(e) => change({ [k]: e.target.checked })} />
+                    {{ names: "Player names", passes: "Passes", shots: "Shots", trail: "Puck trail", energy: "Energy rings" }[k]}
+                  </label>
+                ))}
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={match.autoReplay}
+                    onChange={(e) => {
+                      match.autoReplay = e.target.checked;
+                      change({});
+                    }}
+                  />
+                  Replay goals
+                </label>
+              </div>
+            </details>
+            <span className="mx-title">{title}</span>
+          </div>
+          {match.error && (
+            <p className="mx-error" role="alert">
+              The engine stopped: {match.error}
+            </p>
+          )}
+          <OnIce state={state} setup={setup} onIce={shot?.frame.onIce ?? []} />
+        </section>
+        <aside className="mx-side">
+          <Tabs label="Match panels" list={side ? (["Coach", "Plays", "Box score", "Analytics"] as const) : (["Plays", "Box score", "Analytics"] as const)} value={tab} onChange={setTab} />
+          <div className="mx-panel">
+            {side && (
+              // Kept mounted so unsent line changes survive a look at another panel.
+              <div hidden={tab !== "Coach"}>
+                <Coach match={match} side={side} state={state} />
+              </div>
+            )}
+            {tab === "Plays" && <Plays events={events} setup={setup} onEvent={watch} />}
+            {tab === "Box score" && <Box state={state} setup={setup} />}
+            {tab === "Analytics" && <Reports {...data} />}
+          </div>
+        </aside>
+      </div>
+      <span className="sr-only" aria-live="polite">
+        {match.goal ? match.goal.event.text : ""}
+      </span>
+    </main>
+  );
+}
+function Timeline({ match }: { match: MatchController }) {
+  const end = Math.max(match.over ? match.tape.end : match.seen, 1);
+  return (
+    <div className="mx-timeline">
+      <input type="range" aria-label="Match timeline" min={0} max={end} step={0.1} value={match.time} onChange={(e) => match.seek(+e.target.value)} />
+      {match.marks().map((e) => (
+        <button key={e.id} style={{ left: (e.t / end) * 100 + "%", background: match.setup.teams[e.side === "home" ? 0 : 1].colors.trim }} aria-label={`Replay: ${e.text}`} title={e.text} onClick={() => match.watch(e)} />
+      ))}
+    </div>
+  );
+}
+function Goal({ event, setup }: { event: MatchEvent; setup: MatchSetup }) {
+  const t = setup.teams[event.side === "home" ? 0 : 1];
+  const name = (id: string) => t.players.find((p) => p.id === id);
+  const p = name(event.player!);
+  return (
+    <div className="mx-goal" style={{ background: t.colors.field, borderColor: t.colors.trim }}>
+      <strong>Goal</strong>
+      <div>
+        <b>
+          {p?.number} {p?.name}
+        </b>
+        <span>{event.assists?.length ? "From " + event.assists.map((a) => last(name(a)?.name)).join(" and ") : "Unassisted"}</span>
+      </div>
+      <em>
+        {setup.teams[1].short} {event.score[1]} · {event.score[0]} {setup.teams[0].short}
+      </em>
+    </div>
+  );
+}
+function Penalties({ state, setup }: { state: GameState; setup: MatchSetup }) {
+  if (!state.penalties.length) return null;
+  return (
+    <div className="mx-box">
+      {state.penalties.map((p) => {
+        const t = setup.teams[p.side === "home" ? 0 : 1];
+        return (
+          <div key={p.player} style={{ borderColor: t.colors.trim }}>
+            <b>{clock(p.remaining)}</b>
+            <span>
+              {t.short} {last(t.players.find((x) => x.id === p.player)?.name)}
+            </span>
+            <small>{p.infraction}</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function OnIce({ state, setup, onIce }: { state: GameState; setup: MatchSetup; onIce: string[] }) {
+  return (
+    <div className="mx-onice">
+      {[1, 0].map((i) => {
+        const t = setup.teams[i],
+          u = state.units[i];
+        const even = !u.special;
+        const skaters = t.players.filter((p) => p.position !== "G" && onIce.includes(p.id));
+        const label = u.special ? `${u.special === "pp" ? "Power play" : "Penalty kill"} ${u.forwards + 1}` : `Line ${u.forwards + 1}, pair ${u.defence + 1}`;
+        return (
+          <section key={t.clubId} style={{ "--stripe": t.colors.trim } as CSSProperties}>
+            <h3>
+              {t.short} <span>{state.strength === "Shootout" ? "Shootout" : label}</span>
+            </h3>
+            <div>
+              {skaters.slice(0, 7).map((p) => (
+                <span key={p.id}>
+                  <b>{p.number}</b> {last(p.name)}
+                  <Energy value={state.energy?.[p.id]} />
+                </span>
+              ))}
+            </div>
+            <table>
+              <tbody>
+                {t.lines.forwards.map((ids, k) => (
+                  <tr key={k} data-on={(even && u.forwards === k) || undefined}>
+                    <td>{k + 1}</td>
+                    {ids.map((id) => (
+                      <td key={id}>
+                        {last(t.players.find((p) => p.id === id)?.name)}
+                        <Energy value={state.energy?.[id]} />
+                      </td>
+                    ))}
+                    {t.lines.defence[k] ? (
+                      t.lines.defence[k].map((id) => (
+                        <td key={id} data-on={(even && u.defence === k) || undefined}>
+                          {last(t.players.find((p) => p.id === id)?.name)}
+                          <Energy value={state.energy?.[id]} />
+                        </td>
+                      ))
+                    ) : (
+                      <td colSpan={2} />
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+const filters = ["Key plays", "Shots", "Goals", "Penalties", "Everything"] as const;
+function Plays({ events, setup, onEvent }: { events: MatchEvent[]; setup: MatchSetup; onEvent: (e: MatchEvent) => void }) {
+  const [filter, setFilter] = useState<(typeof filters)[number]>("Key plays");
+  const list = useMemo(() => {
+    const keep = (e: MatchEvent) =>
+      filter === "Everything"
+        ? true
+        : filter === "Goals"
+          ? e.type === "goal" || e.type === "shootout"
+          : filter === "Shots"
+            ? e.type === "shot" || e.type === "goal"
+            : filter === "Penalties"
+              ? e.type === "penalty"
+              : e.importance > 0 || e.type === "hit" || e.type === "period-start";
+    return events.filter(keep).slice(-120).reverse();
+  }, [events.length, filter]);
+  return (
+    <>
+      <div className="mx-filter">
+        <Pick label="Show" value={filter} list={filters} onChange={setFilter} />
+        <span className="fx-muted">Select a play to replay it</span>
+      </div>
+      {!list.length && <Empty>Nothing yet.</Empty>}
+      <ol className="mx-plays">
+        {list.map((e) => {
+          const t = e.side ? setup.teams[e.side === "home" ? 0 : 1] : null;
+          return (
+            <li key={e.id} data-type={e.type}>
+              <button onClick={() => onEvent(e)} style={{ "--stripe": t?.colors.trim ?? "#777" } as CSSProperties}>
+                <span>
+                  {periodName(e.period, setup.rules.playoff)} {clock(e.clock)}
+                </span>
+                <b>{t?.short}</b>
+                <strong>
+                  {e.type === "goal" ? "Goal. " : ""}
+                  {e.text}
+                </strong>
+                {e.type === "goal" ? (
+                  <em>
+                    {e.score[1]}–{e.score[0]}
+                  </em>
+                ) : (
+                  e.xg != null && <em>{e.xg.toFixed(2)} xG</em>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+export function ScoreGrid({ state, setup }: { state: GameState; setup: MatchSetup }) {
+  const n = Math.max(3, state.byPeriod[0].length);
+  return (
+    <table className="fx-table">
+      <thead>
+        <tr>
+          <th>Club</th>
+          {Array.from({ length: n }, (_, p) => (
+            <th key={p}>{p < 3 ? p + 1 : periodName(p + 1, setup.rules.playoff)}</th>
+          ))}
+          <th>T</th>
+        </tr>
+      </thead>
+      <tbody>
+        {[1, 0].map((i) => (
+          <tr key={i}>
+            <td>{setup.teams[i].short}</td>
+            {Array.from({ length: n }, (_, p) => (
+              <td key={p}>{state.byPeriod[i][p] ?? "–"}</td>
+            ))}
+            <td>
+              <b>{state.teams[i].score}</b>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+export function TeamStats({ state, setup }: { state: GameState; setup: MatchSetup }) {
+  const [h, a] = state.teams;
+  const colors: [string, string] = [setup.teams[1].colors.field, setup.teams[0].colors.field];
+  const row = (label: string, x: number | null, y: number | null, show?: (v: number) => string) => <Versus key={label} label={label} a={x} b={y} colors={colors} show={show} />;
+  return (
+    <div className="mx-versus">
+      <div className="mx-versus-head">
+        <b>{setup.teams[1].short}</b>
+        <b>{setup.teams[0].short}</b>
+      </div>
+      {row("Shots on goal", a.shots, h.shots)}
+      {row("Shot attempts", a.attempts, h.attempts)}
+      {row("Expected goals", a.xg, h.xg, (v) => v.toFixed(2))}
+      {row("Possession", share(a.possession, h.possession), share(h.possession, a.possession), (v) => percent(v, 0))}
+      {row("Attacking zone", a.zone, h.zone, clock)}
+      {row("Faceoffs won", a.fow, h.fow)}
+      {row("Hits", a.hits, h.hits)}
+      {row("Blocked shots", a.blocks, h.blocks)}
+      {row("Passes completed", share(a.passesCompleted, a.passes - a.passesCompleted), share(h.passesCompleted, h.passes - h.passesCompleted), (v) => percent(v, 0))}
+      {row("Controlled entries", a.entriesCarried, h.entriesCarried)}
+      {row("Takeaways", a.takeaways, h.takeaways)}
+      {row("Giveaways", a.giveaways, h.giveaways)}
+      {row("Penalty minutes", a.pim, h.pim)}
+      <p className="ax-note">
+        Power play: {setup.teams[1].short} {a.ppGoals}/{a.ppChances}, {setup.teams[0].short} {h.ppGoals}/{h.ppChances}
+      </p>
+    </div>
+  );
+}
+export function PlayerLines({ state, setup, side }: { state: GameState; setup: MatchSetup; side: 0 | 1 }) {
+  const t = setup.teams[side];
+  const rows = t.players.map((p) => ({ p, s: state.players[p.id] }));
+  const worth = (s: StatLine) => (s.g + s.a) * 100 + s.g * 10 + s.sog;
+  return (
+    <>
+      <table className="fx-table">
+        <thead>
+          <tr>
+            <th>{t.short} skaters</th>
+            <th>G</th>
+            <th>A</th>
+            <th>+/-</th>
+            <th>S</th>
+            <th>xG</th>
+            <th>HIT</th>
+            <th>BLK</th>
+            <th>PIM</th>
+            <th>FO</th>
+            <th>TOI</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows
+            .filter((r) => r.p.position !== "G")
+            .sort((a, b) => worth(b.s) - worth(a.s) || b.s.toi - a.s.toi)
+            .map(({ p, s }) => (
+              <tr key={p.id}>
+                <td>
+                  {last(p.name)} <span className="fx-muted">{p.position}</span>
+                </td>
+                <td>{s.g}</td>
+                <td>{s.a}</td>
+                <td>{s.plusMinus > 0 ? "+" + s.plusMinus : s.plusMinus}</td>
+                <td>{s.sog}</td>
+                <td>{s.xg === null ? "—" : s.xg.toFixed(2)}</td>
+                <td>{s.hits}</td>
+                <td>{s.blocks}</td>
+                <td>{s.pim}</td>
+                <td>{s.fow + s.fol ? `${s.fow}/${s.fow + s.fol}` : "–"}</td>
+                <td>{clock(s.toi)}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+      <table className="fx-table">
+        <thead>
+          <tr>
+            <th>{t.short} goalies</th>
+            <th>SA</th>
+            <th>SV</th>
+            <th>SV%</th>
+            <th>xGA</th>
+            <th>TOI</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows
+            .filter((r) => r.p.position === "G" && r.s.toi)
+            .map(({ p, s }) => (
+              <tr key={p.id}>
+                <td>{last(p.name)}</td>
+                <td>{s.sa}</td>
+                <td>{s.sa - s.ga}</td>
+                <td>{percent(savePct(s))}</td>
+                <td>{s.xga === null ? "—" : s.xga.toFixed(2)}</td>
+                <td>{clock(s.toi)}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+function Box({ state, setup }: { state: GameState; setup: MatchSetup }) {
+  const list = ["Teams", setup.teams[1].short, setup.teams[0].short];
+  const [tab, setTab] = useState(list[0]);
+  return (
+    <>
+      <ScoreGrid state={state} setup={setup} />
+      <Tabs label="Box score" list={list} value={tab} onChange={setTab} />
+      {tab === "Teams" ? <TeamStats state={state} setup={setup} /> : <PlayerLines state={state} setup={setup} side={tab === list[1] ? 1 : 0} />}
+    </>
+  );
+}
+function Break({ match, state, title, onFinish, onBack }: { match: MatchController; state: GameState; title: string; onFinish?: () => void; onBack?: () => void }) {
+  const { setup } = match;
+  const goals = match.events().filter((e) => e.type === "goal");
+  const ending = !!onBack;
+  const names = new Map(setup.teams.flatMap((t) => t.players.map((p) => [p.id, p] as const)));
+  return (
+    <div className="mx-break" role="region" aria-label={title}>
+      <h2>{title.replace(/\.$/, "")}</h2>
+      <div className="mx-break-grid">
+        <section>
+          <ScoreGrid state={state} setup={setup} />
+          <h3>Goals</h3>
+          {goals.length ? (
+            <ul>
+              {goals.map((e) => (
+                <li key={e.id}>
+                  <button onClick={() => match.watch(e)}>
+                    <span>
+                      {periodName(e.period, setup.rules.playoff)} {clock(e.clock)}
+                    </span>
+                    <b>{setup.teams[e.side === "home" ? 0 : 1].short}</b> {names.get(e.player!)?.name}
+                    {e.assists?.length ? <small> ({e.assists.map((a) => last(names.get(a)?.name)).join(", ")})</small> : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fx-muted">No goals yet.</p>
+          )}
+          {ending && match.report && (
+            <>
+              <h3>Three stars</h3>
+              <ol className="mx-stars">
+                {match.report.stars.map((id) => {
+                  const s = state.players[id],
+                    p = names.get(id)!;
+                  return (
+                    <li key={id}>
+                      <b>{p.name}</b> {p.position === "G" ? `${s.sa - s.ga} saves on ${s.sa}` : `${s.g} G, ${s.a} A`}
+                    </li>
+                  );
+                })}
+              </ol>
+            </>
+          )}
+        </section>
+        <TeamStats state={state} setup={setup} />
+      </div>
+      <div className="mx-break-actions">
+        {!ending && (
+          <button className="primary" autoFocus onClick={() => match.play(true)}>
+            Continue
+          </button>
+        )}
+        {ending && onFinish && (
+          <button className="primary" autoFocus onClick={onFinish}>
+            Record result
+          </button>
+        )}
+        {ending && !onFinish && (
+          <button className="primary" autoFocus onClick={onBack}>
+            Done
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

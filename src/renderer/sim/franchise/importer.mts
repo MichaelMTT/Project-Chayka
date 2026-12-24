@@ -1,0 +1,240 @@
+import type { Position } from "../engine/contract.mts";
+import { ageOf, ageOn, clamp, group, overallAs } from "./core.mts";
+import { emptyLeague, finishLeague, fixNumbers, makeClub, makeContract, makePlayer, makeRatings, seasonDates } from "./create.mts";
+import type { Config, League, Player, Ratings } from "./types.mts";
+
+/**
+ * Custom roster databases. The file must come from the user, who confirms they may use it.
+ * Blue Line does not download or include third-party data.
+ */
+export type RosterFile = {
+  format: "blue-line-roster";
+  version: 1;
+  name: string;
+  clubs: { id: string; city: string; nickname: string; short: string; field?: string; trim?: string }[];
+  players: {
+    name: string;
+    club?: string;
+    position: Position;
+    number?: number;
+    shoots?: "L" | "R";
+    birth?: string;
+    nation?: string;
+    overall?: number;
+    potential?: number;
+    ratings?: Partial<Ratings>;
+    salary?: number;
+    years?: number;
+    minors?: boolean;
+  }[];
+};
+export type Checked = { file: RosterFile; errors: string[]; notes: string[] };
+const positions = ["C", "LW", "RW", "LD", "RD", "G"];
+const keys: (keyof Ratings)[] = ["skating", "shooting", "passing", "puck", "defence", "physical", "faceoffs", "goaltending"];
+export const csvColumns = ["name", "club", "position", "number", "shoots", "birth", "nation", "overall", "potential", ...keys, "salary", "years", "minors"];
+
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [[]];
+  let cell = "",
+    quoted = false;
+  const s = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c === '"' && s[i + 1] === '"') cell += s[++i];
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === "," || c === "\n") {
+      rows.at(-1)!.push(cell.trim());
+      cell = "";
+      if (c === "\n") rows.push([]);
+    } else if (c !== "\r") cell += c;
+  }
+  rows.at(-1)!.push(cell.trim());
+  return rows.filter((r) => r.some(Boolean));
+}
+function fromCsv(text: string, name: string): unknown {
+  const [head, ...rows] = parseCsv(text);
+  const cols = (head ?? []).map((h) => h.toLowerCase().replace(/[\s_]/g, ""));
+  for (const need of ["name", "club", "position"]) if (!cols.includes(need)) throw Error(`The CSV needs a ${need} column.`);
+  const clubs = new Map<string, unknown>();
+  const players = rows.map((row) => {
+    const at = (k: string) => row[cols.indexOf(k)] || undefined;
+    const n = (k: string) => (at(k) === undefined ? undefined : Number(at(k)!.replace(/[$,]/g, "")));
+    const club = at("club");
+    if (club && !clubs.has(club)) {
+      const words = club.split(/\s+/);
+      const nickname = words.length > 1 ? words.pop()! : club;
+      const short = club.replace(/[^\p{L}]/gu, "").slice(0, 3).toUpperCase();
+      const used = [...clubs.values()].map((c) => (c as { short: string }).short);
+      clubs.set(club, { id: club, city: words.join(" "), nickname, short: used.includes(short) ? short.slice(0, 2) + (clubs.size % 10) : short });
+    }
+    return {
+      name: at("name"),
+      club,
+      position: at("position")?.toUpperCase(),
+      number: n("number"),
+      shoots: at("shoots")?.toUpperCase(),
+      birth: at("birth"),
+      nation: at("nation"),
+      overall: n("overall"),
+      potential: n("potential"),
+      ratings: Object.fromEntries(keys.filter((k) => at(k) !== undefined).map((k) => [k, n(k)])),
+      salary: n("salary"),
+      years: n("years"),
+      minors: /^(1|yes|true|y)$/i.test(at("minors") ?? ""),
+    };
+  });
+  return { format: "blue-line-roster", version: 1, name, clubs: [...clubs.values()], players };
+}
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").trim().slice(0, max) : "");
+export function readRosterFile(raw: string, filename: string): Checked {
+  if (raw.length > 12_000_000) throw Error("The file is larger than 12 MB.");
+  const label = filename.replace(/\.[^.]+$/, "");
+  const data = (/\.csv$/i.test(filename) ? fromCsv(raw, label) : JSON.parse(raw)) as RosterFile;
+  if (data?.format !== "blue-line-roster" || data.version !== 1) throw Error("This is not a Blue Line roster file.");
+  if (!Array.isArray(data.clubs) || !Array.isArray(data.players)) throw Error("The file has no clubs or players list.");
+  const errors: string[] = [],
+    notes: string[] = [];
+  const bad = (m: string) => errors.length < 25 && errors.push(m);
+  if (![8, 16, 24, 32].includes(data.clubs.length)) bad(`The file has ${data.clubs.length} clubs. A league needs 8, 16, 24 or 32.`);
+  const ids = new Set<string>(),
+    shorts = new Set<string>();
+  const clubs = data.clubs.map((c, i) => {
+    const club = { id: text(c?.id, 60), city: text(c?.city, 40), nickname: text(c?.nickname, 40), short: text(c?.short, 4).toUpperCase(), field: c?.field, trim: c?.trim };
+    if (!club.id || !club.nickname || !club.short) bad(`Club ${i + 1} needs an id, nickname and short name.`);
+    if (ids.has(club.id) || shorts.has(club.short)) bad(`${club.nickname || "Club " + (i + 1)} repeats an id or short name.`);
+    for (const k of ["field", "trim"] as const)
+      if (club[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(String(club[k]))) {
+        bad(`${club.nickname} has an invalid colour. Use #rrggbb.`);
+        club[k] = undefined;
+      }
+    ids.add(club.id);
+    shorts.add(club.short);
+    return club;
+  });
+  let estimated = 0,
+    noBirth = 0,
+    noDeal = 0;
+  const players = data.players.map((p, i) => {
+    const name = text(p?.name, 60);
+    const at = name || `Player ${i + 1}`;
+    if (!name) bad(`Row ${i + 1} has no name.`);
+    if (!positions.includes(p?.position)) bad(`${at}: position must be ${positions.join(", ")}.`);
+    if (p?.club && !ids.has(p.club)) bad(`${at}: unknown club ${text(p.club, 40)}.`);
+    const range = (v: unknown, a: number, b: number, k: string) => {
+      if (v === undefined || v === null || v === "") return undefined;
+      if (typeof v !== "number" || !Number.isFinite(v) || v < a || v > b) return void bad(`${at}: ${k} must be from ${a} to ${b}.`);
+      return Math.round(v);
+    };
+    const ratings: Partial<Ratings> = {};
+    for (const k of keys) {
+      const v = range(p?.ratings?.[k], 0, 99, k);
+      if (v !== undefined) ratings[k] = v;
+    }
+    const overall = range(p?.overall, 30, 99, "overall");
+    const needed = p?.position === "G" ? ["goaltending"] : keys.filter((k) => k !== "goaltending" && (k !== "faceoffs" || p?.position === "C"));
+    const full = needed.every((k) => ratings[k as keyof Ratings] !== undefined);
+    if (!full && overall === undefined) bad(`${at}: give an overall or every rating.`);
+    if (!full) estimated++;
+    let birth = text(p?.birth, 10) || undefined;
+    if (birth && (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || Number.isNaN(Date.parse(birth)))) {
+      bad(`${at}: birth must be YYYY-MM-DD.`);
+      birth = undefined;
+    }
+    if (!birth) noBirth++;
+    const salary = range(p?.salary, 0, 100_000_000, "salary"),
+      years = range(p?.years, 1, 15, "years");
+    if (p?.club && (salary === undefined || years === undefined)) noDeal++;
+    return { name, club: p?.club || undefined, position: p?.position, number: range(p?.number, 1, 99, "number"), shoots: p?.shoots === "R" ? ("R" as const) : p?.shoots === "L" ? ("L" as const) : undefined, birth, nation: text(p?.nation, 3).toUpperCase() || undefined, overall, potential: range(p?.potential, 30, 99, "potential"), ratings, salary, years, minors: !!p?.minors };
+  });
+  for (const c of clubs) {
+    const own = players.filter((p) => p.club === c.id && !p.minors);
+    const count = (g: string) => own.filter((p) => positions.includes(p.position) && group(p.position) === g).length;
+    if (count("G") < 2 || count("D") < 6 || count("C") + count("W") < 12) notes.push(`${c.short} cannot dress a full team. Blue Line adds original players to fill the gaps.`);
+  }
+  if (estimated) notes.push(`${estimated} players have only an overall. Their detailed ratings are estimated.`);
+  if (noBirth) notes.push(`${noBirth} players have no birth date. Ages are estimated.`);
+  if (noDeal) notes.push(`${noDeal} players have no contract. Terms are estimated.`);
+  return { file: { format: "blue-line-roster", version: 1, name: text(data.name, 60) || label, clubs, players }, errors, notes };
+}
+
+const fallback = ["#1f4f82", "#7a1f2b", "#1f5b43", "#5a3b86", "#8a4a12", "#2f4858", "#6a2350", "#3d5a1f"];
+export function leagueFromFile(config: Config, checked: Checked, userShort: string, statement: string): League {
+  const { file } = checked;
+  if (checked.errors.length) throw Error(checked.errors[0]);
+  if (!statement.trim()) throw Error("Confirm that you may use this data.");
+  const c = { ...config, clubs: file.clubs.length as Config["clubs"] };
+  const box = { rng: c.seed >>> 0 };
+  const per = c.clubs / 4;
+  const map = new Map<string, string>();
+  const clubs = file.clubs.map((x, i) => {
+    const id = x.short.toLowerCase();
+    map.set(x.id, id);
+    return makeClub(box, id, [x.city, x.nickname, x.short, x.field ?? fallback[i % fallback.length], x.trim ?? "#d6d6da"], Math.floor(i / per));
+  });
+  const l = emptyLeague(c, clubs, box.rng);
+  l.source = { kind: "import", label: file.name, statement: statement.trim() };
+  l.user = userShort.toLowerCase();
+  if (!clubs.some((x) => x.id === l.user)) throw Error("Choose a club in this league.");
+  const { open } = seasonDates(c.startYear);
+  for (const x of file.players) {
+    const full = x.ratings ?? {};
+    const goal = x.overall ?? overallAs({ ...zero, ...full }, x.position);
+    const age = x.birth ? ageOn(x.birth, open) : 26;
+    const p: Player = makePlayer(l, x.position, clamp(goal, 30, 99), clamp(age, 17, 48), open);
+    p.name = x.name;
+    p.number = x.number ?? p.number;
+    p.shoots = x.shoots ?? p.shoots;
+    p.birth = x.birth ?? p.birth;
+    p.nation = x.nation || "";
+    p.ratings = { ...(x.overall === undefined ? p.ratings : makeRatings(l, x.position, x.overall)), ...full } as Ratings;
+    p.potential = Math.max(x.potential ?? p.potential, overallAs(p.ratings, p.position));
+    const club = x.club && map.get(x.club);
+    if (club) {
+      p.clubId = club;
+      p.status = x.minors ? "minors" : "club";
+      const made = makeContract(l, p, ageOf(l, p), c);
+      p.contract = { ...made, salary: Math.max(c.minimum, x.salary ?? made.salary), years: Math.min(8, x.years ?? made.years) };
+    }
+    l.players[p.id] = p;
+  }
+  for (const club of clubs) {
+    const own = () => Object.values(l.players).filter((p) => p.clubId === club.id && p.status === "club");
+    for (const [kind, need, list] of [
+      ["G", 2, ["G"]],
+      ["D", 6, ["LD", "RD"]],
+      ["C", 4, ["C"]],
+      ["W", 8, ["LW", "RW"]],
+    ] as [string, number, Position[]][])
+      for (let i = own().filter((p) => group(p.position) === kind).length; i < need; i++) {
+        const p = makePlayer(l, list[i % list.length], 70, 25, open);
+        Object.assign(p, { clubId: club.id, status: "club", contract: { salary: c.minimum, years: 1, noTrade: false, entry: false } });
+        l.players[p.id] = p;
+      }
+    // Everyone past the roster limit starts with the affiliate.
+    const extra = own().sort((a, b) => overallAs(a.ratings, a.position) - overallAs(b.ratings, b.position));
+    const short = { G: 2, D: 6, C: 4, W: 8 } as Record<string, number>;
+    for (const p of extra) {
+      if (own().length <= c.roster) break;
+      if (own().filter((q) => group(q.position) === group(p.position)).length > short[group(p.position)]) p.status = "minors";
+    }
+    fixNumbers(l, own());
+  }
+  finishLeague(l);
+  return l;
+}
+const zero: Ratings = { skating: 0, shooting: 0, passing: 0, puck: 0, defence: 0, physical: 0, faceoffs: 0, goaltending: 0 };
+
+export function rosterFileFrom(l: League): RosterFile {
+  return {
+    format: "blue-line-roster",
+    version: 1,
+    name: l.config.name,
+    clubs: l.clubs.map(({ id, city, nickname, short, field, trim }) => ({ id, city, nickname, short, field, trim })),
+    players: Object.values(l.players)
+      .filter((p) => ["club", "minors", "free"].includes(p.status))
+      .map((p) => ({ name: p.name, club: p.clubId ?? undefined, position: p.position, number: p.number, shoots: p.shoots, birth: p.birth, nation: p.nation, potential: p.potential, ratings: p.ratings, salary: p.contract?.salary, years: p.contract?.years, minors: p.status === "minors" })),
+  };
+}
