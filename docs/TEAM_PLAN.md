@@ -247,7 +247,7 @@ Nothing yet.
 
 #### Michael
 
-- Draft prospects and unsigned picks play in four invented junior and college leagues, with standings, goals, assists and save percentages. See League, Prospects, and the page of each prospect. Existing careers catch up on the season with the next day.
+- Draft prospects and unsigned picks play in four invented junior and college leagues, with standings, goals, assists and save percentages. See League, Prospects, and the page of each prospect. Existing careers catch up on the season with the next day. [Pull request 30](https://github.com/MichaelMTT/Project-Chayka/pull/30)
 - Points are a clue about a player and not a rating, so scouting still matters.
 - For jsim19: `worldLines(l, p)` in `world.mts` gives a prospect's seasons, this one first. Season lines of retired players are dropped, in line with your totals. The new fields are optional, so the career format does not change.
 
