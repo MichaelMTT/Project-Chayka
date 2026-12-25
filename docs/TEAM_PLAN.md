@@ -138,7 +138,7 @@ Nothing yet.
 
 #### jsim19
 
-- The shortlist on the Scouting page is a ranked list of your own. Move prospects up and down, or start from the scouts' order. Careers save it without a new format.
+- The shortlist on the Scouting page is a ranked list of your own. Move prospects up and down, or start from the scouts' order. Careers save it without a new format. [Pull request 29](https://github.com/MichaelMTT/Project-Chayka/pull/29)
 - Up to four prospects can be compared side by side. One is marked as clearly highest only when the ranges do not overlap.
 - A prospect whose potential is 99 could show it as a single number. Ranges now always stay ranges.
 - For Michael: this was called 0.2.1 in the plan on this branch, and is 0.2.2 in your newer one. The assistant still picks by the scouts' order when it finishes your draft, not by your list.
