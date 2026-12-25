@@ -25,6 +25,7 @@ import { act, back, propose, switchPlayer, useFranchise } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { expiring, Talks } from "./Contracts";
 import { span } from "./Scouting";
+import { Outside } from "./World";
 
 const names = {
   skating: "Skating",
@@ -377,6 +378,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           )}
         </section>
       )}
+      <Outside l={l} p={p} />
     </main>
   );
 }

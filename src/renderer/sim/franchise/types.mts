@@ -24,6 +24,18 @@ export type SeasonLine = StatLine & {
   otl: number;
   so: number;
 };
+/** A season outside the main league. sa, ga and w are for goalies. */
+export type WorldLine = {
+  season: number;
+  team: string;
+  gp: number;
+  g: number;
+  a: number;
+  sa?: number;
+  ga?: number;
+  w?: number;
+};
+export type WorldRow = [w: number, l: number, otl: number, gf: number, ga: number];
 export type ClauseKind = "NMC" | "NTC" | "M-NTC";
 export type Clause = {
   kind: ClauseKind;
@@ -80,6 +92,8 @@ export type Player = {
   career: SeasonLine[];
   /** Seasons with the affiliate, kept apart from league totals */
   minors?: SeasonLine[];
+  /** Seasons in the leagues prospects play in, oldest first */
+  world?: WorldLine[];
   abilities?: Ability[];
   /** 0 to 100. Left out means 60. */
   morale?: number;
@@ -349,6 +363,13 @@ export type League = {
   history: Season[];
   /** Careers from before 0.3.0 have none until their next day */
   office?: Office;
+  /** The prospect leagues this season, played up to date. Careers from before 0.5.0 have none until their next day. */
+  world?: {
+    season: number;
+    date: string;
+    stats: Record<string, WorldLine>;
+    table: Record<string, WorldRow>;
+  };
   serial: number;
 };
 /** What a watched game needs to be replayed. Kept outside the career file. */

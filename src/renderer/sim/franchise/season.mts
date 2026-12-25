@@ -71,6 +71,7 @@ import { restrictedDay } from "./restricted.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import type { Focus, Game, League, Player, Position, Ratings, Series, Staff } from "./types.mts";
 import { rated } from "./scale.mts";
+import { playWorld } from "./world.mts";
 
 export const gamesOn = (l: League, date: string) => l.schedule.filter((g) => g.date === date);
 export const userGame = (l: League) =>
@@ -236,6 +237,7 @@ function nextDay(l: League) {
     );
   l.offers = l.offers.filter((o) => o.date > addDays(date, -7));
   scoutDay(l);
+  playWorld(l);
   const share = growthDays(l.season)[date];
   if (share) growthDay(l, share);
   if (date.endsWith("-06-20")) reviewAbilities(l);

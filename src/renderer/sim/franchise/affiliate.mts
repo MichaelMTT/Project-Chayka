@@ -15,7 +15,7 @@ import type { AffiliateGame, Club, League, Player } from "./types.mts";
  * players down there, so camp players on tryouts fill the other spots. They belong to nobody,
  * are the same all season, and leave no statistics behind.
  */
-function hash(s: string) {
+export function hash(s: string) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
