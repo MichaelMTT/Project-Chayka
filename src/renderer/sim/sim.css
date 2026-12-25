@@ -1473,6 +1473,21 @@ ol.fx-list li:not(:has(*))::before {
   outline: 2px solid var(--club-accent);
   outline-offset: -2px;
 }
+.fx-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-notes li {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-notes button {
+  flex: none;
+}
 .fx-moments {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(20rem, 1fr);

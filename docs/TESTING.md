@@ -14,6 +14,7 @@
 | `node scripts/regardlab.mjs 2` | Whether value follows a player to another club | 1 min |
 | `node scripts/clublab.mjs 6 5` | New club judgement against the old, in the same leagues | 10 min |
 | `node scripts/moneylab.mjs 5 10` | Money and owner goals of one club over ten seasons | 1 min |
+| `node scripts/feedbacklab.mjs 480` | What a usual game looks like, for the notes after a game | 16 s |
 | `node scripts/extralab.mjs 820` | What the extra-attacker unit is worth | 30 s |
 | `node scripts/starlab.mjs` | How many stars draft classes produce, and why | 1 min |
 
