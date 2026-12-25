@@ -24,7 +24,7 @@ CI runs the build and both test suites. One Python test, a symbolic link check, 
 | 4 leagues, 10 seasons, 32 clubs, stand-in | Stable. `validation/league-10-seasons.json` |
 | 2 leagues, 31 seasons, 32 clubs, stand-in | Stable except for star players, see below. It was meant to reach 50 and hit its 15-minute limit. `validation/league-31-seasons.json` |
 | 2 careers, 50 seasons, 8 clubs, live engine, before the fix below | 17,717 games, no crash, **7 of 100 seasons broken**. `validation/careers-50-seasons.json` |
-| The same after the fix | Still running when this was written |
+| The same after the fix | 17,726 games, no crash, no problem in 100 seasons. `validation/careers-50-seasons-fixed.json` |
 
 **What the 50 seasons found.** From 2069 one computer club was over the cap, in the end by $401 million. It forgot its buyouts when it extended players, was over the cap in camp, and bought out more players each year. Clubs now count buyouts, and one with more than 12% of the cap in buyouts gives players away instead. In eight stand-in leagues of about 25 seasons, buyouts now peak at 12 to 15% of the cap.
 
