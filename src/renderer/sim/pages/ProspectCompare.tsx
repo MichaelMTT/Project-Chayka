@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { ageOf } from "../franchise/core.mts";
+import { ageOf, seasonLabel } from "../franchise/core.mts";
+import { pointsOf, savesOf, type Numbers } from "../franchise/prospectNumbers.mts";
+import { threes } from "../franchise/records.mts";
 import { clearlyBest, compareLimit, type Report } from "../franchise/scouting.mts";
-import type { League, Player } from "../franchise/types.mts";
+import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { Empty } from "../ui/parts";
 import { openPlayer } from "../ui/store";
 
-export type Row = { p: Player; r: Report; rank: number; mine: number | null };
+export type Row = { p: Player; r: Report; n: Numbers; rank: number; mine: number | null };
 export const span = ([a, b]: [number, number]) => (a === b ? String(a) : a + "–" + b);
 /** Where a range lies between 30 and 99, the lowest and highest a scout can report. */
 const Range = ({ of: [a, b] }: { of: [number, number] }) => (
@@ -13,7 +15,14 @@ const Range = ({ of: [a, b] }: { of: [number, number] }) => (
     <i style={{ left: ((a - 30) / 69) * 100 + "%", width: ((b - a) / 69) * 100 + "%" }} />
   </i>
 );
-/** Prospects side by side. It knows only what the scouts report, never the true ratings. */
+/** A season in a few words */
+const brief = (s: WorldLine | null, goalie: boolean) =>
+  !s
+    ? "—"
+    : goalie
+      ? `${threes(savesOf(s))} in ${s.gp} games`
+      : `${pointsOf(s)} points in ${s.gp} games`;
+/** Prospects side by side: what the scouts report and what they did on the ice, never true ratings. */
 export function ProspectCompare({
   l,
   rows,
@@ -53,11 +62,19 @@ export function ProspectCompare({
       ))}
     </tr>
   );
+  const goalie = (x: Row) => x.p.position === "G",
+    skaters = rows.some((x) => !goalie(x)),
+    goalies = rows.some(goalie);
+  const skater = (label: string, of: (s: WorldLine) => ReactNode) =>
+    skaters && plain(label, (x) => (x.n.now && !goalie(x) ? of(x.n.now) : "—"));
+  const inGoal = (label: string, of: (s: WorldLine) => ReactNode) =>
+    goalies && plain(label, (x) => (x.n.now && goalie(x) ? of(x.n.now) : "—"));
+  const season = l.world?.season ?? l.season;
   return (
     <>
       <p className="fx-muted">
         Ranges are your scouts' estimates. Where they overlap, your scouts cannot tell yet who is
-        better.
+        better. Points also depend on ice time and linemates.
       </p>
       <div className="fx-compare" role="region" aria-label="Prospect comparison" tabIndex={0}>
         <table className="fx-table">
@@ -83,6 +100,23 @@ export function ProspectCompare({
             {plain("Shoots or catches", (x) => (x.p.shoots === "L" ? "Left" : "Right"))}
             {plain("Age", (x) => ageOf(l, x.p))}
             {plain("Nation", (x) => x.p.nation)}
+            {plain("League", (x) => x.n.league)}
+            {plain("Club", (x) => x.n.team)}
+            {plain(`Games in ${seasonLabel(season)}`, (x) => x.n.now?.gp ?? "—")}
+            {skater("Goals", (s) => s.g)}
+            {skater("Assists", (s) => s.a)}
+            {skater("Points", (s) => (
+              <b>{pointsOf(s)}</b>
+            ))}
+            {skater("Points per game", (s) => (pointsOf(s) / s.gp).toFixed(2))}
+            {inGoal("Wins", (s) => s.w ?? 0)}
+            {inGoal("Save percentage", (s) => (
+              <b>{threes(savesOf(s))}</b>
+            ))}
+            {rows.some((x) => x.n.before) &&
+              plain("Season before", (x) => brief(x.n.before, goalie(x)))}
+            {rows.some((x) => x.n.juniors) &&
+              plain("World juniors", (x) => brief(x.n.juniors, goalie(x)))}
             {plain("", actions)}
           </tbody>
         </table>

@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ageOf, group } from "../franchise/core.mts";
+import { numbersOf, pointsOf, savesOf } from "../franchise/prospectNumbers.mts";
+import { threes } from "../franchise/records.mts";
 import { compareLimit, listed, prospects, report, shortlist } from "../franchise/scouting.mts";
 import type { League } from "../franchise/types.mts";
 import { Pick } from "../ui/parts";
@@ -31,8 +33,48 @@ export const mineCol: Col<Row> = {
   value: (r) => r.mine && -r.mine,
   show: (r) => r.mine ?? "—",
 };
-/** What a list of prospects shows about each one. It holds only what the scouts report. */
-export const aboutCols = (l: League): Col<Row>[] => [
+/** This season in the league the prospect plays in. A list without goalies needs no save percentage. */
+const numberCols = (rows: Row[]): Col<Row>[] => {
+  const goalie = (r: Row) => r.p.position === "G";
+  const points = (r: Row) => (r.n.now && !goalie(r) ? pointsOf(r.n.now) : null);
+  const saves = (r: Row) => (r.n.now && goalie(r) ? savesOf(r.n.now) : null);
+  return [
+    {
+      key: "league",
+      label: "League",
+      text: true,
+      value: (r) => r.n.short,
+      show: (r) => <span title={`${r.n.team}, ${r.n.league}`}>{r.n.short}</span>,
+    },
+    { key: "gp", label: "GP", title: "Games this season", value: (r) => r.n.now?.gp ?? null },
+    ...(rows.some((r) => !goalie(r))
+      ? ([
+          { key: "pts", label: "PTS", title: "Points this season", value: points },
+          {
+            key: "ppg",
+            label: "PTS/G",
+            title: "Points per game",
+            value: (r) => (r.n.now && !goalie(r) ? pointsOf(r.n.now) / r.n.now.gp : null),
+            show: (r) =>
+              r.n.now && !goalie(r) ? (pointsOf(r.n.now) / r.n.now.gp).toFixed(2) : "—",
+          },
+        ] satisfies Col<Row>[])
+      : []),
+    ...(rows.some(goalie)
+      ? ([
+          {
+            key: "sv",
+            label: "SV%",
+            title: "Save percentage",
+            value: saves,
+            show: (r) => threes(saves(r)),
+          },
+        ] satisfies Col<Row>[])
+      : []),
+  ];
+};
+/** What a list of prospects shows: what the scouts report and what they did on the ice, no ratings. */
+export const aboutCols = (l: League, rows: Row[]): Col<Row>[] => [
   {
     key: "name",
     label: "Player",
@@ -60,6 +102,7 @@ export const aboutCols = (l: League): Col<Row>[] => [
     show: (r) => <b>{span(r.r.ceiling)}</b>,
   },
   { key: "known", label: "Scouted", value: (r) => r.r.known, show: (r) => r.r.known + "%" },
+  ...numberCols(rows),
 ];
 
 /** Everyone who can be drafted, and the prospects the user compares */
@@ -69,7 +112,12 @@ export function useBoard(l: League) {
     return prospects(l)
       .map((p) => ({ p, r: report(l, p) }))
       .sort((a, b) => b.r.rank - a.r.rank)
-      .map((x, i): Row => ({ ...x, rank: i + 1, mine: own.get(x.p.id) ?? null }));
+      .map((x, i): Row => ({
+        ...x,
+        n: numbersOf(l, x.p),
+        rank: i + 1,
+        mine: own.get(x.p.id) ?? null,
+      }));
   }, [l]);
   const own = board.filter((r) => r.mine).sort((a, b) => a.mine! - b.mine!);
   const chosen = useFranchise((s) => s.tab[chosenKey]) ?? "";
@@ -129,7 +177,7 @@ export function ProspectList({
           ? "CW".includes(group(p.position))
           : group(p.position) === kind,
   );
-  const about = aboutCols(l);
+  const about = aboutCols(l, rows);
   // Beside the name, where a narrow window cannot hide it.
   if (draft) about.splice(1, 0, button("draft", draft));
   return (

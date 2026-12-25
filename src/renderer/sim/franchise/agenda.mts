@@ -1,5 +1,6 @@
 import { addDays } from "./core.mts";
 import { seasonDates } from "./create.mts";
+import { cupDays } from "./cup.mts";
 import { walkAway } from "./restricted.mts";
 import { growthDays } from "./season.mts";
 import type { Subject } from "./subjects.mts";
@@ -24,6 +25,9 @@ export function agenda(l: League): Entry[] {
   const add = (date: string, short: string, text: string, about?: Subject) =>
     void out.push({ date, short, text, ...(about && { about }) });
   add(d.open, "Opening night", "The regular season starts.");
+  const cup = cupDays(l.season);
+  add(cup.group[0], "World juniors", "The world juniors begin.", page("League", "World juniors"));
+  add(cup.finals, "World juniors", "The world juniors end.", page("League", "World juniors"));
   if (l.config.tradeDeadline)
     add(d.deadline, "Deadline", "Last day for trades.", page("Transactions", "Trade"));
   add(d.close, "Last games", "The regular season ends.", page("League", "Standings"));

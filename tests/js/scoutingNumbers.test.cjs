@@ -1,0 +1,161 @@
+// Leagues and points in Scouting: the same numbers as on the League page, and no true ratings.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const sim = "/src/renderer/sim/";
+let server, x;
+test.before(async () => {
+  const { createServer } = await import("vite");
+  server = await createServer({
+    root: path.join(__dirname, "../.."),
+    configFile: false,
+    logLevel: "error",
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  });
+  const at = (file) => server.ssrLoadModule(sim + file);
+  const rules = ["core", "create", "scouting", "season", "world", "prospectNumbers", "records"];
+  const pages = ["World", "Scouting", "ProspectCompare"];
+  x = Object.assign(
+    {},
+    ...(await Promise.all([
+      ...rules.map((n) => at(`franchise/${n}.mts`)),
+      ...pages.map((n) => at(`pages/${n}.tsx`)),
+    ])),
+  );
+  const { createElement } = await import("react"),
+    { renderToStaticMarkup } = await import("react-dom/server");
+  x.draw = (Page, props) =>
+    renderToStaticMarkup(createElement(Page, props)).replaceAll("&#x27;", "'");
+});
+test.after(() => server?.close());
+
+/** A career in March, with only the prospect leagues played */
+function march() {
+  const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 9 });
+  l.date = `${l.season + 1}-03-01`;
+  x.playWorld(l);
+  return l;
+}
+/** The rows of the first table with this name, as text per heading */
+function table(html, label) {
+  const part = html.slice(html.indexOf(`aria-label="${label}"`));
+  const [, head, body] = part.match(/<thead>(.*?)<\/thead><tbody>(.*?)<\/tbody>/);
+  const text = (cells) => cells.map((c) => c.replace(/<svg.*?<\/svg>|<[^>]+>/g, "").trim());
+  const names = text(head.match(/<th[ >].*?<\/th>/g)).map((n) =>
+    n.replace(/[^\w%/ #]/g, "").trim(),
+  );
+  return body.match(/<tr.*?<\/tr>/g).map((r) => {
+    const cells = text(r.match(/<td.*?<\/td>/g));
+    return Object.fromEntries(names.map((n, i) => [n || "button" + i, cells[i]]));
+  });
+}
+const rowsOf = (l, players) =>
+  players.map((p, i) => ({
+    p,
+    r: x.report(l, p),
+    n: x.numbersOf(l, p),
+    rank: i + 1,
+    mine: null,
+  }));
+
+test("Scouting shows the games and points of the League page", () => {
+  const l = march();
+  const league = table(x.draw(x.World, { l }), "Prospect statistics"),
+    list = table(x.draw(x.Scouting, { l }), "Prospects");
+  const byName = new Map(list.map((r) => [r.Player, r]));
+  let same = 0;
+  for (const r of league) {
+    const mine = byName.get(r.Player);
+    if (!mine || x.prospects(l).filter((p) => p.name === r.Player).length > 1) continue;
+    assert.deepEqual([mine.GP, mine.PTS, mine["PTS/G"]], [r.GP, r.PTS, r["PTS/G"]], r.Player);
+    same++;
+  }
+  assert.ok(same >= 5, `only ${same} prospects are on both pages`);
+  // The rest are not on the first page of either table, so they are checked against the season line.
+  for (const p of x.prospects(l)) {
+    const { now, league: name, team } = x.numbersOf(l, p);
+    assert.equal(now, l.world.stats[p.id]?.gp ? l.world.stats[p.id] : null);
+    if (now) assert.equal(now.team, team);
+    assert.equal(name, x.leagueOfTeam(team).name);
+  }
+});
+
+test("a row in Scouting holds the scouts' ranges and results, and nothing else", () => {
+  const l = march();
+  for (const p of x.prospects(l)) l.scouting.knowledge[p.id] = 100;
+  const rows = table(x.draw(x.Scouting, { l }), "Prospects");
+  assert.equal(rows.length, 50);
+  for (const row of rows) {
+    const p = x
+      .prospects(l)
+      .find(
+        (q) => q.name === row.Player && String(x.span(x.report(l, q).now)) === row["Overall now"],
+      );
+    const { now, short } = x.numbersOf(l, p),
+      goalie = p.position === "G";
+    const { Scouts, Mine, button11, button12, button13, button14, button15, button16, ...shown } =
+      row;
+    assert.deepEqual(shown, {
+      Player: p.name,
+      Pos: p.position,
+      Age: String(x.ageOf(l, p)),
+      Nation: p.nation,
+      "Overall now": x.span(x.report(l, p).now),
+      Potential: x.span(x.report(l, p).ceiling),
+      Scouted: "100%",
+      League: short,
+      GP: now ? String(now.gp) : "—",
+      PTS: now && !goalie ? String(now.g + now.a) : "—",
+      "PTS/G": now && !goalie ? ((now.g + now.a) / now.gp).toFixed(2) : "—",
+      "SV%": now && goalie ? x.threes(1 - now.ga / now.sa) : "—",
+    });
+  }
+});
+
+test("the comparison shows league, points and save percentage, and leaves ratings out", () => {
+  const l = march();
+  const skater = x.prospects(l).find((p) => p.position === "C" && l.world.stats[p.id]?.gp),
+    goalie = x.prospects(l).find((p) => p.position === "G" && l.world.stats[p.id]?.sa);
+  const s = l.world.stats[skater.id],
+    g = l.world.stats[goalie.id];
+  goalie.world = [
+    { season: l.season, team: "Canada juniors", gp: 2, g: 0, a: 0, sa: 50, ga: 5, w: 1 },
+  ];
+  skater.world = [{ ...s, season: l.season - 1, gp: 40, g: 10, a: 21 }];
+  const html = x.draw(x.ProspectCompare, {
+    l,
+    rows: rowsOf(l, [skater, goalie]),
+    actions: () => null,
+  });
+  const line = (label) =>
+    html
+      .match(new RegExp(`<tr><th scope="row">${label}</th>(.*?)</tr>`))?.[1]
+      .match(/<td.*?<\/td>/g)
+      .map((c) => c.replace(/<[^>]+>/g, ""));
+  assert.deepEqual(line("Points"), [String(s.g + s.a), "—"]);
+  assert.deepEqual(line("Goals"), [String(s.g), "—"]);
+  assert.deepEqual(line("Save percentage"), ["—", x.threes(1 - g.ga / g.sa)]);
+  assert.deepEqual(line("Club"), [s.team, g.team]);
+  assert.deepEqual(line("Season before"), ["31 points in 40 games", "—"]);
+  assert.deepEqual(line("World juniors"), ["—", ".900 in 2 games"]);
+  // Better ratings with the same results change only what the scouts report.
+  const strip = (h) => h.replace(/<tr><th scope="row">(Potential|Overall now)<.*?<\/tr>/g, "");
+  for (const k of Object.keys(skater.ratings)) skater.ratings[k] += 3;
+  skater.potential = 99;
+  const after = x.draw(x.ProspectCompare, {
+    l,
+    rows: rowsOf(l, [skater, goalie]),
+    actions: () => null,
+  });
+  assert.notEqual(after, html);
+  assert.equal(strip(after), strip(html));
+});
+
+test("a career without prospect leagues yet shows dashes", () => {
+  const l = march();
+  delete l.world;
+  const rows = table(x.draw(x.Scouting, { l }), "Prospects");
+  assert.ok(rows.every((r) => r.GP === "—" && r.PTS === "—" && r.League));
+});

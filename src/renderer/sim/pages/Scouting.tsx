@@ -46,7 +46,7 @@ export function Scouting({ l }: { l: League }) {
         </button>
       </span>
     )),
-    ...aboutCols(l).filter((c) => c.key !== "nat"),
+    ...aboutCols(l, own).filter((c) => c.key !== "nat"),
     rankCol,
     button("off", (r) => (
       <button
@@ -79,7 +79,8 @@ export function Scouting({ l }: { l: League }) {
       {tab === "Prospects" && (
         <ProspectList l={l} of={of}>
           <span className="fx-muted">
-            Ranges narrow as your scouts watch more. You never see a prospect's exact rating.
+            Ranges narrow as your scouts watch more. You never see a prospect's exact rating. Points
+            also depend on ice time and linemates.
           </span>
         </ProspectList>
       )}

@@ -285,6 +285,20 @@ Nothing yet.
 
 Nothing yet.
 
+### 0.5.2
+
+#### Michael
+
+Nothing to do.
+
+#### jsim19
+
+- Scouting and Draft show each prospect's league, games, points and points per game, or the save percentage of a goalie. Point at the league to see the club.
+- The comparison adds the club, goals and assists, the season before and the world juniors.
+- The numbers are the season lines of the League page, read by `prospectNumbers.mts`. A test compares both pages. Another checks that a row holds only the scouts' ranges and results.
+- The inbox opens the World juniors tab for its two messages, and the calendar shows the tournament.
+- For Michael: this branch brings your 0.4.0 to 0.5.1 together with my 0.2.3 to 0.3.1. Two lists had conflicts, in `types.mts` and `League.tsx`. No game code of yours changed.
+
 ## Prompt for jsim19
 
 Paste this into Codex or Claude Code, opened in a clone of `MichaelMTT/Project-Chayka`. It works for every version.
