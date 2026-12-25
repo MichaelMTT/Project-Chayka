@@ -25,7 +25,7 @@ npm start
 | `npm run dev` | Serve the game in a browser with live reload |
 | `npm run test:js` | JavaScript tests, about 10 seconds |
 | `npm run smoke` | Build, then play a week in the real app and reload the career |
-| `npm run package` | Portable zip and installer in `release/` |
+| `npm run package` | Portable zip and installer in `release/`. In a new checkout run `npx install-electron` first |
 | `node scripts/careerlab.mjs 6 4` | Check whole careers without a user |
 
 ## Documents
