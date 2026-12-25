@@ -7,6 +7,8 @@
     "test": ".venv\\Scripts\\python.exe -m pytest test_service.py",
     "build": "tsc && vite build",
     "start": "npm run build && electron .",
+    "standalone": "npm run build && electron . --standalone",
+    "test:standalone": "node --test standalone.test.cjs",
     "trial": "pwsh -NoProfile -File trial.ps1"
   },
   "keywords": [],

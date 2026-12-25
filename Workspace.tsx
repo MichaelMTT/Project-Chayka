@@ -440,6 +440,10 @@ export function Shell({ d, page, navigate, open, run, busy, status }: Props) {
             <FolderOpen size={18} />
             <span>Open franchise</span>
           </button>
+          <button disabled={busy} onClick={() => navigate("Career mode")} title="Standalone career mode">
+            <CalendarDays size={18} />
+            <span>Career mode</span>
+          </button>
         </div>
       </nav>
       <div className="toolbar">

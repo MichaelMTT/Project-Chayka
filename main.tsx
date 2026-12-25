@@ -12,6 +12,7 @@ import "./style.css";
 import "./franchise.css";
 import { Online, syncOnline } from "./Online";
 import { Studio } from "./Studio";
+import { Standalone } from "./StandaloneCareer";
 import { closeWorkspacePage, useTablePages } from "./WorkspacePanels";
 import {
   Avatar,
@@ -353,7 +354,7 @@ function Browser({
     </main>
   );
 }
-function App() {
+function App({ onStandalone }: { onStandalone: () => void }) {
   const { league, previous, busy, message } = useStore();
   const [status, setStatus] = useState("checking");
   React.useEffect(() => {
@@ -420,6 +421,10 @@ function App() {
     };
   }, [league]);
   const navigate = (page: string, view: View | null = null) => {
+    if (page === "Career mode") {
+      if (!busy) { closeWorkspacePage(); onStandalone(); }
+      return;
+    }
     closeWorkspacePage();
     show(view);
     setPage(page);
@@ -540,6 +545,7 @@ function App() {
         <main className="work landing">
           <small>NHL 27　 /　 FRANCHISE COMPANION</small>
           <h1>Choose your franchise</h1>
+          <button className="primary" disabled={busy} onClick={onStandalone}>Standalone career mode</button>
           <SlotList open={(slot) => run("open", slot)} busy={busy} />
           <details className="guide">
             <summary>Missing a save? Choose a franchise folder</summary>
@@ -558,7 +564,12 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const independent = new URLSearchParams(location.search).get("career") === "yes";
+function Entry() {
+  const [standalone, setStandalone] = useState(independent);
+  return standalone ? <Standalone onBack={independent ? undefined : () => setStandalone(false)} /> : <App onStandalone={() => setStandalone(true)} />;
+}
+createRoot(document.getElementById("root")!).render(<Entry />);
 
-if (new URLSearchParams(location.search).get("home") === "yes")
+if (!independent && new URLSearchParams(location.search).get("home") === "yes")
   void run("refresh");

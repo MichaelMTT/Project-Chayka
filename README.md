@@ -1,5 +1,9 @@
 # Blue Line · Windows franchise companion
 
+## Experimental standalone career
+
+Run npm run standalone or Launch Standalone.cmd to start an independent original hockey career without starting the native-save service or NHL 27. From the companion, use Career mode. Includes an original league, independent season schedule, simplified tactical match simulation and accelerated 2D spectator. See [the transition plan](docs/STANDALONE_TRANSITION.md) for details.
+
 ## Using Blue Line 1.2.0
 
 Open Roster studio for spreadsheet ratings, signed contracts, Development and Change log. The last two compare consecutive imports of the same slot. A reused slot may contain a different career. Review the source dates before attributing a change to gameplay.

@@ -26,6 +26,32 @@ app.on("will-quit", () => child?.stdin.end());
 app
   .whenReady()
   .then(async () => {
+    // A standalone career must never need the native-save service or game files.
+    if (process.argv.includes("--standalone") || process.argv.includes("--standalone-smoke")) {
+      const smoke = process.argv.includes("--standalone-smoke");
+      const win = new BrowserWindow({
+        width: 1360, height: 850, minWidth: 940, minHeight: 640,
+        show: !smoke, backgroundColor: "#09121e", autoHideMenuBar: true,
+        webPreferences: { sandbox: true, partition: smoke ? "standalone-test" : undefined },
+      });
+      win.webContents.setWindowOpenHandler(() => ({action:"deny"}));
+      win.webContents.on("will-navigate", e => e.preventDefault());
+      await win.loadFile(path.join(__dirname,"dist/index.html"), {query:{career:"yes"}});
+      if (smoke) {
+        const passed = await win.webContents.executeJavaScript(`(async()=>{
+          const wait=()=>new Promise(r=>setTimeout(r,100));
+          const click=async(text)=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===text);if(!b||b.disabled)throw Error('Missing '+text);b.click();await wait();};
+          for(let i=0;i<50&&!document.querySelector('.sa-start');i++)await wait();
+          await click('Start career');await click('Watch match');await click('Play match');await wait();await click('Pause');await click('Skip to result');await click('Record result');
+          await click('Simulate remaining round');await click('Standings');
+          const c=JSON.parse(localStorage.getItem('blue-line-standalone-career-v1'));
+          return c.results.length===3&&document.querySelectorAll('tbody tr').length===6&&!window.ice;
+        })()`);
+        console.log("Standalone smoke:",passed);
+        app.exit(passed?0:1);
+      }
+      return;
+    }
     const token = require("node:crypto").randomBytes(32).toString("hex");
     child = spawn(
       portable
