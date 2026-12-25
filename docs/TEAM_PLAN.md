@@ -199,7 +199,7 @@ Nothing to do.
 
 #### jsim19
 
-- New page **Draft**, moved out of Scouting. Before the draft it shows your picks and your shortlist. During it you draft from the list or the comparison, see your next pick, and look up every pick. Afterwards it leads to the picks you can sign.
+- New page **Draft**, moved out of Scouting. Before the draft it shows your picks and your shortlist. During it you draft from the list or the comparison, see your next pick, and look up every pick. Afterwards it leads to the picks you can sign. [Pull request 34](https://github.com/MichaelMTT/Project-Chayka/pull/34)
 - The shortlist filter opens in your own order. Scouting and Draft share the comparison.
 - The waiting draft, the message on draft day and the calendar all open the new page.
 - `ProspectBoard.tsx` holds the list of prospects for both pages, so new columns are added once.
