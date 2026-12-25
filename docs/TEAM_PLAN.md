@@ -184,7 +184,12 @@ Nothing to do.
 
 #### jsim19
 
-Nothing yet.
+- New page **Inbox**: all messages, by kind or unread. Every message has a button that opens what it is about, and lists the players it names. Back returns to the same message. [Pull request 33](https://github.com/MichaelMTT/Project-Chayka/pull/33)
+- New page **Calendar**, moved out of League: the month with your games, plus the dates of the league's year, hearings, offer sheets, trade offers and players expected back.
+- Home shows the 12 newest messages and links to the inbox. A message there opens its subject too.
+- What a message is about comes from its title, in `subjects.mts`, so older careers work and the career format stays 5. A title without a rule opens the page for its kind, so add a line there for a new message.
+- For Michael: `openPage(page, tab)` in `store.ts` opens a page with a Back button. `go` still starts afresh. This version changed `store.ts`, `App.tsx`, `Home.tsx`, `League.tsx`, `sim.css` and `chayka-smoke.cjs`.
+- For Michael: the message about an offer sheet says "Match it by" the day on which it is already settled. The last day to match is the day before, and the calendar shows that one. I left the message alone.
 
 ## Prompt for jsim19
 

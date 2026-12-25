@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { addDays, clubName, clubOf, longDate, seasonLabel } from "../franchise/core.mts";
+import { clubName, clubOf, longDate, seasonLabel } from "../franchise/core.mts";
 import { affiliateTable } from "../franchise/affiliate.mts";
 import { conferenceOf, recordText, standings, type Row } from "../franchise/records.mts";
-import { gamesOn, roundName } from "../franchise/season.mts";
+import { roundName } from "../franchise/season.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
@@ -10,15 +10,7 @@ import { openGame, openPlayer, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 
-const tabs = [
-  "Standings",
-  "Calendar",
-  "Playoffs",
-  "Statistics",
-  "Affiliates",
-  "Clubs",
-  "History",
-] as const;
+const tabs = ["Standings", "Playoffs", "Statistics", "Affiliates", "Clubs", "History"] as const;
 export function LeaguePage({ l }: { l: League }) {
   const [tab, setTab] = useTab("League", tabs);
   return (
@@ -26,7 +18,6 @@ export function LeaguePage({ l }: { l: League }) {
       <h1>{l.config.name}</h1>
       <Tabs label="League" list={tabs} value={tab} onChange={setTab} />
       {tab === "Standings" && <Standings l={l} />}
-      {tab === "Calendar" && <Calendar l={l} />}
       {tab === "Playoffs" && <Bracket l={l} />}
       {tab === "Statistics" && <Leaders l={l} />}
       {tab === "Affiliates" && <Affiliates l={l} />}
@@ -119,113 +110,6 @@ function Standings({ l }: { l: League }) {
         </section>
       ))}
     </>
-  );
-}
-function Calendar({ l }: { l: League }) {
-  const [date, setDate] = useState(l.date);
-  const [club, setClub] = useState(l.user);
-  const month = date.slice(0, 7);
-  const first = new Date(month + "-01T12:00:00Z").getUTCDay();
-  const days = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
-  const games = gamesOn(l, date);
-  const step = (n: number) => {
-    const d = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1 + n, 1, 12));
-    setDate(d.toISOString().slice(0, 10));
-  };
-  return (
-    <div className="fx-calendar">
-      <section>
-        <div className="fx-actions">
-          <button onClick={() => step(-1)}>Previous month</button>
-          <h2>
-            {new Date(month + "-01T12:00:00Z").toLocaleDateString("en-US", {
-              month: "long",
-              year: "numeric",
-              timeZone: "UTC",
-            })}
-          </h2>
-          <button onClick={() => step(1)}>Next month</button>
-          <Pick
-            label="Club"
-            value={club}
-            list={l.clubs.map((c) => c.id)}
-            names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
-            onChange={setClub}
-          />
-        </div>
-        <div className="fx-month">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-            <b key={d}>{d}</b>
-          ))}
-          {Array.from({ length: days }, (_, i) => {
-            const day = `${month}-${String(i + 1).padStart(2, "0")}`;
-            const g = l.schedule.find((x) => x.date === day && [x.home, x.away].includes(club));
-            const home = g?.home === club,
-              foe = g && clubOf(l, home ? g.away : g.home);
-            const r = g?.result;
-            const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
-            return (
-              <button
-                key={day}
-                style={i ? undefined : { gridColumnStart: first + 1 }}
-                aria-pressed={day === date}
-                aria-label={longDate(day)}
-                data-today={day === l.date || undefined}
-                onClick={() => setDate(day)}
-              >
-                <span>{i + 1}</span>
-                {foe && (
-                  <em>
-                    <Crest club={foe} size={20} /> {home ? "vs" : "at"} {foe.short}
-                  </em>
-                )}
-                {r && (
-                  <strong data-outcome={us > them ? "W" : r.finish === "REG" ? "L" : "OTL"}>
-                    {us > them ? "W" : r.finish === "REG" ? "L" : "OTL"} {us}–{them}
-                  </strong>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <section>
-        <h2>{longDate(date)}</h2>
-        <div className="fx-actions">
-          <button onClick={() => setDate(addDays(date, -1))}>Previous day</button>
-          <button onClick={() => setDate(l.date)}>Today</button>
-          <button onClick={() => setDate(addDays(date, 1))}>Next day</button>
-        </div>
-        {games.length ? (
-          <table className="fx-table">
-            <tbody>
-              {games.map((g) => (
-                <tr key={g.id} data-mine={[g.home, g.away].includes(l.user) || undefined}>
-                  <td>
-                    <ClubCell l={l} id={g.away} />
-                  </td>
-                  <td>{g.result ? `${g.result.score[1]}–${g.result.score[0]}` : "at"}</td>
-                  <td>
-                    <ClubCell l={l} id={g.home} />
-                  </td>
-                  <td>
-                    {g.result ? (
-                      <button onClick={() => openGame(g.id)}>
-                        Report{g.result.finish === "REG" ? "" : ", " + g.result.finish}
-                      </button>
-                    ) : (
-                      ""
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty>No games.</Empty>
-        )}
-      </section>
-    </div>
   );
 }
 function Bracket({ l }: { l: League }) {
