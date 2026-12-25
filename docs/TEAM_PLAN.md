@@ -184,7 +184,7 @@ Nothing to do.
 
 #### jsim19
 
-- New page **Inbox**: all messages, by kind or unread. Every message has a button that opens what it is about, and lists the players it names. Back returns to the same message.
+- New page **Inbox**: all messages, by kind or unread. Every message has a button that opens what it is about, and lists the players it names. Back returns to the same message. [Pull request 33](https://github.com/MichaelMTT/Project-Chayka/pull/33)
 - New page **Calendar**, moved out of League: the month with your games, plus the dates of the league's year, hearings, offer sheets, trade offers and players expected back.
 - Home shows the 12 newest messages and links to the inbox. A message there opens its subject too.
 - What a message is about comes from its title, in `subjects.mts`, so older careers work and the career format stays 5. A title without a rule opens the page for its kind, so add a line there for a new message.
