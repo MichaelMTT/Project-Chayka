@@ -41,7 +41,16 @@ class Setup {
                     }
                 }
                 File.WriteAllText(Path.Combine(stage,".complete"),Name);
-                Directory.Move(stage,dir);
+                // A virus scanner may still hold the new files open, and Windows then refuses to rename the folder.
+                for(int wait=0;;wait++){
+                    try{Directory.Move(stage,dir);break;}
+                    catch(Exception e){
+                        if(!(e is IOException||e is UnauthorizedAccessException))throw;
+                        if(wait==120){try{Directory.Delete(stage,true);}catch(Exception){}throw;}
+                        label.Text="Waiting for Windows to check the files…";Application.DoEvents();
+                        System.Threading.Thread.Sleep(500);
+                    }
+                }
             }
             if(!File.Exists(exe))throw new IOException("Missing executable");
             if(check){

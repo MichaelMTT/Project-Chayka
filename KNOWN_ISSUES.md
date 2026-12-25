@@ -22,6 +22,6 @@ What is missing or unverified in the game. The save tools have [their own list](
 
 ## Not tested
 
-- Nobody has clicked through the installer. Only its contents were checked.
+- Nobody has clicked through the installer. Its contents were unpacked and that copy was played by a script.
 - Windows on ARM, macOS and Linux.
 - Screen readers. Keyboard use was only tried in parts.

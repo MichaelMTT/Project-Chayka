@@ -16,6 +16,13 @@ jobs:
       - run: npm ci
       - run: npm run test:js
       - run: npm run package
+      - name: Play the packaged app and the unpacked installer
+        shell: bash
+        run: |
+          release/Project-Chayka-*-win-x64/"Project Chayka.exe" --smoke
+          mkdir "$RUNNER_TEMP/setup" && cp release/Project-Chayka-Setup.exe "$RUNNER_TEMP/setup"
+          "$RUNNER_TEMP/setup/Project-Chayka-Setup.exe" --verify
+          "$RUNNER_TEMP"/setup/Verification/*/"Project Chayka.exe" --smoke
       - uses: actions/upload-artifact@v4
         with:
           name: project-chayka
