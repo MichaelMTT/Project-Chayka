@@ -54,7 +54,7 @@ In 0.1.3 both of us come near `market.mts`, because it reads `career` for games 
 3. Before asking for review, run `npm run typecheck`, `npm run test:js` and `npm run smoke`.
 4. The other one reviews. Merge when CI is green. Nobody merges their own work unread.
 5. Put your changelog line in the pull request text. **Do not edit** `CHANGELOG.md`, the version in `package.json` or `DEVELOPMENT_STATUS.md`. That way we never conflict there.
-6. When both are merged, Michael updates those files, builds the package, tags the version and fills in the timeline.
+6. When both are merged, Michael updates those files, builds the package, publishes it as a release in this private repository and fills in the timeline.
 
 If one of us is done early, start the next version on a branch, but merge it only after this one is closed. If a step turns out too big, split it and add a version here.
 
@@ -109,10 +109,10 @@ If jsim19 has a save, run the report on a copy, never on the original. Write
 only the totals and reasons in the pull request, no player data. Never commit
 saves, real rosters, photos, logos, credentials or personal paths.
 
-Also ask jsim19 to install the game by hand with Project-Chayka-Setup.exe,
-which Michael provides: open it from the Start menu, play a week, close it,
-open it again and check that the career is still there. Note the Windows
-version and anything odd.
+Also ask jsim19 to install the game by hand. Project-Chayka-Setup.exe is in
+the v0.1.0 release on the repository's Releases page. Open the game from the
+Start menu, play a week, close it, open it again and check that the career is
+still there. Note the Windows version and anything odd.
 
 Finish: run npm run typecheck, npm run test:js and npm run smoke. Because the
 import starts in the save companion, also run npm run build. Push the branch
