@@ -270,3 +270,43 @@ test("a finished game can be watched again from the start", async () => {
   assert.equal(c.over, false);
   c.close();
 });
+
+test("the moments of a finished game can be watched one by one or in a row", async () => {
+  const x = await load(),
+    setup = setupOf(x);
+  const c = await x.MatchController.open(x.liveEngine, setup, { log: [], mode: "Instant" });
+  c.play(true);
+  await watch(c, () => c.report);
+  c.time = c.seen = c.tape.end;
+  const goals = x.moments(c.tape.events, "Goals");
+  assert.equal(
+    goals.filter((e) => e.type === "goal").length,
+    c.tape.events.filter((e) => e.type === "goal").length,
+  );
+  const all = x.moments(c.tape.events, "All of them");
+  for (const kind of x.kinds) {
+    const list = x.moments(c.tape.events, kind);
+    assert.ok(list.every((e, i) => all.includes(e) && (!i || e.t >= list[i - 1].t)));
+    assert.equal(
+      x.moments(c.tape.events, kind, "home").length + x.moments(c.tape.events, kind, "away").length,
+      list.length,
+    );
+  }
+  assert.ok(goals.length > 1, "this test needs a game with two goals");
+  const seen = [];
+  c.watchAll(goals);
+  await watch(c, () => {
+    if (c.replay && seen.at(-1) !== c.replay.event) seen.push(c.replay.event);
+    return !c.replay;
+  });
+  assert.deepEqual(seen, goals);
+  assert.equal(c.time, c.tape.end, "and the game is at its end again");
+  // Choosing one stops the row.
+  c.watchAll(goals);
+  c.watch(goals[1]);
+  await watch(c, () => !c.replay);
+  assert.equal(c.queue.length, 0);
+  c.watchAll([]);
+  assert.equal(c.replay, null);
+  c.close();
+});

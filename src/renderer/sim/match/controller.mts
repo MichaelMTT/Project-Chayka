@@ -39,6 +39,8 @@ export class MatchController {
   readonly recorded: boolean;
   autoReplay: boolean;
   replay: Replay | null = null;
+  /** Moments still to come when several are watched in a row */
+  queue: MatchEvent[] = [];
   /** The goal being celebrated */
   goal: { event: MatchEvent; left: number } | null = null;
   /** Shown between periods until the user goes on */
@@ -134,7 +136,11 @@ export class MatchController {
     if (this.replay) {
       const r = this.replay;
       this.time += dt * r.speed;
-      if (this.time >= r.to) this.endReplay();
+      if (this.time >= r.to) {
+        const next = this.queue.shift();
+        if (next) this.#show(next);
+        else this.endReplay();
+      }
       this.#paint();
       return;
     }
@@ -272,13 +278,24 @@ export class MatchController {
   }
   /** Moves within what has been seen. */
   seek(t: number) {
-    if (this.replay) this.replay = null;
+    this.replay = null;
+    this.queue = [];
     this.goal = this.intermission = null;
     this.time = Math.max(0, Math.min(this.seen, t));
     this.over = this.finished && this.time >= this.tape.end - 0.001;
     this.#tell();
   }
   watch(event: MatchEvent, auto = false) {
+    this.queue = [];
+    this.#show(event, auto);
+  }
+  /** Plays moments one after another. Ending the replay ends all of them. */
+  watchAll([first, ...rest]: MatchEvent[]) {
+    if (!first) return;
+    this.queue = rest;
+    this.#show(first);
+  }
+  #show(event: MatchEvent, auto = false) {
     const back = this.replay?.back ?? this.time;
     const resume = this.replay?.resume ?? (auto || this.playing);
     this.replay = {
@@ -296,6 +313,7 @@ export class MatchController {
   endReplay() {
     if (!this.replay) return;
     const { back, resume } = this.replay;
+    this.queue = [];
     this.replay = null;
     this.time = back;
     this.playing = resume && !this.over;

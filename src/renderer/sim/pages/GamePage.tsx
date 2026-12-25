@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ScoreGrid, TeamStats, PlayerLines } from "../match/MatchCentre";
 import type { MatchController } from "../match/controller.mts";
+import { Moments } from "../match/Moments";
 import { Reports, periodName } from "../analytics/charts";
 import { clubName, clubOf, longDate } from "../franchise/core.mts";
 import { clock } from "../franchise/records.mts";
@@ -43,8 +44,9 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
   const r = game.result!;
   const own = [game.home, game.away].includes(l.user);
   const { match, error } = useFinishedGame(own ? game.id : null);
-  const [tab, setTab] = useState<"Summary" | "Players" | "Analytics">("Summary");
-  const state = match?.state();
+  const [tab, setTab] = useState<"Summary" | "Moments" | "Players" | "Analytics">("Summary");
+  // Always the end of the game, wherever a moment on the Moments tab has gone.
+  const state = match?.tape.state(match.tape.end);
   return (
     <main className="work fx-page">
       <div className="fx-actions">
@@ -66,7 +68,7 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
       {own && match && (
         <Tabs
           label="Game report"
-          list={["Summary", "Players", "Analytics"] as const}
+          list={["Summary", "Moments", "Players", "Analytics"] as const}
           value={tab}
           onChange={setTab}
         />
@@ -147,6 +149,7 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
           </section>
         </div>
       )}
+      {tab === "Moments" && match && <Moments match={match} user={l.user} />}
       {tab === "Players" && match && state && (
         <div className="fx-columns">
           {[1, 0].map((i) => (

@@ -31,6 +31,26 @@ export const inMode = (e: MatchEvent, mode: Mode) =>
   mode === "Goals only"
     ? e.type === "goal" || (e.type === "shootout" && e.outcome === "goal")
     : e.importance >= least[mode];
+export const kinds = ["Goals", "Chances", "Penalties", "All of them"] as const;
+export type Kind = (typeof kinds)[number];
+/** The plays of a game worth going back to, in order */
+export const moments = (events: MatchEvent[], kind: Kind, side?: string) =>
+  events.filter((e) => {
+    if (side && e.side !== side) return false;
+    const goal = inMode(e, "Goals only"),
+      penalty = e.type === "penalty";
+    // A shot that went in is there as its goal.
+    const chance =
+      (e.type === "shot" && e.outcome !== "goal" && e.importance >= least.Extended) ||
+      (e.type === "shootout" && e.outcome !== "goal");
+    return kind === "Goals"
+      ? goal
+      : kind === "Penalties"
+        ? penalty
+        : kind === "Chances"
+          ? goal || chance
+          : goal || chance || penalty;
+  });
 /** One stretch of play worth showing, with its buildup and what came straight after */
 export type Window = { from: number; to: number; events: MatchEvent[] };
 const LEAD = 8,

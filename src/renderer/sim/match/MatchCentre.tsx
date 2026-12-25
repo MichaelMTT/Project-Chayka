@@ -472,7 +472,7 @@ function OnIce({ state, setup, onIce }: { state: GameState; setup: MatchSetup; o
   );
 }
 /** Engines that name the shot write the whole sentence. The others get one here. */
-function playText(e: MatchEvent, setup: MatchSetup) {
+export function playText(e: MatchEvent, setup: MatchSetup) {
   const p =
     e.type === "shot" &&
     !e.shotType &&
