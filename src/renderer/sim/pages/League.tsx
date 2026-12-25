@@ -353,6 +353,12 @@ function Leaders({ l }: { l: League }) {
           onChange={setClub}
         />
       </div>
+      {+year !== l.season && (
+        <p className="fx-muted">
+          Players who have retired since are not listed. The game keeps their career totals, not
+          each season.
+        </p>
+      )}
       <Table<R>
         key={kind}
         label="Statistics"

@@ -105,7 +105,10 @@ Nothing yet.
 
 #### jsim19
 
-Nothing yet.
+- A retired player keeps career totals for the regular season, the playoffs and the affiliate, instead of every season line. The player page shows them. Players who still play keep every season.
+- The statistics of an earlier season no longer list players who have retired since, and the page says so.
+- Careers use format 4. An older career is converted when it is opened. This cannot be undone, because the season lines are gone once it is saved.
+- For Michael: `create.mts` still makes new careers in format 3, because it is your file in this version. They become 4 when they are opened, or at the first training camp. `upgrade.mts` from 0.2.0 has to run `keepTotals` for formats 1 to 3, and take 4 as well.
 
 ### 0.2.0
 

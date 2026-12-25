@@ -66,7 +66,9 @@ import {
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
 import { restrictedDay } from "./restricted.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
+import { keepTotals } from "./totals.mts";
 import type { Focus, Game, League, Player, Position, Ratings, Series, Staff } from "./types.mts";
+import { SCHEMA } from "./upgrade.mts";
 
 export const gamesOn = (l: League, date: string) => l.schedule.filter((g) => g.date === date);
 export const userGame = (l: League) =>
@@ -527,6 +529,7 @@ function openCamp(l: League) {
   l.series = [];
   l.season++;
   l.phase = "Training camp";
+  l.schema = SCHEMA;
   l.hearings = [];
   l.sheets = [];
   l.talks = {};
@@ -548,6 +551,8 @@ function openCamp(l: League) {
       retire(l, p);
     } else if (p.status !== "retired" && p.status !== "pool")
       p.growth.push({ season: l.season, overall: ovr });
+    // The last season is filed by now, so nothing more is added.
+    keepTotals(p);
   }
   l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};

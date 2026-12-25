@@ -117,9 +117,9 @@ test("a career saved by the first version opens, and upgrading twice changes not
   const before = JSON.stringify(old);
   const next = x.checkLeague(old);
   assert.equal(JSON.stringify(old), before, "the original is not touched");
-  assert.equal(next.schema, 3);
+  assert.equal(next.schema, 4);
   assert.deepEqual(x.upgrade(next), next);
-  assert.deepEqual(next, l);
+  assert.deepEqual(next, { ...l, schema: 4 });
   const g = next.schedule[0];
   next.date = g.date;
   assert.ok((await x.liveEngine.result(x.setupFor(next, g))).score);

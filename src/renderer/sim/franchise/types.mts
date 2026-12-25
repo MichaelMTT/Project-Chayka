@@ -24,6 +24,14 @@ export type SeasonLine = StatLine & {
   otl: number;
   so: number;
 };
+/** The sum of a retired player's season lines */
+export type CareerTotal = Omit<SeasonLine, "season" | "playoffs" | "clubId"> & {
+  seasons: number;
+  first: number;
+  last: number;
+  /** In the order the player joined them */
+  clubs: string[];
+};
 export type ClauseKind = "NMC" | "NTC" | "M-NTC";
 export type Clause = {
   kind: ClauseKind;
@@ -77,9 +85,12 @@ export type Player = {
   suspension: { reason: string; games: number } | null;
   focus: Focus;
   drafted: { year: number; round: number; overall: number; clubId: string } | null;
+  /** Empty for a retired player once the season is filed. See totals.mts. */
   career: SeasonLine[];
   /** Seasons with the affiliate, kept apart from league totals */
   minors?: SeasonLine[];
+  /** Retired players only */
+  totals?: { regular?: CareerTotal; playoffs?: CareerTotal; affiliate?: CareerTotal };
   abilities?: Ability[];
   /** 0 to 100. Left out means 60. */
   morale?: number;
@@ -256,7 +267,8 @@ export type AffiliateGame = {
   finish?: Finish;
 };
 export type League = {
-  schema: 3;
+  /** A new career starts at 3. It becomes 4 when it is opened, or at its first training camp. */
+  schema: 3 | 4;
   id: string;
   config: Config;
   /** Where the roster came from */
