@@ -3,6 +3,7 @@ import { live020 } from "./frozen/live-0.2.0/index.mts";
 import { live030 } from "./frozen/live-0.3.0/index.mts";
 import { live040 } from "./frozen/live-0.4.0/index.mts";
 import { live050 } from "./frozen/live-0.5.0/index.mts";
+import { live060 } from "./frozen/live-0.6.0/index.mts";
 import { liveEngine } from "./liveEngine.mts";
 import { previewEngine } from "./preview.mts";
 
@@ -11,7 +12,15 @@ import { previewEngine } from "./preview.mts";
  * stay so games recorded on them still open. Before changing how the live engine plays, freeze the
  * version that has been released and add it here.
  */
-const known: SimulationEngine[] = [liveEngine, live050, live040, live030, live020, previewEngine];
+const known: SimulationEngine[] = [
+  liveEngine,
+  live060,
+  live050,
+  live040,
+  live030,
+  live020,
+  previewEngine,
+];
 let active: SimulationEngine = liveEngine;
 export function registerEngine(engine: SimulationEngine) {
   if (!SUPPORTED_CONTRACTS.includes(engine.info.contract))

@@ -4,7 +4,7 @@ import { overallAs } from "../franchise/core.mts";
 import { Energy, Rating, Tabs } from "./parts";
 
 type Spot = {
-  group: "forwards" | "defence" | "powerPlay" | "penaltyKill" | "goalies";
+  group: "forwards" | "defence" | "powerPlay" | "penaltyKill" | "extra" | "goalies";
   unit: number;
   at: number;
 };
@@ -17,12 +17,18 @@ const groups = {
     spots: ["Point", "Left", "Bumper", "Right", "Net"],
   },
   penaltyKill: { title: "Penalty kill", unit: "Unit", spots: ["F", "F", "D", "D"] },
+  extra: {
+    title: "Goalie pulled",
+    unit: "",
+    spots: ["LW", "C", "RW", "Point", "Net", "Extra"],
+  },
   goalies: { title: "Goalies", unit: "", spots: ["Starter", "Backup"] },
 } as const;
 const views = {
   "Even strength": ["forwards", "defence"],
   "Power play": ["powerPlay"],
   "Penalty kill": ["penaltyKill"],
+  "Goalie pulled": ["extra"],
   Goalies: ["goalies"],
 } as const satisfies Record<string, readonly Spot["group"][]>;
 type View = keyof typeof views;
@@ -31,10 +37,13 @@ const about: Record<View, string> = {
     "Any healthy skater on the roster can play here. Playing out of position costs overall.",
   "Power play": "Only skaters who are on a line or pair can play here.",
   "Penalty kill": "Only skaters who are on a line or pair can play here.",
+  "Goalie pulled":
+    "These six play when your goalie leaves for an extra attacker. Only skaters who are on a line or pair.",
   Goalies: "Any healthy goalie on the roster can start.",
 };
 const unitOf = (l: Lines, s: Spot): string[] =>
-  s.group === "goalies" ? l.goalies : l[s.group][s.unit];
+  s.group === "goalies" ? l.goalies : s.group === "extra" ? (l.extra ?? []) : l[s.group][s.unit];
+const special = (g: Spot["group"]) => g === "powerPlay" || g === "penaltyKill" || g === "extra";
 const same = (a: Spot | null, b: Spot) =>
   !!a && a.group === b.group && a.unit === b.unit && a.at === b.at;
 
@@ -75,7 +84,7 @@ export function LineEditor({
     const dressed = new Set([...next.forwards.flat(), ...next.defence.flat()]);
     if ((target.group === "forwards" || target.group === "defence") && !dressed.has(old))
       // The player coming in takes over any special-teams spot of the one going out.
-      for (const u of [...next.powerPlay, ...next.penaltyKill]) {
+      for (const u of [...next.powerPlay, ...next.penaltyKill, next.extra ?? []]) {
         const k = u.indexOf(old);
         if (k >= 0) u[k] = u.includes(id) ? [...dressed].find((x) => !u.includes(x))! : id;
       }
@@ -123,7 +132,7 @@ export function LineEditor({
     ? players.filter(
         (p) =>
           (p.position === "G") === (held.group === "goalies") &&
-          (held.group === "powerPlay" || held.group === "penaltyKill" ? dressed.has(p.id) : true),
+          (special(held.group) ? dressed.has(p.id) : true),
       )
     : [];
   return (
@@ -142,7 +151,12 @@ export function LineEditor({
       </div>
       {views[view].map((group) => {
         const g = groups[group];
-        const units = group === "goalies" ? [lines.goalies] : lines[group];
+        const units =
+          group === "goalies"
+            ? [lines.goalies]
+            : group === "extra"
+              ? [lines.extra ?? []]
+              : lines[group];
         return (
           <section key={group}>
             <h3>{g.title}</h3>
@@ -151,7 +165,7 @@ export function LineEditor({
                 key={unit}
                 className="le-unit"
                 style={{
-                  gridTemplateColumns: `${g.unit ? "1.4rem " : ""}repeat(${g.spots.length},minmax(0,1fr))`,
+                  gridTemplateColumns: `${g.unit ? "1.4rem " : ""}repeat(${g.spots.length > 5 ? 3 : g.spots.length},minmax(0,1fr))`,
                 }}
               >
                 {g.unit && <b aria-label={`${g.unit} ${unit + 1}`}>{unit + 1}</b>}
@@ -161,7 +175,7 @@ export function LineEditor({
           </section>
         );
       })}
-      {scratches && spare.length > 0 && view !== "Power play" && view !== "Penalty kill" && (
+      {scratches && spare.length > 0 && !special(views[view][0]) && (
         <section>
           <h3>Scratches</h3>
           <p className="fx-muted">

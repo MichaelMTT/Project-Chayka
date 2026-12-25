@@ -54,6 +54,9 @@ const PERIOD = 1200 * TICKS;
 const OVERTIME = 300 * TICKS;
 const BENCH_Y = -41;
 const NET = 89;
+/** The chance that a shot at an empty net goes in, if nobody blocks it */
+const openNet = (v: { distance: number; angle: number }) =>
+  clamp(0.68 - v.distance / 190 - v.angle / 300, 0.06, 0.9);
 
 /** Rating points an ability is worth in its own situation, by tier */
 const GIFT = [0, 4, 7, 11];
@@ -122,6 +125,8 @@ type Team = {
   ice: Skater[];
   goalie: Skater;
   pulled: boolean;
+  /** The extra-attacker unit is out, or on its way */
+  six: boolean;
   manualNet: boolean;
   timeout: boolean;
   wantTimeout: boolean;
@@ -289,6 +294,7 @@ export class LiveMatch {
         ice: [],
         goalie: byId.get(s.lines.goalies[0])!,
         pulled: false,
+        six: false,
         manualNet: false,
         timeout: true,
         wantTimeout: false,
@@ -473,8 +479,9 @@ export class LiveMatch {
     const L = t.lines;
     const f = L.forwards[t.line].map(at),
       d = L.defence[t.pair].map(at);
-    const want: [slot: number, p: Skater | undefined][] =
-      special === "pp"
+    const want: [slot: number, p: Skater | undefined][] = this.sixOut(t, mine)
+      ? L.extra!.map((id, k): [number, Skater] => [k, at(id)])
+      : special === "pp"
         ? L.powerPlay[t.unit].map((id, k): [number, Skater] => [[3, 0, 1, 2, 4][k], at(id)])
         : special === "pk"
           ? L.penaltyKill[t.unit].map((id, k): [number, Skater] => [[1, 0, 3, 4][k], at(id)])
@@ -486,7 +493,9 @@ export class LiveMatch {
               [2, f[2]],
             ];
     const slots =
-      special === "pk" && mine === 3 ? want.filter(([s]) => s !== 0) : want.slice(0, mine);
+      special === "pk" && mine === 3
+        ? want.filter(([s]) => s !== 0)
+        : want.slice(0, t.six ? 6 : mine);
     if (this.threes && slots.length > 3 && mine > 3) slots[3] = [2, f[2]];
     const next: Skater[] = [];
     const put = (slot: number, p: Skater) => {
@@ -553,6 +562,18 @@ export class LiveMatch {
       this.emit("coaching", null, "New lines are out.", { side: t.side });
     }
   }
+  /** Skaters more than the other club, with the sixth one while the net is empty */
+  private upBy(t: Team) {
+    const foe = this.teams[1 - t.i];
+    return t.count + Number(t.pulled) - foe.count - Number(foe.pulled);
+  }
+  /** The extra-attacker unit plays while the net is empty, until its legs are gone. */
+  private sixOut(t: Team, count: number) {
+    const unit = t.lines.extra;
+    if (!unit || !t.pulled || this.threes || count < 5) return (t.six = false);
+    const legs = unit.reduce((n, id) => n + t.byId.get(id)!.energy, 0) / unit.length;
+    return (t.six = legs > (t.six ? 30 : 45));
+  }
   /** Chooses the next forward line: rested, and used by its share of the ice time. */
   private nextLine(t: Team) {
     const foe = this.teams[1 - t.i];
@@ -607,6 +628,14 @@ export class LiveMatch {
       ) > 0;
     const f = t.ice.filter((p) => p.slot < 3),
       d = t.ice.filter((p) => p.slot === 3 || p.slot === 4);
+    if (this.sixOut(t, t.count)) {
+      const waits = (from: number, to: number) =>
+        t.lines.extra!.slice(from, to).some((id) => !t.byId.get(id)!.on);
+      if (whistle) this.deploy(t, true);
+      else if (old(f) && waits(0, 3)) this.deploy(t, false, "forwards");
+      else if (old(d) && waits(3, 5)) this.deploy(t, false, "defence");
+      return;
+    }
     if (t.special) {
       if (old(t.ice)) {
         const rested = (k: number) =>
@@ -636,7 +665,17 @@ export class LiveMatch {
     if (on) {
       this.leaving.set(t.goalie, this.tick + 80);
       if (whistle) this.deploy(t, true);
-      else if (t.ice.length < 6) this.join(t, undefined, 5);
+      else if (t.ice.length < 6) {
+        const fresh = this.sixOut(t, t.count)
+          ? [...t.lines.extra!].reverse().map((id) => t.byId.get(id)!)
+          : [];
+        this.join(
+          t,
+          fresh.find((p) => this.ready(t, p) && !p.on),
+          5,
+          true,
+        );
+      }
     } else {
       if (!this.leaving.delete(t.goalie))
         Object.assign(t.goalie, { x: t.i ? 18 : -18, y: BENCH_Y, vx: 0, vy: 0 });
@@ -1109,7 +1148,7 @@ export class LiveMatch {
       const risk =
         p.orders.risk === "Take risks" ? 0.03 : p.orders.risk === "Safe plays" ? -0.03 : 0;
       const press = foe.plan === "press" || foe.tactics.forecheck === "2-1-2" ? 0.012 : 0;
-      const extra = this.teams[p.i].count > foe.count ? 0.045 : 0;
+      const extra = this.upBy(this.teams[p.i]) > 0 ? 0.045 : 0;
       const win = clamp(
         -extra +
           0.118 +
@@ -1348,7 +1387,7 @@ export class LiveMatch {
       (t.count > foe.count ? (t.staff.assistants - 60) * 0.012 : 0);
     // Nobody can go in while a teammate is still in the zone.
     const early = !inZone && t.ice.some((q) => q !== p && q.x * d > 25.5);
-    const pp = t.special === "pp" && inZone;
+    const pp = (t.special === "pp" || t.pulled) && inZone;
     let best: Skater | null = null,
       top = -0.2;
     for (const q of t.ice) {
@@ -1373,7 +1412,7 @@ export class LiveMatch {
         g / 170;
       if (inZone && at.x * d < 88) {
         const c = netView(at, d);
-        v += goalChance({ ...c, pressure: open < 5 ? 1 : 0 }) * (t.special === "pp" ? 8 : 5);
+        v += goalChance({ ...c, pressure: open < 5 ? 1 : 0 }) * (pp ? 8 : 5);
         if (at.x * d < 27.5) continue;
       }
       if (p.orders.risk === "Take risks") v += gain * 0.35 + (inZone ? 0.1 : 0);
@@ -1451,7 +1490,7 @@ export class LiveMatch {
         if (g > 3.4) continue;
         f.tried.add(q);
         const sharp =
-          (t.count > foe.count ? 0.175 : 0.225) +
+          (this.upBy(t) > 0 ? 0.175 : 0.225) +
           (q.r("defence") + q.a("stick") - 72) * 0.004 +
           (foe.staff.coach - 60) * 0.0006 +
           (t.count > foe.count ? (foe.staff.assistants - 60) * 0.0025 : 0) +
@@ -1508,8 +1547,8 @@ export class LiveMatch {
     const t = this.teams[p.i],
       foe = this.teams[1 - p.i];
     return (
-      0.25 +
-      (t.count > foe.count ? 0.02 : t.count < foe.count ? -0.1 : 0) +
+      0.285 +
+      (this.upBy(t) > 0 ? 0.02 : t.count < foe.count ? -0.1 : 0) +
       (p.i === 0 ? 0.035 : -0.035) -
       (foe.staff.goalies - 60) * 0.0035
     );
@@ -1520,7 +1559,12 @@ export class LiveMatch {
       foe = this.teams[1 - p.i],
       view = netView(p, d);
     if (view.distance > 68 && !foe.pulled) return false;
-    const value = foe.pulled ? 0.4 : goalChance({ ...view, pressure: press });
+    // From the far half a miss is icing, so a club brings the puck out first.
+    const value = foe.pulled
+      ? view.distance > 88
+        ? 0
+        : openNet(view) * 0.2
+      : goalChance({ ...view, pressure: press });
     const freq = [-0.08, -0.04, 0, 0.045, 0.09][
       ["Work for the best chance", "Selective", "Balanced", "Shoot more", "Shoot on sight"].indexOf(
         t.tactics.shooting,
@@ -1557,7 +1601,7 @@ export class LiveMatch {
       0.13 +
       (across ? 0.2 : 0) +
       (view.distance < 30 ? 0.1 : 0) +
-      (t.special === "pp" ? 0.09 : 0) +
+      (t.special === "pp" || t.pulled ? 0.09 : 0) +
       (t.tactics.shooting === "Work for the best chance" ? 0.03 : 0);
     if (this.rng() < chance) this.shoot(p, t, clamp((13 - near) / 9, 0, 1) * 0.8, across);
   }
@@ -1649,7 +1693,7 @@ export class LiveMatch {
     };
     // What the chance is worth to an average shooter against an average goalie. Statistics keep this
     // one, so goals above it are finishing and goals below it are goaltending.
-    const open = clamp(0.68 - view.distance / 190 - view.angle / 300, 0.06, 0.9);
+    const open = openNet(view);
     const xg = keeper ? goalChance({ ...chance, edge: -5.5 }) : open;
     const odds = keeper
       ? goalChance({
@@ -2094,7 +2138,8 @@ export class LiveMatch {
         py: puck.y * d,
         tactics: t.tactics,
         plan: t.plan,
-        edge: this.threes ? 0 : t.count - foe.count,
+        // Six attackers set up like a power play. Without the puck they defend as five.
+        edge: this.threes ? 0 : mine && t.pulled ? this.upBy(t) : t.count - foe.count,
         count: t.count,
       };
       const inZone = read.px > 25;
@@ -2432,9 +2477,11 @@ export class LiveMatch {
     t: Team,
     p?: Skater,
     slot = [1, 3, 0, 4, 2].find((s) => !t.ice.some((q) => q.slot === s)) ?? 2,
+    bench = false,
   ) {
-    const boxed = !!p && this.ready(t, p) && !p.on;
-    if (!boxed) {
+    const named = !!p && this.ready(t, p) && !p.on,
+      boxed = named && !bench;
+    if (!named) {
       const free = t.roster.filter((q) => this.ready(t, q) && !q.on);
       if (!free.length) return;
       const score = (q: Skater) =>
@@ -2498,6 +2545,7 @@ export class LiveMatch {
   }
   /** Changes the group that does not have the puck. */
   private rotateAround(t: Team, holder: Skater) {
+    if (t.six) return;
     const group = holder.slot < 3 ? "defence" : "forwards";
     const own = t.ice.filter((p) =>
       group === "forwards" ? p.slot < 3 : p.slot === 3 || p.slot === 4,

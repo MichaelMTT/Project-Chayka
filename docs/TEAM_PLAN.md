@@ -19,8 +19,12 @@ A version is closed when both parts are merged. There are no dates yet. Fill in 
 | **0.2.2** Smarter clubs | Clubs use player value in trades and free agency | Prospect comparison and ranked lists on the Scouting page | |
 | **0.2.3** Better hockey | Faceoffs, assists, defenders' points, penalties drawn | Clubs give young players and later draft picks a fair chance | |
 | **0.3.0** Your office | Finances and owner goals as pages of their own | Inbox and calendar as pages of their own | |
+| **0.3.1** Draft page | Nothing | The draft as a page of its own, out of Scouting | |
+| **0.4.0** Extra attacker | A unit for a pulled goalie, and a pulled goalie that helps | Nothing yet | |
+| **0.4.1** Moments | Watch a recorded game again by its moments | Nothing yet | |
+| **0.4.2** Coaching feedback | After a game: what worked, what did not, from its numbers | Nothing yet | |
 
-**Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.3.0 are in the [roadmap](../ROADMAP.md).
+**Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.4.2 are in the [roadmap](../ROADMAP.md).
 
 ## What each step must show
 
@@ -34,6 +38,10 @@ A version is closed when both parts are merged. There are no dates yet. Fill in 
 | 0.2.2 | Clubs get no worse, and no buyout spiral in 50 seasons | True ratings of prospects never appear on screen |
 | 0.2.3 | Closer to the targets in `docs/SIMULATION_REALISM.md`, with goals unchanged | More regulars from rounds 2 to 7. The figures in `docs/LEAGUE_BEHAVIOUR.md` updated |
 | 0.3.0 | Money adds up over 10 seasons | Every message opens what it is about, and Back returns to it |
+| 0.3.1 | | A whole draft can be done on the page, and Scouting still works |
+| 0.4.0 | The chosen six play, goals stay on target, older recordings still open | |
+| 0.4.1 | Every goal of a recorded game can be watched with one click | |
+| 0.4.2 | Every sentence can be traced to a number of that game | |
 
 ## Who changes what
 
@@ -49,6 +57,10 @@ The owner may edit the file during that version. Anyone else asks first.
 | 0.2.2 | `clubs.mts`, `market.mts` | `scouting.mts`, `Scouting.tsx` |
 | 0.2.3 | `src/renderer/engine/live.mts`, `value.mts` | `clubs.mts`, `growth.mts`, `lines.mts` |
 | 0.3.0 | Navigation, `store.ts`, finance rules and page | New inbox and calendar files |
+| 0.3.1 | No game code | `Scouting.tsx`, a new draft page |
+| 0.4.0 | `live.mts`, `contract.mts`, `lines.mts`, `LineEditor.tsx` | |
+| 0.4.1 | `match/`, `GamePage.tsx` | |
+| 0.4.2 | A new rules file, `GamePage.tsx` | |
 
 In 0.1.3 both of us come near `market.mts`, because it reads `career` for games played. Michael makes that one change for jsim19.
 
@@ -172,6 +184,28 @@ Nothing yet.
 - New page **Owner**: three goals a season, judged after the final. Trust sets how much you may spend on staff.
 - Careers from before open their books on their next day and get goals at the next training camp. The career format stays 5. Money adds up over 10 seasons.
 - For jsim19: the navigation bar has room for Inbox and Calendar down to 1024 pixels. Add a page in `pages` in `store.ts` and in `icons` and `views` in `App.tsx`, and to the list in `chayka-smoke.cjs`. Owner messages arrive in the news as kind "Club"; they can open the Owner page with `go("Owner")`. This version also added a few lines to `season.mts`, `storage.mts` and `types.mts`.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.3.1
+
+#### Michael
+
+Nothing to do.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.4.0
+
+#### Michael
+
+- You choose the six skaters who play when the goalie is pulled, under Roster, Lines, Goalie pulled, and from the bench during a match. Existing careers get a default unit.
+- Pulling the goalie now helps. One-goal games went from 38.5% to 40.7%, and goals are at the target. New match engine 0.7.0; games recorded on older engines still play.
+- For jsim19: `lines.mts` changed, which you edit in 0.2.3. New is `extraUnit`, and `repairLines` fills the unit in.
 
 #### jsim19
 
