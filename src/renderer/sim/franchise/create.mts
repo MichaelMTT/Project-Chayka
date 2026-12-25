@@ -261,9 +261,10 @@ export function makeClass(l: League, year: number) {
     const rank = i / count;
     const now = Math.round(clamp(66 - rank * 16 + bell(l) * 2.5, 40, 76));
     const p = makePlayer(l, position, now, 18, date);
-    // A few future stars, some regulars and a long tail. Ceilings still move after the draft.
+    // A few future stars, some regulars and a long tail. Ceilings still move after the draft, on
+    // average down, so the top has to start high enough to replace the stars who retire.
     p.potential = Math.round(
-      clamp(67.5 + 18 * Math.exp((-3.2 * rank) / deep) + strength + bell(l) * 3.5, now + 3, 97),
+      clamp(67.5 + 22 * Math.exp((-4.4 * rank) / deep) + strength + bell(l) * 3.5, now + 3, 97),
     );
     p.status = "pool";
     p.abilities = [];
