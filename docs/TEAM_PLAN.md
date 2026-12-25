@@ -130,7 +130,7 @@ Nothing yet.
 
 #### Michael
 
-- The game no longer reads NHL 27 saves. The save tools, their Python service, their tests and the button "NHL 27 saves" are gone. Careers and roster files are not affected.
+- The game no longer reads NHL 27 saves. The save tools, their Python service, their tests and the button "NHL 27 saves" are gone. Careers and roster files are not affected. [Pull request 21](https://github.com/MichaelMTT/Project-Chayka/pull/21)
 - For jsim19: this removes the import report from 0.1.1 and ends BL-002, so there is no 0.1.2 part for you. Go on with 0.1.3. Smarter clubs is now 0.2.2 and better hockey 0.2.3.
 
 #### jsim19
