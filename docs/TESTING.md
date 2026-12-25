@@ -7,13 +7,12 @@
 | `npm run typecheck` | Types | 2 s |
 | `npm run test:js` | Rules, engine, viewer, saving, value model, documents | 10 to 30 s |
 | `npm run smoke` | Opens the built app, starts a career, visits all nine pages, plays a week and loads the career again after a restart | 15 s |
-| `npm run test:python` | The optional NHL 27 save tools | 1 to 2 min |
 | `node scripts/careerlab.mjs 6 4` | Six careers on the live engine, checked after every season | 1 min |
 | `node scripts/leaguelab.mjs 4 10` | Contracts, ages and trades at full size, with a fast stand-in for the engine | 75 s |
 | `node scripts/warlab.mjs` | The value model | 1 min |
 | `node scripts/starlab.mjs` | How many stars draft classes produce, and why | 1 min |
 
-CI runs the build and both test suites. One Python test, a symbolic link check, fails on Windows accounts that may not create such links.
+CI runs the build and the tests.
 
 `careerlab` checks that no computer club is over the cap or the roster limit, every club can dress, everyone plays the same number of games, goals and wins add up, every season ends and the career can be saved and read. The user's club is run by the assistant.
 

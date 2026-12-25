@@ -3,7 +3,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource/barlow-condensed/latin-800.css";
-// The same theme layers as the 2.0.0 companion, in the same order.
+// Theme layers. Later ones override earlier ones, so the order matters.
 import "../styles/style.css";
 import "../styles/franchise.css";
 import "../styles/workspace-theme.css";

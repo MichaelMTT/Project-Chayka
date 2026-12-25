@@ -12,11 +12,12 @@ A version is closed when both parts are merged. There are no dates yet. Fill in 
 | --- | --- | --- | --- |
 | **0.1.0** Independent game | Done | | 2026-12-24 |
 | **0.1.1** Measure first | Measure lineup ratings and the number of stars over 30 seasons. Find out why stars disappear. Change no rating | Import report: say which players were left out, and why (BL-002, part 1). Click through the installer on your PC | |
-| **0.1.2** Right players | Fix the loss of players rated 90+ | Bring in the prospects that were wrongly left out (BL-002, part 2) | |
+| **0.1.2** Right players | Fix the loss of players rated 90+ | Dropped. There is no import from a save any more | |
 | **0.1.3** Smaller careers | Put every rating scale in one place, with no change in results | Keep totals for retired players instead of every season line. Saved careers go to format 4 | |
 | **0.2.0** New ratings | BL-001: lines at 88+, 84, 80 and 77. New engine version | Test Michael's branch before the merge: labs, an old career, a season played by hand | |
-| **0.2.1** Smarter clubs | Clubs use player value in trades and free agency | Prospect comparison and ranked lists on the Scouting page | |
-| **0.2.2** Better hockey | Faceoffs, assists, defenders' points, penalties drawn | Clubs give young players and later draft picks a fair chance | |
+| **0.2.1** Only the game | Remove the NHL 27 save tools and the import from a save | Nothing | |
+| **0.2.2** Smarter clubs | Clubs use player value in trades and free agency | Prospect comparison and ranked lists on the Scouting page | |
+| **0.2.3** Better hockey | Faceoffs, assists, defenders' points, penalties drawn | Clubs give young players and later draft picks a fair chance | |
 | **0.3.0** Your office | Finances and owner goals as pages of their own | Inbox and calendar as pages of their own | |
 
 **Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.3.0 are in the [roadmap](../ROADMAP.md).
@@ -26,11 +27,12 @@ A version is closed when both parts are merged. There are no dates yet. Fill in 
 | Version | Michael | jsim19 |
 | --- | --- | --- |
 | 0.1.1 | A lab result in `docs/validation` and the cause, written in `docs/SIMULATION_REALISM.md` | Players read = players brought over + players left out, with a reason for each |
-| 0.1.2 | The number of 90+ players stays level for 30 seasons | Every valid prospect arrives once, with the right club. A test for each cause found |
+| 0.1.2 | The number of 90+ players stays level for 30 seasons |  |
 | 0.1.3 | The same seed gives the same league as before | An old career opens, its totals are unchanged, and a 50-season save is clearly smaller than 10.3 MB |
 | 0.2.0 | All four targets met. Goals, payroll and trades stay in their ranges | A written test report on the pull request, with seeds and problems |
-| 0.2.1 | Clubs get no worse, and no buyout spiral in 50 seasons | True ratings of prospects never appear on screen |
-| 0.2.2 | Closer to the targets in `docs/SIMULATION_REALISM.md`, with goals unchanged | More regulars from rounds 2 to 7. The figures in `docs/LEAGUE_BEHAVIOUR.md` updated |
+| 0.2.1 | The game builds, tests and packages without them, and careers still open | |
+| 0.2.2 | Clubs get no worse, and no buyout spiral in 50 seasons | True ratings of prospects never appear on screen |
+| 0.2.3 | Closer to the targets in `docs/SIMULATION_REALISM.md`, with goals unchanged | More regulars from rounds 2 to 7. The figures in `docs/LEAGUE_BEHAVIOUR.md` updated |
 | 0.3.0 | Money adds up over 10 seasons | Every message opens what it is about, and Back returns to it |
 
 ## Who changes what
@@ -39,12 +41,13 @@ The owner may edit the file during that version. Anyone else asks first.
 
 | Version | Michael | jsim19 |
 | --- | --- | --- |
-| 0.1.1 | `scripts/leaguelab.mjs` | `fromSave.mts`, `importer.mts`, `Start.tsx`, `tests/js/saveBridge.test.cjs` |
-| 0.1.2 | `growth.mts`, `create.mts` | The same as in 0.1.1 |
+| 0.1.1 | `scripts/leaguelab.mjs` | `fromSave.mts`, `importer.mts`, `Start.tsx`, `saveBridge.test.cjs` |
+| 0.1.2 | `growth.mts`, `create.mts` | No game code |
 | 0.1.3 | `create.mts`, `growth.mts`, `market.mts`, and the scale in `fromSave.mts` | `storage.mts`, `upgrade.mts`, `types.mts`, `season.mts`, `PlayerPage.tsx`, and other places that read `career` |
 | 0.2.0 | Rating code and the engine | No game code |
-| 0.2.1 | `clubs.mts`, `market.mts` | `scouting.mts`, `Scouting.tsx` |
-| 0.2.2 | `src/renderer/engine/live.mts`, `value.mts` | `clubs.mts`, `growth.mts`, `lines.mts` |
+| 0.2.1 | Everything that belonged to the save tools, `Start.tsx` | No game code |
+| 0.2.2 | `clubs.mts`, `market.mts` | `scouting.mts`, `Scouting.tsx` |
+| 0.2.3 | `src/renderer/engine/live.mts`, `value.mts` | `clubs.mts`, `growth.mts`, `lines.mts` |
 | 0.3.0 | Navigation, `store.ts`, finance rules and page | New inbox and calendar files |
 
 In 0.1.3 both of us come near `market.mts`, because it reads `career` for games played. Michael makes that one change for jsim19.
@@ -92,11 +95,11 @@ Write only under your own name, so our branches do not conflict. Say what change
 #### Michael
 
 - The number of players rated 90 or more stays level for 30 seasons. Draft classes have higher ceilings at the top. A running career gets this with its next class. [Pull request 18](https://github.com/MichaelMTT/Project-Chayka/pull/18)
-- Known side effect: late in long careers a few good players start a season without a club. That is for 0.2.1.
+- Known side effect: late in long careers a few good players start a season without a club. Fixed in 0.2.0.
 
 #### jsim19
 
-Nothing yet.
+Dropped, see 0.2.1.
 
 ### 0.1.3
 
@@ -127,13 +130,24 @@ Nothing yet.
 
 #### Michael
 
+- The game no longer reads NHL 27 saves. The save tools, their Python service, their tests and the button "NHL 27 saves" are gone. Careers and roster files are not affected. [Pull request 21](https://github.com/MichaelMTT/Project-Chayka/pull/21)
+- For jsim19: this removes the import report from 0.1.1 and ends BL-002, so there is no 0.1.2 part for you. Go on with 0.1.3. Smarter clubs is now 0.2.2 and better hockey 0.2.3.
+
+#### jsim19
+
+Nothing to do.
+
+### 0.2.2
+
+#### Michael
+
 Nothing yet.
 
 #### jsim19
 
 Nothing yet.
 
-### 0.2.2
+### 0.2.3
 
 #### Michael
 
@@ -174,18 +188,13 @@ For each version:
 2. Do only jsim19's part, on jsim19's files. If something needs Michael's
    files or unfinished work, leave that piece out and say so.
 3. Add tests that fail without the change. Run npm run typecheck,
-   npm run test:js and npm run smoke, and npm run build if the import changed.
+   npm run test:js and npm run smoke.
 4. Write the change under jsim19's name in "Changes by version".
 5. Open a pull request titled "<version>: <what changed>", based on the branch
    you started from. Say what you tested and what you could not test.
 6. Start the next version. Do not merge anything.
 
-For 0.1.2, look first at the players the import report leaves out as "not held
-by an NHL club, and not marked as a free agent". On one save, 1,113 of them had
-a draft year from 2026 to 2029. Find out what these records are before you
-bring any over. Future draft prospects belong in draft classes, not among the
-free agents.
+Version 0.1.2 has no part for jsim19 any more. Start with 0.1.3.
 
-Use copies of saves, never originals, and write only totals in pull requests.
 Never commit saves, real rosters, photos, logos, credentials or personal paths.
 ```

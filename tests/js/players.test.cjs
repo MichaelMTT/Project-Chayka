@@ -5,18 +5,9 @@ const load = async () =>
   Object.assign(
     {},
     ...(await Promise.all(
-      [
-        "abilities",
-        "core",
-        "create",
-        "form",
-        "growth",
-        "market",
-        "morale",
-        "storage",
-        "towns",
-        "lines",
-      ].map((n) => import(f + n + ".mts")),
+      ["abilities", "core", "create", "form", "growth", "market", "morale", "storage", "lines"].map(
+        (n) => import(f + n + ".mts"),
+      ),
     )),
   );
 const league = (x, seed = 4) => x.createLeague({ ...x.defaultConfig(), seed });
@@ -161,14 +152,6 @@ test("careers from before abilities and morale still open and play on", async ()
   x.monthlyMorale(old);
   x.reviewAbilities(old);
   assert.ok(Array.isArray(p.abilities) && p.morale > 0);
-});
-
-test("only towns in one club's area count as home", async () => {
-  const { nearClub } = await load();
-  assert.equal(nearClub("MISSISSAUGA", "Canada"), "TOR");
-  assert.equal(nearClub("Montréal", "Canada"), "MTL");
-  assert.equal(nearClub("LONDON", "Canada"), undefined);
-  assert.equal(nearClub("Vancouver", "Sweden"), undefined);
 });
 
 test("the engine uses abilities, refuses wrong ones and ignores a missing field", async () => {

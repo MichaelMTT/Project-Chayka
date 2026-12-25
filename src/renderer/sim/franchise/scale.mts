@@ -2,9 +2,8 @@ import type { Position } from "../engine/contract.mts";
 
 /**
  * What counts as good in Project Chayka. Every number here is quality, not the rating people see.
- * engine/curve.mts turns one into the other. Lineups, salaries, growth, draft classes and the import from
- * NHL 27 all depend on the same scale, so a change here has to be measured as a whole:
- * docs/SIMULATION_REALISM.md. The match engine has its own curves, and season.mts still has the
+ * engine/curve.mts turns one into the other. Lineups, salaries, growth and draft classes all depend on
+ * the same scale, so a change here has to be measured as a whole: docs/SIMULATION_REALISM.md. The match engine has its own curves, and season.mts still has the
  * limits at which unsigned players stop.
  */
 
@@ -127,12 +126,3 @@ export const prospect = { sign: 68, keep: 73, early: 84 } as const;
 export const gifts = { from: 76, each: 0.31, tierFrom: 77, tierEach: 0.11 } as const;
 /** Points a game expected before a season is played: (overall - from) / span */
 export const scoring = { from: 68, span: 24 } as const;
-
-/**
- * NHL 27 rates its regulars higher and closer together than Project Chayka does. An overall of `from`
- * there is `to` here, and each point above or below counts `up` or `down`.
- */
-export const imported = {
-  skater: { from: 83.5, to: 78.6, up: 1.4, down: 0.85 },
-  goalie: { from: 83, to: 81, up: 1.1, down: 0.85 },
-} as const;

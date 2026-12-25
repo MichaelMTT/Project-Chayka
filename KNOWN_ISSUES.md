@@ -1,10 +1,9 @@
 # Known issues
 
-What is missing or unverified in the game. The save tools have [their own list](docs/companion/KNOWN_ISSUES.md).
+What is missing or unverified in the game.
 
 ## Open bugs
 
-- **BL-002 Missing prospects.** Not investigated yet. The game's own prospects are original, so this affects imported rosters and the save tools.
 - **Many stars, few late picks.** By 2042 a league has about 70 players rated 90 or more instead of 53, and picks from round 3 on hold about 15% of roster places instead of 30%. See [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
 - **Goalie value is mostly luck** within a season. See [PLAYER_VALUATION](docs/PLAYER_VALUATION.md).
 - **Long careers grow and slow down.** About 0.2 MB a season with 8 clubs, more with 32. See [TESTING](docs/TESTING.md).
@@ -13,7 +12,6 @@ What is missing or unverified in the game. The save tools have [their own list](
 
 - **Extra attacker.** The engine chooses who comes on when the goalie is pulled. There is no unit to set.
 - **Penalties drawn** are not recorded, so the value model only counts penalties taken.
-- **Clause lists from NHL 27 saves** are not in the save as far as is known. Such clauses show the size of the list and ask the player every time.
 - **Roster files exported from a career** leave clauses out.
 - **Careers made in Blue Line** do not appear by themselves. Export them there and import the file here.
 - **Injured reserve** is worked out from the injury length. You cannot place a player on it by hand.

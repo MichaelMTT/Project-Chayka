@@ -45,7 +45,7 @@ for (const f of ["chayka.cjs", "chayka-smoke.cjs"])
 cpSync("dist/franchise", path.join(app, "dist/franchise"), { recursive: true });
 cpSync("public/barlow-condensed-LICENSE.txt", path.join(app, "barlow-condensed-LICENSE.txt"));
 
-// The game must never ship the save tools, a save, a database or a path of the person who built it.
+// The game must never ship a save, a database or a path of the person who built it.
 const list = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? list(path.join(dir, e.name)) : [path.join(dir, e.name)],
@@ -85,7 +85,6 @@ execFileSync(
   `${process.env.SystemRoot}\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe`,
   [
     "/nologo",
-    "/define:CHAYKA",
     "/target:winexe",
     "/platform:x64",
     "/r:System.IO.Compression.dll",

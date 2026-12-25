@@ -6,7 +6,7 @@ description: Use when a bug is reported or a GitHub issue is picked up.
 # Bug triage
 
 1. Reproduce it with a seed: a failing test in `tests/js`, built on a small league.
-2. Name the layer: rule, page, import, saved data, engine, or a limit of the NHL 27 save tools. Such a limit must not become a rule of the game.
+2. Name the layer: rule, page, import, saved data or engine.
 3. Fix the cause where the question is answered once (table in `docs/ARCHITECTURE.md`). Do not patch the page.
 4. The message must name what is wrong and what to do.
 5. Try it in the running app.

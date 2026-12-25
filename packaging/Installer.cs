@@ -7,11 +7,7 @@ using System.Windows.Forms;
 using System.ComponentModel;
 
 class Setup {
-#if CHAYKA
     const string Name="Project Chayka", Exe="Project Chayka.exe", About="Your careers stay in your Windows account when you update.";
-#else
-    const string Name="Blue Line", Exe="BlueLine.exe", About="Faceoff RC15 and NHL 27 are required separately for in-game roster tools. Your game and saves will stay in place.";
-#endif
     [STAThread] static int Main(string[] args) {
         Application.EnableVisualStyles();
         bool check=args.Length==1 && args[0]=="--verify";

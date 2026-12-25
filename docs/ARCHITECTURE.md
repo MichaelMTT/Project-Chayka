@@ -15,7 +15,7 @@ src/renderer/sim/
 src/renderer/engine/live.mts   the current match engine
 ```
 
-Everything else in `src/renderer` and `src/main`, and all of `python`, `automation` and `vendor`, belongs to the optional NHL 27 save tools. The game does not import from them, except for the shared stylesheets, `components/SortHeading` and `models/format`.
+`src/renderer/styles` holds the stylesheets. `src/renderer/career` with `match.html` is an older match page, kept for its tests and not in the package.
 
 ## State and changes
 
