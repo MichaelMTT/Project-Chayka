@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScoreGrid, TeamStats, PlayerLines } from "../match/MatchCentre";
 import type { MatchController } from "../match/controller.mts";
 import { Moments } from "../match/Moments";
 import { Reports, periodName } from "../analytics/charts";
 import { clubName, clubOf, longDate } from "../franchise/core.mts";
+import { feedback, type Note } from "../franchise/feedback.mts";
 import { clock } from "../franchise/records.mts";
 import type { Game, League } from "../franchise/types.mts";
 import { Crest, Empty, Tabs } from "../ui/parts";
-import { back, openPlayer, reopen, replayGame, useFranchise } from "../ui/store";
+import { back, go, openPlayer, reopen, replayGame, useFranchise } from "../ui/store";
 
 /** Loads a stored game and runs it to the end so every report can read it. */
 export function useFinishedGame(gameId: string | null) {
@@ -39,6 +40,40 @@ export function useFinishedGame(gameId: string | null) {
     };
   }, [gameId]);
   return state;
+}
+/** What stood out for the user's bench, each with the number it comes from */
+function Feedback({ match, side }: { match: MatchController; side: "home" | "away" }) {
+  const { good, bad } = useMemo(
+    () => feedback(match.setup, match.tape.states, match.tape.events, side),
+    [match, side],
+  );
+  const list = (title: string, notes: Note[], none: string) => (
+    <section>
+      <h2>{title}</h2>
+      {notes.length ? (
+        <ul className="fx-notes">
+          {notes.map((n) => (
+            <li key={n.key}>
+              {n.text}
+              {n.look && notes === bad && (
+                <button className="fx-name" onClick={() => go("Roster", n.look)}>
+                  Open {n.look.toLowerCase()}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>{none}</Empty>
+      )}
+    </section>
+  );
+  return (
+    <div className="fx-columns">
+      {list("What worked", good, "Nothing stood out.")}
+      {list("What did not", bad, "Nothing stood out.")}
+    </div>
+  );
 }
 export function GamePage({ l, game }: { l: League; game: Game }) {
   const r = game.result!;
@@ -72,6 +107,9 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
           value={tab}
           onChange={setTab}
         />
+      )}
+      {tab === "Summary" && match && (
+        <Feedback match={match} side={game.home === l.user ? "home" : "away"} />
       )}
       {(tab === "Summary" || !match) && (
         <div className="fx-columns">

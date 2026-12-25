@@ -250,6 +250,18 @@ Nothing yet.
 
 Nothing yet.
 
+### 0.4.2
+
+#### Michael
+
+- The page of a finished game starts with what worked and what did not, up to three of each: chances, finishing, goalie, special teams, faceoffs, penalties, zone entries, giveaways, periods, lines and pairs.
+- Each sentence states numbers of that game. The game says something only when it is far from a usual game. Notes do not say why it happened. [Pull request 27](https://github.com/MichaelMTT/Project-Chayka/pull/27)
+- The rules are in `feedback.mts`. When the match engine changes, run `feedbacklab.mjs` and update the usual values.
+
+#### jsim19
+
+Nothing yet.
+
 ## Prompt for jsim19
 
 Paste this into Codex or Claude Code, opened in a clone of `MichaelMTT/Project-Chayka`. It works for every version.
