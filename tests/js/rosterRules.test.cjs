@@ -11,7 +11,6 @@ const load = async () =>
         "clubs",
         "core",
         "create",
-        "fromSave",
         "lines",
         "market",
         "negotiate",
@@ -345,9 +344,8 @@ test("BL-010 a modified clause blocks the clubs on its list, and an unknown list
   p.contract.clause = { kind: "M-NTC", clubs: [foe] };
   assert.equal(x.clauseStops(l, p, foe), "listed");
   assert.equal(x.clauseStops(l, p, other), null);
-  // What an NHL 27 save gives: a size, and no clubs.
-  p.contract.clause = x.clauseFrom({ file: { clauses: [1], clauseTeams: [14] } });
-  assert.deepEqual(p.contract.clause, { kind: "M-NTC", size: 14 });
+  // What a roster file may give: a size, and no clubs.
+  p.contract.clause = { kind: "M-NTC", size: 14 };
   for (const id of [foe, other]) assert.equal(x.clauseStops(l, p, id), "unknown");
   assert.match(x.clauseText(l, p), /blocks 14 clubs that are not recorded/);
   assert.match(

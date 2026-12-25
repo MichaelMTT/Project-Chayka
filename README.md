@@ -44,7 +44,3 @@ npm start
 | [ASSETS](docs/ASSETS.md) | Where every font, name and picture comes from |
 | [WORLD_SIMULATION](docs/WORLD_SIMULATION.md), [HISTORICAL_SCENARIOS](docs/HISTORICAL_SCENARIOS.md) | Plans only. Nothing is built |
 | [MIGRATION](MIGRATION.md), [DECISIONS](DECISIONS.md), [CHANGELOG](CHANGELOG.md) | Where the code came from, why, and what changed |
-
-## NHL 27 save tools
-
-The repository also holds the Blue Line companion, which reads and edits NHL 27 franchise saves. It is optional, is not part of the game's package, and starts with `npm run companion`. See [its own README](docs/companion/README.md).

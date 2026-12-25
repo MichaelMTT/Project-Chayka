@@ -5,30 +5,15 @@ import { checkConfig, createLeague, defaultConfig } from "../franchise/create.mt
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
-import { handoverKey, type Handover } from "../franchise/fromSave.mts";
 import type { Config } from "../franchise/types.mts";
 import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Crest, Pick } from "../ui/parts";
 import { Backups } from "../ui/Backups";
-import { ImportSummary } from "../ui/ImportSummary";
 import { demo, enter, fail, remove, useFranchise } from "../ui/store";
 
-/** Set when the page runs in the desktop app, which can switch to the NHL 27 save tools. */
-const desktop = (window as { ice?: { page?: (name: "saves") => Promise<void> } }).ice;
-/** Players sent over from a save. They are read once, then removed. */
-function sent(): Handover | null {
-  try {
-    const raw = localStorage.getItem(handoverKey);
-    return raw ? (JSON.parse(raw) as Handover) : null;
-  } catch {
-    return null;
-  }
-}
 export function Start() {
-  const [from] = useState(sent);
-  const [making, setMaking] = useState(!!from);
-  useEffect(() => localStorage.removeItem(handoverKey), []);
+  const [making, setMaking] = useState(false);
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const read = () =>
@@ -41,7 +26,7 @@ export function Start() {
         fail(Error("Saved careers could not be read. " + String(e)));
       });
   useEffect(() => void read(), []);
-  if (making) return <Create from={from} onBack={() => setMaking(false)} />;
+  if (making) return <Create onBack={() => setMaking(false)} />;
   return (
     <main className="work fx-page fx-start">
       <h1>Franchise</h1>
@@ -58,9 +43,6 @@ export function Start() {
         >
           Play an exhibition
         </button>
-        {desktop?.page && (
-          <button onClick={() => void desktop.page!("saves").catch(fail)}>NHL 27 saves</button>
-        )}
         <input
           ref={file}
           hidden
@@ -84,11 +66,6 @@ export function Start() {
           }}
         />
       </div>
-      {location.search.includes("saves=failed") && (
-        <p className="fx-muted">
-          The NHL 27 save tools could not start. Project Chayka careers work without them.
-        </p>
-      )}
       <h2>Your careers</h2>
       {saved && !saved.length && (
         <p className="fx-empty">No careers yet. Start one, or import a career file.</p>
@@ -134,14 +111,11 @@ export function Start() {
     </main>
   );
 }
-function Create({ onBack, from }: { onBack: () => void; from: Handover | null }) {
-  const [c, setConfig] = useState<Config>(() => ({ ...defaultConfig(), ...from?.config }));
-  const [short, setShort] = useState(from?.user ?? "NOR");
-  const [data, setData] = useState<Checked | null>(() =>
-    from ? readRosterFile(JSON.stringify(from.file), "save.json") : null,
-  );
+function Create({ onBack }: { onBack: () => void }) {
+  const [c, setConfig] = useState<Config>(defaultConfig);
+  const [short, setShort] = useState("NOR");
+  const [data, setData] = useState<Checked | null>(null);
   const [agreed, agree] = useState(false);
-  const saved = !!from && data?.file.name === from.file.name;
   const [error, setError] = useState("");
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
@@ -162,7 +136,7 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
   const wrong = [
     ...checkConfig(config),
     ...(data?.errors ?? []),
-    ...(data && !agreed && !saved ? ["Confirm that you may use this data."] : []),
+    ...(data && !agreed ? ["Confirm that you may use this data."] : []),
   ];
   const amount = (k: "cap" | "floor" | "minimum", label: string) => (
     <div className="fx-field">
@@ -196,14 +170,7 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
     try {
       enter(
         data
-          ? leagueFromFile(
-              config,
-              data,
-              chosen,
-              saved
-                ? "From the user's own NHL 27 save."
-                : "The user confirmed they may use this data.",
-            )
+          ? leagueFromFile(config, data, chosen, "The user confirmed they may use this data.")
           : createLeague(c, chosen.toLowerCase()),
       );
     } catch (e) {
@@ -213,7 +180,6 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
   return (
     <main className="work fx-page">
       <h1>New career</h1>
-      {saved && from.report && <ImportSummary report={from.report} />}
       <div className="fx-create">
         <section>
           <h2>Choose your club</h2>
@@ -325,23 +291,10 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
                   {n}
                 </p>
               ))}
-              {saved ? (
-                <p className="fx-muted">
-                  The career starts on opening night of {c.startYear}. Results so far, injuries,
-                  staff and traded picks stay in your save, which is not changed. Ratings are
-                  converted to Project Chayka&apos;s scale, so most players show a lower overall
-                  than in NHL 27.
-                </p>
-              ) : (
-                <label className="fx-check">
-                  <input
-                    type="checkbox"
-                    checked={agreed}
-                    onChange={(e) => agree(e.target.checked)}
-                  />{" "}
-                  I own this data or have permission to use it.
-                </label>
-              )}
+              <label className="fx-check">
+                <input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} />{" "}
+                I own this data or have permission to use it.
+              </label>
               <button onClick={() => setData(null)}>Use the original players instead</button>
             </>
           )}

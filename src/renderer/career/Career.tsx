@@ -39,7 +39,7 @@ const initial = () => {
     };
   }
 };
-export function Standalone({ onBack }: { onBack?: () => void }) {
+export function Standalone() {
   const [state, setState] = useState(initial);
   const career = state.career;
   const [clubId, setClubId] = useState(availableClubs()[0].id);
@@ -142,20 +142,6 @@ export function Standalone({ onBack }: { onBack?: () => void }) {
               <ClubMark club={controlled} />
               <strong>{controlled.name}</strong>
             </>
-          )}
-          {onBack && (
-            <button
-              onClick={() => {
-                if (
-                  !match ||
-                  career?.results.some((r) => r.fixtureId === match.fixture.id) ||
-                  window.confirm("Leave this match without recording its result?")
-                )
-                  onBack();
-              }}
-            >
-              Companion mode
-            </button>
           )}
         </div>
       </header>

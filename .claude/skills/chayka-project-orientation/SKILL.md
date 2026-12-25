@@ -6,7 +6,7 @@ description: Start here for any work on Project Chayka. Explains what the game i
 # Project orientation
 
 1. Read `DEVELOPMENT_STATUS.md`, then the part of `docs/ARCHITECTURE.md` you need. Open issues are on GitHub under labels `P0` to `P2`.
-2. The game is `src/renderer/sim` and `src/renderer/engine`. `python`, `automation`, `vendor` and the rest of `src/renderer` are the optional NHL 27 save tools. Leave them alone unless the task names them.
+2. The game is `src/renderer/sim` and `src/renderer/engine`. `scripts` holds the labs.
 3. Pick the skill for the area you change.
 
 ## Commands
@@ -15,5 +15,5 @@ description: Start here for any work on Project Chayka. Explains what the game i
 
 ## Never
 - Commit saves, game files, photos, logos, credentials, personal paths or anything in `release/`.
-- Make the game depend on Python, a network, a save or another game.
+- Make the game depend on Python, a network or another game, or read the saves of one.
 - Say something works without having run it. Write what was not tested.

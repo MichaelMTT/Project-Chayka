@@ -31,14 +31,16 @@ Tag `baseline/blue-line-3ad6290` is branch `michael/standalone-app` with its ful
 | Match engine | `src/renderer/engine/live.mts` | **The game** |
 | Earlier engines | `src/renderer/sim/engine/frozen` | Kept so old recordings open |
 | Older career page | `src/renderer/career`, `match.html` | Kept for its tests. Not in the package |
-| Save companion | `src/renderer/pages`, `src/main/desktop.cjs`, `python`, `automation`, `vendor` | Optional, `npm run companion`. Not in the package |
 | Labs | `scripts` | In use |
-| Companion documents | `docs/companion` | Moved from `docs` and the root |
 | Session logs | `docs/archive` | History only |
+
+## Removed
+
+The NHL 27 save tools (the Blue Line companion), their documents and the import from a save were removed in 0.2.1. Commit `2cdf630` is the last one that has them.
 
 ## Changed names
 
-- The start file is `src/main/chayka.cjs` instead of `src/main/desktop.cjs`.
+- The start file is `src/main/chayka.cjs` instead of `desktop.cjs`.
 - The database is `project-chayka` instead of `blue-line-franchise`, in a new data folder. To move a career, export it in Blue Line's settings and import the file.
 - The names inside files stayed: roster format `blue-line-roster`, career ids `bl-…`, engine id `blue-line-live`.
 

@@ -42,7 +42,6 @@ Four leagues of 32 clubs over 31 seasons (`node scripts/leaguelab.mjs 4 31 --fro
 
 - **Games.** Engine 0.5.0 on the new ratings played the same 120 games as 0.4.0 on the old ones, to the last statistic.
 - **Depth.** Fourth lines used to climb 2.4 points in 30 seasons, because drafts brought more regulars than a new league has. Classes now have more at the top and less behind it, late bloomers start lower, and there are more defenders and goalies in a class. `scripts/supplylab.mjs` shows the supply in ten seconds.
-- **Import.** An NHL 27 player at 90 stays 90, and one at 84 becomes 83. Before, they became 88 and 79.
 
 Averages of 2047 to 2056:
 

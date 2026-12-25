@@ -1,7 +1,5 @@
 dist/
 node_modules/
 release/
-trials/
-vendor/
 # Frozen engines must not change, not even in layout
 src/renderer/sim/engine/frozen/

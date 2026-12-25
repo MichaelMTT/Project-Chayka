@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { matches } from "../../models/format";
+import { matches } from "../ui/find";
 import { askToWaive, clauseStops } from "../franchise/clauses.mts";
 import {
   ageOf,

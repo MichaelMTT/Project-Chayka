@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useSort, type Column, type Sort } from "../../components/SortHeading";
+import { useSort, type Column, type Sort } from "./SortHeading";
 import { Empty } from "./parts";
 
 export type Col<T> = Column<T> & { show?: (row: T) => ReactNode };

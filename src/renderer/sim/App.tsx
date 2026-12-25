@@ -13,7 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { matches } from "../models/format";
+import { matches } from "./ui/find";
 import { engine } from "./engine/registry.mts";
 import { clubName, clubOf, longDate, overall } from "./franchise/core.mts";
 import { recordText } from "./franchise/records.mts";

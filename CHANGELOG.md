@@ -1,6 +1,6 @@
 # Changelog
 
-Earlier versions belong to the Blue Line companion: [docs/companion/CHANGELOG.md](docs/companion/CHANGELOG.md).
+Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).
 
 ## 0.1.0, independent foundation
 
