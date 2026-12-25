@@ -6,13 +6,14 @@
 | --- | --- | --- |
 | `npm run typecheck` | Types | 2 s |
 | `npm run test:js` | Rules, engine, viewer, saving, value model, documents | 10 to 30 s |
-| `npm run smoke` | Opens the built app, starts a career, visits all nine pages, plays a week and loads the career again after a restart | 15 s |
+| `npm run smoke` | Opens the built app, starts a career, visits every page, plays a week and loads the career again after a restart | 15 s |
 | `node scripts/careerlab.mjs 6 4` | Six careers on the live engine, checked after every season | 1 min |
 | `node scripts/leaguelab.mjs 4 10` | Contracts, ages and trades at full size, with a fast stand-in for the engine | 75 s |
 | `node scripts/warlab.mjs` | The value model | 1 min |
 | `node scripts/liftlab.mjs` | What a rating point is worth by place in the lineup | 3 min |
 | `node scripts/regardlab.mjs 2` | Whether value follows a player to another club | 1 min |
 | `node scripts/clublab.mjs 6 5` | New club judgement against the old, in the same leagues | 10 min |
+| `node scripts/moneylab.mjs 5 10` | Money and owner goals of one club over ten seasons | 1 min |
 | `node scripts/starlab.mjs` | How many stars draft classes produce, and why | 1 min |
 
 CI runs the build and the tests.

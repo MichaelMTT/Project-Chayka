@@ -1,5 +1,6 @@
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
+import { staffBudget } from "../franchise/office.mts";
 import { dismiss, hire } from "../franchise/season.mts";
 import type { League, Staff, StaffRole } from "../franchise/types.mts";
 import { Rating } from "../ui/parts";
@@ -32,7 +33,8 @@ export function StaffPage({ l }: { l: League }) {
       <div className="fx-head">
         <h1>Staff</h1>
         <span className="fx-muted">
-          {money(payroll(l, l.user).staff)} a season. Staff do not count against the cap.
+          {money(payroll(l, l.user).staff)} of the {money(staffBudget(l))} a season the owner
+          allows. Staff do not count against the cap.
         </span>
       </div>
       <Table

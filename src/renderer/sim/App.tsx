@@ -1,8 +1,10 @@
 import {
   ArrowLeftRight,
+  Banknote,
   CalendarDays,
   ChartNoAxesCombined,
   FastForward,
+  Handshake,
   House,
   Search,
   Settings2,
@@ -22,9 +24,11 @@ import type { League } from "./franchise/types.mts";
 import { MatchCentre } from "./match/MatchCentre";
 import { Analytics } from "./pages/Analytics";
 import { Contracts } from "./pages/Contracts";
+import { Finances } from "./pages/Finances";
 import { GamePage } from "./pages/GamePage";
 import { Home } from "./pages/Home";
 import { LeaguePage } from "./pages/League";
+import { Owner } from "./pages/Owner";
 import { PlayerPage } from "./pages/PlayerPage";
 import { Roster } from "./pages/Roster";
 import { Scouting } from "./pages/Scouting";
@@ -55,6 +59,8 @@ const icons = {
   League: Trophy,
   Analytics: ChartNoAxesCombined,
   Staff: UserCog,
+  Finances: Banknote,
+  Owner: Handshake,
   Settings: Settings2,
 };
 const views = {
@@ -66,6 +72,8 @@ const views = {
   League: LeaguePage,
   Analytics,
   Staff: StaffPage,
+  Finances,
+  Owner,
   Settings: SettingsPage,
 };
 

@@ -177,7 +177,10 @@ Nothing to do.
 
 #### Michael
 
-Nothing yet.
+- New page **Finances**: income, costs, a forecast, home crowds, earlier seasons, and a ticket price you set. [Pull request 24](https://github.com/MichaelMTT/Project-Chayka/pull/24)
+- New page **Owner**: three goals a season, judged after the final. Trust sets how much you may spend on staff.
+- Careers from before open their books on their next day and get goals at the next training camp. The career format stays 5. Money adds up over 10 seasons.
+- For jsim19: the navigation bar has room for Inbox and Calendar down to 1024 pixels. Add a page in `pages` in `store.ts` and in `icons` and `views` in `App.tsx`, and to the list in `chayka-smoke.cjs`. Owner messages arrive in the news as kind "Club"; they can open the Owner page with `go("Owner")`. This version also added a few lines to `season.mts`, `storage.mts` and `types.mts`.
 
 #### jsim19
 

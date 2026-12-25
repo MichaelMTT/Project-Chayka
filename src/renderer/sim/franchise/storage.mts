@@ -141,6 +141,15 @@ export function checkLeague(v: unknown): League {
     !/^\d{4}-\d\d-\d\d$/.test(l.date)
   )
     fail("Data is missing.");
+  const o = l.office;
+  if (
+    o &&
+    (!o.book?.in ||
+      !o.book.out ||
+      ![o.price, o.interest, o.trust, o.book.open].every(Number.isFinite) ||
+      ![o.past, o.goals, o.reviews, o.home].every(Array.isArray))
+  )
+    fail("The finances are damaged.");
   const clubs = new Set(l.clubs.map((c) => c.id));
   if (!clubs.has(l.user)) fail("Your club is missing.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))

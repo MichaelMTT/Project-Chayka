@@ -18,6 +18,7 @@ import { makeClause, usualClause } from "./clauses.mts";
 import { trait } from "./form.mts";
 import { autoLines } from "./lines.mts";
 import { clubSeeds, conferences, divisions, person } from "./names.mts";
+import { openOffice } from "./office.mts";
 import type {
   Club,
   Config,
@@ -495,5 +496,6 @@ export function finishLeague(l: League) {
   makeClass(l, config.startYear);
   for (const p of Object.values(l.players))
     if (p.status !== "pool") p.growth.push({ season: l.season, overall: overall(p) });
+  openOffice(l);
 }
 export { ageOn };
