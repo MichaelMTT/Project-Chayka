@@ -2,7 +2,9 @@
 
 Working paper for the two of us. It stays in this private repository and is not part of the packaged game.
 
-The work is cut into small versions. In each one, both of us open **one pull request**, on different files. When both are merged, the version is closed and the next one starts. There are no dates yet. Fill in the last column as we go.
+The work is cut into small versions. In each one, both of us open **one pull request**, on different files. **Nobody waits.** When your part of a version is up, note it under [changes by version](#changes-by-version) and start your part of the next one. Michael reviews and merges the pull requests later, one at a time, in version order.
+
+A version is closed when both parts are merged. There are no dates yet. Fill in the last column as we go.
 
 ## Timeline
 
@@ -49,76 +51,135 @@ In 0.1.3 both of us come near `market.mts`, because it reads `career` for games 
 
 ## How a version works
 
-1. Update `main` and make a branch: `michael/0.1.1-star-count` or `jsim19/0.1.1-import-report`.
-2. Open a draft pull request early, so the other can see it. Keep it to one subject.
-3. Before asking for review, run `npm run typecheck`, `npm run test:js` and `npm run smoke`.
-4. The other one reviews. Merge when CI is green. Nobody merges their own work unread.
-5. Put your changelog line in the pull request text. **Do not edit** `CHANGELOG.md`, the version in `package.json` or `DEVELOPMENT_STATUS.md`. That way we never conflict there.
-6. When both are merged, Michael updates those files, builds the package, publishes it as a release in this private repository and fills in the timeline.
+1. Make a branch named after you and the version, such as `michael/0.1.2-keep-stars`. Start it from **your own branch of the version before**, or from `main` if that one is merged.
+2. Do your part of that version only, on the files listed for you.
+3. Run `npm run typecheck`, `npm run test:js` and `npm run smoke`.
+4. Write what changed in your place under [changes by version](#changes-by-version), in the same branch.
+5. Open the pull request. Start its title with the version, such as `0.1.2: Keep the number of stars level`. If your branch started from an unmerged one, choose that branch as the base, so the pull request shows only the new work.
+6. Go on with the next version. Do not wait for a review, a merge or the other person.
 
-If one of us is done early, start the next version on a branch, but merge it only after this one is closed. If a step turns out too big, split it and add a version here.
+**If you need something the other one has not finished,** leave that piece out, say so in the pull request, and go on.
+
+**If a review asks for changes,** make them on the branch of that version and merge it into your later branches.
+
+### Merging
+
+Michael merges, one pull request at a time and lowest version first. Before each merge: read the change, check that CI is green, and run the checks again if `main` has moved. After it, point the next pull request at `main`.
+
+When both parts of a version are in, Michael updates `CHANGELOG.md` from the list below, sets the version in `package.json`, updates `DEVELOPMENT_STATUS.md`, builds the package and publishes it as a release in this private repository. Nobody edits those three files in a normal pull request, so they never conflict.
+
+If a step turns out too big, split it and add a version here.
 
 **Never commit** saves, game files, real rosters, photos, logos, credentials or personal paths.
 
+## Changes by version
+
+Write only under your own name, so our branches do not conflict. Say what changed for the player or the project, and link the pull request.
+
+### 0.1.1
+
+#### Michael
+
+- The labs measure each line and where star players come from. A new league starts with more stars than the draft can replace. No rating changed. [Pull request 17](https://github.com/MichaelMTT/Project-Chayka/pull/17)
+
+#### jsim19
+
+- The start page says how many players of an NHL 27 save are brought over, and lists who is left out and why. [Pull request 16](https://github.com/MichaelMTT/Project-Chayka/pull/16), merged
+- The 0.1.0 installer was tried by hand on Windows 11.
+
+### 0.1.2
+
+#### Michael
+
+Nothing yet.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.1.3
+
+#### Michael
+
+Nothing yet.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.2.0
+
+#### Michael
+
+Nothing yet.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.2.1
+
+#### Michael
+
+Nothing yet.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.2.2
+
+#### Michael
+
+Nothing yet.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.3.0
+
+#### Michael
+
+Nothing yet.
+
+#### jsim19
+
+Nothing yet.
+
 ## Prompt for jsim19
 
-Paste this into Codex or Claude Code, opened in a clone of `MichaelMTT/Project-Chayka`.
+Paste this into Codex or Claude Code, opened in a clone of `MichaelMTT/Project-Chayka`. It works for every version.
 
 ```text
 You are working with jsim19 on Project Chayka, an independent hockey management
-game. Your task is jsim19's half of version 0.1.1 and nothing else.
+game. Do jsim19's part of the next version that has no pull request from
+jsim19 yet, then go on with the one after it. Never wait for Michael, a review
+or a merge.
 
-Read first: AGENTS.md, CLAUDE.md, DEVELOPMENT_STATUS.md, docs/TEAM_PLAN.md, and
-the skills chayka-project-orientation and chayka-roster-import in .claude/skills.
+Read first: AGENTS.md, CLAUDE.md, DEVELOPMENT_STATUS.md, docs/TEAM_PLAN.md on
+the latest main, and the skill in .claude/skills for the area you change.
+docs/TEAM_PLAN.md says what the version contains, which files are yours, what
+it must show, and how to branch, record and submit it. Follow it.
 
-Setup: Node 22.18 or later. Run npm ci, then npm run typecheck, npm run test:js
-and npm run smoke. If something fails before you change anything, stop and tell
-jsim19. Make the branch jsim19/0.1.1-import-report from the latest main.
+For each version:
+1. Branch from jsim19's branch of the version before, or from main if that is
+   merged. Run the checks before changing anything. If they fail, tell jsim19.
+2. Do only jsim19's part, on jsim19's files. If something needs Michael's
+   files or unfinished work, leave that piece out and say so.
+3. Add tests that fail without the change. Run npm run typecheck,
+   npm run test:js and npm run smoke, and npm run build if the import changed.
+4. Write the change under jsim19's name in "Changes by version".
+5. Open a pull request titled "<version>: <what changed>", based on the branch
+   you started from. Say what you tested and what you could not test.
+6. Start the next version. Do not merge anything.
 
-Problem (issue 2, BL-002): prospects are missing after a career is brought over
-from an NHL 27 save. rosterFromSave in src/renderer/sim/franchise/fromSave.mts
-leaves players out without saying so:
-- a position that is not C, LW, RW, LD, RD or G, or no overall
-- a club's player with status 0 but no salary or no term
-- a player of an NHL club with a status other than 0 or 1
-- an unsigned player with a status other than 255
-- unsigned players past the best 30 centres, 40 wingers, 40 defenders, 16 goalies
-Check this list against the code. It was made by reading, not by testing.
+For 0.1.2, look first at the players the import report leaves out as "not held
+by an NHL club, and not marked as a free agent". On one save, 1,113 of them had
+a draft year from 2026 to 2029. Find out what these records are before you
+bring any over. Future draft prospects belong in draft classes, not among the
+free agents.
 
-Build:
-1. A report of the import: how many players were read, how many were brought
-   over as signed, rights or unsigned, and how many were left out for each
-   reason. For each player left out, keep name, position, club if known, and
-   the reason. Also list likely duplicates by name and birth date, without
-   removing any.
-2. The numbers must add up: read = brought over + left out.
-3. Show it on the start page before the career is created: totals first, then
-   a list that can be opened and searched by name.
-4. Tests with invented players: one for each reason, one for a duplicate, and
-   one for the sum. Extend tests/js/saveBridge.test.cjs.
-
-Do not change which players are brought over. That is version 0.1.2. This step
-shows us what to fix. Do not guess why a real player is missing.
-
-Edit only fromSave.mts, importer.mts, Start.tsx, their tests, and new files of
-your own. If you need the save reader in python or the pages of the save
-companion, stop and ask Michael. Do not edit CHANGELOG.md, DEVELOPMENT_STATUS.md
-or the version in package.json.
-
-If jsim19 has a save, run the report on a copy, never on the original. Write
-only the totals and reasons in the pull request, no player data. Never commit
-saves, real rosters, photos, logos, credentials or personal paths.
-
-Also ask jsim19 to install the game by hand. Project-Chayka-Setup.exe is in
-the v0.1.0 release on the repository's Releases page. Open the game from the
-Start menu, play a week, close it, open it again and check that the career is
-still there. Note the Windows version and anything odd.
-
-Finish: run npm run typecheck, npm run test:js and npm run smoke. Because the
-import starts in the save companion, also run npm run build. Push the branch
-and open a pull request to main titled "0.1.1: Report players left out of an
-import". Say what changed, what you tested and what you could not test, and
-include one changelog line. Do not merge it and do not start 0.1.2.
+Use copies of saves, never originals, and write only totals in pull requests.
+Never commit saves, real rosters, photos, logos, credentials or personal paths.
 ```
-
-For later versions, use the same prompt with the version, task, files and proof from the tables above.
