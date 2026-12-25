@@ -124,8 +124,8 @@ const typeLift: Record<ShotType, number> = {
 /** Chance that an unblocked attempt scores. Assumed weights, tuned to league totals. */
 export function goalChance(c: Chance) {
   const z =
-    -1.31 -
-    0.05 * c.distance -
+    -1.555 -
+    0.039 * c.distance -
     0.016 * Math.max(0, c.angle - 8) +
     (c.type ? typeLift[c.type] : 0) +
     (c.rebound ? 0.5 : 0) +

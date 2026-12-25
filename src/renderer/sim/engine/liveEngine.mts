@@ -21,7 +21,7 @@ import {
 const info: EngineInfo = {
   id: "blue-line-live",
   name: "Blue Line Live",
-  version: "0.3.0",
+  version: "0.4.0",
   contract: CONTRACT_VERSION,
   preview: false,
   models: ["matching", "instruction", "tactics", "lines", "goalie", "empty-net", "timeout"],

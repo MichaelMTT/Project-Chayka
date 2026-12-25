@@ -1,4 +1,6 @@
 import {
+  daysBetween,
+  available,
   ageOf,
   clamp,
   clubName,
@@ -41,17 +43,29 @@ const change = (l: League, edit: (next: League) => void) => {
 /** The most a player in the minors takes off the cap */
 export const buried = 1_150_000;
 export function payroll(l: League, clubId: string) {
-  // Someone on waivers counts as sent down already, or the calendar could never move on.
-  const all = roster(l, clubId),
-    active = all.filter((p) => !onWaivers(l, p)),
-    minors = [...roster(l, clubId, "minors"), ...all.filter((p) => onWaivers(l, p))];
-  const sum = (list: Player[]) => list.reduce((n, p) => n + hit(p), 0);
-  const base = sum(active);
-  const stash = minors.reduce((n, p) => n + Math.max(0, hit(p) - buried), 0);
-  const retained = keptBy(l, clubId).reduce((n, r) => n + r.amount, 0);
-  const dead = l.dead.filter((d) => d.clubId === clubId).reduce((n, d) => n + d.amount, 0);
-  // Long-term injuries give relief once the player is out for 24 more days.
-  const relief = sum(active.filter((p) => p.injury && p.injury.until > addDays(l.date, 24)));
+  const waived = new Set(l.waivers.map((w) => w.playerId)),
+    away = addDays(l.date, 24),
+    reserve = addDays(l.date, 7);
+  let base = 0,
+    stash = 0,
+    retained = 0,
+    relief = 0,
+    count = 0;
+  // Called for every club every day, so everything comes from one pass.
+  for (const id in l.players) {
+    const p = l.players[id];
+    if (p.contract?.retained)
+      for (const r of p.contract.retained) if (r.clubId === clubId) retained += r.amount;
+    if (p.clubId !== clubId) continue;
+    // Someone on waivers counts as sent down already, or the calendar could never move on.
+    if (p.status === "club" && !waived.has(id)) {
+      base += hit(p);
+      if (!p.injury || p.injury.until < reserve) count++;
+      // Long-term injuries give relief once the player is out for 24 more days.
+      if (p.injury && p.injury.until > away) relief += hit(p);
+    } else if (p.status === "club" || p.status === "minors") stash += Math.max(0, hit(p) - buried);
+  }
+  const dead = l.dead.reduce((n, d) => n + (d.clubId === clubId ? d.amount : 0), 0);
   const used = base + stash + dead + retained - relief;
   return {
     active: base,
@@ -61,9 +75,25 @@ export function payroll(l: League, clubId: string) {
     relief,
     used,
     space: l.config.cap - used,
-    count: active.filter((p) => !onReserve(l, p)).length,
-    staff: l.staff.filter((s) => s.clubId === clubId).reduce((n, s) => n + s.salary, 0),
+    count,
+    staff: l.staff.reduce((n, s) => n + (s.clubId === clubId ? s.salary : 0), 0),
   };
+}
+/** How many players a club needs at each position to dress a team */
+export const dressed = { G: 2, D: 6, C: 4, W: 8 } as const;
+/**
+ * Players past the roster limit who can be sent down. A club with many short injuries may go over the
+ * limit, because everyone who is left has to play.
+ */
+export function spare(l: League, clubId: string) {
+  const over = payroll(l, clubId).count - l.config.roster;
+  if (over <= 0) return 0;
+  const fit = roster(l, clubId).filter((p) => available(l, p));
+  const extra = (Object.keys(dressed) as (keyof typeof dressed)[]).reduce(
+    (n, g) => n + Math.max(0, fit.filter((p) => group(p.position) === g).length - dressed[g]),
+    0,
+  );
+  return Math.min(over, extra);
 }
 /** Salary a club still pays for players it traded away */
 export const keptBy = (l: League, clubId: string) =>
@@ -110,16 +140,23 @@ export function asks(l: League, p: Player, clubId: string): Ask {
   let salary = worth(ovr, l.config) * (own ? 1 : 1.05);
   if (club.plan === "Rebuilding" && age > 28) salary *= 1.08;
   if (club.plan === "Contending" && age > 30) salary *= 0.95;
-  // Unsigned players lower their price as the season goes on.
-  if (p.status === "free" && (l.phase === "Regular season" || l.phase === "Training camp"))
-    salary *= 0.85;
+  // Unsigned players lower their price week by week after the market opens.
+  if (p.status === "free") {
+    const opened = seasonDates(l.phase === "Free agency" ? l.season : l.season - 1).market;
+    const weeks = Math.max(0, daysBetween(opened, l.date) / 7);
+    salary *= clamp(1.03 - weeks * 0.045, 0.4, 1);
+  }
   if (entryDeal(p))
     return {
       salary: Math.max(l.config.minimum, Math.round((l.config.cap * 0.0095) / 25000) * 25000),
       years: 3,
       reason: "Entry-level contract",
     };
-  const years = age >= 35 ? 1 : age >= 32 ? 2 : age < 24 ? 3 : ovr >= 82 ? 6 : 3;
+  // Good players want long deals, but few run past the age of 37.
+  const wish = ovr >= 87 ? 8 : ovr >= 84 ? 7 : ovr >= 80 ? 5 : ovr >= 76 ? 3 : 2;
+  const years = clamp(Math.min(wish, age < 24 ? 3 : 8, 38 - age), 1, 8);
+  // The cap rises during a long deal, and agents count on part of that.
+  salary *= 1 + ((l.config.capGrowth ?? 0) / 100) * (years - 1) * 0.3;
   return {
     salary: Math.max(l.config.minimum, Math.round(salary / 25000) * 25000),
     years,
@@ -254,7 +291,8 @@ function freshNumber(l: League, p: Player) {
       .filter((q) => q !== p && q.clubId === p.clubId)
       .map((q) => q.number),
   );
-  for (let n = p.number; used.has(p.number); p.number = n) n = 2 + (n % 97);
+  // An organisation with more players than numbers shares one.
+  for (let i = 0; i < 97 && used.has(p.number); i++) p.number = 2 + (p.number % 97);
 }
 export const buyoutCost = (p: Player) => ({
   amount: Math.round((hit(p) * 2) / 3 / 2 / 25000) * 25000,
@@ -426,7 +464,7 @@ export function pickValue(l: League, k: Pick, forClub: string) {
   );
 }
 /** Worst record first */
-function standing(l: League) {
+export function standing(l: League) {
   const pts = new Map(l.clubs.map((c) => [c.id, 0]));
   for (const g of l.schedule) {
     if (!g.result || g.series) continue;
@@ -735,32 +773,54 @@ export function incomingOffer(l: League) {
 }
 
 // Free agents signed by other clubs
-export function clubsShop(l: League, tries: number) {
+export function clubsShop(l: League, tries: number, only?: string) {
   const free = Object.values(l.players)
-    .filter((p) => p.status === "free")
-    .sort((a, b) => overall(b) - overall(a));
+    .filter((p) => p.status === "free" && ageOf(l, p) >= 20)
+    .sort((a, b) => overall(b) - overall(a))
+    .slice(0, 160);
   for (let i = 0; i < tries; i++) {
-    const club = pick(l, l.clubs);
+    const club = only ? clubOf(l, only) : pick(l, l.clubs);
     if (club.id === l.user) continue;
-    const cap = payroll(l, club.id);
-    if (cap.count >= l.config.roster) continue;
-    const own = roster(l, club.id);
-    const need = { C: 4, W: 8, D: 6, G: 2 } as const;
-    const short = (["G", "D", "C", "W"] as const).filter(
-      (g) => own.filter((p) => group(p.position) === g).length < need[g],
+    const cap = payroll(l, club.id),
+      own = roster(l, club.id);
+    const below = cap.used < l.config.floor;
+    const spots = l.config.roster - cap.count;
+    const depth = Object.fromEntries(
+      (["G", "D", "C", "W"] as const).map((g) => [
+        g,
+        own.filter((p) => group(p.position) === g).sort((a, b) => overall(b) - overall(a)),
+      ]),
     );
-    const p = free.find(
-      (x) =>
-        x.status === "free" &&
-        (!short.length || short.includes(group(x.position))) &&
-        asks(l, x, club.id).salary <
-          cap.space - (l.config.roster - cap.count - 1) * l.config.minimum * 1.6,
-    );
-    if (!p) continue;
-    const ask = asks(l, p, club.id);
-    sign(l, p, club.id, {
-      salary: ask.salary,
-      years: clamp(ask.years - Number(roll(l) < 0.4), 1, 8),
+    let best: Player | undefined,
+      top = 0;
+    for (const p of free) {
+      if (p.status !== "free") continue;
+      const g = group(p.position),
+        same = depth[g],
+        age = ageOf(l, p);
+      // What the club gains over the last player who dresses at this position
+      let gain = overall(p) - (same[dressed[g] - 1] ? overall(same[dressed[g] - 1]) : 58);
+      if (same.length > dressed[g] + 2 && gain < 4) continue;
+      if (club.plan === "Rebuilding" && age > 30) gain -= 4;
+      if (gain <= top || (spots <= 0 && gain < 2)) continue;
+      const keep = Math.max(0, spots - 1) * l.config.minimum * 1.5;
+      if (asks(l, p, club.id).salary > cap.space - keep) continue;
+      best = p;
+      top = gain;
+    }
+    if (!best) continue;
+    const ask = asks(l, best, club.id);
+    const years = clamp(ask.years - Number(roll(l) < 0.35), 1, 8);
+    if (spots <= 0) {
+      const last = depth[group(best.position)].at(-1);
+      if (!last || last.injury || last.contract!.years > 2) continue;
+      last.status = "minors";
+    }
+    sign(l, best, club.id, {
+      // A club that has to reach the salary floor pays more.
+      salary: below ? Math.round((ask.salary * 1.15) / 25000) * 25000 : ask.salary,
+      years,
+      noTrade: overall(best) >= 81 && ageOf(l, best) >= 27 && years >= 3 && roll(l) < 0.45,
     });
   }
 }

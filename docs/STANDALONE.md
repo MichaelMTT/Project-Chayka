@@ -25,7 +25,7 @@ NHL 27 rates regulars higher and closer together (average 83.5, spread 4) than B
 
 ## Next
 
-1. Compare our games with NHL 27 box scores and tune the engine as a new version. Freeze 0.3.0 first.
+1. Close the gaps listed in [LEAGUE_BEHAVIOUR.md](LEAGUE_BEHAVIOUR.md). Engine 0.4.0 is tuned to NHL 27 totals.
 2. Use the save's young unsigned players as the first draft class, and bring lines, picks and injuries over.
 3. Build the Windows installer with the franchise in it and try it on a PC without NHL 27.
 4. jsim19 found that `python/events.py` reads periods one and two in the wrong order. Fix it in the companion.

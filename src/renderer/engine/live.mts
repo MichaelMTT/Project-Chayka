@@ -856,11 +856,11 @@ export class LiveMatch {
       left = this.clock / TICKS;
     const at =
       diff === -1
-        ? 62 + t.staff.coach * 0.8
+        ? 30 + t.staff.coach * 0.7
         : diff === -2
-          ? 95 + t.staff.coach * 1.2
+          ? 45 + t.staff.coach * 0.9
           : diff === -3
-            ? 150
+            ? 80
             : 0;
     if (left < at && this.holder?.i === t.i && this.puck.x * this.dir(t.i) > -10)
       this.pull(t, true, false);
@@ -1065,7 +1065,7 @@ export class LiveMatch {
       if (
         g < 3.6 &&
         closing > 7 &&
-        rng() < 0.032 * phys * (wall ? 2 : 1) * (0.55 + q.r("physical") / 160)
+        rng() < 0.0245 * phys * (wall ? 2 : 1) * (0.55 + q.r("physical") / 160)
       ) {
         this.hit(q, p, closing, wall);
         if (this.phase !== "play") return true;
@@ -1111,7 +1111,7 @@ export class LiveMatch {
       }
       // Beaten sticks catch hands and legs.
       const beaten = closing < 2 ? 1.6 : 1;
-      if (rng() < 0.0075 * beaten * phys ** 0.3 * (1.6 - q.r("defence") / 130)) {
+      if (rng() < 0.006 * beaten * phys ** 0.3 * (1.6 - q.r("defence") / 130)) {
         const k = rng();
         this.foul(
           q,
@@ -1422,7 +1422,7 @@ export class LiveMatch {
         if (g > 3.4) continue;
         f.tried.add(q);
         const sharp =
-          (t.count > foe.count ? 0.15 : 0.225) +
+          (t.count > foe.count ? 0.175 : 0.225) +
           (q.r("defence") - 72) * 0.004 +
           (foe.staff.coach - 60) * 0.0006 +
           (t.count > foe.count ? (foe.staff.assistants - 60) * 0.0025 : 0) +
@@ -1480,7 +1480,7 @@ export class LiveMatch {
       foe = this.teams[1 - p.i];
     return (
       0.25 +
-      (t.count > foe.count ? 0.26 : t.count < foe.count ? -0.1 : 0) +
+      (t.count > foe.count ? 0.02 : t.count < foe.count ? -0.1 : 0) +
       (p.i === 0 ? 0.035 : -0.035) -
       (foe.staff.goalies - 60) * 0.0035
     );
@@ -1498,7 +1498,7 @@ export class LiveMatch {
       )
     ];
     let want =
-      0.045 +
+      0.047 +
       value * 2.6 +
       freq +
       (p.orders.shooting === "Shoot more" ? 0.12 : p.orders.shooting === "Shoot less" ? -0.12 : 0) +
@@ -1506,9 +1506,9 @@ export class LiveMatch {
     if (t.tactics.offence === "Point shots" && p.back) want += 0.1;
     if (t.plan === "press") want += 0.05;
     if (t.plan === "protect") want -= 0.05;
-    if (p.back) want += 0.06;
+    if (p.back) want += 0.075;
     // A power play has time to wait for a good look.
-    if (t.special === "pp") want += value * 1.5;
+    if (t.special === "pp") want += value * 0.8;
     if (t.special === "pk") want *= 0.6;
     if (this.threes) want += 0.08;
     if (view.angle > 62) want *= 0.35;
@@ -1618,7 +1618,7 @@ export class LiveMatch {
         const [far, u] = lane(q, p, goal);
         if (u < 0.06 || u > 0.93 || far > 3.4) continue;
         const brave =
-          0.53 +
+          0.27 +
           (q.r("defence") - 75) * 0.004 +
           (foe.tactics.coverage === "Collapse" ? 0.07 : 0) +
           (foe.plan === "protect" ? 0.06 : 0);
@@ -1791,7 +1791,7 @@ export class LiveMatch {
     this.emit("shot", p, `${this.name(keeper!)} stops ${this.name(p)}, ${what}.`, facts);
     this.maybeHurt(keeper!, 0.00035);
     const [, near] = this.nearest(p.i, keeper!);
-    if (rng() < 0.17 + (near < 14 ? 0.11 : 0) + (keeper!.r("goaltending") - 75) * 0.003) {
+    if (rng() < 0.22 + (near < 14 ? 0.11 : 0) + (keeper!.r("goaltending") - 75) * 0.003) {
       // Sometimes the crowd in front keeps going after the whistle.
       if (rng() < 0.028) this.scrum(p, foe);
       if (this.phase === "play")
@@ -1911,7 +1911,7 @@ export class LiveMatch {
     puck.vx *= 0.8;
     puck.vy *= 0.8;
     const wall = Math.abs(puck.y) > 36 || Math.abs(puck.x) > 92;
-    if (rng() < 0.0035) {
+    if (rng() < 0.0027) {
       const [q, p] = rng() < 0.5 ? [a, b] : [b, a];
       const k = rng();
       this.foul(
@@ -1921,13 +1921,13 @@ export class LiveMatch {
       );
       if (this.phase !== "play") return;
     }
-    if (this.battle > 25 && wall && rng() < 0.03)
+    if (this.battle > 20 && wall && rng() < 0.04)
       return this.whistle(
         "Puck frozen on the boards.",
         null,
         this.dot(Math.sign(puck.x) * (Math.abs(puck.x) > 25 ? 69 : 20), puck.y),
       );
-    if (wall && a.busy <= this.tick && b.busy <= this.tick && rng() < 0.02) {
+    if (wall && a.busy <= this.tick && b.busy <= this.tick && rng() < 0.0165) {
       const q = rng() * (a.r("physical") + b.r("physical")) < a.r("physical") ? a : b;
       if (q.orders.physical !== "Avoid contact") this.hit(q, q === a ? b : a, 9, wall);
       if (this.phase !== "play") return;
@@ -2406,7 +2406,7 @@ export class LiveMatch {
       if (closing < 6) continue;
       const phys =
         q.orders.physical === "Finish checks" ? 2 : q.orders.physical === "Avoid contact" ? 0.2 : 1;
-      if (this.rng() < 0.07 * phys * (0.5 + q.r("physical") / 150))
+      if (this.rng() < 0.055 * phys * (0.5 + q.r("physical") / 150))
         this.hit(q, p, closing, Math.abs(p.y) > 33 || Math.abs(p.x) > 88, this.tick - r.at > 7);
       return;
     }

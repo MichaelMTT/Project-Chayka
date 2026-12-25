@@ -163,7 +163,7 @@ if (!isMainThread) {
               JSON.stringify({ used, active, dead, retained, minors, relief }),
           );
         }
-        if (cap.count > l.config.roster) bad.push(c.id + " over the roster limit");
+        if (x.spare(l, c.id)) bad.push(c.id + " over the roster limit");
         if (!x.repairLines(l, c).lines) bad.push(c.id + " cannot dress");
       }
       try {

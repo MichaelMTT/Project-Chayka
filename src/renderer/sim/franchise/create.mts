@@ -165,7 +165,8 @@ export function makePlayer(
   const who = person(() => roll(l));
   const ratings = makeRatings(l, position, target);
   const now = overallAs(ratings, position);
-  const room = age >= 27 ? 0 : (27 - age) * (0.6 + roll(l) * 1.3);
+  // Someone who is already a star at 22 has less left to gain than an average player.
+  const room = age >= 27 ? 0 : (27 - age) * (0.6 + roll(l) * 1.3) * clamp((92 - now) / 14, 0.1, 1);
   return {
     id: "p" + ++l.serial,
     name: who.name,
@@ -228,6 +229,9 @@ export function fixNumbers(l: { rng: number }, players: Player[]) {
 export function makeClass(l: League, year: number) {
   const date = `${year}-09-15`;
   const count = l.clubs.length * l.config.draftRounds + 24;
+  // Some years are stronger at the top, others have more good players further down.
+  const strength = bell(l) * 1.2,
+    deep = clamp(1 + bell(l) * 0.2, 0.6, 1.5);
   for (let i = 0; i < count; i++) {
     const position = pick(l, [
       "C",
@@ -245,7 +249,10 @@ export function makeClass(l: League, year: number) {
     const rank = i / count;
     const now = Math.round(clamp(66 - rank * 16 + bell(l) * 2.5, 40, 76));
     const p = makePlayer(l, position, now, 18, date);
-    p.potential = Math.round(clamp(89 - rank * 24 + bell(l) * 5, now + 3, 97));
+    // A few future stars, some regulars and a long tail. Ceilings still move after the draft.
+    p.potential = Math.round(
+      clamp(67 + 22 * Math.exp((-4 * rank) / deep) + strength + bell(l) * 3, now + 3, 97),
+    );
     p.status = "pool";
     l.players[p.id] = p;
   }

@@ -1,0 +1,339 @@
+import {
+  addDays,
+  ageOf,
+  available,
+  bell,
+  clamp,
+  clubName,
+  group,
+  hit,
+  logMove,
+  overall,
+  pick,
+  roll,
+  roster,
+  tell,
+} from "./core.mts";
+import { seasonDates, worth } from "./create.mts";
+import {
+  asks,
+  buyOut,
+  clubsShop,
+  dressed,
+  swap,
+  judge,
+  lockedPicks,
+  payroll,
+  pickValue,
+  playerValue,
+  release,
+  restricted,
+  sign,
+  standing,
+} from "./market.mts";
+import type { Deal, League, Player } from "./types.mts";
+
+/** The decisions of clubs run by the computer, and the players who end their careers. */
+
+const others = (l: League) => l.clubs.filter((c) => c.id !== l.user);
+
+/** Chance that a player whose contract is over stops playing. Good players carry on for longer. */
+export function quits(l: League, p: Player) {
+  const age = ageOf(l, p);
+  if (age < 33) return 0;
+  return clamp((age - 33) * 0.11 - (overall(p) - 74) * 0.028, age > 41 ? 0.6 : 0, 0.95);
+}
+/** Runs when contracts end, before the market opens, so nobody counts on a player who is done. */
+export function retirements(l: League) {
+  const gone: Player[] = [];
+  for (const p of Object.values(l.players)) {
+    if (p.status === "retired" || p.status === "pool" || p.contract) continue;
+    if (roll(l) >= quits(l, p)) continue;
+    if (p.clubId === l.user || overall(p) >= 78) gone.push(p);
+    retire(l, p);
+  }
+  if (gone.length)
+    tell(
+      l,
+      "League",
+      "Retirements",
+      gone
+        .sort((a, b) => seasons(b) - seasons(a))
+        .slice(0, 12)
+        .map((p) => `${p.name} (${ageOf(l, p)})`)
+        .join(", ") + ".",
+    );
+}
+const seasons = (p: Player) => p.career.filter((s) => !s.playoffs).length;
+export function retire(l: League, p: Player) {
+  if (p.career.length || l.stats[p.id])
+    Object.assign(p, { status: "retired", clubId: null, contract: null });
+  else delete l.players[p.id];
+}
+
+/** Clubs deal with their expiring contracts best player first, so stars are not lost to depth. */
+export function keepOwn(l: League) {
+  for (const club of others(l)) {
+    const own = Object.values(l.players).filter((p) => p.clubId === club.id);
+    const next = own.filter((p) => p.contract && p.contract.years > 1 && p.status === "club");
+    let pay = next.reduce((n, p) => n + hit(p), 0),
+      count = next.length;
+    for (const p of own.sort((a, b) => overall(b) - overall(a))) {
+      if (p.status === "rights") {
+        const ready = ageOf(l, p) >= 19 || p.potential >= 84;
+        if (ready && p.potential >= 68) sign(l, p, club.id, asks(l, p, club.id));
+        continue;
+      }
+      if (p.contract?.years !== 1) continue;
+      const age = ageOf(l, p),
+        ovr = overall(p);
+      if (p.status === "minors") {
+        if (age < 25 && p.potential >= 73) sign(l, p, club.id, asks(l, p, club.id), true);
+        continue;
+      }
+      // The best players mostly stay. Depth is replaced more often, and older players still more.
+      let keep = restricted(l, p) ? 0.9 : clamp(0.42 + (ovr - 76) * 0.04, 0.2, 0.82);
+      if (age > 33) keep -= 0.2;
+      if (club.plan === "Rebuilding" && age > 28) keep -= 0.25;
+      const ask = asks(l, p, club.id);
+      const rest = Math.max(0, l.config.roster - 3 - count) * l.config.minimum * 1.5;
+      if (roll(l) >= keep || pay + ask.salary + rest > l.config.cap * 0.97) continue;
+      sign(l, p, club.id, { ...ask, noTrade: wantsClause(l, p, ask.years) }, true);
+      pay += ask.salary;
+      count++;
+    }
+  }
+}
+export const wantsClause = (l: League, p: Player, years: number) =>
+  overall(p) >= 81 && ageOf(l, p) >= 27 && years >= 3 && roll(l) < 0.45;
+
+/** Each summer a club may pay to be rid of one deal that is far above what the player is worth. */
+export function clubsBuyOut(l: League) {
+  for (const club of others(l)) {
+    const bad = roster(l, club.id)
+      .filter(
+        (p) =>
+          p.contract!.years <= 3 &&
+          ageOf(l, p) >= 29 &&
+          hit(p) > l.config.cap * 0.03 &&
+          hit(p) > worth(overall(p), l.config) * 2.2,
+      )
+      .sort((a, b) => hit(b) - hit(a))[0];
+    if (!bad || payroll(l, club.id).space > l.config.cap * 0.25 || roll(l) < 0.4) continue;
+    logMove(l, "Buyout", bad.name, club.id);
+    buyOut(l, bad);
+  }
+}
+
+// Trades between other clubs
+/** The overall of the last player who dresses at each position */
+const lastDressed = (l: League, clubId: string) => {
+  const own = roster(l, clubId);
+  return Object.fromEntries(
+    (["G", "D", "C", "W"] as const).map((kind) => [
+      kind,
+      own
+        .filter((q) => group(q.position) === kind)
+        .map(overall)
+        .sort((a, b) => b - a)[dressed[kind] - 1] ?? 60,
+    ]),
+  );
+};
+function tryTrade(l: League) {
+  const table = standing(l),
+    place = (id: string) => table.indexOf(id) / table.length;
+  const played = l.schedule.some((g) => g.result),
+    season = l.phase === "Regular season";
+  const near = season && l.date > addDays(seasonDates(l.season).deadline, -21);
+  const clubs = others(l);
+  const seller = pick(l, near && played ? clubs.filter((c) => place(c.id) < 0.45) : clubs);
+  const buyer = pick(
+    l,
+    clubs.filter((c) => c !== seller && (!near || !played || place(c.id) > 0.45)),
+  );
+  if (!seller || !buyer) return false;
+  const goalies = roster(l, seller.id).filter((p) => p.position === "G").length;
+  const level = lastDressed(l, buyer.id);
+  const choices = roster(l, seller.id).filter(
+    (p) =>
+      !p.contract?.noTrade &&
+      available(l, p) &&
+      (p.position !== "G" || goalies > 2) &&
+      overall(p) - level[group(p.position)] >= 3 &&
+      // Near the deadline, sellers move players whose contracts are about to end.
+      (near
+        ? p.contract!.years === 1 && !restricted(l, p)
+        : ageOf(l, p) > 22 || overall(p) < p.potential - 8),
+  );
+  if (!choices.length) return false;
+  const target = pick(l, choices.sort((a, b) => overall(b) - overall(a)).slice(0, 8));
+  const deal: Deal = {
+    id: "d" + ++l.serial,
+    date: l.date,
+    clubs: [buyer.id, seller.id],
+    players: [[], [target.id]],
+    picks: [[], []],
+  };
+  const price = playerValue(l, target, seller.id);
+  const locked = lockedPicks(l);
+  const pieces = [
+    ...l.picks
+      .filter((k) => k.owner === buyer.id && !locked.has(k.id))
+      .map((k) => ({ pick: true, id: k.id, v: pickValue(l, k, seller.id) })),
+    ...Object.values(l.players)
+      .filter(
+        (p) =>
+          p.clubId === buyer.id &&
+          ["club", "minors", "rights"].includes(p.status) &&
+          !p.contract?.noTrade &&
+          (p.position !== "G" || p.status !== "club"),
+      )
+      .map((p) => ({ pick: false, id: p.id, v: playerValue(l, p, seller.id) })),
+  ].filter((x) => x.v > 0.4 && x.v < price * 1.3);
+  // The money has to work, so a player often comes back the other way.
+  const cap = payroll(l, buyer.id);
+  if (hit(target) > cap.space || cap.count >= l.config.roster) {
+    const back = roster(l, buyer.id)
+      .filter(
+        (p) =>
+          p.position !== "G" &&
+          !p.contract?.noTrade &&
+          available(l, p) &&
+          hit(target) - hit(p) <= Math.max(0, cap.space) &&
+          playerValue(l, p, seller.id) < price * 1.1,
+      )
+      .sort((a, b) => overall(a) - overall(b));
+    if (!back.length) return false;
+    deal.players[0].push(pick(l, back.slice(0, 4)).id);
+  }
+  // Add the piece that comes closest to a fair price, at most three times.
+  for (let i = 0; i < 4; i++) {
+    const v = judge(l, deal);
+    if (v.problems.some((p) => !p.startsWith("Add something"))) return false;
+    if (v.ok) {
+      const paid = judge(l, {
+        ...deal,
+        clubs: [seller.id, buyer.id],
+        players: [deal.players[1], deal.players[0]],
+        picks: [deal.picks[1], deal.picks[0]],
+      });
+      // The buyer's side: worth it when what arrives is close to what leaves.
+      if (paid.get < paid.give * 0.8) return false;
+      swap(l, deal);
+      if (overall(target) >= 83)
+        tell(
+          l,
+          "League",
+          `${target.name} traded`,
+          `${clubName(seller)} send ${target.name} to ${clubName(buyer)}.`,
+          target.id,
+        );
+      return true;
+    }
+    if (i === 3) return false;
+    const used = new Set([...deal.players[0], ...deal.picks[0]]);
+    const gap = (v.need - v.get) / 0.82 ** used.size;
+    const next = pieces
+      .filter((x) => !used.has(x.id))
+      .sort((a, b) => Math.abs(a.v - gap * 1.05) - Math.abs(b.v - gap * 1.05))[0];
+    if (!next) return false;
+    (next.pick ? deal.picks : deal.players)[0].push(next.id);
+  }
+  return false;
+}
+/** Quiet for most of the season, busy before the deadline, around the draft and when the market opens. */
+export function clubsTrade(l: League) {
+  const { deadline, draft, market } = seasonDates(l.season);
+  const within = (day: string, days: number) => l.date <= day && l.date > addDays(day, -days);
+  let deals = 0;
+  if (l.phase === "Regular season") {
+    if (l.date > deadline && l.config.tradeDeadline) return;
+    deals = within(deadline, 3) ? 5 : within(deadline, 14) ? 0.9 : 0.12;
+  } else if (l.phase === "Draft") deals = within(draft, 3) ? 3 : 0.3;
+  else if (l.phase === "Free agency") deals = l.date < addDays(market, 10) ? 1.2 : 0.15;
+  let left = Math.floor(deals) + Number(roll(l) < deals % 1);
+  for (let i = 0; i < left * 12 && left > 0; i++) if (tryTrade(l)) left--;
+}
+
+/** A club over the cap gives a player away to the club he helps most, if one has the room. */
+export function handOver(l: League, p: Player) {
+  const kind = group(p.position),
+    from = p.clubId!;
+  const to = others(l)
+    .filter((c) => c.id !== from && payroll(l, c.id).space > hit(p) + l.config.cap * 0.03)
+    .map((c) => ({ c, gain: overall(p) - lastDressed(l, c.id)[kind] }))
+    .sort((a, b) => b.gain - a.gain)[0];
+  if (!to || to.gain < 2 || hit(p) > worth(overall(p), l.config) * 1.8) return false;
+  const last = roster(l, to.c.id)
+    .filter((q) => group(q.position) === kind && !q.injury)
+    .sort((a, b) => overall(a) - overall(b))[0];
+  if (payroll(l, to.c.id).count >= l.config.roster) {
+    if (!last) return false;
+    last.status = "minors";
+  }
+  p.clubId = to.c.id;
+  p.status = "club";
+  logMove(l, "Waivers", `${p.name} claimed by ${to.c.short}`, from, to.c.id);
+  return true;
+}
+/** Clubs keep about as many players as NHL clubs may have under contract. */
+export function trimClub(l: League, clubId: string, limit = 50) {
+  const own = Object.values(l.players).filter((p) => p.clubId === clubId && p.contract);
+  const spare = own
+    .filter((p) => p.status === "minors" && hit(p) <= l.config.minimum * 1.6)
+    .sort((a, b) => a.potential + overall(a) - b.potential - overall(b));
+  for (const p of spare.slice(0, Math.max(0, own.length - limit))) release(p);
+}
+/** Before camp, clubs under the salary floor spend, or take contracts other clubs want to be rid of. */
+export function reachFloor(l: League) {
+  for (const c of others(l)) {
+    for (let i = 0; i < 6 && payroll(l, c.id).used < l.config.floor; i++) clubsShop(l, 1, c.id);
+    for (let i = 0; i < 4; i++) {
+      const short = l.config.floor - payroll(l, c.id).used;
+      if (short <= 0 || !takeContract(l, c.id, short)) break;
+    }
+  }
+}
+function takeContract(l: League, to: string, short: number) {
+  const locked = lockedPicks(l);
+  const list = others(l)
+    .filter((c) => c.id !== to && payroll(l, c.id).used > l.config.cap * 0.88)
+    .flatMap((c) => roster(l, c.id))
+    .filter(
+      (p) =>
+        !p.contract!.noTrade &&
+        p.position !== "G" &&
+        available(l, p) &&
+        hit(p) > l.config.cap * 0.025 &&
+        hit(p) > worth(overall(p), l.config) &&
+        hit(p) < short + l.config.cap * 0.05,
+    )
+    .sort((a, b) => hit(b) - worth(overall(b), l.config) - (hit(a) - worth(overall(a), l.config)));
+  for (const p of list.slice(0, 8)) {
+    const back = roster(l, to)
+      .filter((q) => group(q.position) === group(p.position) && !q.contract!.noTrade)
+      .sort((a, b) => overall(a) - overall(b))[0];
+    // The club that saves the money adds a pick for the trouble.
+    const extra = l.picks.find((k) => k.owner === p.clubId && k.round === 3 && !locked.has(k.id));
+    if (!back) continue;
+    const deal: Deal = {
+      id: "d" + ++l.serial,
+      date: l.date,
+      clubs: [p.clubId!, to],
+      players: [[p.id], [back.id]],
+      picks: [extra ? [extra.id] : [], []],
+    };
+    if (judge(l, deal).problems.length) continue;
+    swap(l, deal);
+    return true;
+  }
+  return false;
+}
+
+/** A young player's ceiling is not settled at the draft. Some late picks break out and some stars stall. */
+export function reconsider(l: League) {
+  for (const p of Object.values(l.players)) {
+    if (p.status === "retired" || p.status === "pool" || ageOf(l, p) > 24) continue;
+    p.potential = Math.round(clamp(p.potential + bell(l) * 2.1 - 0.1, overall(p), 97));
+  }
+}

@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.3.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.4.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -55,7 +55,8 @@ Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.3.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.4.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.3.0 | `sim/engine/frozen/live-0.3.0` | 2 |
 | 0.2.0 | `sim/engine/frozen/live-0.2.0` | 1 |
 | Preview 1 | `sim/engine/preview.mts` | 1 |
 
