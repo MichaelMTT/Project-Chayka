@@ -28,6 +28,93 @@ Branch `jsim19/engine-merge` from `michael/franchise-engine` at `4f4e84d`. It ha
 ### Next
 
 A plan for calibration and for connecting the companion waits for jsim19's OK. Engine 0.3.0 is frozen as the first step of that work, before any change to how games play.
+## Sim events, December 24, 2026
+
+Research only, no app code changed. `docs/sim-events.md` lists every dated event of a franchise year, what it changes in the save and a suggested order for Blue Line's own engine.
+
+- An isolated copy of the game simulated April 10 to November 2, 2027 on a disposable Anaheim career, with saves around each event. The comparison saves are in the trial folder under `native/`.
+- The calendar table `bMUH` moves its dates every season. In 2027-28 the trade deadline is March 7 and the NHL season ends April 17.
+- Ratings change in bulk five times: January 1, around March 1, the season's end, the playoffs' end and September 13.
+- The draft lottery and entry draft are small, located writes. September 13 is the largest and gives the save the layout of a brand-new career.
+- No event has been written by Blue Line yet. No build or tests were run for this section because only documents changed.
+- Why a long Blue Line career crashes: the main suspect is a day counter that Advance day does not move forward, not January 1 itself. Tests that change only the counter are still running. See `The day counter` in `docs/sim-events.md`.
+- Only these two documents are pushed, to jsim19's fork. The Advance day code described below is still local.
+- Next: finish the counter tests. If they confirm it, jsim19 decides whether Advance day should write the counter.
+
+## Advance day, December 24, 2026
+
+Branch `jsim19/box-score-checks` from upstream `e60c4bf` (v2.0.0). Uncommitted, not pushed. jsim19 approved local edits to Michael's files for this test. Michael has not seen them.
+
+### What it does
+
+An Advance day button beside the franchise date simulates that day's games and moves the opened save to the next day. NHL 27 does not run. When the career is loaded in the game later, it shows the same day and results.
+
+It works on test copies only. The button appears for a manual slot in the configured save folder when that folder is inside `trials/`, and never in a packaged build. The Python side checks the folder again.
+
+`scripts/test-app.ps1` opens Blue Line on copies of the live careers with its own settings folder. `-Fresh` makes new copies and keeps the previous ones.
+
+### Files
+
+- New: `src/renderer/models/simulation.mts` (Blue Line's own estimate of a game, no NHL 27 code), `src/main/play-day.mjs`, `python/day_forward.py`, `python/day_pack.py`, `python/day_lz4.py`, `src/renderer/components/AdvanceDay.tsx`, `scripts/test-app.ps1`, two test files.
+- Michael's files changed: `python/service.py` (`/advance`), `python/slot_write.py` (can also copy `param.bin`), `desktop.cjs`, `preload.cjs`, `types.ts`, `main.tsx`, `Shell.tsx`. The revision, checksum, backup and closed-game checks are used as they are. Restore now also returns the load-list date.
+
+### What is written
+
+Date, NHL and AHL results, club totals, last ten and streaks, head-to-head records, daily payroll, player and goalie season lines, career game counters, injury days, the game log behind box scores and the date in the load list. Preseason games go to the preseason records and lines. Before writing, club totals, head-to-head records and a sample of stored records are recomputed from the source. Any difference stops the write.
+
+### Seen in NHL 27
+
+Isolated game, disposable copies.
+
+1. Anaheim, advanced with the button in the app from November 1 to 2: the game showed the same record, scores and date.
+2. Anaheim, January 1, after 61 Blue Line days in a row: record 23-15-3 and goals for and against matched Blue Line. The game then played January 1 itself, applied player growth and saved.
+3. St. Louis, preseason September 18 to 19: scores and Utah's 1-0-0 were ours.
+4. St. Louis, opening night September 29 to 30: all five scores were ours.
+5. Anaheim to the playoffs, sharing the season: Blue Line to January 1, the game played January 1, Blue Line to February 27, the game to March 1 with its trade deadline prompts, Blue Line to April 10, the game to April 12. The game completed the season and scheduled Anaheim at Nashville in the playoffs.
+6. Earlier, on Anaheim: box score periods, events and the Anaheim skater table, Pacific standings, and new dates in the load list after a game restart.
+
+### Checked in files only
+
+- In the game's own January 2 save, all 1,232 earlier results and every game log row were kept, and no season line was lost or lowered. Blue Line moved that save to January 3. That copy was not loaded in the game.
+- Payroll matched the game within $6 per club. Injury timers matched for 46 of 49 injured players.
+- A whole season without the game ran without errors: 84 games for all 32 NHL clubs, 72 for all 32 AHL clubs, club totals consistent. It cannot be continued in the game, see below.
+
+### Days left to the game
+
+NHL 27 keeps a yearly calendar (table `bMUH`). It holds player growth on January 1, the trade deadline on March 1, the end of the season on April 11 and entries on September 17, 24, 25 and 27 and February 27. Blue Line does not reproduce them.
+
+A chain that skipped January 1 still advanced in the game on January 5, where the event ran late. The same chain hung the game on February 15 and crashed it on April 10, 11 and 12. With January 1 played by the game, February 15 advanced normally. Why the skipped chain fails is not known. Moving the two repeating entries to future dates or using a shorter game log did not help.
+
+Blue Line now refuses the day before and the day of such an entry, and September 26 to 28 when the game sets final rosters and the salary cap. In this season that is 15 days in the game and 192 in Blue Line. The monthly entry (November 1, December 1 and so on) is skipped. No harm was seen, but what it does is not known.
+
+### Checked in the app
+
+- St. Louis, five presses in a row from September 18 to 23 with the final code, 14 to 16 seconds each. The sixth stopped before September 24 with a message. Most of that is re-reading the save for the backup and verification checks.
+- Restore from Results → Active save and backups returned the career and the load-list date to the day before.
+- Vancouver, a brand-new career: refused with a message, file unchanged. The game has to advance such a career once, because it creates the results sections then.
+- Overview at 1360 and 960 pixels without horizontal overflow.
+
+### Limits
+
+- Playoffs and the off-season are refused.
+- New injuries, relief goalies, morale, player growth, scouting, trade offers, trades, signings, waivers, news and CPU roster moves are not simulated. The game still handles its own on days it plays.
+- Penalty times are not matched to power-play goals. Shot locations follow league averages. The series streak ignores earlier seasons and its rule matches the game only partly.
+- How much ratings matter is a guess. AHL ratings are raised to the NHL average and use NHL rates.
+- Not checked in game: AHL screens, away skater, goalie and three stars screens, player career pages, Boston and Vancouver after a first native day.
+
+### For Michael
+
+- `python/events.py` reads the first two periods in the wrong order. In the game Edmonton scored 4-3-0 by period and Vancouver had 7-11-8 shots. Blue Line reads 3-4-0 and 11-7-8.
+- `packaging/package_windows.py` says day advancement was retired in 1.1.1, and it does not ship `src/renderer/models`. Shipping this would need a decision and a packaging change.
+- On the Overview at 960 pixels the weekday in the next-game panel can be cut off. This was there before.
+
+### Checks
+
+Build passed. JavaScript 105 passed, 0 failed, 0 skipped. Python 237 passed, 1 failed, 8 skipped. The failure is `test_staged_app_keeps_relative_helpers`, which needs symlink rights. `git diff --check` was clean. All 60 live save files kept their hashes.
+
+### Next
+
+Use the test app on more days and careers. Then decide with Michael on the new save write and his files before anything is pushed.
 
 ## v1.4 packaged checks and matchup report
 
