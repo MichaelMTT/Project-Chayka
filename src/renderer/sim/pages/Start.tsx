@@ -11,6 +11,7 @@ import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Crest, Pick } from "../ui/parts";
 import { Backups } from "../ui/Backups";
+import { ImportSummary } from "../ui/ImportSummary";
 import { demo, enter, fail, remove, useFranchise } from "../ui/store";
 
 /** Set when the page runs in the desktop app, which can switch to the NHL 27 save tools. */
@@ -212,6 +213,7 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
   return (
     <main className="work fx-page">
       <h1>New career</h1>
+      {saved && from.report && <ImportSummary report={from.report} />}
       <div className="fx-create">
         <section>
           <h2>Choose your club</h2>

@@ -5,9 +5,17 @@ const load = async () =>
   Object.assign(
     {},
     ...(await Promise.all(
-      ["core", "create", "fromSave", "importer", "lines", "market", "season", "storage"].map(
-        (n) => import(f + n + ".mts"),
-      ),
+      [
+        "core",
+        "create",
+        "fromSave",
+        "importer",
+        "importReport",
+        "lines",
+        "market",
+        "season",
+        "storage",
+      ].map((n) => import(f + n + ".mts")),
     )),
     await import("../../src/renderer/models/nhlClubs.mts"),
   );
@@ -116,6 +124,81 @@ test("the players of a save become a league Blue Line can play", async () => {
   }
   const free = Object.values(l.players).filter((p) => p.status === "free");
   assert.equal(free.filter((p) => p.position === "G").length, 16);
+});
+
+/** Adds a copy of the first player, a signed centre, with some fields changed */
+const extra = (d, name, more = {}, bio = {}) =>
+  d.players.push({
+    ...structuredClone(d.players[0]),
+    playerId: d.players.length,
+    name,
+    ...more,
+    bio: { ...structuredClone(d.players[0].bio), ...bio },
+  });
+
+test("every player left out of an import is reported with one reason", async () => {
+  const x = await load(),
+    d = save();
+  const base = x.reportFromSave(d);
+  extra(d, "No Position", { position: "—" });
+  extra(d, "No Overall", {}, { overall: null });
+  extra(d, "No Salary", { salary: 0 });
+  extra(d, "No Term", { term: 0 });
+  extra(d, "Odd Club Status", { statusCode: 7 });
+  extra(d, "Odd Free Status", { owner: -1, statusCode: 1 });
+  extra(d, "Held Elsewhere", { owner: 40, statusCode: 0 });
+  extra(d, "Low Goalie", { owner: -1, statusCode: 255, position: "G" }, { overall: 40 });
+  d.teams[40] = "Farm Club";
+  d.teams[-1] = "Unassigned";
+  const r = x.reportFromSave(d),
+    home = d.teams[0];
+  const of = (name) => r.leftOut.filter((p) => p.name === name).map((p) => [p.outcome, p.club]);
+  assert.deepEqual(of("No Position"), [["position", home]]);
+  assert.deepEqual(of("No Overall"), [["overall", home]]);
+  assert.deepEqual(of("No Salary"), [["contract", home]]);
+  assert.deepEqual(of("No Term"), [["contract", home]]);
+  assert.deepEqual(of("Odd Club Status"), [["clubStatus", home]]);
+  assert.deepEqual(of("Odd Free Status"), [["freeStatus", undefined]]);
+  assert.deepEqual(of("Held Elsewhere"), [["freeStatus", "Farm Club"]]);
+  assert.deepEqual(of("Low Goalie"), [["limit", undefined]]);
+  assert.equal(r.leftOut.length, base.leftOut.length + 8);
+  assert.deepEqual(r.brought, base.brought);
+});
+
+test("players read are the players brought over plus the players left out", async () => {
+  const x = await load(),
+    d = save();
+  const { file, report: r } = x.handover(d);
+  assert.equal(r.read, d.players.length);
+  assert.equal(r.read, x.broughtOver(r) + x.leftOut(r));
+  // The report counts what is really in the file.
+  assert.deepEqual(r.brought, {
+    signed: file.players.filter((p) => p.club && !p.rights).length,
+    rights: file.players.filter((p) => p.rights).length,
+    unsigned: file.players.filter((p) => !p.club).length,
+  });
+  const names = (list) => list.map((p) => p.name).sort();
+  assert.deepEqual(names([...file.players, ...r.leftOut]), names(d.players));
+  // 200 free agents, 50 in each group, and room for 30 + 40 + 40 + 16. One more has another status.
+  assert.equal(r.reasons.limit, 200 - 126);
+  assert.equal(r.reasons.freeStatus, 1);
+});
+
+test("likely duplicates are listed and none is removed", async () => {
+  const x = await load(),
+    d = save();
+  const before = x.handover(d);
+  assert.deepEqual(before.report.duplicates, []);
+  extra(d, " player  0");
+  extra(d, "Player 0", {}, { birth: "1999-01-01" });
+  extra(d, "Player 0", {}, { birth: null });
+  const { file, report: r } = x.handover(d);
+  assert.deepEqual(
+    r.duplicates.map((g) => g.map((p) => p.name)),
+    [["Player 0", " player  0"]],
+  );
+  assert.equal(r.noBirth, 1);
+  assert.equal(file.players.length, before.file.players.length + 3);
 });
 
 test("converted ratings keep their order and give the wanted overall", async () => {

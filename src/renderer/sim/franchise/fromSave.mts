@@ -3,6 +3,7 @@ import { clubNamed, divisionNames, nameParts } from "../../models/nhlClubs.mts";
 import type { Ability, AbilityKey, Position } from "../engine/contract.mts";
 import { ageOn, clamp, group, overallAs } from "./core.mts";
 import type { RosterFile } from "./importer.mts";
+import { importReport, type ImportReport, type Outcome } from "./importReport.mts";
 import { nearClub } from "./towns.mts";
 import type { Ratings } from "./types.mts";
 
@@ -150,6 +151,48 @@ const nations: Record<string, string> = {
 };
 const positions = ["C", "LW", "RW", "LD", "RD", "G"];
 
+/** Gives every player of the save one outcome: how he is brought over, or why he is left out. */
+function sortPlayers(d: SaveLeague) {
+  const league = new Set(d.overview.season.records.map((r) => r.team));
+  const outcomes = new Map<SavePlayer, Outcome>();
+  const outcomeOf = (p: SavePlayer): Outcome => {
+    if (!positions.includes(p.position)) return "position";
+    if (!p.bio.overall) return "overall";
+    if (!league.has(p.owner)) return p.statusCode === 255 ? "unsigned" : "freeStatus";
+    if (p.statusCode === 1) return "rights";
+    if (p.statusCode !== 0) return "clubStatus";
+    return p.salary > 0 && p.term > 0 ? "signed" : "contract";
+  };
+  for (const p of d.players) outcomes.set(p, outcomeOf(p));
+  const as = (o: Outcome) => d.players.filter((p) => outcomes.get(p) === o);
+  // The best unsigned adults. The save lists over a thousand who would never play.
+  const free = as("unsigned").sort(
+    (a, b) => b.bio.overall! - a.bio.overall! || a.playerId - b.playerId,
+  );
+  const unsigned = ["C", "W", "D", "G"].flatMap((g) =>
+    free
+      .filter((p) => group(p.position as Position) === g)
+      .slice(0, { C: 30, W: 40, D: 40, G: 16 }[g as "C"]),
+  );
+  const kept = new Set(unsigned);
+  for (const p of free) if (!kept.has(p)) outcomes.set(p, "limit");
+  return { signed: as("signed"), rights: as("rights"), unsigned, outcomes };
+}
+/** Says what rosterFromSave does with each player of the save. */
+export function reportFromSave(d: SaveLeague): ImportReport {
+  const { outcomes } = sortPlayers(d);
+  return importReport(
+    d.players.map((p) => ({
+      name: p.name,
+      position: p.position,
+      club: p.owner >= 0 ? d.teams[p.owner] : undefined,
+      birth: p.bio.birth ?? undefined,
+      status: p.statusCode,
+      outcome: outcomes.get(p)!,
+    })),
+  );
+}
+
 export function rosterFromSave(d: SaveLeague): RosterFile {
   const ids = d.overview.season.records.map((r) => r.team);
   const clubs = ids
@@ -160,9 +203,8 @@ export function rosterFromSave(d: SaveLeague): RosterFile {
     );
   if (clubs.length !== 32 || clubs.some((c) => !c.club))
     throw Error("Only saves with the 32 NHL clubs can be brought over so far.");
-  const league = new Set(ids);
   const day = d.overview.simulationDate ?? `${d.overview.year ?? 2026}-10-01`;
-  const usable = d.players.filter((p) => positions.includes(p.position) && p.bio.overall);
+  const chosen = sortPlayers(d);
   const homes = new Map(clubs.map((c) => [c.club!.abbreviation, String(c.id)]));
   const make = (p: SavePlayer) => {
     const goalie = p.position === "G",
@@ -184,39 +226,26 @@ export function rosterFromSave(d: SaveLeague): RosterFile {
       abilities: abilitiesFrom(p),
     };
   };
-  const signed = usable
-    .filter((p) => league.has(p.owner) && p.statusCode === 0 && p.salary > 0 && p.term > 0)
-    .map((p) => ({
+  const signed = chosen.signed.map((p) => ({
+    ...make(p),
+    club: String(p.owner),
+    salary: p.salary,
+    years: clamp(p.term, 1, 8),
+    minors: p.team !== p.owner,
+    clause: clauseFrom(p),
+  }));
+  const rights = chosen.rights.map((p) => {
+    const pick = /(\d{4}) · Round (\d+) · Pick (\d+)/.exec(p.bio.draft ?? "");
+    return {
       ...make(p),
       club: String(p.owner),
-      salary: p.salary,
-      years: clamp(p.term, 1, 8),
-      minors: p.team !== p.owner,
-      clause: clauseFrom(p),
-    }));
-  const rights = usable
-    .filter((p) => league.has(p.owner) && p.statusCode === 1)
-    .map((p) => {
-      const pick = /(\d{4}) · Round (\d+) · Pick (\d+)/.exec(p.bio.draft ?? "");
-      return {
-        ...make(p),
-        club: String(p.owner),
-        rights: {
-          year: pick ? +pick[1] : +day.slice(0, 4),
-          round: pick ? +pick[2] : 7,
-          overall: pick ? +pick[3] : 224,
-        },
-      };
-    });
-  // The best unsigned adults. The save lists over a thousand who would never play.
-  const free = usable
-    .filter((p) => !league.has(p.owner) && p.statusCode === 255)
-    .sort((a, b) => b.bio.overall! - a.bio.overall! || a.playerId - b.playerId);
-  const some = ["C", "W", "D", "G"].flatMap((g) =>
-    free
-      .filter((p) => group(p.position as Position) === g)
-      .slice(0, { C: 30, W: 40, D: 40, G: 16 }[g as "C"]),
-  );
+      rights: {
+        year: pick ? +pick[1] : +day.slice(0, 4),
+        round: pick ? +pick[2] : 7,
+        overall: pick ? +pick[3] : 224,
+      },
+    };
+  });
   return {
     format: "blue-line-roster",
     version: 1,
@@ -230,13 +259,14 @@ export function rosterFromSave(d: SaveLeague): RosterFile {
       trim: club!.trim,
       division: divisionNames[club!.division],
     })),
-    players: [...signed, ...rights, ...some.map(make)],
+    players: [...signed, ...rights, ...chosen.unsigned.map(make)],
   };
 }
 
 /** What the franchise page picks up after the switch from a save */
 export type Handover = {
   file: RosterFile;
+  report?: ImportReport;
   user: string | null;
   config: { name: string; cap?: number; floor?: number; minimum?: number; startYear?: number };
 };
@@ -245,6 +275,7 @@ export function handover(d: SaveLeague): Handover {
   const { cap, floor, minimum, year } = d.overview;
   return {
     file: rosterFromSave(d),
+    report: reportFromSave(d),
     user:
       d.controlledTeam === null
         ? null
