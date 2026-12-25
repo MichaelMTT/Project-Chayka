@@ -259,7 +259,7 @@ Nothing yet.
 
 #### Michael
 
-- The world juniors: six national teams of players under 20, from December 26 to January 5, on the match engine. League, World juniors shows results, the table, scorers and earlier winners, and every game can be watched. Two messages tell you when it begins and who won.
+- The world juniors: six national teams of players under 20, from December 26 to January 5, on the match engine. League, World juniors shows results, the table, scorers and earlier winners, and every game can be watched. Two messages tell you when it begins and who won. [Pull request 31](https://github.com/MichaelMTT/Project-Chayka/pull/31)
 - A tournament is also a season line on the player's page.
 - For jsim19: the two messages are of the kind "Scouting", in case your inbox groups them.
 
