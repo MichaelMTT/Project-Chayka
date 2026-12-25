@@ -1,3 +1,4 @@
+import { keepTotals } from "./totals.mts";
 import type { Clause, Club, League, Player } from "./types.mts";
 import { overall, tell } from "./core.mts";
 import { converted, ratingFor } from "../../engine/curve.mts";
@@ -25,15 +26,14 @@ function spread(l: League) {
  * Brings a career saved by an earlier version up to date. Schema 2 added suspensions, familiarity,
  * retained salary, arbitration, offer sheets, pick conditions and the affiliate league.
  * Schema 3 replaced the yes or no no-trade mark with typed clauses.
- * Schema 4 is kept for the totals of retired players, planned in docs/TEAM_PLAN.md. Whoever adds that
- * step adds 4 to the list below, because such a career still needs the ratings step.
+ * Schema 4 replaced the season lines of retired players by totals.
  * Schema 5 spread the ratings as NHL 27 does. Everyone keeps his quality and his place, but the number
  * shown changes: 76 became 77, 80 became 84 and 90 became 91.
  * A career that is up to date comes back unchanged.
  */
 export function upgrade(v: unknown): unknown {
   const l = v as Omit<League, "schema"> & { schema: number };
-  if (!l || typeof l !== "object" || ![1, 2, 3].includes(l.schema)) return v;
+  if (!l || typeof l !== "object" || ![1, 2, 3, 4].includes(l.schema)) return v;
   const next = structuredClone(l);
   if (next.players && typeof next.players === "object")
     for (const p of Object.values(next.players) as Player[]) if (p) p.suspension ??= null;
@@ -52,6 +52,8 @@ export function upgrade(v: unknown): unknown {
     }
   next.waives ??= [];
   next.block ??= [];
+  if (next.players && typeof next.players === "object")
+    for (const p of Object.values(next.players) as Player[]) if (p) keepTotals(p);
   spread(next as unknown as League);
   next.schema = SCHEMA;
   return next;

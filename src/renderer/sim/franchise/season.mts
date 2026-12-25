@@ -68,6 +68,7 @@ import {
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
 import { restrictedDay } from "./restricted.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
+import { keepTotals } from "./totals.mts";
 import type { Focus, Game, League, Player, Position, Ratings, Series, Staff } from "./types.mts";
 import { rated } from "./scale.mts";
 
@@ -551,6 +552,8 @@ function openCamp(l: League) {
       retire(l, p);
     } else if (p.status !== "retired" && p.status !== "pool")
       p.growth.push({ season: l.season, overall: overall(p) });
+    // The last season is filed by now, so nothing more is added.
+    keepTotals(p);
   }
   l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
