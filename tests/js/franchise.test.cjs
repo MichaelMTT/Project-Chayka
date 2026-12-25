@@ -49,7 +49,7 @@ test("contracts: a fair offer is taken, a poor one is not, and the cap holds", a
     .sort((a, b) => x.overall(a) - x.overall(b))[0];
   const ask = x.asks(l, free, l.user);
   assert.throws(
-    () => x.offerContract(l, free.id, { salary: ask.salary, years: 1, noTrade: false }),
+    () => x.offerContract(l, free.id, { salary: ask.salary, years: 1 }),
     /roster is full/,
   );
   const own = x.roster(l, l.user).find((p) => p.contract.years > 1);
@@ -64,14 +64,12 @@ test("contracts: a fair offer is taken, a poor one is not, and the cap holds", a
   const poor = x.offerContract(fresh, star.id, {
     salary: l.config.minimum,
     years: 8,
-    noTrade: false,
   });
   assert.notEqual(poor.reply.answer, "accept");
   assert.equal(poor.league.players[star.id].status, "free");
   const done = x.offerContract(fresh, free.id, {
     salary: Math.round(ask.salary * 1.4),
     years: ask.years,
-    noTrade: false,
   });
   assert.equal(done.reply.answer, "accept");
   assert.equal(done.league.players[free.id].clubId, l.user);
@@ -89,7 +87,7 @@ test("trades: value is judged, rules are kept, and pieces change clubs", async (
   const by = (id) =>
     x
       .roster(l, id)
-      .filter((p) => !p.contract.noTrade && p.position !== "G")
+      .filter((p) => !p.contract.clause && p.position !== "G")
       .sort((a, b) => x.overall(b) - x.overall(a));
   const deal = (a, b) => ({
     id: "t",
@@ -107,7 +105,7 @@ test("trades: value is judged, rules are kept, and pieces change clubs", async (
   const n = x.trade(l, gift);
   assert.equal(n.players[gift.players[0][0]].clubId, foe);
   assert.equal(n.players[gift.players[1][0]].clubId, l.user);
-  const goalie = x.roster(l, l.user).find((p) => p.position === "G" && !p.contract.noTrade);
+  const goalie = x.roster(l, l.user).find((p) => p.position === "G" && !p.contract.clause);
   if (goalie)
     assert.match(x.judge(l, deal([goalie.id], [by(foe).at(-1).id])).problems.join(), /two goalies/);
   assert.equal(n.moves[0].kind.toLowerCase().includes("trade"), true);

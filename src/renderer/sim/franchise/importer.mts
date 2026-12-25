@@ -11,7 +11,7 @@ import {
   makeRatings,
   seasonDates,
 } from "./create.mts";
-import type { Config, League, Player, Ratings } from "./types.mts";
+import type { ClauseKind, Config, League, Player, Ratings } from "./types.mts";
 
 /**
  * Custom roster databases. The file must come from the user, who confirms they may use it.
@@ -45,6 +45,8 @@ export type RosterFile = {
     salary?: number;
     years?: number;
     minors?: boolean;
+    /** Clause this season. A modified clause has a size but no list, because saves do not store one. */
+    clause?: { kind: ClauseKind; size?: number; noMove?: boolean };
     /** Club id of the area the player comes from */
     home?: string;
     abilities?: Ability[];
@@ -241,6 +243,16 @@ export function readRosterFile(raw: string, filename: string): Checked {
       salary,
       years,
       minors: !!p?.minors,
+      clause:
+        p?.clause && ["NMC", "NTC", "M-NTC"].includes(p.clause.kind)
+          ? {
+              kind: p.clause.kind,
+              ...(p.clause.kind === "M-NTC" && {
+                size: range(p.clause.size, 0, 31, "clause list size"),
+                ...(p.clause.noMove && { noMove: true }),
+              }),
+            }
+          : undefined,
       home: typeof p?.home === "string" ? p.home : undefined,
       abilities: Array.isArray(p?.abilities)
         ? p.abilities
@@ -271,6 +283,11 @@ export function readRosterFile(raw: string, filename: string): Checked {
   if (estimated)
     notes.push(`${estimated} players have only an overall. Their detailed ratings are estimated.`);
   if (noBirth) notes.push(`${noBirth} players have no birth date. Ages are estimated.`);
+  const unlisted = players.filter((p) => p.clause?.kind === "M-NTC").length;
+  if (unlisted)
+    notes.push(
+      `${unlisted} players have a modified no-trade clause without a list of clubs. They have to be asked before a trade.`,
+    );
   if (noDeal) notes.push(`${noDeal} players have no contract. Terms are estimated.`);
   return {
     file: {
@@ -353,6 +370,7 @@ export function leagueFromFile(
         ...made,
         salary: Math.max(c.minimum, x.salary ?? made.salary),
         years: Math.min(8, x.years ?? made.years),
+        ...(x.clause && { clause: { ...x.clause } }),
       };
     }
     l.players[p.id] = p;
@@ -371,7 +389,7 @@ export function leagueFromFile(
         Object.assign(p, {
           clubId: club.id,
           status: "club",
-          contract: { salary: c.minimum, years: 1, noTrade: false, entry: false },
+          contract: { salary: c.minimum, years: 1, entry: false },
         });
         l.players[p.id] = p;
       }

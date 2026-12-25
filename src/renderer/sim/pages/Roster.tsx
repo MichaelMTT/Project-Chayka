@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { checkLines, type PlayerSheet } from "../engine/contract.mts";
+import type { PlayerSheet } from "../engine/contract.mts";
 import {
   ageOf,
   clubName,
@@ -12,7 +12,7 @@ import {
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { moraleOf } from "../franchise/morale.mts";
-import { autoLines, repairLines } from "../franchise/lines.mts";
+import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
 import { assistantRoster, coaching, nextUserGame } from "../franchise/season.mts";
 import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
@@ -76,14 +76,13 @@ export function Roster({ l }: { l: League }) {
             <div className="fx-actions">
               <button onClick={() => edit((c) => (c.lines = autoLines(fit)))}>Best lines</button>
               <span className="fx-muted">
-                {checkLines(lines, new Map(fit.map((p) => [p.id, p])))[0] ??
-                  "Select a spot, then the player who takes it."}
+                Select a spot, then the player who takes it. Every change saves at once.
               </span>
             </div>
             <LineEditor
               lines={lines}
               players={fit.map(sheet)}
-              onChange={(x) => edit((c) => (c.lines = x))}
+              onChange={(x) => act((n) => setLines(n, x))}
             />
           </>
         ) : (

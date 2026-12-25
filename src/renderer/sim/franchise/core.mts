@@ -72,6 +72,11 @@ export const available = (l: League, p: Player) =>
 /** Out for a week or more. The player keeps the salary on the cap and frees a roster spot. */
 export const onReserve = (l: League, p: Player) =>
   !!p.injury && p.injury.until >= addDays(l.date, 7);
+/** The year in which the player's contract ends, on June 30, with a signed extension counted. */
+export const endsIn = (l: League, p: Player) =>
+  l.season + Number(l.phase === "Free agency") + yearsLeft(p);
+export const yearsLeft = (p: Player) =>
+  p.contract ? p.contract.years + (p.contract.next?.years ?? 0) : 0;
 /** What the player's own club pays, after anything former clubs kept */
 export const hit = (p: Player) =>
   p.contract
@@ -84,6 +89,21 @@ export const money = (n: number) =>
     : Math.abs(n) >= 1e6
       ? (n < 0 ? "-" : "") + "$" + (Math.abs(n) / 1e6).toFixed(Math.abs(n) >= 1e8 ? 1 : 2) + "M"
       : (n < 0 ? "-" : "") + "$" + Math.round(Math.abs(n) / 1000) + "K";
+
+export const dollars = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+/** Reads what people type or paste: 2500000, $2,500,000, 2.5M, 850k. Null when it is not an amount. */
+export function parseMoney(text: string): number | null {
+  const m =
+    /^\$?\s*(\d{1,3}(?:[,\s\u00a0]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)\s*(k|m|thousand|million)?$/i.exec(
+      text.trim(),
+    );
+  if (!m) return null;
+  const unit = m[2]?.[0].toLowerCase();
+  const v =
+    Number(m[1].replace(/[,\s\u00a0]/g, "")) *
+    (unit === "m" ? 1e6 : unit === "k" || unit === "t" ? 1e3 : 1);
+  return Number.isFinite(v) ? Math.round(v) : null;
+}
 
 export function tell(
   l: League,

@@ -21,7 +21,16 @@ import { blocker, nextUserGame, roundName, userGame } from "../franchise/season.
 import type { Game, League } from "../franchise/types.mts";
 import { ClubCell, Name } from "../ui/bits";
 import { Crest, Empty } from "../ui/parts";
-import { go, moveOn, openPlayer, use, useFranchise, watchGame, type Page } from "../ui/store";
+import {
+  go,
+  moveOn,
+  openGame,
+  openPlayer,
+  use,
+  useFranchise,
+  watchGame,
+  type Page,
+} from "../ui/store";
 
 export function Home({ l }: { l: League }) {
   const { busy } = useFranchise();
@@ -159,7 +168,7 @@ export function Home({ l }: { l: League }) {
             <button
               key={g.id}
               disabled={!r}
-              onClick={() => useFranchise.setState({ game: g.id })}
+              onClick={() => openGame(g.id)}
               data-now={g === today || undefined}
             >
               <time>{shortDate(g.date)}</time>
@@ -319,7 +328,7 @@ export function Home({ l }: { l: League }) {
 function Score({ l, g }: { l: League; g: Game }) {
   const r = g.result!;
   return (
-    <button onClick={() => useFranchise.setState({ game: g.id })}>
+    <button onClick={() => openGame(g.id)}>
       {[1, 0].map((i) => (
         <span key={i} data-lost={r.score[i] < r.score[1 - i] || undefined}>
           {clubOf(l, i ? g.away : g.home).short} <b>{r.score[i]}</b>

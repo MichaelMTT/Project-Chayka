@@ -19,6 +19,7 @@ import type { League, Player } from "../franchise/types.mts";
 import { basicCols, clubCol, nameCol } from "../ui/bits";
 import { Empty } from "../ui/parts";
 import { act, fail, openPlayer, use, useFranchise } from "../ui/store";
+import { MoneyInput } from "../ui/MoneyInput";
 import { Table } from "../ui/Table";
 
 const terms = (salary: number, years: number) =>
@@ -98,17 +99,16 @@ function OwnCard({ l, p }: { l: League; p: Player }) {
             Hearing on {shortDate(h.date)}. The player wants {money(h.player)}. The award falls
             between the two numbers. A very low one counts against you.
           </p>
-          <label>
-            Your number{" "}
-            <input
-              type="number"
+          <div className="fx-field">
+            <span>Your number</span>
+            <MoneyInput
+              label="Your number"
               min={l.config.minimum}
               max={h.player}
-              step={25000}
               value={offer}
-              onChange={(e) => setOffer(+e.target.value)}
+              onChange={setOffer}
             />
-          </label>
+          </div>
           <button disabled={offer === h.club}>File it</button>
         </form>
       )}
@@ -249,16 +249,16 @@ function SheetForm({ l, p, onDone }: { l: League; p: Player; onDone: () => void 
         {clubName(clubOf(l, p.clubId))} have a week to match. If they do not, it costs you{" "}
         {roundsText(compensation(l, salary)).toLowerCase()}.
       </p>
-      <label>
-        Salary
-        <input
-          type="number"
+      <div className="fx-field">
+        <span>Salary</span>
+        <MoneyInput
+          label="Salary"
           min={l.config.minimum}
-          step={25000}
+          max={l.config.cap * 0.2}
           value={salary}
-          onChange={(e) => setSalary(+e.target.value)}
+          onChange={setSalary}
         />
-      </label>
+      </div>
       <label>
         Years
         <input

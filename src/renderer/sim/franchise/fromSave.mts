@@ -114,6 +114,20 @@ function abilitiesFrom(p: SavePlayer): Ability[] {
   }
   return [...best].slice(0, 3).map(([key, tier]) => ({ key, tier }));
 }
+/** The save stores a code for each contract year and the size of a modified list, never the clubs. */
+export function clauseFrom(p: SavePlayer): RosterFile["players"][number]["clause"] {
+  const size = p.file?.clauseTeams?.[0];
+  switch (p.file?.clauses?.[0]) {
+    case 1:
+      return { kind: "M-NTC", size };
+    case 2:
+      return { kind: "M-NTC", size, noMove: true };
+    case 3:
+      return { kind: "NTC" };
+    case 4:
+      return { kind: "NMC" };
+  }
+}
 const nations: Record<string, string> = {
   Canada: "CAN",
   "United States": "USA",
@@ -178,6 +192,7 @@ export function rosterFromSave(d: SaveLeague): RosterFile {
       salary: p.salary,
       years: clamp(p.term, 1, 8),
       minors: p.team !== p.owner,
+      clause: clauseFrom(p),
     }));
   const rights = usable
     .filter((p) => league.has(p.owner) && p.statusCode === 1)

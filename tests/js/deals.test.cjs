@@ -23,7 +23,7 @@ const small = (x, more) =>
 const movable = (x, l, id) =>
   x
     .roster(l, id)
-    .filter((p) => !p.contract.noTrade && p.position !== "G")
+    .filter((p) => !p.contract.clause && p.position !== "G")
     .sort((a, b) => x.overall(b) - x.overall(a));
 const deal = (l, foe, a, b, more) => ({
   id: "t",

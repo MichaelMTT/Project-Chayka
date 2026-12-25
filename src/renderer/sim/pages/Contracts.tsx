@@ -1,22 +1,25 @@
 import { useState } from "react";
-import { ageOf, clubOf, money, overall, roster, seasonLabel } from "../franchise/core.mts";
+import { ageOf, clubOf, endsIn, money, overall, roster, seasonLabel } from "../franchise/core.mts";
+import { clauseNames, clauseText } from "../franchise/clauses.mts";
 import {
   asks,
   buyout,
   buyoutCost,
   canTalk,
   committed,
-  interest,
+  entryDeal,
   keptBy,
   offerContract,
   payroll,
   restricted,
+  talksWith,
   type Reply,
 } from "../franchise/market.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
-import type { League, Player } from "../franchise/types.mts";
+import type { ClauseKind, League, Player } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol } from "../ui/bits";
-import { Points, Tabs } from "../ui/parts";
+import { MoneyInput } from "../ui/MoneyInput";
+import { Pick, Points, Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
 import { OwnRestricted } from "./Restricted";
@@ -90,15 +93,34 @@ export function Contracts({ l }: { l: League }) {
               },
               ...dealCols<Row>(),
               {
+                key: "ends",
+                label: "Ends",
+                title: "Last season, extensions included",
+                value: (r) => endsIn(l, r.p),
+              },
+              {
                 key: "type",
                 label: "Type",
                 text: true,
                 value: (r) =>
-                  r.p.contract!.entry
-                    ? "Entry level"
-                    : r.p.contract!.noTrade
-                      ? "No trade"
-                      : "Standard",
+                  r.p.contract!.next
+                    ? `Extended, ${money(r.p.contract!.next.salary)} next`
+                    : r.p.contract!.entry
+                      ? "Entry level"
+                      : r.p.contract!.clause
+                        ? clauseNames[r.p.contract!.clause.kind]
+                        : "Standard",
+                show: (r) => (
+                  <span title={r.p.contract!.clause ? clauseText(l, r.p) : undefined}>
+                    {r.p.contract!.next
+                      ? `Extended, ${money(r.p.contract!.next.salary)} next`
+                      : r.p.contract!.entry
+                        ? "Entry level"
+                        : r.p.contract!.clause
+                          ? clauseNames[r.p.contract!.clause.kind]
+                          : "Standard"}
+                  </span>
+                ),
               },
               {
                 key: "then",
@@ -106,7 +128,7 @@ export function Contracts({ l }: { l: League }) {
                 text: true,
                 title: "Status when the contract ends",
                 value: (r) =>
-                  ageOf(l, r.p) + r.p.contract!.years < 27 ? "Restricted" : "Unrestricted",
+                  ageOf(l, r.p) + endsIn(l, r.p) - l.season < 27 ? "Restricted" : "Unrestricted",
               },
               {
                 key: "buyout",
@@ -152,10 +174,10 @@ export function Contracts({ l }: { l: League }) {
       {tab === "Extensions" && (
         <Table<Row>
           label="Extensions"
-          rows={own.filter((p) => p.contract!.years === 1).map((p) => ({ p }))}
+          rows={expiring(l).map((p) => ({ p }))}
           id={(r) => r.p.id}
           sort={{ key: "ovr", dir: -1 }}
-          empty="Nobody is in the last season of a contract."
+          empty="Everyone in the last season of a contract is signed."
           cols={[
             nameCol(l),
             ...basicCols<Row>(l),
@@ -175,8 +197,11 @@ export function Contracts({ l }: { l: League }) {
             {
               key: "ask",
               label: "Asking",
-              value: (r) => asks(l, r.p, l.user).salary,
-              show: (r) => `${money(asks(l, r.p, l.user).salary)} × ${asks(l, r.p, l.user).years}`,
+              value: (r) => talksWith(l, r.p).demand.salary,
+              show: (r) => {
+                const { demand } = talksWith(l, r.p);
+                return `${money(demand.salary)} × ${demand.years}`;
+              },
             },
             {
               key: "talk",
@@ -239,19 +264,34 @@ export function Contracts({ l }: { l: League }) {
     </main>
   );
 }
+/** The user's players in the last season of a contract who have no new one, best first */
+export const expiring = (l: League) =>
+  Object.values(l.players)
+    .filter((p) => p.clubId === l.user && p.contract && p.contract.years === 1 && !p.contract.next)
+    .sort((a, b) => overall(b) - overall(a));
+const moods = {
+  yes: "Would sign this",
+  close: "Close",
+  talks: "Wants more, and will keep talking",
+  insult: "Far too low. It hurts the talks",
+};
 /** Talks with one player: extension, free agent or draft pick. */
 export function Talks({ l, p }: { l: League; p: Player }) {
-  const ask = asks(l, p, l.user);
-  const [salary, setSalary] = useState(ask.salary);
+  const first = talksWith(l, p);
+  const { ask, demand } = first;
+  const [salary, setSalary] = useState(demand.salary);
   const [years, setYears] = useState(ask.years);
-  const [noTrade, setNoTrade] = useState(false);
+  const [clause, setClause] = useState<ClauseKind | "none">("none");
   const [reply, setReply] = useState<Reply | null>(null);
   const stop = canTalk(l, p, l.user);
-  const { score } = interest(l, p, l.user, { salary, years, noTrade });
+  const offer = { salary, years, ...(clause !== "none" && { clause }) };
+  const { mood, gap } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
+  const extension = p.clubId === l.user && !!p.contract;
+  const entry = entryDeal(p);
   return (
     <section className="fx-talks">
-      <h2>{p.contract ? "Extension" : "Contract offer"}</h2>
+      <h2>{extension ? "Extension" : "Contract offer"}</h2>
       {stop ? (
         <p className="fx-muted">{stop}</p>
       ) : (
@@ -259,7 +299,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           onSubmit={(e) => {
             e.preventDefault();
             try {
-              const r = offerContract(l, p.id, { salary: Math.round(salary), years, noTrade });
+              const r = offerContract(l, p.id, { ...offer, salary: Math.round(salary) });
               use(r.league);
               setReply(r.reply);
               // Signing changes the form, so the answer also goes in the message bar.
@@ -273,7 +313,8 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           }}
         >
           <p>
-            Asking {money(ask.salary)} for {ask.years} year{ask.years > 1 ? "s" : ""}. {ask.reason}.
+            Asking {money(demand.salary)} for {ask.years} year{ask.years > 1 ? "s" : ""}.{" "}
+            {ask.reason}.{extension && " The new deal starts when this one ends."}
           </p>
           <Points
             rows={ask.parts.map((x) => [
@@ -282,48 +323,37 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               `${x.by > 0 ? "+" : "−"}${Math.abs(x.by * 100).toFixed(0)}%`,
             ])}
           />
-          <label>
-            Salary
-            <input
-              type="number"
+          <div className="fx-field">
+            <span>Salary a season</span>
+            <MoneyInput
+              label="Salary a season"
               min={l.config.minimum}
-              step={25000}
+              max={Math.floor(l.config.cap * 0.2)}
               value={salary}
-              onChange={(e) => setSalary(+e.target.value)}
+              onChange={setSalary}
             />
-          </label>
-          <label>
-            Years
-            <input
-              type="number"
-              min={1}
-              max={8}
-              value={years}
-              onChange={(e) => setYears(+e.target.value)}
+          </div>
+          <Pick
+            label="Years"
+            value={String(years)}
+            list={["1", "2", "3", "4", "5", "6", "7", "8"]}
+            onChange={(v) => setYears(+v)}
+          />
+          {!entry && (
+            <Pick
+              label="Clause"
+              value={clause}
+              list={["none", "M-NTC", "NTC", "NMC"] as const}
+              names={{ none: "No clause", ...clauseNames }}
+              onChange={setClause}
             />
-          </label>
-          <label className="fx-check">
-            <input
-              type="checkbox"
-              checked={noTrade}
-              onChange={(e) => setNoTrade(e.target.checked)}
-            />{" "}
-            No-trade clause
-          </label>
+          )}
           <div className="fx-interest">
             <i
-              style={{ width: Math.min(100, Math.max(4, score * 100)) + "%" }}
-              data-ok={score >= 0.97 || undefined}
+              style={{ width: Math.min(100, Math.max(4, (1 - gap) * 100)) + "%" }}
+              data-ok={mood === "yes" || undefined}
             />
-            <span>
-              {score >= 0.97
-                ? "Likely to accept"
-                : score >= 0.85
-                  ? "Close"
-                  : score >= 0.72
-                    ? "Wants more"
-                    : "May end talks"}
-            </span>
+            <span>{moods[mood]}</span>
           </div>
           <button className="primary" disabled={!!busy}>
             Send offer
@@ -331,9 +361,23 @@ export function Talks({ l, p }: { l: League; p: Player }) {
         </form>
       )}
       {reply && (
-        <p role="status" className="fx-alert">
-          {reply.text}
-        </p>
+        <div role="status" className="fx-alert">
+          <p>{reply.text}</p>
+          {!stop &&
+            reply.options?.map((o) => (
+              <button
+                key={o.years + (o.clause ?? "")}
+                onClick={() => {
+                  setSalary(o.salary);
+                  setYears(o.years);
+                  setClause(o.clause ?? "none");
+                }}
+              >
+                Use {money(o.salary)} × {o.years}
+                {o.clause ? `, ${clauseNames[o.clause].toLowerCase()}` : ""}
+              </button>
+            ))}
+        </div>
       )}
     </section>
   );

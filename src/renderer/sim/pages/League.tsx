@@ -6,7 +6,7 @@ import { gamesOn, roundName } from "../franchise/season.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
-import { openPlayer, useFranchise, useTab } from "../ui/store";
+import { openGame, openPlayer, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 
@@ -210,7 +210,7 @@ function Calendar({ l }: { l: League }) {
                   </td>
                   <td>
                     {g.result ? (
-                      <button onClick={() => useFranchise.setState({ game: g.id })}>
+                      <button onClick={() => openGame(g.id)}>
                         Report{g.result.finish === "REG" ? "" : ", " + g.result.finish}
                       </button>
                     ) : (

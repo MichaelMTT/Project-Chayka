@@ -12,7 +12,9 @@ import {
   roll,
   roster,
   tell,
+  yearsLeft,
 } from "./core.mts";
+import { cannotMoveDown, clauseStops, usualClause } from "./clauses.mts";
 import { seasonDates, worth } from "./create.mts";
 import {
   asks,
@@ -74,8 +76,13 @@ export function retire(l: League, p: Player) {
 export function keepOwn(l: League) {
   for (const club of others(l)) {
     const own = Object.values(l.players).filter((p) => p.clubId === club.id);
-    const next = own.filter((p) => p.contract && p.contract.years > 1 && p.status === "club");
-    let pay = next.reduce((n, p) => n + hit(p), 0),
+    const next = own.filter(
+      (p) => p.contract && (p.contract.years > 1 || p.contract.next) && p.status === "club",
+    );
+    let pay = next.reduce(
+        (n, p) => n + (p.contract!.years > 1 ? hit(p) : p.contract!.next!.salary),
+        0,
+      ),
       count = next.length;
     for (const p of own.sort((a, b) => overall(b) - overall(a))) {
       if (p.status === "rights") {
@@ -83,7 +90,7 @@ export function keepOwn(l: League) {
         if (ready && p.potential >= 68) sign(l, p, club.id, asks(l, p, club.id));
         continue;
       }
-      if (p.contract?.years !== 1) continue;
+      if (p.contract?.years !== 1 || p.contract.next) continue;
       const age = ageOf(l, p),
         ovr = overall(p);
       if (p.status === "minors") {
@@ -100,7 +107,16 @@ export function keepOwn(l: League) {
       const ask = asks(l, p, club.id);
       const rest = Math.max(0, l.config.roster - 3 - count) * l.config.minimum * 1.5;
       if (roll(l) >= keep || pay + ask.salary + rest > l.config.cap * 0.97) continue;
-      sign(l, p, club.id, { ...ask, noTrade: wantsClause(l, p, ask.years) }, true);
+      sign(
+        l,
+        p,
+        club.id,
+        {
+          ...ask,
+          ...(wantsClause(l, p, ask.years) && { clause: usualClause(p) }),
+        },
+        true,
+      );
       pay += ask.salary;
       count++;
     }
@@ -158,13 +174,13 @@ function tryTrade(l: League) {
   const level = lastDressed(l, buyer.id);
   const choices = roster(l, seller.id).filter(
     (p) =>
-      (!p.contract?.noTrade || p.request) &&
+      !clauseStops(l, p, buyer.id) &&
       available(l, p) &&
       (p.position !== "G" || goalies > 2) &&
       overall(p) - level[group(p.position)] >= 3 &&
       // Near the deadline, sellers move players whose contracts are about to end.
       (near
-        ? p.contract!.years === 1 && !restricted(l, p)
+        ? yearsLeft(p) === 1 && !restricted(l, p)
         : !!p.request || ageOf(l, p) > 22 || overall(p) < p.potential - 8),
   );
   if (!choices.length) return false;
@@ -192,7 +208,7 @@ function tryTrade(l: League) {
         (p) =>
           p.clubId === buyer.id &&
           ["club", "minors", "rights"].includes(p.status) &&
-          !p.contract?.noTrade &&
+          !clauseStops(l, p, seller.id) &&
           (p.position !== "G" || p.status !== "club"),
       )
       .map((p) => ({ pick: false, id: p.id, v: playerValue(l, p, seller.id) })),
@@ -204,7 +220,7 @@ function tryTrade(l: League) {
       .filter(
         (p) =>
           p.position !== "G" &&
-          !p.contract?.noTrade &&
+          !clauseStops(l, p, seller.id) &&
           available(l, p) &&
           hit(target) - hit(p) <= Math.max(0, cap.space) &&
           playerValue(l, p, seller.id) < price * 1.1,
@@ -272,7 +288,7 @@ export function handOver(l: League, p: Player) {
     .sort((a, b) => b.gain - a.gain)[0];
   if (!to || to.gain < 2 || hit(p) > worth(overall(p), l.config) * 1.8) return false;
   const last = roster(l, to.c.id)
-    .filter((q) => group(q.position) === kind && !q.injury)
+    .filter((q) => group(q.position) === kind && !q.injury && !cannotMoveDown(l, q))
     .sort((a, b) => overall(a) - overall(b))[0];
   if (payroll(l, to.c.id).count >= l.config.roster) {
     if (!last) return false;
@@ -308,7 +324,7 @@ function takeContract(l: League, to: string, short: number) {
     .flatMap((c) => roster(l, c.id))
     .filter(
       (p) =>
-        !p.contract!.noTrade &&
+        !clauseStops(l, p, to) &&
         p.position !== "G" &&
         available(l, p) &&
         hit(p) > l.config.cap * 0.025 &&
@@ -318,7 +334,7 @@ function takeContract(l: League, to: string, short: number) {
     .sort((a, b) => hit(b) - worth(overall(b), l.config) - (hit(a) - worth(overall(a), l.config)));
   for (const p of list.slice(0, 8)) {
     const back = roster(l, to)
-      .filter((q) => group(q.position) === group(p.position) && !q.contract!.noTrade)
+      .filter((q) => group(q.position) === group(p.position) && !clauseStops(l, q, p.clubId!))
       .sort((a, b) => overall(a) - overall(b))[0];
     // The club that saves the money adds a pick for the trouble.
     const extra = l.picks.find((k) => k.owner === p.clubId && k.round === 3 && !locked.has(k.id));

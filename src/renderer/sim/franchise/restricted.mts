@@ -254,7 +254,7 @@ export function offerSheet(
 }
 const withDeal = (p: Player, t: Terms): Player => ({
   ...p,
-  contract: { ...t, noTrade: false, entry: false },
+  contract: { ...t, entry: false },
 });
 const cost = (l: League, picks: string[], clubId: string) =>
   picks.reduce(

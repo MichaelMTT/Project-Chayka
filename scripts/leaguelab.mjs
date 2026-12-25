@@ -133,7 +133,7 @@ async function career(seed, seasons, send) {
       pay75: paid(75, 79),
       years: mean(active.map((p) => p.contract.years)),
       longDeals: share(active, (p) => p.contract.years >= 6),
-      noTrade: share(active, (p) => p.contract.noTrade),
+      noTrade: share(active, (p) => !!p.contract.clause),
       fromRound1: share(active, (p) => p.drafted?.round === 1),
       fromRound2: share(active, (p) => p.drafted?.round === 2),
       fromLater: share(active, (p) => p.drafted?.round > 2),

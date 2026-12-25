@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import { overallAs } from "../franchise/core.mts";
-import { Energy, Rating } from "./parts";
+import { Energy, Rating, Tabs } from "./parts";
 
 type Spot = {
   group: "forwards" | "defence" | "powerPlay" | "penaltyKill" | "goalies";
@@ -19,6 +19,20 @@ const groups = {
   penaltyKill: { title: "Penalty kill", unit: "Unit", spots: ["F", "F", "D", "D"] },
   goalies: { title: "Goalies", unit: "", spots: ["Starter", "Backup"] },
 } as const;
+const views = {
+  "Even strength": ["forwards", "defence"],
+  "Power play": ["powerPlay"],
+  "Penalty kill": ["penaltyKill"],
+  Goalies: ["goalies"],
+} as const satisfies Record<string, readonly Spot["group"][]>;
+type View = keyof typeof views;
+const about: Record<View, string> = {
+  "Even strength":
+    "Any healthy skater on the roster can play here. Playing out of position costs overall.",
+  "Power play": "Only skaters who are on a line or pair can play here.",
+  "Penalty kill": "Only skaters who are on a line or pair can play here.",
+  Goalies: "Any healthy goalie on the roster can start.",
+};
 const unitOf = (l: Lines, s: Spot): string[] =>
   s.group === "goalies" ? l.goalies : l[s.group][s.unit];
 const same = (a: Spot | null, b: Spot) =>
@@ -39,6 +53,7 @@ export function LineEditor({
   scratches?: boolean;
 }) {
   const [held, hold] = useState<Spot | null>(null);
+  const [view, setView] = useState<View>("Even strength");
   const by = new Map(players.map((p) => [p.id, p]));
   function put(target: Spot, id: string) {
     const next = structuredClone(lines);
@@ -94,8 +109,11 @@ export function LineEditor({
         }}
         onClick={() => press(s)}
       >
-        <small>{title}</small>
-        <span>{p ? p.name.split(" ").slice(1).join(" ") || p.name : "Empty"}</span>
+        <small>
+          {title}
+          {p && /^[LR]?[WCD]$/.test(title) && p.position !== title && `, plays ${p.position}`}
+        </small>
+        <span>{p ? p.name.replace(/^(\S)\S* (?=\S)/, "$1. ") : "Empty"}</span>
         {p && <Rating v={overallAs(p.ratings, p.position)} />}
         {p && energy && p.position !== "G" && <Energy value={energy[p.id]} />}
       </button>
@@ -110,7 +128,19 @@ export function LineEditor({
     : [];
   return (
     <div className="le" onKeyDown={(e) => e.key === "Escape" && hold(null)}>
-      {(Object.keys(groups) as Spot["group"][]).map((group) => {
+      <div className="le-top">
+        <Tabs
+          label="Units"
+          list={Object.keys(views) as View[]}
+          value={view}
+          onChange={(v) => {
+            hold(null);
+            setView(v);
+          }}
+        />
+        <p className="fx-muted">{about[view]}</p>
+      </div>
+      {views[view].map((group) => {
         const g = groups[group];
         const units = group === "goalies" ? [lines.goalies] : lines[group];
         return (
@@ -131,10 +161,15 @@ export function LineEditor({
           </section>
         );
       })}
-      {scratches && spare.length > 0 && (
+      {scratches && spare.length > 0 && view !== "Power play" && view !== "Penalty kill" && (
         <section>
           <h3>Scratches</h3>
-          <p className="fx-muted">{spare.map((p) => `${p.name} (${p.position})`).join(", ")}</p>
+          <p className="fx-muted">
+            {spare
+              .filter((p) => (p.position === "G") === (view === "Goalies"))
+              .map((p) => `${p.name} (${p.position})`)
+              .join(", ") || "None"}
+          </p>
         </section>
       )}
       {held && (

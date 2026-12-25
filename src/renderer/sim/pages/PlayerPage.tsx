@@ -13,15 +13,16 @@ import {
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { awardsOf } from "../franchise/form.mts";
-import { callUp, release, sendDown } from "../franchise/market.mts";
+import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
 import { isRestricted } from "../franchise/restricted.mts";
 import { moodText, moraleOf, moraleReasons } from "../franchise/morale.mts";
 import { report } from "../franchise/scouting.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { Crest, Empty, Points, Rating } from "../ui/parts";
-import { act, useFranchise } from "../ui/store";
-import { Talks } from "./Contracts";
+import { act, back, propose, switchPlayer, useFranchise } from "../ui/store";
+import { ClauseEditor } from "../ui/ClauseEditor";
+import { expiring, Talks } from "./Contracts";
 import { span } from "./Scouting";
 
 const names = {
@@ -40,6 +41,12 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const seen = pool ? report(l, p) : null;
   const mine = p.clubId === l.user;
   const goalie = p.position === "G";
+  // Opened from the extension list, the page moves straight on to the next player.
+  const working = useFranchise((s) => s.page === "Contracts" && s.tab.Contracts === "Extensions");
+  const queue = working ? expiring(l) : [],
+    at = queue.findIndex((q) => q.id === p.id);
+  const before = queue[at - 1],
+    after = queue[at + 1];
   const lines = [
     ...[l.playoffStats[p.id], l.stats[p.id], ...[...p.career].reverse()].map((s) => ({
       s,
@@ -62,12 +69,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     ["Age", `${ageOf(l, p)}, born ${shortDate(p.birth)} ${p.birth.slice(0, 4)}`],
     ["Nation", p.nation || "Unknown"],
     [goalie ? "Catches" : "Shoots", p.shoots === "L" ? "Left" : "Right"],
-    [
-      "Contract",
-      p.contract
-        ? `${money(p.contract.salary)}, ${p.contract.years} year${p.contract.years > 1 ? "s" : ""}${p.contract.noTrade ? ", no trade" : ""}${p.contract.entry ? ", entry level" : ""}`
-        : "None",
-    ],
+    ["Contract", dealText(l, p)],
     [
       "Drafted",
       p.drafted
@@ -102,7 +104,32 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   return (
     <main className="work fx-page">
       <div className="fx-actions">
-        <button onClick={() => useFranchise.setState({ player: null })}>Back</button>
+        <button onClick={back}>Back</button>
+        {working && (
+          <>
+            <button disabled={!before} onClick={() => switchPlayer(before!.id)}>
+              Previous extension
+            </button>
+            <button
+              className={at < 0 ? "primary" : undefined}
+              disabled={!after}
+              onClick={() => switchPlayer(after!.id)}
+            >
+              Next extension{after ? `: ${after.name}` : ""}
+            </button>
+            <span className="fx-muted">{queue.length} left to sign</span>
+          </>
+        )}
+        {p.clubId && ["club", "minors", "rights"].includes(p.status) && (
+          <button onClick={() => propose(p.id)}>
+            {mine ? "Offer in a trade" : "Propose a trade"}
+          </button>
+        )}
+        {mine && p.contract && (
+          <button onClick={() => act((n) => toggleBlock(n, p.id))}>
+            {l.block.includes(p.id) ? "Take off the trade block" : "Put on the trade block"}
+          </button>
+        )}
         {mine && p.status === "minors" && (
           <button onClick={() => act((n) => callUp(n, p.id), `${p.name} recalled.`)}>
             Call up
@@ -269,6 +296,9 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         )}
         {(mine || p.status === "free") && !pool && (
           <Talks key={p.id + p.contract?.years} l={l} p={p} />
+        )}
+        {l.config.commissioner && p.contract && (
+          <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />
         )}
       </div>
       {!pool && (

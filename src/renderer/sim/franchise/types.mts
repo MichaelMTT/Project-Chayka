@@ -24,12 +24,26 @@ export type SeasonLine = StatLine & {
   otl: number;
   so: number;
 };
+export type ClauseKind = "NMC" | "NTC" | "M-NTC";
+export type Clause = {
+  kind: ClauseKind;
+  /** M-NTC: the clubs it blocks. Left out when the source did not say, which is not the same as none. */
+  clubs?: string[];
+  /** M-NTC without a list: how many clubs it blocks, if known */
+  size?: number;
+  /** M-NTC that also stops waivers and the affiliate */
+  noMove?: boolean;
+  /** First season it counts. Left out means now. */
+  from?: number;
+};
 export type Contract = {
   salary: number;
   /** Seasons left, counting this one */
   years: number;
-  noTrade: boolean;
+  clause?: Clause;
   entry: boolean;
+  /** An extension that is signed and starts when this deal ends */
+  next?: { salary: number; years: number; clause?: Clause };
   /** Clubs that traded the player away and still pay part of the salary, for as long as it runs */
   retained?: { clubId: string; amount: number; years: number }[];
 };
@@ -149,6 +163,8 @@ export type Config = {
   startYear: number;
   /** Percent the cap, floor and minimum salary rise after each season. Left out means none. */
   capGrowth?: number;
+  /** Lets the user change contracts directly */
+  commissioner?: boolean;
   seed: number;
 };
 export type News = {
@@ -171,7 +187,11 @@ export type Deal = {
   retain?: Record<string, number>;
   /** Conditions on picks in this deal, by pick id */
   terms?: Record<string, PickTerms>;
+  /** Recalls and assignments that happen together with the trade, by player id */
+  moves?: Record<string, "club" | "minors">;
 };
+/** A player's answer about one club. It says nothing about any other club. */
+export type Waive = { playerId: string; to: string; yes: boolean; date: string; until: string };
 export type Season = {
   year: number;
   champion: string;
@@ -236,7 +256,7 @@ export type AffiliateGame = {
   finish?: Finish;
 };
 export type League = {
-  schema: 2;
+  schema: 3;
   id: string;
   config: Config;
   /** Where the roster came from */
@@ -265,7 +285,21 @@ export type League = {
   waivers: { playerId: string; clubId: string; date: string; claims: string[] }[];
   /** Offers waiting for the user */
   offers: Deal[];
-  talks: Record<string, { rounds: number; until: string }>;
+  waives: Waive[];
+  /** The user's players other clubs know are available */
+  block: string[];
+  talks: Record<
+    string,
+    {
+      rounds: number;
+      until: string;
+      /** What the player asks for now, as a share of his price. See negotiate.mts. */
+      at?: number;
+      last?: number;
+      patience?: number;
+      heat?: number;
+    }
+  >;
   scouting: { knowledge: Record<string, number>; assigned: Record<string, string>; list: string[] };
   draft: {
     order: string[];

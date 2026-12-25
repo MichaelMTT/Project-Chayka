@@ -133,7 +133,7 @@ test("an unhappy player asks out, will not extend, waives the clause and settles
     l = league(x);
   const p = x.roster(l, l.user).sort((a, b) => x.overall(b) - x.overall(a))[0];
   p.contract.years = 1;
-  p.contract.noTrade = true;
+  p.contract.clause = { kind: "NTC" };
   for (let i = 0; i < 40 && !p.request; i++) {
     p.morale = 5;
     x.monthlyMorale(l);

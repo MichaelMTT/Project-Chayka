@@ -6,7 +6,7 @@ import { clubName, clubOf, longDate } from "../franchise/core.mts";
 import { clock } from "../franchise/records.mts";
 import type { Game, League } from "../franchise/types.mts";
 import { Crest, Empty, Tabs } from "../ui/parts";
-import { openPlayer, reopen, replayGame, useFranchise } from "../ui/store";
+import { back, openPlayer, reopen, replayGame, useFranchise } from "../ui/store";
 
 /** Loads a stored game and runs it to the end so every report can read it. */
 export function useFinishedGame(gameId: string | null) {
@@ -48,7 +48,7 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
   return (
     <main className="work fx-page">
       <div className="fx-actions">
-        <button onClick={() => useFranchise.setState({ game: null })}>Back</button>
+        <button onClick={back}>Back</button>
         {own && (
           <button className="primary" disabled={!match} onClick={() => void replayGame(game)}>
             Watch the game

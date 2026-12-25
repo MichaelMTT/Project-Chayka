@@ -40,6 +40,7 @@ import {
   retirements,
   trimClub,
 } from "./clubs.mts";
+import { cannotMoveDown, newLists } from "./clauses.mts";
 import { reviewAbilities } from "./abilities.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
@@ -232,7 +233,7 @@ function nextDay(l: League) {
   if (date.endsWith("-06-20")) reviewAbilities(l);
   if (date.endsWith("-01")) monthlyMorale(l);
   if (l.phase === "Regular season") {
-    if (date <= dates.deadline && roll(l) < 0.05) incomingOffer(l);
+    if (date <= dates.deadline && roll(l) < (l.block.length ? 0.1 : 0.05)) incomingOffer(l);
     if (roll(l) < 0.25) clubsShop(l, 3);
     clubsTrade(l);
     if (date === dates.deadline && l.config.tradeDeadline)
@@ -478,12 +479,19 @@ function openMarket(l: League) {
       if (!p.contract.retained.length) delete p.contract.retained;
     }
     if (!p.contract || --p.contract.years > 0) continue;
+    if (p.contract.next) {
+      // The extension takes over. Whatever former clubs paid ended with the old deal.
+      p.contract = { ...p.contract.next, entry: false };
+      p.contract.salary = Math.max(l.config.minimum, p.contract.salary);
+      continue;
+    }
     if (p.clubId === l.user) left.push(p.name);
     if (restricted(l, p) && (p.clubId === l.user || overall(p) >= 71))
       Object.assign(p, { status: "rights", contract: null });
     else release(p);
   }
   retirements(l);
+  newLists(l);
   tell(
     l,
     "Contract",
@@ -520,6 +528,7 @@ function openCamp(l: League) {
   l.phase = "Training camp";
   l.hearings = [];
   l.sheets = [];
+  l.talks = {};
   for (const p of Object.values(l.players)) {
     const age = ageOf(l, p),
       ovr = overall(p);
@@ -602,7 +611,7 @@ export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
   for (let i = 0; i < 20 && payroll(l, clubId).space < 0; i++) {
     // Someone on the minimum saves nothing, because his replacement costs as much.
     const worst = roster(l, clubId)
-      .filter((p) => healthy(l, p) && hit(p) > l.config.minimum)
+      .filter((p) => healthy(l, p) && hit(p) > l.config.minimum && !cannotMoveDown(l, p))
       .sort(
         (a, b) => hit(b) - worth(overall(b), l.config) - (hit(a) - worth(overall(a), l.config)),
       )[0];
@@ -666,8 +675,9 @@ export function upkeep(l: League, clubId: string) {
     const fit = roster(l, clubId).filter((p) => available(l, p));
     const extra = fit.filter(
       (p) =>
+        !cannotMoveDown(l, p) &&
         fit.filter((q) => group(q.position) === group(p.position)).length >
-        dressed[group(p.position)],
+          dressed[group(p.position)],
     );
     const cut = extra.sort((a, b) => overall(a) - overall(b))[0];
     if (!cut) break;

@@ -6,7 +6,7 @@ import { longDate } from "../franchise/core.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { archive, verify } from "../franchise/replay.mts";
 import { deleteLeague, loadGame, saveGame, saveLeague } from "../franchise/storage.mts";
-import type { Archive, Game, League } from "../franchise/types.mts";
+import type { Archive, Deal, Game, League } from "../franchise/types.mts";
 import { MatchController } from "../match/controller.mts";
 import type { Mode } from "../match/playback.mts";
 
@@ -22,6 +22,8 @@ export const pages = [
   "Settings",
 ] as const;
 export type Page = (typeof pages)[number];
+/** Where Back returns to, with the scroll position */
+type Stop = { player: string | null; game: string | null; y: number };
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 type State = {
   league: League | null;
@@ -29,6 +31,8 @@ type State = {
   tab: Record<string, string>;
   player: string | null;
   game: string | null;
+  trail: Stop[];
+  draft: Deal | null;
   busy: string;
   error: string;
   note: string;
@@ -40,6 +44,8 @@ export const useFranchise = create<State>(() => ({
   tab: {},
   player: null,
   game: null,
+  trail: [],
+  draft: null,
   busy: "",
   error: "",
   note: "",
@@ -55,16 +61,69 @@ export const go = (page: Page, tab?: string) => {
     page,
     player: null,
     game: null,
+    trail: [],
     error: "",
     note: "",
     tab: tab ? { ...s.tab, [page]: tab } : s.tab,
   }));
   window.scrollTo(0, 0);
 };
-export const openPlayer = (id: string) => {
-  set({ player: id, game: null, error: "", note: "" });
+const visit = (player: string | null, game: string | null) => {
+  set((s) => ({
+    player,
+    game,
+    error: "",
+    note: "",
+    trail: [...s.trail, { player: s.player, game: s.game, y: window.scrollY }].slice(-30),
+  }));
   window.scrollTo(0, 0);
 };
+export const openPlayer = (id: string) => {
+  if (id !== get().player) visit(id, null);
+};
+export const openGame = (id: string) => visit(null, id);
+/** Moves to another player without adding a step for Back. */
+export const switchPlayer = (id: string) => {
+  set({ player: id, error: "", note: "" });
+  window.scrollTo(0, 0);
+};
+/** Returns to the page before this one. The page under it stayed open, so its filters are kept. */
+export const back = () => {
+  const { trail } = get(),
+    last = trail.at(-1);
+  set({
+    player: last?.player ?? null,
+    game: last?.game ?? null,
+    trail: trail.slice(0, -1),
+    error: "",
+    note: "",
+  });
+  requestAnimationFrame(() => window.scrollTo(0, last?.y ?? 0));
+};
+export const freshDeal = (l: League, foe?: string): Deal => ({
+  id: "draft",
+  date: l.date,
+  clubs: [l.user, foe ?? l.clubs.find((c) => c.id !== l.user)!.id],
+  players: [[], []],
+  picks: [[], []],
+});
+export const setDraft = (draft: Deal | null) => set({ draft });
+/** Opens the trade desk with this player in the proposal, on the right side. */
+export function propose(id: string) {
+  const { league: l, draft } = get();
+  const p = l?.players[id];
+  if (!l || !p?.clubId) return;
+  const own = p.clubId === l.user;
+  // A proposal with the same club keeps what is already in it.
+  const d =
+    draft && (own || draft.clubs[1] === p.clubId)
+      ? structuredClone(draft)
+      : freshDeal(l, own ? undefined : p.clubId);
+  const side = d.players[own ? 0 : 1];
+  if (!side.includes(id)) side.push(id);
+  go("Transactions", "Trade");
+  setDraft(d);
+}
 export const useTab = <T extends string>(page: Page, list: readonly T[]) => {
   const v = useFranchise((s) => s.tab[page]) as T;
   return [
@@ -114,11 +173,30 @@ export function act(edit: (l: League) => League, note = "") {
 }
 export function enter(l: League) {
   use(l);
-  set({ page: "Home", player: null, game: null, tab: {}, error: "", note: "", open: null });
+  set({
+    page: "Home",
+    player: null,
+    game: null,
+    trail: [],
+    draft: null,
+    tab: {},
+    error: "",
+    note: "",
+    open: null,
+  });
 }
 export async function leave() {
   await saving;
-  set({ league: null, player: null, game: null, error: "", note: "", open: null });
+  set({
+    league: null,
+    player: null,
+    game: null,
+    trail: [],
+    draft: null,
+    error: "",
+    note: "",
+    open: null,
+  });
 }
 export async function remove(id: string) {
   await saving;

@@ -1515,6 +1515,9 @@ ol.fx-list li:not(:has(*))::before {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem clamp(1.2rem, 2.4vw, 3rem);
 }
+.le-top {
+  grid-column: 1/-1;
+}
 .le h3 {
   margin: 0 0 0.35rem;
   font: 700 1.2rem/1.1 var(--bl-display);
@@ -1862,4 +1865,59 @@ ol.fx-list li:not(:has(*))::before {
 }
 form.fx-talks {
   max-width: 34rem;
+}
+
+/* Money, clauses and trade payroll */
+.fx-money {
+  display: grid;
+  grid-template-columns: auto minmax(7rem, 1fr) auto auto;
+  gap: 0.3rem;
+}
+.fx-money input {
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.fx-money input[aria-invalid] {
+  outline: 2px solid #ff9a9a;
+}
+.fx-money select {
+  width: 6.5rem;
+}
+.fx-money small {
+  grid-column: 1/-1;
+  color: #ff9a9a;
+}
+.fx-field {
+  display: grid;
+  gap: 0.25rem;
+}
+.fx-clubs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.2rem 1rem;
+  border: 0;
+  padding: 0;
+}
+.fx-term small {
+  flex-basis: 100%;
+}
+.fx-caps {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.fx-caps :is(th, td) {
+  padding: 0.3rem 0.2rem;
+  border-bottom: 1px solid var(--bl-line);
+  text-align: right;
+}
+.fx-caps th:first-child {
+  text-align: left;
+}
+.fx-caps small {
+  color: var(--bl-muted);
+}
+.fx-caps [data-bad] {
+  color: #ff9a9a;
 }

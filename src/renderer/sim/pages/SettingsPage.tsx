@@ -2,7 +2,7 @@ import { engine } from "../engine/registry.mts";
 import { money, seasonLabel } from "../franchise/core.mts";
 import { csvColumns, rosterFileFrom } from "../franchise/importer.mts";
 import type { League } from "../franchise/types.mts";
-import { download, leave } from "../ui/store";
+import { act, download, leave } from "../ui/store";
 
 export function SettingsPage({ l }: { l: League }) {
   const { info } = engine();
@@ -46,6 +46,17 @@ export function SettingsPage({ l }: { l: League }) {
           </div>
         </section>
         <section>
+          <h2>Commissioner tools</h2>
+          <label className="fx-check">
+            <input
+              type="checkbox"
+              checked={!!c.commissioner}
+              onChange={(e) =>
+                act((n) => ({ ...n, config: { ...n.config, commissioner: e.target.checked } }))
+              }
+            />
+            Let me edit contract clauses on player pages
+          </label>
           <h2>Simulation engine</h2>
           <dl className="fx-facts">
             <div>

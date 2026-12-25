@@ -117,13 +117,13 @@ test("a career saved by the first version opens, and upgrading twice changes not
   const before = JSON.stringify(old);
   const next = x.checkLeague(old);
   assert.equal(JSON.stringify(old), before, "the original is not touched");
-  assert.equal(next.schema, 2);
+  assert.equal(next.schema, 3);
   assert.deepEqual(x.upgrade(next), next);
   assert.deepEqual(next, l);
   const g = next.schedule[0];
   next.date = g.date;
   assert.ok((await x.liveEngine.result(x.setupFor(next, g))).score);
-  assert.throws(() => x.checkLeague({ ...l, schema: 3 }), /Unknown format/);
+  assert.throws(() => x.checkLeague({ ...l, schema: 99 }), /Unknown format/);
 });
 
 test("a coached game is the same whether watched or played at once with the same commands", async () => {

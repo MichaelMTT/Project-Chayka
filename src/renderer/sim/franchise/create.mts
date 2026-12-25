@@ -13,6 +13,7 @@ import {
   roll,
 } from "./core.mts";
 import { starting } from "./abilities.mts";
+import { makeClause, usualClause } from "./clauses.mts";
 import { trait } from "./form.mts";
 import { autoLines } from "./lines.mts";
 import { clubSeeds, conferences, divisions, person } from "./names.mts";
@@ -206,7 +207,6 @@ export function makeContract(l: { rng: number }, p: Player, age: number, c: Pick
     return {
       salary: Math.max(c.minimum, Math.round((c.cap * 0.0095) / 25000) * 25000),
       years: between(l, 1, 3),
-      noTrade: false,
       entry: true,
     };
   const ovr = overall(p);
@@ -216,7 +216,6 @@ export function makeContract(l: { rng: number }, p: Player, age: number, c: Pick
       Math.round((worth(ovr, c) * (0.85 + roll(l) * 0.25)) / 25000) * 25000,
     ),
     years: between(l, 1, age > 33 ? 2 : ovr > 80 ? 6 : 3),
-    noTrade: ovr >= 84 && age >= 27 && roll(l) < 0.5,
     entry: false,
   };
 }
@@ -400,7 +399,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 2,
+    schema: 3,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Blue Line players" },
@@ -425,6 +424,8 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
     affiliate: { schedule: [], stats: {} },
     waivers: [],
     offers: [],
+    waives: [],
+    block: [],
     talks: {},
     scouting: { knowledge: {}, assigned: {}, list: [] },
     draft: null,
@@ -504,6 +505,10 @@ export function finishLeague(l: League) {
   for (const p of Object.values(l.players)) {
     p.home ??= hometown(l, p);
     p.abilities ??= starting(p);
+    // Plans and home clubs have to be known before a player can say where he will not go.
+    if (l.source.kind === "original" && p.contract && !p.contract.entry && p.status === "club")
+      if (overall(p) >= 81 && ageOn(p.birth, l.date) >= 27 && trait(p.id, 53) < 0.5)
+        p.contract.clause = makeClause(l, p, usualClause(p));
   }
   for (const club of l.clubs) {
     for (const role of [

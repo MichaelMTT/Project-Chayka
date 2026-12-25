@@ -115,11 +115,13 @@ export function App() {
         <div inert={busy ? true : undefined} data-busy={!!busy || undefined} className="fx-body">
           {player && l.players[player] ? (
             <PlayerPage key={player} l={l} p={l.players[player]} />
-          ) : seen ? (
-            <GamePage key={seen.id} l={l} game={seen} />
           ) : (
-            <View l={l} />
+            seen && <GamePage key={seen.id} l={l} game={seen} />
           )}
+          {/* The page stays open under a player or game, so Back finds its filters and lists. */}
+          <div hidden={!!(player && l.players[player]) || !!seen}>
+            <View l={l} />
+          </div>
         </div>
       )}
     </>

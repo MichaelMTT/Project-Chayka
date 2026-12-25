@@ -1,5 +1,7 @@
 import {
   daysBetween,
+  endsIn,
+  yearsLeft,
   available,
   ageOf,
   clamp,
@@ -21,6 +23,16 @@ import {
   tell,
 } from "./core.mts";
 import { extra } from "./abilities.mts";
+import {
+  activeClause,
+  cannotMoveDown,
+  clauseNames,
+  clauseStops,
+  clauseText,
+  makeClause,
+  usualClause,
+  willing,
+} from "./clauses.mts";
 import { awardsOf, form, service, titles, trait } from "./form.mts";
 import { newStart } from "./morale.mts";
 import {
@@ -33,6 +45,7 @@ import {
 } from "./conditions.mts";
 import { seasonDates, worth } from "./create.mts";
 import { repairLines } from "./lines.mts";
+import { answer, clauseValue, offerWorth, salaryFor, stance, type Terms } from "./negotiate.mts";
 import type { Deal, League, Pick, Player } from "./types.mts";
 
 /** Every action takes a career and returns a changed copy, or throws the reason it is not allowed. */
@@ -107,21 +120,20 @@ export const keptBy = (l: League, clubId: string) =>
   );
 export const retainLimit = { share: 0.5, contracts: 3, perPlayer: 2, cap: 0.15 };
 const kept = (p: Player, share: number) => Math.round((hit(p) * share) / 1000) * 1000;
+/** What one player costs his club in a later season, with a signed extension counted. */
+const laterHit = (p: Player, ahead: number) => {
+  const c = p.contract!;
+  if (c.years > ahead)
+    return (
+      c.salary - (c.retained ?? []).filter((r) => r.years > ahead).reduce((n, r) => n + r.amount, 0)
+    );
+  return c.next && c.years + c.next.years > ahead ? c.next.salary : 0;
+};
 /** Committed salary for later seasons, for the cap outlook. */
 export const committed = (l: League, clubId: string, ahead: number) =>
   Object.values(l.players)
-    .filter(
-      (p) => p.clubId === clubId && p.contract && p.contract.years > ahead && p.status === "club",
-    )
-    .reduce(
-      (n, p) =>
-        n +
-        p.contract!.salary -
-        (p.contract!.retained ?? [])
-          .filter((r) => r.years > ahead)
-          .reduce((m, r) => m + r.amount, 0),
-      0,
-    ) +
+    .filter((p) => p.clubId === clubId && p.contract && p.status === "club")
+    .reduce((n, p) => n + laterHit(p, ahead), 0) +
   keptBy(l, clubId)
     .filter((r) => r.years > ahead)
     .reduce((n, r) => n + r.amount, 0) +
@@ -214,18 +226,30 @@ export const lockedPicks = (l: League) =>
     ...l.sheets.flatMap((s) => s.picks),
     ...l.conditions.flatMap((c) => (c.otherwise ? [c.pick, c.otherwise] : [c.pick])),
   ]);
-export type Reply = { answer: "accept" | "counter" | "reject"; text: string; ask: Ask };
-/** Shown before sending, so the user knows how an offer compares with what the player wants. */
-export function interest(
-  l: League,
-  p: Player,
-  clubId: string,
-  offer: { salary: number; years: number; noTrade?: boolean },
-) {
+export type Reply = {
+  answer: "accept" | "counter" | "reject";
+  text: string;
+  ask: Ask;
+  /** Terms the player would sign today. Lower offers can still move them. */
+  options?: Terms[];
+};
+/** How an offer compares with the price alone. Offer sheets and forecasts use it. */
+export function interest(l: League, p: Player, clubId: string, offer: Terms) {
   const ask = asks(l, p, clubId);
-  const pay = offer.salary / ask.salary;
-  const term = Math.abs(offer.years - ask.years) * (entryDeal(p) ? 0.1 : 0.022);
-  return { ask, score: pay - term + (offer.noTrade ? 0.03 : 0) };
+  return { ask, score: offerWorth(ask, offer, entryDeal(p)) };
+}
+/** What the player asks the user for now, and how an offer compares with it. */
+export function talksWith(l: League, p: Player, offer?: Terms) {
+  const ask = asks(l, p, l.user),
+    entry = entryDeal(p),
+    s = stance(p, l.talks[p.id], entry);
+  const demand: Terms = {
+    salary: Math.max(l.config.minimum, salaryFor(ask, s.demand, ask.years, undefined, entry)),
+    years: ask.years,
+  };
+  const gap = offer ? s.demand - offerWorth(ask, offer, entry) : 0;
+  const mood = gap <= 0.005 ? "yes" : gap <= 0.08 ? "close" : gap <= 0.24 ? "talks" : "insult";
+  return { ...s, ask, demand, gap, mood: mood as "yes" | "close" | "talks" | "insult" };
 }
 export function canTalk(l: League, p: Player, clubId: string): string | null {
   if (p.status === "retired" || p.status === "pool") return "This player cannot sign.";
@@ -238,6 +262,7 @@ export function canTalk(l: League, p: Player, clubId: string): string | null {
     return "The arbitrator has decided this contract.";
   if (p.clubId === clubId && p.contract && p.request)
     return "The player has asked for a trade and will not talk about a new contract.";
+  if (p.clubId === clubId && p.contract?.next) return "The next contract is already signed.";
   if (p.clubId === clubId && p.contract && p.contract.years > 1)
     return "Extensions open in the last season of a contract.";
   if ((l.talks[p.id]?.until ?? "") > l.date)
@@ -247,7 +272,7 @@ export function canTalk(l: League, p: Player, clubId: string): string | null {
 export function offerContract(
   l: League,
   playerId: string,
-  offer: { salary: number; years: number; noTrade: boolean },
+  offer: Terms,
 ): { league: League; reply: Reply } {
   const clubId = l.user,
     p = l.players[playerId];
@@ -258,63 +283,69 @@ export function offerContract(
   if (!Number.isFinite(offer.salary) || offer.salary < l.config.minimum)
     throw Error(`The minimum salary is ${money(l.config.minimum)}.`);
   if (offer.salary > l.config.cap * 0.2)
-    throw Error("One player cannot take more than 20% of the cap.");
-  const extension = p.clubId === clubId && !!p.contract;
+    throw Error(`One player cannot earn more than 20% of the cap, ${money(l.config.cap * 0.2)}.`);
+  if (offer.clause && !(offer.clause in clauseValue)) throw Error("Choose a clause.");
+  const entry = entryDeal(p),
+    extension = p.clubId === clubId && !!p.contract;
+  if (entry && offer.clause) throw Error("An entry-level contract has no clauses.");
   const cap = payroll(l, clubId);
-  if (!extension && !entryDeal(p)) {
+  if (!extension && !entry) {
     if (offer.salary > cap.space)
       throw Error(`That is ${money(offer.salary - cap.space)} over your cap space.`);
     if (cap.count >= l.config.roster)
       throw Error("Your roster is full. Send someone down or make a trade first.");
   }
-  const { ask, score } = interest(l, p, clubId, offer);
-  if (score >= 0.97) {
-    const league = change(l, (n) => sign(n, n.players[playerId], clubId, offer, extension));
-    return { league, reply: { answer: "accept", ask, text: `${p.name} accepts.` } };
-  }
+  const ask = asks(l, p, clubId);
+  const r = answer(p, l.talks[playerId], offerWorth(ask, offer, entry), entry);
+  if (r.accept)
+    return {
+      league: change(l, (n) => sign(n, n.players[playerId], clubId, offer, extension)),
+      reply: { answer: "accept", ask, text: `${p.name} accepts.` },
+    };
   const league = change(l, (n) => {
-    const t = (n.talks[playerId] ??= { rounds: 0, until: "" });
-    t.rounds++;
-    if (score < 0.72 || t.rounds >= 4) {
-      t.until = addDays(n.date, score < 0.72 ? 14 : 7);
-      t.rounds = 0;
-    }
+    n.talks[playerId] = r.talk;
+    if (r.ended) r.talk.until = addDays(n.date, r.insult ? 14 : 7);
+    const q = n.players[playerId];
+    if (r.insult && extension) q.morale = Math.max(5, (q.morale ?? 60) - 3);
   });
-  const ended = (league.talks[playerId].until ?? "") > l.date;
+  if (r.ended)
+    return {
+      league,
+      reply: {
+        answer: "reject",
+        ask,
+        text: `${p.name}'s agent ${r.insult ? "ends talks. The offer was too low to answer" : "wants a break from talks"}. You can try again after ${shortDate(r.talk.until)}.`,
+      },
+    };
+  // The same value on the player's favourite term, and on the term that was offered.
+  const at = (years: number, clause?: Terms["clause"]): Terms => ({
+    salary: Math.max(l.config.minimum, salaryFor(ask, r.talk.at!, years, clause, entry)),
+    years,
+    ...(clause && { clause }),
+  });
+  const options = [at(ask.years)];
+  if (offer.years !== ask.years || offer.clause) options.push(at(offer.years, offer.clause));
+  const say = (t: Terms) =>
+    `${money(t.salary)} for ${t.years} year${t.years > 1 ? "s" : ""}${t.clause ? ` with a ${clauseNames[t.clause].toLowerCase()}` : ""}`;
   return {
     league,
-    reply: ended
-      ? {
-          answer: "reject",
-          ask,
-          text:
-            score < 0.72
-              ? `${p.name}'s agent ends talks. The offer was too far from ${money(ask.salary)} for ${ask.years} years.`
-              : `${p.name}'s agent wants a break from talks.`,
-        }
-      : {
-          answer: "counter",
-          ask,
-          text: `${p.name} asks for ${money(ask.salary)} a year over ${ask.years} year${ask.years > 1 ? "s" : ""}.`,
-        },
+    reply: {
+      answer: "counter",
+      ask,
+      options,
+      text: `${r.insult ? `${p.name}'s agent calls the offer an insult. The price stays at` : `${p.name} asks for`} ${options.map(say).join(", or ")}.`,
+    },
   };
 }
-export function sign(
-  l: League,
-  p: Player,
-  clubId: string,
-  offer: { salary: number; years: number; noTrade?: boolean },
-  extension = false,
-) {
-  const entry = entryDeal(p),
-    retained = extension ? p.contract?.retained : undefined;
-  p.contract = {
-    salary: offer.salary,
-    years: offer.years + Number(extension),
-    noTrade: !!offer.noTrade,
-    entry,
-    ...(retained && { retained }),
-  };
+export function sign(l: League, p: Player, clubId: string, offer: Terms, extension = false) {
+  const entry = entryDeal(p);
+  // An extension waits until the running deal ends, so this season's cap hit does not change.
+  const clause =
+    offer.clause &&
+    makeClause(l, p, offer.clause, extension ? l.season + p.contract!.years : undefined);
+  const deal = { salary: offer.salary, years: offer.years, ...(clause && { clause }) };
+  if (extension) p.contract!.next = deal;
+  else p.contract = { ...deal, entry };
   if (!extension) {
     p.clubId = clubId;
     p.status = entry ? "minors" : "club";
@@ -387,6 +418,7 @@ export function sendDown(l: League, playerId: string) {
   return change(l, (n) => toMinors(n, n.players[playerId]));
 }
 export function toMinors(l: League, p: Player) {
+  if (cannotMoveDown(l, p)) throw Error(`${p.name} has a no-movement clause.`);
   if (needsWaivers(l, p)) {
     l.waivers.push({ playerId: p.id, clubId: p.clubId!, date: l.date, claims: [] });
     logMove(l, "Waivers", `${p.name} placed on waivers`, p.clubId!);
@@ -489,7 +521,7 @@ export function playerValue(l: League, p: Player, forClub: string, cost = hit(p)
   if (p.contract) {
     const surplus = (worth(ovr, l.config) - cost) / l.config.cap;
     value += surplus * 120 * Math.min(4, p.contract.years) ** 0.5;
-    if (p.contract.years === 1 && !restricted(l, p) && plan !== "Contending") value *= 0.7;
+    if (yearsLeft(p) === 1 && !restricted(l, p) && plan !== "Contending") value *= 0.7;
   }
   if (!healthy(l, p)) value *= 0.75;
   // Everyone knows the club has to move a player who asked to leave.
@@ -522,17 +554,103 @@ export function standing(l: League) {
   }
   return [...pts].sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 }
+/** A change that would make a proposal legal */
+export type Fix =
+  | { kind: "move"; id: string; to: "club" | "minors"; label: string }
+  | { kind: "waive"; id: string; to: string; label: string };
+export type Payroll = ReturnType<typeof payroll>;
 export type Verdict = {
   ok: boolean;
   problems: string[];
+  /** Ways to solve the problems on the user's side */
+  fixes: Fix[];
+  /** Payroll of both clubs now and after the trade, from the same function as every other page */
+  caps: { before: Payroll; after: Payroll }[];
+  /** Recalls and assignments the other club makes to stay legal */
+  auto: { id: string; to: "club" | "minors" }[];
   give: number;
   get: number;
   need: number;
   text: string;
 };
+const readyGoalies = (l: League, clubId: string) =>
+  roster(l, clubId).filter((p) => p.position === "G" && available(l, p));
+/** Players a club could send down without leaving a position short, weakest first */
+const canGoDown = (l: League, clubId: string) => {
+  const fit = roster(l, clubId).filter((p) => available(l, p));
+  return fit
+    .filter(
+      (p) =>
+        !cannotMoveDown(l, p) &&
+        fit.filter((q) => group(q.position) === group(p.position)).length >
+          dressed[group(p.position)],
+    )
+    .sort((a, b) => overall(a) - overall(b));
+};
+/**
+ * The league as it would be after a trade, with every move that belongs to it. Only the players who
+ * move are copied. Clubs run by the computer call up a goalie or send someone down when they have to.
+ */
+export function project(l: League, d: Deal): { after: League; auto: Verdict["auto"] } {
+  const after: League = { ...l, players: { ...l.players }, waivers: [...l.waivers] },
+    { players } = after;
+  [0, 1].forEach((i) => {
+    for (const id of d.players[i]) {
+      const p = players[id],
+        amount = p.contract ? kept(p, d.retain?.[id] ?? 0) : 0;
+      players[id] = {
+        ...p,
+        clubId: d.clubs[1 - i],
+        contract: p.contract && {
+          ...p.contract,
+          ...(amount && {
+            retained: [
+              ...(p.contract.retained ?? []),
+              { clubId: d.clubs[i], amount, years: p.contract.years },
+            ],
+          }),
+        },
+      };
+    }
+  });
+  const put = (id: string, to: "club" | "minors", wire: boolean) => {
+    const p = players[id];
+    if (to === "minors" && wire && needsWaivers(l, p))
+      after.waivers.push({ playerId: id, clubId: p.clubId!, date: l.date, claims: [] });
+    else players[id] = { ...p, status: to };
+  };
+  for (const [id, to] of Object.entries(d.moves ?? {}))
+    if (players[id]?.clubId === l.user) put(id, to, true);
+  const auto: Verdict["auto"] = [];
+  const move = (id: string, to: "club" | "minors") => {
+    put(id, to, false);
+    auto.push({ id, to });
+  };
+  for (const [i, clubId] of d.clubs.entries()) {
+    if (clubId === l.user) continue;
+    const lostGoalie = d.players[i].some((id) => l.players[id].position === "G");
+    while (lostGoalie && readyGoalies(after, clubId).length < 2) {
+      const up = roster(after, clubId, "minors")
+        .filter((p) => p.position === "G" && available(l, p))
+        .sort((a, b) => overall(b) - overall(a))[0];
+      if (!up) break;
+      move(up.id, "club");
+    }
+    const before = payroll(l, clubId).count;
+    for (let n = 0; n < 6; n++) {
+      const { count } = payroll(after, clubId);
+      if (count <= l.config.roster || count <= before) break;
+      const cut = canGoDown(after, clubId).find((p) => !d.players[1 - i].includes(p.id));
+      if (!cut) break;
+      move(cut.id, "minors");
+    }
+  }
+  return { after, auto };
+}
 /** clubs[0] proposes, clubs[1] answers. */
 export function judge(l: League, d: Deal): Verdict {
-  const problems: string[] = [];
+  const problems: string[] = [],
+    fixes: Fix[] = [];
   const [a, b] = d.clubs;
   if (
     l.config.tradeDeadline &&
@@ -548,13 +666,46 @@ export function judge(l: League, d: Deal): Verdict {
   /** What the new club would pay, and what the old one keeps */
   const cost = (id: string) => hit(l.players[id]) - kept(l.players[id], share(id));
   const locked = lockedPicks(l);
+  const { after, auto } = project(l, d);
+  const caps: Verdict["caps"] = [];
+  for (const [id, to] of Object.entries(d.moves ?? {})) {
+    const p = after.players[id],
+      was = l.players[id];
+    if (!p || p.clubId !== l.user || !d.clubs.includes(l.user))
+      problems.push(`${was?.name ?? "A player"} is not yours to move with this trade.`);
+    else if (to === "club" ? was.status !== "minors" : was.status !== "club")
+      problems.push(`${p.name} is already there.`);
+    else if (to === "minors" && !available(l, was))
+      problems.push(`${p.name} is hurt or on waivers and cannot be sent down.`);
+    else if (to === "minors" && cannotMoveDown(l, was))
+      problems.push(`${p.name} has a no-movement clause and cannot be sent down.`);
+  }
   [0, 1].forEach((i) => {
     const owner = d.clubs[i];
     for (const id of d.players[i]) {
       const p = l.players[id];
       if (p.clubId !== owner || !["club", "minors", "rights"].includes(p.status))
         problems.push(`${p.name} is no longer with ${clubOf(l, owner).short}.`);
-      if (p.contract?.noTrade && !p.request) problems.push(`${p.name} has a no-trade clause.`);
+      const stop = p.clubId === owner && clauseStops(l, p, d.clubs[1 - i]);
+      if (stop) {
+        const to = clubOf(l, d.clubs[1 - i]).short;
+        if (owner === l.user) {
+          problems.push(
+            stop === "unknown"
+              ? `The clubs ${p.name} can block are not recorded, so the player has to agree to ${to} first.`
+              : `${p.name} has a ${clauseNames[activeClause(l, p)!.kind].toLowerCase()}${stop === "listed" ? ` that names ${to}` : ""} and has not agreed to go there.`,
+          );
+          fixes.push({
+            kind: "waive",
+            id,
+            to: d.clubs[1 - i],
+            label: `Ask ${p.name} to accept ${to}`,
+          });
+        } else if (!willing(l, p, d.clubs[1 - i]).yes)
+          problems.push(
+            `${p.name} has a ${clauseNames[activeClause(l, p)!.kind].toLowerCase()} and will not join ${to}.`,
+          );
+      }
       if (l.waivers.some((w) => w.playerId === id)) problems.push(`${p.name} is on waivers.`);
       if (l.sheets.some((s) => s.playerId === id) || l.hearings.some((h) => h.playerId === id))
         problems.push(`${p.name}'s next contract is being decided.`);
@@ -591,28 +742,49 @@ export function judge(l: League, d: Deal): Verdict {
       const bad = k && t && badTerms(l, k, t, owner, new Set([...locked, ...d.picks.flat()]));
       if (bad) problems.push(bad);
     }
-    const cap = payroll(l, owner);
-    const moving = (ids: string[]) =>
-      ids.map((id) => l.players[id]).filter((p) => p.status === "club");
-    const out = moving(d.players[i]),
-      into = moving(d.players[1 - i]);
-    const paysOut = out.reduce((n, p) => n + hit(p), 0) - keptPay,
-      paysIn = into.reduce((n, p) => n + cost(p.id), 0);
-    const count = cap.count - out.length + into.length;
-    if (count > l.config.roster)
+    const before = payroll(l, owner),
+      then = payroll(after, owner),
+      { short } = clubOf(l, owner),
+      mine = owner === l.user;
+    caps.push({ before, after: then });
+    const incoming = new Set(d.players[1 - i]);
+    const down = (p: Player, why = "") =>
+      fixes.push({ kind: "move", id: p.id, to: "minors", label: `Send ${p.name} down${why}` });
+    if (then.count > l.config.roster && then.count > before.count) {
       problems.push(
-        `${clubOf(l, owner).short} would have ${count} players. The limit is ${l.config.roster}.`,
+        `${short} would have ${then.count} players. The limit is ${l.config.roster}, so ${then.count - l.config.roster} must go down or be part of the trade.`,
       );
-    if (paysIn > paysOut && cap.used - paysOut + paysIn > l.config.cap)
+      if (mine)
+        canGoDown(after, owner)
+          .filter((p) => !incoming.has(p.id))
+          .slice(0, 3)
+          .forEach((p) => down(p, needsWaivers(l, p) ? ", through waivers" : ""));
+    }
+    if (then.used > l.config.cap && then.used > before.used) {
+      const over = then.used - l.config.cap;
       problems.push(
-        `${clubOf(l, owner).short} would be ${money(cap.used - paysOut + paysIn - l.config.cap)} over the cap.`,
+        `${short} would be ${money(over)} over the cap. Payroll goes from ${money(before.used)} to ${money(then.used)}.`,
       );
-    const left = roster(l, owner)
-      .filter((p) => !d.players[i].includes(p.id))
-      .concat(into);
-    const goalies = (list: Player[]) => list.filter((p) => p.position === "G").length;
-    if (goalies(left) < 2 && goalies(out) > goalies(into))
-      problems.push(`${clubOf(l, owner).short} would have fewer than two goalies.`);
+      if (mine)
+        canGoDown(after, owner)
+          .filter((p) => !incoming.has(p.id) && Math.min(hit(p), buried) >= over)
+          .slice(0, 2)
+          .forEach((p) => down(p, ` to save ${money(Math.min(hit(p), buried))}`));
+    }
+    const nets = readyGoalies(after, owner).length;
+    if (nets < 2 && nets < readyGoalies(l, owner).length) {
+      problems.push(
+        `${short} would have fewer than two goalies ready to play: ${nets} on the roster, ${roster(after, owner, "minors").filter((p) => p.position === "G").length} with the affiliate.`,
+      );
+      if (mine)
+        roster(after, owner, "minors")
+          .filter((p) => p.position === "G" && available(l, p))
+          .sort((x, y) => overall(y) - overall(x))
+          .slice(0, 2)
+          .forEach((p) =>
+            fixes.push({ kind: "move", id: p.id, to: "club", label: `Call up ${p.name}` }),
+          );
+    }
   });
   const value = (i: number, forClub: string) => {
     // Several small pieces do not add up to one star.
@@ -655,7 +827,17 @@ export function judge(l: League, d: Deal): Verdict {
         : gap < need * 0.4
           ? `${clubName(clubOf(l, b))} want clearly more for this.`
           : `${clubName(clubOf(l, b))} are not interested at this price.`;
-  return { ok: !problems.length && gap <= 0, problems, give, get, need, text };
+  return {
+    ok: !problems.length && gap <= 0,
+    problems: [...new Set(problems)],
+    fixes: fixes.filter((x, i) => fixes.findIndex((y) => y.id === x.id) === i),
+    caps,
+    auto,
+    give,
+    get,
+    need,
+    text,
+  };
 }
 /** The smallest single addition that would make the other club say yes. */
 export function counter(
@@ -689,7 +871,7 @@ export function counter(
         (p) =>
           p.clubId === a &&
           ["club", "minors", "rights"].includes(p.status) &&
-          !p.contract?.noTrade &&
+          !clauseStops(l, p, b) &&
           !d.players[0].includes(p.id),
       )
       .map((p) => ({ kind: "player" as const, id: p.id, label: p.name, v: playerValue(l, p, b) })),
@@ -710,6 +892,7 @@ export function trade(l: League, d: Deal, byUser = true) {
   return change(l, (n) => swap(n, d));
 }
 export function swap(l: League, d: Deal) {
+  const { auto } = project(l, d);
   const text = [0, 1].map(
     (i) =>
       [
@@ -748,6 +931,22 @@ export function swap(l: League, d: Deal) {
     }
   });
   d.players.flat().forEach((id) => freshNumber(l, l.players[id]));
+  // Moves that make the trade legal happen on the same day, or the trade does not happen.
+  for (const [id, to] of Object.entries(d.moves ?? {}))
+    if (to === "minors") toMinors(l, l.players[id]);
+    else {
+      l.players[id].status = "club";
+      logMove(l, "Recall", `${l.players[id].name} recalled`, l.players[id].clubId!);
+    }
+  for (const { id, to } of auto) {
+    l.players[id].status = to;
+    logMove(
+      l,
+      to === "club" ? "Recall" : "Assignment",
+      `${l.players[id].name} ${to === "club" ? "recalled" : "sent to the affiliate"}`,
+      l.players[id].clubId!,
+    );
+  }
   const names = d.clubs.map((id) => clubOf(l, id).short);
   const line = `${names[0]} send ${text[0]} to ${names[1]} for ${text[1]}`;
   logMove(l, "Trade", line, ...d.clubs);
@@ -757,6 +956,8 @@ export function swap(l: League, d: Deal) {
     club.lines = repairLines(l, club).lines;
   }
   const moved = new Set(d.players.flat());
+  l.waives = l.waives.filter((w) => !moved.has(w.playerId));
+  l.block = l.block.filter((id) => !moved.has(id));
   l.offers = l.offers.filter((o) => o.id !== d.id && !o.players.flat().some((id) => moved.has(id)));
 }
 /** Now and then another club asks about someone on the user's roster. */
@@ -765,15 +966,17 @@ export function incomingOffer(l: League) {
     l,
     l.clubs.filter((c) => c.id !== l.user),
   );
-  const wants = pick(
-    l,
-    roster(l, l.user).filter((p) => !p.contract?.noTrade),
-  );
+  const open = roster(l, l.user).filter((p) => !clauseStops(l, p, them.id)),
+    offered = open.filter((p) => l.block.includes(p.id));
+  // Clubs ask about players they know are available first.
+  const wants = pick(l, offered.length && roll(l) < 0.7 ? offered : open);
   if (!wants) return;
   const value = playerValue(l, wants, l.user);
   const options = [
     ...roster(l, them.id)
-      .filter((p) => !p.contract?.noTrade && Math.abs(hit(p) - hit(wants)) < l.config.cap * 0.05)
+      .filter(
+        (p) => !clauseStops(l, p, l.user) && Math.abs(hit(p) - hit(wants)) < l.config.cap * 0.05,
+      )
       .map((p) => ({ k: "p", id: p.id, v: playerValue(l, p, l.user) })),
   ].filter((o) => o.v > value * 0.6 && o.v < value * 1.15);
   if (!options.length) return;
@@ -869,7 +1072,65 @@ export function clubsShop(l: League, tries: number, only?: string) {
       // A club that has to reach the salary floor pays more.
       salary: below ? Math.round((ask.salary * 1.15) / 25000) * 25000 : ask.salary,
       years,
-      noTrade: overall(best) >= 81 && ageOf(l, best) >= 27 && years >= 3 && roll(l) < 0.45,
+      ...(overall(best) >= 81 &&
+        ageOf(l, best) >= 27 &&
+        years >= 3 &&
+        roll(l) < 0.45 && { clause: usualClause(best) }),
     });
   }
+}
+
+/** Players other clubs would listen to offers for, and why */
+export function tradeBlock(l: League): { p: Player; reason: string }[] {
+  if (l.phase === "Playoffs") return [];
+  return Object.values(l.players)
+    .filter((p) => p.status === "club" && p.contract && p.clubId !== l.user && overall(p) >= 74)
+    .flatMap((p) => {
+      const club = clubOf(l, p.clubId),
+        age = ageOf(l, p);
+      const reason = p.request
+        ? "Asked for a trade"
+        : club.plan === "Rebuilding" && age >= 28
+          ? "The club is rebuilding"
+          : hit(p) > worth(overall(p), l.config) * 1.35 && hit(p) > l.config.cap * 0.02
+            ? "Paid above his level"
+            : "";
+      return reason ? [{ p, reason }] : [];
+    })
+    .sort((a, b) => overall(b.p) - overall(a.p));
+}
+export function toggleBlock(l: League, playerId: string): League {
+  if (l.players[playerId]?.clubId !== l.user) throw Error("That player is not yours.");
+  return {
+    ...l,
+    block: l.block.includes(playerId)
+      ? l.block.filter((id) => id !== playerId)
+      : [...l.block, playerId],
+  };
+}
+/** When a club loses an unsigned player: at training camp, the 20th of September. */
+export function rightsUntil(l: League, p: Player): string {
+  const next = l.date < seasonDates(l.season - 1).camp ? l.season - 1 : l.season;
+  let { camp } = seasonDates(next);
+  if (entryDeal(p))
+    while (ageOf({ ...l, date: camp }, p) < 22) camp = `${+camp.slice(0, 4) + 1}${camp.slice(4)}`;
+  return camp;
+}
+/** Everything about a deal in one line, the same on every page */
+export function dealText(l: League, p: Player): string {
+  if (!p.contract)
+    return p.status === "rights"
+      ? `Unsigned, rights until ${p.clubId ? rightsUntil(l, p) : ""}`
+      : "No contract";
+  const c = p.contract,
+    ends = endsIn(l, p);
+  const age = ageOf({ ...l, date: `${ends}-06-30` }, p);
+  return [
+    `${money(hit(p))} × ${c.years} year${c.years > 1 ? "s" : ""}`,
+    ...(c.next ? [`then ${money(c.next.salary)} × ${c.next.years}`] : []),
+    `ends ${ends}, ${age < 27 ? "restricted" : "unrestricted"}`,
+    ...(c.entry ? ["entry level"] : []),
+    ...(c.clause ? [clauseText(l, p).replace(/^\w/, (x) => x.toLowerCase())] : []),
+    ...(c.retained ?? []).map((r) => `${clubOf(l, r.clubId).short} pay ${money(r.amount)}`),
+  ].join(", ");
 }

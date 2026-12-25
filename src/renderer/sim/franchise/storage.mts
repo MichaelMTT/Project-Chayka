@@ -66,6 +66,8 @@ export function checkLeague(v: unknown): League {
     "moves",
     "offers",
     "waivers",
+    "waives",
+    "block",
     "dead",
     "hearings",
     "sheets",

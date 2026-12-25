@@ -6,7 +6,18 @@ import {
   type TeamSheet,
 } from "../engine/contract.mts";
 import { benchStaff, chemistry, freshness, startedYesterday } from "./condition.mts";
-import { available, clubName, group, overall, overallAs, roster } from "./core.mts";
+import {
+  available,
+  clubName,
+  clubOf,
+  group,
+  healthy,
+  onWaivers,
+  overall,
+  overallAs,
+  roster,
+  shortDate,
+} from "./core.mts";
 import type { Club, Game, League, Player } from "./types.mts";
 
 export const slots = {
@@ -60,12 +71,88 @@ export function autoLines(players: Player[]): Lines | null {
     goalies: goalies.map((p) => p!.id) as [string, string],
   };
 }
+/**
+ * Everything wrong with a set of lines, with the player, the spot and what to do about it. Empty when
+ * the club can play with them today.
+ */
+export function lineProblems(l: League, clubId: string, lines: Lines): string[] {
+  const out: string[] = [],
+    names = new Map<string, string>();
+  const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat()]);
+  const look = (id: string, spot: string, goalie: boolean) => {
+    const p = l.players[id];
+    if (!p) return void out.push(`${spot} is empty. Choose a player.`);
+    if (p.clubId !== clubId || p.status !== "club")
+      out.push(
+        `${spot}: ${p.name} is ${p.clubId === clubId ? "not on the roster. Call the player up first" : "no longer with the club. Choose someone else"}.`,
+      );
+    else if (onWaivers(l, p)) out.push(`${spot}: ${p.name} is on waivers. Choose someone else.`);
+    else if (!healthy(l, p))
+      out.push(
+        `${spot}: ${p.name} is hurt until ${shortDate(p.injury!.until)}. Choose someone else.`,
+      );
+    else if (p.suspension)
+      out.push(
+        `${spot}: ${p.name} is suspended for ${p.suspension.games} more games. Choose someone else.`,
+      );
+    else if ((p.position === "G") !== goalie)
+      out.push(
+        `${spot}: ${p.name} is a ${goalie ? "skater" : "goalie"}. Choose a ${goalie ? "goalie" : "skater"}.`,
+      );
+  };
+  const even = (units: string[][], name: string, spots: readonly string[]) =>
+    units.forEach((u, i) =>
+      spots.forEach((s, k) => {
+        const spot = `${name} ${i + 1} ${s}`,
+          first = names.get(u[k]);
+        look(u[k], spot, false);
+        if (first && l.players[u[k]])
+          out.push(`${l.players[u[k]].name} is in two spots, ${first} and ${spot}. Change one.`);
+        names.set(u[k], first ?? spot);
+      }),
+    );
+  even(lines.forwards, "Line", slots.forwards);
+  even(lines.defence, "Pair", slots.defence);
+  for (const [units, name, size] of [
+    [lines.powerPlay, "Power play", 5],
+    [lines.penaltyKill, "Penalty kill", 4],
+  ] as const)
+    units.forEach((u, i) => {
+      const spot = `${name} ${i + 1}`;
+      if (u.length !== size) out.push(`${spot} needs ${size} skaters.`);
+      if (new Set(u).size !== u.length) out.push(`${spot} has the same skater twice. Change one.`);
+      for (const id of u)
+        if (!dressed.has(id))
+          out.push(
+            `${spot}: ${l.players[id]?.name ?? "someone"} is not in the lineup. Put the player on a line or pair first.`,
+          );
+    });
+  lines.goalies.forEach((id, i) => look(id, i ? "Backup" : "Starter", true));
+  if (lines.goalies[0] === lines.goalies[1])
+    out.push("The starter and the backup are the same goalie. Change one.");
+  const known = new Map(Object.values(l.players).map((p) => [p.id, p]));
+  return out.length ? [...new Set(out)] : checkLines(lines, known);
+}
+/** Saves the user's lines, or says what is wrong and changes nothing. */
+export function setLines(l: League, lines: Lines): League {
+  const wrong = lineProblems(l, l.user, lines);
+  if (wrong.length) throw Error(wrong.join(" "));
+  const n = structuredClone(l);
+  clubOf(n, n.user).lines = structuredClone(lines);
+  return n;
+}
 /** Keeps the saved lines and fills only the spots that no longer have a healthy player. */
 export function repairLines(l: League, club: Club): { lines: Lines | null; changed: string[] } {
   const ready = roster(l, club.id).filter((p) => available(l, p));
   if (!club.lines) return { lines: autoLines(ready), changed: [] };
   const ok = new Map(ready.map((p) => [p.id, p]));
-  if (!checkLines(club.lines, ok).length) return { lines: club.lines, changed: [] };
+  // Special teams may only use skaters who are dressed, which checkLines does not look at.
+  const inLineup = new Set([...club.lines.forwards.flat(), ...club.lines.defence.flat()]);
+  if (
+    !checkLines(club.lines, ok).length &&
+    [...club.lines.powerPlay, ...club.lines.penaltyKill].flat().every((id) => inLineup.has(id))
+  )
+    return { lines: club.lines, changed: [] };
   const lines = structuredClone(club.lines),
     changed: string[] = [];
   const used = new Set(
