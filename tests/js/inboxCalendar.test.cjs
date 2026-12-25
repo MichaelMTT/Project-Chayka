@@ -80,7 +80,7 @@ test("messages without a player open their own place, not only a page for their 
   l.series = [{}];
   l.draft = { order: [], made: [] };
   assert.equal(goes("The playoffs are set", "League"), "League/Playoffs");
-  assert.equal(goes("Draft day", "Scouting"), "Scouting/Draft");
+  assert.equal(goes("Draft day", "Scouting"), "Draft");
 });
 
 test("a message opens the place to answer while there is an answer to give", async () => {

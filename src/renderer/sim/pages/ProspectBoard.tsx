@@ -1,0 +1,165 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { ageOf, group } from "../franchise/core.mts";
+import { compareLimit, listed, prospects, report, shortlist } from "../franchise/scouting.mts";
+import type { League } from "../franchise/types.mts";
+import { Pick } from "../ui/parts";
+import { keep, openPlayer, use, useFranchise } from "../ui/store";
+import { Table, type Col } from "../ui/Table";
+import { span, type Row } from "./ProspectCompare";
+
+const kinds = ["All", "Shortlist", "F", "D", "G"] as const;
+/** Kept in the store, so Scouting and Draft compare the same prospects. */
+const chosenKey = "Compared prospects";
+
+export const button = (key: string, show: (r: Row) => ReactNode): Col<Row> => ({
+  key,
+  label: "",
+  value: () => null,
+  show,
+});
+export const rankCol: Col<Row> = {
+  key: "rank",
+  label: "Scouts",
+  title: "The rank your scouts give",
+  value: (r) => -r.rank,
+  show: (r) => r.rank,
+};
+export const mineCol: Col<Row> = {
+  key: "mine",
+  label: "Mine",
+  title: "The rank on your shortlist",
+  value: (r) => r.mine && -r.mine,
+  show: (r) => r.mine ?? "—",
+};
+/** What a list of prospects shows about each one. It holds only what the scouts report. */
+export const aboutCols = (l: League): Col<Row>[] => [
+  {
+    key: "name",
+    label: "Player",
+    text: true,
+    value: (r) => r.p.name,
+    show: (r) => (
+      <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
+        {r.p.name}
+      </button>
+    ),
+  },
+  { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+  { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
+  { key: "nat", label: "Nation", text: true, value: (r) => r.p.nation },
+  {
+    key: "now",
+    label: "Overall now",
+    value: (r) => r.r.now[0] + r.r.now[1],
+    show: (r) => span(r.r.now),
+  },
+  {
+    key: "top",
+    label: "Potential",
+    value: (r) => r.r.ceiling[0] + r.r.ceiling[1],
+    show: (r) => <b>{span(r.r.ceiling)}</b>,
+  },
+  { key: "known", label: "Scouted", value: (r) => r.r.known, show: (r) => r.r.known + "%" },
+];
+
+/** Everyone who can be drafted, and the prospects the user compares */
+export function useBoard(l: League) {
+  const board = useMemo(() => {
+    const own = new Map(listed(l).map((id, i) => [id, i + 1]));
+    return prospects(l)
+      .map((p) => ({ p, r: report(l, p) }))
+      .sort((a, b) => b.r.rank - a.r.rank)
+      .map((x, i): Row => ({ ...x, rank: i + 1, mine: own.get(x.p.id) ?? null }));
+  }, [l]);
+  const own = board.filter((r) => r.mine).sort((a, b) => a.mine! - b.mine!);
+  const chosen = useFranchise((s) => s.tab[chosenKey]) ?? "";
+  // Someone who was drafted meanwhile drops out.
+  const compared = chosen.split(" ").flatMap((id) => board.find((r) => r.p.id === id) ?? []);
+  const compare = (id: string) => {
+    const ids = compared.map((r) => r.p.id);
+    keep(
+      chosenKey,
+      (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].slice(0, compareLimit)).join(
+        " ",
+      ),
+    );
+  };
+  const listButton = (r: Row) => (
+    <button aria-pressed={!!r.mine} onClick={() => use(shortlist(l, r.p.id))}>
+      {r.mine ? "On shortlist" : "Shortlist"}
+    </button>
+  );
+  const compareButton = (r: Row) => {
+    const on = compared.includes(r),
+      full = !on && compared.length >= compareLimit;
+    return (
+      <button
+        aria-pressed={on}
+        disabled={full}
+        title={full ? `You can compare up to ${compareLimit} prospects.` : undefined}
+        onClick={() => compare(r.p.id)}
+      >
+        {on ? "Comparing" : "Compare"}
+      </button>
+    );
+  };
+  return { board, own, compared, compare, listButton, compareButton };
+}
+type Board = ReturnType<typeof useBoard>;
+
+/** The prospects with a filter. `draft` adds a button beside each name. */
+export function ProspectList({
+  l,
+  of: { board, listButton, compareButton },
+  draft,
+  children,
+}: {
+  l: League;
+  of: Board;
+  draft?: (r: Row) => ReactNode;
+  children?: ReactNode;
+}) {
+  const [kind, setKind] = useState<(typeof kinds)[number]>("All");
+  const rows = board.filter(({ p, mine }) =>
+    kind === "All"
+      ? true
+      : kind === "Shortlist"
+        ? !!mine
+        : kind === "F"
+          ? "CW".includes(group(p.position))
+          : group(p.position) === kind,
+  );
+  const about = aboutCols(l);
+  // Beside the name, where a narrow window cannot hide it.
+  if (draft) about.splice(1, 0, button("draft", draft));
+  return (
+    <>
+      <div className="fx-actions">
+        <Pick
+          label="Show"
+          value={kind}
+          list={kinds}
+          names={{ All: "Everyone", F: "Forwards", D: "Defenders", G: "Goalies" }}
+          onChange={setKind}
+        />
+        {children}
+      </div>
+      <Table
+        // The shortlist opens in the user's own order.
+        key={kind === "Shortlist" ? "own" : "scouts"}
+        label="Prospects"
+        rows={rows}
+        id={(r) => r.p.id}
+        sort={{ key: kind === "Shortlist" ? "mine" : "rank", dir: -1 }}
+        cols={[
+          rankCol,
+          mineCol,
+          ...about,
+          button("list", listButton),
+          button("compare", compareButton),
+        ]}
+        empty={board.length ? "Nobody matches." : "The next draft class arrives at training camp."}
+      />
+    </>
+  );
+}

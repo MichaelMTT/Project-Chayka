@@ -28,7 +28,7 @@ export function agenda(l: League): Entry[] {
     add(d.deadline, "Deadline", "Last day for trades.", page("Transactions", "Trade"));
   add(d.close, "Last games", "The regular season ends.", page("League", "Standings"));
   add(d.playoffs, "Playoffs", "The playoffs start.", page("League", "Playoffs"));
-  add(d.draft, "Draft", "The draft is held.", page("Scouting"));
+  add(d.draft, "Draft", "The draft is held.", page("Draft"));
   add(
     d.market,
     "Free agency",

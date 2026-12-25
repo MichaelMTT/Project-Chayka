@@ -191,6 +191,20 @@ Nothing to do.
 - For Michael: `openPage(page, tab)` in `store.ts` opens a page with a Back button. `go` still starts afresh. This version changed `store.ts`, `App.tsx`, `Home.tsx`, `League.tsx`, `sim.css` and `chayka-smoke.cjs`.
 - For Michael: the message about an offer sheet says "Match it by" the day on which it is already settled. The last day to match is the day before, and the calendar shows that one. I left the message alone.
 
+### 0.3.1
+
+#### Michael
+
+Nothing to do.
+
+#### jsim19
+
+- New page **Draft**, moved out of Scouting. Before the draft it shows your picks and your shortlist. During it you draft from the list or the comparison, see your next pick, and look up every pick. Afterwards it leads to the picks you can sign.
+- The shortlist filter opens in your own order. Scouting and Draft share the comparison.
+- The waiting draft, the message on draft day and the calendar all open the new page.
+- `ProspectBoard.tsx` holds the list of prospects for both pages, so new columns are added once.
+- For Michael: one word changed in `season.mts`, where `blocker` now names the page Draft. The navigation bar is full at 1024 pixels: about 18 pixels are left.
+
 ## Prompt for jsim19
 
 Paste this into Codex or Claude Code, opened in a clone of `MichaelMTT/Project-Chayka`. It works for every version.

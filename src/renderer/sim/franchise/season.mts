@@ -89,7 +89,7 @@ export function blocker(l: League): { text: string; page: string } | null {
         onClock(l)!.clubId === l.user
           ? "You are on the clock at the draft."
           : "The draft is under way.",
-      page: "Scouting",
+      page: "Draft",
     };
   if (!userGame(l)) return null;
   const cap = payroll(l, l.user);
