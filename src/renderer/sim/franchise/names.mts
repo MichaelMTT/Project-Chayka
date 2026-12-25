@@ -86,9 +86,9 @@ const pool = people.map(([nation, weight, f, s]) => ({
   last: s.split(" "),
 }));
 export const nations = pool.map((p) => p.nation);
-export function person(random: () => number) {
+export function person(random: () => number, nation?: string) {
   let n = random() * pool.reduce((sum, p) => sum + p.weight, 0);
-  const from = pool.find((p) => (n -= p.weight) < 0) ?? pool[0];
+  const from = pool.find((p) => (nation ? p.nation === nation : (n -= p.weight) < 0)) ?? pool[0];
   return {
     nation: from.nation,
     name:

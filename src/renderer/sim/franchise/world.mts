@@ -1,5 +1,6 @@
 import type { Ratings } from "../engine/contract.mts";
 import { hash } from "./affiliate.mts";
+import { atCup } from "./cup.mts";
 import { ageOf, bell, group, quality, roll } from "./core.mts";
 import { makeSchedule } from "./create.mts";
 import type { Game, League, Player, WorldLine, WorldRow } from "./types.mts";
@@ -111,12 +112,14 @@ function playDay(
   byTeam: Map<string, Player[]>,
   levels: Map<string, Level>,
 ) {
-  const world = l.world!;
+  const world = l.world!,
+    away = atCup(l, date);
+  const team = (t: string) => (byTeam.get(t) ?? []).filter((p) => !away.has(p.id));
   for (const w of worldLeagues)
     for (const g of plan(l, w).get(date) ?? []) {
       const box = { rng: hash([l.config.seed, w.id, g.id].join("/")) };
       const level = levels.get(w.id)!;
-      const sides = [g.home, g.away].map((t) => dress(l, box, t, byTeam.get(t) ?? [], level));
+      const sides = [g.home, g.away].map((t) => dress(l, box, t, team(t), level));
       const stop = sides.map((s) => (s.goalie ? (quality(s.goalie) - level.quality) * 0.015 : 0));
       const goals = sides.map((s, i) =>
         poisson(

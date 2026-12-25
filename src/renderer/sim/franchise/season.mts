@@ -1,5 +1,6 @@
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
 import { affiliateSetup, fileAffiliate, scheduleAffiliates } from "./affiliate.mts";
+import { cupDays, cupGames, cupSetup, fileCup, openCup } from "./cup.mts";
 import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
@@ -190,8 +191,13 @@ export async function advance(
   }
   return { league: n, note };
 }
-/** Called for each of the user's games, so the interface can keep what a replay needs. */
-export type Played = (l: League, game: Game, setup: MatchSetup, report: MatchReport) => void;
+/** Called for the user's games and the world juniors, so the interface can keep what a replay needs. */
+export type Played = (
+  l: League,
+  game: Pick<Game, "id" | "date">,
+  setup: MatchSetup,
+  report: MatchReport,
+) => void;
 export async function playGames(l: League, engine: SimulationEngine, played?: Played) {
   // Nobody plays twice in a day, so the games can run side by side. They are filed in order.
   const today = gamesOn(l, l.date).filter((g) => !g.result);
@@ -200,11 +206,18 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
     return setupFor(l, g);
   });
   const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.score);
-  const [reports, farmReports] = await Promise.all([
+  const cup = cupGames(l),
+    cupSetups = cup.map((g) => cupSetup(l, g));
+  const [reports, farmReports, cupReports] = await Promise.all([
     Promise.all(setups.map((s) => engine.result(s))),
     Promise.all(farm.map((g) => engine.result(affiliateSetup(l, g)))),
+    Promise.all(cupSetups.map((s) => engine.result(s))),
   ]);
   farm.forEach((g, i) => fileAffiliate(l, g, farmReports[i]));
+  cup.forEach((g, i) => {
+    fileCup(l, g, cupReports[i]);
+    played?.(l, g, cupSetups[i], cupReports[i]);
+  });
   today.forEach((g, i) => {
     recordGame(l, g, reports[i], setups[i]);
     if ([g.home, g.away].includes(l.user)) played?.(l, g, setups[i], reports[i]);
@@ -237,6 +250,7 @@ function nextDay(l: League) {
     );
   l.offers = l.offers.filter((o) => o.date > addDays(date, -7));
   scoutDay(l);
+  if (date === cupDays(l.season).group[0]) openCup(l);
   playWorld(l);
   const share = growthDays(l.season)[date];
   if (share) growthDay(l, share);

@@ -255,6 +255,18 @@ Nothing yet.
 
 Nothing yet.
 
+### 0.5.1
+
+#### Michael
+
+- The world juniors: six national teams of players under 20, from December 26 to January 5, on the match engine. League, World juniors shows results, the table, scorers and earlier winners, and every game can be watched. Two messages tell you when it begins and who won.
+- A tournament is also a season line on the player's page.
+- For jsim19: the two messages are of the kind "Scouting", in case your inbox groups them.
+
+#### jsim19
+
+Nothing yet.
+
 ## Prompt for jsim19
 
 Paste this into Codex or Claude Code, opened in a clone of `MichaelMTT/Project-Chayka`. It works for every version.

@@ -172,10 +172,10 @@ export function Outside({ l, p }: { l: League; p: Player }) {
             </thead>
             <tbody>
               {lines.map((s) => (
-                <tr key={s.season}>
+                <tr key={s.season + s.team}>
                   <td>{seasonLabel(s.season)}</td>
                   <td data-text>{s.team}</td>
-                  <td data-text>{leagueOfTeam(s.team)?.name}</td>
+                  <td data-text>{leagueOfTeam(s.team)?.name ?? "World juniors"}</td>
                   <td>{s.gp}</td>
                   {(goalie ? [s.w, s.sa, s.ga, threes(rate(s))] : [s.g, s.a, pts(s)]).map(
                     (v, i) => (

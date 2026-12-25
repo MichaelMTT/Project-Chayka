@@ -6,6 +6,7 @@ The hockey world around the main league. Rules: `src/renderer/sim/franchise/worl
 | --- | --- | --- |
 | Main league | Every game on the match engine | 0.1 |
 | Affiliates | Every game on the match engine, no recordings or injuries | 0.1 |
+| World juniors | Every game on the match engine, with recordings, no injuries | 0.5.1 |
 | Prospect leagues | Score, scorers and goalies, worked out from strengths | 0.5.0 |
 
 ## Prospect leagues
@@ -27,6 +28,15 @@ Draft prospects, unsigned picks and undrafted players up to 21 play in one of fo
 
 `node scripts/worldlab.mjs [clubs]` plays one season and prints scoring, leaders, time and size. The levels are design choices. They were not measured on a real league.
 
+## World juniors
+
+Rules: `cup.mts`. Six nations play from December 26 to January 5: one group, semifinals, a bronze game and a final.
+
+- Teams are the best prospects under 20. Players under contract stay with their clubs. While they are away, their junior and college clubs play without them.
+- A nation with too few prospects takes camp players, who are as good as a prospect in the lower third. They belong to nobody and keep no statistics.
+- Every game can be watched from League, World juniors. Recordings are kept outside the career file, like those of your own games.
+- In 32 test tournaments with 32 clubs, the gold medals went to the United States 15 times, Canada 10, Sweden 5, Finland 1 and Slovakia 1. Czechia won 6 other medals. Games had 6.4 goals.
+
 ## Planned
 
-Other professional leagues with player movement, and national tournaments.
+Other professional leagues with player movement.

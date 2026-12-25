@@ -269,6 +269,16 @@ export type AffiliateGame = {
   score?: [number, number];
   finish?: Finish;
 };
+/** A game of the world juniors, between nations */
+export type CupGame = {
+  id: string;
+  date: string;
+  home: string;
+  away: string;
+  stage: "Group" | "Semifinal" | "Bronze game" | "Final";
+  score?: [number, number];
+  finish?: Finish;
+};
 /** Money of one season. The order of the lines is the order on the page. */
 export type Ledger = {
   season: number;
@@ -370,6 +380,24 @@ export type League = {
     stats: Record<string, WorldLine>;
     table: Record<string, WorldRow>;
   };
+  /** The world juniors of this season, from cup.mts */
+  cup?: {
+    season: number;
+    /** Overall of the camp players who fill up short teams */
+    level: number;
+    /** Players from the prospect leagues, by nation */
+    teams: Record<string, string[]>;
+    games: CupGame[];
+    stats: Record<string, WorldLine>;
+  };
+  /** Earlier tournaments, newest first */
+  cups?: {
+    season: number;
+    gold: string;
+    silver: string;
+    bronze: string;
+    best?: { playerId: string; name: string; nation: string; g: number; a: number };
+  }[];
   serial: number;
 };
 /** What a watched game needs to be replayed. Kept outside the career file. */
