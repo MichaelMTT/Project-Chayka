@@ -70,6 +70,11 @@ export type Lines = {
   powerPlay: string[][];
   /** Two forwards then two defenders */
   penaltyKill: string[][];
+  /**
+   * LW, C, RW, point, net front and a sixth skater, for when the goalie is pulled. Left out means the bench
+   * adds its best rested shooter to whoever is out.
+   */
+  extra?: string[];
   /** Starter, backup */
   goalies: [string, string];
 };
@@ -409,7 +414,9 @@ export function checkLines(l: Lines, known: Map<string, { position: Position }>)
   for (const unit of [...l.powerPlay, ...l.penaltyKill])
     if (new Set(unit).size !== unit.length)
       out.push("A skater is twice in one special-teams unit.");
-  const skaters = [...even, ...l.powerPlay.flat(), ...l.penaltyKill.flat()];
+  if (l.extra && (l.extra.length !== 6 || new Set(l.extra).size !== 6))
+    out.push("The extra-attacker unit needs six different skaters.");
+  const skaters = [...even, ...(l.extra ?? []), ...l.powerPlay.flat(), ...l.penaltyKill.flat()];
   if (skaters.some((id) => !known.has(id))) out.push("A line includes someone who is not dressed.");
   if (skaters.some((id) => known.get(id)?.position === "G"))
     out.push("A goalie is in a skater spot.");

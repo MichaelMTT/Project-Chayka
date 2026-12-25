@@ -32,6 +32,18 @@ export type CareerTotal = Omit<SeasonLine, "season" | "playoffs" | "clubId"> & {
   /** In the order the player joined them */
   clubs: string[];
 };
+/** A season outside the main league. sa, ga and w are for goalies. */
+export type WorldLine = {
+  season: number;
+  team: string;
+  gp: number;
+  g: number;
+  a: number;
+  sa?: number;
+  ga?: number;
+  w?: number;
+};
+export type WorldRow = [w: number, l: number, otl: number, gf: number, ga: number];
 export type ClauseKind = "NMC" | "NTC" | "M-NTC";
 export type Clause = {
   kind: ClauseKind;
@@ -91,6 +103,8 @@ export type Player = {
   minors?: SeasonLine[];
   /** Retired players only */
   totals?: { regular?: CareerTotal; playoffs?: CareerTotal; affiliate?: CareerTotal };
+  /** Seasons in the leagues prospects play in, oldest first */
+  world?: WorldLine[];
   abilities?: Ability[];
   /** 0 to 100. Left out means 60. */
   morale?: number;
@@ -266,6 +280,16 @@ export type AffiliateGame = {
   score?: [number, number];
   finish?: Finish;
 };
+/** A game of the world juniors, between nations */
+export type CupGame = {
+  id: string;
+  date: string;
+  home: string;
+  away: string;
+  stage: "Group" | "Semifinal" | "Bronze game" | "Final";
+  score?: [number, number];
+  finish?: Finish;
+};
 /** Money of one season. The order of the lines is the order on the page. */
 export type Ledger = {
   season: number;
@@ -360,6 +384,31 @@ export type League = {
   history: Season[];
   /** Careers from before 0.3.0 have none until their next day */
   office?: Office;
+  /** The prospect leagues this season, played up to date. Careers from before 0.5.0 have none until their next day. */
+  world?: {
+    season: number;
+    date: string;
+    stats: Record<string, WorldLine>;
+    table: Record<string, WorldRow>;
+  };
+  /** The world juniors of this season, from cup.mts */
+  cup?: {
+    season: number;
+    /** Overall of the camp players who fill up short teams */
+    level: number;
+    /** Players from the prospect leagues, by nation */
+    teams: Record<string, string[]>;
+    games: CupGame[];
+    stats: Record<string, WorldLine>;
+  };
+  /** Earlier tournaments, newest first */
+  cups?: {
+    season: number;
+    gold: string;
+    silver: string;
+    bronze: string;
+    best?: { playerId: string; name: string; nation: string; g: number; a: number };
+  }[];
   serial: number;
 };
 /** What a watched game needs to be replayed. Kept outside the career file. */

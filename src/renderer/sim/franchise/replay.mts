@@ -10,7 +10,7 @@ import type { Archive, Game, League } from "./types.mts";
 /** What a finished game needs to be watched again. The engine is the one that played it. */
 export const archive = (
   l: League,
-  game: Game,
+  game: Pick<Game, "id" | "date">,
   setup: MatchSetup,
   log: TimedCommand[],
   report: MatchReport,

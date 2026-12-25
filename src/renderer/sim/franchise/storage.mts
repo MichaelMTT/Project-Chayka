@@ -150,6 +150,10 @@ export function checkLeague(v: unknown): League {
       ![o.past, o.goals, o.reviews, o.home].every(Array.isArray))
   )
     fail("The finances are damaged.");
+  if (l.world && (!l.world.stats || !l.world.table || !Number.isInteger(l.world.season)))
+    fail("The prospect leagues are damaged.");
+  if (l.cup && (!l.cup.teams || !l.cup.stats || !Array.isArray(l.cup.games)))
+    fail("The world juniors are damaged.");
   const clubs = new Set(l.clubs.map((c) => c.id));
   if (!clubs.has(l.user)) fail("Your club is missing.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))

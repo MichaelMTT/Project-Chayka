@@ -329,10 +329,11 @@ export async function reopen(
 ): Promise<MatchController> {
   const l = get().league!;
   const a = await loadGame(l.id, gameId);
-  if (!a) throw Error("Only your own games keep a replay, and this one has none.");
+  if (!a)
+    throw Error("This game has no recording. Only your own games and the world juniors keep one.");
   return MatchController.open(await verify(a, engineFor), a.setup, { log: a.log, ...options });
 }
-export const replayGame = (game: Game) =>
+export const replayGame = (game: Pick<Game, "id" | "date">) =>
   start(async () => ({
     match: await reopen(game.id),
     title: "Replay, " + longDate(game.date),

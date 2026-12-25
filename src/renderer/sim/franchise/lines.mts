@@ -32,6 +32,20 @@ export function fit(p: Player, slot: Position) {
     b = group(slot);
   return overallAs(p.ratings, slot) - (a === b ? 1 : (a === "D") !== (b === "D") ? 14 : 3);
 }
+const attack = (p: Player) => p.ratings.shooting + p.ratings.passing + p.ratings.puck;
+/**
+ * Who comes on when the goalie is pulled: the best attackers among those who dress, with a centre
+ * for the faceoff and one defender at the point.
+ */
+export function extraUnit(lines: Lines, players: Player[]): string[] {
+  const known = new Map(players.map((p) => [p.id, p]));
+  const by = (ids: string[]) =>
+    [...ids].sort((a, b) => attack(known.get(b)!) - attack(known.get(a)!));
+  const f = by(lines.forwards.flat()),
+    centre = f.find((id) => known.get(id)!.position === "C") ?? f[0];
+  const [left, right, extra, net] = f.filter((id) => id !== centre);
+  return [left, centre, right, by(lines.defence.flat())[0], net, extra];
+}
 /** Lines from the best available players. Null when the club cannot dress a team. */
 export function autoLines(players: Player[]): Lines | null {
   const left = new Set(players);
@@ -52,14 +66,13 @@ export function autoLines(players: Player[]): Lines | null {
   if ([...goalies, ...forwards.flat(), ...defence.flat()].some((p) => !p)) return null;
   const f = forwards.flat() as Player[],
     d = defence.flat() as Player[];
-  const attack = (p: Player) => p.ratings.shooting + p.ratings.passing + p.ratings.puck;
   const guard = (p: Player) =>
     p.ratings.defence * 1.6 + p.ratings.skating + p.ratings.physical * 0.4;
   const top = [...f].sort((a, b) => attack(b) - attack(a)),
     points = [...d].sort((a, b) => attack(b) - attack(a));
   const kill = [...f].sort((a, b) => guard(b) - guard(a)),
     stay = [...d].sort((a, b) => guard(b) - guard(a));
-  return {
+  const lines: Lines = {
     forwards: forwards.map((x) => x.map((p) => p!.id)) as Lines["forwards"],
     defence: defence.map((x) => x.map((p) => p!.id)) as Lines["defence"],
     powerPlay: [0, 1].map((u) =>
@@ -70,6 +83,7 @@ export function autoLines(players: Player[]): Lines | null {
     ),
     goalies: goalies.map((p) => p!.id) as [string, string],
   };
+  return { ...lines, extra: extraUnit(lines, players) };
 }
 /**
  * Everything wrong with a set of lines, with the player, the spot and what to do about it. Empty when
@@ -116,9 +130,10 @@ export function lineProblems(l: League, clubId: string, lines: Lines): string[] 
   for (const [units, name, size] of [
     [lines.powerPlay, "Power play", 5],
     [lines.penaltyKill, "Penalty kill", 4],
+    [lines.extra ? [lines.extra] : [], "Goalie pulled", 6],
   ] as const)
     units.forEach((u, i) => {
-      const spot = `${name} ${i + 1}`;
+      const spot = size === 6 ? name : `${name} ${i + 1}`;
       if (u.length !== size) out.push(`${spot} needs ${size} skaters.`);
       if (new Set(u).size !== u.length) out.push(`${spot} has the same skater twice. Change one.`);
       for (const id of u)
@@ -148,11 +163,16 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
   const ok = new Map(ready.map((p) => [p.id, p]));
   // Special teams may only use skaters who are dressed, which checkLines does not look at.
   const inLineup = new Set([...club.lines.forwards.flat(), ...club.lines.defence.flat()]);
+  // Lines saved before 0.4.0 have no unit for a pulled goalie, so the best one is added.
+  const whole = (lines: Lines) =>
+    lines.extra ? lines : { ...lines, extra: extraUnit(lines, ready) };
   if (
     !checkLines(club.lines, ok).length &&
-    [...club.lines.powerPlay, ...club.lines.penaltyKill].flat().every((id) => inLineup.has(id))
+    [...club.lines.powerPlay, ...club.lines.penaltyKill, club.lines.extra ?? []]
+      .flat()
+      .every((id) => inLineup.has(id))
   )
-    return { lines: club.lines, changed: [] };
+    return { lines: whole(club.lines), changed: [] };
   const lines = structuredClone(club.lines),
     changed: string[] = [];
   const used = new Set(
@@ -189,9 +209,10 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
   };
   lines.powerPlay.forEach((u) => patch(u, (i) => i === 0));
   lines.penaltyKill.forEach((u) => patch(u, (i) => i > 1));
+  if (lines.extra) patch(lines.extra, (i) => i === 3);
   return checkLines(lines, ok).length
     ? { lines: autoLines(ready), changed: [] }
-    : { lines, changed };
+    : { lines: whole(lines), changed };
 }
 export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
   const rest = freshness(l, club.id, date);

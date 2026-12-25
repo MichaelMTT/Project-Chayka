@@ -9,8 +9,19 @@ import { Crest, Empty, Pick, Tabs } from "../ui/parts";
 import { openGame, openPlayer, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
+import { World } from "./World";
+import { Cup } from "./Cup";
 
-const tabs = ["Standings", "Playoffs", "Statistics", "Affiliates", "Clubs", "History"] as const;
+const tabs = [
+  "Standings",
+  "Playoffs",
+  "Statistics",
+  "Affiliates",
+  "Prospects",
+  "World juniors",
+  "Clubs",
+  "History",
+] as const;
 export function LeaguePage({ l }: { l: League }) {
   const [tab, setTab] = useTab("League", tabs);
   return (
@@ -21,6 +32,8 @@ export function LeaguePage({ l }: { l: League }) {
       {tab === "Playoffs" && <Bracket l={l} />}
       {tab === "Statistics" && <Leaders l={l} />}
       {tab === "Affiliates" && <Affiliates l={l} />}
+      {tab === "Prospects" && <World l={l} />}
+      {tab === "World juniors" && <Cup l={l} />}
       {tab === "Clubs" && <ClubPlayers l={l} />}
       {tab === "History" && <History l={l} />}
     </main>

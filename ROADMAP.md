@@ -6,9 +6,9 @@ Only v0.1 is built. The rest is planned, in this order. Details on what is missi
 | --- | --- | --- |
 | 0.1 Independent foundation | The game runs, saves and ships alone. P0 bugs fixed | Built |
 | 0.2 Hockey intelligence | Ratings calibration (BL-001), value model used by clubs, better scouting and depth decisions | Next |
-| 0.3 Deeper organization | Inbox, calendar, finances and draft as pages of their own. Owner goals and ticket income | Finances and owner goals built in 0.3.0. Inbox and calendar in work |
-| 0.4 Match experience | Improve the 2D viewer: extra-attacker units, replays by moment, coaching feedback | Planned |
-| 0.5 World | Other leagues and tournaments at several levels of detail | Planned |
+| 0.3 Deeper organization | Inbox, calendar, finances and draft as pages of their own. Owner goals and ticket income | Finances and owner goals built in 0.3.0. Inbox, calendar and draft in work |
+| 0.4 Match experience | Extra-attacker units, replays by moment, coaching feedback | Built in 0.4.0 to 0.4.2, waiting for review |
+| 0.5 World | Other leagues and tournaments at several levels of detail | In work. Prospect leagues in 0.5.0, a junior tournament in 0.5.1 |
 | 0.6 History | Scenarios with rules by era, from data the user may use | Planned |
 | 1.0 | Fifty-season careers at full size without slowing down, signed builds | Planned |
 

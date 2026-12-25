@@ -19,8 +19,15 @@ A version is closed when both parts are merged. There are no dates yet. Fill in 
 | **0.2.2** Smarter clubs | Clubs use player value in trades and free agency | Prospect comparison and ranked lists on the Scouting page | |
 | **0.2.3** Better hockey | Faceoffs, assists, defenders' points, penalties drawn | Clubs give young players and later draft picks a fair chance | |
 | **0.3.0** Your office | Finances and owner goals as pages of their own | Inbox and calendar as pages of their own | |
+| **0.3.1** Draft page | Nothing | The draft as a page of its own, out of Scouting | |
+| **0.4.0** Extra attacker | A unit for a pulled goalie, and a pulled goalie that helps | Nothing yet | |
+| **0.4.1** Moments | Watch a recorded game again by its moments | Nothing yet | |
+| **0.4.2** Coaching feedback | After a game: what worked, what did not, from its numbers | Nothing yet | |
+| **0.5.0** Prospect leagues | Junior and college leagues where prospects play and score | Nothing yet | |
+| **0.5.1** World juniors | A tournament of national junior teams on the match engine, which can be watched | Nothing yet | |
+| **0.5.2** Scouting by numbers | Nothing | Show each prospect's league and points on the Scouting page and in the comparison | |
 
-**Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.3.0 are in the [roadmap](../ROADMAP.md).
+**Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.5.2 are in the [roadmap](../ROADMAP.md).
 
 ## What each step must show
 
@@ -34,6 +41,13 @@ A version is closed when both parts are merged. There are no dates yet. Fill in 
 | 0.2.2 | Clubs get no worse, and no buyout spiral in 50 seasons | True ratings of prospects never appear on screen |
 | 0.2.3 | Closer to the targets in `docs/SIMULATION_REALISM.md`, with goals unchanged | More regulars from rounds 2 to 7. The figures in `docs/LEAGUE_BEHAVIOUR.md` updated |
 | 0.3.0 | Money adds up over 10 seasons | Every message opens what it is about, and Back returns to it |
+| 0.3.1 | | A whole draft can be done on the page, and Scouting still works |
+| 0.4.0 | The chosen six play, goals stay on target, older recordings still open | |
+| 0.4.1 | Every goal of a recorded game can be watched with one click | |
+| 0.4.2 | Every sentence can be traced to a number of that game | |
+| 0.5.0 | Points add up with the results, careers stay small, the main league does not change | |
+| 0.5.1 | A whole tournament is played, its games can be watched, and nobody plays twice in a day | |
+| 0.5.2 | | The numbers match the League page, and true ratings still never appear |
 
 ## Who changes what
 
@@ -49,6 +63,13 @@ The owner may edit the file during that version. Anyone else asks first.
 | 0.2.2 | `clubs.mts`, `market.mts` | `scouting.mts`, `Scouting.tsx` |
 | 0.2.3 | `src/renderer/engine/live.mts`, `value.mts` | `clubs.mts`, `growth.mts`, `lines.mts` |
 | 0.3.0 | Navigation, `store.ts`, finance rules and page | New inbox and calendar files |
+| 0.3.1 | No game code | `Scouting.tsx`, a new draft page |
+| 0.4.0 | `live.mts`, `contract.mts`, `lines.mts`, `LineEditor.tsx` | |
+| 0.4.1 | `match/`, `GamePage.tsx` | |
+| 0.4.2 | A new rules file, `GamePage.tsx` | |
+| 0.5.0 | New `world.mts`, `worldClubs.mts`, `World.tsx`. One line each in `season.mts`, `League.tsx`, `PlayerPage.tsx` | |
+| 0.5.1 | New tournament files, `world.mts`, `season.mts`, `store.ts` | |
+| 0.5.2 | No game code | `Scouting.tsx`, `ProspectCompare.tsx` |
 
 In 0.1.3 both of us come near `market.mts`, because it reads `career` for games played. Michael makes that one change for jsim19.
 
@@ -204,6 +225,65 @@ Nothing to do.
 - The waiting draft, the message on draft day and the calendar all open the new page.
 - `ProspectBoard.tsx` holds the list of prospects for both pages, so new columns are added once.
 - For Michael: one word changed in `season.mts`, where `blocker` now names the page Draft. The navigation bar is full at 1024 pixels: about 18 pixels are left.
+
+### 0.4.0
+
+#### Michael
+
+- You choose the six skaters who play when the goalie is pulled, under Roster, Lines, Goalie pulled, and from the bench during a match. Existing careers get a default unit. [Pull request 25](https://github.com/MichaelMTT/Project-Chayka/pull/25)
+- Pulling the goalie now helps. One-goal games went from 38.5% to 40.7%, and goals are at the target. New match engine 0.7.0; games recorded on older engines still play.
+- For jsim19: `lines.mts` changed, which you edit in 0.2.3. New is `extraUnit`, and `repairLines` fills the unit in.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.4.1
+
+#### Michael
+
+- The page of a finished game has a Moments tab: goals, chances and penalties in a list beside the ice. Choose one to watch it, or watch them all in a row.
+- It works for your own games, which are the ones kept in full. [Pull request 26](https://github.com/MichaelMTT/Project-Chayka/pull/26)
+
+#### jsim19
+
+Nothing yet.
+
+### 0.4.2
+
+#### Michael
+
+- The page of a finished game starts with what worked and what did not, up to three of each: chances, finishing, goalie, special teams, faceoffs, penalties, zone entries, giveaways, periods, lines and pairs.
+- Each sentence states numbers of that game. The game says something only when it is far from a usual game. Notes do not say why it happened. [Pull request 27](https://github.com/MichaelMTT/Project-Chayka/pull/27)
+- The rules are in `feedback.mts`. When the match engine changes, run `feedbacklab.mjs` and update the usual values.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.5.0
+
+#### Michael
+
+- Draft prospects and unsigned picks play in four invented junior and college leagues, with standings, goals, assists and save percentages. See League, Prospects, and the page of each prospect. Existing careers catch up on the season with the next day. [Pull request 30](https://github.com/MichaelMTT/Project-Chayka/pull/30)
+- Points are a clue about a player and not a rating, so scouting still matters.
+- For jsim19: `worldLines(l, p)` in `world.mts` gives a prospect's seasons, this one first. Season lines of retired players are dropped, in line with your totals. The new fields are optional, so the career format does not change.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.5.1
+
+#### Michael
+
+- The world juniors: six national teams of players under 20, from December 26 to January 5, on the match engine. League, World juniors shows results, the table, scorers and earlier winners, and every game can be watched. Two messages tell you when it begins and who won. [Pull request 31](https://github.com/MichaelMTT/Project-Chayka/pull/31)
+- A tournament is also a season line on the player's page.
+- For jsim19: the two messages are of the kind "Scouting", in case your inbox groups them.
+
+#### jsim19
+
+Nothing yet.
 
 ## Prompt for jsim19
 
