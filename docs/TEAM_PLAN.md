@@ -216,7 +216,7 @@ Nothing yet.
 #### Michael
 
 - The page of a finished game has a Moments tab: goals, chances and penalties in a list beside the ice. Choose one to watch it, or watch them all in a row.
-- It works for your own games, which are the ones kept in full.
+- It works for your own games, which are the ones kept in full. [Pull request 26](https://github.com/MichaelMTT/Project-Chayka/pull/26)
 
 #### jsim19
 
