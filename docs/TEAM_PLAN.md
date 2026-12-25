@@ -141,7 +141,10 @@ Nothing to do.
 
 #### Michael
 
-Nothing yet.
+- Clubs judge a player by the goals he adds to their own lineup, in trades, free agency and contracts. They refuse a trade that leaves a hole in it, and say so.
+- Clubs do **not** use a player's value (goals above replacement). Measured: what a player does beyond the rating does not follow the player to a new club.
+- Clubs with the new judgement finish 2 to 5 points above clubs with the old one in the same league. No buyout spiral in 50 seasons. [Pull request 22](https://github.com/MichaelMTT/Project-Chayka/pull/22)
+- For jsim19: the rules are in the new file `lift.mts`. `clubs.mts` changed in two places, club trades and `keepOwn`, and you edit that file in 0.2.3. Start that part from this branch, or expect a small conflict.
 
 #### jsim19
 
@@ -151,7 +154,11 @@ Nothing yet.
 
 #### Michael
 
-Nothing yet.
+- New match engine 0.6.0. Goals stay at the target. More faceoffs, slightly more assists, and defenders score less of the points: 27% instead of 31%, against 25% in NHL 27. Games recorded on older engines still play.
+- Goalies get credit for their own saves. Before, a good goalie seemed to face easy shots, so goalie value was mostly luck.
+- Penalties a player draws are counted, shown as PD in the statistics, and part of player value.
+- Not reached: 67 faceoffs a game instead of 86, and too few one-goal games and shorthanded goals. See `SIMULATION_REALISM.md`.
+- For jsim19: no file of yours changed in this version. `clubs.mts` changed in 0.2.2, see there.
 
 #### jsim19
 
