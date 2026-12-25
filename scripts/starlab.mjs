@@ -1,6 +1,6 @@
 // Follows players through the growth rules without playing games, to see how many stars draft
 // classes produce and what holds them back. Changes no rule: each trial nudges the players instead.
-// node scripts/starlab.mjs [--classes=200] [--seed=1] [--out=file]
+// node scripts/starlab.mjs [--classes=200] [--seed=1] [--only=asItIs] [--out=file]
 //   Growth from ice time, form and morale is left out, and nobody retires. leaguelab has all of it.
 import { writeFileSync } from "node:fs";
 
@@ -46,8 +46,7 @@ const settle = (l) => {
 
 function drafted(trial) {
   // Several leagues, because one would hold too many players for a quick pass.
-  const sum = { ceiling18: 0, ceiling25: 0, ever: 0, seasons: 0 },
-    best = [],
+  const sum = { ceiling18: 0, ceiling25: 0, ever: 0, seasons: 0, ever85: 0, ever80: 0, ever76: 0 },
     byAge = {};
   const per = 25;
   for (let i = 0; i < classes / per; i++) {
@@ -71,13 +70,20 @@ function drafted(trial) {
       }
     });
     sum.ever += ever.size;
-    best.push(...[...top.values()].sort((a, b) => b - a).slice(0, per));
+    for (const o of top.values()) {
+      if (o >= 85) sum.ever85++;
+      if (o >= 80) sum.ever80++;
+      if (o >= 76) sum.ever76++;
+    }
   }
   return {
     // For one draft class
     ceiling90at18: round(sum.ceiling18 / classes),
     ceiling90at25: round(sum.ceiling25 / classes),
     everRated90: round(sum.ever / classes),
+    everRated85: round(sum.ever85 / classes),
+    everRated80: round(sum.ever80 / classes),
+    everRated76: round(sum.ever76 / classes),
     yearsAt90: round(sum.seasons / Math.max(1, sum.ever)),
     // One class a year, so the seasons a class spends at 90 are the stars a league holds in the end
     starsInTheLongRun: round(sum.seasons / classes),
@@ -113,7 +119,11 @@ const out = {
   classes,
   seed,
   firstLeague: firstLeague(),
-  drafted: Object.fromEntries(Object.entries(trials).map(([k, t]) => [k, drafted(t)])),
+  drafted: Object.fromEntries(
+    Object.entries(trials)
+      .filter(([k]) => !flag("only") || flag("only") === k)
+      .map(([k, t]) => [k, drafted(t)]),
+  ),
 };
 console.log(JSON.stringify(out, null, 1));
 console.error(Math.round((performance.now() - t0) / 1000) + "s");
