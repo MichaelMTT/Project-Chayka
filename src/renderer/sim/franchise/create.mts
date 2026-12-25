@@ -11,6 +11,7 @@ import {
   overallAs,
   pick,
   roll,
+  quality,
 } from "./core.mts";
 import { starting } from "./abilities.mts";
 import { makeClause, usualClause } from "./clauses.mts";
@@ -29,7 +30,8 @@ import type {
   Staff,
   StaffRole,
 } from "./types.mts";
-import { depth, draft, growth, rated, lineup, pay } from "./scale.mts";
+import { depth, draft, growth, rated, lineup, pay, classMix } from "./scale.mts";
+import { qualityOf, ratingFor } from "../../engine/curve.mts";
 
 export const defaultConfig = (): Config => ({
   name: "Chayka League",
@@ -152,9 +154,9 @@ export function makeRatings(l: { rng: number }, position: Position, target: numb
   }
   return r;
 }
-/** Yearly salary a player of this quality expects. */
-export function worth(ovr: number, c: Pick2) {
-  const share = pay.base + pay.top * Math.max(0, (ovr - pay.from) / pay.span) ** pay.power;
+/** Yearly salary a player of this quality expects. Quality, not the rating people see. */
+export function worth(good: number, c: Pick2) {
+  const share = pay.base + pay.top * Math.max(0, (good - pay.from) / pay.span) ** pay.power;
   return Math.max(c.minimum, Math.round((c.cap * share) / 25000) * 25000);
 }
 type Pick2 = { cap: number; minimum: number };
@@ -168,7 +170,7 @@ export function makePlayer(
 ): Player {
   const who = person(() => roll(l));
   const ratings = makeRatings(l, position, target);
-  const now = overallAs(ratings, position);
+  const now = qualityOf(overallAs(ratings, position));
   // Someone who is already a star at 22 has less left to gain than an average player.
   const room =
     age >= 27
@@ -194,7 +196,7 @@ export function makePlayer(
     birth: addDays(`${+date.slice(0, 4) - age}-${date.slice(5)}`, -between(l, 1, 360)),
     nation: who.nation,
     ratings,
-    potential: Math.round(clamp(now + room, now, growth.most)),
+    potential: Math.round(ratingFor(clamp(now + room, now, growth.most))),
     clubId: null,
     status: "free",
     contract: null,
@@ -213,7 +215,7 @@ export function makeContract(l: { rng: number }, p: Player, age: number, c: Pick
       years: between(l, 1, 3),
       entry: true,
     };
-  const ovr = overall(p);
+  const ovr = quality(p);
   return {
     salary: Math.max(
       c.minimum,
@@ -238,43 +240,22 @@ export function makeClass(l: League, year: number) {
   const strength = bell(l) * 1.2,
     deep = clamp(1 + bell(l) * 0.2, 0.6, 1.5);
   for (let i = 0; i < count; i++) {
-    // About as many of each position as rosters need
-    const position = pick(l, [
-      "C",
-      "C",
-      "C",
-      "C",
-      "C",
-      "LW",
-      "LW",
-      "LW",
-      "LW",
-      "RW",
-      "RW",
-      "RW",
-      "RW",
-      "LD",
-      "LD",
-      "LD",
-      "RD",
-      "RD",
-      "RD",
-      "G",
-      "G",
-    ] as Position[]);
+    const position = pick(l, classMix);
     const rank = i / count;
     const now = Math.round(clamp(draft.now - rank * draft.drop + bell(l) * 2.5, 40, 76));
-    const p = makePlayer(l, position, now, 18, date);
+    const p = makePlayer(l, position, Math.round(ratingFor(now)), 18, date);
     // A few future stars, some regulars and a long tail. Ceilings still move after the draft, on
     // average down, so the top has to start high enough to replace the stars who retire.
     p.potential = Math.round(
-      clamp(
-        draft.base +
-          draft.top * Math.exp((-draft.fall * rank) / deep) +
-          strength +
-          bell(l) * draft.luck,
-        now + 3,
-        growth.most,
+      ratingFor(
+        clamp(
+          draft.base +
+            draft.top * Math.exp((-draft.fall * rank) / deep) +
+            strength +
+            bell(l) * draft.luck,
+          now + 3,
+          growth.most,
+        ),
       ),
     );
     p.status = "pool";
@@ -352,7 +333,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 3,
+    schema: 5,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -401,7 +382,13 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
     const tilt = bell(l) * 1.1;
     club.plan = tilt > 1 ? "Contending" : tilt < -1.2 ? "Rebuilding" : "Building";
     const add = (position: Position, target: number, age: number, status: "club" | "minors") => {
-      const p = makePlayer(l, position, Math.round(clamp(target, 50, depth.best)), age, l.date);
+      const p = makePlayer(
+        l,
+        position,
+        Math.round(ratingFor(clamp(target, 50, depth.best))),
+        age,
+        l.date,
+      );
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
       l.players[p.id] = p;
@@ -438,7 +425,7 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
     const p = makePlayer(
       l,
       pick(l, ["C", "LW", "RW", "LD", "RD", "G"] as Position[]),
-      Math.round(depth.free[0] + bell(l) * depth.free[1]),
+      Math.round(ratingFor(depth.free[0] + bell(l) * depth.free[1])),
       between(l, 23, 36),
       l.date,
     );
@@ -460,7 +447,7 @@ export function finishLeague(l: League) {
     p.abilities ??= starting(p);
     // Plans and home clubs have to be known before a player can say where he will not go.
     if (l.source.kind === "original" && p.contract && !p.contract.entry && p.status === "club")
-      if (overall(p) >= rated.leading && ageOn(p.birth, l.date) >= 27 && trait(p.id, 53) < 0.5)
+      if (quality(p) >= rated.leading && ageOn(p.birth, l.date) >= 27 && trait(p.id, 53) < 0.5)
         p.contract.clause = makeClause(l, p, usualClause(p));
   }
   for (const club of l.clubs) {

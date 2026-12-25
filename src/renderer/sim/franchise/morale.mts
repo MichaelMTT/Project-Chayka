@@ -1,4 +1,4 @@
-import { ageOf, clamp, clubOf, group, hit, overall, roll, tell } from "./core.mts";
+import { ageOf, clamp, clubOf, group, hit, overall, roll, tell, quality } from "./core.mts";
 import { worth } from "./create.mts";
 import { form, service, titles } from "./form.mts";
 import type { League, Player } from "./types.mts";
@@ -87,8 +87,8 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
     else if (does < should - 1) add("Plays more than expected", 4);
   }
   if (p.contract && !p.contract.entry) {
-    const fair = hit(p) / worth(overall(p), l.config);
-    if (fair < 0.55 && overall(p) >= rated.good) add("Feels underpaid", -9);
+    const fair = hit(p) / worth(quality(p), l.config);
+    if (fair < 0.55 && quality(p) >= rated.good) add("Feels underpaid", -9);
     else if (fair > 1.15) add("Well paid", 4);
   }
   if (p.home === p.clubId) add("Plays for his home club", 7);
@@ -118,7 +118,7 @@ export function monthlyMorale(l: League) {
       delete p.request;
       if (p.clubId === l.user)
         tell(l, "Club", `${p.name} wants to stay`, "The trade request is withdrawn.", p.id);
-    } else if (p.morale < 36 && overall(p) >= rated.regular && p.contract && roll(l) < 0.3) {
+    } else if (p.morale < 36 && quality(p) >= rated.regular && p.contract && roll(l) < 0.3) {
       const why = [...reasons].sort((a, b) => a.by - b.by)[0]?.label ?? "Unhappy with the club";
       p.request = { date: l.date, reason: why };
       if (p.clubId === l.user)
@@ -129,7 +129,7 @@ export function monthlyMorale(l: League) {
           `${why}. The player will not discuss a new contract while this stands, and clubs know they can offer less.`,
           p.id,
         );
-      else if (overall(p) >= rated.star)
+      else if (quality(p) >= rated.star)
         tell(
           l,
           "Trade",

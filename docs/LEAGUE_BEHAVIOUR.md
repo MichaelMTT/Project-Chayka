@@ -52,21 +52,22 @@ NHL 27 pays players with more abilities more at the same rating. The other sizes
 Decided when a contract ends, from age 33. Older and weaker players stop sooner. Nobody retires during a contract. Unsigned players may also stop at camp.
 
 ## Draft classes
-Each class has its own strength and depth. About 17 of 248 start with a ceiling of 85 or more. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through.
+Each class has its own strength and depth. About 29 of 248 start with a ceiling of 85 or more, on the scale used since 0.2.0. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through.
 
 ## Tools
 - `scripts/leaguelab.mjs [careers] [seasons]` measures all of this. It uses a score-only stand-in unless `--engine=live` is given, so do not judge games by it.
 - `scripts/tunelab.mjs [games]` sets the match engine beside `docs/validation/nhl27-targets.json`.
 
 ## Known gaps
-- Rounds 3 to 7 fill about 13% of rosters after ten seasons and are still rising. In NHL 27 it is about 30%. Under 2% play four years after the draft.
-- Players under 22 fill about 2% of rosters after a few seasons. In NHL 27 it is 4%.
+- Rounds 3 to 7 fill about 16% of rosters after 20 seasons. In NHL 27 it is about 30%. Under 2% play four years after the draft.
 - Careers made before abilities existed get them on the next June 20.
 - Clubs have no memory of each other and there are no three-way deals.
 - The user is not held to the salary floor.
 - The engine has fewer faceoffs (57 a game, NHL 27 has 86), fewer assists, and too many points for defenders. Faceoffs were left alone on purpose, because more whistles would slow a watched game.
 
 ## Ratings, measured on 24 December 2026
+On the scale used until 0.1.3. For today's, see [SIMULATION_REALISM](SIMULATION_REALISM.md).
+
 7 careers for 11 seasons on the stand-in, made just before home clubs were given priority for their own players. A 6-season run after that change gave the same ratings. NHL 27 is one save, put on the project's scale.
 
 | | Season 1 | Season 5 | Season 11 | NHL 27 save |

@@ -117,9 +117,16 @@ test("a career saved by the first version opens, and upgrading twice changes not
   const before = JSON.stringify(old);
   const next = x.checkLeague(old);
   assert.equal(JSON.stringify(old), before, "the original is not touched");
-  assert.equal(next.schema, 3);
+  assert.equal(next.schema, 5);
   assert.deepEqual(x.upgrade(next), next);
-  assert.deepEqual(next, l);
+  // Apart from the new rating scale, which has its own tests, nothing else differs.
+  const rest = (v) => ({
+    ...v,
+    news: 0,
+    serial: 0,
+    players: Object.values(v.players).map((p) => ({ ...p, ratings: 0, potential: 0, growth: 0 })),
+  });
+  assert.deepEqual(rest(next), rest(l));
   const g = next.schedule[0];
   next.date = g.date;
   assert.ok((await x.liveEngine.result(x.setupFor(next, g))).score);

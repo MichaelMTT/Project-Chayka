@@ -14,7 +14,7 @@ Only v0.1 is built. The rest is planned, in this order. Details on what is missi
 
 ## Next steps for 0.2
 
-1. **BL-001.** Move the lineup targets (first line 88+, second 84, third 80, fourth 77) together with `worth`, growth, the rating curves in the engine and the import scale. Changing one alone breaks salaries or scoring. Baseline numbers are in [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
+1. **BL-001.** Built in 0.2.0: the four lines hold their targets for 30 seasons. See [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
 2. **BL-002.** A completeness report for imported prospects: source, league, rights holder, duplicates and records that were dropped, each with a reason.
 3. Use [player value](docs/PLAYER_VALUATION.md) in trades and free agency next to age, need and direction, and test that clubs get no worse.
 4. Keep long careers small and fast. See the size figures in [TESTING](docs/TESTING.md).

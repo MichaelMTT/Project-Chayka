@@ -2,6 +2,7 @@
 // leaguelab can study contracts, drafts and trades over decades in a minute. It is not registered in
 // the app, and nothing about how a game is played may be concluded from it.
 import { emptyStats } from "../src/renderer/sim/engine/contract.mts";
+import { qualityOf } from "../src/renderer/engine/curve.mts";
 import { overallAs } from "../src/renderer/sim/franchise/core.mts";
 
 const lineTime = [19.9, 17.4, 13.9, 10.3],
@@ -40,7 +41,7 @@ export const quickEngine = {
         ...t.lines.defence.flatMap((pair, i) => pair.map((id) => [id, pairTime[i], 0.45])),
       ].map(([id, time, role]) => {
         const p = by.get(id),
-          ovr = overallAs(p.ratings, p.position);
+          ovr = qualityOf(overallAs(p.ratings, p.position));
         players[id] = { ...emptyStats(), toi: time * 60 };
         if (roll() < 0.0077)
           injuries.push({
@@ -56,7 +57,7 @@ export const quickEngine = {
         (skaters.reduce((n, s) => n + s.ovr * s.time, 0) /
           skaters.reduce((n, s) => n + s.time, 0)) *
           0.8 +
-        goalie.ratings.goaltending * 0.2;
+        qualityOf(goalie.ratings.goaltending) * 0.2;
       return { skaters, goalie: goalie.id, strength };
     });
     const gap = clubs[0].strength - clubs[1].strength + 0.9;

@@ -12,6 +12,7 @@ import {
   seasonDates,
 } from "./create.mts";
 import type { ClauseKind, Config, League, Player, Ratings } from "./types.mts";
+import { ratingFor } from "../../engine/curve.mts";
 
 /**
  * Custom roster databases. The file must come from the user, who confirms they may use it.
@@ -19,7 +20,8 @@ import type { ClauseKind, Config, League, Player, Ratings } from "./types.mts";
  */
 export type RosterFile = {
   format: "blue-line-roster";
-  version: 1;
+  /** 1 until 0.1, 2 since ratings are spread as in NHL 27 */
+  version: 1 | 2;
   name: string;
   clubs: {
     id: string;
@@ -145,7 +147,7 @@ function fromCsv(text: string, name: string): unknown {
       minors: /^(1|yes|true|y)$/i.test(at("minors") ?? ""),
     };
   });
-  return { format: "blue-line-roster", version: 1, name, clubs: [...clubs.values()], players };
+  return { format: "blue-line-roster", version: 2, name, clubs: [...clubs.values()], players };
 }
 const text = (v: unknown, max: number) =>
   typeof v === "string"
@@ -158,7 +160,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
   if (raw.length > 12_000_000) throw Error("The file is larger than 12 MB.");
   const label = filename.replace(/\.[^.]+$/, "");
   const data = (/\.csv$/i.test(filename) ? fromCsv(raw, label) : JSON.parse(raw)) as RosterFile;
-  if (data?.format !== "blue-line-roster" || data.version !== 1)
+  if (data?.format !== "blue-line-roster" || ![1, 2].includes(data.version))
     throw Error("This is not a Project Chayka roster file.");
   if (!Array.isArray(data.clubs) || !Array.isArray(data.players))
     throw Error("The file has no clubs or players list.");
@@ -212,7 +214,8 @@ export function readRosterFile(raw: string, filename: string): Checked {
       const v = range(p?.ratings?.[k], 0, 99, k);
       if (v !== undefined) ratings[k] = v;
     }
-    const overall = range(p?.overall, 30, 99, "overall");
+    let overall = range(p?.overall, 30, 99, "overall"),
+      potential = range(p?.potential, 30, 99, "potential");
     const needed =
       p?.position === "G"
         ? ["goaltending"]
@@ -220,6 +223,17 @@ export function readRosterFile(raw: string, filename: string): Checked {
     const full = needed.every((k) => ratings[k as keyof Ratings] !== undefined);
     if (!full && overall === undefined) bad(`${at}: give an overall or every rating.`);
     if (!full) estimated++;
+    // Files from 0.1 hold the narrower ratings of that version.
+    if (data.version === 1 && positions.includes(p?.position)) {
+      const was = full ? overallAs({ ...zero, ...ratings }, p.position) : overall;
+      if (was !== undefined) {
+        const by = Math.round(ratingFor(was)) - was;
+        for (const k of needed as (keyof Ratings)[])
+          if (ratings[k] !== undefined) ratings[k] = clamp(ratings[k]! + by, 0, 99);
+      }
+      if (overall !== undefined) overall = Math.round(ratingFor(overall));
+      if (potential !== undefined) potential = Math.round(ratingFor(potential));
+    }
     let birth = text(p?.birth, 10) || undefined;
     if (birth && (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || Number.isNaN(Date.parse(birth)))) {
       bad(`${at}: birth must be YYYY-MM-DD.`);
@@ -238,7 +252,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
       birth,
       nation: text(p?.nation, 3).toUpperCase() || undefined,
       overall,
-      potential: range(p?.potential, 30, 99, "potential"),
+      potential,
       ratings,
       salary,
       years,
@@ -292,7 +306,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
   return {
     file: {
       format: "blue-line-roster",
-      version: 1,
+      version: 2,
       name: text(data.name, 60) || label,
       clubs,
       players,
@@ -427,7 +441,7 @@ const zero: Ratings = {
 export function rosterFileFrom(l: League): RosterFile {
   return {
     format: "blue-line-roster",
-    version: 1,
+    version: 2,
     name: l.config.name,
     clubs: l.clubs.map(({ id, city, nickname, short, field, trim }) => ({
       id,

@@ -26,7 +26,8 @@ Randomness comes from `roll(l)`, which stores its state in the league. Fixed per
 | Question | The one place that answers it |
 | --- | --- |
 | What does a club pay | `payroll` in `market.mts` |
-| What does a rating mean | `scale.mts`. The engine has its own curves |
+| What is a rating worth | `curve.mts` in `src/renderer/engine`. Rules compare `quality(p)`, pages show `overall(p)` |
+| What counts as good, paid or promising | `scale.mts`, in quality |
 | How many games has a player played | `careerGames` in `core.mts` |
 | Is a trade legal, and what happens in it | `project`, `judge` and `swap` in `market.mts` |
 | Does a clause stop a move | `clauseStops` in `clauses.mts` |

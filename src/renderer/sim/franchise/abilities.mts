@@ -1,5 +1,5 @@
 import type { Ability, AbilityKey } from "../engine/contract.mts";
-import { bell, clamp, group, overall, roll, tell } from "./core.mts";
+import { quality, bell, clamp, group, overall, roll, tell } from "./core.mts";
 import { awardsOf, form, trait } from "./form.mts";
 import type { League, Player, Ratings } from "./types.mts";
 import { gifts } from "./scale.mts";
@@ -109,10 +109,10 @@ export const abilityKeys = Object.keys(abilities) as AbilityKey[];
 export const tierNames = ["", "Bronze", "Silver", "Gold"];
 
 /** Abilities a player of this quality usually has, 0 to 3 */
-export const usual = (ovr: number) => clamp((ovr - gifts.from) * gifts.each, 0, 3);
+export const usual = (good: number) => clamp((good - gifts.from) * gifts.each, 0, 3);
 /** Some have more than their rating suggests and some have none. */
 const taste = (p: Player) => (trait(p.id, 21) - 0.5) * 2.2;
-const usualTier = (ovr: number) => clamp(1.1 + (ovr - gifts.tierFrom) * gifts.tierEach, 1, 2.7);
+const usualTier = (good: number) => clamp(1.1 + (good - gifts.tierFrom) * gifts.tierEach, 1, 2.7);
 
 /** The ability that suits the player best and is not held yet */
 function next(p: Player): AbilityKey | undefined {
@@ -130,7 +130,7 @@ function next(p: Player): AbilityKey | undefined {
 }
 /** What a player brings into a new league. Uses only the player's own id, so it never changes. */
 export function starting(p: Player): Ability[] {
-  const ovr = overall(p),
+  const ovr = quality(p),
     want = usual(ovr) + taste(p);
   const n = clamp(Math.floor(want + trait(p.id, 22)), 0, 3);
   const q = { ...p, abilities: [] as Ability[] };
@@ -155,7 +155,7 @@ export function reviewAbilities(l: League) {
       p.abilities = starting(p);
       continue;
     }
-    const ovr = overall(p),
+    const ovr = quality(p),
       won = awardsOf(l, p.id, 1).length,
       shape = form(l, p);
     const want = usual(ovr) + taste(p) + shape * 0.25 + won * 0.6;
@@ -189,7 +189,7 @@ export function reviewAbilities(l: League) {
 /** Tier points above or below what the rating alone suggests. Used for pay and trade value. */
 export function extra(p: Player) {
   if (!p.abilities) return 0;
-  const ovr = overall(p);
+  const ovr = quality(p);
   return (
     (p.abilities.length - usual(ovr)) * 0.65 +
     (p.abilities.reduce((n, a) => n + a.tier, 0) - usual(ovr) * usualTier(ovr)) * 0.2

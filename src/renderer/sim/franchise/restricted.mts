@@ -12,6 +12,7 @@ import {
   roll,
   shortDate,
   tell,
+  quality,
 } from "./core.mts";
 import { seasonDates, worth } from "./create.mts";
 import {
@@ -318,7 +319,7 @@ const wouldMatch = (l: League, s: Sheet) =>
 function clubsSheet(l: League) {
   const to = pick(l, l.clubs);
   const targets = Object.values(l.players).filter(
-    (p) => p.clubId !== to.id && overall(p) >= rated.regular && !canSheet(l, p, to.id),
+    (p) => p.clubId !== to.id && quality(p) >= rated.regular && !canSheet(l, p, to.id),
   );
   if (to.id === l.user || to.plan === "Rebuilding" || !targets.length) return;
   const p = pick(l, targets),
@@ -357,7 +358,7 @@ export function restrictedDay(l: League) {
     for (const p of Object.values(l.players))
       if (
         p.status === "rights" &&
-        overall(p) >= rated.replacement &&
+        quality(p) >= rated.replacement &&
         !canArbitrate(l, p) &&
         roll(l) < 0.45
       )
@@ -372,7 +373,7 @@ export function restrictedDay(l: League) {
         settleAward(
           l,
           h,
-          h.award.salary < walkAway(l) || h.award.salary < worth(overall(p), l.config) * 1.2,
+          h.award.salary < walkAway(l) || h.award.salary < worth(quality(p), l.config) * 1.2,
         );
       else
         tell(

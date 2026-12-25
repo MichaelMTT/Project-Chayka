@@ -530,7 +530,7 @@ test("a career saved with the old no-trade mark opens with a typed clause", asyn
   delete old.block;
   for (const p of Object.values(old.players)) if (p.contract) p.contract.noTrade = p.id === a.id;
   const n = x.checkLeague(old);
-  assert.equal(n.schema, 3);
+  assert.equal(n.schema, 5);
   assert.deepEqual(n.players[a.id].contract.clause, { kind: "NTC" });
   assert.equal(n.players[b.id].contract.clause, undefined);
   assert.ok(Object.values(n.players).every((p) => !p.contract || !("noTrade" in p.contract)));

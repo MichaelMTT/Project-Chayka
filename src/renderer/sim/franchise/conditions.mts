@@ -1,4 +1,4 @@
-import { clamp, clubName, clubOf, logMove, overall, tell } from "./core.mts";
+import { clamp, clubName, clubOf, logMove, overall, tell, quality } from "./core.mts";
 import { conferenceOf, points, standings } from "./records.mts";
 import type { Condition, League, Pick, PickTerms } from "./types.mts";
 import { scoring } from "./scale.mts";
@@ -60,7 +60,7 @@ export function chance(l: League, t: PickTerms, k: Pick): number {
   const games = (now?.gp ?? 0) + left * (p.status === "club" ? 0.9 : 0.3);
   const rate = last?.gp
     ? points(last) / last.gp
-    : Math.max(0, (overall(p) - scoring.from) / scoring.span);
+    : Math.max(0, (quality(p) - scoring.from) / scoring.span);
   const expected = t.kind === "games" ? games : (now ? points(now) : 0) + left * 0.9 * rate;
   return clamp(logistic((expected - t.target) / (t.target * 0.12 + 1)), 0.02, 0.98);
 }
@@ -91,7 +91,7 @@ export function termChoices(
         subject: id,
         target: Math.max(
           5,
-          Math.round((n * Math.max(0.15, (overall(p) - scoring.from) / scoring.span)) / 5) * 5,
+          Math.round((n * Math.max(0.15, (quality(p) - scoring.from) / scoring.span)) / 5) * 5,
         ),
       });
   }

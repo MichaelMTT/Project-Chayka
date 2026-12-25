@@ -10,7 +10,8 @@ export type Backup = {
   phase: League["phase"];
   /** When the copy was made, in milliseconds */
   made: number;
-  why: "calendar" | "replaced" | "restored";
+  /** `converted` is the career as an earlier version left it. */
+  why: "calendar" | "replaced" | "restored" | "converted";
   league: League;
 };
 export type BackupInfo = Omit<Backup, "league">;
@@ -27,9 +28,12 @@ export const makeBackup = (l: League, why: Backup["why"], made: number): Backup 
   why,
   league: l,
 });
-/** Copies to delete: all but the newest six and the last one of each of the four seasons before. */
+/**
+ * Copies to delete: all but the newest six and the last one of each of the four seasons before. A copy
+ * made before a conversion always stays.
+ */
 export function expired(list: BackupInfo[]): string[] {
-  const sorted = [...list].sort((a, b) => b.made - a.made),
+  const sorted = list.filter((b) => b.why !== "converted").sort((a, b) => b.made - a.made),
     newest = sorted.slice(0, 6);
   const keep = new Set(newest.map((b) => b.key)),
     seasons = new Set(newest.map((b) => b.season));

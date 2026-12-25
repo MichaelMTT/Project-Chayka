@@ -54,8 +54,20 @@ export const listLeagues = async (): Promise<Saved[]> =>
       return { id: v.id, league: null, error: e instanceof Error ? e.message : String(e) };
     }
   });
-export const loadLeague = async (id: string) =>
-  checkLeague(await run<unknown>("careers", "readonly", (s) => s.get(id)));
+/**
+ * Opens a career. One from an earlier version is converted, and kept as it was first. If that copy
+ * cannot be written, the career does not open and nothing is lost.
+ */
+export async function loadLeague(id: string) {
+  const stored = await run<League>("careers", "readonly", (s) => s.get(id));
+  const l = checkLeague(stored);
+  if (
+    l !== stored &&
+    !(await listBackups(id)).some((b) => b.why === "converted" && b.date === stored.date)
+  )
+    await backUp(stored, "converted");
+  return l;
+}
 
 export const saveGame = (a: Archive) => run("games", "readwrite", (s) => s.put(a));
 export const loadGame = (leagueId: string, gameId: string) =>

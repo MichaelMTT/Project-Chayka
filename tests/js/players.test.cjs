@@ -29,10 +29,10 @@ test("a new league is spread like NHL 27 rosters", async () => {
   const all = [1, 2, 3].flatMap((s) => regulars(league(x, s)).map(x.overall));
   const m = mean(all),
     sd = Math.sqrt(mean(all.map((v) => (v - m) ** 2)));
-  assert.ok(Math.abs(m - 79.6) < 1, `mean ${m}`);
+  assert.ok(Math.abs(m - 81.6) < 1, `mean ${m}`);
   assert.ok(Math.abs(sd - 4.6) < 0.7, `spread ${sd}`);
-  const stars = all.filter((v) => v >= 85).length / 3;
-  assert.ok(stars > 80 && stars < 145, `${stars} players at 85 or more`);
+  const stars = all.filter((v) => v >= 88).length / 3;
+  assert.ok(stars > 80 && stars < 145, `${stars} players at 88 or more`);
 });
 
 test("abilities follow the rating, the position and the limits", async () => {
@@ -91,7 +91,7 @@ test("players grow until their late twenties and then age at their own speed", a
     old = change(35, 78);
   assert.ok(young > 1 && young < 4, `20: ${young}`);
   assert.ok(Math.abs(prime) < 0.3, `28: ${prime}`);
-  assert.ok(mean(old) < -0.7 && mean(old) > -2.5, `35: ${mean(old)}`);
+  assert.ok(mean(old) < -0.7 && mean(old) > -3.2, `35: ${mean(old)}`);
   assert.ok(new Set(old).size > 1, "everyone aged the same");
 });
 

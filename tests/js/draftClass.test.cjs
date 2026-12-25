@@ -34,15 +34,15 @@ test("draft classes bring enough future stars to replace those who retire", asyn
     x.reconsider(l);
     for (const p of all) if (x.overall(p) >= 90) stars.add(p.id);
   }
-  // A star stays about seven seasons, and a league holds about 25 of them.
+  // A star stays about seven seasons, and a league holds about 50 of them.
   const each = stars.size / 40;
-  assert.ok(each > 2.9 && each < 5, `${each} for each class`);
+  assert.ok(each > 5.5 && each < 9.5, `${each} for each class`);
 });
 test("a class has a few high ceilings and many ordinary ones", async () => {
   const x = await load(),
     l = classes(x, 12);
   const share = (n) => Object.values(l.players).filter((p) => p.potential >= n).length / 40;
-  assert.ok(share(90) > 2.5 && share(90) < 7, `${share(90)} at 90`);
-  assert.ok(share(85) > 10 && share(85) < 20, `${share(85)} at 85`);
+  assert.ok(share(90) > 9 && share(90) < 18, `${share(90)} at 90`);
+  assert.ok(share(85) > 15 && share(85) < 32, `${share(85)} at 85`);
   assert.ok(share(75) < 100, `${share(75)} at 75`);
 });

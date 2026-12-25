@@ -1,7 +1,8 @@
 import type { Position } from "../engine/contract.mts";
 
 /**
- * What a rating means in Project Chayka. Lineups, salaries, growth, draft classes and the import from
+ * What counts as good in Project Chayka. Every number here is quality, not the rating people see.
+ * engine/curve.mts turns one into the other. Lineups, salaries, growth, draft classes and the import from
  * NHL 27 all depend on the same scale, so a change here has to be measured as a whole:
  * docs/SIMULATION_REALISM.md. The match engine has its own curves, and season.mts still has the
  * limits at which unsigned players stop.
@@ -23,7 +24,7 @@ export const rated = {
   star: 83,
 } as const;
 /** Overall from which each colour of a rating is used on the pages, best first */
-export const bands = [85, 78, 70, 60] as const;
+export const bands = [88, 81, 70, 60] as const;
 
 /**
  * Overall by place in the lineup, and how much clubs differ there. First-line players and starters
@@ -34,27 +35,27 @@ export const lineup: [Position[], [number, number][]][] = [
     ["C"],
     [
       [87, 4.5],
-      [82, 3.2],
-      [78.5, 1.8],
-      [76.5, 1.5],
+      [82.7, 3],
+      [78.9, 1.8],
+      [76.3, 1.5],
     ],
   ],
   [
     ["LW"],
     [
       [84.5, 4],
-      [79.5, 2.5],
-      [77, 1.5],
-      [75.5, 1.2],
+      [80.2, 2.4],
+      [77.2, 1.5],
+      [75.4, 1.2],
     ],
   ],
   [
     ["RW"],
     [
       [84.5, 4],
-      [79.5, 2.5],
-      [77, 1.5],
-      [75.5, 1.2],
+      [80.2, 2.4],
+      [77.2, 1.5],
+      [75.4, 1.2],
     ],
   ],
   [
@@ -101,7 +102,7 @@ export const growth = {
   full: 92,
   span: 14,
   /** Late bloomers: ceilings below `from` may jump, up to `to` */
-  bloomFrom: 77,
+  bloomFrom: 70,
   bloomTo: 86,
 } as const;
 /** A draft class from first to last, where rank runs from 0 to 1 */
@@ -110,11 +111,15 @@ export const draft = {
   now: 66,
   drop: 16,
   /** Ceiling: base + top * exp(-fall * rank). Later reviews lower it, on average by almost 4. */
-  base: 67.5,
-  top: 22,
-  fall: 4.4,
+  base: 65,
+  top: 31,
+  fall: 6.3,
   luck: 3.5,
 } as const;
+/** Positions in a draft class. Fewer defenders and goalies reach their ceiling than rosters need. */
+export const classMix = "C C C C C LW LW LW LW RW RW RW RW LD LD LD LD RD RD RD RD G G G".split(
+  " ",
+) as Position[];
 /** Ceilings at which clubs sign a prospect, keep one in the minors, or bring one in at 18 */
 export const prospect = { sign: 68, keep: 73, early: 84 } as const;
 

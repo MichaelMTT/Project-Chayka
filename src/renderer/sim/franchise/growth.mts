@@ -1,7 +1,8 @@
-import { ageOf, bell, clamp, group, overall, roll, tell } from "./core.mts";
+import { ageOf, bell, clamp, group, overall, roll, tell, promise, quality } from "./core.mts";
 import { form, trait } from "./form.mts";
 import type { Focus, League, Player, Ratings, Staff } from "./types.mts";
 import { growth as scale } from "./scale.mts";
+import { qualityOf, ratingFor } from "../../engine/curve.mts";
 
 const focusKeys: Record<Focus, (keyof Ratings)[]> = {
   Balanced: [],
@@ -35,6 +36,12 @@ const fades: Partial<Record<keyof Ratings, number>> = {
   faceoffs: 0.2,
 };
 const GROWN = 28.5;
+/** A rating after its quality has changed */
+const raised = (rating: number, by: number, most: number = scale.most) =>
+  ratingFor(Math.min(most, qualityOf(rating) + by));
+/** Rating points for one point of quality at this level */
+const step = (rating: number) =>
+  (ratingFor(qualityOf(rating) + 1) - ratingFor(qualityOf(rating) - 1)) / 2;
 /**
  * Young players close the gap to their ceiling by 28. How fast depends on their own timing, coaching,
  * ice time, form and morale. After their peak, skills fade.
@@ -71,7 +78,7 @@ export function develop(l: League, months = 1) {
           months
         : 0;
     const past = Math.max(0, age - own.peak);
-    const fade = (Math.min(2.6, past * 0.4) * own.fade * months) / 12;
+    const fade = (Math.min(2.6, past * 0.4) * own.fade * months * step(ovr)) / 12;
     const focus = focusKeys[p.focus];
     for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
       if (goalie !== (k === "goaltending")) continue;
@@ -112,11 +119,11 @@ export function reconsider(l: League) {
       shape = form(l, p);
     if (age <= 24)
       p.potential = Math.round(
-        clamp(p.potential + bell(l) * 1.9 - 0.55 + shape * 0.4, ovr, scale.most),
+        Math.max(ovr, raised(p.potential, bell(l) * 1.9 - 0.55 + shape * 0.4)),
       );
     // Late bloomers. Many NHL regulars were late picks nobody expected much from at 18.
-    if (age >= 19 && age <= 24 && p.potential < scale.bloomFrom && roll(l) < 0.05) {
-      p.potential = Math.round(clamp(p.potential + 6 + roll(l) * 8, ovr, scale.bloomTo));
+    if (age >= 19 && age <= 24 && promise(p) < scale.bloomFrom && roll(l) < 0.05) {
+      p.potential = Math.round(Math.max(ovr, raised(p.potential, 6 + roll(l) * 8, scale.bloomTo)));
       shift(l, p, 2);
       if (p.clubId === l.user) up.push(p);
       continue;
@@ -125,11 +132,12 @@ export function reconsider(l: League) {
     const luck = roll(l);
     if (age <= 28 && luck < 0.045 + shape * 0.015) {
       const by = 2 + Math.floor(roll(l) * 3);
-      p.potential = clamp(p.potential + by, ovr, scale.most);
-      shift(l, p, Math.min(by, p.potential - ovr));
+      p.potential = Math.max(ovr, Math.round(raised(p.potential, by)));
+      shift(l, p, Math.min(by, qualityOf(p.potential) - qualityOf(ovr)));
       up.push(p);
     } else if (luck > 0.955 + shape * 0.01) {
-      if (age <= 24) p.potential = Math.max(ovr, p.potential - 3 - Math.floor(roll(l) * 3));
+      if (age <= 24)
+        p.potential = Math.max(ovr, Math.round(raised(p.potential, -3 - Math.floor(roll(l) * 3))));
       else shift(l, p, -1 - Math.floor(roll(l) * (age >= 31 ? 3 : 2)));
       down.push(p);
     }
@@ -148,11 +156,14 @@ export function reconsider(l: League) {
         .filter(Boolean)
         .join(" "),
     );
-  const others = up.filter((p) => p.clubId !== l.user && overall(p) >= 82).slice(0, 8);
+  const others = up.filter((p) => p.clubId !== l.user && quality(p) >= 82).slice(0, 8);
   if (others.length) tell(l, "League", "Breakout players", `${list(others)}.`);
 }
+/** `by` is in quality. Everyone moves by whole points. */
 function shift(l: League, p: Player, by: number) {
+  const now = overall(p),
+    points = Math.round(raised(now, by) - now);
   for (const k of Object.keys(p.ratings) as (keyof Ratings)[])
     if ((p.position === "G") === (k === "goaltending"))
-      p.ratings[k] = clamp(p.ratings[k] + by + Math.round(bell(l) * 0.4), 5, 99);
+      p.ratings[k] = clamp(p.ratings[k] + points + Math.round(bell(l) * 0.4), 5, 99);
 }

@@ -13,6 +13,8 @@ import {
   roster,
   tell,
   yearsLeft,
+  quality,
+  promise,
 } from "./core.mts";
 import { cannotMoveDown, clauseStops, usualClause } from "./clauses.mts";
 import { seasonDates, worth } from "./create.mts";
@@ -43,7 +45,7 @@ const others = (l: League) => l.clubs.filter((c) => c.id !== l.user);
 export function quits(l: League, p: Player) {
   const age = ageOf(l, p);
   if (age < 33) return 0;
-  return clamp((age - 33) * 0.11 - (overall(p) - rated.useful) * 0.028, age > 41 ? 0.6 : 0, 0.95);
+  return clamp((age - 33) * 0.11 - (quality(p) - rated.useful) * 0.028, age > 41 ? 0.6 : 0, 0.95);
 }
 /** Runs when contracts end, before the market opens, so nobody counts on a player who is done. */
 export function retirements(l: League) {
@@ -51,7 +53,7 @@ export function retirements(l: League) {
   for (const p of Object.values(l.players)) {
     if (p.status === "retired" || p.status === "pool" || p.contract) continue;
     if (roll(l) >= quits(l, p)) continue;
-    if (p.clubId === l.user || overall(p) >= rated.good) gone.push(p);
+    if (p.clubId === l.user || quality(p) >= rated.good) gone.push(p);
     retire(l, p);
   }
   if (gone.length)
@@ -86,18 +88,17 @@ export function keepOwn(l: League) {
         l.dead.reduce((n, d) => n + (d.clubId === club.id && d.years > 1 ? d.amount : 0), 0),
       ),
       count = next.length;
-    for (const p of own.sort((a, b) => overall(b) - overall(a))) {
+    for (const p of own.sort((a, b) => quality(b) - quality(a))) {
       if (p.status === "rights") {
-        const ready = ageOf(l, p) >= 19 || p.potential >= prospect.early;
-        if (ready && p.potential >= prospect.sign) sign(l, p, club.id, asks(l, p, club.id));
+        const ready = ageOf(l, p) >= 19 || promise(p) >= prospect.early;
+        if (ready && promise(p) >= prospect.sign) sign(l, p, club.id, asks(l, p, club.id));
         continue;
       }
       if (p.contract?.years !== 1 || p.contract.next) continue;
       const age = ageOf(l, p),
-        ovr = overall(p);
+        ovr = quality(p);
       if (p.status === "minors") {
-        if (age < 25 && p.potential >= prospect.keep)
-          sign(l, p, club.id, asks(l, p, club.id), true);
+        if (age < 25 && promise(p) >= prospect.keep) sign(l, p, club.id, asks(l, p, club.id), true);
         continue;
       }
       // The best players mostly stay. Depth is replaced more often, and older players still more.
@@ -126,7 +127,7 @@ export function keepOwn(l: League) {
   }
 }
 export const wantsClause = (l: League, p: Player, years: number) =>
-  overall(p) >= rated.leading && ageOf(l, p) >= 27 && years >= 3 && roll(l) < 0.45;
+  quality(p) >= rated.leading && ageOf(l, p) >= 27 && years >= 3 && roll(l) < 0.45;
 
 /** Each summer a club may pay to be rid of one deal that is far above what the player is worth. */
 /** Share of the cap in buyouts at which a computer club looks for another way out */
@@ -139,7 +140,7 @@ export function clubsBuyOut(l: League) {
           p.contract!.years <= 3 &&
           ageOf(l, p) >= 29 &&
           hit(p) > l.config.cap * 0.03 &&
-          hit(p) > worth(overall(p), l.config) * 2.2,
+          hit(p) > worth(quality(p), l.config) * 2.2,
       )
       .sort((a, b) => hit(b) - hit(a))[0];
     const { space, dead } = payroll(l, club.id);
@@ -159,7 +160,7 @@ const lastDressed = (l: League, clubId: string) => {
       kind,
       own
         .filter((q) => group(q.position) === kind)
-        .map(overall)
+        .map(quality)
         .sort((a, b) => b - a)[dressed[kind] - 1] ?? 60,
     ]),
   );
@@ -184,18 +185,18 @@ function tryTrade(l: League) {
       !clauseStops(l, p, buyer.id) &&
       available(l, p) &&
       (p.position !== "G" || goalies > 2) &&
-      overall(p) - level[group(p.position)] >= 3 &&
+      quality(p) - level[group(p.position)] >= 3 &&
       // Near the deadline, sellers move players whose contracts are about to end.
       (near
         ? yearsLeft(p) === 1 && !restricted(l, p)
-        : !!p.request || ageOf(l, p) > 22 || overall(p) < p.potential - 8),
+        : !!p.request || ageOf(l, p) > 22 || quality(p) < promise(p) - 8),
   );
   if (!choices.length) return false;
   // Players who asked to leave go first.
   const unhappy = choices.filter((p) => p.request);
   const target = pick(
     l,
-    unhappy.length ? unhappy : choices.sort((a, b) => overall(b) - overall(a)).slice(0, 8),
+    unhappy.length ? unhappy : choices.sort((a, b) => quality(b) - quality(a)).slice(0, 8),
   );
   const deal: Deal = {
     id: "d" + ++l.serial,
@@ -232,7 +233,7 @@ function tryTrade(l: League) {
           hit(target) - hit(p) <= Math.max(0, cap.space) &&
           playerValue(l, p, seller.id) < price * 1.1,
       )
-      .sort((a, b) => overall(a) - overall(b));
+      .sort((a, b) => quality(a) - quality(b));
     if (!back.length) return false;
     deal.players[0].push(pick(l, back.slice(0, 4)).id);
   }
@@ -250,7 +251,7 @@ function tryTrade(l: League) {
       // The buyer's side: worth it when what arrives is close to what leaves.
       if (paid.get < paid.give * 0.8) return false;
       swap(l, deal);
-      if (overall(target) >= rated.star)
+      if (quality(target) >= rated.star)
         tell(
           l,
           "League",
@@ -291,12 +292,12 @@ export function handOver(l: League, p: Player) {
     from = p.clubId!;
   const to = others(l)
     .filter((c) => c.id !== from && payroll(l, c.id).space > hit(p) + l.config.cap * 0.03)
-    .map((c) => ({ c, gain: overall(p) - lastDressed(l, c.id)[kind] }))
+    .map((c) => ({ c, gain: quality(p) - lastDressed(l, c.id)[kind] }))
     .sort((a, b) => b.gain - a.gain)[0];
-  if (!to || to.gain < 2 || hit(p) > worth(overall(p), l.config) * 1.8) return false;
+  if (!to || to.gain < 2 || hit(p) > worth(quality(p), l.config) * 1.8) return false;
   const last = roster(l, to.c.id)
     .filter((q) => group(q.position) === kind && !q.injury && !cannotMoveDown(l, q))
-    .sort((a, b) => overall(a) - overall(b))[0];
+    .sort((a, b) => quality(a) - quality(b))[0];
   if (payroll(l, to.c.id).count >= l.config.roster) {
     if (!last) return false;
     last.status = "minors";
@@ -311,7 +312,7 @@ export function trimClub(l: League, clubId: string, limit = 50) {
   const own = Object.values(l.players).filter((p) => p.clubId === clubId && p.contract);
   const spare = own
     .filter((p) => p.status === "minors" && hit(p) <= l.config.minimum * 1.6)
-    .sort((a, b) => a.potential + overall(a) - b.potential - overall(b));
+    .sort((a, b) => promise(a) + quality(a) - promise(b) - quality(b));
   for (const p of spare.slice(0, Math.max(0, own.length - limit))) release(p);
 }
 /** Before camp, clubs under the salary floor spend, or take contracts other clubs want to be rid of. */
@@ -335,14 +336,14 @@ function takeContract(l: League, to: string, short: number) {
         p.position !== "G" &&
         available(l, p) &&
         hit(p) > l.config.cap * 0.025 &&
-        hit(p) > worth(overall(p), l.config) &&
+        hit(p) > worth(quality(p), l.config) &&
         hit(p) < short + l.config.cap * 0.05,
     )
-    .sort((a, b) => hit(b) - worth(overall(b), l.config) - (hit(a) - worth(overall(a), l.config)));
+    .sort((a, b) => hit(b) - worth(quality(b), l.config) - (hit(a) - worth(quality(a), l.config)));
   for (const p of list.slice(0, 8)) {
     const back = roster(l, to)
       .filter((q) => group(q.position) === group(p.position) && !clauseStops(l, q, p.clubId!))
-      .sort((a, b) => overall(a) - overall(b))[0];
+      .sort((a, b) => quality(a) - quality(b))[0];
     // The club that saves the money adds a pick for the trouble.
     const extra = l.picks.find((k) => k.owner === p.clubId && k.round === 3 && !locked.has(k.id));
     if (!back) continue;
