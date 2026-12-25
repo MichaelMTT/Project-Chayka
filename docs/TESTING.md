@@ -29,7 +29,7 @@ CI runs the build and both test suites. One Python test, a symbolic link check, 
 
 **What the 50 seasons found.** From 2069 one computer club was over the cap, in the end by $401 million. It forgot its buyouts when it extended players, was over the cap in camp, and bought out more players each year. Clubs now count buyouts, and one with more than 12% of the cap in buyouts gives players away instead. In eight stand-in leagues of about 25 seasons, buyouts now peak at 12 to 15% of the cap.
 
-**What the 31 seasons found.** Players rated 90 or more fall from about 30 to about 10 in the league, and the top scorer's points fall with them. The average overall stays at 80. This belongs with BL-001.
+**What the 31 seasons found.** Players rated 90 or more fall from about 30 to about 10 in the league, and the top scorer's points fall with them. The average overall stays at 80. Fixed in 0.1.2: four such leagues now average 25 of them in their last ten seasons, and never fewer than 21, see [SIMULATION_REALISM](SIMULATION_REALISM.md).
 
 **Size and speed.** A career with 8 clubs grows from 0.5 MB after one season to 10.3 MB after 50, mostly statistics of retired players. With 32 clubs the players take 3.3 MB after five seasons, and a season took 15 s to simulate instead of 9, with the stand-in. No 50-season career has been played with 32 clubs.
 

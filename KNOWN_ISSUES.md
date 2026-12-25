@@ -6,7 +6,7 @@ What is missing or unverified in the game. The save tools have [their own list](
 
 - **BL-001 Ratings are too close together.** Fourth lines average 75.8 and first lines 86.1. The targets are 77 and 88 or more. See [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
 - **BL-002 Missing prospects.** Not investigated yet. The game's own prospects are original, so this affects imported rosters and the save tools.
-- **Fewer stars over the years.** In 31 seasons at full size, players rated 90 or more fall from about 28 to 14. The draft supplies too few, see [SIMULATION_REALISM](docs/SIMULATION_REALISM.md). Planned for 0.1.2.
+- **Good players without a club.** After about 20 seasons a few players rated 80 or more, now and then one above 90, start a season unsigned. Clubs are at the cap and do not make room for them. Planned for 0.2.1, see [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
 - **Goalie value is mostly luck** within a season. See [PLAYER_VALUATION](docs/PLAYER_VALUATION.md).
 - **Long careers grow and slow down.** About 0.2 MB a season with 8 clubs, more with 32. See [TESTING](docs/TESTING.md).
 

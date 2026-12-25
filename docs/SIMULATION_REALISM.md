@@ -38,7 +38,7 @@ The highest rating is 95.5 on average. Each league has about 4 players at 94 or 
 
 **Why it is not fixed yet.** The same scale feeds salaries, trade value, growth, the engine and the import. Raising the second line alone would raise scoring and payrolls. The plan is in the [roadmap](../ROADMAP.md).
 
-## Fewer stars over the years
+## Fewer stars over the years (0.1.1, fixed in 0.1.2)
 
 **What happens.** Four leagues of 32 clubs, 31 seasons each, with the score-only stand-in (`node scripts/leaguelab.mjs 4 31 --from=600 --limit=1500`):
 
@@ -83,6 +83,37 @@ The first group holds the number up until about 2034, then ages out by 2044.
 **What this means for 0.1.2.** Ceilings of draft classes about 1.5 to 2 points higher, or a smaller yearly loss, should hold the number near 25. The lift also makes ordinary players better, so the average overall, payroll and clubs' young players must be checked with it.
 
 **Limits.** The small lab leaves out ice time, form, morale and retirement. Files: `docs/validation/starlab-0.1.1-seed1.json`, `docs/validation/starlab-0.1.1-seed101.json` and `docs/validation/stars-0.1.1.json`.
+
+## Stars stay level since 0.1.2
+
+`makeClass` in `create.mts` now gives the first picks of a class higher ceilings, and the curve falls faster behind them: `67.5 + 22 * exp(-4.4 * rank / deep)` instead of `67.5 + 18 * exp(-3.2 * rank / deep)`. The yearly review was left alone. A flat lift of 2 points did the same for stars but made about 17 more regulars (76 or better) per class.
+
+The same four leagues as above, before and after:
+
+| | 2026 | 2032 | 2036 | 2042 | 2048 | 2056 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Players rated 90+, before | 24 | 28 | 24 | 19 | 14 | 14 |
+| **Players rated 90+, now** | 24 | 31 | 28 | 23 | 22 | 25 |
+| First line, before | 86.1 | 86.2 | 85.8 | 85.2 | 85.0 | 85.0 |
+| First line, now | 86.1 | 86.3 | 85.9 | 85.8 | 86.0 | 86.4 |
+| Second line, now | 80.2 | 81.5 | 81.8 | 81.8 | 81.9 | 82.0 |
+| Third line, now | 77.5 | 79.1 | 79.4 | 79.7 | 80.0 | 79.8 |
+| Fourth line, now | 75.8 | 77.4 | 77.9 | 78.1 | 78.0 | 78.2 |
+
+Averages of 2047 to 2056:
+
+| | Before | Now |
+| --- | --- | --- |
+| Players rated 85+ | 86 | 118 |
+| Average overall | 80.2 | 80.5 |
+| Best goalie of each club | 82.7 | 83.9 |
+| Payroll, share of the cap | 0.968 | 0.984 |
+| Roster places held by players under 22 | 1.3% | 2.8% |
+| Players rated 80+ without a club at the start of a season | 1.4 | 9.8 |
+
+**The last row is a side effect.** More good players share the same cap, clubs spend 98% of it, and a full club does not move an average player out to sign a much better one. More than half of the number comes from the lab itself: nobody runs the user's club there, so its whole payroll is missing from the market. In three leagues continued from 2049 to 2052 with that seat moving from club to club, about 5 stay unsigned instead of about 12. Two remedies were tried and dropped. Prices that fall further in autumn did not help. Letting clubs buy a player out for a much better one gave 4 instead of 5 and raised buyouts to 7.6% of the cap. It belongs to 0.2.1, where clubs learn to judge value.
+
+**Limits.** The stand-in engine played these leagues, not the match engine. A running career gets the new curve with its next draft class, so its stars recover over about ten seasons. File: `docs/validation/stars-0.1.2.json`.
 
 ## Over the years
 

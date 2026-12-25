@@ -52,7 +52,7 @@ NHL 27 pays players with more abilities more at the same rating. The other sizes
 Decided when a contract ends, from age 33. Older and weaker players stop sooner. Nobody retires during a contract. Unsigned players may also stop at camp.
 
 ## Draft classes
-Each class has its own strength and depth. About 11 of 248 start with a ceiling of 85 or more. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through.
+Each class has its own strength and depth. About 17 of 248 start with a ceiling of 85 or more. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through.
 
 ## Tools
 - `scripts/leaguelab.mjs [careers] [seasons]` measures all of this. It uses a score-only stand-in unless `--engine=live` is given, so do not judge games by it.

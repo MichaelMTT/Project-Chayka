@@ -91,7 +91,8 @@ Write only under your own name, so our branches do not conflict. Say what change
 
 #### Michael
 
-Nothing yet.
+- The number of players rated 90 or more stays level for 30 seasons. Draft classes have higher ceilings at the top. A running career gets this with its next class.
+- Known side effect: late in long careers a few good players start a season without a club. That is for 0.2.1.
 
 #### jsim19
 
