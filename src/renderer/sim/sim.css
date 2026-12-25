@@ -276,6 +276,44 @@
   align-items: center;
   gap: 1rem;
 }
+.fx-move {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+.fx-compare {
+  overflow-x: auto;
+}
+.fx-compare .fx-table :is(td, th) {
+  min-width: 11rem;
+  text-align: left;
+  vertical-align: top;
+}
+.fx-compare .fx-table :is(td, th):first-child {
+  min-width: 8rem;
+}
+.fx-compare .fx-move {
+  flex-wrap: wrap;
+}
+.fx-compare thead th {
+  color: #fff;
+  font-size: 1rem;
+}
+.fx-range {
+  display: block;
+  position: relative;
+  height: 0.35rem;
+  margin: 0.3rem 0;
+  background: #ffffff1f;
+}
+.fx-range i {
+  position: absolute;
+  inset-block: 0;
+  background: var(--club-accent);
+}
+.fx-ahead {
+  color: #7ddc9a;
+  font-size: 0.8rem;
+}
 .fx-table {
   width: 100%;
   border-collapse: collapse;

@@ -150,6 +150,8 @@ export function checkLeague(v: unknown): League {
       p.id !== id ||
       !p.ratings ||
       typeof p.name !== "string" ||
+      !Array.isArray(p.career) ||
+      !Array.isArray(p.minors ?? []) ||
       (p.clubId !== null && !clubs.has(p.clubId))
     )
       fail("A player record is damaged.");

@@ -33,7 +33,8 @@ export function report(l: League, p: Player): Report {
   const known = l.scouting.knowledge[p.id] ?? 0;
   const range = (value: number, wide: number, salt: number): [number, number] => {
     const width = Math.round(wide * (1 - known / 115) + 1);
-    const low = Math.round(value - width * noise(p.id, salt));
+    // Below 99, so that a range never closes on the true rating.
+    const low = Math.min(98, Math.round(value - width * noise(p.id, salt)));
     return [clamp(low, 30, 99), clamp(low + width, 30, 99)];
   };
   const now = range(overall(p), 12, 1),
@@ -76,6 +77,27 @@ export function shortlist(l: League, playerId: string): League {
     : [...l.scouting.list, playerId];
   return { ...l, scouting: { ...l.scouting, list } };
 }
+/** The shortlist in the user's own order, without prospects who are already drafted */
+export const listed = (l: League) =>
+  l.scouting.list.filter((id) => l.players[id]?.status === "pool");
+/** Puts a prospect at a place on the user's list. 0 is the first. */
+export function rankListed(l: League, playerId: string, place: number): League {
+  const list = listed(l);
+  if (!list.includes(playerId)) throw Error("That prospect is not on your shortlist.");
+  const rest = list.filter((id) => id !== playerId);
+  rest.splice(clamp(place, 0, rest.length), 0, playerId);
+  return { ...l, scouting: { ...l.scouting, list: rest } };
+}
+/** Puts the user's list in the order of the scouts. */
+export function sortListed(l: League): League {
+  const rank = new Map(listed(l).map((id) => [id, report(l, l.players[id]).rank]));
+  const list = [...rank.keys()].sort((a, b) => rank.get(b)! - rank.get(a)!);
+  return { ...l, scouting: { ...l.scouting, list } };
+}
+export const compareLimit = 4;
+/** Which range lies wholly above all the others, or -1. Overlapping ranges say nothing yet. */
+export const clearlyBest = (ranges: [number, number][]) =>
+  ranges.findIndex(([low], i) => ranges.every(([, high], k) => k === i || low > high));
 
 // Draft day
 export function openDraft(l: League) {

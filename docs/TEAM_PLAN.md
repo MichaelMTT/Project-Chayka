@@ -110,7 +110,10 @@ Dropped, see 0.2.1.
 
 #### jsim19
 
-Nothing yet.
+- A retired player keeps career totals for the regular season, the playoffs and the affiliate, instead of every season line. The player page shows them. Players who still play keep every season. After 50 seasons a career takes 4.4 MB instead of 10.4. [Pull request 28](https://github.com/MichaelMTT/Project-Chayka/pull/28)
+- The statistics of an earlier season no longer list players who have retired since, and the page says so.
+- Careers use format 4. An older career is converted when it is opened. This cannot be undone, because the season lines are gone once it is saved.
+- For Michael: `create.mts` still makes new careers in format 3, because it is your file in this version. They become 4 when they are opened, or at the first training camp. `upgrade.mts` from 0.2.0 has to run `keepTotals` for formats 1 to 3, and take 4 as well.
 
 ### 0.2.0
 
@@ -124,7 +127,7 @@ Nothing yet.
 
 #### jsim19
 
-Nothing yet.
+- Test report for Michael's branch, with seeds: [comment on pull request 20](https://github.com/MichaelMTT/Project-Chayka/pull/20#issuecomment-8073252549). Nothing broke. On new seeds the first line ends at 87.9 and the second at 83.0.
 
 ### 0.2.1
 
@@ -148,7 +151,10 @@ Nothing to do.
 
 #### jsim19
 
-Nothing yet.
+- The shortlist on the Scouting page is a ranked list of your own. Move prospects up and down, or start from the scouts' order. Careers save it without a new format. [Pull request 29](https://github.com/MichaelMTT/Project-Chayka/pull/29)
+- Up to four prospects can be compared side by side. One is marked as clearly highest only when the ranges do not overlap.
+- A prospect whose potential is 99 could show it as a single number. Ranges now always stay ranges.
+- For Michael: this was called 0.2.1 in the plan on this branch, and is 0.2.2 in your newer one. The assistant still picks by the scouts' order when it finishes your draft, not by your list.
 
 ### 0.2.3
 
@@ -158,7 +164,10 @@ Nothing yet.
 
 #### jsim19
 
-Nothing yet.
+- Clubs give young players and late picks more chances: they sign unsigned ones up to 25 for their affiliates, keep their own longer, and a close call at camp goes to the younger player. Late bloomers are more common. Rounds 3 to 7 fill 22% of rosters after 21 seasons instead of 16%. [Pull request 32](https://github.com/MichaelMTT/Project-Chayka/pull/32)
+- Round 2 falls from 20% to 16%, so rounds 2 to 7 together go from 36% to 38%. Numbers in [LEAGUE_BEHAVIOUR](LEAGUE_BEHAVIOUR.md#who-fills-the-rosters-before-and-after-023).
+- For Michael: this branch starts from your 0.2.2 and brings in 0.1.3 and 0.2.2 of mine, with the conflicts solved. `upgrade.mts` takes format 4, as you asked. The camp order and the new step before the market opens needed three small changes in `season.mts`. `lines.mts` did not have to change.
+- For Michael: the way to the 30% of NHL 27 is the draft class in `scale.mts`. Over 80% of first-round picks play seven years later. I left it alone.
 
 ### 0.3.0
 

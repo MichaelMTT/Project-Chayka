@@ -19,7 +19,7 @@ import { clock, gaa, num, points, recordText, savePct, threes } from "../franchi
 import { isRestricted } from "../franchise/restricted.mts";
 import { moodText, moraleOf, moraleReasons } from "../franchise/morale.mts";
 import { report } from "../franchise/scouting.mts";
-import type { League, Player, SeasonLine } from "../franchise/types.mts";
+import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
 import { Crest, Empty, Points, Rating } from "../ui/parts";
 import { act, back, propose, switchPlayer, useFranchise } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
@@ -58,6 +58,37 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       farm: true,
     })),
   ].filter((x): x is { s: SeasonLine; farm: boolean } => !!x.s);
+  const totals = (
+    [
+      ["Career", p.totals?.regular],
+      ["Career playoffs", p.totals?.playoffs],
+      ["Career affiliate", p.totals?.affiliate],
+    ] as [string, CareerTotal | undefined][]
+  ).filter((x): x is [string, CareerTotal] => !!x[1]);
+  const cells = (s: SeasonLine | CareerTotal) =>
+    (goalie
+      ? [
+          recordText(s),
+          s.sa,
+          s.ga,
+          threes(savePct(s)),
+          num(gaa(s), 2),
+          s.xga === null ? "—" : (s.xga - s.ga).toFixed(1),
+          s.so,
+        ]
+      : [
+          s.g,
+          s.a,
+          points(s),
+          s.plusMinus,
+          s.sog,
+          num(s.xg, 1),
+          s.hits,
+          s.blocks,
+          s.pim,
+          clock(s.toi / s.gp),
+        ]
+    ).map((v, i) => <td key={i}>{v}</td>);
   const where = {
     club: "",
     minors: "Affiliate",
@@ -313,7 +344,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       {!pool && (
         <section>
           <h2>Statistics</h2>
-          {lines.length ? (
+          {lines.length || totals.length ? (
             <div className="sheet fx-sheet">
               <table>
                 <thead>
@@ -342,31 +373,21 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                       </td>
                       <td data-text>{clubOf(l, s.clubId)?.short}</td>
                       <td>{s.gp}</td>
-                      {(goalie
-                        ? [
-                            recordText(s),
-                            s.sa,
-                            s.ga,
-                            threes(savePct(s)),
-                            num(gaa(s), 2),
-                            s.xga === null ? "—" : (s.xga - s.ga).toFixed(1),
-                            s.so,
-                          ]
-                        : [
-                            s.g,
-                            s.a,
-                            points(s),
-                            s.plusMinus,
-                            s.sog,
-                            num(s.xg, 1),
-                            s.hits,
-                            s.blocks,
-                            s.pim,
-                            clock(s.toi / s.gp),
-                          ]
-                      ).map((v, i) => (
-                        <td key={i}>{v}</td>
-                      ))}
+                      {cells(s)}
+                    </tr>
+                  ))}
+                  {totals.map(([label, t]) => (
+                    <tr key={label}>
+                      <td>
+                        {label}, {t.seasons} season{t.seasons > 1 && "s"}{" "}
+                        <span className="fx-muted">
+                          {seasonLabel(t.first)}
+                          {t.last > t.first && ` to ${seasonLabel(t.last)}`}
+                        </span>
+                      </td>
+                      <td data-text>{t.clubs.map((id) => clubOf(l, id)?.short).join(", ")}</td>
+                      <td>{t.gp}</td>
+                      {cells(t)}
                     </tr>
                   ))}
                 </tbody>

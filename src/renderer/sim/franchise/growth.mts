@@ -106,6 +106,11 @@ function playing(l: League, p: Player, age: number) {
 }
 
 /**
+ * Chance each year that a young player with a low ceiling turns out to be a late bloomer. Raising the
+ * ceilings at which it can happen was measured too: fourth lines climbed again. See LEAGUE_BEHAVIOUR.
+ */
+const blooms = 0.09;
+/**
  * At camp ceilings are judged again. Most move a little until 24, and each year a few players break
  * out or stall. A good season makes a breakout more likely.
  */
@@ -122,7 +127,7 @@ export function reconsider(l: League) {
         Math.max(ovr, raised(p.potential, bell(l) * 1.9 - 0.55 + shape * 0.4)),
       );
     // Late bloomers. Many NHL regulars were late picks nobody expected much from at 18.
-    if (age >= 19 && age <= 24 && promise(p) < scale.bloomFrom && roll(l) < 0.05) {
+    if (age >= 19 && age <= 24 && promise(p) < scale.bloomFrom && roll(l) < blooms) {
       p.potential = Math.round(Math.max(ovr, raised(p.potential, 6 + roll(l) * 8, scale.bloomTo)));
       shift(l, p, 2);
       if (p.clubId === l.user) up.push(p);

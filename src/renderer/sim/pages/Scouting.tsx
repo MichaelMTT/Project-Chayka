@@ -1,38 +1,51 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ageOf, clubName, clubOf, group, shortDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
 import { entryDeal } from "../franchise/market.mts";
 import { nations } from "../franchise/names.mts";
 import {
   assignScout,
+  compareLimit,
   draftPlayer,
+  listed,
   onClock,
   prospects,
+  rankListed,
   report,
   runDraft,
   shortlist,
-  type Report,
+  sortListed,
 } from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { basicCols, ClubCell, nameCol } from "../ui/bits";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { act, openPlayer, use, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
+import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
-const tabs = ["Prospects", "Draft", "Scouts", "Unsigned picks"] as const;
-type Row = { p: Player; r: Report; rank: number };
-export const span = ([a, b]: [number, number]) => (a === b ? String(a) : a + "–" + b);
+export { span };
+
+const tabs = ["Prospects", "Shortlist", "Compare", "Draft", "Scouts", "Unsigned picks"] as const;
 export function Scouting({ l }: { l: League }) {
   const [tab, setTab] = useTab("Scouting", tabs);
   const [kind, setKind] = useState<"All" | "Shortlist" | "F" | "D" | "G">("All");
-  const board = useMemo(
-    () =>
-      prospects(l)
-        .map((p) => ({ p, r: report(l, p), rank: 0 }))
-        .sort((a, b) => b.r.rank - a.r.rank)
-        .map((x, i): Row => ({ ...x, rank: i + 1 })),
-    [l],
-  );
+  const [chosen, setChosen] = useState<string[]>([]);
+  const board = useMemo(() => {
+    const own = new Map(listed(l).map((id, i) => [id, i + 1]));
+    return prospects(l)
+      .map((p) => ({ p, r: report(l, p) }))
+      .sort((a, b) => b.r.rank - a.r.rank)
+      .map((x, i): Row => ({ ...x, rank: i + 1, mine: own.get(x.p.id) ?? null }));
+  }, [l]);
+  const own = board.filter((r) => r.mine).sort((a, b) => a.mine! - b.mine!);
+  // Someone who was drafted meanwhile drops out.
+  const compared = chosen.flatMap((id) => board.find((r) => r.p.id === id) ?? []);
+  const compare = (id: string) =>
+    setChosen(
+      chosen.includes(id)
+        ? chosen.filter((x) => x !== id)
+        : [...compared.map((r) => r.p.id), id].slice(0, compareLimit),
+    );
   const clock = onClock(l);
   const mine = clock?.clubId === l.user;
   const rows = board.filter(({ p }) =>
@@ -44,8 +57,37 @@ export function Scouting({ l }: { l: League }) {
           ? "CW".includes(group(p.position))
           : group(p.position) === kind,
   );
-  const cols: Col<Row>[] = [
-    { key: "rank", label: "Rank", value: (r) => -r.rank, show: (r) => r.rank },
+  const listButton = (r: Row) => (
+    <button aria-pressed={!!r.mine} onClick={() => use(shortlist(l, r.p.id))}>
+      {r.mine ? "On shortlist" : "Shortlist"}
+    </button>
+  );
+  const compareButton = (r: Row) => {
+    const on = compared.includes(r);
+    return (
+      <button
+        aria-pressed={on}
+        disabled={!on && compared.length >= compareLimit}
+        title={
+          !on && compared.length >= compareLimit
+            ? `You can compare up to ${compareLimit} prospects.`
+            : undefined
+        }
+        onClick={() => compare(r.p.id)}
+      >
+        {on ? "Comparing" : "Compare"}
+      </button>
+    );
+  };
+  const draftButton = (r: Row) => (
+    <button
+      className="primary"
+      onClick={() => act((x) => draftPlayer(x, r.p.id), `${r.p.name} drafted.`)}
+    >
+      Draft
+    </button>
+  );
+  const about: Col<Row>[] = [
     {
       key: "name",
       label: "Player",
@@ -73,36 +115,70 @@ export function Scouting({ l }: { l: League }) {
       show: (r) => <b>{span(r.r.ceiling)}</b>,
     },
     { key: "known", label: "Scouted", value: (r) => r.r.known, show: (r) => r.r.known + "%" },
-    {
-      key: "list",
-      label: "",
-      value: () => null,
-      show: (r) => (
+  ];
+  const rankCol: Col<Row> = {
+    key: "rank",
+    label: "Scouts",
+    title: "The rank your scouts give",
+    value: (r) => -r.rank,
+    show: (r) => r.rank,
+  };
+  const mineCol: Col<Row> = {
+    key: "mine",
+    label: "Mine",
+    title: "The rank on your shortlist",
+    value: (r) => r.mine && -r.mine,
+    show: (r) => r.mine ?? "—",
+  };
+  const button = (key: string, show: (r: Row) => ReactNode): Col<Row> => ({
+    key,
+    label: "",
+    value: () => null,
+    show,
+  });
+  const buttons = [button("list", listButton), button("compare", compareButton)];
+  // Beside the name, where a narrow window cannot hide it.
+  if (mine) about.splice(1, 0, button("draft", draftButton));
+  const cols = [rankCol, mineCol, ...about, ...buttons];
+  const place = (r: Row, to: number) => act((x) => rankListed(x, r.p.id, to));
+  const ownCols = [
+    mineCol,
+    button("move", (r) => (
+      <span className="fx-move">
         <button
-          aria-pressed={l.scouting.list.includes(r.p.id)}
-          onClick={() => use(shortlist(l, r.p.id))}
+          aria-label={`Move ${r.p.name} up`}
+          disabled={r.mine === 1}
+          onClick={() => place(r, r.mine! - 2)}
         >
-          {l.scouting.list.includes(r.p.id) ? "On shortlist" : "Shortlist"}
+          ↑
         </button>
-      ),
-    },
-    ...(mine
-      ? [
-          {
-            key: "draft",
-            label: "",
-            value: () => null,
-            show: (r: Row) => (
-              <button
-                className="primary"
-                onClick={() => act((x) => draftPlayer(x, r.p.id), `${r.p.name} drafted.`)}
-              >
-                Draft
-              </button>
-            ),
-          },
-        ]
-      : []),
+        <button
+          aria-label={`Move ${r.p.name} down`}
+          disabled={r.mine === own.length}
+          onClick={() => place(r, r.mine!)}
+        >
+          ↓
+        </button>
+        <button
+          aria-label={`Move ${r.p.name} to the top`}
+          disabled={r.mine === 1}
+          onClick={() => place(r, 0)}
+        >
+          Top
+        </button>
+      </span>
+    )),
+    ...about.filter((c) => c.key !== "nat"),
+    rankCol,
+    button("off", (r) => (
+      <button
+        aria-label={`Take ${r.p.name} off the shortlist`}
+        onClick={() => use(shortlist(l, r.p.id))}
+      >
+        Remove
+      </button>
+    )),
+    ...buttons.slice(1),
   ];
   const filter = (
     <Pick
@@ -131,7 +207,16 @@ export function Scouting({ l }: { l: League }) {
           {l.season + 1} draft, {shortDate(seasonDates(l.season).draft)}
         </span>
       </div>
-      <Tabs label="Scouting" list={tabs} value={tab} onChange={setTab} />
+      <Tabs
+        label="Scouting"
+        list={tabs}
+        value={tab}
+        onChange={setTab}
+        names={{
+          Shortlist: own.length ? `Shortlist (${own.length})` : undefined,
+          Compare: compared.length ? `Compare (${compared.length})` : undefined,
+        }}
+      />
       {tab === "Prospects" && (
         <>
           <div className="fx-actions">
@@ -142,6 +227,41 @@ export function Scouting({ l }: { l: League }) {
           </div>
           {table}
         </>
+      )}
+      {tab === "Shortlist" && (
+        <>
+          <div className="fx-actions">
+            <button disabled={own.length < 2} onClick={() => act(sortListed)}>
+              Use the scouts' order
+            </button>
+            <span className="fx-muted">
+              Your own ranking. It is saved with the career and ends with the draft.
+            </span>
+          </div>
+          <Table
+            label="Shortlist"
+            rows={own}
+            id={(r) => r.p.id}
+            sort={{ key: "mine", dir: -1 }}
+            cols={ownCols}
+            empty="Nobody is on your shortlist. Add prospects from the Prospects tab."
+          />
+        </>
+      )}
+      {tab === "Compare" && (
+        <ProspectCompare
+          l={l}
+          rows={compared}
+          actions={(r) => (
+            <span className="fx-move">
+              {listButton(r)}
+              <button aria-label={`Remove ${r.p.name}`} onClick={() => compare(r.p.id)}>
+                Remove
+              </button>
+              {mine && draftButton(r)}
+            </span>
+          )}
+        />
       )}
       {tab === "Draft" &&
         (!l.draft ? (
