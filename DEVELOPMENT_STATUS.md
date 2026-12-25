@@ -23,9 +23,7 @@ Last updated 2026-12-24, version 0.1.0.
 
 ## Next
 
-1. BL-001, following the plan in `ROADMAP.md`. Look at the loss of 90+ players at the same time, starting in `src/renderer/sim/franchise/growth.mts` and the draft classes in `create.mts`. Read the simulation-calibration skill first.
-2. BL-002: a report in `src/renderer/sim/franchise/importer.mts` that says which prospects were dropped and why.
-3. Retired players: keep totals instead of every season line.
+Version 0.1.1. `docs/TEAM_PLAN.md` says who does what in each version, on which files, and how to submit it.
 
 ## Good to know
 
