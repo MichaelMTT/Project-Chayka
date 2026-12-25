@@ -67,7 +67,7 @@ Each class has its own strength and depth. About 29 of 248 start with a ceiling 
 - Careers made before abilities existed get them on the next June 20.
 - Clubs have no memory of each other and there are no three-way deals.
 - The user is not held to the salary floor.
-- The engine has fewer faceoffs (57 a game, NHL 27 has 86), fewer assists, and too many points for defenders. Faceoffs were left alone on purpose, because more whistles would slow a watched game.
+- The engine has fewer faceoffs than NHL 27 (67 a game, 86 there) and fewer assists. Going all the way on faceoffs would slow a watched game.
 
 ## Who fills the rosters, before and after 0.2.3
 

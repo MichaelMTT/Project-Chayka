@@ -218,6 +218,8 @@ export class LiveMatch {
   private with: Side = "home";
   private since = 0;
   private touches: Skater[] = [];
+  /** Who had the puck before the other club got a stick on it, and until when they still count */
+  private earlier: { i: number; touches: Skater[]; until: number } | null = null;
   private cause: Cause = "faceoff";
   private loss: Loss | null = null;
   private release: Release | null = null;
@@ -769,6 +771,7 @@ export class LiveMatch {
     this.rebound = 0;
     this.battle = 0;
     this.touches = [];
+    this.earlier = null;
     this.puck.vx = this.puck.vy = 0;
     this.dead = { left: Math.round(seconds * TICKS), spot, party };
     if (this.called) this.serve();
@@ -817,6 +820,8 @@ export class LiveMatch {
       t.box.add({ player: p.id, infraction, minutes: minutes === 4 ? 2 : minutes, short });
     p.stat.pim += minutes;
     t.t.pim += minutes;
+    // Only a penalty that costs the other club a skater was drawn by someone.
+    if (on && short) on.stat.drawn = (on.stat.drawn ?? 0) + minutes;
     let games = 0;
     if (out) {
       p.ejected = true;
@@ -954,7 +959,11 @@ export class LiveMatch {
       }
       this.flip(p.i, cause);
       this.since = this.tick;
-      this.touches = [];
+      // A club that loses the puck for a moment and wins it back keeps its assists.
+      const back = this.earlier?.i === p.i && this.tick <= this.earlier.until;
+      const before = back ? this.earlier!.touches : [];
+      this.earlier = { i: 1 - p.i, touches: this.touches, until: this.tick + 10 };
+      this.touches = before;
     }
     this.loss = null;
     this.icing = null;
@@ -1370,7 +1379,7 @@ export class LiveMatch {
       if (p.orders.risk === "Take risks") v += gain * 0.35 + (inZone ? 0.1 : 0);
       if (p.orders.risk === "Safe plays") v += Math.min(clear, 7) * 0.07 - gain * 0.2;
       if (t.tactics.breakout === "Stretch pass" && !inZone && gain > 0.7) v += 0.15;
-      if (t.tactics.offence === "Point shots" && inZone && q.back) v += 0.4;
+      if (inZone && q.back) v += t.tactics.offence === "Point shots" ? 0.4 : -0.45;
       v += (this.rng() - 0.5) * (pp ? 0.6 : 1.1) * vision;
       if (v > top) {
         top = v;
@@ -1518,7 +1527,7 @@ export class LiveMatch {
       )
     ];
     let want =
-      0.047 +
+      0.012 +
       value * 2.6 +
       freq +
       (p.orders.shooting === "Shoot more" ? 0.12 : p.orders.shooting === "Shoot less" ? -0.12 : 0) +
@@ -1526,7 +1535,7 @@ export class LiveMatch {
     if (t.tactics.offence === "Point shots" && p.back) want += 0.1;
     if (t.plan === "press") want += 0.05;
     if (t.plan === "protect") want -= 0.05;
-    if (p.back) want += 0.075;
+    if (p.back) want += 0.13;
     // A power play has time to wait for a good look.
     if (t.special === "pp") want += value * 0.8;
     if (t.special === "pk") want *= 0.6;
@@ -1562,7 +1571,7 @@ export class LiveMatch {
       const screen = t.ice.find(
         (q) => q !== p && q.down <= this.tick && netView(q, d).distance < 14 && q.x * d < 88,
       );
-      if (screen && rng() < 0.17 + (t.tactics.offence === "Net-front" ? 0.07 : 0)) {
+      if (screen && rng() < 0.04 + (t.tactics.offence === "Net-front" ? 0.07 : 0)) {
         const g = gap(this.puck, screen);
         this.holder = null;
         this.flight = {
@@ -1630,23 +1639,29 @@ export class LiveMatch {
     const rebound = this.tick < this.rebound;
     const from = { x: this.puck.x, y: this.puck.y };
     const goal = { x: NET * d, y: 0 };
-    const xg = keeper
+    const chance = {
+      ...view,
+      type,
+      rebound,
+      breakaway,
+      pressure: press * (1 - p.a("power") * 0.03),
+      lift: this.lift(p),
+    };
+    // What the chance is worth to an average shooter against an average goalie. Statistics keep this
+    // one, so goals above it are finishing and goals below it are goaltending.
+    const open = clamp(0.68 - view.distance / 190 - view.angle / 300, 0.06, 0.9);
+    const xg = keeper ? goalChance({ ...chance, edge: -5.5 }) : open;
+    const odds = keeper
       ? goalChance({
-          ...view,
-          type,
-          rebound,
-          breakaway,
-          pressure: press * (1 - p.a("power") * 0.03),
+          ...chance,
           edge:
             p.r("shooting") -
             keeper.r("goaltending") +
-            4 +
             this.gift(p, type, rebound) -
             keeper.a("reflex") * 0.35 -
             (type === "One-timer" ? keeper.a("cross") * 1.1 : 0),
-          lift: this.lift(p),
         })
-      : clamp(0.68 - view.distance / 190 - view.angle / 300, 0.06, 0.9);
+      : open;
     let blocker: Skater | undefined;
     if (type !== "Tip")
       for (const q of foe.ice) {
@@ -1674,7 +1689,7 @@ export class LiveMatch {
     );
     const outcome = blocker
       ? "blocked"
-      : rng() < xg
+      : rng() < odds
         ? "goal"
         : !keeper || rng() < wide
           ? "missed"
@@ -1814,7 +1829,7 @@ export class LiveMatch {
           : `${this.name(p)} shoots wide, ${what}.`,
         facts,
       );
-      if (!a.post && rng() < 0.17)
+      if (!a.post && rng() < 0.27)
         return this.whistle("Puck out of play.", null, this.dot(69 * d, this.puck.y));
       this.loose(
         a.post ? -d * (12 + rng() * 25) : -d * rng() * 14,
@@ -1829,7 +1844,7 @@ export class LiveMatch {
     const [, near] = this.nearest(p.i, keeper!);
     if (
       rng() <
-      0.22 +
+      0.31 +
         (near < 14 ? 0.11 : 0) +
         (keeper!.r("goaltending") + keeper!.a("smother") * 1.3 - 75) * 0.003
     ) {
@@ -1963,7 +1978,7 @@ export class LiveMatch {
       );
       if (this.phase !== "play") return;
     }
-    if (this.battle > 20 && wall && rng() < 0.04)
+    if (this.battle > 20 && wall && rng() < 0.07)
       return this.whistle(
         "Puck frozen on the boards.",
         null,

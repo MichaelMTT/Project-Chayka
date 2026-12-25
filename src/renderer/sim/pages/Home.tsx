@@ -267,7 +267,10 @@ export function Home({ l }: { l: League }) {
           )}
         </section>
         <section>
-          <h2>Club</h2>
+          <h2>
+            Club <button onClick={() => go("Finances")}>Finances</button>
+            <button onClick={() => go("Owner")}>Owner</button>
+          </h2>
           <dl className="fx-facts">
             <div>
               <dt>Cap space</dt>

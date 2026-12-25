@@ -5,15 +5,15 @@ What is missing or unverified in the game.
 ## Open bugs
 
 - **Many stars, few late picks.** By 2042 a league has about 70 players rated 90 or more instead of 53, and picks from round 3 on hold about 15% of roster places instead of 30%. See [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
-- **Goalie value is mostly luck** within a season. See [PLAYER_VALUATION](docs/PLAYER_VALUATION.md).
+- **The value model gives top skaters too little credit**, defenders most. See [PLAYER_VALUATION](docs/PLAYER_VALUATION.md).
 - **Long careers grow and slow down.** About 0.2 MB a season with 8 clubs, more with 32. See [TESTING](docs/TESTING.md).
 
 ## Limits
 
 - **Extra attacker.** The engine chooses who comes on when the goalie is pulled. There is no unit to set.
-- **Penalties drawn** are not recorded, so the value model only counts penalties taken.
 - **Roster files exported from a career** leave clauses out.
 - **Careers made in Blue Line** do not appear by themselves. Export them there and import the file here.
+- **Only your club has finances.** Other clubs keep to the cap and never run out of money. Owner goals use the lineup you have when camp opens, so an unfinished roster gets easier ones. See [FINANCES](docs/FINANCES.md).
 - **Injured reserve** is worked out from the injury length. You cannot place a player on it by hand.
 - **Later draft rounds** produce too few regulars, and clubs dress few players under 22. Numbers are in [LEAGUE_BEHAVIOUR](docs/LEAGUE_BEHAVIOUR.md).
 

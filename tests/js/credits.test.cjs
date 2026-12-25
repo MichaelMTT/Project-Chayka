@@ -124,7 +124,10 @@ test("the last two different teammates get the assists", async () => {
     const [h, a] = m.teams.map((t) => t.ice);
     m.touches = [];
     m.with = "home";
-    for (const [club, i] of moves) m.control((club ? a : h)[i]);
+    for (const [club, i, held = 0] of moves) {
+      m.control((club ? a : h)[i]);
+      m.tick += held;
+    }
     for (const f of first) shot(m, h[f], "saved");
     const e = shot(m, h[0], "goal");
     assert.equal(e.type, "goal");
@@ -162,17 +165,21 @@ test("the last two different teammates get the assists", async () => {
     [1],
   );
   assert.deepEqual(await names([[0, 0]]), []);
-  // The other club having it wipes out what came before.
-  assert.deepEqual(
-    await names([
-      [0, 1],
-      [0, 2],
-      [1, 0],
-      [0, 3],
-      [0, 0],
-    ]),
-    [3],
-  );
+  // The other club having it wipes out what came before. A touch of less than a second does not.
+  for (const [held, helpers] of [
+    [15, [3]],
+    [5, [3, 2]],
+  ])
+    assert.deepEqual(
+      await names([
+        [0, 1],
+        [0, 2],
+        [1, 0, held],
+        [0, 3],
+        [0, 0],
+      ]),
+      helpers,
+    );
   // A saved shot sets up the rebound.
   assert.deepEqual(
     await names(

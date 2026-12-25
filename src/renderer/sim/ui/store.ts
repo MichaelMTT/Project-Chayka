@@ -28,6 +28,8 @@ export const pages = [
   "League",
   "Analytics",
   "Staff",
+  "Finances",
+  "Owner",
   "Settings",
 ] as const;
 export type Page = (typeof pages)[number];

@@ -1,0 +1,37 @@
+{
+ "engine": "0.6.0",
+ "leagues": 3,
+ "from": 11,
+ "clubs": 32,
+ "F": {
+  "players": 1112,
+  "minutes": 1181,
+  "perPoint": 0.0219,
+  "repeats": 0.036,
+  "repeatsWithoutAbilities": 0.035,
+  "half": 32801,
+  "abilityWorth": 0.63,
+  "spread": 7.04
+ },
+ "D": {
+  "players": 606,
+  "minutes": 1415,
+  "perPoint": 0.0056,
+  "repeats": 0.06,
+  "repeatsWithoutAbilities": 0.06,
+  "half": 22145,
+  "abilityWorth": 1.31,
+  "spread": 20.16
+ },
+ "G": {
+  "players": 87,
+  "minutes": 3896,
+  "perPoint": 0.0376,
+  "repeats": 0.028,
+  "repeatsWithoutAbilities": -0.014,
+  "half": 395201,
+  "abilityWorth": 1.21,
+  "spread": 4.14
+ },
+ "seconds": 148
+}
