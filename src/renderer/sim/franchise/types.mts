@@ -255,6 +255,45 @@ export type AffiliateGame = {
   score?: [number, number];
   finish?: Finish;
 };
+/** Money of one season. The order of the lines is the order on the page. */
+export type Ledger = {
+  season: number;
+  /** Set when the books were opened during the season, which is then only partly in them */
+  since?: string;
+  /** In the bank when the season began */
+  open: number;
+  in: Record<"tickets" | "concessions" | "sponsors" | "league" | "owner", number>;
+  out: Record<"players" | "buyouts" | "staff" | "operations" | "payout", number>;
+  /** Home games and everyone who came to them */
+  gates: number;
+  crowd: number;
+};
+export type Goal = {
+  kind: "rounds" | "playoffs" | "place" | "result" | "crowd" | "young";
+  target: number;
+  /** Trust won or lost */
+  worth: number;
+};
+/** Money and owner of the user's club, from office.mts */
+export type Office = {
+  /** Ticket price against the usual one */
+  price: number;
+  /** How much the town cares, 0 to 100 */
+  interest: number;
+  /** How much the owner trusts the user, 0 to 100 */
+  trust: number;
+  book: Ledger;
+  past: Ledger[];
+  goals: Goal[];
+  reviews: {
+    season: number;
+    goals: (Goal & { met: boolean; text: string })[];
+    trust: number;
+    champion: boolean;
+  }[];
+  /** This season's home games, newest first */
+  home: { id: string; crowd: number; income: number }[];
+};
 export type League = {
   schema: 5;
   id: string;
@@ -308,6 +347,8 @@ export type League = {
   news: News[];
   moves: { date: string; kind: string; text: string; clubs: string[] }[];
   history: Season[];
+  /** Careers from before 0.3.0 have none until their next day */
+  office?: Office;
   serial: number;
 };
 /** What a watched game needs to be replayed. Kept outside the career file. */

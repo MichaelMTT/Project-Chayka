@@ -45,6 +45,7 @@ import {
 } from "./clubs.mts";
 import { cannotMoveDown, newLists } from "./clauses.mts";
 import { reviewAbilities } from "./abilities.mts";
+import { clubGame, newBooks, openOffice, payDay, reviewSeason, staffBudget } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { monthlyMorale } from "./morale.mts";
@@ -104,6 +105,7 @@ const trainer = (l: League, clubId: string | null) =>
 export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchSetup) {
   const { user } = l;
   fileGame(l, game, r, (days) => addDays(l.date, days), setup);
+  clubGame(l, game);
   if (setup) learnTogether(l, setup);
   for (const id of serveSuspensions(l, game, r)) {
     const p = l.players[id],
@@ -223,6 +225,8 @@ function nextDay(l: League) {
         );
       p.injury = null;
     }
+  openOffice(l);
+  payDay(l);
   if (l.waivers.length)
     settleWaivers(
       l,
@@ -356,6 +360,7 @@ function settleSeries(l: League, game: Game) {
 }
 function closeSeason(l: League, champion: string, final: Series) {
   settleConditions(l, "season");
+  reviewSeason(l, champion);
   l.phase = "Draft";
   const table = standings(l);
   const lines = Object.entries(l.stats).map(([id, s]) => ({ p: l.players[id], s }));
@@ -573,6 +578,7 @@ function openCamp(l: League) {
   reachFloor(l);
   // Camp cuts leave good players without a club, and several clubs with room.
   clubsShop(l, l.clubs.length * 2);
+  newBooks(l);
   const pool = l.staff.filter((s) => !s.clubId);
   if (pool.length < 24)
     for (let i = 0; i < 6; i++)
@@ -768,6 +774,12 @@ export function hire(l: League, staffId: string): League {
   const limit = s.role === "Scout" ? 3 : 1;
   if (l.staff.filter((x) => x.clubId === l.user && x.role === s.role).length >= limit)
     throw Error(`Release your current ${s.role.toLowerCase()} first.`);
+  const pay = l.staff.reduce((n, x) => n + (x.clubId === l.user ? x.salary : 0), 0),
+    budget = staffBudget(l);
+  if (pay + s.salary > budget)
+    throw Error(
+      `The owner allows ${money(budget)} for staff. ${s.name} would bring it to ${money(pay + s.salary)}.`,
+    );
   const n = structuredClone(l);
   const t = n.staff.find((x) => x.id === staffId)!;
   t.clubId = n.user;

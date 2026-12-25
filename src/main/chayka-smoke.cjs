@@ -32,7 +32,7 @@ module.exports = async (win) => {
   await step(
     "every page opens",
     `const seen = [];
-     for (const p of ["Roster","Contracts","Transactions","Scouting","League","Analytics","Staff","Settings","Home"]) {
+     for (const p of ["Roster","Contracts","Transactions","Scouting","League","Analytics","Staff","Finances","Owner","Settings","Home"]) {
        await press(p); seen.push((await until(p, () => document.querySelector("h1")?.textContent, 5000)));
      }
      return seen`,

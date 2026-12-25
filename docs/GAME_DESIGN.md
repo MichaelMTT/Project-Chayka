@@ -17,4 +17,4 @@ Set lines, tactics, matchups and instructions. Watch a match and coach from the 
 
 ## Pages today
 
-Home (with inbox), Roster (lines, tactics, affiliate, development), Contracts, Transactions, Scouting (with the draft), League, Analytics, Staff, Settings. The [roadmap](../ROADMAP.md) splits some of these up.
+Home (with inbox), Roster (lines, tactics, affiliate, development), Contracts, Transactions, Scouting (with the draft), League, Analytics, Staff, [Finances and Owner](FINANCES.md), Settings. The [roadmap](../ROADMAP.md) splits some of these up.

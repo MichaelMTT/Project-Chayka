@@ -6,7 +6,7 @@ Only v0.1 is built. The rest is planned, in this order. Details on what is missi
 | --- | --- | --- |
 | 0.1 Independent foundation | The game runs, saves and ships alone. P0 bugs fixed | Built |
 | 0.2 Hockey intelligence | Ratings calibration (BL-001), value model used by clubs, better scouting and depth decisions | Next |
-| 0.3 Deeper organization | Inbox, calendar, finances and draft as pages of their own. Owner goals and ticket income | Planned |
+| 0.3 Deeper organization | Inbox, calendar, finances and draft as pages of their own. Owner goals and ticket income | Finances and owner goals built in 0.3.0. Inbox and calendar in work |
 | 0.4 Match experience | Improve the 2D viewer: extra-attacker units, replays by moment, coaching feedback | Planned |
 | 0.5 World | Other leagues and tournaments at several levels of detail | Planned |
 | 0.6 History | Scenarios with rules by era, from data the user may use | Planned |
@@ -15,5 +15,5 @@ Only v0.1 is built. The rest is planned, in this order. Details on what is missi
 ## Next steps for 0.2
 
 1. **BL-001.** Built in 0.2.0: the four lines hold their targets for 30 seasons. See [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
-2. Use [player value](docs/PLAYER_VALUATION.md) in trades and free agency next to age, need and direction, and test that clubs get no worse.
+2. Built in 0.2.2: clubs judge players by what they add to the lineup, and get better by it. See [PLAYER_VALUATION](docs/PLAYER_VALUATION.md).
 3. Keep long careers small and fast. See the size figures in [TESTING](docs/TESTING.md).
