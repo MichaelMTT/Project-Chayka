@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.6.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.7.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -46,6 +46,7 @@ Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joi
 - Hits only for body contact, one for each collision. Takeaways and giveaways only when a player takes or gives away a controlled puck.
 - Up to two assists for the last two teammates who touched the puck in the same possession. If the other club has it for less than a second, the possession goes on.
 - Expected goals are for an average shooter against an average goalie, since 0.6.0. Before, both ratings were in the number, so a good goalie seemed to face easy shots.
+- `lines.extra`, since 0.7.0: the six skaters who play while the goalie is pulled. They come on at the next whistle or change, and go off when they are tired. Left out, the bench adds one skater to whoever is out.
 - `drawn` in a player's statistics, since 0.6.0: penalty minutes that cost the other club a skater. Left out while it is zero.
 - Named infractions from the play they happen in. Minors, double minors, majors, coincidental minors, delayed calls, five on three, and suspensions for the worst majors.
 - Injuries from hits, blocked shots and, rarely, saves. The player leaves the game and the lines adjust.
@@ -63,7 +64,8 @@ Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joi
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.6.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.7.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.6.0 | `sim/engine/frozen/live-0.6.0` | 2 |
 | 0.5.0 | `sim/engine/frozen/live-0.5.0` | 2 |
 | 0.4.0 | `sim/engine/frozen/live-0.4.0` | 2 |
 | 0.3.0 | `sim/engine/frozen/live-0.3.0` | 2 |

@@ -10,7 +10,6 @@ What is missing or unverified in the game.
 
 ## Limits
 
-- **Extra attacker.** The engine chooses who comes on when the goalie is pulled. There is no unit to set.
 - **Roster files exported from a career** leave clauses out.
 - **Careers made in Blue Line** do not appear by themselves. Export them there and import the file here.
 - **Only your club has finances.** Other clubs keep to the cap and never run out of money. Owner goals use the lineup you have when camp opens, so an unfinished roster gets easier ones. See [FINANCES](docs/FINANCES.md).

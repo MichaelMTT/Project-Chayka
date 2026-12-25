@@ -4,22 +4,34 @@ How close the game is to its targets, with the file each number comes from. Tota
 
 ## Match totals
 
-Live engine 0.6.0, 1,968 games (`validation/engine-0.6.0.json`), against 265 games simulated by NHL 27 in test saves (`validation/nhl27-targets.json`, own measurements, standard error about 0.14 goals). Real NHL seasons were not used as a source, and that comparison is still to do.
+Live engine 0.7.0, 1,968 games (`validation/engine-0.7.0.json`), against 265 games simulated by NHL 27 in test saves (`validation/nhl27-targets.json`, own measurements, standard error about 0.14 goals). Real NHL seasons were not used as a source, and that comparison is still to do.
 
-| | 0.5.0 | 0.6.0 | Target | |
+| | 0.6.0 | 0.7.0 | Target | |
 | --- | --- | --- | --- | --- |
-| Goals | 5.95 | 5.94 | 6.03 | close |
-| Shots | 66.8 | 66.9 | 66.5 | close |
-| Save percentage | .916 | .916 | .911 | close |
-| Power plays, success | 5.5, 19.5% | 5.6, 18.7% | 5.4, 18.9% | close |
-| Hits, blocks | 37.5, 19.2 | 38.6, 20.1 | 37.7, 19.9 | close |
-| Past 60 minutes | 17.3% | 18.5% | 18.1% | close |
-| Home wins | 53.0% | 52.1% | 49.4% | the target is from a small sample |
-| Faceoffs | 58 | 67 | 86 | closer, still too few |
-| Assists per goal | 1.54 | 1.58 | 1.77 | **too few** |
-| Points by defenders | 31.4% | 26.8% | 25.2% | close |
-| One-goal games | 39.8% | 38.5% | 47.5% | **too few** |
-| Shorthanded goals | 0.24 | 0.25 | 0.13 | **too many** |
+| Goals | 5.94 | 6.04 | 6.03 | close |
+| Shots | 66.9 | 66.7 | 66.5 | close |
+| Save percentage | .916 | .913 | .911 | close |
+| Power plays, success | 5.6, 18.7% | 5.6, 19.3% | 5.4, 18.9% | close |
+| Hits, blocks | 38.6, 20.1 | 38.6, 20.2 | 37.7, 19.9 | close |
+| Past 60 minutes | 18.5% | 17.5% | 18.1% | close |
+| Home wins | 52.1% | 51.1% | 49.4% | the target is from a small sample |
+| Faceoffs | 67 | 67 | 86 | still too few |
+| Assists per goal | 1.58 | 1.61 | 1.77 | **too few** |
+| Points by defenders | 26.8% | 26.6% | 25.2% | close |
+| One-goal games | 38.5% | 40.7% | 47.5% | closer, still too few |
+| Shorthanded goals | 0.25 | 0.26 | 0.13 | **too many** |
+
+**What changed in 0.7.0.** Pulling the goalie did not help before: six skaters scored about as much as five, and the other club shot at the empty net from anywhere. Now six skaters use the space of a power play, and nobody shoots at an empty net from the far half. Finishing went up slightly to keep goals at the target.
+
+`node scripts/extralab.mjs 820` empties the net for two minutes, six times a game. Goals per 60 minutes of that, with one standard error:
+
+| Who comes on | Scored | Allowed |
+| --- | --- | --- |
+| The six best attackers | 4.0 ± 0.2 | 17.9 ± 0.3 |
+| No unit: one more skater next to whoever is out | 4.3 ± 0.2 | 17.9 ± 0.3 |
+| The six weakest attackers | 3.4 ± 0.1 | 19.8 ± 0.4 |
+
+A poor unit costs goals. The best one is no better than letting the bench decide, because it gets tired. How much an empty net should be worth was not measured on NHL 27, so these levels are a design choice.
 
 **What changed in 0.6.0.** Defenders get fewer passes in the attacking zone and shoot more of those they get, and fewer point shots are tipped. Goalies hold more pucks and more go out of play or stick on the boards, which gives 9 more faceoffs a game.
 
