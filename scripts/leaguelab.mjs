@@ -54,6 +54,16 @@ async function career(seed, seasons, send) {
     asked = new Set(),
     clubsOf = new Map();
   let lastPoints = null;
+  // Where players rated 90 or more come from: the league a career starts with, or a draft class.
+  const started = new Set(
+      Object.values(l.players)
+        .filter((p) => p.status !== "pool")
+        .map((p) => p.id),
+    ),
+    classOf = new Map(),
+    ever90 = new Set();
+  const first = l.season;
+  let had90 = null;
   for (let s = 0; s < seasons; s++) {
     requests = 0;
     const year = l.season,
@@ -65,7 +75,19 @@ async function career(seed, seasons, send) {
         ]),
       );
     const cls = x.prospects(l);
+    for (const p of cls) if (!classOf.has(p.id)) classOf.set(p.id, year);
     const theirs = l.clubs.filter((c) => c.id !== l.user);
+    // Average overall of each unit as the clubs would dress it
+    const sheets = l.clubs.map((c) => x.repairLines(l, c).lines).filter(Boolean);
+    const unit = (kind, i) =>
+      mean(sheets.flatMap((q) => [q[kind][i]].flat().map((id) => x.overall(l.players[id]))));
+    const now90 = Object.values(l.players).filter(
+      (p) => p.status !== "retired" && p.status !== "pool" && x.overall(p) >= 90,
+    );
+    const ids90 = new Set(now90.map((p) => p.id));
+    const lost = had90 ? [...had90].filter((id) => !ids90.has(id)) : [];
+    const gone90 = lost.filter((id) => !l.players[id] || l.players[id].status === "retired");
+    now90.forEach((p) => ever90.add(p.id));
     const active = Object.values(l.players).filter((p) => p.status === "club");
     const caps = theirs.map((c) => x.payroll(l, c.id));
     const ages = active.map((p) => x.ageOf(l, p)),
@@ -113,7 +135,30 @@ async function career(seed, seasons, send) {
         active.filter((p) => p.home),
         (p) => p.home === p.clubId,
       ),
+      line1: unit("forwards", 0),
+      line2: unit("forwards", 1),
+      line3: unit("forwards", 2),
+      line4: unit("forwards", 3),
+      pair1: unit("defence", 0),
+      pair2: unit("defence", 1),
+      pair3: unit("defence", 2),
+      starter: unit("goalies", 0),
+      backup: unit("goalies", 1),
       stars90: ovr.filter((o) => o >= 90).length,
+      // The same players by origin, how many arrived and left since last year, and their age
+      start90: now90.filter((p) => started.has(p.id)).length,
+      draft90: now90.filter((p) => !started.has(p.id)).length,
+      age90: mean(now90.map((p) => x.ageOf(l, p))),
+      ...(had90 && {
+        new90: now90.filter((p) => !had90.has(p.id)).length,
+        fell90: lost.length - gone90.length,
+        retired90: gone90.length,
+      }),
+      // Players of the class drafted ten years ago who were ever seen at 90
+      ...(year - 10 >= first && {
+        made90: [...ever90].filter((id) => classOf.get(id) === year - 10).length,
+      }),
+      class90: cls.filter((p) => p.potential >= 90).length,
       stars85: ovr.filter((o) => o >= 85).length,
       best: Math.max(...ovr),
       goalie: mean(active.filter((p) => p.position === "G").map(x.overall)),
@@ -152,6 +197,7 @@ async function career(seed, seasons, send) {
         (p) => clubsOf.get(p.id) !== p.clubId,
       ),
     };
+    had90 = ids90;
     clubsOf.clear();
     for (const p of Object.values(l.players)) if (p.clubId) clubsOf.set(p.id, p.clubId);
     // What became of earlier picks, looked at four seasons after the draft

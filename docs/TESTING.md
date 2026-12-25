@@ -11,6 +11,7 @@
 | `node scripts/careerlab.mjs 6 4` | Six careers on the live engine, checked after every season | 1 min |
 | `node scripts/leaguelab.mjs 4 10` | Contracts, ages and trades at full size, with a fast stand-in for the engine | 75 s |
 | `node scripts/warlab.mjs` | The value model | 1 min |
+| `node scripts/starlab.mjs` | How many stars draft classes produce, and why | 1 min |
 
 CI runs the build and both test suites. One Python test, a symbolic link check, fails on Windows accounts that may not create such links.
 
