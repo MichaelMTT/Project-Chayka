@@ -4,28 +4,28 @@ Working paper for the two of us. It stays in this private repository and is not 
 
 The work is cut into small versions. In each one, both of us open **one pull request**, on different files. **Nobody waits.** When your part of a version is up, note it under [changes by version](#changes-by-version) and start your part of the next one. Michael reviews and merges the pull requests later, one at a time, in version order.
 
-A version is closed when both parts are merged. There are no dates yet. Fill in the last column as we go.
+A version is closed when both parts are merged. Everything up to 0.5.2 was merged on 2026-12-25. Later versions still have to be planned.
 
 ## Timeline
 
 | Version | Michael | jsim19 | Closed |
 | --- | --- | --- | --- |
 | **0.1.0** Independent game | Done | | 2026-12-24 |
-| **0.1.1** Measure first | Measure lineup ratings and the number of stars over 30 seasons. Find out why stars disappear. Change no rating | Import report: say which players were left out, and why (BL-002, part 1). Click through the installer on your PC | |
-| **0.1.2** Right players | Fix the loss of players rated 90+ | Dropped. There is no import from a save any more | |
-| **0.1.3** Smaller careers | Put every rating scale in one place, with no change in results | Keep totals for retired players instead of every season line. Saved careers go to format 4 | |
-| **0.2.0** New ratings | BL-001: lines at 88+, 84, 80 and 77. New engine version | Test Michael's branch before the merge: labs, an old career, a season played by hand | |
-| **0.2.1** Only the game | Remove the NHL 27 save tools and the import from a save | Nothing | |
-| **0.2.2** Smarter clubs | Clubs use player value in trades and free agency | Prospect comparison and ranked lists on the Scouting page | |
-| **0.2.3** Better hockey | Faceoffs, assists, defenders' points, penalties drawn | Clubs give young players and later draft picks a fair chance | |
-| **0.3.0** Your office | Finances and owner goals as pages of their own | Inbox and calendar as pages of their own | |
-| **0.3.1** Draft page | Nothing | The draft as a page of its own, out of Scouting | |
-| **0.4.0** Extra attacker | A unit for a pulled goalie, and a pulled goalie that helps | Nothing yet | |
-| **0.4.1** Moments | Watch a recorded game again by its moments | Nothing yet | |
-| **0.4.2** Coaching feedback | After a game: what worked, what did not, from its numbers | Nothing yet | |
-| **0.5.0** Prospect leagues | Junior and college leagues where prospects play and score | Nothing yet | |
-| **0.5.1** World juniors | A tournament of national junior teams on the match engine, which can be watched | Nothing yet | |
-| **0.5.2** Scouting by numbers | Nothing | Show each prospect's league and points on the Scouting page and in the comparison | |
+| **0.1.1** Measure first | Measure lineup ratings and the number of stars over 30 seasons. Find out why stars disappear. Change no rating | Import report: say which players were left out, and why (BL-002, part 1). Click through the installer on your PC | 2026-12-25 |
+| **0.1.2** Right players | Fix the loss of players rated 90+ | Dropped. There is no import from a save any more | 2026-12-25 |
+| **0.1.3** Smaller careers | Put every rating scale in one place, with no change in results | Keep totals for retired players instead of every season line. Saved careers go to format 4 | 2026-12-25 |
+| **0.2.0** New ratings | BL-001: lines at 88+, 84, 80 and 77. New engine version | Test Michael's branch before the merge: labs, an old career, a season played by hand | 2026-12-25 |
+| **0.2.1** Only the game | Remove the NHL 27 save tools and the import from a save | Nothing | 2026-12-25 |
+| **0.2.2** Smarter clubs | Clubs use player value in trades and free agency | Prospect comparison and ranked lists on the Scouting page | 2026-12-25 |
+| **0.2.3** Better hockey | Faceoffs, assists, defenders' points, penalties drawn | Clubs give young players and later draft picks a fair chance | 2026-12-25 |
+| **0.3.0** Your office | Finances and owner goals as pages of their own | Inbox and calendar as pages of their own | 2026-12-25 |
+| **0.3.1** Draft page | Nothing | The draft as a page of its own, out of Scouting | 2026-12-25 |
+| **0.4.0** Extra attacker | A unit for a pulled goalie, and a pulled goalie that helps | Nothing yet | 2026-12-25 |
+| **0.4.1** Moments | Watch a recorded game again by its moments | Nothing yet | 2026-12-25 |
+| **0.4.2** Coaching feedback | After a game: what worked, what did not, from its numbers | Nothing yet | 2026-12-25 |
+| **0.5.0** Prospect leagues | Junior and college leagues where prospects play and score | Nothing yet | 2026-12-25 |
+| **0.5.1** World juniors | A tournament of national junior teams on the match engine, which can be watched | Nothing yet | 2026-12-25 |
+| **0.5.2** Scouting by numbers | Nothing | Show each prospect's league and points on the Scouting page and in the comparison | 2026-12-25 |
 
 **Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.5.2 are in the [roadmap](../ROADMAP.md).
 
@@ -326,7 +326,8 @@ For each version:
    you started from. Say what you tested and what you could not test.
 6. Start the next version. Do not merge anything.
 
-Version 0.1.2 has no part for jsim19 any more. Start with 0.1.3.
+Everything up to 0.5.2 is merged. If the plan has no later version yet, stop and
+ask Michael for the next one.
 
 Never commit saves, real rosters, photos, logos, credentials or personal paths.
 ```

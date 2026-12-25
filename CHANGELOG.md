@@ -2,6 +2,43 @@
 
 Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).
 
+## 0.5.2, from 0.1.1
+
+Versions 0.1.1 to 0.5.2 were merged together on 2026-12-25. The details, by version and person, are in the [team plan](docs/TEAM_PLAN.md#changes-by-version).
+
+**Opening an older career changes it.** Ratings move to the new scale, and retired players keep career totals instead of every season. The career as it was stays on the list of earlier copies.
+
+**World (0.5).**
+
+- 0.5.0 Draft prospects and unsigned picks play in four invented junior and college leagues.
+- 0.5.1 The world juniors, from December 26 to January 5. Every game can be watched.
+- 0.5.2 Scouting, Draft and the comparison show each prospect's league, games and points.
+
+**Match (0.4).**
+
+- 0.4.0 You choose the six who play when the goalie is pulled, and pulling him helps.
+- 0.4.1 Watch a finished game again by its goals, chances and penalties.
+- 0.4.2 After a game: what worked and what did not, from its numbers.
+
+**Office (0.3).**
+
+- 0.3.0 Finances, Owner, Inbox and Calendar are pages of their own.
+- 0.3.1 The draft is a page of its own.
+
+**Hockey (0.2).**
+
+- 0.2.0 Ratings are spread wider, with clear steps between the four lines (BL-001).
+- 0.2.1 The game no longer reads NHL 27 saves (ends BL-002).
+- 0.2.2 Clubs judge players by what they add to the lineup. Rank your own shortlist, and compare up to four prospects.
+- 0.2.3 More faceoffs, fewer points by defenders, penalties drawn. Young players and late picks get more chances.
+
+**Foundation (0.1).**
+
+- 0.1.2 The number of star players stays level for 30 seasons.
+- 0.1.3 Long careers take less than half the space.
+
+**Changed.** Career format 5. Formats 1 to 4 open and are upgraded. Match engine 0.7.0. Games recorded on older engines still play.
+
 ## 0.1.0, independent foundation
 
 **The game stands alone.** `npm start` and the package open the franchise directly. No Python, save, other game or network. The page's network requests are blocked.
