@@ -293,7 +293,7 @@ Nothing to do.
 
 #### jsim19
 
-- Scouting and Draft show each prospect's league, games, points and points per game, or the save percentage of a goalie. Point at the league to see the club.
+- Scouting and Draft show each prospect's league, games, points and points per game, or the save percentage of a goalie. Point at the league to see the club. [Pull request 35](https://github.com/MichaelMTT/Project-Chayka/pull/35)
 - The comparison adds the club, goals and assists, the season before and the world juniors.
 - The numbers are the season lines of the League page, read by `prospectNumbers.mts`. A test compares both pages. Another checks that a row holds only the scouts' ranges and results.
 - The inbox opens the World juniors tab for its two messages, and the calendar shows the tournament.
