@@ -1,0 +1,163 @@
+import { useMemo, useState } from "react";
+import { agenda, type Entry } from "../franchise/agenda.mts";
+import { addDays, clubName, clubOf, longDate, shortDate } from "../franchise/core.mts";
+import { gamesOn } from "../franchise/season.mts";
+import type { League } from "../franchise/types.mts";
+import { ClubCell } from "../ui/bits";
+import { Crest, Empty, Pick } from "../ui/parts";
+import { keep, openGame, useFranchise } from "../ui/store";
+import { openSubject, subjectText } from "./Inbox";
+
+/** The chosen day is kept in the store, so Back finds it. It is forgotten once the career moves on. */
+const chosen = "Calendar day";
+export function Calendar({ l }: { l: League }) {
+  const saved = useFranchise((s) => s.tab[chosen])?.split(" ");
+  const date = saved?.[1] === l.date ? saved[0] : l.date;
+  const setDate = (day: string) => keep(chosen, `${day} ${l.date}`);
+  const plans = useMemo(() => agenda(l), [l]);
+  const today = plans.filter((e) => e.date === date);
+  const next = plans.filter((e) => e.date > l.date).slice(0, 6);
+  const [club, setClub] = useState(l.user);
+  const month = date.slice(0, 7);
+  const first = new Date(month + "-01T12:00:00Z").getUTCDay();
+  const days = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
+  const games = gamesOn(l, date);
+  const step = (n: number) => {
+    const d = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1 + n, 1, 12));
+    setDate(d.toISOString().slice(0, 10));
+  };
+  return (
+    <main className="work fx-page">
+      <h1>Calendar</h1>
+      <div className="fx-calendar">
+        <section>
+          <div className="fx-actions">
+            <button onClick={() => step(-1)}>Previous month</button>
+            <h2>
+              {new Date(month + "-01T12:00:00Z").toLocaleDateString("en-US", {
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
+            </h2>
+            <button onClick={() => step(1)}>Next month</button>
+            <Pick
+              label="Club"
+              value={club}
+              list={l.clubs.map((c) => c.id)}
+              names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
+              onChange={setClub}
+            />
+          </div>
+          <div className="fx-month">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+              <b key={d}>{d}</b>
+            ))}
+            {Array.from({ length: days }, (_, i) => {
+              const day = `${month}-${String(i + 1).padStart(2, "0")}`;
+              const g = l.schedule.find((x) => x.date === day && [x.home, x.away].includes(club));
+              const home = g?.home === club,
+                foe = g && clubOf(l, home ? g.away : g.home);
+              const r = g?.result;
+              const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
+              const plan = plans.filter((e) => e.date === day);
+              return (
+                <button
+                  key={day}
+                  style={i ? undefined : { gridColumnStart: first + 1 }}
+                  aria-pressed={day === date}
+                  aria-label={[
+                    longDate(day),
+                    foe && `${home ? "against" : "at"} ${clubName(foe)}`,
+                    ...plan.map((e) => e.short),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                  data-today={day === l.date || undefined}
+                  onClick={() => setDate(day)}
+                >
+                  <span>{i + 1}</span>
+                  {foe && (
+                    <em>
+                      <Crest club={foe} size={20} /> {home ? "vs" : "at"} {foe.short}
+                    </em>
+                  )}
+                  {r && (
+                    <strong data-outcome={us > them ? "W" : r.finish === "REG" ? "L" : "OTL"}>
+                      {us > them ? "W" : r.finish === "REG" ? "L" : "OTL"} {us}–{them}
+                    </strong>
+                  )}
+                  {plan.length > 0 && (
+                    <small>
+                      {plan[0].short}
+                      {plan.length > 1 && ` +${plan.length - 1}`}
+                    </small>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        <section>
+          <h2>{longDate(date)}</h2>
+          <div className="fx-actions">
+            <button onClick={() => setDate(addDays(date, -1))}>Previous day</button>
+            <button onClick={() => setDate(l.date)}>Today</button>
+            <button onClick={() => setDate(addDays(date, 1))}>Next day</button>
+          </div>
+          <Plans list={today} />
+          {games.length ? (
+            <table className="fx-table">
+              <tbody>
+                {games.map((g) => (
+                  <tr key={g.id} data-mine={[g.home, g.away].includes(l.user) || undefined}>
+                    <td>
+                      <ClubCell l={l} id={g.away} />
+                    </td>
+                    <td>{g.result ? `${g.result.score[1]}–${g.result.score[0]}` : "at"}</td>
+                    <td>
+                      <ClubCell l={l} id={g.home} />
+                    </td>
+                    <td>
+                      {g.result ? (
+                        <button onClick={() => openGame(g.id)}>
+                          Report{g.result.finish === "REG" ? "" : ", " + g.result.finish}
+                        </button>
+                      ) : (
+                        ""
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <Empty>No games.</Empty>
+          )}
+          <h2>Coming up</h2>
+          {next.length ? <Plans list={next} dated /> : <Empty>Nothing is planned.</Empty>}
+        </section>
+      </div>
+    </main>
+  );
+}
+function Plans({ list, dated }: { list: Entry[]; dated?: boolean }) {
+  return (
+    <ul className="fx-plans">
+      {list.map((e, i) => (
+        <li key={i}>
+          {dated && <time dateTime={e.date}>{shortDate(e.date)}</time>}
+          <span>{e.text}</span>
+          {e.about && (
+            <button
+              aria-label={`Open ${subjectText(e.about)}`}
+              onClick={() => openSubject(e.about!)}
+            >
+              Open
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}

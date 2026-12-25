@@ -6,6 +6,7 @@ import {
   FastForward,
   Handshake,
   House,
+  Inbox as InboxIcon,
   Search,
   Settings2,
   Telescope,
@@ -23,10 +24,12 @@ import { blocker, userGame } from "./franchise/season.mts";
 import type { League } from "./franchise/types.mts";
 import { MatchCentre } from "./match/MatchCentre";
 import { Analytics } from "./pages/Analytics";
+import { Calendar } from "./pages/Calendar";
 import { Contracts } from "./pages/Contracts";
 import { Finances } from "./pages/Finances";
 import { GamePage } from "./pages/GamePage";
 import { Home } from "./pages/Home";
+import { Inbox } from "./pages/Inbox";
 import { LeaguePage } from "./pages/League";
 import { Owner } from "./pages/Owner";
 import { PlayerPage } from "./pages/PlayerPage";
@@ -39,6 +42,7 @@ import { Transactions } from "./pages/Transactions";
 import { rowOf } from "./pages/text";
 import { Crest } from "./ui/parts";
 import {
+  back,
   closeMatch,
   finishGame,
   go,
@@ -52,6 +56,8 @@ import {
 
 const icons = {
   Home: House,
+  Inbox: InboxIcon,
+  Calendar: CalendarDays,
   Roster: Users,
   Contracts: Wallet,
   Transactions: ArrowLeftRight,
@@ -65,6 +71,8 @@ const icons = {
 };
 const views = {
   Home,
+  Inbox,
+  Calendar,
   Roster,
   Contracts,
   Transactions,
@@ -78,7 +86,7 @@ const views = {
 };
 
 export function App() {
-  const { league: l, page, player, game, error, note, open, busy } = useFranchise();
+  const { league: l, page, player, game, error, note, open, busy, trail } = useFranchise();
   const club = l ? clubOf(l, l.user) : null;
   useEffect(() => {
     const root = document.documentElement.style;
@@ -128,6 +136,11 @@ export function App() {
           )}
           {/* The page stays open under a player or game, so Back finds its filters and lists. */}
           <div hidden={!!(player && l.players[player]) || !!seen}>
+            {trail.length > 0 && (
+              <div className="fx-return">
+                <button onClick={back}>Back to {trail.at(-1)!.page}</button>
+              </div>
+            )}
             <View l={l} />
           </div>
         </div>

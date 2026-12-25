@@ -673,6 +673,89 @@ ol.fx-list li:not(:has(*))::before {
   font-size: 1rem;
 }
 
+.fx-inbox {
+  display: grid;
+  grid-template-columns: minmax(18rem, 5fr) minmax(0, 6fr);
+  gap: clamp(1.2rem, 2.4vw, 3rem);
+  align-items: start;
+}
+.fx-mail,
+.fx-plans {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-page .fx-mail button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.8rem;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-bottom: 1px solid var(--bl-line);
+  background: none;
+  color: var(--bl-muted);
+  font-weight: 500;
+  text-align: left;
+}
+.fx-mail strong {
+  color: #c9c9cd;
+  font-weight: 600;
+}
+.fx-mail [data-new] strong {
+  color: #fff;
+  font-weight: 800;
+}
+.fx-mail button > span {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-page .fx-mail button:hover {
+  background: #ffffff14;
+}
+.fx-page .fx-mail button[aria-current] {
+  background: #fff;
+  color: #38383c;
+}
+.fx-mail button[aria-current] strong {
+  color: #000;
+}
+.fx-letter {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 0.7rem;
+  max-width: 44rem;
+}
+.fx-page .fx-letter h2 {
+  margin: 0;
+}
+.fx-return {
+  padding: 0.7rem clamp(1rem, 2.2vw, 3.4rem) 0;
+}
+.fx-plans li {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.38rem 0;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-plans time {
+  flex: none;
+  width: 3.4rem;
+  color: var(--bl-muted);
+}
+.fx-plans button {
+  margin-left: auto;
+}
+.fx-month small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .fx-saves {
   margin: 0;
   padding: 0;

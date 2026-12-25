@@ -21,16 +21,8 @@ import { blocker, nextUserGame, roundName, userGame } from "../franchise/season.
 import type { Game, League } from "../franchise/types.mts";
 import { ClubCell, Name } from "../ui/bits";
 import { Crest, Empty } from "../ui/parts";
-import {
-  go,
-  moveOn,
-  openGame,
-  openPlayer,
-  use,
-  useFranchise,
-  watchGame,
-  type Page,
-} from "../ui/store";
+import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
+import { LatestNews } from "./Inbox";
 
 export function Home({ l }: { l: League }) {
   const { busy } = useFranchise();
@@ -323,7 +315,7 @@ export function Home({ l }: { l: League }) {
             </p>
           )}
         </section>
-        <Inbox l={l} />
+        <LatestNews l={l} />
       </div>
     </main>
   );
@@ -339,41 +331,5 @@ function Score({ l, g }: { l: League; g: Game }) {
       ))}
       <small>{r.finish === "REG" ? "" : r.finish}</small>
     </button>
-  );
-}
-function Inbox({ l }: { l: League }) {
-  const unread = l.news.filter((n) => !n.read).length;
-  return (
-    <section>
-      <h2>
-        Inbox {unread > 0 && <span className="fx-count">{unread}</span>}
-        {unread > 0 && (
-          <button onClick={() => use({ ...l, news: l.news.map((n) => ({ ...n, read: true })) })}>
-            Mark all read
-          </button>
-        )}
-      </h2>
-      {l.news.length ? (
-        <ul className="fx-news" tabIndex={0} aria-label="Inbox">
-          {l.news.slice(0, 40).map((n) => (
-            <li key={n.id} data-new={!n.read || undefined}>
-              <time>{shortDate(n.date)}</time>
-              <div>
-                <strong>
-                  {n.playerId && l.players[n.playerId] ? (
-                    <button onClick={() => openPlayer(n.playerId!)}>{n.title}</button>
-                  ) : (
-                    n.title
-                  )}
-                </strong>
-                <span>{n.body}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>Nothing yet. News about your club arrives here.</Empty>
-      )}
-    </section>
   );
 }

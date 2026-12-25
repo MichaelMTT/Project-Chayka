@@ -21,6 +21,8 @@ import type { Mode } from "../match/playback.mts";
 
 export const pages = [
   "Home",
+  "Inbox",
+  "Calendar",
   "Roster",
   "Contracts",
   "Transactions",
@@ -34,7 +36,7 @@ export const pages = [
 ] as const;
 export type Page = (typeof pages)[number];
 /** Where Back returns to, with the scroll position */
-type Stop = { player: string | null; game: string | null; y: number };
+type Stop = { page: Page; player: string | null; game: string | null; y: number };
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 type State = {
   league: League | null;
@@ -79,13 +81,17 @@ export const go = (page: Page, tab?: string) => {
   }));
   window.scrollTo(0, 0);
 };
-const visit = (player: string | null, game: string | null) => {
+const visit = (player: string | null, game: string | null, page?: Page, tab?: string) => {
   set((s) => ({
+    page: page ?? s.page,
+    tab: page && tab ? { ...s.tab, [page]: tab } : s.tab,
     player,
     game,
     error: "",
     note: "",
-    trail: [...s.trail, { player: s.player, game: s.game, y: window.scrollY }].slice(-30),
+    trail: [...s.trail, { page: s.page, player: s.player, game: s.game, y: window.scrollY }].slice(
+      -30,
+    ),
   }));
   window.scrollTo(0, 0);
 };
@@ -93,16 +99,22 @@ export const openPlayer = (id: string) => {
   if (id !== get().player) visit(id, null);
 };
 export const openGame = (id: string) => visit(null, id);
+/** Opens a page from another one, such as the inbox. Back returns to where the user was. */
+export const openPage = (page: Page, tab?: string) => visit(null, null, page, tab);
+/** Something a page has to find again when the user comes back to it */
+export const keep = (key: string, value: string) =>
+  set((s) => ({ tab: { ...s.tab, [key]: value } }));
 /** Moves to another player without adding a step for Back. */
 export const switchPlayer = (id: string) => {
   set({ player: id, error: "", note: "" });
   window.scrollTo(0, 0);
 };
-/** Returns to the page before this one. The page under it stayed open, so its filters are kept. */
+/** Returns to where the user was. A page under a player or game stayed open, so its filters are kept. */
 export const back = () => {
   const { trail } = get(),
     last = trail.at(-1);
   set({
+    page: last?.page ?? get().page,
     player: last?.player ?? null,
     game: last?.game ?? null,
     trail: trail.slice(0, -1),
