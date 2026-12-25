@@ -36,6 +36,8 @@ import {
   clubsBuyOut,
   clubsTrade,
   handOver,
+  campRank,
+  giveChances,
   keepOwn,
   mostDead,
   reachFloor,
@@ -246,7 +248,10 @@ function nextDay(l: League) {
     if (date >= dates.playoffs && l.schedule.every((g) => g.result)) openPlayoffs(l);
   } else if (l.phase === "Playoffs") scheduleSeries(l);
   if (l.phase === "Draft" && date === dates.draft) openDraft(l);
-  if (date === addDays(dates.market, -2) && l.phase === "Draft") keepOwn(l);
+  if (date === addDays(dates.market, -2) && l.phase === "Draft") {
+    keepOwn(l);
+    giveChances(l);
+  }
   if (date === dates.market && l.phase === "Draft") openMarket(l);
   if (l.phase === "Draft") clubsTrade(l);
   if (l.phase === "Free agency") {
@@ -602,7 +607,7 @@ function camp(l: League, clubId: string) {
   for (const kind of ["G", "D", "C", "W"] as const) {
     const list = own
       .filter((p) => group(p.position) === kind)
-      .sort((a, b) => quality(b) - quality(a));
+      .sort((a, b) => campRank(l, b) - campRank(l, a));
     list.forEach((p, i) => (p.status = i < wanted[kind] ? "club" : "minors"));
   }
   fitCap(l, clubId, (p) => {

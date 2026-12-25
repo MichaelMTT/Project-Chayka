@@ -151,7 +151,10 @@ Nothing to do.
 
 #### jsim19
 
-Nothing yet.
+- The shortlist on the Scouting page is a ranked list of your own. Move prospects up and down, or start from the scouts' order. Careers save it without a new format. [Pull request 29](https://github.com/MichaelMTT/Project-Chayka/pull/29)
+- Up to four prospects can be compared side by side. One is marked as clearly highest only when the ranges do not overlap.
+- A prospect whose potential is 99 could show it as a single number. Ranges now always stay ranges.
+- For Michael: this was called 0.2.1 in the plan on this branch, and is 0.2.2 in your newer one. The assistant still picks by the scouts' order when it finishes your draft, not by your list.
 
 ### 0.2.3
 
@@ -161,10 +164,10 @@ Nothing yet.
 
 #### jsim19
 
-- The shortlist on the Scouting page is a ranked list of your own. Move prospects up and down, or start from the scouts' order. Careers save it without a new format. [Pull request 29](https://github.com/MichaelMTT/Project-Chayka/pull/29)
-- Up to four prospects can be compared side by side. One is marked as clearly highest only when the ranges do not overlap.
-- A prospect whose potential is 99 could show it as a single number. Ranges now always stay ranges.
-- For Michael: this was called 0.2.1 in the plan on this branch, and is 0.2.2 in your newer one. The assistant still picks by the scouts' order when it finishes your draft, not by your list.
+- Clubs give young players and late picks more chances: they sign unsigned ones up to 25 for their affiliates, keep their own longer, and a close call at camp goes to the younger player. Late bloomers are more common. Rounds 3 to 7 fill 22% of rosters after 21 seasons instead of 16%.
+- Round 2 falls from 20% to 16%, so rounds 2 to 7 together go from 36% to 38%. Numbers in [LEAGUE_BEHAVIOUR](LEAGUE_BEHAVIOUR.md#who-fills-the-rosters-before-and-after-023).
+- For Michael: this branch starts from your 0.2.2 and brings in 0.1.3 and 0.2.2 of mine, with the conflicts solved. `upgrade.mts` takes format 4, as you asked. The camp order and the new step before the market opens needed three small changes in `season.mts`. `lines.mts` did not have to change.
+- For Michael: the way to the 30% of NHL 27 is the draft class in `scale.mts`. Over 80% of first-round picks play seven years later. I left it alone.
 
 ### 0.3.0
 

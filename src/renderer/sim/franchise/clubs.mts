@@ -112,7 +112,8 @@ export function keepOwn(l: League) {
       const age = ageOf(l, p),
         ovr = quality(p);
       if (p.status === "minors") {
-        if (age < 25 && promise(p) >= prospect.keep) sign(l, p, club.id, asks(l, p, club.id), true);
+        if (age <= late.until && promise(p) >= prospect.keep)
+          sign(l, p, club.id, asks(l, p, club.id), true);
         continue;
       }
       // The best players mostly stay. Depth is replaced more often, and older players still more.
@@ -140,6 +141,38 @@ export function keepOwn(l: League) {
     }
   }
 }
+/** Players drafted late need longer. Clubs wait for them, and look for the ones others gave up on. */
+export const late = {
+  /** Last age at which a club keeps or signs a player for what he may become */
+  until: 25,
+  /** Contracts from which a club has no place for one more, of the 50 it may have */
+  full: 46,
+  /** Points of quality a young player may be behind a veteran and still win the place at camp */
+  start: 1,
+} as const;
+/** Clubs sign young free agents who can still become regulars, for their affiliates. */
+export function giveChances(l: League) {
+  const count = new Map(others(l).map((c) => [c.id, 0]));
+  for (const p of Object.values(l.players))
+    if (p.contract && count.has(p.clubId!)) count.set(p.clubId!, count.get(p.clubId!)! + 1);
+  const list = Object.values(l.players)
+    .filter((p) => p.status === "free" && ageOf(l, p) <= late.until && promise(p) >= rated.regular)
+    .sort((a, b) => promise(b) - promise(a));
+  for (const p of list) {
+    // Of the clubs that can pay, the one with the most places left has the most to offer.
+    const to = [...count.keys()]
+      .filter((id) => count.get(id)! < late.full)
+      .sort((a, b) => count.get(a)! - count.get(b)!)
+      .find((id) => asks(l, p, id).salary <= payroll(l, id).space);
+    if (!to) continue;
+    sign(l, p, to, { salary: asks(l, p, to).salary, years: 2 });
+    p.status = "minors";
+    count.set(to, count.get(to)! + 1);
+  }
+}
+/** The order in which a club gives out its places at camp. A close call goes to the young player. */
+export const campRank = (l: League, p: Player) =>
+  quality(p) + (ageOf(l, p) <= late.until && promise(p) - quality(p) > late.start ? late.start : 0);
 export const wantsClause = (l: League, p: Player, years: number) =>
   quality(p) >= rated.leading && ageOf(l, p) >= 27 && years >= 3 && roll(l) < 0.45;
 

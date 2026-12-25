@@ -8,6 +8,8 @@ Rules live in `sim/franchise/clubs.mts` (clubs run by the computer), `market.mts
 - Unsigned players lower their price every week from July 1. This applies to the user's offers too.
 - Clubs under the salary floor pay 15% more, or take a contract another club wants gone and get a third-round pick with it.
 - Clubs may buy out one badly overpaid veteran each summer. They keep at most 50 contracts.
+- Just before the market opens, clubs sign free agents up to 25 who can still become regulars, for two years with the affiliate. The club with the fewest contracts that can pay comes first, and none goes past 46 this way. They keep their own prospects in the affiliate up to 25 too.
+- At camp the best players get the places. A player up to 25 who is still growing counts one point more, so a close call goes to him.
 
 ## Trades between other clubs
 About 55 to 75 a year: most before the deadline, at the draft and in early July. Near the deadline, clubs low in the table sell expiring contracts for picks and prospects. Trades of players rated 83 or more appear in News.
@@ -19,7 +21,7 @@ Rules are in `growth.mts`.
 - A new league copies the spread measured on NHL 27 rosters: first-line players and starters differ most, depth players least.
 - Young players close the gap to their potential by 28, most of it by 23. Coaching, ice time, form, morale and each player's own timing change the speed.
 - Decline starts between 28.6 and 33 (goalies 1.5 years later) at a speed that differs between players. Skating and strength go first, passing and faceoffs last.
-- At camp a few players break out or fall back. A good season makes a breakout more likely. One in twenty low-potential players aged 19 to 24 turns out to be a late bloomer.
+- At camp a few players break out or fall back. A good season makes a breakout more likely. Each year about one in eleven low-potential players aged 19 to 24 turns out to be a late bloomer.
 - "Form" compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
 
 ## Abilities
@@ -61,11 +63,28 @@ Each class has its own strength and depth. About 29 of 248 start with a ceiling 
 - `scripts/tunelab.mjs [games]` sets the match engine beside `docs/validation/nhl27-targets.json`.
 
 ## Known gaps
-- Rounds 3 to 7 fill about 16% of rosters after 20 seasons. In NHL 27 it is about 30%. Under 2% play four years after the draft.
+- Rounds 3 to 7 fill about 22% of rosters after 20 seasons. In NHL 27 it is about 30%. About 2% play four years after the draft. More needs weaker first rounds: over 80% of first-round picks play seven years later. That is set by the draft classes in `scale.mts`.
 - Careers made before abilities existed get them on the next June 20.
 - Clubs have no memory of each other and there are no three-way deals.
 - The user is not held to the salary floor.
 - The engine has fewer faceoffs (57 a game, NHL 27 has 86), fewer assists, and too many points for defenders. Faceoffs were left alone on purpose, because more whistles would slow a watched game.
+
+## Who fills the rosters, before and after 0.2.3
+
+8 careers of 32 clubs for 21 seasons on the stand-in, seeds 1 to 8, at the last camp. "Wider" let players with ceilings up to 76 bloom late, at 5% a year. It was not used, because fourth lines climbed again.
+
+| | Before | Now | Wider |
+| --- | --- | --- | --- |
+| Roster places from round 1 | 63.4% | 61.2% | 60.1% |
+| From round 2 | 20.1% | 15.7% | 19.7% |
+| From rounds 3 to 7 | 15.9% | 22.1% | 19.1% |
+| Fourth line (target about 77) | 78.2 | 78.0 | 79.5 |
+| First line (target 88) | 88.4 | 88.1 | 88.1 |
+| Players rated 90 or more | 64 | 57 | 66 |
+| Players under 23 | 8.7% | 8.6% | 9.0% |
+| Picks from rounds 3 to 7 with three seasons on a roster | 6.8% | 9.5% | 8.7% |
+
+The last row covers classes with nine camps behind them.
 
 ## Ratings, measured on 24 December 2026
 On the scale used until 0.1.3. For today's, see [SIMULATION_REALISM](SIMULATION_REALISM.md).
