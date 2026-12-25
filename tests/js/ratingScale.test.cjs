@@ -52,14 +52,16 @@ test("the four lines of a new league average 88, 84, 80 and 77", async () => {
   assert.ok(got[0] >= 88, `${got[0]}`);
   [84, 80, 77].forEach((want, i) => assert.ok(Math.abs(got[i + 1] - want) < 0.7, `${got}`));
 });
-test("a game plays as it did on engine 0.4.0 with the older numbers", async () => {
+test("engine 0.5.0 plays a game as 0.4.0 did with the older numbers", async () => {
   const x = await load(),
     l = league(x, 5);
   const now = { ...x.setupFor(l, l.schedule[3]), seed: 99 },
     was = structuredClone(now);
   for (const t of was.teams) for (const p of t.players) p.ratings = x.played(p.ratings, p.position);
-  const before = x.engineFor({ id: "blue-line-live", version: "0.4.0" });
-  assert.deepEqual((await x.engine().result(now)).final, (await before.result(was)).final);
+  const [before, after] = ["0.4.0", "0.5.0"].map((version) =>
+    x.engineFor({ id: "blue-line-live", version }),
+  );
+  assert.deepEqual((await after.result(now)).final, (await before.result(was)).final);
 });
 test("an older career is converted once, with everyone in the same order and on the same pay", async () => {
   const x = await load(),

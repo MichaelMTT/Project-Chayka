@@ -4,22 +4,27 @@ How close the game is to its targets, with the file each number comes from. Tota
 
 ## Match totals
 
-Live engine 0.5.0, 1,968 games (`validation/engine-0.5.0.json`), against 265 games simulated by NHL 27 in test saves (`validation/nhl27-targets.json`, own measurements, standard error about 0.14 goals). Real NHL seasons were not used as a source, and that comparison is still to do.
+Live engine 0.6.0, 1,968 games (`validation/engine-0.6.0.json`), against 265 games simulated by NHL 27 in test saves (`validation/nhl27-targets.json`, own measurements, standard error about 0.14 goals). Real NHL seasons were not used as a source, and that comparison is still to do.
 
-| | Game | Target | |
-| --- | --- | --- | --- |
-| Goals | 5.95 | 6.03 | close |
-| Shots | 66.8 | 66.5 | close |
-| Save percentage | .916 | .911 | close |
-| Power plays, success | 5.5, 19.5% | 5.4, 18.9% | close |
-| Hits, blocks | 37.5, 19.2 | 37.7, 19.9 | close |
-| Past 60 minutes | 17.3% | 18.1% | close |
-| Home wins | 53.0% | 49.4% | the target is from a small sample |
-| Faceoffs | 58 | 86 | **too few** |
-| Assists per goal | 1.54 | 1.77 | **too few** |
-| Points by defenders | 31.4% | 25.2% | **too many** |
-| One-goal games | 39.8% | 47.5% | **too few** |
-| Shorthanded goals | 0.24 | 0.13 | **too many** |
+| | 0.5.0 | 0.6.0 | Target | |
+| --- | --- | --- | --- | --- |
+| Goals | 5.95 | 5.94 | 6.03 | close |
+| Shots | 66.8 | 66.9 | 66.5 | close |
+| Save percentage | .916 | .916 | .911 | close |
+| Power plays, success | 5.5, 19.5% | 5.6, 18.7% | 5.4, 18.9% | close |
+| Hits, blocks | 37.5, 19.2 | 38.6, 20.1 | 37.7, 19.9 | close |
+| Past 60 minutes | 17.3% | 18.5% | 18.1% | close |
+| Home wins | 53.0% | 52.1% | 49.4% | the target is from a small sample |
+| Faceoffs | 58 | 67 | 86 | closer, still too few |
+| Assists per goal | 1.54 | 1.58 | 1.77 | **too few** |
+| Points by defenders | 31.4% | 26.8% | 25.2% | close |
+| One-goal games | 39.8% | 38.5% | 47.5% | **too few** |
+| Shorthanded goals | 0.24 | 0.25 | 0.13 | **too many** |
+
+**What changed in 0.6.0.** Defenders get fewer passes in the attacking zone and shoot more of those they get, and fewer point shots are tipped. Goalies hold more pucks and more go out of play or stick on the boards, which gives 9 more faceoffs a game.
+
+- **Faceoffs stop at 67 on purpose.** Each one is a whistle, and a watched game with 86 would stand still more often.
+- **Assists stop at 1.58.** 1.65 was reached by letting a club keep its assists after the other one had the puck for four seconds. That is not hockey's rule, so it was dropped.
 
 ## Lineup ratings (BL-001, met in 0.2.0)
 

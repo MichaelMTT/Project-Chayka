@@ -157,7 +157,7 @@ function ValueTable({ l, rows }: { l: League; rows: R[] }) {
           ),
           part("powerPlay", "PP", "Share of the club's power play"),
           part("penaltyKill", "PK", "Share of the club's penalty kill"),
-          part("penalties", "Pen", "Penalties taken"),
+          part("penalties", "Pen", "Penalties drawn and taken"),
           part("goaltending", "Goal", "Goals saved above expected"),
           {
             key: "time",
