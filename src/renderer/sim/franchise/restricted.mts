@@ -1,4 +1,5 @@
 import {
+  careerGames,
   addDays,
   ageOf,
   clamp,
@@ -27,6 +28,7 @@ import {
 } from "./market.mts";
 import { points, savePct } from "./records.mts";
 import type { Hearing, League, Player, Sheet } from "./types.mts";
+import { rated } from "./scale.mts";
 
 /**
  * Summer rules for players whose contract ended before they turned 27. Their club keeps the
@@ -57,7 +59,7 @@ export function canArbitrate(l: League, p: Player): string | null {
   if (hearingOf(l, p.id)) return "A hearing is already set.";
   if (sheetOf(l, p.id)) return "The player has signed an offer sheet.";
   if (l.date >= summerDates(l.season).hearings) return "The filing period is over.";
-  const games = p.career.reduce((n, s) => n + s.gp, 0) + (l.stats[p.id]?.gp ?? 0);
+  const games = careerGames(l, p);
   if (ageOf(l, p) < 23 && games < l.config.games * 2) return "Not enough experience to file.";
   return null;
 }
@@ -316,7 +318,7 @@ const wouldMatch = (l: League, s: Sheet) =>
 function clubsSheet(l: League) {
   const to = pick(l, l.clubs);
   const targets = Object.values(l.players).filter(
-    (p) => p.clubId !== to.id && overall(p) >= 76 && !canSheet(l, p, to.id),
+    (p) => p.clubId !== to.id && overall(p) >= rated.regular && !canSheet(l, p, to.id),
   );
   if (to.id === l.user || to.plan === "Rebuilding" || !targets.length) return;
   const p = pick(l, targets),
@@ -353,7 +355,12 @@ export function restrictedDay(l: League) {
     );
   if (l.date === dates.file)
     for (const p of Object.values(l.players))
-      if (p.status === "rights" && overall(p) >= 71 && !canArbitrate(l, p) && roll(l) < 0.45)
+      if (
+        p.status === "rights" &&
+        overall(p) >= rated.replacement &&
+        !canArbitrate(l, p) &&
+        roll(l) < 0.45
+      )
         file(l, p, "player");
   for (const h of [...l.hearings]) {
     if (!h.award && l.date >= h.date) {

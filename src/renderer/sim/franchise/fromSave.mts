@@ -6,20 +6,18 @@ import type { RosterFile } from "./importer.mts";
 import { importReport, type ImportReport, type Outcome } from "./importReport.mts";
 import { nearClub } from "./towns.mts";
 import type { Ratings } from "./types.mts";
+import { imported } from "./scale.mts";
 
 /**
  * Turns an open NHL 27 save into a roster file. Nothing here changes the save, and the result stays
  * on this computer. The rating and potential scales are Project Chayka's own.
  */
 
-/**
- * NHL 27 rates its regulars higher and closer together than Project Chayka does. These centres and spreads
- * put them on the scale the match engine, salaries and trades are balanced for.
- */
+/** Puts an overall of NHL 27 on the scale the match engine, salaries and trades are balanced for. */
 export const toScale = (overall: number, goalie: boolean) => {
-  const [from, to, up] = goalie ? [83, 81, 1.1] : [83.5, 78.6, 1.4];
+  const { from, to, up, down } = goalie ? imported.goalie : imported.skater;
   const off = overall - from;
-  return clamp(Math.round(to + off * (off > 0 ? up : 0.85)), 30, 99);
+  return clamp(Math.round(to + off * (off > 0 ? up : down)), 30, 99);
 };
 /** What a player with each potential label becomes, on the save's scale */
 const ceilings: Record<string, number> = {

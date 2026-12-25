@@ -1,3 +1,4 @@
+import { bands } from "../franchise/scale.mts";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { Club } from "../franchise/types.mts";
 
@@ -157,7 +158,7 @@ export function Energy({ value }: { value: number | undefined }) {
 }
 /** Colour bands for ratings, the same thresholds everywhere. */
 export const Rating = ({ v }: { v: number }) => (
-  <b className="fx-rating" data-band={v >= 85 ? 4 : v >= 78 ? 3 : v >= 70 ? 2 : v >= 60 ? 1 : 0}>
+  <b className="fx-rating" data-band={bands.filter((b) => v >= b).length}>
     {v}
   </b>
 );

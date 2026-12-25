@@ -64,6 +64,9 @@ export const clubName = (c: Club) => (c.city + " " + c.nickname).trim();
 export const clubOf = (l: League, id: string | null) => l.clubs.find((c) => c.id === id)!;
 export const roster = (l: League, clubId: string, status: Player["status"] = "club") =>
   Object.values(l.players).filter((p) => p.clubId === clubId && p.status === status);
+/** Regular season and playoff games of a whole career, this season's regular games included */
+export const careerGames = (l: League, p: Player) =>
+  p.career.reduce((n, s) => n + s.gp, 0) + (l.stats[p.id]?.gp ?? 0);
 export const healthy = (l: League, p: Player) => !p.injury || p.injury.until <= l.date;
 export const onWaivers = (l: League, p: Player) => l.waivers.some((w) => w.playerId === p.id);
 /** Healthy, not suspended and not on waivers */

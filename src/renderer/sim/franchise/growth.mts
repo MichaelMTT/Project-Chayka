@@ -1,6 +1,7 @@
 import { ageOf, bell, clamp, group, overall, roll, tell } from "./core.mts";
 import { form, trait } from "./form.mts";
 import type { Focus, League, Player, Ratings, Staff } from "./types.mts";
+import { growth as scale } from "./scale.mts";
 
 const focusKeys: Record<Focus, (keyof Ratings)[]> = {
   Balanced: [],
@@ -110,10 +111,12 @@ export function reconsider(l: League) {
       ovr = overall(p),
       shape = form(l, p);
     if (age <= 24)
-      p.potential = Math.round(clamp(p.potential + bell(l) * 1.9 - 0.55 + shape * 0.4, ovr, 97));
+      p.potential = Math.round(
+        clamp(p.potential + bell(l) * 1.9 - 0.55 + shape * 0.4, ovr, scale.most),
+      );
     // Late bloomers. Many NHL regulars were late picks nobody expected much from at 18.
-    if (age >= 19 && age <= 24 && p.potential < 77 && roll(l) < 0.05) {
-      p.potential = Math.round(clamp(p.potential + 6 + roll(l) * 8, ovr, 86));
+    if (age >= 19 && age <= 24 && p.potential < scale.bloomFrom && roll(l) < 0.05) {
+      p.potential = Math.round(clamp(p.potential + 6 + roll(l) * 8, ovr, scale.bloomTo));
       shift(l, p, 2);
       if (p.clubId === l.user) up.push(p);
       continue;
@@ -122,7 +125,7 @@ export function reconsider(l: League) {
     const luck = roll(l);
     if (age <= 28 && luck < 0.045 + shape * 0.015) {
       const by = 2 + Math.floor(roll(l) * 3);
-      p.potential = clamp(p.potential + by, ovr, 97);
+      p.potential = clamp(p.potential + by, ovr, scale.most);
       shift(l, p, Math.min(by, p.potential - ovr));
       up.push(p);
     } else if (luck > 0.955 + shape * 0.01) {

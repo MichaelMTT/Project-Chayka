@@ -33,6 +33,7 @@ import {
   standing,
 } from "./market.mts";
 import type { Deal, League, Player } from "./types.mts";
+import { rated, prospect } from "./scale.mts";
 
 /** The decisions of clubs run by the computer, and the players who end their careers. */
 
@@ -42,7 +43,7 @@ const others = (l: League) => l.clubs.filter((c) => c.id !== l.user);
 export function quits(l: League, p: Player) {
   const age = ageOf(l, p);
   if (age < 33) return 0;
-  return clamp((age - 33) * 0.11 - (overall(p) - 74) * 0.028, age > 41 ? 0.6 : 0, 0.95);
+  return clamp((age - 33) * 0.11 - (overall(p) - rated.useful) * 0.028, age > 41 ? 0.6 : 0, 0.95);
 }
 /** Runs when contracts end, before the market opens, so nobody counts on a player who is done. */
 export function retirements(l: League) {
@@ -50,7 +51,7 @@ export function retirements(l: League) {
   for (const p of Object.values(l.players)) {
     if (p.status === "retired" || p.status === "pool" || p.contract) continue;
     if (roll(l) >= quits(l, p)) continue;
-    if (p.clubId === l.user || overall(p) >= 78) gone.push(p);
+    if (p.clubId === l.user || overall(p) >= rated.good) gone.push(p);
     retire(l, p);
   }
   if (gone.length)
@@ -87,19 +88,20 @@ export function keepOwn(l: League) {
       count = next.length;
     for (const p of own.sort((a, b) => overall(b) - overall(a))) {
       if (p.status === "rights") {
-        const ready = ageOf(l, p) >= 19 || p.potential >= 84;
-        if (ready && p.potential >= 68) sign(l, p, club.id, asks(l, p, club.id));
+        const ready = ageOf(l, p) >= 19 || p.potential >= prospect.early;
+        if (ready && p.potential >= prospect.sign) sign(l, p, club.id, asks(l, p, club.id));
         continue;
       }
       if (p.contract?.years !== 1 || p.contract.next) continue;
       const age = ageOf(l, p),
         ovr = overall(p);
       if (p.status === "minors") {
-        if (age < 25 && p.potential >= 73) sign(l, p, club.id, asks(l, p, club.id), true);
+        if (age < 25 && p.potential >= prospect.keep)
+          sign(l, p, club.id, asks(l, p, club.id), true);
         continue;
       }
       // The best players mostly stay. Depth is replaced more often, and older players still more.
-      let keep = restricted(l, p) ? 0.9 : clamp(0.42 + (ovr - 76) * 0.04, 0.2, 0.82);
+      let keep = restricted(l, p) ? 0.9 : clamp(0.42 + (ovr - rated.regular) * 0.04, 0.2, 0.82);
       if (age > 33) keep -= 0.2;
       // Unhappy players walk, and those at home mostly stay.
       keep += ((p.morale ?? 60) - 60) * 0.006 + (p.home === club.id ? 0.12 : 0);
@@ -124,7 +126,7 @@ export function keepOwn(l: League) {
   }
 }
 export const wantsClause = (l: League, p: Player, years: number) =>
-  overall(p) >= 81 && ageOf(l, p) >= 27 && years >= 3 && roll(l) < 0.45;
+  overall(p) >= rated.leading && ageOf(l, p) >= 27 && years >= 3 && roll(l) < 0.45;
 
 /** Each summer a club may pay to be rid of one deal that is far above what the player is worth. */
 /** Share of the cap in buyouts at which a computer club looks for another way out */
@@ -248,7 +250,7 @@ function tryTrade(l: League) {
       // The buyer's side: worth it when what arrives is close to what leaves.
       if (paid.get < paid.give * 0.8) return false;
       swap(l, deal);
-      if (overall(target) >= 83)
+      if (overall(target) >= rated.star)
         tell(
           l,
           "League",

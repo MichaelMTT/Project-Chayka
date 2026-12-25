@@ -29,6 +29,7 @@ import type {
   Staff,
   StaffRole,
 } from "./types.mts";
+import { depth, draft, growth, rated, lineup, pay } from "./scale.mts";
 
 export const defaultConfig = (): Config => ({
   name: "Chayka League",
@@ -153,7 +154,7 @@ export function makeRatings(l: { rng: number }, position: Position, target: numb
 }
 /** Yearly salary a player of this quality expects. */
 export function worth(ovr: number, c: Pick2) {
-  const share = 0.0082 + 0.132 * Math.max(0, (ovr - 70) / 22) ** 2.2;
+  const share = pay.base + pay.top * Math.max(0, (ovr - pay.from) / pay.span) ** pay.power;
   return Math.max(c.minimum, Math.round((c.cap * share) / 25000) * 25000);
 }
 type Pick2 = { cap: number; minimum: number };
@@ -169,7 +170,10 @@ export function makePlayer(
   const ratings = makeRatings(l, position, target);
   const now = overallAs(ratings, position);
   // Someone who is already a star at 22 has less left to gain than an average player.
-  const room = age >= 27 ? 0 : (27 - age) * (0.6 + roll(l) * 1.3) * clamp((92 - now) / 14, 0.1, 1);
+  const room =
+    age >= 27
+      ? 0
+      : (27 - age) * (0.6 + roll(l) * 1.3) * clamp((growth.full - now) / growth.span, 0.1, 1);
   return {
     id: "p" + ++l.serial,
     name: who.name,
@@ -190,7 +194,7 @@ export function makePlayer(
     birth: addDays(`${+date.slice(0, 4) - age}-${date.slice(5)}`, -between(l, 1, 360)),
     nation: who.nation,
     ratings,
-    potential: Math.round(clamp(now + room, now, 97)),
+    potential: Math.round(clamp(now + room, now, growth.most)),
     clubId: null,
     status: "free",
     contract: null,
@@ -259,12 +263,19 @@ export function makeClass(l: League, year: number) {
       "G",
     ] as Position[]);
     const rank = i / count;
-    const now = Math.round(clamp(66 - rank * 16 + bell(l) * 2.5, 40, 76));
+    const now = Math.round(clamp(draft.now - rank * draft.drop + bell(l) * 2.5, 40, 76));
     const p = makePlayer(l, position, now, 18, date);
     // A few future stars, some regulars and a long tail. Ceilings still move after the draft, on
     // average down, so the top has to start high enough to replace the stars who retire.
     p.potential = Math.round(
-      clamp(67.5 + 22 * Math.exp((-4.4 * rank) / deep) + strength + bell(l) * 3.5, now + 3, 97),
+      clamp(
+        draft.base +
+          draft.top * Math.exp((-draft.fall * rank) / deep) +
+          strength +
+          bell(l) * draft.luck,
+        now + 3,
+        growth.most,
+      ),
     );
     p.status = "pool";
     p.abilities = [];
@@ -337,65 +348,6 @@ export function makeClub(
   };
 }
 
-/**
- * Overall by place in the lineup, and how much clubs differ there. First-line players and starters
- * vary most and depth players are close to each other, as on NHL 27 rosters.
- */
-const targets: [Position[], [number, number][]][] = [
-  [
-    ["C"],
-    [
-      [87, 4.5],
-      [82, 3.2],
-      [78.5, 1.8],
-      [76.5, 1.5],
-    ],
-  ],
-  [
-    ["LW"],
-    [
-      [84.5, 4],
-      [79.5, 2.5],
-      [77, 1.5],
-      [75.5, 1.2],
-    ],
-  ],
-  [
-    ["RW"],
-    [
-      [84.5, 4],
-      [79.5, 2.5],
-      [77, 1.5],
-      [75.5, 1.2],
-    ],
-  ],
-  [
-    ["LD"],
-    [
-      [84.5, 3.2],
-      [80, 1.6],
-      [77, 1.5],
-    ],
-  ],
-  [
-    ["RD"],
-    [
-      [84.5, 3.2],
-      [80, 1.6],
-      [77, 1.5],
-    ],
-  ],
-  [
-    ["G"],
-    [
-      [84.5, 3.2],
-      [79, 1.9],
-    ],
-  ],
-  [["C"], [[75, 1.4]]],
-  [["LW"], [[74.5, 1.2]]],
-  [["LD"], [[74.5, 1.6]]],
-];
 export function emptyLeague(config: Config, clubs: Club[], rng: number): League {
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
@@ -449,16 +401,16 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
     const tilt = bell(l) * 1.1;
     club.plan = tilt > 1 ? "Contending" : tilt < -1.2 ? "Rebuilding" : "Building";
     const add = (position: Position, target: number, age: number, status: "club" | "minors") => {
-      const p = makePlayer(l, position, Math.round(clamp(target, 50, 96)), age, l.date);
+      const p = makePlayer(l, position, Math.round(clamp(target, 50, depth.best)), age, l.date);
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
       l.players[p.id] = p;
     };
-    for (const [[position], list] of targets)
+    for (const [[position], list] of lineup)
       for (const [t, spread] of list)
         add(
           position,
-          Math.min(96, t + tilt + bell(l) * spread),
+          Math.min(depth.best, t + tilt + bell(l) * spread),
           clamp(Math.round(27 + bell(l) * 4), 20, 38),
           "club",
         );
@@ -476,7 +428,7 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
       "G",
       "G",
     ] as Position[])
-      add(position, 69.5 + bell(l) * 2.7, between(l, 19, 25), "minors");
+      add(position, depth.minors[0] + bell(l) * depth.minors[1], between(l, 19, 25), "minors");
     fixNumbers(
       l,
       Object.values(l.players).filter((p) => p.clubId === club.id),
@@ -486,7 +438,7 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
     const p = makePlayer(
       l,
       pick(l, ["C", "LW", "RW", "LD", "RD", "G"] as Position[]),
-      Math.round(69 + bell(l) * 2.6),
+      Math.round(depth.free[0] + bell(l) * depth.free[1]),
       between(l, 23, 36),
       l.date,
     );
@@ -508,7 +460,7 @@ export function finishLeague(l: League) {
     p.abilities ??= starting(p);
     // Plans and home clubs have to be known before a player can say where he will not go.
     if (l.source.kind === "original" && p.contract && !p.contract.entry && p.status === "club")
-      if (overall(p) >= 81 && ageOn(p.birth, l.date) >= 27 && trait(p.id, 53) < 0.5)
+      if (overall(p) >= rated.leading && ageOn(p.birth, l.date) >= 27 && trait(p.id, 53) < 0.5)
         p.contract.clause = makeClause(l, p, usualClause(p));
   }
   for (const club of l.clubs) {
