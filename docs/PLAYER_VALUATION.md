@@ -91,4 +91,16 @@ Clubs add this up for their whole lineup (`src/renderer/sim/franchise/lift.mts`)
 
 **Do they get better?** `node scripts/clublab.mjs 6 5` lets clubs with the new judgement play in the same leagues as clubs with the old one, 12 leagues of 16 clubs and 41,741 games. Lead in points per club, with one standard error: 2.0 ± 1.6, 2.0 ± 1.7, 2.2 ± 1.0, 3.1 ± 1.8 and 4.7 ± 1.0 in seasons one to five.
 
-Files: `docs/validation/lift-0.5.0.json` and `docs/validation/clubs-0.2.2.json`.
+**Does the league stay healthy?** Yes. Two careers of 50 seasons on the match engine: 17,724 games, no club over the cap, no problem found. Four leagues of 32 clubs over 31 seasons with the stand-in engine, last ten seasons against 0.2.0:
+
+| | 0.2.0 | 0.2.2 |
+| --- | --- | --- |
+| First to fourth line | 88.6, 83.6, 80.4, 78.3 | 88.4, 83.3, 80.3, 77.7 |
+| Starter and backup | 87.0, 82.1 | 86.5, 81.0 |
+| Payroll against the cap | 94.2% | 90.5% |
+| Bought-out salary against the cap | 1.3% | 1.1% |
+| Trades a season | 75 | 69 |
+
+Clubs spend less on backups and fourth lines, as they should by the table above, and leave more cap space.
+
+Files: `docs/validation/league-0.2.2.json`, `docs/validation/careers-0.2.2.json`, `docs/validation/lift-0.5.0.json` and `docs/validation/clubs-0.2.2.json`.
