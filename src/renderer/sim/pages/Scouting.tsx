@@ -1,145 +1,23 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { ageOf, clubName, clubOf, group, shortDate } from "../franchise/core.mts";
+import { shortDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
 import { entryDeal } from "../franchise/market.mts";
 import { nations } from "../franchise/names.mts";
-import {
-  assignScout,
-  compareLimit,
-  draftPlayer,
-  listed,
-  onClock,
-  prospects,
-  rankListed,
-  report,
-  runDraft,
-  shortlist,
-  sortListed,
-} from "../franchise/scouting.mts";
+import { assignScout, rankListed, shortlist, sortListed } from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
-import { basicCols, ClubCell, nameCol } from "../ui/bits";
-import { Empty, Pick, Tabs } from "../ui/parts";
+import { basicCols, nameCol } from "../ui/bits";
+import { Pick, Tabs } from "../ui/parts";
 import { act, openPlayer, use, useTab } from "../ui/store";
-import { Table, type Col } from "../ui/Table";
+import { Table } from "../ui/Table";
+import { aboutCols, button, mineCol, ProspectList, rankCol, useBoard } from "./ProspectBoard";
 import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
 export { span };
 
-const tabs = ["Prospects", "Shortlist", "Compare", "Draft", "Scouts", "Unsigned picks"] as const;
+const tabs = ["Prospects", "Shortlist", "Compare", "Scouts", "Unsigned picks"] as const;
 export function Scouting({ l }: { l: League }) {
   const [tab, setTab] = useTab("Scouting", tabs);
-  const [kind, setKind] = useState<"All" | "Shortlist" | "F" | "D" | "G">("All");
-  const [chosen, setChosen] = useState<string[]>([]);
-  const board = useMemo(() => {
-    const own = new Map(listed(l).map((id, i) => [id, i + 1]));
-    return prospects(l)
-      .map((p) => ({ p, r: report(l, p) }))
-      .sort((a, b) => b.r.rank - a.r.rank)
-      .map((x, i): Row => ({ ...x, rank: i + 1, mine: own.get(x.p.id) ?? null }));
-  }, [l]);
-  const own = board.filter((r) => r.mine).sort((a, b) => a.mine! - b.mine!);
-  // Someone who was drafted meanwhile drops out.
-  const compared = chosen.flatMap((id) => board.find((r) => r.p.id === id) ?? []);
-  const compare = (id: string) =>
-    setChosen(
-      chosen.includes(id)
-        ? chosen.filter((x) => x !== id)
-        : [...compared.map((r) => r.p.id), id].slice(0, compareLimit),
-    );
-  const clock = onClock(l);
-  const mine = clock?.clubId === l.user;
-  const rows = board.filter(({ p }) =>
-    kind === "All"
-      ? true
-      : kind === "Shortlist"
-        ? l.scouting.list.includes(p.id)
-        : kind === "F"
-          ? "CW".includes(group(p.position))
-          : group(p.position) === kind,
-  );
-  const listButton = (r: Row) => (
-    <button aria-pressed={!!r.mine} onClick={() => use(shortlist(l, r.p.id))}>
-      {r.mine ? "On shortlist" : "Shortlist"}
-    </button>
-  );
-  const compareButton = (r: Row) => {
-    const on = compared.includes(r);
-    return (
-      <button
-        aria-pressed={on}
-        disabled={!on && compared.length >= compareLimit}
-        title={
-          !on && compared.length >= compareLimit
-            ? `You can compare up to ${compareLimit} prospects.`
-            : undefined
-        }
-        onClick={() => compare(r.p.id)}
-      >
-        {on ? "Comparing" : "Compare"}
-      </button>
-    );
-  };
-  const draftButton = (r: Row) => (
-    <button
-      className="primary"
-      onClick={() => act((x) => draftPlayer(x, r.p.id), `${r.p.name} drafted.`)}
-    >
-      Draft
-    </button>
-  );
-  const about: Col<Row>[] = [
-    {
-      key: "name",
-      label: "Player",
-      text: true,
-      value: (r) => r.p.name,
-      show: (r) => (
-        <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
-          {r.p.name}
-        </button>
-      ),
-    },
-    { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
-    { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
-    { key: "nat", label: "Nation", text: true, value: (r) => r.p.nation },
-    {
-      key: "now",
-      label: "Overall now",
-      value: (r) => r.r.now[0] + r.r.now[1],
-      show: (r) => span(r.r.now),
-    },
-    {
-      key: "top",
-      label: "Potential",
-      value: (r) => r.r.ceiling[0] + r.r.ceiling[1],
-      show: (r) => <b>{span(r.r.ceiling)}</b>,
-    },
-    { key: "known", label: "Scouted", value: (r) => r.r.known, show: (r) => r.r.known + "%" },
-  ];
-  const rankCol: Col<Row> = {
-    key: "rank",
-    label: "Scouts",
-    title: "The rank your scouts give",
-    value: (r) => -r.rank,
-    show: (r) => r.rank,
-  };
-  const mineCol: Col<Row> = {
-    key: "mine",
-    label: "Mine",
-    title: "The rank on your shortlist",
-    value: (r) => r.mine && -r.mine,
-    show: (r) => r.mine ?? "—",
-  };
-  const button = (key: string, show: (r: Row) => ReactNode): Col<Row> => ({
-    key,
-    label: "",
-    value: () => null,
-    show,
-  });
-  const buttons = [button("list", listButton), button("compare", compareButton)];
-  // Beside the name, where a narrow window cannot hide it.
-  if (mine) about.splice(1, 0, button("draft", draftButton));
-  const cols = [rankCol, mineCol, ...about, ...buttons];
+  const of = useBoard(l);
+  const { own, compared, compare, listButton, compareButton } = of;
   const place = (r: Row, to: number) => act((x) => rankListed(x, r.p.id, to));
   const ownCols = [
     mineCol,
@@ -168,7 +46,7 @@ export function Scouting({ l }: { l: League }) {
         </button>
       </span>
     )),
-    ...about.filter((c) => c.key !== "nat"),
+    ...aboutCols(l).filter((c) => c.key !== "nat"),
     rankCol,
     button("off", (r) => (
       <button
@@ -178,27 +56,8 @@ export function Scouting({ l }: { l: League }) {
         Remove
       </button>
     )),
-    ...buttons.slice(1),
+    button("compare", compareButton),
   ];
-  const filter = (
-    <Pick
-      label="Show"
-      value={kind}
-      list={["All", "Shortlist", "F", "D", "G"] as const}
-      names={{ All: "Everyone", F: "Forwards", D: "Defenders", G: "Goalies" }}
-      onChange={setKind}
-    />
-  );
-  const table = (
-    <Table
-      label="Prospects"
-      rows={rows}
-      id={(r) => r.p.id}
-      sort={{ key: "rank", dir: -1 }}
-      cols={cols}
-      empty={board.length ? "Nobody matches." : "The next draft class arrives at training camp."}
-    />
-  );
   return (
     <main className="work fx-page">
       <div className="fx-head">
@@ -218,15 +77,11 @@ export function Scouting({ l }: { l: League }) {
         }}
       />
       {tab === "Prospects" && (
-        <>
-          <div className="fx-actions">
-            {filter}
-            <span className="fx-muted">
-              Ranges narrow as your scouts watch more. You never see a prospect's exact rating.
-            </span>
-          </div>
-          {table}
-        </>
+        <ProspectList l={l} of={of}>
+          <span className="fx-muted">
+            Ranges narrow as your scouts watch more. You never see a prospect's exact rating.
+          </span>
+        </ProspectList>
       )}
       {tab === "Shortlist" && (
         <>
@@ -258,67 +113,10 @@ export function Scouting({ l }: { l: League }) {
               <button aria-label={`Remove ${r.p.name}`} onClick={() => compare(r.p.id)}>
                 Remove
               </button>
-              {mine && draftButton(r)}
             </span>
           )}
         />
       )}
-      {tab === "Draft" &&
-        (!l.draft ? (
-          <Order l={l} />
-        ) : (
-          <>
-            <div className="fx-clock">
-              {clock ? (
-                <>
-                  <strong>
-                    Round {clock.round}, pick {clock.overall}
-                  </strong>
-                  <span>
-                    {mine
-                      ? "You are on the clock."
-                      : `${clubName(clubOf(l, clock.clubId))} are on the clock.`}
-                  </span>
-                  {!mine && (
-                    <button className="primary" onClick={() => act((x) => runDraft(x))}>
-                      Go to my next pick
-                    </button>
-                  )}
-                  <button
-                    onClick={() =>
-                      confirm("Let the assistant make your remaining picks?") &&
-                      act((x) => runDraft(x, true), "The draft is over.")
-                    }
-                  >
-                    Finish the draft
-                  </button>
-                </>
-              ) : (
-                <strong>The draft is over</strong>
-              )}
-            </div>
-            <div className="fx-columns fx-draft">
-              <section>
-                <div className="fx-actions">{filter}</div>
-                {table}
-              </section>
-              <section>
-                <h2>Picks made</h2>
-                <ol className="fx-list" tabIndex={0} aria-label="Picks made">
-                  {[...l.draft.made].reverse().map((m) => (
-                    <li key={m.overall} data-mine={m.clubId === l.user || undefined}>
-                      <span>{m.overall}</span>
-                      <ClubCell l={l} id={m.clubId} />
-                      <button className="fx-name" onClick={() => openPlayer(m.playerId)}>
-                        {l.players[m.playerId]?.name}
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            </div>
-          </>
-        ))}
       {tab === "Scouts" && (
         <Table
           label="Scouts"
@@ -379,29 +177,5 @@ export function Scouting({ l }: { l: League }) {
         />
       )}
     </main>
-  );
-}
-function Order({ l }: { l: League }) {
-  const picks = l.picks
-    .filter((k) => k.owner === l.user)
-    .sort((a, b) => a.year - b.year || a.round - b.round);
-  return picks.length ? (
-    <Table
-      label="Your picks"
-      rows={picks}
-      id={(k) => k.id}
-      cols={[
-        { key: "year", label: "Draft", text: true, value: (k) => k.year },
-        { key: "round", label: "Round", value: (k) => k.round },
-        {
-          key: "from",
-          label: "Original club",
-          text: true,
-          value: (k) => clubName(clubOf(l, k.original)),
-        },
-      ]}
-    />
-  ) : (
-    <Empty>You hold no picks.</Empty>
   );
 }

@@ -27,7 +27,7 @@ export function ProspectCompare({
     return (
       <Empty>
         {rows.length ? `${rows[0].p.name} is chosen. Choose one more prospect` : "Choose prospects"}{" "}
-        with Compare on the Prospects or Shortlist tab. You can compare up to {compareLimit}.
+        with Compare in a list of prospects. You can compare up to {compareLimit}.
       </Empty>
     );
   const ranged = (label: string, of: (r: Report) => [number, number]) => {

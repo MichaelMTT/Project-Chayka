@@ -31,7 +31,7 @@ const titles: [RegExp, (l: League) => Subject][] = [
   [/( are champions|^Award winners improve)$/, () => page("League", "History")],
   [/^Breakout players$/, () => page("League", "Clubs")],
   [/^Retirements$/, () => page("League", "Statistics")],
-  [/^Draft day$/, (l) => page("Scouting", l.draft ? "Draft" : "Unsigned picks")],
+  [/^Draft day$/, (l) => (l.draft ? page("Draft") : page("Scouting", "Unsigned picks"))],
 ];
 /** For a message nobody thought of yet */
 const usual: Record<News["kind"], Subject> = {

@@ -7,6 +7,7 @@ import {
   Handshake,
   House,
   Inbox as InboxIcon,
+  ListOrdered,
   Search,
   Settings2,
   Telescope,
@@ -26,6 +27,7 @@ import { MatchCentre } from "./match/MatchCentre";
 import { Analytics } from "./pages/Analytics";
 import { Calendar } from "./pages/Calendar";
 import { Contracts } from "./pages/Contracts";
+import { Draft } from "./pages/Draft";
 import { Finances } from "./pages/Finances";
 import { GamePage } from "./pages/GamePage";
 import { Home } from "./pages/Home";
@@ -62,6 +64,7 @@ const icons = {
   Contracts: Wallet,
   Transactions: ArrowLeftRight,
   Scouting: Telescope,
+  Draft: ListOrdered,
   League: Trophy,
   Analytics: ChartNoAxesCombined,
   Staff: UserCog,
@@ -77,6 +80,7 @@ const views = {
   Contracts,
   Transactions,
   Scouting,
+  Draft,
   League: LeaguePage,
   Analytics,
   Staff: StaffPage,

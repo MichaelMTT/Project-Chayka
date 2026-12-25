@@ -27,6 +27,7 @@ export const pages = [
   "Contracts",
   "Transactions",
   "Scouting",
+  "Draft",
   "League",
   "Analytics",
   "Staff",
