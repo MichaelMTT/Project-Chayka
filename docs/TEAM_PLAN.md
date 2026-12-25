@@ -23,8 +23,11 @@ A version is closed when both parts are merged. There are no dates yet. Fill in 
 | **0.4.0** Extra attacker | A unit for a pulled goalie, and a pulled goalie that helps | Nothing yet | |
 | **0.4.1** Moments | Watch a recorded game again by its moments | Nothing yet | |
 | **0.4.2** Coaching feedback | After a game: what worked, what did not, from its numbers | Nothing yet | |
+| **0.5.0** Prospect leagues | Junior and college leagues where prospects play and score | Nothing yet | |
+| **0.5.1** World juniors | A tournament of national junior teams on the match engine, which can be watched | Nothing yet | |
+| **0.5.2** Scouting by numbers | Nothing | Show each prospect's league and points on the Scouting page and in the comparison | |
 
-**Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.4.2 are in the [roadmap](../ROADMAP.md).
+**Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.5.2 are in the [roadmap](../ROADMAP.md).
 
 ## What each step must show
 
@@ -42,6 +45,9 @@ A version is closed when both parts are merged. There are no dates yet. Fill in 
 | 0.4.0 | The chosen six play, goals stay on target, older recordings still open | |
 | 0.4.1 | Every goal of a recorded game can be watched with one click | |
 | 0.4.2 | Every sentence can be traced to a number of that game | |
+| 0.5.0 | Points add up with the results, careers stay small, the main league does not change | |
+| 0.5.1 | A whole tournament is played, its games can be watched, and nobody plays twice in a day | |
+| 0.5.2 | | The numbers match the League page, and true ratings still never appear |
 
 ## Who changes what
 
@@ -61,6 +67,9 @@ The owner may edit the file during that version. Anyone else asks first.
 | 0.4.0 | `live.mts`, `contract.mts`, `lines.mts`, `LineEditor.tsx` | |
 | 0.4.1 | `match/`, `GamePage.tsx` | |
 | 0.4.2 | A new rules file, `GamePage.tsx` | |
+| 0.5.0 | New `world.mts`, `worldClubs.mts`, `World.tsx`. One line each in `season.mts`, `League.tsx`, `PlayerPage.tsx` | |
+| 0.5.1 | New tournament files, `world.mts`, `season.mts`, `store.ts` | |
+| 0.5.2 | No game code | `Scouting.tsx`, `ProspectCompare.tsx` |
 
 In 0.1.3 both of us come near `market.mts`, because it reads `career` for games played. Michael makes that one change for jsim19.
 
@@ -217,16 +226,6 @@ Nothing to do.
 - `ProspectBoard.tsx` holds the list of prospects for both pages, so new columns are added once.
 - For Michael: one word changed in `season.mts`, where `blocker` now names the page Draft. The navigation bar is full at 1024 pixels: about 18 pixels are left.
 
-### 0.3.1
-
-#### Michael
-
-Nothing to do.
-
-#### jsim19
-
-Nothing yet.
-
 ### 0.4.0
 
 #### Michael
@@ -261,6 +260,44 @@ Nothing yet.
 #### jsim19
 
 Nothing yet.
+
+### 0.5.0
+
+#### Michael
+
+- Draft prospects and unsigned picks play in four invented junior and college leagues, with standings, goals, assists and save percentages. See League, Prospects, and the page of each prospect. Existing careers catch up on the season with the next day. [Pull request 30](https://github.com/MichaelMTT/Project-Chayka/pull/30)
+- Points are a clue about a player and not a rating, so scouting still matters.
+- For jsim19: `worldLines(l, p)` in `world.mts` gives a prospect's seasons, this one first. Season lines of retired players are dropped, in line with your totals. The new fields are optional, so the career format does not change.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.5.1
+
+#### Michael
+
+- The world juniors: six national teams of players under 20, from December 26 to January 5, on the match engine. League, World juniors shows results, the table, scorers and earlier winners, and every game can be watched. Two messages tell you when it begins and who won. [Pull request 31](https://github.com/MichaelMTT/Project-Chayka/pull/31)
+- A tournament is also a season line on the player's page.
+- For jsim19: the two messages are of the kind "Scouting", in case your inbox groups them.
+
+#### jsim19
+
+Nothing yet.
+
+### 0.5.2
+
+#### Michael
+
+Nothing to do.
+
+#### jsim19
+
+- Scouting and Draft show each prospect's league, games, points and points per game, or the save percentage of a goalie. Point at the league to see the club. [Pull request 35](https://github.com/MichaelMTT/Project-Chayka/pull/35)
+- The comparison adds the club, goals and assists, the season before and the world juniors.
+- The numbers are the season lines of the League page, read by `prospectNumbers.mts`. A test compares both pages. Another checks that a row holds only the scouts' ranges and results.
+- The inbox opens the World juniors tab for its two messages, and the calendar shows the tournament.
+- For Michael: this branch brings your 0.4.0 to 0.5.1 together with my 0.2.3 to 0.3.1. Two lists had conflicts, in `types.mts` and `League.tsx`. No game code of yours changed.
 
 ## Prompt for jsim19
 

@@ -45,6 +45,8 @@ const usual: Record<News["kind"], Subject> = {
 
 export function subjectOf(l: League, n: News): Subject {
   const p = n.playerId ? l.players[n.playerId] : undefined;
+  // The message about the winners carries the top scorer, but it is about the tournament.
+  if (/world juniors( begin)?$/.test(n.title)) return page("League", "World juniors");
   if (p) {
     // While there is something to answer, the message opens the place to answer it.
     if (l.offers.some((o) => o.players[1].includes(p.id)) && / make an offer$/.test(n.title))

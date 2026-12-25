@@ -75,6 +75,7 @@ test("messages without a player open their own place, not only a page for their 
     ["Northport Aurora are champions", "League", "League/History"],
     ["Draft day", "Scouting", "Scouting/Unsigned picks"],
     ["Something new", "Scouting", "Scouting"],
+    ["The world juniors begin", "Scouting", "League/World juniors"],
   ])
     assert.equal(goes(title, kind), to, title);
   l.series = [{}];
@@ -98,6 +99,7 @@ test("a message opens the place to answer while there is an answer to give", asy
   ];
   assert.equal(to("Harbor make an offer"), "Transactions/Offers");
   assert.equal(to(`${p.name} is hurt`), p.id);
+  assert.equal(to("Canada win the world juniors"), "League/World juniors");
   l.hearings = [{ playerId: p.id, clubId: l.user, date: l.date, club: 1, player: 2 }];
   assert.equal(to(`${p.name} files for arbitration`), "Contracts/Restricted");
   assert.equal(to(`Award for ${p.name}: 3 years`), "Contracts/Restricted");
@@ -140,6 +142,7 @@ test("the calendar holds the dates of the year and what waits for the user", asy
   assert.ok(on(d.draft).includes("Draft"));
   assert.ok(on(d.market).includes("Free agency"));
   assert.deepEqual(on(d.camp).sort(), ["Camp", "Development"]);
+  assert.deepEqual(on(`${l.season}-12-26`), ["World juniors"]);
   l.config.tradeDeadline = false;
   assert.deepEqual(on(d.deadline), []);
   const p = x.roster(l, l.user)[0],
