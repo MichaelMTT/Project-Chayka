@@ -1,0 +1,45 @@
+{
+ "engine": "0.5.0",
+ "leagues": 12,
+ "seasons": 5,
+ "from": 1,
+ "games": 41741,
+ "table": [
+  {
+   "season": 1,
+   "points": 1.96,
+   "error": 1.56,
+   "goals": 8.5,
+   "lineup": 0
+  },
+  {
+   "season": 2,
+   "points": 1.96,
+   "error": 1.74,
+   "goals": 6.3,
+   "lineup": 2
+  },
+  {
+   "season": 3,
+   "points": 2.22,
+   "error": 1.03,
+   "goals": 8.4,
+   "lineup": 5
+  },
+  {
+   "season": 4,
+   "points": 3.07,
+   "error": 1.79,
+   "goals": 10.8,
+   "lineup": 3.8
+  },
+  {
+   "season": 5,
+   "points": 4.68,
+   "error": 0.99,
+   "goals": 14.6,
+   "lineup": 2.8
+  }
+ ],
+ "seconds": 627
+}

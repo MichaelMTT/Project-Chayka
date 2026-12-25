@@ -61,4 +61,46 @@ On-ice results count for half at 350 even-strength minutes.
 - Different baselines for other leagues, because there are none yet.
 - Real hockey. Everything was checked against this game's own engine.
 
-Clubs run by the computer do not use these values. They judge players by rating, age and contract. Using value there is planned for 0.2, see the [roadmap](../ROADMAP.md).
+## How clubs use it (0.2.2)
+
+Two questions were asked before clubs were allowed to use value.
+
+**Does value say more about a player than the rating does?** No. `node scripts/regardlab.mjs 2` plays the same season twice, the second time with the players dealt out to other clubs. What a player did beyond the rating in one season hardly comes back in the other:
+
+| | Players | Correlation |
+| --- | --- | --- |
+| Forwards | 746 | 0.02 |
+| Defenders | 396 | 0.04 |
+| Goalies | 59 | 0.19 |
+
+The 0.5 to 0.6 in the table above is mostly the teammates, who are the same in both halves of a season. A club that paid for it would pay for somebody else's work. So clubs do not look at a player's value, and neither should you when you buy.
+
+**What is a point of rating worth on the ice?** That depends on the place in the lineup. `node scripts/liftlab.mjs 4800` plays the same games with one unit made weaker. Goals over 82 games for one point of quality in one player, with one standard error:
+
+| | Measured | Used by clubs |
+| --- | --- | --- |
+| First to fourth line | 1.43 ± 0.18, 0.86 ± 0.25, 0.58 ± 0.24, 0.11 ± 0.21 | 1.4, 0.9, 0.55, 0.2 |
+| First to third pair | 0.97 ± 0.29, 0.68 ± 0.38, 0.17 ± 0.34 | 0.95, 0.65, 0.35 |
+| Goalie who plays every game | 2.95 ± 0.46 | 2.4 for the starter, 0.6 for the backup |
+
+Clubs add this up for their whole lineup (`src/renderer/sim/franchise/lift.mts`):
+
+- **Free agents:** the one who adds most goals for the money, instead of the one furthest above the last player who dresses.
+- **Trades:** a club buys only what makes its lineup better. A contender asks for more when a deal leaves a hole, and rebuilding clubs do not mind.
+- **Own contracts:** the players the lineup would miss most come first.
+
+**Do they get better?** `node scripts/clublab.mjs 6 5` lets clubs with the new judgement play in the same leagues as clubs with the old one, 12 leagues of 16 clubs and 41,741 games. Lead in points per club, with one standard error: 2.0 ± 1.6, 2.0 ± 1.7, 2.2 ± 1.0, 3.1 ± 1.8 and 4.7 ± 1.0 in seasons one to five.
+
+**Does the league stay healthy?** Yes. Two careers of 50 seasons on the match engine: 17,724 games, no club over the cap, no problem found. Four leagues of 32 clubs over 31 seasons with the stand-in engine, last ten seasons against 0.2.0:
+
+| | 0.2.0 | 0.2.2 |
+| --- | --- | --- |
+| First to fourth line | 88.6, 83.6, 80.4, 78.3 | 88.4, 83.3, 80.3, 77.7 |
+| Starter and backup | 87.0, 82.1 | 86.5, 81.0 |
+| Payroll against the cap | 94.2% | 90.5% |
+| Bought-out salary against the cap | 1.3% | 1.1% |
+| Trades a season | 75 | 69 |
+
+Clubs spend less on backups and fourth lines, as they should by the table above, and leave more cap space.
+
+Files: `docs/validation/league-0.2.2.json`, `docs/validation/careers-0.2.2.json`, `docs/validation/lift-0.5.0.json` and `docs/validation/clubs-0.2.2.json`.

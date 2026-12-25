@@ -29,11 +29,13 @@ import {
   payroll,
   pickValue,
   playerValue,
+  project,
   release,
   restricted,
   sign,
   standing,
 } from "./market.mts";
+import { gained, ratingOnly, strength } from "./lift.mts";
 import type { Deal, League, Player } from "./types.mts";
 import { rated, prospect } from "./scale.mts";
 
@@ -88,7 +90,19 @@ export function keepOwn(l: League) {
         l.dead.reduce((n, d) => n + (d.clubId === club.id && d.years > 1 ? d.amount : 0), 0),
       ),
       count = next.length;
-    for (const p of own.sort((a, b) => quality(b) - quality(a))) {
+    // What the lineup would miss without each of them. A starting goalie comes before a winger.
+    const now = own.filter((p) => p.status === "club");
+    const missed = new Map(
+      now.map((p) => [
+        p.id,
+        gained(
+          now.filter((q) => group(q.position) === group(p.position)),
+          p,
+        ),
+      ]),
+    );
+    const rank = (p: Player) => (ratingOnly.has(club.id) ? 0 : (missed.get(p.id) ?? 0));
+    for (const p of own.sort((a, b) => rank(b) - rank(a) || quality(b) - quality(a))) {
       if (p.status === "rights") {
         const ready = ageOf(l, p) >= 19 || promise(p) >= prospect.early;
         if (ready && promise(p) >= prospect.sign) sign(l, p, club.id, asks(l, p, club.id));
@@ -250,6 +264,11 @@ function tryTrade(l: League) {
       });
       // The buyer's side: worth it when what arrives is close to what leaves.
       if (paid.get < paid.give * 0.8) return false;
+      // Nobody gives up a future to end up with a weaker lineup.
+      if (!ratingOnly.has(buyer.id)) {
+        const { after } = project(l, deal);
+        if (strength(after, buyer.id) - strength(l, buyer.id) < 1) return false;
+      }
       swap(l, deal);
       if (quality(target) >= rated.star)
         tell(

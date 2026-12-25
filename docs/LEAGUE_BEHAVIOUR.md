@@ -12,6 +12,8 @@ Rules live in `sim/franchise/clubs.mts` (clubs run by the computer), `market.mts
 ## Trades between other clubs
 About 55 to 75 a year: most before the deadline, at the draft and in early July. Near the deadline, clubs low in the table sell expiring contracts for picks and prospects. Trades of players rated 83 or more appear in News.
 
+Since 0.2.2 a club judges a player by the goals he adds to its own lineup, see [PLAYER_VALUATION](PLAYER_VALUATION.md#how-clubs-use-it-022). It pays most for a starting goalie and a first line, and little for a fourth.
+
 ## Ratings and growth
 Rules are in `growth.mts`.
 - A new league copies the spread measured on NHL 27 rosters: first-line players and starters differ most, depth players least.

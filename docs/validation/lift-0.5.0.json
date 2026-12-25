@@ -1,0 +1,71 @@
+{
+ "engine": "0.5.0",
+ "games": 4800,
+ "down": 8,
+ "from": 61,
+ "line1": {
+  "minutes": 19.2,
+  "points": 8.13,
+  "goals": 0.426,
+  "error": 0.054,
+  "perPoint": 1.43,
+  "perPointError": 0.18
+ },
+ "line2": {
+  "minutes": 16.8,
+  "points": 5.95,
+  "goals": 0.188,
+  "error": 0.054,
+  "perPoint": 0.86,
+  "perPointError": 0.25
+ },
+ "line3": {
+  "minutes": 13.7,
+  "points": 6.16,
+  "goals": 0.131,
+  "error": 0.053,
+  "perPoint": 0.58,
+  "perPointError": 0.24
+ },
+ "line4": {
+  "minutes": 10.5,
+  "points": 6.94,
+  "goals": 0.028,
+  "error": 0.053,
+  "perPoint": 0.11,
+  "perPointError": 0.21
+ },
+ "pair1": {
+  "minutes": 22.8,
+  "points": 7.46,
+  "goals": 0.176,
+  "error": 0.053,
+  "perPoint": 0.97,
+  "perPointError": 0.29
+ },
+ "pair2": {
+  "minutes": 19.6,
+  "points": 5.71,
+  "goals": 0.095,
+  "error": 0.053,
+  "perPoint": 0.68,
+  "perPointError": 0.38
+ },
+ "pair3": {
+  "minutes": 15.7,
+  "points": 6.41,
+  "goals": 0.026,
+  "error": 0.054,
+  "perPoint": 0.17,
+  "perPointError": 0.34
+ },
+ "goalie": {
+  "minutes": 60,
+  "points": 7.3,
+  "goals": 0.263,
+  "error": 0.041,
+  "perPoint": 2.95,
+  "perPointError": 0.46
+ },
+ "seconds": 512
+}
