@@ -1,55 +1,50 @@
-# Blue Line
+# Project Chayka
 
-A Windows companion for NHL 27 franchise mode. Blue Line reads your franchise save and gives you one place for rosters, lineups, contracts, statistics, scouting and results. It can also write a limited set of verified edits back to a save. You play and simulate in the game.
+An independent hockey management game for Windows. Run a club for as many seasons as you like: lines and tactics, contracts and the cap, trades, scouting and the draft, staff, and games you can watch or simulate. It needs no other game, no save file, no account and no network.
 
-## Install
+Clubs and players are original. You can also start from your own roster file.
 
-Download `Blue-Line-Setup.exe` from the private [releases](https://github.com/MichaelMTT/blue-line/releases). The installer is unsigned, installs per user and needs nothing else. Blue Line checks for updates through a GitHub account with repository access.
+## Play
 
-See the [user guide](docs/USER_GUIDE.md) for setup, edits, backups and peer sessions.
+Unpack `Project-Chayka-<version>-portable.zip` and run `Project Chayka.exe`, or run `Project-Chayka-Setup.exe` to install for your Windows account. Builds are unsigned, so Windows may warn you.
 
-> Close the game before you overwrite or restore a save, and try new edits on a disposable franchise first.
+Careers save on your computer after every change, with earlier copies made each month. See [saving](docs/ARCHITECTURE.md#saving).
 
 ## Develop
 
-You need Windows, Node 22.18 or newer and Python 3.12. `scripts/launch/Set up Blue Line.cmd` runs these steps for you.
+You need Windows and Node 22.18 or newer.
 
 ```powershell
-py -3.12 -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
-py -m pip install Pillow
 npm ci
 npm start
 ```
 
 | Command | What it does |
 | --- | --- |
-| `npm start` | Build the interface and open the app |
-| `npm run build` | Type check and build the interface into `dist/` |
-| `npm test` | Run the JavaScript and Python tests |
-| `npm run format` | Format the JavaScript, TypeScript and CSS |
-| `npm run package` | Build the Windows installer into `release/` |
+| `npm start` | Build and open the game |
+| `npm run dev` | Serve the game in a browser with live reload |
+| `npm run test:js` | JavaScript tests, about 10 seconds |
+| `npm run smoke` | Build, then play a week in the real app and reload the career |
+| `npm run package` | Portable zip and installer in `release/` |
+| `node scripts/careerlab.mjs 6 4` | Check whole careers without a user |
 
-Packaging also needs the .NET Framework 4 compiler, the English Tesseract model and `release/extra`. The [release workflow](.github/workflows/release.yml) shows the full recipe.
+## Documents
 
-## Layout
-
-| Folder | Contents |
+| | |
 | --- | --- |
-| `src/main` | Electron main process: windows, files, updates and access to the Python service |
-| `src/renderer` | React interface: `pages`, shared `components`, pure `models`, client `state` and `styles` |
-| `python` | Local service that reads, checks and edits saves, plus the artwork readers |
-| `automation` | PowerShell and screen-reading helpers for isolated game sessions |
-| `vendor` | Third-party save parser, with [notices](vendor/THIRD_PARTY_NOTICES.md) |
-| `packaging` | Windows installer |
-| `scripts` | Developer checks and launchers |
-| `tests` | `js` and `python` tests |
-| `docs` | Guides, mapping notes, evidence and roadmap |
+| [DEVELOPMENT_STATUS](DEVELOPMENT_STATUS.md) | Where the work stands and what comes next. **Start here** |
+| [ROADMAP](ROADMAP.md) | Versions and what is planned |
+| [KNOWN_ISSUES](KNOWN_ISSUES.md) | What does not work, or is not verified |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | How the code fits together |
+| [GAME_DESIGN](docs/GAME_DESIGN.md) | What the game is and its rules of design |
+| [LEAGUE_RULES](docs/LEAGUE_RULES.md), [CONTRACTS](docs/CONTRACTS.md), [LEAGUE_BEHAVIOUR](docs/LEAGUE_BEHAVIOUR.md) | Rules, contract talks and how other clubs act |
+| [SIMULATION](docs/SIMULATION.md), [SIMULATION_REALISM](docs/SIMULATION_REALISM.md), [ENGINE_API](docs/ENGINE_API.md) | The match engine and how close it is to real hockey |
+| [PLAYER_VALUATION](docs/PLAYER_VALUATION.md) | Goals and wins above replacement |
+| [TESTING](docs/TESTING.md) | Tests, labs and results |
+| [ASSETS](docs/ASSETS.md) | Where every font, name and picture comes from |
+| [WORLD_SIMULATION](docs/WORLD_SIMULATION.md), [HISTORICAL_SCENARIOS](docs/HISTORICAL_SCENARIOS.md) | Plans only. Nothing is built |
+| [MIGRATION](MIGRATION.md), [DECISIONS](DECISIONS.md), [CHANGELOG](CHANGELOG.md) | Where the code came from, why, and what changed |
 
-The installed app keeps the same folders, so a path that works in development works once packaged.
+## NHL 27 save tools
 
-## Documentation
-
-- [User guide](docs/USER_GUIDE.md), [changelog](CHANGELOG.md) and [contributing](CONTRIBUTING.md)
-- [Known issues](docs/KNOWN_ISSUES.md), [roadmap](docs/ROADMAP.md) and [testing evidence](docs/TESTING.md)
-- [Save format](docs/SAVE_FORMAT.md) and [data mapping](docs/DATA_MAPPING.md)
+The repository also holds the Blue Line companion, which reads and edits NHL 27 franchise saves. It is optional, is not part of the game's package, and starts with `npm run companion`. See [its own README](docs/companion/README.md).

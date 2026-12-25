@@ -2,6 +2,7 @@ import { engine } from "../engine/registry.mts";
 import { money, seasonLabel } from "../franchise/core.mts";
 import { csvColumns, rosterFileFrom } from "../franchise/importer.mts";
 import type { League } from "../franchise/types.mts";
+import { Backups } from "../ui/Backups";
 import { act, download, leave } from "../ui/store";
 
 export function SettingsPage({ l }: { l: League }) {
@@ -26,6 +27,10 @@ export function SettingsPage({ l }: { l: League }) {
           <p className="fx-muted">
             Replays of your games stay on this computer and are not part of the export.
           </p>
+          <p className="fx-muted">
+            The game also keeps earlier copies of the career, one a month and one at each new phase.
+          </p>
+          <Backups key={l.date} id={l.id} />
           <h2>Roster file</h2>
           <p>Export this league's clubs and players, edit the file, and use it for a new career.</p>
           <div className="fx-actions">
@@ -38,7 +43,11 @@ export function SettingsPage({ l }: { l: League }) {
             </button>
             <button
               onClick={() =>
-                download("Blue Line roster template.csv", csvColumns.join(",") + "\n", "text/csv")
+                download(
+                  "Project Chayka roster template.csv",
+                  csvColumns.join(",") + "\n",
+                  "text/csv",
+                )
               }
             >
               CSV template

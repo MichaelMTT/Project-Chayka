@@ -11,6 +11,7 @@ import {
   seasonLabel,
   shortDate,
 } from "../franchise/core.mts";
+import { leagueValues } from "../analytics/value.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { awardsOf } from "../franchise/form.mts";
 import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
@@ -82,6 +83,14 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const won = pool ? [] : awardsOf(l, p.id, 99);
   if (won.length)
     facts.push(["Awards", won.map((a) => `${a.name} ${seasonLabel(a.year)}`).join(", ")]);
+  const v = leagueValues(l).values.get(p.id);
+  if (v) {
+    const { perWin } = leagueValues(l);
+    facts.push([
+      "Value this season",
+      `${v.war.toFixed(1)} wins above replacement, ± ${(v.error / perWin).toFixed(1)}`,
+    ]);
+  }
   if (p.request)
     facts.unshift(["Trade request", `${p.request.reason}, ${shortDate(p.request.date)}`]);
   if (p.contract?.retained?.length)

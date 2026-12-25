@@ -25,7 +25,7 @@ import front_office
 from front_office import Dossier,FrontOffice
 
 class NHL27Document(BaseDocument):
-    # Rewritten saves loaded, saved and reloaded in NHL 27. See docs/SAVE_FORMAT.md.
+    # Rewritten saves loaded, saved and reloaded in NHL 27. See docs/companion/SAVE_FORMAT.md.
     one_piece_writes=True
 
     def field_for(self,offset,key,position=None):

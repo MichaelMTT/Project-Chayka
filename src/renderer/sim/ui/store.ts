@@ -5,7 +5,16 @@ import { recordWatched, advance, type Target } from "../franchise/season.mts";
 import { longDate } from "../franchise/core.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { archive, verify } from "../franchise/replay.mts";
-import { deleteLeague, loadGame, saveGame, saveLeague } from "../franchise/storage.mts";
+import { backupDue, type BackupInfo } from "../franchise/backups.mts";
+import {
+  backUp,
+  deleteLeague,
+  listBackups,
+  loadGame,
+  restore,
+  saveGame,
+  saveLeague,
+} from "../franchise/storage.mts";
 import type { Archive, Deal, Game, League } from "../franchise/types.mts";
 import { MatchController } from "../match/controller.mts";
 import type { Mode } from "../match/playback.mts";
@@ -135,6 +144,14 @@ export const useTab = <T extends string>(page: Page, list: readonly T[]) => {
 // Saves run one after another, and only the newest waiting one is kept.
 let saving: Promise<unknown> | null = null,
   waiting: League | null = null;
+const newest = new Map<string, Pick<BackupInfo, "date" | "phase"> | undefined>();
+/** Copies the career when a month or a phase begins. A failed copy never stops the game. */
+async function keepCopy(l: League) {
+  if (!newest.has(l.id)) newest.set(l.id, (await listBackups(l.id))[0]);
+  if (!backupDue(newest.get(l.id), l)) return;
+  await backUp(l);
+  newest.set(l.id, l);
+}
 function store(l: League) {
   waiting = l;
   saving ??= (async () => {
@@ -143,6 +160,7 @@ function store(l: League) {
       waiting = null;
       try {
         await saveLeague(next);
+        await keepCopy(next).catch((e) => console.warn("No backup was made.", e));
       } catch (e) {
         set({
           error:
@@ -197,6 +215,18 @@ export async function leave() {
     note: "",
     open: null,
   });
+}
+/** Goes back to an earlier copy. The career as it was before is kept as a backup too. */
+export async function goBackTo(key: string) {
+  await saving;
+  try {
+    const l = await restore(key);
+    newest.set(l.id, l);
+    enter(l);
+    set({ note: `Restored from ${longDate(l.date)}.` });
+  } catch (e) {
+    fail(e);
+  }
 }
 export async function remove(id: string) {
   await saving;

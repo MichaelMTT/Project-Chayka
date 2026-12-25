@@ -8,11 +8,11 @@ import type { Ratings } from "./types.mts";
 
 /**
  * Turns an open NHL 27 save into a roster file. Nothing here changes the save, and the result stays
- * on this computer. The rating and potential scales are Blue Line's own.
+ * on this computer. The rating and potential scales are Project Chayka's own.
  */
 
 /**
- * NHL 27 rates its regulars higher and closer together than Blue Line does. These centres and spreads
+ * NHL 27 rates its regulars higher and closer together than Project Chayka does. These centres and spreads
  * put them on the scale the match engine, salaries and trades are balanced for.
  */
 export const toScale = (overall: number, goalie: boolean) => {
@@ -52,7 +52,7 @@ const parts: Record<Exclude<keyof Ratings, "goaltending">, string[]> = {
   physical: ["Strength", "Body checking", "Aggressiveness"],
   faceoffs: ["Faceoffs"],
 };
-/** The save's attributes in Blue Line's groups, moved together until they give the wanted overall. */
+/** The save's attributes in Project Chayka's groups, moved together until they give the wanted overall. */
 export function ratingsFrom(p: SavePlayer, target: number): Partial<Ratings> {
   if (p.position === "G") return { goaltending: target };
   const at = p.bio.attributes;
@@ -74,7 +74,7 @@ export function ratingsFrom(p: SavePlayer, target: number): Partial<Ratings> {
   }
   return moved(by);
 }
-/** The save's ability numbers and the closest ability in Blue Line. Two that match keep the better one. */
+/** The save's ability numbers and the closest ability in Project Chayka. Two that match keep the better one. */
 const gifts: Record<number, AbilityKey> = {
   0: "burst",
   1: "edges",

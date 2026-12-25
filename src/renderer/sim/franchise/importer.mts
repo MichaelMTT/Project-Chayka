@@ -15,7 +15,7 @@ import type { ClauseKind, Config, League, Player, Ratings } from "./types.mts";
 
 /**
  * Custom roster databases. The file must come from the user, who confirms they may use it.
- * Blue Line does not download or include third-party data.
+ * Project Chayka does not download or include third-party data.
  */
 export type RosterFile = {
   format: "blue-line-roster";
@@ -159,7 +159,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
   const label = filename.replace(/\.[^.]+$/, "");
   const data = (/\.csv$/i.test(filename) ? fromCsv(raw, label) : JSON.parse(raw)) as RosterFile;
   if (data?.format !== "blue-line-roster" || data.version !== 1)
-    throw Error("This is not a Blue Line roster file.");
+    throw Error("This is not a Project Chayka roster file.");
   if (!Array.isArray(data.clubs) || !Array.isArray(data.players))
     throw Error("The file has no clubs or players list.");
   const errors: string[] = [],
@@ -277,7 +277,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
       own.filter((p) => positions.includes(p.position) && group(p.position) === g).length;
     if (count("G") < 2 || count("D") < 6 || count("C") + count("W") < 12)
       notes.push(
-        `${c.short} cannot dress a full team. Blue Line adds original players to fill the gaps.`,
+        `${c.short} cannot dress a full team. Project Chayka adds original players to fill the gaps.`,
       );
   }
   if (estimated)

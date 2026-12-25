@@ -1,6 +1,6 @@
 # How the league runs itself
 
-Rules live in `sim/franchise/clubs.mts` (clubs run by the computer), `market.mts`, `season.mts` and `create.mts`. They are Blue Line's own design. NHL 27 was only measured from outside, in one season of test saves.
+Rules live in `sim/franchise/clubs.mts` (clubs run by the computer), `market.mts`, `season.mts` and `create.mts`. They are our own design. NHL 27 was only measured from outside, in one season of test saves.
 
 ## Contracts
 - Clubs settle expiring deals best player first, with room kept for the rest of the roster. Good and restricted players mostly stay. Rebuilding clubs let older ones go.
@@ -22,14 +22,14 @@ Rules are in `growth.mts`.
 
 ## Abilities
 Rules are in `abilities.mts`. There are 16, in three tiers, and a player holds at most three.
-- How many a player has for a given rating roughly follows NHL 27. The abilities themselves and their names are Blue Line's, and imported saves are mapped to the closest one.
+- How many a player has for a given rating roughly follows NHL 27. The abilities themselves and their names are the project's, and imported saves are mapped to the closest one.
 - They are reviewed every June 20. A strong season or an award can earn one or raise a tier. A player whose level has dropped slowly loses them.
 - **This yearly rule is our own design.** Every NHL 27 save we have is from the same week, so how the game grants abilities over time could not be measured.
 - They work in games, through the engine. See [ENGINE_API.md](ENGINE_API.md).
 
 ## Morale and trade requests
 Rules are in `morale.mts`. Morale moves on the first of each month toward a target built from role, results, pay, home, coaching, form and chances to win. The player page shows the reasons.
-- Under 36, a player rated 76 or more may ask for a trade. That player will not discuss an extension, waives a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 50 or after a move.
+- Under 36, a player rated 76 or more may ask for a trade. That player will not discuss an extension, can be traded despite a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 50 or after a move.
 
 ## What changes the asking price
 The rating sets the price. These are added, and the contract page lists them:
@@ -67,7 +67,7 @@ Each class has its own strength and depth. About 11 of 248 start with a ceiling 
 - The engine has fewer faceoffs (57 a game, NHL 27 has 86), fewer assists, and too many points for defenders. Faceoffs were left alone on purpose, because more whistles would slow a watched game.
 
 ## Ratings, measured on 24 December 2026
-7 careers for 11 seasons on the stand-in, made just before home clubs were given priority for their own players. A 6-season run after that change gave the same ratings. NHL 27 is one save, put on Blue Line's scale.
+7 careers for 11 seasons on the stand-in, made just before home clubs were given priority for their own players. A 6-season run after that change gave the same ratings. NHL 27 is one save, put on the project's scale.
 
 | | Season 1 | Season 5 | Season 11 | NHL 27 save |
 | --- | --- | --- | --- | --- |

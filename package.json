@@ -1,34 +1,34 @@
 {
-  "name": "companion",
-  "version": "2.0.0",
+  "name": "project-chayka",
+  "version": "0.1.0",
   "private": true,
-  "description": "Windows franchise companion for NHL 27",
+  "description": "An independent hockey management and simulation game",
   "license": "ISC",
-  "author": "",
+  "author": "Project Chayka contributors",
   "type": "commonjs",
-  "main": "src/main/desktop.cjs",
+  "main": "src/main/chayka.cjs",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "start": "npm run build && electron .",
-    "dev": "vite",
-    "standalone": "npm run build && electron . --standalone",
-    "franchise": "npm run build && electron . --franchise",
-    "franchise:web": "vite --host 127.0.0.1 --open /franchise.html",
-    "match": "vite --host 127.0.0.1 --open /match.html",
-    "match:offline": "node scripts/match-offline.mjs",
-    "simlab": "node scripts/simlab.mjs",
-    "test:engine": "node --test tests/js/liveEngine.test.cjs",
-    "test:match": "node --test tests/js/standalone.test.cjs tests/js/playback.test.cjs",
+    "start": "npm run build:game && electron .",
+    "dev": "vite --host 127.0.0.1 --open /franchise.html",
+    "smoke": "npm run build:game && electron . --smoke",
+    "build:game": "tsc && vite build -c vite.franchise.mjs",
+    "package": "npm run build:game && node packaging/package_native.mjs",
     "typecheck": "tsc",
-    "build": "tsc && vite build && vite build -c vite.franchise.mjs && npm run match:offline",
     "test": "npm run test:js && npm run test:python",
     "test:js": "node --test \"tests/js/*.test.cjs\"",
     "test:python": ".venv\\Scripts\\python.exe -m pytest -q",
     "format": "prettier --write \"src/**/*.{cjs,css,mts,ts,tsx}\" \"tests/js/*.cjs\" \"scripts/*.cjs\"",
     "format:check": "prettier --check \"src/**/*.{cjs,css,mts,ts,tsx}\" \"tests/js/*.cjs\" \"scripts/*.cjs\"",
-    "package": ".venv\\Scripts\\python.exe packaging/package_windows.py",
+    "simlab": "node scripts/simlab.mjs",
+    "test:engine": "node --test tests/js/liveEngine.test.cjs",
+    "test:match": "node --test tests/js/standalone.test.cjs tests/js/playback.test.cjs",
+    "companion": "npm run build && electron . --companion",
+    "build": "tsc && vite build && vite build -c vite.franchise.mjs && npm run match:offline",
+    "package:companion": ".venv\\Scripts\\python.exe packaging/package_windows.py",
+    "match:offline": "node scripts/match-offline.mjs",
     "verify-release": "node scripts/verify-release.cjs",
     "trial": "pwsh -NoProfile -File automation/trial.ps1"
   },
@@ -50,5 +50,6 @@
   },
   "devDependencies": {
     "prettier": "^3.10.3"
-  }
+  },
+  "productName": "Project Chayka"
 }

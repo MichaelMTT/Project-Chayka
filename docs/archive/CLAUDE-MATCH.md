@@ -2,7 +2,7 @@
 
 Open this whole local worktree in Claude Code.
 
-    C:\Users\Michael\Downloads\NHL 27\BlueLine-Match
+    the BlueLine-Match worktree
 
 The local branch is local/match-centre, based directly on v2.0.0 (e60c4bf). Keep the branch local. No upstream is configured. The existing Companion and JsimReview worktrees have separate changes and branches. A cloud-only session cannot see these local commits.
 

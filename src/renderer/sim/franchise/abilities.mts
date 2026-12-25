@@ -6,7 +6,7 @@ import type { League, Player, Ratings } from "./types.mts";
 /**
  * Special abilities. The engine decides what they do in a game; this file decides who has them.
  * How many a player holds for his rating follows what NHL 27 rosters show. How they are won and
- * lost over the years is Blue Line's own rule, because the game's is not known.
+ * lost over the years is Project Chayka's own rule, because the game's is not known.
  */
 type Kind = {
   name: string;

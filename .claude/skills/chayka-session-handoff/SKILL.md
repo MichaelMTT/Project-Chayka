@@ -1,0 +1,12 @@
+---
+name: chayka-session-handoff
+description: Use at the end of a session, or before a long pause, so the next one can go on without the conversation.
+---
+
+# Session handoff
+
+1. Commit and push finished work. Nothing half done stays uncommitted without a note.
+2. Rewrite `DEVELOPMENT_STATUS.md`: what works, what was checked and how, what is unfinished, the next step with file names. Keep it to one page.
+3. Move choices worth keeping to `DECISIONS.md`, bugs to `KNOWN_ISSUES.md` and GitHub, changes to `CHANGELOG.md`.
+4. If a skill was wrong or missing a step, fix it in `.claude/skills` and run `node scripts/sync-skills.mjs`.
+5. State plainly what was not tested.

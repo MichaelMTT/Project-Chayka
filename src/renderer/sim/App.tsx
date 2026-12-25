@@ -138,7 +138,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
       <nav aria-label="Main">
         <div className="brand">
           <i />
-          Blue Line
+          Project Chayka
         </div>
         {l &&
           pages.map((name) => {

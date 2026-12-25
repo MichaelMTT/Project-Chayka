@@ -4,7 +4,7 @@
  *
  * The engine owns every fact about a game: positions, clock, score, statistics, expected goals and
  * tactical effects. The interface only displays them and sends coaching commands back.
- * Change this file and CONTRACT_VERSION together, and record it in docs/FRONTEND_REQUIREMENTS.md.
+ * Change this file and CONTRACT_VERSION together, and record it in docs/companion/FRONTEND_REQUIREMENTS.md.
  */
 export const CONTRACT_VERSION = 1;
 

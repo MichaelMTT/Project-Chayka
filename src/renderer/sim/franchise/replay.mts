@@ -36,7 +36,7 @@ export async function verify(
   const played = engineFor(a.engine);
   if (!played)
     throw Error(
-      `This game was played on ${a.engine.id} ${a.engine.version}, which this version of Blue Line does not include. Its result is kept, but it cannot be watched.`,
+      `This game was played on ${a.engine.id} ${a.engine.version}, which this version of Project Chayka does not include. Its result is kept, but it cannot be watched.`,
     );
   const again = await played.result(a.setup, a.log);
   const recipe = a.digest?.split(":")[0];

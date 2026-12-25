@@ -4,11 +4,13 @@ import { clubSeeds, conferences, divisions } from "../franchise/names.mts";
 import { checkConfig, createLeague, defaultConfig } from "../franchise/create.mts";
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
-import { checkLeague, listLeagues, loadLeague } from "../franchise/storage.mts";
+import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import { handoverKey, type Handover } from "../franchise/fromSave.mts";
-import type { Config, League } from "../franchise/types.mts";
+import type { Config } from "../franchise/types.mts";
 import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
+import { MoneyInput } from "../ui/MoneyInput";
 import { Crest, Pick } from "../ui/parts";
+import { Backups } from "../ui/Backups";
 import { demo, enter, fail, remove, useFranchise } from "../ui/store";
 
 /** Set when the page runs in the desktop app, which can switch to the NHL 27 save tools. */
@@ -26,11 +28,13 @@ export function Start() {
   const [from] = useState(sent);
   const [making, setMaking] = useState(!!from);
   useEffect(() => localStorage.removeItem(handoverKey), []);
-  const [saved, setSaved] = useState<League[] | null>(null);
+  const [saved, setSaved] = useState<Saved[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const read = () =>
     listLeagues()
-      .then((l) => setSaved(l.sort((a, b) => b.date.localeCompare(a.date))))
+      .then((l) =>
+        setSaved(l.sort((a, b) => (b.league?.date ?? "").localeCompare(a.league?.date ?? ""))),
+      )
       .catch((e) => {
         setSaved([]);
         fail(Error("Saved careers could not be read. " + String(e)));
@@ -67,11 +71,11 @@ export function Start() {
             if (!f) return;
             try {
               const l = checkLeague(JSON.parse(await f.text()));
-              if (
-                saved?.some((s) => s.id === l.id) &&
-                !confirm("You already have this career. Replace it with the file?")
-              )
-                return;
+              const same = saved?.find((s) => s.id === l.id);
+              if (same) {
+                if (!confirm("You already have this career. Replace it with the file?")) return;
+                if (same.league) await backUp(same.league, "replaced");
+              }
               enter(l);
             } catch (x) {
               fail(x);
@@ -81,7 +85,7 @@ export function Start() {
       </div>
       {location.search.includes("saves=failed") && (
         <p className="fx-muted">
-          The NHL 27 save tools could not start. Blue Line careers work without them.
+          The NHL 27 save tools could not start. Project Chayka careers work without them.
         </p>
       )}
       <h2>Your careers</h2>
@@ -89,31 +93,42 @@ export function Start() {
         <p className="fx-empty">No careers yet. Start one, or import a career file.</p>
       )}
       <ul className="fx-saves">
-        {saved?.map((l) => (
-          <li key={l.id}>
-            <Crest club={clubOf(l, l.user)} size={54} />
-            <div>
-              <strong>{clubName(l, l.user)}</strong>
-              <span>
-                {l.config.name}, {seasonLabel(l.season)}
-              </span>
-              <span className="fx-muted">
-                {longDate(l.date)}, {recordText2(l)}
-              </span>
-            </div>
-            <button className="primary" onClick={() => loadLeague(l.id).then(enter, fail)}>
-              Continue
-            </button>
-            <button
-              onClick={() => {
-                if (confirm(`Delete the ${clubName(l, l.user)} career? This cannot be undone.`))
-                  void remove(l.id).then(read, fail);
-              }}
-            >
-              Delete
-            </button>
-          </li>
-        ))}
+        {saved?.map(({ id, league: l, error }) =>
+          !l ? (
+            <li key={id}>
+              <div>
+                <strong>Damaged career</strong>
+                <span className="fx-muted">{error} Go back to an earlier copy of it.</span>
+                <Backups id={id} open />
+              </div>
+            </li>
+          ) : (
+            <li key={l.id}>
+              <Crest club={clubOf(l, l.user)} size={54} />
+              <div>
+                <strong>{clubName(l, l.user)}</strong>
+                <span>
+                  {l.config.name}, {seasonLabel(l.season)}
+                </span>
+                <span className="fx-muted">
+                  {longDate(l.date)}, {recordText2(l)}
+                </span>
+                <Backups id={l.id} />
+              </div>
+              <button className="primary" onClick={() => loadLeague(l.id).then(enter, fail)}>
+                Continue
+              </button>
+              <button
+                onClick={() => {
+                  if (confirm(`Delete the ${clubName(l, l.user)} career? This cannot be undone.`))
+                    void remove(l.id).then(read, fail);
+                }}
+              >
+                Delete
+              </button>
+            </li>
+          ),
+        )}
       </ul>
     </main>
   );
@@ -148,8 +163,20 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
     ...(data?.errors ?? []),
     ...(data && !agreed && !saved ? ["Confirm that you may use this data."] : []),
   ];
+  const amount = (k: "cap" | "floor" | "minimum", label: string) => (
+    <div className="fx-field">
+      <span>{label}</span>
+      <MoneyInput
+        label={label}
+        min={k === "minimum" ? 100_000 : 1_000_000}
+        max={k === "minimum" ? 5_000_000 : 500_000_000}
+        value={c[k]}
+        onChange={(v) => put({ [k]: v })}
+      />
+    </div>
+  );
   const number = (
-    k: "games" | "cap" | "floor" | "minimum" | "roster" | "draftRounds" | "startYear" | "capGrowth",
+    k: "games" | "roster" | "draftRounds" | "startYear" | "capGrowth",
     label: string,
     step = 1,
   ) => (
@@ -241,9 +268,9 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
             names={{ 3: "Best of 3", 5: "Best of 5", 7: "Best of 7" }}
             onChange={(v) => put({ bestOf: +v as Config["bestOf"] })}
           />
-          {number("cap", "Salary cap", 500000)}
-          {number("floor", "Cap floor", 500000)}
-          {number("minimum", "Minimum salary", 25000)}
+          {amount("cap", "Salary cap")}
+          {amount("floor", "Cap floor")}
+          {amount("minimum", "Minimum salary")}
           {number("capGrowth", "Yearly cap growth (%)")}
           {number("roster", "Roster size")}
           {number("draftRounds", "Draft rounds")}
@@ -268,7 +295,7 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
           <p className="fx-muted">
             {data
               ? `${data.file.name}: ${data.file.clubs.length} clubs, ${data.file.players.length} players`
-              : "Original Blue Line clubs and players."}
+              : "Original Project Chayka clubs and players."}
           </p>
           <label className="fx-file">
             Use your own roster file (.json or .csv)
@@ -300,8 +327,8 @@ function Create({ onBack, from }: { onBack: () => void; from: Handover | null })
                 <p className="fx-muted">
                   The career starts on opening night of {c.startYear}. Results so far, injuries,
                   staff and traded picks stay in your save, which is not changed. Ratings are
-                  converted to Blue Line&apos;s scale, so most players show a lower overall than in
-                  NHL 27.
+                  converted to Project Chayka&apos;s scale, so most players show a lower overall
+                  than in NHL 27.
                 </p>
               ) : (
                 <label className="fx-check">

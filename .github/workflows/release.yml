@@ -38,7 +38,7 @@ jobs:
             release/update.json
   draft:
     needs: verify
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
     runs-on: windows-latest

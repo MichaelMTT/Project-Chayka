@@ -7,10 +7,11 @@ import type { Archive, League, Player, SeasonLine } from "../franchise/types.mts
 import { advancedCols, clubCol, goalieCols, nameCol } from "../ui/bits";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { fail, replayGame, useTab } from "../ui/store";
-import { Table } from "../ui/Table";
+import { leagueValues, type Value } from "../analytics/value.mts";
+import { Table, type Col } from "../ui/Table";
 import { useFinishedGame } from "./GamePage";
 
-const tabs = ["Games", "Players", "Goalies", "Clubs"] as const;
+const tabs = ["Games", "Value", "Players", "Goalies", "Clubs"] as const;
 type R = { p: Player; s: SeasonLine };
 export function Analytics({ l }: { l: League }) {
   const [tab, setTab] = useTab("Analytics", tabs);
@@ -48,6 +49,12 @@ export function Analytics({ l }: { l: League }) {
       <h1>Analytics</h1>
       <Tabs label="Analytics" list={tabs} value={tab} onChange={setTab} />
       {tab === "Games" && <Games l={l} />}
+      {tab === "Value" && (
+        <>
+          {filter}
+          <ValueTable l={l} rows={rows} />
+        </>
+      )}
       {tab === "Players" && (
         <>
           {filter}
@@ -81,6 +88,87 @@ export function Analytics({ l }: { l: League }) {
       )}
       {tab === "Clubs" && <Clubs l={l} />}
     </main>
+  );
+}
+/** Goals and wins above replacement, part by part */
+function ValueTable({ l, rows }: { l: League; rows: R[] }) {
+  const { values, perWin } = leagueValues(l);
+  type V = R & { v: Value };
+  const list = rows.flatMap((r): V[] => {
+    const v = values.get(r.p.id);
+    return v ? [{ ...r, v }] : [];
+  });
+  const part = (key: keyof Value["parts"], label: string, title: string): Col<V> => ({
+    key,
+    label,
+    title,
+    value: (r) => r.v.parts[key],
+    show: (r) => num(r.v.parts[key], 1),
+  });
+  return (
+    <>
+      <p className="fx-muted">
+        An estimate of the goals a player added over a replacement from the affiliate, from ice time
+        and events only. It does not read ratings. {perWin.toFixed(1)} goals are worth one win this
+        season. The ± is one standard deviation, so close players cannot be told apart.
+      </p>
+      <Table<V>
+        label="Goals and wins above replacement"
+        rows={list}
+        id={(r) => r.p.id}
+        sort={{ key: "war", dir: -1 }}
+        empty="Nobody has played enough games yet."
+        cols={[
+          nameCol(l),
+          clubCol(l),
+          { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+          { key: "gp", label: "GP", value: (r) => r.s.gp },
+          {
+            key: "war",
+            label: "WAR",
+            title: "Wins above replacement",
+            value: (r) => r.v.war,
+            show: (r) => (
+              <>
+                <b>{r.v.war.toFixed(1)}</b> <small>± {(r.v.error / perWin).toFixed(1)}</small>
+              </>
+            ),
+          },
+          {
+            key: "gar",
+            label: "GAR",
+            title: "Goals above replacement",
+            value: (r) => r.v.gar,
+            show: (r) => num(r.v.gar, 1),
+          },
+          {
+            key: "rate",
+            label: "GAR/60",
+            title: "Goals above replacement per 60 minutes",
+            value: (r) => r.v.rate,
+            show: (r) => num(r.v.rate, 2),
+          },
+          part("offence", "Off", "Even-strength offence"),
+          part("defence", "Def", "Even-strength defence"),
+          part(
+            "finishing",
+            "Fin",
+            "Finishing: goals over expected goals, for small samples in part",
+          ),
+          part("powerPlay", "PP", "Share of the club's power play"),
+          part("penaltyKill", "PK", "Share of the club's penalty kill"),
+          part("penalties", "Pen", "Penalties taken"),
+          part("goaltending", "Goal", "Goals saved above expected"),
+          {
+            key: "time",
+            label: "Time",
+            title: "What an average player is worth over a replacement in the same ice time",
+            value: (r) => r.v.time,
+            show: (r) => num(r.v.time, 1),
+          },
+        ]}
+      />
+    </>
   );
 }
 function Games({ l }: { l: League }) {

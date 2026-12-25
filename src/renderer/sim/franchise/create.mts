@@ -31,7 +31,7 @@ import type {
 } from "./types.mts";
 
 export const defaultConfig = (): Config => ({
-  name: "Blue Line League",
+  name: "Chayka League",
   clubs: 32,
   games: 82,
   cap: 104_000_000,
@@ -402,7 +402,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
     schema: 3,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
-    source: { kind: "original", label: "Original Blue Line players" },
+    source: { kind: "original", label: "Original Project Chayka players" },
     engine: "",
     rng,
     user: "",

@@ -698,7 +698,7 @@ export function assistantRoster(l: League): League {
 export { coaching, develop } from "./growth.mts";
 /**
  * Growth comes in five steps, on the days and in roughly the shares jsim19 saw in NHL 27
- * (docs/sim-events.md). How much a player changes in a year is Blue Line's own rule.
+ * (docs/sim-events.md). How much a player changes in a year is Project Chayka's own rule.
  */
 export const growthDays = (season: number): Record<string, number> => {
   const dates = seasonDates(season);

@@ -47,7 +47,7 @@ class Result(BaseModel):
     finish:str
     box:Box|None=None
 
-# Matched to season totals of every club. See docs/DATA_MAPPING.md, Box scores.
+# Matched to season totals of every club. See docs/companion/DATA_MAPPING.md, Box scores.
 SIDES=dict(
     home=dict(goals=('bNTK','lBTs','Beae'),ot='MowE',total='zmTO',shots='LBSP',shot_periods=('wtEU','OFkm','SWNs'),
         shot_ot='tQYM',faceoffs=('ZxnE','zmuE','NaGq','qELJ'),ppg='iAkM',chances='XkDe',shg='jTvt',empty='EidG',

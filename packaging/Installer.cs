@@ -7,15 +7,20 @@ using System.Windows.Forms;
 using System.ComponentModel;
 
 class Setup {
+#if CHAYKA
+    const string Name="Project Chayka", Exe="Project Chayka.exe", About="Your careers stay in your Windows account when you update.";
+#else
+    const string Name="Blue Line", Exe="BlueLine.exe", About="Faceoff RC15 and NHL 27 are required separately for in-game roster tools. Your game and saves will stay in place.";
+#endif
     [STAThread] static int Main(string[] args) {
         Application.EnableVisualStyles();
         bool check=args.Length==1 && args[0]=="--verify";
         string dir=check?Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Verification",Guid.NewGuid().ToString("N").Substring(0,8)):
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Blue Line", "build-"+Assembly.GetExecutingAssembly().ManifestModule.ModuleVersionId.ToString("N").Substring(0,10));
-        var exe=Path.Combine(dir,"BlueLine.exe");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs",Name,"build-"+Assembly.GetExecutingAssembly().ManifestModule.ModuleVersionId.ToString("N").Substring(0,10));
+        var exe=Path.Combine(dir,Exe);
         try {
-            if(!check && MessageBox.Show("Install Blue Line for this Windows account?\n\n"+dir+"\n\nA Start menu shortcut will be created. Faceoff RC15 and NHL 27 are required separately for in-game roster tools. Your game and saves will stay in place.","Blue Line Setup",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return 0;
-            var window=new Form{Text="Installing Blue Line",Width=440,Height=118,ControlBox=false,StartPosition=FormStartPosition.CenterScreen};
+            if(!check && MessageBox.Show("Install "+Name+" for this Windows account?\n\n"+dir+"\n\nA Start menu shortcut will be created. "+About,Name+" Setup",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return 0;
+            var window=new Form{Text="Installing "+Name,Width=440,Height=118,ControlBox=false,StartPosition=FormStartPosition.CenterScreen};
             var label=new Label{Text="Preparing the desktop app…",Left=18,Top=12,Width=390};
             var bar=new ProgressBar{Left=18,Top=42,Width=390};
             if(!check){window.Controls.Add(label);window.Controls.Add(bar);window.Show();Application.DoEvents();}
@@ -32,10 +37,10 @@ class Setup {
                         if(!target.StartsWith(stage+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new IOException("Invalid package path");
                         Directory.CreateDirectory(Path.GetDirectoryName(target));
                         if(entry.Name.Length!=0)entry.ExtractToFile(target);
-                        if(++i%40==0&&!check){bar.Value=i;label.Text="Installing Blue Line    "+(100*i/bar.Maximum)+"%";Application.DoEvents();}
+                        if(++i%40==0&&!check){bar.Value=i;label.Text="Installing "+Name+"    "+(100*i/bar.Maximum)+"%";Application.DoEvents();}
                     }
                 }
-                File.WriteAllText(Path.Combine(stage,".complete"),"Blue Line");
+                File.WriteAllText(Path.Combine(stage,".complete"),Name);
                 Directory.Move(stage,dir);
             }
             if(!File.Exists(exe))throw new IOException("Missing executable");
@@ -44,17 +49,17 @@ class Setup {
                 return 0;
             }
             dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            dynamic shortcut=shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Blue Line.lnk"));
+            dynamic shortcut=shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),Name+".lnk"));
             shortcut.TargetPath=exe;
             shortcut.WorkingDirectory=dir;
             shortcut.Save();
             window.Close();
-            if(MessageBox.Show("Blue Line is installed. Open it now?","Blue Line",MessageBoxButtons.YesNo)==DialogResult.Yes)
+            if(MessageBox.Show(Name+" is installed. Open it now?",Name,MessageBoxButtons.YesNo)==DialogResult.Yes)
                 Process.Start(new ProcessStartInfo(exe){WorkingDirectory=dir});
             return 0;
         }catch(Exception ex){
             if(check)File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"setup-error.txt"),ex.ToString());
-            else MessageBox.Show(ex.Message,"Blue Line Setup",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            else MessageBox.Show(ex.Message,Name+" Setup",MessageBoxButtons.OK,MessageBoxIcon.Error);
             return 1;
         }
     }

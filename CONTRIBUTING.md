@@ -1,11 +1,11 @@
 # Contributing
 
-1. Branch from the latest `master`. Name branches `<you>/<topic>`.
-2. Put code where the [layout](README.md#layout) says it belongs. Keep one page or component per file and keep `models` free of React.
-3. Run `npm run build` and `npm test`. Pull requests run the same checks.
+1. Branch from the latest `main`. Name branches `<you>/<topic>`.
+2. Put code where the [architecture](docs/ARCHITECTURE.md) says it belongs. Keep one page or component per file and keep `models` free of React.
+3. Run `npm run typecheck`, `npm run test:js` and `npm run smoke`. Changes to the save tools also need `npm run build` and `npm run test:python`. Pull requests run the same checks.
 4. Open a pull request with what changed, how you tested it and what you could not test.
 
-## Rules that protect saves
+## Rules for the NHL 27 save tools
 
 - Never commit saves, game assets, player photos, credentials or machine paths.
 - Run write tests on disposable slots only. Do not weaken the revision, checksum, backup or idle-process checks.

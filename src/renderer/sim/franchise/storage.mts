@@ -1,15 +1,23 @@
+import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
 import type { Archive, League } from "./types.mts";
 import { SCHEMA, upgrade } from "./upgrade.mts";
 
-/** Careers and watched games live in IndexedDB. A career outgrows localStorage within a season. */
+/**
+ * Careers, watched games and backups live in IndexedDB, because a career outgrows localStorage
+ * within a season. A write is one transaction: it happens in full or not at all.
+ */
 const open = () =>
   new Promise<IDBDatabase>((done, fail) => {
-    const r = indexedDB.open("blue-line-franchise", 1);
+    const r = indexedDB.open("project-chayka", 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore("careers", { keyPath: "id" });
       r.result.createObjectStore("games", { keyPath: "key" });
+      r.result.createObjectStore("backups", { keyPath: "key" });
     };
-    r.onsuccess = () => done(r.result);
+    r.onsuccess = () => {
+      void navigator.storage?.persist?.().catch(() => false);
+      done(r.result);
+    };
     r.onerror = () => fail(r.error);
   });
 let db: Promise<IDBDatabase> | undefined;
@@ -33,9 +41,19 @@ async function run<T>(
 export const saveLeague = (l: League) => run("careers", "readwrite", (s) => s.put(l));
 export const deleteLeague = async (id: string) => {
   for (const g of await listGames(id)) await run("games", "readwrite", (s) => s.delete(g.key));
+  for (const b of await listBackups(id)) await run("backups", "readwrite", (s) => s.delete(b.key));
   await run("careers", "readwrite", (s) => s.delete(id));
 };
-export const listLeagues = () => run<League[]>("careers", "readonly", (s) => s.getAll());
+export type Saved = { id: string; league: League | null; error: string };
+/** Every stored career. A damaged one is listed with its error, so its backups can be reached. */
+export const listLeagues = async (): Promise<Saved[]> =>
+  (await run<{ id: string }[]>("careers", "readonly", (s) => s.getAll())).map((v) => {
+    try {
+      return { id: v.id, league: checkLeague(v), error: "" };
+    } catch (e) {
+      return { id: v.id, league: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  });
 export const loadLeague = async (id: string) =>
   checkLeague(await run<unknown>("careers", "readonly", (s) => s.get(id)));
 
@@ -47,11 +65,38 @@ export const listGames = (leagueId: string) =>
     s.getAll(IDBKeyRange.bound(leagueId + "/", leagueId + "/\uffff")),
   );
 
+const within = (id: string) => IDBKeyRange.bound(id + "/", id + "/\uffff");
+/** Newest first */
+export const listBackups = async (id: string): Promise<BackupInfo[]> =>
+  (await run<Backup[]>("backups", "readonly", (s) => s.getAll(within(id))))
+    .map(({ league: _, ...info }) => info)
+    .sort((a, b) => b.made - a.made);
+/** Keeps a copy of a career as it is now, and drops the copies that are no longer worth keeping. */
+export async function backUp(l: League, why: Backup["why"] = "calendar") {
+  await run("backups", "readwrite", (s) => s.put(makeBackup(l, why, Date.now())));
+  for (const key of expired(await listBackups(l.id)))
+    await run("backups", "readwrite", (s) => s.delete(key));
+}
+/** The career from a backup. The one it replaces is kept as a backup first. */
+export async function restore(key: string): Promise<League> {
+  const b = await run<Backup | undefined>("backups", "readonly", (s) => s.get(key));
+  if (!b) throw Error("That backup no longer exists.");
+  const league = checkLeague(b.league);
+  const now = await run<unknown>("careers", "readonly", (s) => s.get(b.id));
+  try {
+    if (now) await backUp(checkLeague(now), "restored");
+  } catch {
+    // The stored career is damaged, which is why it is being replaced.
+  }
+  await saveLeague(league);
+  return league;
+}
+
 /** Refuses anything that is not a complete career, so a bad file never replaces a good one. */
 export function checkLeague(v: unknown): League {
   const l = upgrade(v) as League;
   const fail = (m: string): never => {
-    throw Error("This is not a usable Blue Line career. " + m);
+    throw Error("This is not a usable Project Chayka career. " + m);
   };
   if (!l || typeof l !== "object" || l.schema !== SCHEMA) fail("Unknown format.");
   if (typeof l.id !== "string" || !/^bl-[\w-]+$/.test(l.id)) fail("The career id is invalid.");

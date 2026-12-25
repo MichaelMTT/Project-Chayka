@@ -1,6 +1,6 @@
 """X-Factors, contract clauses, extensions, morale, lines, picks and trades.
 
-Every offset here was checked against native saves (docs/DATA_MAPPING.md).
+Every offset here was checked against native saves (docs/companion/DATA_MAPPING.md).
 The trade and extension footprints copy what the game itself changed between two
 saves of the same franchise. Readers return None when a layout does not match.
 """
