@@ -47,6 +47,7 @@ import {
   termsText,
 } from "./conditions.mts";
 import { seasonDates, worth } from "./create.mts";
+import { gained, perCap, ratingOnly, strength } from "./lift.mts";
 import { repairLines } from "./lines.mts";
 import { answer, clauseValue, offerWorth, salaryFor, stance, type Terms } from "./negotiate.mts";
 import type { Deal, League, Pick, Player } from "./types.mts";
@@ -818,10 +819,16 @@ export function judge(l: League, d: Deal): Verdict {
         Math.min(4, l.players[id].contract?.years ?? 0) ** 0.5,
     0,
   );
-  const give = value(1, b) + burden,
-    get = value(0, b),
+  // A club also looks at the lineup it would be left with. One that rebuilds does not mind losing.
+  const swing = strength(after, b) - strength(l, b),
+    care = ratingOnly.has(b)
+      ? 0
+      : { Contending: 0.22, Building: 0.12, Rebuilding: 0 }[clubOf(l, b).plan];
+  const give = value(1, b) + burden + Math.max(0, -swing) * care,
+    get = value(0, b) + Math.max(0, swing) * care * 0.4,
     need = give * 1.04 + 0.3;
   const gap = need - get;
+  const hole = gap > 0 && -swing * care > gap * 0.5;
   const text = problems.length
     ? problems[0]
     : gap <= 0
@@ -840,7 +847,7 @@ export function judge(l: League, d: Deal): Verdict {
     give,
     get,
     need,
-    text,
+    text: hole && !problems.length ? `${text} It would weaken their lineup too much.` : text,
   };
 }
 /** The smallest single addition that would make the other club say yes. */
@@ -1053,14 +1060,21 @@ export function clubsShop(l: League, tries: number, only?: string) {
         same = depth[g],
         age = ageOf(l, p);
       // What the club gains over the last player who dresses at this position
-      let gain = quality(p) - (same[dressed[g] - 1] ? quality(same[dressed[g] - 1]) : 58);
-      if (same.length > dressed[g] + 2 && gain < 4) continue;
+      const over = quality(p) - (same[dressed[g] - 1] ? quality(same[dressed[g] - 1]) : 58);
+      if (same.length > dressed[g] + 2 && over < 4) continue;
+      if (over <= 0 || (spots <= 0 && over < 2)) continue;
+      const smart = !ratingOnly.has(club.id);
+      let gain = smart ? gained(same, p) : over;
       if (club.plan === "Rebuilding" && age > 30) gain -= 4;
       // Players and their home club look for each other, some more than others.
-      if (gain > 0 && p.home) gain += p.home === club.id ? 5 : -2 * trait(p.id, 33);
-      if (gain <= top || (spots <= 0 && gain < 2)) continue;
+      if (p.home) gain += p.home === club.id ? 5 : -2 * trait(p.id, 33);
+      if (gain <= top) continue;
       const keep = Math.max(0, spots - 1) * l.config.minimum * 1.5;
-      if (asks(l, p, club.id).salary > cap.space - keep) continue;
+      const { salary } = asks(l, p, club.id);
+      if (salary > cap.space - keep) continue;
+      // Money spent here is missing elsewhere, unless the club has to reach the floor anyway.
+      if (smart && !below) gain -= ((salary - l.config.minimum) / l.config.cap) * 100 * perCap;
+      if (gain <= top) continue;
       best = p;
       top = gain;
     }
