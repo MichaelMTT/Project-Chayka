@@ -203,7 +203,7 @@ Nothing yet.
 
 #### Michael
 
-- You choose the six skaters who play when the goalie is pulled, under Roster, Lines, Goalie pulled, and from the bench during a match. Existing careers get a default unit.
+- You choose the six skaters who play when the goalie is pulled, under Roster, Lines, Goalie pulled, and from the bench during a match. Existing careers get a default unit. [Pull request 25](https://github.com/MichaelMTT/Project-Chayka/pull/25)
 - Pulling the goalie now helps. One-goal games went from 38.5% to 40.7%, and goals are at the target. New match engine 0.7.0; games recorded on older engines still play.
 - For jsim19: `lines.mts` changed, which you edit in 0.2.3. New is `extraUnit`, and `repairLines` fills the unit in.
 
