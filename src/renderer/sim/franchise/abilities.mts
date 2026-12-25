@@ -2,6 +2,7 @@ import type { Ability, AbilityKey } from "../engine/contract.mts";
 import { bell, clamp, group, overall, roll, tell } from "./core.mts";
 import { awardsOf, form, trait } from "./form.mts";
 import type { League, Player, Ratings } from "./types.mts";
+import { gifts } from "./scale.mts";
 
 /**
  * Special abilities. The engine decides what they do in a game; this file decides who has them.
@@ -108,10 +109,10 @@ export const abilityKeys = Object.keys(abilities) as AbilityKey[];
 export const tierNames = ["", "Bronze", "Silver", "Gold"];
 
 /** Abilities a player of this quality usually has, 0 to 3 */
-export const usual = (ovr: number) => clamp((ovr - 76) * 0.31, 0, 3);
+export const usual = (ovr: number) => clamp((ovr - gifts.from) * gifts.each, 0, 3);
 /** Some have more than their rating suggests and some have none. */
 const taste = (p: Player) => (trait(p.id, 21) - 0.5) * 2.2;
-const usualTier = (ovr: number) => clamp(1.1 + (ovr - 77) * 0.11, 1, 2.7);
+const usualTier = (ovr: number) => clamp(1.1 + (ovr - gifts.tierFrom) * gifts.tierEach, 1, 2.7);
 
 /** The ability that suits the player best and is not held yet */
 function next(p: Player): AbilityKey | undefined {

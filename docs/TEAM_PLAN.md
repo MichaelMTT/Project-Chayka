@@ -102,7 +102,8 @@ Nothing yet.
 
 #### Michael
 
-Nothing yet.
+- Every rating scale of the game rules is in one file, `scale.mts`. Nothing plays differently: careers with the same seed are identical to before.
+- For jsim19: games played are counted in one place, `careerGames` in `core.mts`. Totals for retired players only have to be added there. The five rating limits in `season.mts` were left alone, because that file is yours in this version.
 
 #### jsim19
 

@@ -1,4 +1,5 @@
 import {
+  careerGames,
   daysBetween,
   endsIn,
   yearsLeft,
@@ -47,6 +48,7 @@ import { seasonDates, worth } from "./create.mts";
 import { repairLines } from "./lines.mts";
 import { answer, clauseValue, offerWorth, salaryFor, stance, type Terms } from "./negotiate.mts";
 import type { Deal, League, Pick, Player } from "./types.mts";
+import { rated, wishYears } from "./scale.mts";
 
 /** Every action takes a career and returns a changed copy, or throws the reason it is not allowed. */
 const change = (l: League, edit: (next: League) => void) => {
@@ -205,7 +207,7 @@ export function asks(l: League, p: Player, clubId: string): Ask {
       parts,
     };
   // Good players want long deals, but few run past the age of 37.
-  const wish = ovr >= 87 ? 8 : ovr >= 84 ? 7 : ovr >= 80 ? 5 : ovr >= 76 ? 3 : 2;
+  const wish = wishYears(ovr);
   const years = clamp(Math.min(wish, age < 24 ? 3 : 8, 38 - age), 1, 8);
   // The cap rises during a long deal, and agents count on part of that.
   salary *= 1 + ((l.config.capGrowth ?? 0) / 100) * (years - 1) * 0.3;
@@ -407,7 +409,7 @@ export function release(p: Player) {
 
 // Waivers and the affiliate
 export function needsWaivers(l: League, p: Player) {
-  const games = p.career.reduce((n, s) => n + s.gp, 0) + (l.stats[p.id]?.gp ?? 0);
+  const games = careerGames(l, p);
   return !p.contract?.entry && (ageOf(l, p) >= 23 || games >= 160);
 }
 export function sendDown(l: League, playerId: string) {
@@ -1072,7 +1074,7 @@ export function clubsShop(l: League, tries: number, only?: string) {
       // A club that has to reach the salary floor pays more.
       salary: below ? Math.round((ask.salary * 1.15) / 25000) * 25000 : ask.salary,
       years,
-      ...(overall(best) >= 81 &&
+      ...(overall(best) >= rated.leading &&
         ageOf(l, best) >= 27 &&
         years >= 3 &&
         roll(l) < 0.45 && { clause: usualClause(best) }),
@@ -1084,7 +1086,9 @@ export function clubsShop(l: League, tries: number, only?: string) {
 export function tradeBlock(l: League): { p: Player; reason: string }[] {
   if (l.phase === "Playoffs") return [];
   return Object.values(l.players)
-    .filter((p) => p.status === "club" && p.contract && p.clubId !== l.user && overall(p) >= 74)
+    .filter(
+      (p) => p.status === "club" && p.contract && p.clubId !== l.user && overall(p) >= rated.useful,
+    )
     .flatMap((p) => {
       const club = clubOf(l, p.clubId),
         age = ageOf(l, p);

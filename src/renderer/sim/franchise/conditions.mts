@@ -1,6 +1,7 @@
 import { clamp, clubName, clubOf, logMove, overall, tell } from "./core.mts";
 import { conferenceOf, points, standings } from "./records.mts";
 import type { Condition, League, Pick, PickTerms } from "./types.mts";
+import { scoring } from "./scale.mts";
 
 /**
  * Picks that change hands only if something happens. Until then the pick stays with its owner and
@@ -57,7 +58,9 @@ export function chance(l: League, t: PickTerms, k: Pick): number {
           .length
       : l.config.games;
   const games = (now?.gp ?? 0) + left * (p.status === "club" ? 0.9 : 0.3);
-  const rate = last?.gp ? points(last) / last.gp : Math.max(0, (overall(p) - 68) / 24);
+  const rate = last?.gp
+    ? points(last) / last.gp
+    : Math.max(0, (overall(p) - scoring.from) / scoring.span);
   const expected = t.kind === "games" ? games : (now ? points(now) : 0) + left * 0.9 * rate;
   return clamp(logistic((expected - t.target) / (t.target * 0.12 + 1)), 0.02, 0.98);
 }
@@ -86,7 +89,10 @@ export function termChoices(
       out.push({
         kind: "points",
         subject: id,
-        target: Math.max(5, Math.round((n * Math.max(0.15, (overall(p) - 68) / 24)) / 5) * 5),
+        target: Math.max(
+          5,
+          Math.round((n * Math.max(0.15, (overall(p) - scoring.from) / scoring.span)) / 5) * 5,
+        ),
       });
   }
   return out;
