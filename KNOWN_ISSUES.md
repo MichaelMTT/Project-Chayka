@@ -6,6 +6,9 @@ What is missing or unverified in the game. The save tools have [their own list](
 
 - **BL-001 Ratings are too close together.** Fourth lines average 75.8 and first lines 86.1. The targets are 77 and 88 or more. See [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
 - **BL-002 Missing prospects.** Not investigated yet. The game's own prospects are original, so this affects imported rosters and the save tools.
+- **Fewer stars over the years.** In 31 seasons at full size, players rated 90 or more fell from about 30 to 10. Belongs with BL-001.
+- **Goalie value is mostly luck** within a season. See [PLAYER_VALUATION](docs/PLAYER_VALUATION.md).
+- **Long careers grow and slow down.** About 0.2 MB a season with 8 clubs, more with 32. See [TESTING](docs/TESTING.md).
 
 ## Limits
 
@@ -19,6 +22,6 @@ What is missing or unverified in the game. The save tools have [their own list](
 
 ## Not tested
 
-- The installer was built and its contents checked, but nobody has clicked through it on a second PC.
+- Nobody has clicked through the installer. Only its contents were checked.
 - Windows on ARM, macOS and Linux.
 - Screen readers. Keyboard use was only tried in parts.

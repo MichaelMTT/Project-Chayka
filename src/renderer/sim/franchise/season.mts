@@ -35,6 +35,7 @@ import {
   clubsTrade,
   handOver,
   keepOwn,
+  mostDead,
   reachFloor,
   retire,
   retirements,
@@ -601,7 +602,9 @@ function camp(l: League, clubId: string) {
   fitCap(l, clubId, (p) => {
     // Another club with room takes a useful player over. Only the rest are bought out.
     if (handOver(l, p)) return;
-    if (hit(p) > l.config.minimum * 2) buyOut(l, p);
+    // A buyout costs cap for twice the years, so a club with many of them gives players away.
+    if (payroll(l, clubId).dead > l.config.cap * mostDead) waive(l, p);
+    else if (hit(p) > l.config.minimum * 2) buyOut(l, p);
     else release(p);
   });
 }

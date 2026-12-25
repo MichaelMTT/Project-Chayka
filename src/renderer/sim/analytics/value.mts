@@ -20,7 +20,7 @@ export const model = {
   /** Net goals a two-minute penalty costs */
   penalty: 0.17,
   /** Goals a replacement player costs per 60 minutes, against an average one at the position */
-  replacement: { F: -0.2, D: -0.14, G: -0.32 },
+  replacement: { F: -0.3, D: -0.18, G: -0.85 },
   /** Exponent that turns goals for and against into a win share */
   exponent: 2.05,
 } as const;

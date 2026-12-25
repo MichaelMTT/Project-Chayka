@@ -21,6 +21,7 @@ Earlier versions belong to the Blue Line companion: [docs/companion/CHANGELOG.md
 - BL-013 Every deal shows years, end, free agent status, clause and kept salary.
 - BL-014 A trade block tab, and trade buttons on player pages.
 - BL-015 Commissioner tools can change or remove a clause.
+- Computer clubs count their buyouts when they extend players. Before, one could end up far over the cap after decades.
 
 **Added.** Extensions start when the running deal ends. Monthly backups with restore. Goals and wins above replacement. A check that plays the packaged app.
 

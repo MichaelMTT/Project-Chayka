@@ -1,5 +1,5 @@
 // Checks the goals-above-replacement model (docs/PLAYER_VALUATION.md) against simulated hockey.
-// node scripts/warlab.mjs [--seed=1] [--clubs=16] [--pairs=1200] [--workers=8] [--out=file]
+// node scripts/warlab.mjs [--seed=1] [--clubs=16] [--pairs=1200] [--swaps=F,D,G] [--workers=8] [--out=file]
 //   sums        do player values add up to each club's goal difference
 //   stability   does a player's first half predict the second half
 //   forecast    does club value from one half predict the club's results in the other
@@ -88,14 +88,16 @@ if (!isMainThread) {
     seed: +flag("seed", 1),
   });
   const start = structuredClone(l);
-  const move = async (t) => (l = (await x.advance(l, pooled, t)).league);
+  const move = async (t) => {
+    l = (await x.advance(l, pooled, t)).league;
+    if (x.blocker(l)) {
+      l = x.assistantRoster(l);
+      x.fitCap(l, l.user, (p) => x.waive(l, p));
+    }
+  };
   while (l.date < `${l.season + 1}-01-08`) await move("week");
   const half = structuredClone(l);
-  while (l.phase === "Regular season") {
-    const before = l;
-    await move("week");
-    if (l.phase !== "Regular season" && !Object.keys(l.stats).length) l = before;
-  }
+  while (l.phase === "Regular season") await move("week");
   // Second half on its own: the season's totals minus the first half's.
   const rest = {};
   for (const [id, s] of Object.entries(l.stats)) {
@@ -202,7 +204,9 @@ if (!isMainThread) {
   const games = +flag("pairs", 1200);
   const swap = async (name, choose, kind) => {
     const jobs = [];
-    let worth = 0;
+    let worth = 0,
+      above = 0;
+    const rated = [];
     const clubs = [...start.clubs].sort((a, b) => all.get(b.id) - all.get(a.id)).slice(0, 8);
     for (const c of clubs) {
       const ids = choose(c.id);
@@ -211,6 +215,13 @@ if (!isMainThread) {
           const q = full.values.get(id);
           return n + q.gar / l.stats[id].gp;
         }, 0) / clubs.length;
+      // The same without the replacement baseline, to see what the baseline should be.
+      above +=
+        ids.reduce((n, id) => {
+          const q = full.values.get(id);
+          return n + (q.gar - q.time) / l.stats[id].gp;
+        }, 0) / clubs.length;
+      rated.push(...ids.map((id) => x.overall(start.players[id])));
       const own = x.sheetFor(start, c);
       if (kind === "G" && own.lines.goalies[0] !== ids[0]) own.lines.goalies.reverse();
       const less = structuredClone(own);
@@ -242,7 +253,10 @@ if (!isMainThread) {
     const [a, b] = [false, true].map((v) => done.filter((d) => d.less === v).map((d) => d.d));
     const sd = (v) => Math.sqrt(mean(v.map((n) => (n - mean(v)) ** 2)));
     return {
+      overall: Math.round(mean(rated)),
+      replacedBy: x.overall(spare(kind)),
       modelGoalsPerGame: +worth.toFixed(3),
+      modelAboveAverage: +above.toFixed(3),
       lostGoalsPerGame: +(mean(a) - mean(b)).toFixed(3),
       standardError: +Math.sqrt((sd(a) ** 2 + sd(b) ** 2) / a.length).toFixed(3),
       games: done.length,
@@ -256,11 +270,14 @@ if (!isMainThread) {
       .sort((a, b) => b.gar / l.stats[b.id].gp - a.gar / l.stats[a.id].gp)
       .slice(0, n)
       .map((q) => q.id);
-  out.swaps = {
-    threeForwards: await swap("f", (c) => bestOf(c, "F", 3), "F"),
-    twoDefenders: await swap("d", (c) => bestOf(c, "D", 2), "D"),
-    goalie: await swap("g", (c) => bestOf(c, "G", 1), "G"),
-  };
+  const only = flag("swaps", "F,D,G").split(",");
+  out.swaps = {};
+  for (const [name, kind, n] of [
+    ["threeForwards", "F", 3],
+    ["twoDefenders", "D", 2],
+    ["goalie", "G", 1],
+  ])
+    if (only.includes(kind)) out.swaps[name] = await swap(name, (c) => bestOf(c, kind, n), kind);
   out.seconds = Math.round(process.uptime());
   console.log(JSON.stringify(out, null, 1));
   if (flag("out")) writeFileSync(flag("out"), JSON.stringify(out, null, 1) + "\n");

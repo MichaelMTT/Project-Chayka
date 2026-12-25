@@ -81,7 +81,8 @@ export function keepOwn(l: League) {
     );
     let pay = next.reduce(
         (n, p) => n + (p.contract!.years > 1 ? hit(p) : p.contract!.next!.salary),
-        0,
+        // Buyouts still count next year. A club that forgets them signs its way into the next one.
+        l.dead.reduce((n, d) => n + (d.clubId === club.id && d.years > 1 ? d.amount : 0), 0),
       ),
       count = next.length;
     for (const p of own.sort((a, b) => overall(b) - overall(a))) {
@@ -126,6 +127,8 @@ export const wantsClause = (l: League, p: Player, years: number) =>
   overall(p) >= 81 && ageOf(l, p) >= 27 && years >= 3 && roll(l) < 0.45;
 
 /** Each summer a club may pay to be rid of one deal that is far above what the player is worth. */
+/** Share of the cap in buyouts at which a computer club looks for another way out */
+export const mostDead = 0.12;
 export function clubsBuyOut(l: League) {
   for (const club of others(l)) {
     const bad = roster(l, club.id)
@@ -137,7 +140,9 @@ export function clubsBuyOut(l: League) {
           hit(p) > worth(overall(p), l.config) * 2.2,
       )
       .sort((a, b) => hit(b) - hit(a))[0];
-    if (!bad || payroll(l, club.id).space > l.config.cap * 0.25 || roll(l) < 0.4) continue;
+    const { space, dead } = payroll(l, club.id);
+    if (!bad || space > l.config.cap * 0.25 || dead > l.config.cap * mostDead || roll(l) < 0.4)
+      continue;
     logMove(l, "Buyout", bad.name, club.id);
     buyOut(l, bad);
   }

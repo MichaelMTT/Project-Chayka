@@ -535,3 +535,39 @@ test("a career saved with the old no-trade mark opens with a typed clause", asyn
   assert.equal(n.players[b.id].contract.clause, undefined);
   assert.ok(Object.values(n.players).every((p) => !p.contract || !("noTrade" in p.contract)));
 });
+
+test("a computer club counts its buyouts before it extends players", async () => {
+  const x = await load();
+  for (const seed of [3, 4, 5]) {
+    const l = make(x, seed),
+      id = foeOf(l);
+    for (const p of Object.values(l.players))
+      if (p.clubId === id && p.contract) p.contract.years = 1;
+    const dead = l.config.cap * 0.6;
+    l.dead.push({ clubId: id, playerId: x.roster(l, id)[0].id, amount: dead, years: 4 });
+    x.keepOwn(l);
+    const next = x
+      .roster(l, id)
+      .reduce((n, p) => n + (p.contract.next ? p.contract.next.salary : 0), 0);
+    assert.ok(next + dead <= l.config.cap, `seed ${seed}: ${next + dead}`);
+  }
+});
+test("buyouts do not feed on themselves over the years", async () => {
+  const x = await load();
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  const { runDraft, onClock } = await import(f + "scouting.mts");
+  let l = make(x, 501);
+  const id = foeOf(l),
+    before = l.config.cap * 0.6;
+  l.dead.push({ clubId: id, playerId: x.roster(l, id)[0].id, amount: before, years: 20 });
+  for (let i = 0; i < 60 && l.season < 2029; i++) {
+    l.affiliate.schedule = [];
+    l = (await x.advance(l, quickEngine, l.phase === "Free agency" ? "week" : "month")).league;
+    if (l.draft && onClock(l)) l = runDraft(l, true);
+    else if (x.blocker(l)) l = x.assistantRoster(l);
+  }
+  assert.equal(l.season, 2029);
+  const { dead, space } = x.payroll(l, id);
+  assert.ok(dead - before < l.config.cap * 0.15, `${dead - before} more`);
+  assert.ok(space >= 0, String(space));
+});
