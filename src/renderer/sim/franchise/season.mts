@@ -13,6 +13,7 @@ import {
   group,
   healthy,
   hit,
+  money,
   logMove,
   overall,
   pick,
@@ -209,7 +210,8 @@ function nextDay(l: League) {
   );
   l.offers = l.offers.filter((o) => o.date > addDays(date, -7));
   scoutDay(l);
-  if (date.endsWith("-01")) develop(l);
+  const share = growthDays(l.season)[date];
+  if (share) growthDay(l, share);
   if (l.phase === "Regular season") {
     if (date <= dates.deadline && roll(l) < 0.05) incomingOffer(l);
     if (roll(l) < 0.25) clubsShop(l, 3);
@@ -401,6 +403,7 @@ function closeSeason(l: League, champion: string, final: Series) {
     `${clubName(clubOf(l, champion))} are champions`,
     `They beat ${clubName(clubOf(l, l.history[0].runnerUp))} in the final.`,
   );
+  raiseCap(l);
 }
 
 // Summer
@@ -658,8 +661,68 @@ export function coaching(l: League, clubId: string | null, goalie: boolean) {
     l.staff.find((s) => s.clubId === clubId && s.role === role)?.rating ?? 45;
   return goalie ? of("Goalie coach") : of("Head coach") * 0.4 + of("Assistant coach") * 0.6;
 }
-/** Once a month. Growth closes the gap to potential by 27, and skills fade after 30. */
-export function develop(l: League) {
+/**
+ * Growth comes in five steps, on the days and in roughly the shares jsim19 saw in NHL 27
+ * (docs/sim-events.md). How much a player changes in a year is Blue Line's own rule.
+ */
+export const growthDays = (season: number): Record<string, number> => {
+  const dates = seasonDates(season);
+  return {
+    [`${season + 1}-01-01`]: 0.1,
+    [`${season + 1}-03-01`]: 0.2,
+    [dates.playoffs]: 0.05,
+    [`${season + 1}-06-20`]: 0.1,
+    [dates.camp]: 0.55,
+  };
+};
+function growthDay(l: League, share: number) {
+  const mine = Object.values(l.players).filter(
+    (p) => p.clubId === l.user && ["club", "minors"].includes(p.status),
+  );
+  const before = new Map(mine.map((p) => [p.id, overall(p)]));
+  develop(l, share * 12);
+  const moved = mine
+    .map((p) => ({ p, by: overall(p) - before.get(p.id)! }))
+    .filter((x) => x.by)
+    .sort((a, b) => b.by - a.by);
+  const list = (some: typeof moved) =>
+    some.map(({ p, by }) => `${p.name} ${by > 0 ? "+" : ""}${by}`).join(", ");
+  const up = moved.filter((x) => x.by > 0).slice(0, 5),
+    down = moved.filter((x) => x.by < 0).reverse();
+  if (moved.length)
+    tell(
+      l,
+      "Club",
+      "Player development",
+      [
+        up.length ? `Improved most: ${list(up)}.` : "",
+        down.length ? `Slipped most: ${list(down.slice(0, 5))}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+}
+/** The new cap is set once the playoffs are over. Deals under the new minimum are raised to it. */
+export function raiseCap(l: League) {
+  const c = l.config,
+    by = 1 + (c.capGrowth ?? 0) / 100;
+  if (by === 1) return;
+  const step = (n: number, to: number) => Math.round((n * by) / to) * to;
+  c.cap = step(c.cap, 100_000);
+  c.floor = step(c.floor, 100_000);
+  c.minimum = step(c.minimum, 5_000);
+  for (const p of Object.values(l.players))
+    if (p.contract && p.contract.salary < c.minimum) p.contract.salary = c.minimum;
+  tell(
+    l,
+    "League",
+    "New salary cap",
+    `The cap is ${money(c.cap)}, the floor ${money(c.floor)} and the minimum salary ${money(c.minimum)}.`,
+  );
+}
+/** Growth closes the gap to potential by 27, and skills fade after 30. */
+export function develop(l: League, months = 1) {
+  const whole = (n: number) => Math.floor(n) + Number(roll(l) < n - Math.floor(n));
   for (const p of Object.values(l.players)) {
     if (p.status === "retired") continue;
     const age = ageOf(l, p),
@@ -670,16 +733,13 @@ export function develop(l: League) {
       p.status === "minors" && age < 24 && (l.affiliate.stats[p.id]?.gp ?? 0) >= 5 ? 1.08 : 1;
     const staff = (p.clubId ? 0.75 + coaching(l, p.clubId, goalie) / 240 : 0.85) * ice;
     const grow =
-      age < 27 ? ((p.potential - ovr) / (Math.max(1, 27.5 - age) * 12)) * staff * 1.1 : 0;
-    const fade = age > 30 ? ((age - 30) * 0.4) / 12 : 0;
+      age < 27 ? ((p.potential - ovr) / (Math.max(1, 27.5 - age) * 12)) * staff * 1.1 * months : 0;
+    const fade = age > 30 ? (((age - 30) * 0.4) / 12) * months : 0;
     const focus = focusKeys[p.focus];
     for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
       if (goalie !== (k === "goaltending")) continue;
       const up = grow * (focus.length ? (focus.includes(k) ? 2 : 0.88) : 1);
-      const moved =
-        Number(roll(l) < up - Math.floor(up)) +
-        Math.floor(up) -
-        Number(roll(l) < fade * (k === "skating" || k === "physical" ? 1.5 : 0.8));
+      const moved = whole(up) - whole(fade * (k === "skating" || k === "physical" ? 1.5 : 0.8));
       p.ratings[k] = clamp(p.ratings[k] + moved, 5, 99);
     }
   }

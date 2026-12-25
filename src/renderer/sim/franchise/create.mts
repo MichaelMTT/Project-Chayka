@@ -41,6 +41,7 @@ export const defaultConfig = (): Config => ({
   injuries: true,
   tradeDeadline: true,
   startYear: 2026,
+  capGrowth: 4,
   seed: (Date.now() ^ (Math.random() * 2 ** 32)) >>> 0,
 });
 export function checkConfig(c: Config): string[] {
@@ -60,6 +61,7 @@ export function checkConfig(c: Config): string[] {
     out.push("Playoff places must be 4, 8 or 16, and no more than the number of clubs.");
   if (![3, 5, 7].includes(c.bestOf)) out.push("A series is best of 3, 5 or 7.");
   whole(c.draftRounds, 1, 7, "Draft rounds");
+  whole(c.capGrowth ?? 0, 0, 10, "Yearly cap growth");
   whole(c.startYear, 1950, 2200, "First season");
   return out;
 }

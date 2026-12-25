@@ -139,6 +139,8 @@ export type Config = {
   injuries: boolean;
   tradeDeadline: boolean;
   startYear: number;
+  /** Percent the cap, floor and minimum salary rise after each season. Left out means none. */
+  capGrowth?: number;
   seed: number;
 };
 export type News = {

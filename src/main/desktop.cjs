@@ -23,23 +23,25 @@ if (!portable && process.platform === "win32") {
   process.env.VIRTUAL_ENV = path.join(root, ".venv");
 }
 let child, snapshot, folder;
+const franchisePage = path.join(root, "dist/franchise/franchise.html");
+/** Blue Line's own franchise and matches. They need no save, game or Python service. */
+async function openAlone(file, query) {
+  const win = new BrowserWindow({
+    width: 1440, height: 940, minWidth: 940, minHeight: 640,
+    backgroundColor: "#090909", autoHideMenuBar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  await win.loadFile(file, { query });
+}
 app.on("window-all-closed", () => app.quit());
 app.on("will-quit", () => child?.stdin.end());
 app
   .whenReady()
   .then(async () => {
-    const page = process.argv.includes("--franchise") ? "franchise/franchise" : process.argv.includes("--standalone") ? "match" : null;
-    if (page) {
-      const win = new BrowserWindow({
-        width: 1440, height: 940, minWidth: 940, minHeight: 640,
-        backgroundColor: "#090909", autoHideMenuBar: true,
-        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
-      });
-      win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-      win.webContents.on("will-navigate", e => e.preventDefault());
-      await win.loadFile(path.join(root, `dist/${page}.html`));
-      return;
-    }
+    if (process.argv.includes("--franchise")) return openAlone(franchisePage);
+    if (process.argv.includes("--standalone")) return openAlone(path.join(root, "dist/match.html"));
     const token = require("node:crypto").randomBytes(32).toString("hex");
     child = spawn(
       portable
@@ -502,6 +504,14 @@ app
     });
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
+    // The window moves between the save tools and Blue Line's own franchise.
+    ipcMain.handle("page", (event, name) => {
+      if (event.sender !== win.webContents || !["franchise", "saves"].includes(name))
+        throw Error("Unknown page");
+      return name === "franchise"
+        ? win.loadFile(franchisePage)
+        : win.loadFile(path.join(root, "dist/index.html"), { query: { home: "no" } });
+    });
     if (process.argv.includes("--home")) {
       folder = path.join(
         locations.saves,
@@ -540,5 +550,8 @@ app
   })
   .catch((e) => {
     console.error(e);
+    // Without the save service there is still a whole franchise to play.
+    if (!process.argv.includes("--smoke") && !BrowserWindow.getAllWindows().length)
+      return openAlone(franchisePage, { saves: "failed" }).catch(() => app.exit(1));
     app.exit(1);
   });

@@ -5,13 +5,27 @@ import { checkConfig, createLeague, defaultConfig } from "../franchise/create.mt
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { checkLeague, listLeagues, loadLeague } from "../franchise/storage.mts";
+import { handoverKey, type Handover } from "../franchise/fromSave.mts";
 import type { Config, League } from "../franchise/types.mts";
 import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
 import { Crest, Pick } from "../ui/parts";
 import { demo, enter, fail, remove, useFranchise } from "../ui/store";
 
+/** Set when the page runs in the desktop app, which can switch to the NHL 27 save tools. */
+const desktop = (window as { ice?: { page?: (name: "saves") => Promise<void> } }).ice;
+/** Players sent over from a save. They are read once, then removed. */
+function sent(): Handover | null {
+  try {
+    const raw = localStorage.getItem(handoverKey);
+    return raw ? (JSON.parse(raw) as Handover) : null;
+  } catch {
+    return null;
+  }
+}
 export function Start() {
-  const [making, setMaking] = useState(false);
+  const [from] = useState(sent);
+  const [making, setMaking] = useState(!!from);
+  useEffect(() => localStorage.removeItem(handoverKey), []);
   const [saved, setSaved] = useState<League[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const read = () =>
@@ -22,7 +36,7 @@ export function Start() {
         fail(Error("Saved careers could not be read. " + String(e)));
       });
   useEffect(() => void read(), []);
-  if (making) return <Create onBack={() => setMaking(false)} />;
+  if (making) return <Create from={from} onBack={() => setMaking(false)} />;
   return (
     <main className="work fx-page fx-start">
       <h1>Franchise</h1>
@@ -39,6 +53,9 @@ export function Start() {
         >
           Play an exhibition
         </button>
+        {desktop?.page && (
+          <button onClick={() => void desktop.page!("saves").catch(fail)}>NHL 27 saves</button>
+        )}
         <input
           ref={file}
           hidden
@@ -62,6 +79,11 @@ export function Start() {
           }}
         />
       </div>
+      {location.search.includes("saves=failed") && (
+        <p className="fx-muted">
+          The NHL 27 save tools could not start. Blue Line careers work without them.
+        </p>
+      )}
       <h2>Your careers</h2>
       {saved && !saved.length && (
         <p className="fx-empty">No careers yet. Start one, or import a career file.</p>
@@ -96,11 +118,14 @@ export function Start() {
     </main>
   );
 }
-function Create({ onBack }: { onBack: () => void }) {
-  const [c, setConfig] = useState<Config>(defaultConfig);
-  const [short, setShort] = useState("NOR");
-  const [data, setData] = useState<Checked | null>(null);
+function Create({ onBack, from }: { onBack: () => void; from: Handover | null }) {
+  const [c, setConfig] = useState<Config>(() => ({ ...defaultConfig(), ...from?.config }));
+  const [short, setShort] = useState(from?.user ?? "NOR");
+  const [data, setData] = useState<Checked | null>(() =>
+    from ? readRosterFile(JSON.stringify(from.file), "save.json") : null,
+  );
   const [agreed, agree] = useState(false);
+  const saved = !!from && data?.file.name === from.file.name;
   const [error, setError] = useState("");
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
@@ -121,10 +146,10 @@ function Create({ onBack }: { onBack: () => void }) {
   const wrong = [
     ...checkConfig(config),
     ...(data?.errors ?? []),
-    ...(data && !agreed ? ["Confirm that you may use this data."] : []),
+    ...(data && !agreed && !saved ? ["Confirm that you may use this data."] : []),
   ];
   const number = (
-    k: "games" | "cap" | "floor" | "minimum" | "roster" | "draftRounds" | "startYear",
+    k: "games" | "cap" | "floor" | "minimum" | "roster" | "draftRounds" | "startYear" | "capGrowth",
     label: string,
     step = 1,
   ) => (
@@ -133,7 +158,7 @@ function Create({ onBack }: { onBack: () => void }) {
       <input
         type="number"
         step={step}
-        value={c[k]}
+        value={c[k] ?? 0}
         onChange={(e) => put({ [k]: Math.round(+e.target.value) })}
       />
     </label>
@@ -143,7 +168,14 @@ function Create({ onBack }: { onBack: () => void }) {
     try {
       enter(
         data
-          ? leagueFromFile(config, data, chosen, "The user confirmed they may use this data.")
+          ? leagueFromFile(
+              config,
+              data,
+              chosen,
+              saved
+                ? "From the user's own NHL 27 save."
+                : "The user confirmed they may use this data.",
+            )
           : createLeague(c, chosen.toLowerCase()),
       );
     } catch (e) {
@@ -160,7 +192,8 @@ function Create({ onBack }: { onBack: () => void }) {
             {[0, 1, 2, 3].map((d) => (
               <fieldset key={d}>
                 <legend>
-                  {divisions[d]} <span className="fx-muted">{conferences[d]}</span>
+                  {data?.file.clubs[d * per]?.division ?? divisions[d]}{" "}
+                  <span className="fx-muted">{conferences[d]}</span>
                 </legend>
                 {clubs.slice(d * per, (d + 1) * per).map((x) => (
                   <button
@@ -211,6 +244,7 @@ function Create({ onBack }: { onBack: () => void }) {
           {number("cap", "Salary cap", 500000)}
           {number("floor", "Cap floor", 500000)}
           {number("minimum", "Minimum salary", 25000)}
+          {number("capGrowth", "Yearly cap growth (%)")}
           {number("roster", "Roster size")}
           {number("draftRounds", "Draft rounds")}
           {number("startYear", "First season")}
@@ -262,10 +296,23 @@ function Create({ onBack }: { onBack: () => void }) {
                   {n}
                 </p>
               ))}
-              <label className="fx-check">
-                <input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} />{" "}
-                I own this data or have permission to use it.
-              </label>
+              {saved ? (
+                <p className="fx-muted">
+                  The career starts on opening night of {c.startYear}. Results so far, injuries,
+                  staff and traded picks stay in your save, which is not changed. Ratings are
+                  converted to Blue Line&apos;s scale, so most players show a lower overall than in
+                  NHL 27.
+                </p>
+              ) : (
+                <label className="fx-check">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => agree(e.target.checked)}
+                  />{" "}
+                  I own this data or have permission to use it.
+                </label>
+              )}
               <button onClick={() => setData(null)}>Use the original players instead</button>
             </>
           )}

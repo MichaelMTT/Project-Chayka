@@ -27,6 +27,8 @@ export type RosterFile = {
     short: string;
     field?: string;
     trim?: string;
+    /** Eight clubs of a 32-club league in a row share one. */
+    division?: string;
   }[];
   players: {
     name: string;
@@ -42,6 +44,8 @@ export type RosterFile = {
     salary?: number;
     years?: number;
     minors?: boolean;
+    /** Drafted and not signed yet */
+    rights?: { year: number; round: number; overall: number };
   }[];
 };
 export type Checked = { file: RosterFile; errors: string[]; notes: string[] };
@@ -167,6 +171,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
       short: text(c?.short, 4).toUpperCase(),
       field: c?.field,
       trim: c?.trim,
+      division: text(c?.division, 30) || undefined,
     };
     if (!club.id || !club.nickname || !club.short)
       bad(`Club ${i + 1} needs an id, nickname and short name.`);
@@ -217,7 +222,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
     if (!birth) noBirth++;
     const salary = range(p?.salary, 0, 100_000_000, "salary"),
       years = range(p?.years, 1, 15, "years");
-    if (p?.club && (salary === undefined || years === undefined)) noDeal++;
+    if (p?.club && !p.rights && (salary === undefined || years === undefined)) noDeal++;
     return {
       name,
       club: p?.club || undefined,
@@ -232,10 +237,19 @@ export function readRosterFile(raw: string, filename: string): Checked {
       salary,
       years,
       minors: !!p?.minors,
+      ...(p?.club && p.rights
+        ? {
+            rights: {
+              year: range(p.rights.year, 1950, 2200, "draft year") ?? 2026,
+              round: range(p.rights.round, 1, 20, "draft round") ?? 7,
+              overall: range(p.rights.overall, 1, 700, "draft pick") ?? 224,
+            },
+          }
+        : {}),
     };
   });
   for (const c of clubs) {
-    const own = players.filter((p) => p.club === c.id && !p.minors);
+    const own = players.filter((p) => p.club === c.id && !p.minors && !p.rights);
     const count = (g: string) =>
       own.filter((p) => positions.includes(p.position) && group(p.position) === g).length;
     if (count("G") < 2 || count("D") < 6 || count("C") + count("W") < 12)
@@ -286,12 +300,14 @@ export function leagueFromFile(
   const clubs = file.clubs.map((x, i) => {
     const id = x.short.toLowerCase();
     map.set(x.id, id);
-    return makeClub(
+    const club = makeClub(
       box,
       id,
       [x.city, x.nickname, x.short, x.field ?? fallback[i % fallback.length], x.trim ?? "#d6d6da"],
       Math.floor(i / per),
     );
+    if (x.division) club.division = x.division;
+    return club;
   });
   const l = emptyLeague(c, clubs, box.rng);
   l.source = { kind: "import", label: file.name, statement: statement.trim() };
@@ -314,7 +330,9 @@ export function leagueFromFile(
     } as Ratings;
     p.potential = Math.max(x.potential ?? p.potential, overallAs(p.ratings, p.position));
     const club = x.club && map.get(x.club);
-    if (club) {
+    if (club && x.rights) {
+      Object.assign(p, { clubId: club, status: "rights", drafted: { ...x.rights, clubId: club } });
+    } else if (club) {
       p.clubId = club;
       p.status = x.minors ? "minors" : "club";
       const made = makeContract(l, p, ageOf(l, p), c);
@@ -360,6 +378,8 @@ export function leagueFromFile(
     fixNumbers(l, own());
   }
   finishLeague(l);
+  // A growth record would mean the player has been a professional already.
+  for (const p of Object.values(l.players)) if (p.status === "rights") p.growth = [];
   return l;
 }
 const zero: Ratings = {

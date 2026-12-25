@@ -357,3 +357,10 @@ th button.sort[data-dir="1"]::after {rotate:180deg}
 .deal-facts .clause-years:is(dd) {font-size:.8rem!important}
 
 @media(max-width:72rem) {.management .toolbar .crumb > time {display:inline!important}}
+
+/* Blue Line's own franchise beside the save tools */
+.setup-play {display:flex;align-items:center;justify-content:space-between;gap:2rem;margin:2rem 0 2.5rem;padding:1.4rem 0;border-block:1px solid var(--bl-line)}
+.setup-play h2 {margin:0;font-size:1.9rem;line-height:1.1}
+.setup-play p {margin:.3rem 0 0;color:var(--bl-muted);max-width:52ch}
+.setup-play button {flex:none}
+.select-hero .select-carry {margin-top:.75rem}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SlotCrest } from "../components/Artwork";
 import { accentFor, clubNamed, nameParts } from "../models/nhlClubs.mjs";
 import { Settings } from "./Settings";
+import { handover, handoverKey } from "../sim/franchise/fromSave.mts";
 import type { Card } from "../types";
 
 type Folders = { saves: string; game: string; faceoff: string };
@@ -19,7 +20,18 @@ const kind = (slot: string) => {
 const played = (value?: string) => value
   ? new Date(value + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "Date unavailable";
 
-export function StartMenu({ open, choose, busy, online, career }: { career:()=>void; open: (slot: string) => void; choose: () => void; busy: boolean; online: () => void }) {
+/** Opens Blue Line's own franchise, with the players of a save when one is named. */
+async function play(slot?: string) {
+  localStorage.removeItem(handoverKey);
+  if (slot) {
+    const league = await window.ice.open(slot);
+    if (!league) return;
+    localStorage.setItem(handoverKey, JSON.stringify(handover(league)));
+  }
+  await window.ice.page("franchise");
+}
+
+export function StartMenu({ open, choose, busy, online }: { open: (slot: string) => void; choose: () => void; busy: boolean; online: () => void }) {
   const [folders, set] = useState<Folders>();
   const [settings, showSettings] = useState(false);
   const [error, fail] = useState("");
@@ -34,31 +46,47 @@ export function StartMenu({ open, choose, busy, online, career }: { career:()=>v
   if (!folders) return <main className="start"><p role="status">{error || "Looking for NHL 27…"}</p></main>;
   if (settings) return <main className="start start-settings"><button onClick={() => { showSettings(false); void load(); }}>Back to franchises</button><Settings /></main>;
   return folders.saves && folders.game && folders.faceoff || folders.saves && localStorage.getItem("blue-setup-skipped")
-    ? <Select career={career} open={open} choose={choose} busy={busy} online={online} settings={() => showSettings(true)} />
-    : <Setup career={career} folders={folders} load={load} error={error} choose={choose} busy={busy}
+    ? <Select open={open} choose={choose} busy={busy} online={online} settings={() => showSettings(true)} />
+    : <Setup folders={folders} load={load} error={error} choose={choose} busy={busy}
         skip={() => { localStorage.setItem("blue-setup-skipped", "yes"); set({ ...folders }); }} />;
 }
 
-function Setup({ folders, load, error, choose, busy, skip, career }: { career:()=>void; folders: Folders; load: (key?: string) => Promise<void>; error: string; choose: () => void; busy: boolean; skip: () => void }) {
+function Setup({ folders, load, error, choose, busy, skip }: { folders: Folders; load: (key?: string) => Promise<void>; error: string; choose: () => void; busy: boolean; skip: () => void }) {
   return <main className="start setup">
     <h1>Set up Blue Line</h1>
+    <section className="setup-play"><div><h2>Play without NHL 27</h2><p>Run your own club in Blue Line: games, trades, drafts and seasons. Nothing to set up.</p></div>
+      <button className="primary" disabled={busy} onClick={() => void play()}>Play Blue Line</button></section>
+    <h2>Use your NHL 27 franchise</h2>
     <p>Show Blue Line where your game and saves are. You only do this once, and nothing in these folders changes.</p>
     <ol>{steps.map((s) => <li key={s.key} data-ready={!!folders[s.key]}>
       <div><h2>{s.title}</h2><p>{folders[s.key] || s.detail}</p></div>
-      <button className={folders[s.key] ? "" : "primary"} onClick={() => load(s.key)}>{folders[s.key] ? "Change folder" : "Choose folder"}</button>
+      <button onClick={() => load(s.key)}>{folders[s.key] ? "Change folder" : "Choose folder"}</button>
     </li>)}</ol>
     {error && <p role="alert">{error}</p>}
     <div className="tools"><button onClick={() => load("defaults")}>Search again</button>
       {folders.saves && <button onClick={skip}>Continue without {folders.game ? "Faceoff" : "game artwork"}</button>}
-      <button disabled={busy} onClick={choose}>Open a single save folder</button><button disabled={busy} onClick={career}>Standalone career</button></div>
+      <button disabled={busy} onClick={choose}>Open a single save folder</button></div>
   </main>;
 }
 
-function Select({ open, choose, busy, online, settings, career }: { career:()=>void; open: (slot: string) => void; choose: () => void; busy: boolean; online: () => void; settings: () => void }) {
+function Select({ open, choose, busy, online, settings }: { open: (slot: string) => void; choose: () => void; busy: boolean; online: () => void; settings: () => void }) {
   const [cards, set] = useState<Card[]>([]);
   const [chosen, choice] = useState<string>();
   const [message, tell] = useState("Reading your franchises…");
   const run = useRef(0);
+  const [sending, send] = useState(false);
+  const carry = async (slot?: string) => {
+    run.current++;
+    send(true);
+    tell(slot ? "Reading the players of this save…" : "");
+    try {
+      await play(slot);
+    } catch (e) {
+      tell(clean(e));
+    } finally {
+      send(false);
+    }
+  };
   const refresh = useCallback(async () => {
     const job = ++run.current;
     try {
@@ -102,6 +130,7 @@ function Select({ open, choose, busy, online, settings, career }: { career:()=>v
           <div><dt>Franchise date</dt><dd>{played(current.date)}</dd></div>
         </dl>
         <button className="primary" disabled={busy} onClick={() => { run.current++; open(current.slot); }}>{busy ? "Opening franchise…" : "Continue franchise"}</button>
+        <button className="select-carry" disabled={busy || sending} onClick={() => void carry(current.slot)}>{sending ? "Preparing…" : "Play these rosters in Blue Line"}</button>
       </> : <><h1>No franchises yet</h1><p>{message || "Save a franchise in NHL 27, then refresh this list."}</p></>}
     </section>
     <section className="select-list" aria-label="Franchise saves">
@@ -113,7 +142,7 @@ function Select({ open, choose, busy, online, settings, career }: { career:()=>v
         <span className="slot-record">{c.record ?? ""}<small>{c.date ? played(c.date) : ""}</small></span>
         <time>{c.modified ? new Date(c.modified).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}</time>
       </button>)}</div>
-      <div className="tools"><button onClick={() => void refresh()}>Refresh</button><button disabled={busy} onClick={choose}>Open another folder</button><button disabled={busy} onClick={career}>Standalone career</button><button onClick={online}>Join online league</button><button onClick={settings}>Settings</button></div>
+      <div className="tools"><button onClick={() => void refresh()}>Refresh</button><button disabled={busy} onClick={choose}>Open another folder</button><button disabled={busy || sending} onClick={() => void carry()}>Play without NHL 27</button><button onClick={online}>Join online league</button><button onClick={settings}>Settings</button></div>
     </section>
   </main>;
 }

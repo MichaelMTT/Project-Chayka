@@ -252,7 +252,8 @@ function Development({ l }: { l: League }) {
   return (
     <>
       <p className="fx-muted">
-        Players develop once a month. Skater coaching {Math.round(coaching(l, l.user, false))},
+        Players develop five times a year: January 1, March 1, the end of the season, June 20 and
+        training camp, which counts most. Skater coaching {Math.round(coaching(l, l.user, false))},
         goalie coaching {Math.round(coaching(l, l.user, true))}. Focus moves growth toward one
         skill.
       </p>

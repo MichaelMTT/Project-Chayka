@@ -14,7 +14,7 @@
 
 ## Open
 
-- **Two careers.** The earlier `src/renderer/career` page and the franchise do not share saves. Both still open. Decide which one the standalone product keeps.
+- **Two careers.** The menu now opens only the new franchise. The older page is left behind `npm run standalone` until it is removed.
 - **An old career cannot go back.** After schema 2 is saved, earlier builds refuse the career. Export a copy first if you want to keep using one.
 - **Merging later.** `package.json`, `src/main/desktop.cjs` and the `build` script changed on this branch.
 - **Installer.** `packaging/package_windows.py` was not run in full. It needs `.venv`, the OCR files and `release/extra`, which this worktree does not have. The app folder it stages was tested instead.

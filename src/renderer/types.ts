@@ -191,6 +191,7 @@ export type League = {
 declare global {
   interface Window {
     ice: {
+      page: (name: "franchise" | "saves") => Promise<void>;
       lineupReview: (version: string, raw: string) => Promise<{
         name: string;
         career: string;
