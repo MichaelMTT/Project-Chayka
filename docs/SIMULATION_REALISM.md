@@ -4,39 +4,65 @@ How close the game is to its targets, with the file each number comes from. Tota
 
 ## Match totals
 
-Live engine 0.4.0, 1,968 games (`validation/engine-0.4.0.json`), against 265 games simulated by NHL 27 in test saves (`validation/nhl27-targets.json`, own measurements, standard error about 0.14 goals). Real NHL seasons were not used as a source, and that comparison is still to do.
+Live engine 0.5.0, 1,968 games (`validation/engine-0.5.0.json`), against 265 games simulated by NHL 27 in test saves (`validation/nhl27-targets.json`, own measurements, standard error about 0.14 goals). Real NHL seasons were not used as a source, and that comparison is still to do.
 
 | | Game | Target | |
 | --- | --- | --- | --- |
-| Goals | 6.16 | 6.03 | close |
-| Shots | 66.3 | 66.5 | close |
-| Save percentage | .912 | .911 | close |
-| Power plays, success | 5.4, 20.0% | 5.4, 18.9% | close |
-| Hits, blocks | 36.9, 18.9 | 37.7, 19.9 | close |
-| Past 60 minutes | 17.9% | 18.1% | close |
-| Home wins | 54.8% | 49.4% | the target is from a small sample |
-| Faceoffs | 57 | 86 | **too few** |
-| Assists per goal | 1.55 | 1.77 | **too few** |
-| Points by defenders | 32.5% | 25.2% | **too many** |
+| Goals | 5.95 | 6.03 | close |
+| Shots | 66.8 | 66.5 | close |
+| Save percentage | .916 | .911 | close |
+| Power plays, success | 5.5, 19.5% | 5.4, 18.9% | close |
+| Hits, blocks | 37.5, 19.2 | 37.7, 19.9 | close |
+| Past 60 minutes | 17.3% | 18.1% | close |
+| Home wins | 53.0% | 49.4% | the target is from a small sample |
+| Faceoffs | 58 | 86 | **too few** |
+| Assists per goal | 1.54 | 1.77 | **too few** |
+| Points by defenders | 31.4% | 25.2% | **too many** |
 | One-goal games | 39.8% | 47.5% | **too few** |
 | Shorthanded goals | 0.24 | 0.13 | **too many** |
 
-## Lineup ratings (BL-001, open)
+## Lineup ratings (BL-001, met in 0.2.0)
 
-New leagues, 20 seeds, average overall of each unit:
+Four leagues of 32 clubs over 31 seasons (`node scripts/leaguelab.mjs 4 31 --from=600 --limit=1700`, stand-in engine, `validation/lines-0.2.0.json`):
 
-| | Now | Target |
+| | 2026 | 2032 | 2036 | 2042 | 2048 | 2056 | Target |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| First line | 88.5 | 88.6 | 88.4 | 88.3 | 88.7 | 88.3 | 88 or more |
+| Second line | 83.9 | 84.5 | 83.9 | 83.7 | 83.6 | 83.5 | about 84 |
+| Third line | 80.1 | 81.6 | 81.1 | 80.8 | 80.7 | 80.4 | about 80 |
+| Fourth line | 77.3 | 79.2 | 79.1 | 77.9 | 78.1 | 78.3 | about 77 |
+| First pair | 87.2 | 87.2 | 87.0 | 86.6 | 86.8 | 86.5 | none set |
+| Second pair | 83.0 | 83.4 | 82.8 | 82.6 | 82.4 | 82.5 | none set |
+| Third pair | 78.9 | 79.8 | 79.5 | 78.9 | 78.5 | 78.7 | none set |
+| Starter | 87.4 | 87.5 | 88.1 | 87.8 | 87.0 | 86.8 | none set |
+| Backup | 81.6 | 83.0 | 83.7 | 82.4 | 82.1 | 82.2 | none set |
+| Players rated 90+ | 53 | 56 | 58 | 68 | 67 | 71 | level |
+
+**How.** A rating and what it is worth are now two things. `src/renderer/engine/curve.mts` turns one into the other. Ratings are spread like those of NHL 27, and the engine, salaries, trades and growth read the quality behind them. That is why the lines could move apart without more goals or higher pay.
+
+- **Games.** Engine 0.5.0 on the new ratings played the same 120 games as 0.4.0 on the old ones, to the last statistic.
+- **Depth.** Fourth lines used to climb 2.4 points in 30 seasons, because drafts brought more regulars than a new league has. Classes now have more at the top and less behind it, late bloomers start lower, and there are more defenders and goalies in a class. `scripts/supplylab.mjs` shows the supply in ten seconds.
+- **Import.** An NHL 27 player at 90 stays 90, and one at 84 becomes 83. Before, they became 88 and 79.
+
+Averages of 2047 to 2056:
+
+| | 0.1.2 | 0.2.0 |
 | --- | --- | --- |
-| First line | 86.1 | 88 or more |
-| Second line | 80.3 | about 84 |
-| Third line | 77.5 | about 80 |
-| Fourth line | 75.8 | about 77 |
-| Pairs one to three | 84.6, 79.9, 77.0 | none set |
-| Starter, backup | 84.7, 79.0 | none set |
+| Players rated 80+ without a club at the start of a season | 9.8 | 0.2 |
+| Payroll, share of the cap | 98.4% | 94.2% |
+| Buyouts, share of the cap | 4.8% | 1.3% |
+| Roster places held by players under 22 (NHL 27 4%) | 2.8% | 4.8% |
+| Roster places held by picks from round 3 or later (NHL 27 about 30%) | 28.2% | 15.8% |
+| Trades a season | 70 | 75 |
+| Points of the top scorer | 117 | 129 |
 
-The highest rating is 95.5 on average. Each league has about 4 players at 94 or more, 12 at 91 to 93 and 35 at 88 to 90. So depth is right in shape but a step low, and the second line most of all.
+The first row compares different things in part, because 80 is a lower level on the new scale. It is still lower.
 
-**Why it is not fixed yet.** The same scale feeds salaries, trade value, growth, the engine and the import. Raising the second line alone would raise scoring and payrolls. The plan is in the [roadmap](../ROADMAP.md).
+**What is not ideal.** Players rated 90 or more grow from 53 to about 70 by 2042 and then stay there. A setting with fewer of them (53 to 64) was measured too, and its first and second lines fell to 87.4 and 82.7. Later picks fill fewer places than before. That is planned for 0.2.2. The fourth line settles about a point above its target.
+
+Careers from before 0.2.0 are converted once when they are opened. Their players keep their place and their pay.
+
+> The two sections below describe the scale used until 0.1.3.
 
 ## Fewer stars over the years (0.1.1, fixed in 0.1.2)
 

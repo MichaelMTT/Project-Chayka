@@ -1,4 +1,4 @@
-import { group, overall } from "./core.mts";
+import { group, overall, quality } from "./core.mts";
 import { points, savePct } from "./records.mts";
 import type { League, Player } from "./types.mts";
 
@@ -32,7 +32,7 @@ function measure(l: League) {
       .filter((x) => kinds.includes(group(x.p.position)))
       .map(({ p, s }) => ({
         id: p.id,
-        x: overall(p),
+        x: quality(p),
         y: kinds === "G" ? (savePct(s) ?? 0.9) : points(s) / s.gp,
       }));
     if (list.length < 12) continue;

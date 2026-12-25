@@ -10,6 +10,8 @@ import {
   roster,
   tell,
   group,
+  promise,
+  quality,
 } from "./core.mts";
 import { pickLabel } from "./market.mts";
 import { standings } from "./records.mts";
@@ -158,8 +160,8 @@ function clubsChoice(l: League, turn: Turn) {
   for (const p of pool) {
     // Every club has its own board.
     const v =
-      p.potential * 0.62 +
-      overall(p) * 0.38 +
+      promise(p) * 0.62 +
+      quality(p) * 0.38 +
       thin(p) +
       (noise(p.id + turn.clubId, 7) - 0.5) * 8 -
       (p.position === "G" ? 3 : 0);

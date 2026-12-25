@@ -1,15 +1,39 @@
 import type { Clause, Club, League, Player } from "./types.mts";
+import { overall, tell } from "./core.mts";
+import { converted, ratingFor } from "../../engine/curve.mts";
 
-export const SCHEMA = 3;
+export const SCHEMA = 5;
+/** A damaged player is left as he is. checkLeague refuses the career afterwards. */
+function spread(l: League) {
+  if (!l.players || typeof l.players !== "object") return;
+  const shown = (n: number) => Math.round(ratingFor(n));
+  for (const p of Object.values(l.players)) {
+    if (!p?.ratings) continue;
+    p.ratings = converted(p.ratings, p.position);
+    p.potential = Math.max(overall(p), shown(p.potential));
+    for (const g of p.growth ?? []) g.overall = shown(g.overall);
+  }
+  if (Array.isArray(l.news) && l.date)
+    tell(
+      l,
+      "League",
+      "Ratings are spread wider",
+      "Every player was moved to the new scale once. Nobody became better or worse than anyone else, and contracts stay as they are. Numbers in older messages are from the old scale.",
+    );
+}
 /**
  * Brings a career saved by an earlier version up to date. Schema 2 added suspensions, familiarity,
  * retained salary, arbitration, offer sheets, pick conditions and the affiliate league.
  * Schema 3 replaced the yes or no no-trade mark with typed clauses.
- * It only adds what is missing, so running it again changes nothing.
+ * Schema 4 is kept for the totals of retired players, planned in docs/TEAM_PLAN.md. Whoever adds that
+ * step adds 4 to the list below, because such a career still needs the ratings step.
+ * Schema 5 spread the ratings as NHL 27 does. Everyone keeps his quality and his place, but the number
+ * shown changes: 76 became 77, 80 became 84 and 90 became 91.
+ * A career that is up to date comes back unchanged.
  */
 export function upgrade(v: unknown): unknown {
   const l = v as Omit<League, "schema"> & { schema: number };
-  if (!l || typeof l !== "object" || ![1, 2].includes(l.schema)) return v;
+  if (!l || typeof l !== "object" || ![1, 2, 3].includes(l.schema)) return v;
   const next = structuredClone(l);
   if (next.players && typeof next.players === "object")
     for (const p of Object.values(next.players) as Player[]) if (p) p.suspension ??= null;
@@ -28,6 +52,7 @@ export function upgrade(v: unknown): unknown {
     }
   next.waives ??= [];
   next.block ??= [];
+  spread(next as unknown as League);
   next.schema = SCHEMA;
   return next;
 }

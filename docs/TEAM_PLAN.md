@@ -113,7 +113,11 @@ Nothing yet.
 
 #### Michael
 
-Nothing yet.
+- Ratings are spread like those of NHL 27. First lines average 88, then 84, 80 and 78, and stay there for 30 seasons. Games, salaries and trades keep their level.
+- Players brought over from NHL 27 keep almost the same overall.
+- Careers from earlier versions are converted when they are opened. The career as it was stays on the list of earlier copies for good. Roster files from 0.1 are converted too.
+- New match engine 0.5.0. Games recorded on 0.4.0 still play.
+- For jsim19: this uses career format **5**, because 4 is yours. When your step for format 4 lands, add 4 to the list in `upgrade.mts`. This version had to touch `season.mts`, `storage.mts`, `upgrade.mts` and `types.mts`, so expect small conflicts there with your 0.1.3 work.
 
 #### jsim19
 

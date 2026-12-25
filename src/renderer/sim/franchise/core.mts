@@ -1,4 +1,5 @@
 import type { Position } from "../engine/contract.mts";
+import { average, group, qualityOf } from "../../engine/curve.mts";
 import type { Club, League, News, Player, Ratings } from "./types.mts";
 
 /** Every random choice in a career draws from one stored seed, so a save always continues the same way. */
@@ -38,28 +39,14 @@ export const shortDate = (date: string) =>
   });
 export const seasonLabel = (year: number) => year + "/" + String(year + 1).slice(-2);
 
-const weights: Record<"C" | "W" | "D" | "G", Partial<Ratings>> = {
-  C: {
-    skating: 0.19,
-    shooting: 0.19,
-    passing: 0.22,
-    puck: 0.17,
-    defence: 0.11,
-    physical: 0.04,
-    faceoffs: 0.08,
-  },
-  W: { skating: 0.22, shooting: 0.27, passing: 0.17, puck: 0.19, defence: 0.09, physical: 0.06 },
-  D: { skating: 0.2, shooting: 0.07, passing: 0.18, puck: 0.11, defence: 0.32, physical: 0.12 },
-  G: { goaltending: 1 },
-};
-export const group = (p: Position) =>
-  p === "G" ? "G" : p === "C" ? "C" : /D$/.test(p) ? "D" : "W";
-export function overallAs(r: Ratings, position: Position) {
-  let sum = 0;
-  for (const [k, w] of Object.entries(weights[group(position)])) sum += r[k as keyof Ratings] * w;
-  return Math.round(sum);
-}
+export { group };
+export const overallAs = (r: Ratings, position: Position) => Math.round(average(r, position));
+/** The number everyone sees */
 export const overall = (p: Player) => overallAs(p.ratings, p.position);
+/** What that number is worth. Rules that compare, pay or trade players use this one. */
+export const quality = (p: Player) => qualityOf(overall(p));
+/** What the player could become, on the same scale */
+export const promise = (p: Player) => qualityOf(p.potential);
 export const clubName = (c: Club) => (c.city + " " + c.nickname).trim();
 export const clubOf = (l: League, id: string | null) => l.clubs.find((c) => c.id === id)!;
 export const roster = (l: League, clubId: string, status: Player["status"] = "club") =>

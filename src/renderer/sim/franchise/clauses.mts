@@ -1,4 +1,5 @@
 import {
+  quality,
   addDays,
   ageOf,
   clamp,
@@ -87,7 +88,7 @@ export function willing(l: League, p: Player, to: string): Answer {
   add(mood < 60 ? "Unhappy here" : "Happy here", (60 - mood) * 0.01);
   const ahead = (id: string) =>
     roster(l, id).filter(
-      (q) => q !== p && group(q.position) === group(p.position) && overall(q) > overall(p),
+      (q) => q !== p && group(q.position) === group(p.position) && quality(q) > quality(p),
     ).length;
   const role = clamp((ahead(p.clubId!) - ahead(to)) * 0.05, -0.2, 0.2);
   add(role > 0 ? "A bigger role there" : "A smaller role there", role);
@@ -166,7 +167,7 @@ export function makeClause(l: League, p: Player, kind: ClauseKind, starts = l.se
 }
 /** Better players get stronger protection. */
 export const usualClause = (p: Player): ClauseKind => {
-  const v = overall(p) + (trait(p.id, 52) - 0.5) * 6;
+  const v = quality(p) + (trait(p.id, 52) - 0.5) * 6;
   return v >= 89 ? "NMC" : v >= 86 ? "NTC" : "M-NTC";
 };
 /** Players hand in a new list each summer. A list that was never recorded stays unknown. */

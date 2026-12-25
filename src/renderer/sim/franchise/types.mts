@@ -256,7 +256,7 @@ export type AffiliateGame = {
   finish?: Finish;
 };
 export type League = {
-  schema: 3;
+  schema: 5;
   id: string;
   config: Config;
   /** Where the roster came from */

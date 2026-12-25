@@ -20,6 +20,8 @@ import {
   roll,
   roster,
   tell,
+  quality,
+  promise,
 } from "./core.mts";
 import {
   makeClass,
@@ -67,6 +69,7 @@ import { conferenceOf, fileGame, points, savePct, standings } from "./records.mt
 import { restrictedDay } from "./restricted.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import type { Focus, Game, League, Player, Position, Ratings, Series, Staff } from "./types.mts";
+import { rated } from "./scale.mts";
 
 export const gamesOn = (l: League, date: string) => l.schedule.filter((g) => g.date === date);
 export const userGame = (l: League) =>
@@ -487,7 +490,7 @@ function openMarket(l: League) {
       continue;
     }
     if (p.clubId === l.user) left.push(p.name);
-    if (restricted(l, p) && (p.clubId === l.user || overall(p) >= 71))
+    if (restricted(l, p) && (p.clubId === l.user || quality(p) >= rated.replacement))
       Object.assign(p, { status: "rights", contract: null });
     else release(p);
   }
@@ -532,7 +535,7 @@ function openCamp(l: League) {
   l.talks = {};
   for (const p of Object.values(l.players)) {
     const age = ageOf(l, p),
-      ovr = overall(p);
+      ovr = quality(p);
     if (p.status === "rights" && !entryDeal(p)) release(p);
     if (p.status === "rights" && age >= 22) release(p);
     // Nobody signed them over the summer, so older players and those short of the level stop.
@@ -540,14 +543,14 @@ function openCamp(l: League) {
       p.status === "free" &&
       ((age > 32 && roll(l) < 0.55) ||
         (age > 24 && ovr < 70) ||
-        (age > 20 && p.potential < 70) ||
+        (age > 20 && promise(p) < 70) ||
         (age > 27 && ovr < 74 && roll(l) < 0.4));
     if (done) {
-      if (p.drafted?.clubId === l.user || ovr >= 78)
+      if (p.drafted?.clubId === l.user || ovr >= rated.good)
         tell(l, "League", `${p.name} retires`, `Aged ${age}, without a contract.`, p.id);
       retire(l, p);
     } else if (p.status !== "retired" && p.status !== "pool")
-      p.growth.push({ season: l.season, overall: ovr });
+      p.growth.push({ season: l.season, overall: overall(p) });
   }
   l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
@@ -596,7 +599,7 @@ function camp(l: League, clubId: string) {
   for (const kind of ["G", "D", "C", "W"] as const) {
     const list = own
       .filter((p) => group(p.position) === kind)
-      .sort((a, b) => overall(b) - overall(a));
+      .sort((a, b) => quality(b) - quality(a));
     list.forEach((p, i) => (p.status = i < wanted[kind] ? "club" : "minors"));
   }
   fitCap(l, clubId, (p) => {
@@ -616,7 +619,7 @@ export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
     const worst = roster(l, clubId)
       .filter((p) => healthy(l, p) && hit(p) > l.config.minimum && !cannotMoveDown(l, p))
       .sort(
-        (a, b) => hit(b) - worth(overall(b), l.config) - (hit(a) - worth(overall(a), l.config)),
+        (a, b) => hit(b) - worth(quality(b), l.config) - (hit(a) - worth(quality(a), l.config)),
       )[0];
     if (!worst) return;
     shed(worst);
@@ -648,7 +651,7 @@ export function upkeep(l: League, clubId: string) {
       const best = (list: Player[]) =>
         list
           .filter((p) => group(p.position) === kind && available(l, p))
-          .sort((a, b) => overall(b) - overall(a))[0];
+          .sort((a, b) => quality(b) - quality(a))[0];
       const { space } = payroll(l, clubId);
       const up = best(
         roster(l, clubId, "minors").filter(
@@ -682,7 +685,7 @@ export function upkeep(l: League, clubId: string) {
         fit.filter((q) => group(q.position) === group(p.position)).length >
           dressed[group(p.position)],
     );
-    const cut = extra.sort((a, b) => overall(a) - overall(b))[0];
+    const cut = extra.sort((a, b) => quality(a) - quality(b))[0];
     if (!cut) break;
     // Other clubs' cuts clear at once. Only the user's players go through the wire day by day.
     if (clubId === l.user) toMinors(l, cut);

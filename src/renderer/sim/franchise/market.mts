@@ -22,6 +22,8 @@ import {
   shortDate,
   addDays,
   tell,
+  quality,
+  promise,
 } from "./core.mts";
 import { extra } from "./abilities.mts";
 import {
@@ -188,7 +190,7 @@ function priceParts(l: League, p: Player, clubId: string, own: boolean) {
 export function asks(l: League, p: Player, clubId: string): Ask {
   const age = ageOf(l, p),
     own = p.clubId === clubId;
-  const ovr = overall(p) + (age < 25 ? Math.min(3, (p.potential - overall(p)) * 0.35) : 0);
+  const ovr = quality(p) + (age < 25 ? Math.min(3, (promise(p) - quality(p)) * 0.35) : 0);
   const parts = entryDeal(p) ? [] : priceParts(l, p, clubId, own);
   let salary = worth(ovr, l.config) * (1 + parts.reduce((n, x) => n + x.by, 0));
   // Unsigned players lower their price week by week after the market opens.
@@ -464,13 +466,13 @@ export function settleWaivers(l: League, worstFirst: string[]) {
     for (const id of worstFirst) {
       if (id === w.clubId || id === l.user || w.claims.includes(id)) continue;
       const same = roster(l, id).filter((q) => group(q.position) === kind);
-      const weakest = Math.min(...same.map(overall));
+      const weakest = Math.min(...same.map(quality));
       const cap = payroll(l, id);
       if (
-        overall(p) > weakest + 2 &&
+        quality(p) > weakest + 2 &&
         hit(p) < cap.space &&
         cap.count < l.config.roster &&
-        hit(p) < worth(overall(p), l.config) * 1.2
+        hit(p) < worth(quality(p), l.config) * 1.2
       )
         w.claims.push(id);
     }
@@ -512,11 +514,11 @@ export function settleWaivers(l: League, worstFirst: string[]) {
 // Trades
 export function playerValue(l: League, p: Player, forClub: string, cost = hit(p)) {
   const age = ageOf(l, p),
-    ovr = overall(p) + extra(p) * 0.5;
+    ovr = quality(p) + extra(p) * 0.5;
   const plan = clubOf(l, forClub).plan;
   const future =
     age < 26
-      ? (p.potential - ovr) * (plan === "Rebuilding" ? 0.55 : plan === "Contending" ? 0.25 : 0.4)
+      ? (promise(p) - ovr) * (plan === "Rebuilding" ? 0.55 : plan === "Contending" ? 0.25 : 0.4)
       : 0;
   const decline = Math.max(0, age - 30) * (plan === "Rebuilding" ? 1.1 : 0.6);
   let value = Math.exp((ovr + future - decline - 60) / 8.5) * (p.position === "G" ? 0.8 : 1);
@@ -587,7 +589,7 @@ const canGoDown = (l: League, clubId: string) => {
         fit.filter((q) => group(q.position) === group(p.position)).length >
           dressed[group(p.position)],
     )
-    .sort((a, b) => overall(a) - overall(b));
+    .sort((a, b) => quality(a) - quality(b));
 };
 /**
  * The league as it would be after a trade, with every move that belongs to it. Only the players who
@@ -634,7 +636,7 @@ export function project(l: League, d: Deal): { after: League; auto: Verdict["aut
     while (lostGoalie && readyGoalies(after, clubId).length < 2) {
       const up = roster(after, clubId, "minors")
         .filter((p) => p.position === "G" && available(l, p))
-        .sort((a, b) => overall(b) - overall(a))[0];
+        .sort((a, b) => quality(b) - quality(a))[0];
       if (!up) break;
       move(up.id, "club");
     }
@@ -781,7 +783,7 @@ export function judge(l: League, d: Deal): Verdict {
       if (mine)
         roster(after, owner, "minors")
           .filter((p) => p.position === "G" && available(l, p))
-          .sort((x, y) => overall(y) - overall(x))
+          .sort((x, y) => quality(y) - quality(x))
           .slice(0, 2)
           .forEach((p) =>
             fixes.push({ kind: "move", id: p.id, to: "club", label: `Call up ${p.name}` }),
@@ -1028,7 +1030,7 @@ export function incomingOffer(l: League) {
 export function clubsShop(l: League, tries: number, only?: string) {
   const free = Object.values(l.players)
     .filter((p) => p.status === "free" && ageOf(l, p) >= 20)
-    .sort((a, b) => overall(b) - overall(a))
+    .sort((a, b) => quality(b) - quality(a))
     .slice(0, 160);
   for (let i = 0; i < tries; i++) {
     const club = only ? clubOf(l, only) : pick(l, l.clubs);
@@ -1040,7 +1042,7 @@ export function clubsShop(l: League, tries: number, only?: string) {
     const depth = Object.fromEntries(
       (["G", "D", "C", "W"] as const).map((g) => [
         g,
-        own.filter((p) => group(p.position) === g).sort((a, b) => overall(b) - overall(a)),
+        own.filter((p) => group(p.position) === g).sort((a, b) => quality(b) - quality(a)),
       ]),
     );
     let best: Player | undefined,
@@ -1051,7 +1053,7 @@ export function clubsShop(l: League, tries: number, only?: string) {
         same = depth[g],
         age = ageOf(l, p);
       // What the club gains over the last player who dresses at this position
-      let gain = overall(p) - (same[dressed[g] - 1] ? overall(same[dressed[g] - 1]) : 58);
+      let gain = quality(p) - (same[dressed[g] - 1] ? quality(same[dressed[g] - 1]) : 58);
       if (same.length > dressed[g] + 2 && gain < 4) continue;
       if (club.plan === "Rebuilding" && age > 30) gain -= 4;
       // Players and their home club look for each other, some more than others.
@@ -1074,7 +1076,7 @@ export function clubsShop(l: League, tries: number, only?: string) {
       // A club that has to reach the salary floor pays more.
       salary: below ? Math.round((ask.salary * 1.15) / 25000) * 25000 : ask.salary,
       years,
-      ...(overall(best) >= rated.leading &&
+      ...(quality(best) >= rated.leading &&
         ageOf(l, best) >= 27 &&
         years >= 3 &&
         roll(l) < 0.45 && { clause: usualClause(best) }),
@@ -1087,7 +1089,7 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
   if (l.phase === "Playoffs") return [];
   return Object.values(l.players)
     .filter(
-      (p) => p.status === "club" && p.contract && p.clubId !== l.user && overall(p) >= rated.useful,
+      (p) => p.status === "club" && p.contract && p.clubId !== l.user && quality(p) >= rated.useful,
     )
     .flatMap((p) => {
       const club = clubOf(l, p.clubId),
@@ -1096,12 +1098,12 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
         ? "Asked for a trade"
         : club.plan === "Rebuilding" && age >= 28
           ? "The club is rebuilding"
-          : hit(p) > worth(overall(p), l.config) * 1.35 && hit(p) > l.config.cap * 0.02
+          : hit(p) > worth(quality(p), l.config) * 1.35 && hit(p) > l.config.cap * 0.02
             ? "Paid above his level"
             : "";
       return reason ? [{ p, reason }] : [];
     })
-    .sort((a, b) => overall(b.p) - overall(a.p));
+    .sort((a, b) => quality(b.p) - quality(a.p));
 }
 export function toggleBlock(l: League, playerId: string): League {
   if (l.players[playerId]?.clubId !== l.user) throw Error("That player is not yours.");

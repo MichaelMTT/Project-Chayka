@@ -38,6 +38,7 @@ import {
   type ShotType,
   type XY,
 } from "./rules.mts";
+import { played } from "./curve.mts";
 import { attackSpot, defendSpot, drawSpot, marks, type Read, type Spot } from "./shape.mts";
 
 /**
@@ -87,7 +88,8 @@ export class Skater implements Moving {
   readonly speed: number;
   private gifts: Partial<Record<AbilityKey, number>> = {};
   constructor(sheet: PlayerSheet, i: number, back: boolean, n: number) {
-    this.sheet = sheet;
+    // Ratings are read through the curve once, so every rule below compares quality.
+    this.sheet = sheet = { ...sheet, ratings: played(sheet.ratings, sheet.position) };
     this.id = sheet.id;
     this.name = sheet.name;
     this.i = i;

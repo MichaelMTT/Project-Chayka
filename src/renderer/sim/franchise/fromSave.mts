@@ -7,6 +7,7 @@ import { importReport, type ImportReport, type Outcome } from "./importReport.mt
 import { nearClub } from "./towns.mts";
 import type { Ratings } from "./types.mts";
 import { imported } from "./scale.mts";
+import { ratingFor } from "../../engine/curve.mts";
 
 /**
  * Turns an open NHL 27 save into a roster file. Nothing here changes the save, and the result stays
@@ -17,7 +18,7 @@ import { imported } from "./scale.mts";
 export const toScale = (overall: number, goalie: boolean) => {
   const { from, to, up, down } = goalie ? imported.goalie : imported.skater;
   const off = overall - from;
-  return clamp(Math.round(to + off * (off > 0 ? up : down)), 30, 99);
+  return clamp(Math.round(ratingFor(to + off * (off > 0 ? up : down))), 30, 99);
 };
 /** What a player with each potential label becomes, on the save's scale */
 const ceilings: Record<string, number> = {
@@ -246,7 +247,7 @@ export function rosterFromSave(d: SaveLeague): RosterFile {
   });
   return {
     format: "blue-line-roster",
-    version: 1,
+    version: 2,
     name: "My NHL 27 franchise",
     clubs: clubs.map(({ id, club, name }) => ({
       id: String(id),

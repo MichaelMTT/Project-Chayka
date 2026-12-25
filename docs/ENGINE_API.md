@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.4.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.5.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -35,6 +35,10 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 
 Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and the type `coaching`, sent when a change reaches the ice.
 
+## Ratings
+
+Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joins the game. All its rules compare the quality behind a rating. An engine before 0.5.0 expects the older, narrower ratings.
+
 ## What it models
 
 - Movement, checking, passes, interceptions, loose pucks, board play, entries, forechecks and coverage for every tactic in the contract.
@@ -57,7 +61,8 @@ Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.4.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.5.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.4.0 | `sim/engine/frozen/live-0.4.0` | 2 |
 | 0.3.0 | `sim/engine/frozen/live-0.3.0` | 2 |
 | 0.2.0 | `sim/engine/frozen/live-0.2.0` | 1 |
 | Preview 1 | `sim/engine/preview.mts` | 1 |
