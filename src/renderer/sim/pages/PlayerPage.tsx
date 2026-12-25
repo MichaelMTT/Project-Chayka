@@ -11,12 +11,15 @@ import {
   seasonLabel,
   shortDate,
 } from "../franchise/core.mts";
+import { abilities, tierNames } from "../franchise/abilities.mts";
+import { awardsOf } from "../franchise/form.mts";
 import { callUp, release, sendDown } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
 import { isRestricted } from "../franchise/restricted.mts";
+import { moodText, moraleOf, moraleReasons } from "../franchise/morale.mts";
 import { report } from "../franchise/scouting.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
-import { Crest, Empty, Rating } from "../ui/parts";
+import { Crest, Empty, Points, Rating } from "../ui/parts";
 import { act, useFranchise } from "../ui/store";
 import { Talks } from "./Contracts";
 import { span } from "./Scouting";
@@ -72,6 +75,13 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         : "Undrafted",
     ],
   ];
+  if (p.home && l.clubs.some((c) => c.id === p.home))
+    facts.splice(2, 0, ["Home club", clubName(clubOf(l, p.home))]);
+  const won = pool ? [] : awardsOf(l, p.id, 99);
+  if (won.length)
+    facts.push(["Awards", won.map((a) => `${a.name} ${seasonLabel(a.year)}`).join(", ")]);
+  if (p.request)
+    facts.unshift(["Trade request", `${p.request.reason}, ${shortDate(p.request.date)}`]);
   if (p.contract?.retained?.length)
     facts.push([
       "Cap hit",
@@ -174,6 +184,38 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
             </div>
           )}
         </section>
+        {!pool && p.status !== "retired" && (
+          <section>
+            <h2>Abilities</h2>
+            {p.abilities?.length ? (
+              <dl className="fx-facts fx-gifts">
+                {p.abilities.map((a) => (
+                  <div key={a.key}>
+                    <dt>
+                      <b>{abilities[a.key].name}</b>
+                      {abilities[a.key].about}
+                    </dt>
+                    <dd data-tier={a.tier}>{tierNames[a.tier]}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <Empty>None yet. A strong season or an award can earn one.</Empty>
+            )}
+          </section>
+        )}
+        {(p.status === "club" || p.status === "minors") && (
+          <section>
+            <h2>Morale</h2>
+            <p>
+              <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100. It changes on the
+              first of each month.
+            </p>
+            <Points
+              rows={moraleReasons(l, p).map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])}
+            />
+          </section>
+        )}
         {!pool && (
           <section>
             <h2>Development</h2>

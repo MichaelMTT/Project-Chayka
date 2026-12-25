@@ -12,23 +12,75 @@ Rules live in `sim/franchise/clubs.mts` (clubs run by the computer), `market.mts
 ## Trades between other clubs
 About 55 to 75 a year: most before the deadline, at the draft and in early July. Near the deadline, clubs low in the table sell expiring contracts for picks and prospects. Trades of players rated 83 or more appear in News.
 
+## Ratings and growth
+Rules are in `growth.mts`.
+- A new league copies the spread measured on NHL 27 rosters: first-line players and starters differ most, depth players least.
+- Young players close the gap to their potential by 28, most of it by 23. Coaching, ice time, form, morale and each player's own timing change the speed.
+- Decline starts between 28.6 and 33 (goalies 1.5 years later) at a speed that differs between players. Skating and strength go first, passing and faceoffs last.
+- At camp a few players break out or fall back. A good season makes a breakout more likely. One in twenty low-potential players aged 19 to 24 turns out to be a late bloomer.
+- "Form" compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
+
+## Abilities
+Rules are in `abilities.mts`. There are 16, in three tiers, and a player holds at most three.
+- How many a player has for a given rating roughly follows NHL 27. The abilities themselves and their names are Blue Line's, and imported saves are mapped to the closest one.
+- They are reviewed every June 20. A strong season or an award can earn one or raise a tier. A player whose level has dropped slowly loses them.
+- **This yearly rule is our own design.** Every NHL 27 save we have is from the same week, so how the game grants abilities over time could not be measured.
+- They work in games, through the engine. See [ENGINE_API.md](ENGINE_API.md).
+
+## Morale and trade requests
+Rules are in `morale.mts`. Morale moves on the first of each month toward a target built from role, results, pay, home, coaching, form and chances to win. The player page shows the reasons.
+- Under 36, a player rated 76 or more may ask for a trade. That player will not discuss an extension, waives a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 50 or after a move.
+
+## What changes the asking price
+The rating sets the price. These are added, and the contract page lists them:
+
+| Reason | Effect |
+| --- | --- |
+| Special abilities, compared with others of that rating | -12% to +20% |
+| Last season's form | up to 10% either way |
+| Awards in the last two seasons | +6% each, at most +15% |
+| Hometown discount | -4% to -12% |
+| Loyal: 4 or more seasons and content | up to -10% |
+| Unhappy with the club | up to +38% |
+| New club | +5% |
+| Aged 31 or more, no title, and the club is contending | -7% |
+| Over 28 and the club is rebuilding | +8% |
+
+NHL 27 pays players with more abilities more at the same rating. The other sizes are design choices. In original leagues one player in eight has a home club. For imported saves it comes from the birth town, only where one club is clearly the nearest.
+
 ## Retirement
 Decided when a contract ends, from age 33. Older and weaker players stop sooner. Nobody retires during a contract. Unsigned players may also stop at camp.
 
 ## Draft classes
-Each class has its own strength and depth. About 17 of 248 start with a ceiling of 85 or more. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through.
+Each class has its own strength and depth. About 11 of 248 start with a ceiling of 85 or more. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through.
 
 ## Tools
 - `scripts/leaguelab.mjs [careers] [seasons]` measures all of this. It uses a score-only stand-in unless `--engine=live` is given, so do not judge games by it.
 - `scripts/tunelab.mjs [games]` sets the match engine beside `docs/validation/nhl27-targets.json`.
 
 ## Known gaps
-- Rounds 3 to 7 still produce too few NHL players: under 1% play four years after the draft, and their share of rosters grows slowly. In NHL 27 they fill about 30% of rosters.
-- Clubs have no memory of each other, no three-way deals, and players do not ask for trades.
+- Rounds 3 to 7 fill about 13% of rosters after ten seasons and are still rising. In NHL 27 it is about 30%. Under 2% play four years after the draft.
+- Players under 22 fill about 2% of rosters after a few seasons. In NHL 27 it is 4%.
+- Careers made before abilities existed get them on the next June 20.
+- Clubs have no memory of each other and there are no three-way deals.
 - The user is not held to the salary floor.
 - The engine has fewer faceoffs (57 a game, NHL 27 has 86), fewer assists, and too many points for defenders. Faceoffs were left alone on purpose, because more whistles would slow a watched game.
 
-## Measured on 24 December 2026
+## Ratings, measured on 24 December 2026
+7 careers for 11 seasons on the stand-in, made just before home clubs were given priority for their own players. A 6-season run after that change gave the same ratings. NHL 27 is one save, put on Blue Line's scale.
+
+| | Season 1 | Season 5 | Season 11 | NHL 27 save |
+| --- | --- | --- | --- | --- |
+| Average overall | 79.6 | 80.4 | 80.6 | 79.6 |
+| Spread (standard deviation) | 4.6 | 4.6 | 4.3 | 4.6 |
+| Rated 90 or more | 26 | 30 | 25 | 29 |
+| Rated 85 or more | 115 | 133 | 125 | 106 |
+| Have an ability | 65% | 68% | 66% | 46% |
+| Trade requests in the season | 2 | 6 | 14 | not measured |
+
+The match engine on new leagues: 5.97 goals (NHL 27 6.03) and 66.2 shots (66.5) in 1,200 games.
+
+## Trades and contracts, measured before the ratings change
 
 | | Before | Now | NHL 27 save |
 | --- | --- | --- | --- |

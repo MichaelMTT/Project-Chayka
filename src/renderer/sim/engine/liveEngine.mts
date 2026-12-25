@@ -1,5 +1,6 @@
 import { LiveMatch } from "../../engine/live.mts";
 import {
+  abilityList,
   checkLines,
   checkSheet,
   CONTRACT_VERSION,
@@ -47,6 +48,9 @@ function check(setup: MatchSetup) {
   for (const t of setup.teams) {
     if (t.players.some((p) => !within(Object.values(p.ratings), 99) || !within([p.freshness], 100)))
       throw Error("Invalid rating.");
+    for (const a of t.players.flatMap((p) => p.abilities ?? []))
+      if (!abilityList.includes(a.key) || ![1, 2, 3].includes(a.tier))
+        throw Error("Invalid ability.");
     if (!within(Object.values(t.staff ?? {}), 99)) throw Error("Invalid staff rating.");
     if (t.chemistry && !within([...t.chemistry.forwards, ...t.chemistry.defence], 100))
       throw Error("Invalid chemistry.");

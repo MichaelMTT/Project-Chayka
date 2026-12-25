@@ -20,6 +20,9 @@ import {
   addDays,
   tell,
 } from "./core.mts";
+import { extra } from "./abilities.mts";
+import { awardsOf, form, service, titles, trait } from "./form.mts";
+import { newStart } from "./morale.mts";
 import {
   addCondition,
   badTerms,
@@ -131,26 +134,63 @@ export const entryDeal = (p: Player) =>
   p.status === "rights" && !!p.drafted && !p.growth.length && !p.career.length;
 
 // Contract talks
-export type Ask = { salary: number; years: number; reason: string };
+export type Ask = {
+  salary: number;
+  years: number;
+  reason: string;
+  /** What moves the price away from the rating alone, as shares of it */
+  parts: { label: string; by: number }[];
+};
+/** Everything besides the rating that changes what a player asks a club for */
+function priceParts(l: League, p: Player, clubId: string, own: boolean) {
+  const parts: Ask["parts"] = [];
+  const add = (label: string, by: number) =>
+    void (Math.abs(by) >= 0.005 && parts.push({ label, by }));
+  const age = ageOf(l, p),
+    club = clubOf(l, clubId),
+    mood = p.morale ?? 60;
+  const gift = clamp(extra(p) * 0.075, -0.12, 0.2);
+  add(gift > 0 ? "Special abilities" : "Few special abilities for the rating", gift);
+  const shape = form(l, p);
+  if (Math.abs(shape) > 0.4) add(shape > 0 ? "Strong season" : "Poor season", shape * 0.05);
+  const won = awardsOf(l, p.id);
+  if (won.length)
+    add(
+      won.length > 1 ? "Recent awards" : `Award: ${won[0].name}`,
+      Math.min(0.15, won.length * 0.06),
+    );
+  // How much home and loyalty count differs between players.
+  const heart = 0.5 + trait(p.id, 33);
+  if (p.home === clubId) add("Hometown discount", -0.08 * heart);
+  if (own) {
+    const years = service(p);
+    if (years >= 4 && mood >= 58) add("Loyal to the club", -Math.min(0.07, years * 0.012) * heart);
+    if (mood < 48) add("Unhappy with the club", (48 - mood) * 0.008);
+  } else add("New club", 0.05);
+  if (age >= 31 && club.plan === "Contending" && !titles(l, p)) add("Chance to win a title", -0.07);
+  if (age > 28 && club.plan === "Rebuilding") add("The club is rebuilding", 0.08);
+  return parts;
+}
 export function asks(l: League, p: Player, clubId: string): Ask {
   const age = ageOf(l, p),
     own = p.clubId === clubId;
   const ovr = overall(p) + (age < 25 ? Math.min(3, (p.potential - overall(p)) * 0.35) : 0);
-  const club = clubOf(l, clubId);
-  let salary = worth(ovr, l.config) * (own ? 1 : 1.05);
-  if (club.plan === "Rebuilding" && age > 28) salary *= 1.08;
-  if (club.plan === "Contending" && age > 30) salary *= 0.95;
+  const parts = entryDeal(p) ? [] : priceParts(l, p, clubId, own);
+  let salary = worth(ovr, l.config) * (1 + parts.reduce((n, x) => n + x.by, 0));
   // Unsigned players lower their price week by week after the market opens.
   if (p.status === "free") {
     const opened = seasonDates(l.phase === "Free agency" ? l.season : l.season - 1).market;
     const weeks = Math.max(0, daysBetween(opened, l.date) / 7);
-    salary *= clamp(1.03 - weeks * 0.045, 0.4, 1);
+    const late = clamp(1.03 - weeks * 0.045, 0.4, 1);
+    salary *= late;
+    if (late < 1) parts.push({ label: "Still unsigned", by: late - 1 });
   }
   if (entryDeal(p))
     return {
       salary: Math.max(l.config.minimum, Math.round((l.config.cap * 0.0095) / 25000) * 25000),
       years: 3,
       reason: "Entry-level contract",
+      parts,
     };
   // Good players want long deals, but few run past the age of 37.
   const wish = ovr >= 87 ? 8 : ovr >= 84 ? 7 : ovr >= 80 ? 5 : ovr >= 76 ? 3 : 2;
@@ -165,6 +205,7 @@ export function asks(l: League, p: Player, clubId: string): Ask {
         ? "Restricted free agent when this deal ends"
         : "Can leave when this deal ends"
       : "Free agent",
+    parts,
   };
 }
 /** Picks promised in a pending offer sheet or a conditional trade. They cannot be traded again. */
@@ -195,6 +236,8 @@ export function canTalk(l: League, p: Player, clubId: string): string | null {
   if (l.sheets.some((s) => s.playerId === p.id)) return "The player has signed an offer sheet.";
   if (l.hearings.some((h) => h.playerId === p.id && h.award))
     return "The arbitrator has decided this contract.";
+  if (p.clubId === clubId && p.contract && p.request)
+    return "The player has asked for a trade and will not talk about a new contract.";
   if (p.clubId === clubId && p.contract && p.contract.years > 1)
     return "Extensions open in the last season of a contract.";
   if ((l.talks[p.id]?.until ?? "") > l.date)
@@ -276,6 +319,7 @@ export function sign(
     p.clubId = clubId;
     p.status = entry ? "minors" : "club";
     freshNumber(l, p);
+    newStart(p);
   }
   delete l.talks[p.id];
   l.hearings = l.hearings.filter((h) => h.playerId !== p.id);
@@ -434,7 +478,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
 // Trades
 export function playerValue(l: League, p: Player, forClub: string, cost = hit(p)) {
   const age = ageOf(l, p),
-    ovr = overall(p);
+    ovr = overall(p) + extra(p) * 0.5;
   const plan = clubOf(l, forClub).plan;
   const future =
     age < 26
@@ -448,6 +492,8 @@ export function playerValue(l: League, p: Player, forClub: string, cost = hit(p)
     if (p.contract.years === 1 && !restricted(l, p) && plan !== "Contending") value *= 0.7;
   }
   if (!healthy(l, p)) value *= 0.75;
+  // Everyone knows the club has to move a player who asked to leave.
+  if (p.request) value *= 0.85;
   return Math.max(0, value);
 }
 export function pickValue(l: League, k: Pick, forClub: string) {
@@ -508,7 +554,7 @@ export function judge(l: League, d: Deal): Verdict {
       const p = l.players[id];
       if (p.clubId !== owner || !["club", "minors", "rights"].includes(p.status))
         problems.push(`${p.name} is no longer with ${clubOf(l, owner).short}.`);
-      if (p.contract?.noTrade) problems.push(`${p.name} has a no-trade clause.`);
+      if (p.contract?.noTrade && !p.request) problems.push(`${p.name} has a no-trade clause.`);
       if (l.waivers.some((w) => w.playerId === id)) problems.push(`${p.name} is on waivers.`);
       if (l.sheets.some((s) => s.playerId === id) || l.hearings.some((h) => h.playerId === id))
         problems.push(`${p.name}'s next contract is being decided.`);
@@ -691,6 +737,7 @@ export function swap(l: League, d: Deal) {
           { clubId: d.clubs[i], amount, years: p.contract!.years },
         ];
       p.clubId = d.clubs[1 - i];
+      newStart(p);
       delete l.talks[id];
     }
     for (const id of d.picks[i]) {
@@ -802,6 +849,8 @@ export function clubsShop(l: League, tries: number, only?: string) {
       let gain = overall(p) - (same[dressed[g] - 1] ? overall(same[dressed[g] - 1]) : 58);
       if (same.length > dressed[g] + 2 && gain < 4) continue;
       if (club.plan === "Rebuilding" && age > 30) gain -= 4;
+      // Players and their home club look for each other, some more than others.
+      if (gain > 0 && p.home) gain += p.home === club.id ? 5 : -2 * trait(p.id, 33);
       if (gain <= top || (spots <= 0 && gain < 2)) continue;
       const keep = Math.max(0, spots - 1) * l.config.minimum * 1.5;
       if (asks(l, p, club.id).salary > cap.space - keep) continue;

@@ -25,6 +25,7 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 | Field | Neutral | What it does in 0.3.0 |
 | --- | --- | --- |
 | `players[].freshness` | 100 | Upper limit on energy for the night. Energy affects speed and every rating |
+| `players[].abilities` | none | Up to three special abilities, each tier 1 to 3. The tiers stand for 4, 7 or 11 rating points, scaled for each ability and used only in its own situation. Without the field a game plays exactly as before |
 | `teams[].staff.coach` | 60 | Reads of the opponent's passes, when to press or pull the goalie |
 | `teams[].staff.assistants` | 60 | Passing on the power play and pass reading while short |
 | `teams[].staff.goalies` | 60 | Chance of a goal against |
@@ -49,6 +50,7 @@ Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and
 - Shots are decided by a probability model fed by the tracked situation, not by puck physics at the net.
 - No video review, penalty shots or hybrid icing races. A fight is a pair of majors, without its own animation.
 - The values behind tactics, staff and chemistry are design choices, balanced so that no option is a free win. They are not fitted to real clubs.
+- The strength of abilities is a design choice too. A whole team holding one at the top tier gained 0 to 0.7 goals a game in 220 games each (margin about 0.27), so one player moves a game only slightly. What the abilities of NHL 27 do inside its own engine is not known.
 - Changing how the engine plays needs a new version. First copy the released one into `sim/engine/frozen` and add it to `known` in `registry.mts`, or older recordings cannot be watched. `scripts/engine-fixtures.mjs` records reference games, and `tests/js/recordings.test.cjs` replays them.
 
 ## Versions

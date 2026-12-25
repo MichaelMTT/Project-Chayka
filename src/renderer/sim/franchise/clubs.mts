@@ -2,7 +2,6 @@ import {
   addDays,
   ageOf,
   available,
-  bell,
   clamp,
   clubName,
   group,
@@ -94,6 +93,9 @@ export function keepOwn(l: League) {
       // The best players mostly stay. Depth is replaced more often, and older players still more.
       let keep = restricted(l, p) ? 0.9 : clamp(0.42 + (ovr - 76) * 0.04, 0.2, 0.82);
       if (age > 33) keep -= 0.2;
+      // Unhappy players walk, and those at home mostly stay.
+      keep += ((p.morale ?? 60) - 60) * 0.006 + (p.home === club.id ? 0.12 : 0);
+      if (p.request) continue;
       if (club.plan === "Rebuilding" && age > 28) keep -= 0.25;
       const ask = asks(l, p, club.id);
       const rest = Math.max(0, l.config.roster - 3 - count) * l.config.minimum * 1.5;
@@ -156,17 +158,22 @@ function tryTrade(l: League) {
   const level = lastDressed(l, buyer.id);
   const choices = roster(l, seller.id).filter(
     (p) =>
-      !p.contract?.noTrade &&
+      (!p.contract?.noTrade || p.request) &&
       available(l, p) &&
       (p.position !== "G" || goalies > 2) &&
       overall(p) - level[group(p.position)] >= 3 &&
       // Near the deadline, sellers move players whose contracts are about to end.
       (near
         ? p.contract!.years === 1 && !restricted(l, p)
-        : ageOf(l, p) > 22 || overall(p) < p.potential - 8),
+        : !!p.request || ageOf(l, p) > 22 || overall(p) < p.potential - 8),
   );
   if (!choices.length) return false;
-  const target = pick(l, choices.sort((a, b) => overall(b) - overall(a)).slice(0, 8));
+  // Players who asked to leave go first.
+  const unhappy = choices.filter((p) => p.request);
+  const target = pick(
+    l,
+    unhappy.length ? unhappy : choices.sort((a, b) => overall(b) - overall(a)).slice(0, 8),
+  );
   const deal: Deal = {
     id: "d" + ++l.serial,
     date: l.date,
@@ -328,12 +335,4 @@ function takeContract(l: League, to: string, short: number) {
     return true;
   }
   return false;
-}
-
-/** A young player's ceiling is not settled at the draft. Some late picks break out and some stars stall. */
-export function reconsider(l: League) {
-  for (const p of Object.values(l.players)) {
-    if (p.status === "retired" || p.status === "pool" || ageOf(l, p) > 24) continue;
-    p.potential = Math.round(clamp(p.potential + bell(l) * 2.1 - 0.1, overall(p), 97));
-  }
 }

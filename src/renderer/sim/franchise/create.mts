@@ -12,6 +12,8 @@ import {
   pick,
   roll,
 } from "./core.mts";
+import { starting } from "./abilities.mts";
+import { trait } from "./form.mts";
 import { autoLines } from "./lines.mts";
 import { clubSeeds, conferences, divisions, person } from "./names.mts";
 import type {
@@ -233,17 +235,28 @@ export function makeClass(l: League, year: number) {
   const strength = bell(l) * 1.2,
     deep = clamp(1 + bell(l) * 0.2, 0.6, 1.5);
   for (let i = 0; i < count; i++) {
+    // About as many of each position as rosters need
     const position = pick(l, [
       "C",
       "C",
+      "C",
+      "C",
+      "C",
+      "LW",
+      "LW",
       "LW",
       "LW",
       "RW",
       "RW",
+      "RW",
+      "RW",
+      "LD",
       "LD",
       "LD",
       "RD",
       "RD",
+      "RD",
+      "G",
       "G",
     ] as Position[]);
     const rank = i / count;
@@ -251,9 +264,11 @@ export function makeClass(l: League, year: number) {
     const p = makePlayer(l, position, now, 18, date);
     // A few future stars, some regulars and a long tail. Ceilings still move after the draft.
     p.potential = Math.round(
-      clamp(67 + 22 * Math.exp((-4 * rank) / deep) + strength + bell(l) * 3, now + 3, 97),
+      clamp(67.5 + 18 * Math.exp((-3.2 * rank) / deep) + strength + bell(l) * 3.5, now + 3, 97),
     );
     p.status = "pool";
+    p.abilities = [];
+    p.home = hometown(l, p);
     l.players[p.id] = p;
   }
 }
@@ -322,16 +337,64 @@ export function makeClub(
   };
 }
 
-const targets: [Position[], number[]][] = [
-  [["C"], [87, 82, 77, 73]],
-  [["LW"], [86, 81, 77, 73]],
-  [["RW"], [86, 81, 77, 73]],
-  [["LD"], [86, 80, 75]],
-  [["RD"], [86, 80, 75]],
-  [["G"], [85, 77]],
-  [["C"], [71]],
-  [["LW"], [71]],
-  [["LD"], [71]],
+/**
+ * Overall by place in the lineup, and how much clubs differ there. First-line players and starters
+ * vary most and depth players are close to each other, as on NHL 27 rosters.
+ */
+const targets: [Position[], [number, number][]][] = [
+  [
+    ["C"],
+    [
+      [87, 4.5],
+      [82, 3.2],
+      [78.5, 1.8],
+      [76.5, 1.5],
+    ],
+  ],
+  [
+    ["LW"],
+    [
+      [84.5, 4],
+      [79.5, 2.5],
+      [77, 1.5],
+      [75.5, 1.2],
+    ],
+  ],
+  [
+    ["RW"],
+    [
+      [84.5, 4],
+      [79.5, 2.5],
+      [77, 1.5],
+      [75.5, 1.2],
+    ],
+  ],
+  [
+    ["LD"],
+    [
+      [84.5, 3.2],
+      [80, 1.6],
+      [77, 1.5],
+    ],
+  ],
+  [
+    ["RD"],
+    [
+      [84.5, 3.2],
+      [80, 1.6],
+      [77, 1.5],
+    ],
+  ],
+  [
+    ["G"],
+    [
+      [84.5, 3.2],
+      [79, 1.9],
+    ],
+  ],
+  [["C"], [[75, 1.4]]],
+  [["LW"], [[74.5, 1.2]]],
+  [["LD"], [[74.5, 1.6]]],
 ];
 export function emptyLeague(config: Config, clubs: Club[], rng: number): League {
   const wrong = checkConfig(config);
@@ -381,7 +444,7 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
   if (!clubs.some((c) => c.id === user)) throw Error("Choose a club in this league.");
   l.user = user;
   for (const club of clubs) {
-    const tilt = bell(l) * 1.6;
+    const tilt = bell(l) * 1.1;
     club.plan = tilt > 1 ? "Contending" : tilt < -1.2 ? "Rebuilding" : "Building";
     const add = (position: Position, target: number, age: number, status: "club" | "minors") => {
       const p = makePlayer(l, position, Math.round(clamp(target, 50, 96)), age, l.date);
@@ -390,8 +453,13 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
       l.players[p.id] = p;
     };
     for (const [[position], list] of targets)
-      for (const t of list)
-        add(position, t + tilt + bell(l) * 2, clamp(Math.round(27 + bell(l) * 4), 20, 38), "club");
+      for (const [t, spread] of list)
+        add(
+          position,
+          Math.min(96, t + tilt + bell(l) * spread),
+          clamp(Math.round(27 + bell(l) * 4), 20, 38),
+          "club",
+        );
     for (const position of [
       "C",
       "C",
@@ -406,7 +474,7 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
       "G",
       "G",
     ] as Position[])
-      add(position, 67 + bell(l) * 3, between(l, 19, 25), "minors");
+      add(position, 69.5 + bell(l) * 2.7, between(l, 19, 25), "minors");
     fixNumbers(
       l,
       Object.values(l.players).filter((p) => p.clubId === club.id),
@@ -416,7 +484,7 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
     const p = makePlayer(
       l,
       pick(l, ["C", "LW", "RW", "LD", "RD", "G"] as Position[]),
-      Math.round(70 + bell(l) * 3.5),
+      Math.round(69 + bell(l) * 2.6),
       between(l, 23, 36),
       l.date,
     );
@@ -425,9 +493,18 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
   finishLeague(l);
   return l;
 }
+/** One generated player in eight comes from the area of a club in the league. */
+const hometown = (l: League, p: Player) =>
+  l.source.kind === "original" && trait(p.id, 31) < 0.125
+    ? l.clubs[Math.floor(trait(p.id, 32) * l.clubs.length)].id
+    : undefined;
 /** Everything a league needs besides clubs and players. Shared with roster imports. */
 export function finishLeague(l: League) {
   const { config } = l;
+  for (const p of Object.values(l.players)) {
+    p.home ??= hometown(l, p);
+    p.abilities ??= starting(p);
+  }
   for (const club of l.clubs) {
     for (const role of [
       "Head coach",

@@ -125,6 +125,7 @@ export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
         position: p.position,
         shoots: p.shoots,
         ratings: { ...p.ratings },
+        ...(p.abilities?.length && { abilities: p.abilities.map((a) => ({ ...a })) }),
         // A goalie who sat out yesterday is rested whatever the club did.
         freshness:
           p.position !== "G" ? rest : startedYesterday(l, club.id, id, date) ? rest - 6 : 100,

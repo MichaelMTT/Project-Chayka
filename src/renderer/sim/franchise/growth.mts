@@ -1,0 +1,155 @@
+import { ageOf, bell, clamp, group, overall, roll, tell } from "./core.mts";
+import { form, trait } from "./form.mts";
+import type { Focus, League, Player, Ratings, Staff } from "./types.mts";
+
+const focusKeys: Record<Focus, (keyof Ratings)[]> = {
+  Balanced: [],
+  Skating: ["skating"],
+  Shooting: ["shooting"],
+  Playmaking: ["passing", "puck"],
+  Defence: ["defence"],
+  Strength: ["physical"],
+  Faceoffs: ["faceoffs"],
+  Goaltending: ["goaltending"],
+};
+export function coaching(l: League, clubId: string | null, goalie: boolean) {
+  const of = (role: Staff["role"]) =>
+    l.staff.find((s) => s.clubId === clubId && s.role === role)?.rating ?? 45;
+  return goalie ? of("Goalie coach") : of("Head coach") * 0.4 + of("Assistant coach") * 0.6;
+}
+/** Everyone ages differently: when the decline starts, how fast it goes and how early growth comes. */
+export const ageing = (p: Player) => ({
+  peak: 28.6 + trait(p.id, 1) * 4.5 + (p.position === "G" ? 1.5 : 0),
+  fade: 0.65 + trait(p.id, 2) * 0.8,
+  early: 0.7 + trait(p.id, 3) * 0.6,
+});
+/** Legs and strength go first. Reading the game and handling the puck last longest. */
+const fades: Partial<Record<keyof Ratings, number>> = {
+  skating: 1.5,
+  physical: 1.2,
+  shooting: 0.9,
+  puck: 0.7,
+  defence: 0.6,
+  passing: 0.45,
+  faceoffs: 0.2,
+};
+const GROWN = 28.5;
+/**
+ * Young players close the gap to their ceiling by 28. How fast depends on their own timing, coaching,
+ * ice time, form and morale. After their peak, skills fade.
+ */
+export function develop(l: League, months = 1) {
+  const whole = (n: number) => Math.floor(n) + Number(roll(l) < n - Math.floor(n));
+  const coach = new Map<string, number>();
+  const taught = (id: string | null, goalie: boolean) => {
+    const key = id + (goalie ? "g" : "s");
+    if (!coach.has(key)) coach.set(key, coaching(l, id, goalie));
+    return coach.get(key)!;
+  };
+  for (const p of Object.values(l.players)) {
+    if (p.status === "retired") continue;
+    const age = ageOf(l, p),
+      ovr = overall(p),
+      goalie = p.position === "G",
+      own = ageing(p);
+    const staff = p.clubId ? 0.75 + taught(p.clubId, goalie) / 240 : 0.85;
+    // Before 22 an early developer moves faster, and later the others catch up.
+    const pace = age < 22 ? own.early : 2 - own.early;
+    const mood = 1 + ((p.morale ?? 60) - 60) * 0.004;
+    const grow =
+      age < GROWN - 1
+        ? ((p.potential - ovr) / (Math.max(1, GROWN - age) * 12)) *
+          staff *
+          pace *
+          // Most of the climb comes by 23, as in NHL 27.
+          clamp(1.75 - (age - 18) * 0.14, 0.9, 1.75) *
+          playing(l, p, age) *
+          (1 + form(l, p) * 0.08) *
+          mood *
+          1.15 *
+          months
+        : 0;
+    const past = Math.max(0, age - own.peak);
+    const fade = (Math.min(2.6, past * 0.4) * own.fade * months) / 12;
+    const focus = focusKeys[p.focus];
+    for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
+      if (goalie !== (k === "goaltending")) continue;
+      const up = grow * (focus.length ? (focus.includes(k) ? 2 : 0.88) : 1);
+      const moved = whole(up) - whole(fade * (fades[k] ?? 1));
+      p.ratings[k] = clamp(p.ratings[k] + moved, 5, 99);
+    }
+  }
+}
+/** Regular games help a young player, with the club or its affiliate. Watching from the stands does not. */
+function playing(l: League, p: Player, age: number) {
+  if (age > 25) return 1;
+  const games = l.stats[p.id]?.gp ?? 0,
+    farm = l.affiliate.stats[p.id]?.gp ?? 0;
+  if (p.status === "minors") return farm >= 5 ? 1.08 : 1;
+  if (p.status !== "club") return 1;
+  const most = Math.max(
+    1,
+    ...Object.values(l.stats)
+      .slice(0, 60)
+      .map((s) => s.gp),
+  );
+  if (most < 15) return 1;
+  return games + farm < most * 0.4 && group(p.position) !== "G" ? 0.82 : 1.06;
+}
+
+/**
+ * At camp ceilings are judged again. Most move a little until 24, and each year a few players break
+ * out or stall. A good season makes a breakout more likely.
+ */
+export function reconsider(l: League) {
+  const up: Player[] = [],
+    down: Player[] = [];
+  for (const p of Object.values(l.players)) {
+    if (p.status === "retired" || p.status === "pool") continue;
+    const age = ageOf(l, p),
+      ovr = overall(p),
+      shape = form(l, p);
+    if (age <= 24)
+      p.potential = Math.round(clamp(p.potential + bell(l) * 1.9 - 0.55 + shape * 0.4, ovr, 97));
+    // Late bloomers. Many NHL regulars were late picks nobody expected much from at 18.
+    if (age >= 19 && age <= 24 && p.potential < 77 && roll(l) < 0.05) {
+      p.potential = Math.round(clamp(p.potential + 6 + roll(l) * 8, ovr, 86));
+      shift(l, p, 2);
+      if (p.clubId === l.user) up.push(p);
+      continue;
+    }
+    if (p.status !== "club" && p.status !== "minors") continue;
+    const luck = roll(l);
+    if (age <= 28 && luck < 0.045 + shape * 0.015) {
+      const by = 2 + Math.floor(roll(l) * 3);
+      p.potential = clamp(p.potential + by, ovr, 97);
+      shift(l, p, Math.min(by, p.potential - ovr));
+      up.push(p);
+    } else if (luck > 0.955 + shape * 0.01) {
+      if (age <= 24) p.potential = Math.max(ovr, p.potential - 3 - Math.floor(roll(l) * 3));
+      else shift(l, p, -1 - Math.floor(roll(l) * (age >= 31 ? 3 : 2)));
+      down.push(p);
+    }
+  }
+  const list = (some: Player[]) => some.map((p) => `${p.name} (${overall(p)})`).join(", ");
+  const mine = (some: Player[]) => some.filter((p) => p.clubId === l.user);
+  if (mine(up).length || mine(down).length)
+    tell(
+      l,
+      "Club",
+      "Surprises at camp",
+      [
+        mine(up).length ? `Took a big step: ${list(mine(up))}.` : "",
+        mine(down).length ? `Behind where you hoped: ${list(mine(down))}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  const others = up.filter((p) => p.clubId !== l.user && overall(p) >= 82).slice(0, 8);
+  if (others.length) tell(l, "League", "Breakout players", `${list(others)}.`);
+}
+function shift(l: League, p: Player, by: number) {
+  for (const k of Object.keys(p.ratings) as (keyof Ratings)[])
+    if ((p.position === "G") === (k === "goaltending"))
+      p.ratings[k] = clamp(p.ratings[k] + by + Math.round(bell(l) * 0.4), 5, 99);
+}

@@ -10,6 +10,8 @@ import {
   roster,
   shortDate,
 } from "../franchise/core.mts";
+import { abilities, tierNames } from "../franchise/abilities.mts";
+import { moraleOf } from "../franchise/morale.mts";
 import { autoLines, repairLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
 import { assistantRoster, coaching, nextUserGame } from "../franchise/season.mts";
@@ -233,8 +235,25 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
           nameCol<Row>(l),
           ...basicCols<Row>(l),
           ...(kind === "Ratings"
-            ? ratings
+            ? [
+                ...ratings,
+                {
+                  key: "gifts",
+                  label: "Abilities",
+                  text: true,
+                  value: (r: Row) =>
+                    r.p.abilities
+                      ?.map((a) => `${abilities[a.key].name} (${tierNames[a.tier].toLowerCase()})`)
+                      .join(", ") ?? "",
+                },
+              ]
             : [
+                {
+                  key: "mood",
+                  label: "Morale",
+                  title: "0 to 100",
+                  value: (r: Row) => moraleOf(r.p),
+                },
                 ...dealCols<Row>(),
                 ...(kind === "Goalies" ? goalieCols<Row>() : skaterCols<Row>()),
               ]),

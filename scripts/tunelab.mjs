@@ -1,5 +1,5 @@
 // Plays the live engine and sets its averages beside what NHL 27 produced in docs/validation.
-// node scripts/tunelab.mjs [games] [--out=file] [--version=0.3.0]
+// node scripts/tunelab.mjs [games] [--out=file] [--version=0.3.0] [--abilities=no]
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -30,6 +30,8 @@ async function play({ from, count }) {
     }
     const g = l.schedule[i % 164];
     const setup = { ...setupFor(l, g), seed: 7001 + i };
+    if (flag("abilities") === "no")
+      for (const t of setup.teams) for (const p of t.players) delete p.abilities;
     const r = await e.result(setup);
     const [h, a] = r.score;
     add("games", 1);

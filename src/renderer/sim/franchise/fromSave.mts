@@ -1,8 +1,9 @@
 import type { League as SaveLeague, Player as SavePlayer } from "../../types.ts";
 import { clubNamed, divisionNames, nameParts } from "../../models/nhlClubs.mts";
-import type { Position } from "../engine/contract.mts";
+import type { Ability, AbilityKey, Position } from "../engine/contract.mts";
 import { ageOn, clamp, group, overallAs } from "./core.mts";
 import type { RosterFile } from "./importer.mts";
+import { nearClub } from "./towns.mts";
 import type { Ratings } from "./types.mts";
 
 /**
@@ -73,6 +74,46 @@ export function ratingsFrom(p: SavePlayer, target: number): Partial<Ratings> {
   }
   return moved(by);
 }
+/** The save's ability numbers and the closest ability in Blue Line. Two that match keep the better one. */
+const gifts: Record<number, AbilityKey> = {
+  0: "burst",
+  1: "edges",
+  2: "burst",
+  3: "cannon",
+  4: "release",
+  5: "cannon",
+  6: "release",
+  7: "hands",
+  8: "tape",
+  9: "tape",
+  11: "hands",
+  12: "power",
+  13: "power",
+  15: "net",
+  16: "draws",
+  17: "leader",
+  18: "hitter",
+  19: "hitter",
+  21: "hitter",
+  22: "stick",
+  23: "stick",
+  24: "power",
+  25: "block",
+  26: "cross",
+  27: "smother",
+  28: "reflex",
+  29: "reflex",
+  30: "smother",
+};
+function abilitiesFrom(p: SavePlayer): Ability[] {
+  const best = new Map<AbilityKey, Ability["tier"]>();
+  for (const a of p.file?.abilities ?? []) {
+    const key = gifts[a.id],
+      tier = clamp(a.tier, 1, 3) as Ability["tier"];
+    if (key && a.tier > 0 && tier > (best.get(key) ?? 0)) best.set(key, tier);
+  }
+  return [...best].slice(0, 3).map(([key, tier]) => ({ key, tier }));
+}
 const nations: Record<string, string> = {
   Canada: "CAN",
   "United States": "USA",
@@ -108,6 +149,7 @@ export function rosterFromSave(d: SaveLeague): RosterFile {
   const league = new Set(ids);
   const day = d.overview.simulationDate ?? `${d.overview.year ?? 2026}-10-01`;
   const usable = d.players.filter((p) => positions.includes(p.position) && p.bio.overall);
+  const homes = new Map(clubs.map((c) => [c.club!.abbreviation, String(c.id)]));
   const make = (p: SavePlayer) => {
     const goalie = p.position === "G",
       overall = p.bio.overall!,
@@ -124,6 +166,8 @@ export function rosterFromSave(d: SaveLeague): RosterFile {
       nation: nations[p.bio.nationality ?? ""],
       potential: Math.max(target, toScale(top, goalie)),
       ratings: ratingsFrom(p, target),
+      home: homes.get(nearClub(p.city, p.bio.nationality) ?? ""),
+      abilities: abilitiesFrom(p),
     };
   };
   const signed = usable

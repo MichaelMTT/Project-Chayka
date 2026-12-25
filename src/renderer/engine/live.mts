@@ -1,4 +1,5 @@
 import {
+  type AbilityKey,
   emptyStats,
   neutralStaff,
   sideIndex,
@@ -53,6 +54,8 @@ const OVERTIME = 300 * TICKS;
 const BENCH_Y = -41;
 const NET = 89;
 
+/** Rating points an ability is worth in its own situation, by tier */
+const GIFT = [0, 4, 7, 11];
 export class Skater implements Moving {
   readonly id: string;
   readonly name: string;
@@ -82,6 +85,7 @@ export class Skater implements Moving {
   phase: number;
   shiftStart = 0;
   readonly speed: number;
+  private gifts: Partial<Record<AbilityKey, number>> = {};
   constructor(sheet: PlayerSheet, i: number, back: boolean, n: number) {
     this.sheet = sheet;
     this.id = sheet.id;
@@ -91,7 +95,12 @@ export class Skater implements Moving {
     this.back = back;
     this.top = this.energy = clamp(sheet.freshness ?? 100, 30, 100);
     this.phase = n * 1.7;
-    this.speed = 23.5 + (sheet.ratings.skating - 60) * 0.13;
+    for (const a of sheet.abilities ?? []) this.gifts[a.key] = GIFT[a.tier];
+    this.speed = 23.5 + (sheet.ratings.skating + this.a("burst") - 60) * 0.13;
+  }
+  /** What an ability adds, in rating points. 0 without it, so older games replay the same. */
+  a(k: AbilityKey) {
+    return this.gifts[k] ?? 0;
   }
   /** A rating as it plays now. Tired legs cost up to a tenth. */
   r(k: keyof PlayerSheet["ratings"]) {
@@ -870,7 +879,11 @@ export class LiveMatch {
     const { spot } = this.dead;
     this.phase = "play";
     Object.assign(this.puck, { x: spot.x, y: spot.y, vx: 0, vy: 0, z: 0 });
-    const chance = clamp(0.5 + (a.r("faceoffs") - b.r("faceoffs")) * 0.0055 + 0.004, 0.2, 0.8);
+    const chance = clamp(
+      0.5 + (a.r("faceoffs") + a.a("draws") - b.r("faceoffs") - b.a("draws")) * 0.0055 + 0.004,
+      0.2,
+      0.8,
+    );
     const [won, lost] = this.rng() < chance ? [a, b] : [b, a];
     for (const i of [0, 1]) this.outside[i] = spot.x * this.dir(i) < 24;
     won.stat.fow++;
@@ -1011,7 +1024,7 @@ export class LiveMatch {
       this.aim = [clamp(x + (rng() - 0.35) * 18, 34, 58), clamp(y + (rng() - 0.5) * 24, -32, 32)];
     else {
       const [, near] = this.nearest(1 - p.i, { x: p.x + 9 * d, y: p.y * 0.8 });
-      const drive = near > 9 || rng() < 0.22 + (p.r("puck") - 75) * 0.004;
+      const drive = near > 9 || rng() < 0.22 + (p.r("puck") + p.a("hands") - 75) * 0.004;
       if (drive && x < 82) this.aim = [84, clamp(y * 0.35, -9, 9)];
       else {
         const spots: Spot[] = [
@@ -1065,11 +1078,12 @@ export class LiveMatch {
       if (
         g < 3.6 &&
         closing > 7 &&
-        rng() < 0.0245 * phys * (wall ? 2 : 1) * (0.55 + q.r("physical") / 160)
+        rng() <
+          0.0245 * phys * (wall ? 2 : 1) * (0.55 + (q.r("physical") + 3 * q.a("hitter")) / 160)
       ) {
         this.hit(q, p, closing, wall);
         if (this.phase !== "play") return true;
-        if (rng() < 0.5 + (q.r("physical") - p.r("puck")) * 0.004) {
+        if (rng() < 0.5 + (q.r("physical") + q.a("hitter") - p.r("puck") - p.a("edges")) * 0.004) {
           this.loose(
             q.vx * 0.5 + (rng() - 0.5) * 18,
             q.vy * 0.5 + (rng() - 0.5) * 18,
@@ -1088,7 +1102,7 @@ export class LiveMatch {
       const win = clamp(
         -extra +
           0.118 +
-          (q.r("defence") - p.r("puck")) * 0.0035 +
+          (q.r("defence") + q.a("stick") - p.r("puck") - p.a("hands") - p.a("edges") / 2) * 0.0035 +
           risk +
           press +
           (100 - p.energy) * 0.0006,
@@ -1305,7 +1319,10 @@ export class LiveMatch {
     const t = this.teams[p.i];
     if (t.special || this.threes) return 0;
     const v = p.slot < 3 ? t.chemistry.forwards[t.line] : t.chemistry.defence[t.pair];
-    return ((v ?? 50) - 50) / 50;
+    // Linemates of a leader play a little better together.
+    let lead = 0;
+    for (const q of t.ice) if (q !== p) lead = Math.max(lead, q.a("leader"));
+    return ((v ?? 50) - 50) / 50 + lead * 0.02;
   }
   /** Picks a teammate by how open they are, how clear the lane is and what it gains. */
   private pass(p: Skater, t: Team, press: number): boolean {
@@ -1315,7 +1332,7 @@ export class LiveMatch {
     // Assistants run the power play, so their units read it better.
     const vision =
       1.25 -
-      p.r("passing") / 160 -
+      (p.r("passing") + p.a("tape")) / 160 -
       this.chem(p) * 0.25 -
       (t.count > foe.count ? (t.staff.assistants - 60) * 0.012 : 0);
     // Nobody can go in while a teammate is still in the zone.
@@ -1366,7 +1383,8 @@ export class LiveMatch {
     const g = gap(this.puck, q),
       speed = clamp(46 + g * 0.35, 48, 76);
     const time = g / speed;
-    const wild = (0.045 + press * 0.05) * (1.75 - p.r("passing") / 100 - this.chem(p) * 0.35);
+    const wild =
+      (0.045 + press * 0.05) * (1.75 - (p.r("passing") + p.a("tape")) / 100 - this.chem(p) * 0.35);
     const off = (this.rng() + this.rng() + this.rng() - 1.5) * wild * g;
     const at = { x: q.x + q.vx * time * 0.9, y: q.y + q.vy * time * 0.9, vx: 0, vy: 0 };
     const dx = at.x - this.puck.x,
@@ -1423,7 +1441,7 @@ export class LiveMatch {
         f.tried.add(q);
         const sharp =
           (t.count > foe.count ? 0.175 : 0.225) +
-          (q.r("defence") - 72) * 0.004 +
+          (q.r("defence") + q.a("stick") - 72) * 0.004 +
           (foe.staff.coach - 60) * 0.0006 +
           (t.count > foe.count ? (foe.staff.assistants - 60) * 0.0025 : 0) +
           // A stretch pass goes through more bodies and gives them time to read it.
@@ -1585,6 +1603,16 @@ export class LiveMatch {
       open && press < 0.7 && view.distance > 8 && view.distance < 40,
     );
   }
+  /** The shooting ability that fits this shot */
+  private gift(p: Skater, type: ShotType, rebound: boolean) {
+    return type === "Tip" || rebound
+      ? p.a("net") * 2
+      : type === "Slap shot" || type === "One-timer"
+        ? p.a("cannon") * 1.6
+        : type === "Backhand"
+          ? p.a("hands")
+          : p.a("release") * 1.6;
+  }
   private fire(
     p: Skater,
     t: Team,
@@ -1606,8 +1634,14 @@ export class LiveMatch {
           type,
           rebound,
           breakaway,
-          pressure: press,
-          edge: p.r("shooting") - keeper.r("goaltending") + 4,
+          pressure: press * (1 - p.a("power") * 0.03),
+          edge:
+            p.r("shooting") -
+            keeper.r("goaltending") +
+            4 +
+            this.gift(p, type, rebound) -
+            keeper.a("reflex") * 0.35 -
+            (type === "One-timer" ? keeper.a("cross") * 1.1 : 0),
           lift: this.lift(p),
         })
       : clamp(0.68 - view.distance / 190 - view.angle / 300, 0.06, 0.9);
@@ -1619,7 +1653,7 @@ export class LiveMatch {
         if (u < 0.06 || u > 0.93 || far > 3.4) continue;
         const brave =
           0.27 +
-          (q.r("defence") - 75) * 0.004 +
+          (q.r("defence") + q.a("block") * 1.5 - 75) * 0.004 +
           (foe.tactics.coverage === "Collapse" ? 0.07 : 0) +
           (foe.plan === "protect" ? 0.06 : 0);
         if (rng() < brave * (far < 1.8 ? 1.25 : 0.7) * (type === "One-timer" ? 0.8 : 1)) {
@@ -1791,7 +1825,12 @@ export class LiveMatch {
     this.emit("shot", p, `${this.name(keeper!)} stops ${this.name(p)}, ${what}.`, facts);
     this.maybeHurt(keeper!, 0.00035);
     const [, near] = this.nearest(p.i, keeper!);
-    if (rng() < 0.22 + (near < 14 ? 0.11 : 0) + (keeper!.r("goaltending") - 75) * 0.003) {
+    if (
+      rng() <
+      0.22 +
+        (near < 14 ? 0.11 : 0) +
+        (keeper!.r("goaltending") + keeper!.a("smother") * 1.3 - 75) * 0.003
+    ) {
       // Sometimes the crowd in front keeps going after the whistle.
       if (rng() < 0.028) this.scrum(p, foe);
       if (this.phase === "play")
@@ -1799,7 +1838,8 @@ export class LiveMatch {
       return;
     }
     this.cause = "rebound";
-    const juicy = rng() < 0.42 - (keeper!.r("goaltending") - 75) * 0.006;
+    const juicy =
+      rng() < 0.42 - (keeper!.r("goaltending") + keeper!.a("smother") * 1.3 - 75) * 0.006;
     if (juicy) {
       this.rebound = this.tick + 20;
       this.loose(-d * (8 + rng() * 20), (rng() - 0.5) * 30, "rebound");
@@ -1928,14 +1968,18 @@ export class LiveMatch {
         this.dot(Math.sign(puck.x) * (Math.abs(puck.x) > 25 ? 69 : 20), puck.y),
       );
     if (wall && a.busy <= this.tick && b.busy <= this.tick && rng() < 0.0165) {
-      const q = rng() * (a.r("physical") + b.r("physical")) < a.r("physical") ? a : b;
+      const q =
+        rng() * (a.r("physical") + a.a("power") + b.r("physical") + b.a("power")) <
+        a.r("physical") + a.a("power")
+          ? a
+          : b;
       if (q.orders.physical !== "Avoid contact") this.hit(q, q === a ? b : a, 9, wall);
       if (this.phase !== "play") return;
     }
     if (rng() < 0.1) {
       // The club with an extra skater usually has the second man there first.
       const s = (p: Skater) =>
-        (p.r("puck") + p.r("physical")) ** 2 *
+        (p.r("puck") + p.r("physical") + p.a("power") * 1.5) ** 2 *
         (this.teams[p.i].count > this.teams[1 - p.i].count ? 2.4 : 1);
       this.control(rng() * (s(a) + s(b)) < s(a) ? a : b);
     }
@@ -2406,7 +2450,7 @@ export class LiveMatch {
       if (closing < 6) continue;
       const phys =
         q.orders.physical === "Finish checks" ? 2 : q.orders.physical === "Avoid contact" ? 0.2 : 1;
-      if (this.rng() < 0.055 * phys * (0.5 + q.r("physical") / 150))
+      if (this.rng() < 0.055 * phys * (0.5 + (q.r("physical") + 3 * q.a("hitter")) / 150))
         this.hit(q, p, closing, Math.abs(p.y) > 33 || Math.abs(p.x) > 88, this.tick - r.at > 7);
       return;
     }

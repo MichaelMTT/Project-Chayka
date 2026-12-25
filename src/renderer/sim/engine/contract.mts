@@ -38,7 +38,29 @@ export type PlayerSheet = {
   ratings: Ratings;
   /** 100 is fully rested. Recent games lower it. Left out means 100. */
   freshness?: number;
+  /** Special abilities. Left out means none, and the game plays exactly as without this field. */
+  abilities?: Ability[];
 };
+export const abilityList = [
+  "burst",
+  "edges",
+  "release",
+  "cannon",
+  "net",
+  "tape",
+  "hands",
+  "power",
+  "draws",
+  "leader",
+  "hitter",
+  "stick",
+  "block",
+  "reflex",
+  "cross",
+  "smother",
+] as const;
+export type AbilityKey = (typeof abilityList)[number];
+export type Ability = { key: AbilityKey; tier: 1 | 2 | 3 };
 export type Lines = {
   /** LW, C, RW */
   forwards: [string, string, string][];

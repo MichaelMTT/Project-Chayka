@@ -228,7 +228,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                 <label key={p.id}>
                   <input
                     type="checkbox"
-                    disabled={p.contract?.noTrade}
+                    disabled={p.contract?.noTrade && !p.request}
                     checked={clean.players[i].includes(p.id)}
                     onChange={() => toggle("players", i, p.id)}
                   />
@@ -237,11 +237,13 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   <small>
                     {p.position}, {ageOf(l, p)}
                     {p.contract ? `, ${money(hit(p))} × ${p.contract.years}` : ", unsigned"}
-                    {p.contract?.noTrade
-                      ? ", no trade"
-                      : p.status === "minors"
-                        ? ", affiliate"
-                        : ""}
+                    {p.request
+                      ? ", wants a trade"
+                      : p.contract?.noTrade
+                        ? ", no trade"
+                        : p.status === "minors"
+                          ? ", affiliate"
+                          : ""}
                   </small>
                 </label>
               ))}

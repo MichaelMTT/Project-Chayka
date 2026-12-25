@@ -17,6 +17,7 @@ const sd = (a) => {
   const m = mean(a);
   return Math.sqrt(mean(a.map((v) => (v - m) ** 2)));
 };
+const quantile = (a, q) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * q)];
 const share = (a, test) => a.filter(test).length / Math.max(1, a.length);
 const round = (v) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v);
 
@@ -24,9 +25,18 @@ async function career(seed, seasons, send) {
   const x = Object.assign(
     {},
     ...(await Promise.all(
-      ["core", "create", "lines", "market", "records", "scouting", "season", "storage"].map(
-        (n) => import(f + "franchise/" + n + ".mts"),
-      ),
+      [
+        "core",
+        "create",
+        "lines",
+        "market",
+        "records",
+        "scouting",
+        "season",
+        "storage",
+        "abilities",
+        "morale",
+      ].map((n) => import(f + "franchise/" + n + ".mts")),
     )),
   );
   const engine = {
@@ -39,10 +49,13 @@ async function career(seed, seasons, send) {
     games: +flag("games", 82),
     seed,
   });
+  let requests = 0;
   const drafted = new Map(),
+    asked = new Set(),
     clubsOf = new Map();
   let lastPoints = null;
   for (let s = 0; s < seasons; s++) {
+    requests = 0;
     const year = l.season,
       moves = new Map(),
       before = new Map(
@@ -71,6 +84,35 @@ async function career(seed, seasons, send) {
       cap: l.config.cap / 1e6,
       overall: mean(ovr),
       overallSd: sd(ovr),
+      p10: quantile(ovr, 0.1),
+      p50: quantile(ovr, 0.5),
+      p90: quantile(ovr, 0.9),
+      smallestClub: Math.min(...theirs.map((c) => x.roster(l, c.id).length)),
+      clubSpread: sd(
+        theirs.map((c) =>
+          mean(
+            x
+              .roster(l, c.id)
+              .map(x.overall)
+              .sort((a, b) => b - a)
+              .slice(0, 20),
+          ),
+        ),
+      ),
+      gifted: share(active, (p) => p.abilities?.length),
+      gifted78: share(
+        active.filter((p) => x.overall(p) === 78),
+        (p) => p.abilities?.length,
+      ),
+      gifts85: mean(stars.map((p) => p.abilities?.length ?? 0)),
+      gold: active.filter((p) => p.abilities?.some((a) => a.tier === 3)).length,
+      morale: mean(active.map(x.moraleOf)),
+      moraleSd: sd(active.map(x.moraleOf)),
+      unhappy: share(active, (p) => x.moraleOf(p) < 45),
+      atHome: share(
+        active.filter((p) => p.home),
+        (p) => p.home === p.clubId,
+      ),
       stars90: ovr.filter((o) => o >= 90).length,
       stars85: ovr.filter((o) => o >= 85).length,
       best: Math.max(...ovr),
@@ -138,6 +180,11 @@ async function career(seed, seasons, send) {
       if (flag("affiliates", "no") === "no") l.affiliate.schedule = [];
       const step = l.phase === "Free agency" ? "week" : "month";
       l = (await x.advance(l, games, step)).league;
+      for (const p of Object.values(l.players))
+        if (p.request && !asked.has(p.id + p.request.date)) {
+          asked.add(p.id + p.request.date);
+          requests++;
+        }
       for (const m of l.moves)
         if (m.date >= year + "-10-01") moves.set(m.date + m.kind + m.text, m);
       if (l.phase === "Playoffs" && !row.points)
@@ -183,6 +230,7 @@ async function career(seed, seasons, send) {
       grow28: change(26, 30),
       grow33: change(31, 34),
       grow37: change(35, 45),
+      requests,
       trades: count("Trade"),
       signings: count("Signing"),
       extensions: count("Extension"),

@@ -36,11 +36,14 @@ import {
   handOver,
   keepOwn,
   reachFloor,
-  reconsider,
   retire,
   retirements,
   trimClub,
 } from "./clubs.mts";
+import { reviewAbilities } from "./abilities.mts";
+import { awardsOf } from "./form.mts";
+import { develop, reconsider } from "./growth.mts";
+import { monthlyMorale } from "./morale.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
@@ -226,6 +229,8 @@ function nextDay(l: League) {
   scoutDay(l);
   const share = growthDays(l.season)[date];
   if (share) growthDay(l, share);
+  if (date.endsWith("-06-20")) reviewAbilities(l);
+  if (date.endsWith("-01")) monthlyMorale(l);
   if (l.phase === "Regular season") {
     if (date <= dates.deadline && roll(l) < 0.05) incomingOffer(l);
     if (roll(l) < 0.25) clubsShop(l, 3);
@@ -361,6 +366,10 @@ function closeSeason(l: League, champion: string, final: Series) {
   };
   const skaters = lines.filter((x) => x.p.position !== "G");
   const enough = l.config.games * 0.4;
+  const rankOf = (id: string | null) => {
+    const at = table.findIndex((r) => r.clubId === id);
+    return at < 0 ? table.length : at;
+  };
   l.history.unshift({
     year: l.season,
     champion,
@@ -402,6 +411,23 @@ function closeSeason(l: League, champion: string, final: Series) {
         (x) => points(x.s),
         (v) => v + " points",
       ),
+      // Points, with more weight for doing it on a good club
+      ...best(
+        "Most valuable player",
+        "points for a leading club",
+        [...skaters],
+        (x) => points(x.s) * (1.25 - rankOf(x.p.clubId) / l.clubs.length / 2),
+        () => "",
+      ).map((a) => ({ ...a, value: points(l.stats[a.playerId]) + " points" })),
+      ...best(
+        "Playoff MVP",
+        "playoff points for the champions",
+        Object.entries(l.playoffStats)
+          .map(([id, s]) => ({ p: l.players[id], s }))
+          .filter((x) => x.p?.clubId === champion && x.p.position !== "G"),
+        (x) => points(x.s),
+        (v) => v + " points",
+      ),
     ],
     standings: table.map(({ clubId, gp, w, l: lost, otl, pts, gf, ga }) => ({
       clubId,
@@ -420,6 +446,12 @@ function closeSeason(l: League, champion: string, final: Series) {
     `${clubName(clubOf(l, champion))} are champions`,
     `They beat ${clubName(clubOf(l, l.history[0].runnerUp))} in the final.`,
   );
+  // Winning lifts everyone in the room, and an award lifts the player who gets it.
+  for (const p of Object.values(l.players)) {
+    if (!p.clubId || p.status === "retired") continue;
+    const lift = (p.clubId === champion ? 10 : 0) + (awardsOf(l, p.id, 1).length ? 10 : 0);
+    if (lift) p.morale = Math.min(100, (p.morale ?? 60) + lift);
+  }
   raiseCap(l);
 }
 
@@ -475,6 +507,8 @@ function openMarket(l: League) {
   }
 }
 function openCamp(l: League) {
+  // Judged on the season just played, so before its statistics are filed away.
+  reconsider(l);
   for (const book of [l.stats, l.playoffStats])
     for (const [id, line] of Object.entries(book)) l.players[id]?.career.push(line);
   for (const [id, line] of Object.entries(l.affiliate.stats))
@@ -507,7 +541,6 @@ function openCamp(l: League) {
   }
   l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
-  reconsider(l);
   makeClass(l, l.season);
   l.schedule = makeSchedule(
     l,
@@ -652,21 +685,7 @@ export function assistantRoster(l: League): League {
 }
 
 // Development
-const focusKeys: Record<Focus, (keyof Ratings)[]> = {
-  Balanced: [],
-  Skating: ["skating"],
-  Shooting: ["shooting"],
-  Playmaking: ["passing", "puck"],
-  Defence: ["defence"],
-  Strength: ["physical"],
-  Faceoffs: ["faceoffs"],
-  Goaltending: ["goaltending"],
-};
-export function coaching(l: League, clubId: string | null, goalie: boolean) {
-  const of = (role: Staff["role"]) =>
-    l.staff.find((s) => s.clubId === clubId && s.role === role)?.rating ?? 45;
-  return goalie ? of("Goalie coach") : of("Head coach") * 0.4 + of("Assistant coach") * 0.6;
-}
+export { coaching, develop } from "./growth.mts";
 /**
  * Growth comes in five steps, on the days and in roughly the shares jsim19 saw in NHL 27
  * (docs/sim-events.md). How much a player changes in a year is Blue Line's own rule.
@@ -726,31 +745,6 @@ export function raiseCap(l: League) {
     `The cap is ${money(c.cap)}, the floor ${money(c.floor)} and the minimum salary ${money(c.minimum)}.`,
   );
 }
-/** Growth closes the gap to potential by 27, and skills fade after 30. */
-export function develop(l: League, months = 1) {
-  const whole = (n: number) => Math.floor(n) + Number(roll(l) < n - Math.floor(n));
-  for (const p of Object.values(l.players)) {
-    if (p.status === "retired") continue;
-    const age = ageOf(l, p),
-      ovr = overall(p),
-      goalie = p.position === "G";
-    // Prospects who play regularly with the affiliate come along a little faster.
-    const ice =
-      p.status === "minors" && age < 24 && (l.affiliate.stats[p.id]?.gp ?? 0) >= 5 ? 1.08 : 1;
-    const staff = (p.clubId ? 0.75 + coaching(l, p.clubId, goalie) / 240 : 0.85) * ice;
-    const grow =
-      age < 27 ? ((p.potential - ovr) / (Math.max(1, 27.5 - age) * 12)) * staff * 1.1 * months : 0;
-    const fade = age > 30 ? (((age - 30) * 0.32) / 12) * months : 0;
-    const focus = focusKeys[p.focus];
-    for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
-      if (goalie !== (k === "goaltending")) continue;
-      const up = grow * (focus.length ? (focus.includes(k) ? 2 : 0.88) : 1);
-      const moved = whole(up) - whole(fade * (k === "skating" || k === "physical" ? 1.5 : 0.8));
-      p.ratings[k] = clamp(p.ratings[k] + moved, 5, 99);
-    }
-  }
-}
-
 // Staff
 export function hire(l: League, staffId: string): League {
   const s = l.staff.find((x) => x.id === staffId);

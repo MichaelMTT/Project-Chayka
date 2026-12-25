@@ -13,9 +13,10 @@ import {
   restricted,
   type Reply,
 } from "../franchise/market.mts";
+import { moodText, moraleOf } from "../franchise/morale.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol } from "../ui/bits";
-import { Tabs } from "../ui/parts";
+import { Points, Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
 import { OwnRestricted } from "./Restricted";
@@ -166,6 +167,12 @@ export function Contracts({ l }: { l: League }) {
               value: (r) => (restricted(l, r.p) ? "Restricted" : "Unrestricted"),
             },
             {
+              key: "mood",
+              label: "Morale",
+              value: (r) => moraleOf(r.p),
+              show: (r) => (r.p.request ? "Wants a trade" : moodText(moraleOf(r.p))),
+            },
+            {
               key: "ask",
               label: "Asking",
               value: (r) => asks(l, r.p, l.user).salary,
@@ -268,6 +275,13 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           <p>
             Asking {money(ask.salary)} for {ask.years} year{ask.years > 1 ? "s" : ""}. {ask.reason}.
           </p>
+          <Points
+            rows={ask.parts.map((x) => [
+              x.label,
+              -x.by,
+              `${x.by > 0 ? "+" : "−"}${Math.abs(x.by * 100).toFixed(0)}%`,
+            ])}
+          />
           <label>
             Salary
             <input

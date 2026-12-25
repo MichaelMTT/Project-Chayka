@@ -1,4 +1,5 @@
 import type {
+  Ability,
   EngineInfo,
   Finish,
   Instruction,
@@ -65,6 +66,13 @@ export type Player = {
   career: SeasonLine[];
   /** Seasons with the affiliate, kept apart from league totals */
   minors?: SeasonLine[];
+  abilities?: Ability[];
+  /** 0 to 100. Left out means 60. */
+  morale?: number;
+  /** The player has asked for a trade */
+  request?: { date: string; reason: string };
+  /** The club from the area the player grew up in */
+  home?: string;
   /** Overall at the start of each season, for the development chart */
   growth: { season: number; overall: number }[];
 };

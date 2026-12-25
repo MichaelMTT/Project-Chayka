@@ -1,3 +1,4 @@
+import { abilityList, type Ability } from "../engine/contract.mts";
 import type { Position } from "../engine/contract.mts";
 import { ageOf, ageOn, clamp, group, overallAs } from "./core.mts";
 import {
@@ -44,6 +45,9 @@ export type RosterFile = {
     salary?: number;
     years?: number;
     minors?: boolean;
+    /** Club id of the area the player comes from */
+    home?: string;
+    abilities?: Ability[];
     /** Drafted and not signed yet */
     rights?: { year: number; round: number; overall: number };
   }[];
@@ -237,6 +241,13 @@ export function readRosterFile(raw: string, filename: string): Checked {
       salary,
       years,
       minors: !!p?.minors,
+      home: typeof p?.home === "string" ? p.home : undefined,
+      abilities: Array.isArray(p?.abilities)
+        ? p.abilities
+            .filter((a) => abilityList.includes(a?.key) && [1, 2, 3].includes(a.tier))
+            .slice(0, 3)
+            .map(({ key, tier }) => ({ key, tier }))
+        : undefined,
       ...(p?.club && p.rights
         ? {
             rights: {
@@ -329,6 +340,8 @@ export function leagueFromFile(
       ...full,
     } as Ratings;
     p.potential = Math.max(x.potential ?? p.potential, overallAs(p.ratings, p.position));
+    p.home = x.home ? map.get(x.home) : undefined;
+    if (x.abilities) p.abilities = x.abilities;
     const club = x.club && map.get(x.club);
     if (club && x.rights) {
       Object.assign(p, { clubId: club, status: "rights", drafted: { ...x.rights, clubId: club } });
@@ -421,6 +434,8 @@ export function rosterFileFrom(l: League): RosterFile {
         salary: p.contract?.salary,
         years: p.contract?.years,
         minors: p.status === "minors",
+        home: p.home,
+        abilities: p.abilities,
       })),
   };
 }

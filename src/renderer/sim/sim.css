@@ -342,6 +342,37 @@
 .fx-facts dd[data-bad] {
   color: #ff8d8d;
 }
+.fx-gifts dt b {
+  display: block;
+  color: #fff;
+}
+.fx-gifts dd[data-tier="3"] {
+  color: #f0c75e;
+}
+.fx-gifts dd[data-tier="2"] {
+  color: #d5d8de;
+}
+.fx-gifts dd[data-tier="1"] {
+  color: #d39a6a;
+}
+.fx-points {
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+.fx-points li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-points b {
+  color: #ff8d8d;
+}
+.fx-points b[data-good="true"] {
+  color: #7ddc9a;
+}
 .fx-facts-row {
   display: flex;
   flex-wrap: wrap;

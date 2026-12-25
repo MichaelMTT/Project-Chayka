@@ -161,3 +161,15 @@ export const Rating = ({ v }: { v: number }) => (
     {v}
   </b>
 );
+/** A short list of reasons, each with what it adds. Good ones are green and bad ones are red. */
+export const Points = ({ rows }: { rows: [label: string, good: number, text: string][] }) =>
+  rows.length ? (
+    <ul className="fx-points">
+      {rows.map(([label, good, text]) => (
+        <li key={label}>
+          <span>{label}</span>
+          <b data-good={good > 0}>{text}</b>
+        </li>
+      ))}
+    </ul>
+  ) : null;
