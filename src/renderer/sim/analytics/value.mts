@@ -6,7 +6,7 @@ import type { League, Player, SeasonLine } from "../franchise/types.mts";
  * docs/PLAYER_VALUATION.md explains each part, its assumptions and what it was checked against.
  */
 export const model = {
-  version: "1",
+  version: "2",
   /** Share of an on-ice result one skater gets. Three forwards and two defenders add up to 1. */
   offence: { F: 0.24, D: 0.14 },
   defence: { F: 0.16, D: 0.26 },
@@ -57,6 +57,7 @@ type Base = {
   pp: number;
   pk: number;
   pim: Record<"F" | "D", number>;
+  drawn: Record<"F" | "D", number>;
   finish: number;
   goalie: number;
   perWin: number;
@@ -108,6 +109,7 @@ function base(rows: Row[]): Base {
     own: { F: per("F", (s) => s.xg ?? 0), D: per("D", (s) => s.xg ?? 0) },
     ...special(skaters, goalies),
     pim: { F: per("F", (s) => s.pim), D: per("D", (s) => s.pim) },
+    drawn: { F: per("F", (s) => s.drawn ?? 0), D: per("D", (s) => s.drawn ?? 0) },
     finish: safe(
       sum(skaters, (s) => s.g),
       sum(skaters, (s) => s.xg ?? 0),
@@ -155,7 +157,9 @@ function value({ p, s }: Row, b: Base): Value {
       parts.powerPlay = ((club.pp - b.pp) * s.ppToi) / 5;
       parts.penaltyKill = ((b.pk - club.pk) * s.pkToi) / 4;
     }
-    parts.penalties = (-(s.pim - b.pim[kind] * s.toi) / 2) * model.penalty;
+    const taken = s.pim - b.pim[kind] * s.toi,
+      drawn = (s.drawn ?? 0) - b.drawn[kind] * s.toi;
+    parts.penalties = ((drawn - taken) / 2) * model.penalty;
     // An average chance is worth about 0.09 goals, so 11 of them make one expected goal.
     variance =
       trust ** 2 * 0.12 * (cO ** 2 * (s.onXgFor ?? 0) + cD ** 2 * (s.onXgAgainst ?? 0)) +

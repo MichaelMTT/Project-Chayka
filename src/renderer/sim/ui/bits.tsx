@@ -98,6 +98,12 @@ export const skaterCols = <T extends S>(): Col<T>[] => [
   { key: "blocks", label: "BLK", value: (r) => r.s?.blocks },
   { key: "pim", label: "PIM", value: (r) => r.s?.pim },
   {
+    key: "drawn",
+    label: "PD",
+    title: "Penalty minutes drawn. Counted since match engine 0.6.0",
+    value: (r) => r.s?.drawn,
+  },
+  {
     key: "toi",
     label: "TOI/G",
     value: (r) => (r.s?.gp ? r.s.toi / r.s.gp : null),

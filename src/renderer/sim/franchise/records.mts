@@ -103,7 +103,7 @@ export function addStats<T extends StatLine>(into: T, s: StatLine) {
   for (const k of Object.keys(s) as (keyof StatLine)[])
     // An engine without expected goals sends null. A season total is then unknown, not zero.
     (into as StatLine)[k] = (
-      into[k] === null || s[k] === null ? null : (into[k] as number) + (s[k] as number)
+      into[k] === null || s[k] === null ? null : ((into[k] as number) ?? 0) + (s[k] as number)
     ) as number;
   return into;
 }

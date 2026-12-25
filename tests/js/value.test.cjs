@@ -83,6 +83,7 @@ test("each part answers to its own numbers", async () => {
   assert.ok(of({ aC: { onXgAgainst: 20 } }, "aC").defence > 0);
   assert.ok(of({ aC: { g: 20 } }, "aC").finishing > 0);
   assert.ok(of({ aC: { pim: 60 } }, "aC").penalties < 0);
+  assert.ok(of({ aC: { drawn: 60 } }, "aC").penalties > 0);
   assert.ok(of({ aG: { ga: 90 } }, "aG").goaltending > 0);
   assert.ok(of({ bG: { ga: 130 } }, "bG").goaltending < 0);
 });

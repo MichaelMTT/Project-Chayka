@@ -244,6 +244,8 @@ export type StatLine = {
   hits: number;
   blocks: number;
   pim: number;
+  /** Penalty minutes other clubs took on this player. Engines before 0.6.0 do not count them. */
+  drawn?: number;
   fow: number;
   fol: number;
   passes: number;
