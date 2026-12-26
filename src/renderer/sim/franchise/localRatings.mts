@@ -44,7 +44,10 @@ export function localRatings(
     // Defenders already get a larger spread from their shooting and defence offsets.
     const spread = role === "D" ? 1.5 : role === "C" ? 2.2 : 1.9;
     for (const key of adjust) {
-      const delta = (ratings[key] - centre) * spread + (offsets[key] ?? 0);
+      // Supplied forwards already finish above generated peers. Recenter before
+      // restoring the source overall so individual shot strengths still matter.
+      const finishing = key === "shooting" && role !== "D" ? 3 : 0;
+      const delta = (ratings[key] - centre) * spread + (offsets[key] ?? 0) - finishing;
       ratings[key] = clamp(Math.round(target + delta), 0, 99);
     }
     const ceiling = overallAs(
