@@ -21,6 +21,10 @@ Rules are in `growth.mts`.
 - A new league copies the spread measured on NHL 27 rosters: first-line players and starters differ most, depth players least.
 - Young players close the gap to their potential by 28, most of it by 23. Coaching, ice time, form, morale and each player's own timing change the speed.
 - Decline starts between 28.6 and 33 (goalies 1.5 years later) at a speed that differs between players. Skating and strength go first, passing and faceoffs last.
+- Forwards are skill, power, defensive or all-round, read from their own ratings each time, so nothing extra is saved. The type and the position (centre or wing) decide which skills grow most. The overall grows as fast for all. Power forwards need longer before 22 and decline a little sooner, defensive ones later. **These rules are our own design**, not measured in NHL 27.
+- A forward's focus gives one skill 2.2 times its share and leaves the overall alone. Other clubs choose one for forwards under 28 at camp.
+- A forward's ice time counts up to 25: 20 minutes a night gives 25% more growth than 10. Regular games with the affiliate lie in between.
+- Defenders and goalies still grow evenly over all skills. That is J4 and J5.
 - At camp a few players break out or fall back. A good season makes a breakout more likely. Each year about one in eleven low-potential players aged 19 to 24 turns out to be a late bloomer.
 - "Form" compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
 

@@ -11,6 +11,7 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
+import { forwardKind } from "../franchise/growth.mts";
 import { moraleOf } from "../franchise/morale.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
@@ -312,6 +313,13 @@ function Development({ l }: { l: League }) {
             text: true,
             value: (r) =>
               ({ club: "Roster", minors: "Affiliate", rights: "Unsigned" })[r.p.status as "club"],
+          },
+          {
+            key: "type",
+            label: "Type",
+            title: "What a forward is best at. It decides which skills grow most.",
+            text: true,
+            value: (r) => (["C", "LW", "RW"].includes(r.p.position) ? forwardKind(r.p) : "—"),
           },
           {
             key: "focus",
