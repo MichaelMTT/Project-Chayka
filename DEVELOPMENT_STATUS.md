@@ -1,6 +1,6 @@
 # Development status
 
-Last updated 2026-12-25, version 0.5.4-beta.1. Everything through 0.5.3 and Michael’s part of 0.5.4 is merged. New work is done in focused sessions: `docs/TEAM_PLAN.md`.
+Last updated 2026-12-25, version 0.5.4-beta.1. Everything through 0.5.3 and Michael's part of 0.5.4 is merged. New work is done in focused sessions: `docs/TEAM_PLAN.md`.
 
 ## Works, and was checked
 
@@ -32,7 +32,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 - J1 is built: the draft assistant follows the shortlist first and the scouts after it runs out. J2 is built: abilities follow position and strengths. J3 is built: forwards grow by type, position, focus and ice time. J4, development of defenders, is jsim19's next session.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
-`docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. Next are M1, attributes of real players, and J4, development of defenders.
+`docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. M1 is implemented in localRatings.mts. See docs/validation/M1-attributes.md for the 800-game checks. The release check and Electron smoke test still need verification. Next for Michael is M2, ceilings and contracts in create.mts.
 
 `node scripts/release-check.mjs` says whether a branch can be published. GitHub builds and publishes the betas. The first run of that job still has to be watched.
 

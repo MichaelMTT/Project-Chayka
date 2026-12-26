@@ -37,6 +37,11 @@ test("local ratings use the displayed scale once and retain draw skill", async (
     assert.equal(ratings.faceoffs, 65);
     assert.ok(ratings.skating > ratings.shooting);
   }
+  const defender = localRatings(row, "LD").ratings;
+  const winger = localRatings(row, "RW").ratings;
+  assert.ok(defender.defence - defender.shooting >= 10);
+  assert.ok(winger.shooting > defender.shooting);
+  assert.ok(winger.skating - winger.puck > 14);
   assert.equal(localRatings({ ...row, Speed: "" }, "C"), undefined);
   assert.equal(localRatings({ ...row, overall: "100" }, "G"), undefined);
   assert.equal(localRatings(row, "G").ratings.goaltending, 88);
