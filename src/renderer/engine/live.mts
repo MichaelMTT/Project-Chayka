@@ -54,6 +54,19 @@ const PERIOD = 1200 * TICKS;
 const OVERTIME = 300 * TICKS;
 const BENCH_Y = -41;
 const NET = 89;
+
+// A selective team still jumps on an open slot chance. Volume adds the most
+// attempts from the perimeter, where waiting can produce a better look.
+export function shotPreference(style: Team["tactics"]["shooting"], value: number) {
+  const quality = clamp((value - 0.035) / 0.075, 0, 1);
+  switch (style) {
+    case "Work for the best chance": return -0.08 + 0.17 * quality;
+    case "Selective": return -0.04 + 0.085 * quality;
+    case "Shoot more": return 0.04 * (1 - quality);
+    case "Shoot on sight": return 0.08 * (1 - quality);
+    default: return 0;
+  }
+}
 /** The chance that a shot at an empty net goes in, if nobody blocks it */
 const openNet = (v: { distance: number; angle: number }) =>
   clamp(0.68 - v.distance / 190 - v.angle / 300, 0.06, 0.9);
@@ -1418,7 +1431,10 @@ export class LiveMatch {
       if (p.orders.risk === "Take risks") v += gain * 0.35 + (inZone ? 0.1 : 0);
       if (p.orders.risk === "Safe plays") v += Math.min(clear, 7) * 0.07 - gain * 0.2;
       if (t.tactics.breakout === "Stretch pass" && !inZone && gain > 0.7) v += 0.15;
-      if (inZone && q.back) v += t.tactics.offence === "Point shots" ? 0.4 : -0.45;
+      if (inZone && q.back) {
+        const usePoint = t.tactics.offence === "Point shots" && !t.special && clear > 5 && open > 9;
+        v += usePoint ? -0.12 : -0.45;
+      }
       v += (this.rng() - 0.5) * (pp ? 0.6 : 1.1) * vision;
       if (v > top) {
         top = v;
@@ -1547,7 +1563,7 @@ export class LiveMatch {
     const t = this.teams[p.i],
       foe = this.teams[1 - p.i];
     return (
-      0.285 +
+      (t.count === foe.count ? 0.18 : 0.285) +
       (this.upBy(t) > 0 ? 0.02 : t.count < foe.count ? -0.1 : 0) +
       (p.i === 0 ? 0.035 : -0.035) -
       (foe.staff.goalies - 60) * 0.0035
@@ -1565,18 +1581,17 @@ export class LiveMatch {
         ? 0
         : openNet(view) * 0.2
       : goalChance({ ...view, pressure: press });
-    const freq = [-0.08, -0.04, 0, 0.045, 0.09][
-      ["Work for the best chance", "Selective", "Balanced", "Shoot more", "Shoot on sight"].indexOf(
-        t.tactics.shooting,
-      )
-    ];
     let want =
       0.012 +
       value * 2.6 +
-      freq +
+      shotPreference(t.tactics.shooting, value) +
       (p.orders.shooting === "Shoot more" ? 0.12 : p.orders.shooting === "Shoot less" ? -0.12 : 0) +
       (p.r("shooting") - 75) * 0.0025;
-    if (t.tactics.offence === "Point shots" && p.back) want += 0.1;
+    if (t.tactics.offence === "Point shots" && p.back && !t.special) {
+      const screened = t.ice.some((q) => q !== p && q.down <= this.tick &&
+        q.x * d < NET && netView(q, d).distance < 14);
+      want += screened ? 0.1 : -0.08;
+    }
     if (t.plan === "press") want += 0.05;
     if (t.plan === "protect") want -= 0.05;
     if (p.back) want += 0.13;

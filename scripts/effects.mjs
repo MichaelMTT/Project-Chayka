@@ -84,6 +84,7 @@ function read(r) {
     goals: h.score,
     against: a.score,
     xg: h.xg,
+    xgPer100Attempts: (100 * h.xg) / Math.max(1, h.attempts),
     xgAgainst: a.xg,
     shots: h.shots,
     shotsAgainst: a.shots,

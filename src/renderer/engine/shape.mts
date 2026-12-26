@@ -65,6 +65,11 @@ export function attackSpot(slot: number, r: Read, inZone: boolean): Spot {
         ? [strong ? 40 : 36, strong ? s * 13 : -s * 9]
         : [strong ? 37 : 34, strong ? s * 21 : -s * 10];
     if (slot === 5) return [72, -s * 16];
+    // Give the point a screen, a weak-side rebound option and a short board outlet.
+    if (t.offence === "Point shots" && r.edge === 0) {
+      if (slot === 1) return [82, s * 2];
+      return strong ? [65, s * 25] : [76, -s * 10];
+    }
     if (t.offence === "Overload")
       return (
         [
