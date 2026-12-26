@@ -48,6 +48,7 @@ import {
 } from "./clubs.mts";
 import { cannotMoveDown, newLists } from "./clauses.mts";
 import { reviewAbilities } from "./abilities.mts";
+import { judgeScenario } from "./scenarios.mts";
 import { clubGame, newBooks, openOffice, payDay, reviewSeason, staffBudget } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
@@ -386,6 +387,7 @@ function settleSeries(l: League, game: Game) {
 function closeSeason(l: League, champion: string, final: Series) {
   settleConditions(l, "season");
   reviewSeason(l, champion);
+  judgeScenario(l, champion);
   l.phase = "Draft";
   const table = standings(l);
   const lines = Object.entries(l.stats).map(([id, s]) => ({ p: l.players[id], s }));

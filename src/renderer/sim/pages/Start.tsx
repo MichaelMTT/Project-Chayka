@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { clubName, recordText2 } from "./text";
 import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
 import { ratingSummary } from "../franchise/localRatings.mts";
@@ -12,9 +12,10 @@ import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
 import { canUseArt, useArt } from "../ui/art";
 import { ArtFolder } from "../ui/ArtFolder";
 import { MoneyInput } from "../ui/MoneyInput";
-import { Crest, Pick } from "../ui/parts";
+import { Crest, Pick, Tabs } from "../ui/parts";
 import { Backups } from "../ui/Backups";
 import { demo, enter, fail, remove, useFranchise } from "../ui/store";
+import { ownRules, ScenarioStart, starts } from "./Scenarios";
 
 export function Start() {
   const art = useArt((s) => s.art);
@@ -137,6 +138,7 @@ function Create({ onBack }: { onBack: () => void }) {
   const [own, setOwn] = useState(true);
   const [data, setData] = useState<Checked | null>(null);
   const [error, setError] = useState("");
+  const [start, setStart] = useState(ownRules);
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
   const looks = art && looksFor(art, c.clubs);
@@ -185,26 +187,38 @@ function Create({ onBack }: { onBack: () => void }) {
       />
     </label>
   );
+  /** With the clubs and players of the art folder when it has them */
+  const make = (rules: Config, user?: string) => {
+    const from = own && art ? looksFor(art, rules.clubs) : null,
+      known = art && from ? localTeams(art, from) : undefined;
+    if (known) return createLeague(rules, user, known);
+    return from ? dress(createLeague(rules, user), from) : createLeague(rules, user);
+  };
+  // A scenario sets its own rules, whatever was typed under the user's own.
+  const fixed = useMemo(
+    () => ({ ...defaultConfig(), name: c.name, seed: c.seed }),
+    [art, own, c.name, c.seed],
+  );
   function create() {
     setError("");
     try {
-      const made = () => createLeague(c, chosen.toLowerCase());
-      enter(
-        data
-          ? leagueFromFile(config, data, chosen)
-          : teams
-            ? createLeague(c, chosen.toLowerCase(), teams)
-            : own && looks
-              ? dress(made(), looks)
-              : made(),
-      );
+      enter(data ? leagueFromFile(config, data, chosen) : make(c, chosen.toLowerCase()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
+  if (start !== ownRules)
+    return (
+      <main className="work fx-page">
+        <h1>New career</h1>
+        <Tabs label="Start" list={starts} value={start} onChange={setStart} />
+        <ScenarioStart name={start} config={fixed} make={make} onBack={onBack} />
+      </main>
+    );
   return (
     <main className="work fx-page">
       <h1>New career</h1>
+      <Tabs label="Start" list={starts} value={start} onChange={setStart} />
       <div className="fx-create">
         <section>
           <h2>Choose your club</h2>
