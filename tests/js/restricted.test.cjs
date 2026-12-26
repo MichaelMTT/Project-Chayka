@@ -158,3 +158,37 @@ test("by the end of summer every rival's restricted free agent has an answer", a
   assert.notEqual(l.players[theirs.id].status, "rights");
   assert.equal(l.hearings.length, 0);
 });
+
+test("the message about an offer sheet names the last day on which it can be matched", async () => {
+  const { x, l, mine } = await summer();
+  // A strong player, and rivals who have the money and want to win
+  for (const k of Object.keys(mine.ratings)) mine.ratings[k] = 88;
+  mine.potential = 92;
+  for (const c of l.clubs) c.plan = "Contending";
+  for (const p of Object.values(l.players))
+    if (p.contract && p.clubId !== l.user) p.contract.salary = l.config.minimum;
+  let n, sheet;
+  // Rivals sign sheets at random, so look for a summer in which one does.
+  for (let rng = 1; rng < 500 && !sheet; rng++) {
+    n = structuredClone(l);
+    n.rng = rng * 7919;
+    x.restrictedDay(n);
+    sheet = n.sheets.find((s) => s.playerId === mine.id);
+  }
+  assert.ok(sheet, "no summer with an offer sheet");
+  const last = x.addDays(sheet.until, -1);
+  const { body } = n.news.find((m) => m.title === "Offer sheet for " + mine.name);
+  assert.ok(body.includes(`Match it by ${x.shortDate(last)} or`), body);
+  upTo(x, n, last);
+  assert.equal(x.answerSheet(n, sheet.id, true).players[mine.id].clubId, n.user);
+  upTo(x, n, sheet.until);
+  assert.ok(!n.sheets.some((s) => s.id === sheet.id));
+});
+
+test("the average overall counts a player on injured reserve once", async () => {
+  const { x, l } = await summer();
+  const before = x.averageOverall(l, l.user);
+  x.roster(l, l.user)[0].injury = { description: "Knee", until: x.addDays(l.date, 60) };
+  assert.equal(x.averageOverall(l, l.user), before);
+  assert.ok(before > 50 && before < 99);
+});

@@ -51,6 +51,11 @@ export const clubName = (c: Club) => (c.city + " " + c.nickname).trim();
 export const clubOf = (l: League, id: string | null) => l.clubs.find((c) => c.id === id)!;
 export const roster = (l: League, clubId: string, status: Player["status"] = "club") =>
   Object.values(l.players).filter((p) => p.clubId === clubId && p.status === status);
+/** Everyone on the roster counts, also a player on injured reserve. */
+export const averageOverall = (l: League, clubId: string) => {
+  const all = roster(l, clubId);
+  return all.reduce((n, p) => n + overall(p), 0) / Math.max(1, all.length);
+};
 /** Regular season and playoff games of a whole career, this season's regular games included */
 export const careerGames = (l: League, p: Player) =>
   p.career.reduce((n, s) => n + s.gp, 0) + (l.stats[p.id]?.gp ?? 0);

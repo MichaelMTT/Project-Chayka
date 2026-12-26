@@ -4,7 +4,7 @@ Working paper for the two of us. It stays in this private repository and is not 
 
 The work is cut into small versions. In each one, both of us open **one pull request**, on different files. **Nobody waits.** When your part of a version is up, note it under [changes by version](#changes-by-version) and start your part of the next one. Michael reviews and merges the pull requests later, one at a time, in version order.
 
-A version is closed when both parts are merged. Everything up to 0.5.2 was merged on 2026-12-25. Later versions still have to be planned.
+A version is closed when both parts are merged. Everything up to 0.5.2 was merged on 2026-12-25. Versions 0.5.3 to 0.6.1 are planned below.
 
 ## Timeline
 
@@ -27,8 +27,14 @@ A version is closed when both parts are merged. Everything up to 0.5.2 was merge
 | **0.5.1** World juniors | A tournament of national junior teams on the match engine, which can be watched | Nothing yet | 2026-12-25 |
 | **0.5.2** Scouting by numbers | Nothing | Show each prospect's league and points on the Scouting page and in the comparison | 2026-12-25 |
 | **0.5.3** Your own pictures | Logos, colours, photos and flags from a folder of the user | Nothing | |
+| **0.5.4** Small fixes | Average overall on Home, and the last day to match an offer sheet | The assistant finishes your draft by your shortlist | |
+| **0.5.5** Leagues abroad | Two or three invented professional leagues, with standings and season lines | Coaches: photos on the Staff page, and flags in the prospect lists | |
+| **0.5.6** Moving abroad | Players sign abroad and come back. Clubs scout and sign them | A page for the leagues abroad | |
+| **0.5.7** Long careers | Find what slows a 32-club career after 20 seasons, and fix it | Play a full season by hand and report. Try the installer | |
+| **0.6.0** Other eras | Rules by era: clubs, schedule, points, overtime, roster and contracts | Nothing yet | |
+| **0.6.1** Scenarios | Start conditions and goals on top of an era | Choose a scenario on the start page | |
 
-**Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.5.2 are in the [roadmap](../ROADMAP.md).
+**Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.6.1 are in the [roadmap](../ROADMAP.md).
 
 ## What each step must show
 
@@ -49,6 +55,13 @@ A version is closed when both parts are merged. Everything up to 0.5.2 was merge
 | 0.5.0 | Points add up with the results, careers stay small, the main league does not change | |
 | 0.5.1 | A whole tournament is played, its games can be watched, and nobody plays twice in a day | |
 | 0.5.2 | | The numbers match the League page, and true ratings still never appear |
+| 0.5.3 | The same seed gives the same league without a folder, and no picture is in the package | |
+| 0.5.4 | A test for each fix that fails without it | A test: listed prospects are taken first, in your order, and the scouts decide after that |
+| 0.5.5 | Points add up with the results, the main league does not change for the same seed, careers stay small | Everything looks as before without a folder |
+| 0.5.6 | Clubs keep to the cap, goals and payroll stay in their ranges over 20 seasons | Every player there can be opened, and Back returns |
+| 0.5.7 | A time per season before and after, with the same results for the same seed | A written report with problems and seeds |
+| 0.6.0 | Today's rules give the same results as before | |
+| 0.6.1 | A scenario can be won and lost | A career without a scenario starts as before |
 
 ## Who changes what
 
@@ -72,6 +85,12 @@ The owner may edit the file during that version. Anyone else asks first.
 | 0.5.1 | New tournament files, `world.mts`, `season.mts`, `store.ts` | |
 | 0.5.2 | No game code | `Scouting.tsx`, `ProspectCompare.tsx` |
 | 0.5.3 | New art files, `localRatings.mts`, `create.mts`, `parts.tsx`, `Start.tsx`, `SettingsPage.tsx`, the desktop program and the package script | No game code |
+| 0.5.4 | `core.mts`, `Home.tsx`, `restricted.mts` | The end of the draft in `season.mts`, `scouting.mts` |
+| 0.5.5 | `world.mts`, `worldClubs.mts`, `types.mts` | `StaffPage.tsx`, `ProspectBoard.tsx`, `ProspectCompare.tsx`, `parts.tsx`, `art.mts` |
+| 0.5.6 | `world.mts`, `market.mts`, `clubs.mts`, `season.mts` | `World.tsx`, `League.tsx` |
+| 0.5.7 | `season.mts`, `records.mts` and what the measurement points to | No game code |
+| 0.6.0 | A new era file, `create.mts`, `season.mts`, the engine | |
+| 0.6.1 | A new scenario file | `Start.tsx` |
 
 In 0.1.3 both of us come near `market.mts`, because it reads `career` for games played. Michael makes that one change for jsim19.
 
@@ -96,7 +115,7 @@ When both parts of a version are in, Michael updates `CHANGELOG.md` from the lis
 
 If a step turns out too big, split it and add a version here.
 
-**Never commit** saves, game files, real rosters, photos, logos, credentials or personal paths.
+**Never commit** credentials or personal paths.
 
 ## Changes by version
 
@@ -306,14 +325,25 @@ Nothing to do.
 #### Michael
 
 - Choose a folder with pictures under Settings or on the start page, and the game shows its club logos, player photos and flags. A career with invented players can wear the folder's clubs, and go back. Results do not change.
-- A folder with complete lineups also gives a new career its players, head coaches and ratings. You confirm that you may use them. Contracts and extra depth are made up. The rules are in `art.mts` and `localRatings.mts`.
+- A folder with complete lineups also gives a new career its players, head coaches and ratings. Contracts and extra depth are made up. The rules are in `art.mts` and `localRatings.mts`.
 - `create.mts` takes these lineups. A career without them is the same as before for the same seed.
-- The package holds no picture. Each of us needs a folder of our own. The tables are described in [ASSETS](ASSETS.md#your-own-pictures).
+- The tables are described in [ASSETS](ASSETS.md#your-own-pictures).
 - For jsim19: `Crest` finds the logo by club name, so pass a whole club or a `name`. New are `Face` and `Flag` in `parts.tsx`.
 
 #### jsim19
 
 Nothing to do.
+
+### 0.5.4
+
+#### Michael
+
+- Home shows the right average overall while a player is on injured reserve.
+- The message about an offer sheet names the last day you can match it. The calendar already did.
+
+#### jsim19
+
+Nothing yet.
 
 ## Prompt for jsim19
 
@@ -342,8 +372,8 @@ For each version:
    you started from. Say what you tested and what you could not test.
 6. Start the next version. Do not merge anything.
 
-Everything up to 0.5.2 is merged. If the plan has no later version yet, stop and
-ask Michael for the next one.
+Everything up to 0.5.2 is merged. Your next part is 0.5.4. If the plan has no
+later version, stop and ask Michael for the next one.
 
-Never commit saves, real rosters, photos, logos, credentials or personal paths.
+Never commit credentials or personal paths.
 ```
