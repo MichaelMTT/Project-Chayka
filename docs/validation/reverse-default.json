@@ -1,0 +1,12 @@
+{
+ "first": 600,
+ "engine": "blue-line-live 0.8.0",
+ "pairs": 1200,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "breakout: Reverse": {
+   "carried": -1.43,
+   "zone": -0.07
+  }
+ }
+}

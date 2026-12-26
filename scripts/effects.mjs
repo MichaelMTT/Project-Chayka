@@ -1,5 +1,5 @@
 // Paired games: the same clubs and seeds with one thing changed for the home club.
-// node scripts/effects.mjs [pairs] [workers<=12] [--only=text] [--out=file]
+// node scripts/effects.mjs [pairs] [workers<=12] [--only=text] [--out=file] [--pressure] [--from=0] [--version=0.8.0]
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -10,9 +10,14 @@ import {
   tacticChoices,
 } from "../src/renderer/sim/engine/contract.mts";
 import { labGame } from "./simlab.mjs";
-import { engine as current } from "../src/renderer/sim/engine/registry.mts";
+import { engine as current, engineFor } from "../src/renderer/sim/engine/registry.mts";
 
-const engine = current();
+const version = process.argv.find((arg) => arg.startsWith("--version="))?.slice(10);
+const engine = version ? engineFor({ id: current().info.id, version }) : current();
+if (!engine) throw Error("Unknown engine " + version);
+const first = Number(process.argv.find((arg) => arg.startsWith("--from="))?.slice(7) ?? 0);
+if (!Number.isSafeInteger(first) || first < 0) throw Error("Invalid first pair");
+const pressure = process.argv.includes("--pressure");
 const each = (t, f) => t.players.filter((p) => p.position !== "G").forEach(f);
 export const cases = [];
 for (const [k, list] of Object.entries(tacticChoices))
@@ -52,7 +57,7 @@ cases.push([
 ]);
 
 function base(n) {
-  const s = labGame("league", 1 + n * 17);
+  const s = labGame("league", 1 + (first + n) * 17);
   for (const t of s.teams) {
     t.tactics = { ...defaultTactics };
     t.matching = [];
@@ -61,12 +66,21 @@ function base(n) {
     delete t.chemistry;
     t.players.forEach((p) => delete p.freshness);
   }
+  if (pressure) s.teams[1].tactics.forecheck = "2-1-2";
   return s;
 }
 function read(r) {
   const [h, a] = r.final.teams;
+  // Home attacks toward positive x in odd periods. Count losses where the puck changed hands.
+  const ownZone = r.events.filter((e) => e.x * (e.period % 2 ? 1 : -1) < -25);
   const pen = r.events.filter((e) => e.type === "penalty" && e.side === "home").length;
   return {
+    ownZoneGiveaways: ownZone.filter(
+      (e) => e.type === "giveaway" && e.side === "home",
+    ).length,
+    ownZoneTakeawaysAgainst: ownZone.filter(
+      (e) => e.type === "takeaway" && e.side === "away",
+    ).length,
     goals: h.score,
     against: a.score,
     xg: h.xg,
@@ -124,7 +138,7 @@ if (!isMainThread && workerData?.effects) {
       { length: Math.min(12, workers) },
       () =>
         new Promise((ok, no) => {
-          const w = new Worker(new URL(import.meta.url), { workerData: { effects: picked } });
+          const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: { effects: picked } });
           const next = () => w.postMessage(sent < pairs ? sent++ : null);
           w.on("message", (rows) => {
             rows.forEach((r, i) => {
@@ -154,6 +168,8 @@ if (!isMainThread && workerData?.effects) {
     out[cases[k][0]] = row;
   });
   const doc = {
+    first,
+    ...(pressure ? { opponentForecheck: "2-1-2" } : {}),
     engine: engine.info.id + " " + engine.info.version,
     pairs,
     note: "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",

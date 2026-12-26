@@ -1,0 +1,17 @@
+{
+ "first": 600,
+ "opponentForecheck": "2-1-2",
+ "engine": "blue-line-live 0.8.0",
+ "pairs": 1200,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "breakout: Reverse": {
+   "ownZoneGiveaways": -0.25,
+   "shots": -0.7,
+   "attempts": -1.22,
+   "carried": -1.09,
+   "zone": -0.07,
+   "passPct": -0.25
+  }
+ }
+}
