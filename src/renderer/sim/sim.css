@@ -191,6 +191,9 @@
   text-align: left;
   white-space: nowrap;
 }
+.fx-name em {
+  margin-left: 0.45rem;
+}
 .fx-name:hover:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 0.2em;
