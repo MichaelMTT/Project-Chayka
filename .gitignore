@@ -29,3 +29,6 @@ _SaveData/
 !/Chayka Assets/portraits/**/*.png
 !/Chayka Assets/portraits/**/*.jpg
 !/Chayka Assets/portraits/**/*.jpeg
+
+# Temporary copies made by scripts/release-check.mjs
+/.release-check/

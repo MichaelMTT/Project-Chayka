@@ -4,6 +4,9 @@ What is missing or unverified in the game.
 
 ## Open bugs
 
+- **Real lineups score too much.** 6.5 goals a game instead of 6.1. Real players have flat attributes, and their goalies are weaker. Session M1.
+- **Abilities of real players are mostly luck.** Session J2.
+- **Seven tactics have no measurable effect**, and Shoot on sight is always best. Sessions M3 to M7.
 - **Too few late picks.** After 21 seasons picks from round 3 on hold about 22% of roster places instead of 30%. See [LEAGUE_BEHAVIOUR](docs/LEAGUE_BEHAVIOUR.md).
 - **The value model gives top skaters too little credit**, defenders most. See [PLAYER_VALUATION](docs/PLAYER_VALUATION.md).
 - **Long careers grow and slow down.** About 4.4 MB after 50 seasons with 8 clubs, more with 32. See [TESTING](docs/TESTING.md).

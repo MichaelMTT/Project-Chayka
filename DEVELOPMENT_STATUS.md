@@ -1,11 +1,11 @@
 # Development status
 
-Last updated 2026-12-25, version 0.5.4-beta.1. Everything through 0.5.3 and Michael’s part of 0.5.4 is merged.
+Last updated 2026-12-25, version 0.5.4-beta.1. Everything through 0.5.3 and Michael’s part of 0.5.4 is merged. New work is done in focused sessions: `docs/TEAM_PLAN.md`.
 
 ## Works, and was checked
 
 - The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D match, export and import.
-- Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/TEAM_PLAN.md`.
+- Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
 - BL-003 to BL-015 are fixed. `tests/js/rosterRules.test.cjs` covers the rules, and the main ones were tried in the window.
 - Careers are copied every month and can be restored.
 - The Windows package starts, plays and saves in an empty data folder.
@@ -25,14 +25,16 @@ Last updated 2026-12-25, version 0.5.4-beta.1. Everything through 0.5.3 and Mich
 
 A folder on the user's computer gives logos, photos and flags, and also lineups, head coaches and ratings. Checked with a real folder: 32 lineups, 760 players, 756 photos and 32 coaches. 759 of 760 keep the exact overall. The other one is a centre limited by his faceoffs. `docs/ASSETS.md` describes it.
 
-[PR 37](https://github.com/MichaelMTT/Project-Chayka/pull/37) added the folder support. [PR 38](https://github.com/MichaelMTT/Project-Chayka/pull/38) added packaging and fixed the average overall and offer sheet date. Both passed CI. The beta build passed 229 tests. The asset folder is local, so a clean checkout needs it before packaging.
+[PR 37](https://github.com/MichaelMTT/Project-Chayka/pull/37) added the folder support. [PR 38](https://github.com/MichaelMTT/Project-Chayka/pull/38) added packaging and fixed the average overall and offer sheet date. Both passed CI. The beta build passed 229 tests. Its smoke test did not start where it was built, but passes on the same computer outside that session. The asset folder is local, so a clean checkout needs it before packaging.
 
 ## Next
 
 - jsim19 has the 0.5.4 draft assistant. Follow the shortlist first and use the scouts after it runs out.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
-`docs/TEAM_PLAN.md` holds the versions 0.5.4 to 0.6.1, with an owner for each file.
+`docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. The first are M1, attributes of real players, and J1, the shortlist draft.
+
+`node scripts/release-check.mjs` says whether a branch can be published. GitHub builds and publishes the betas. The first run of that job still has to be watched.
 
 ## Good to know
 
