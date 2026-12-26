@@ -16,7 +16,6 @@ What is missing or unverified in the game.
 - **Roster files exported from a career** leave clauses out.
 - **Careers made in Blue Line** do not appear by themselves. Export them there and import the file here.
 - **Only your club has finances.** Other clubs keep to the cap and never run out of money. Owner goals use the lineup you have when camp opens, so an unfinished roster gets easier ones. See [FINANCES](docs/FINANCES.md).
-- **The assistant finishes your draft** by the scouts' order, not by your shortlist.
 - **Injured reserve** is worked out from the injury length. You cannot place a player on it by hand.
 - **Later draft rounds** produce too few regulars, and clubs dress few players under 22. Numbers are in [LEAGUE_BEHAVIOUR](docs/LEAGUE_BEHAVIOUR.md).
 

@@ -91,7 +91,8 @@ export function Scouting({ l }: { l: League }) {
               Use the scouts' order
             </button>
             <span className="fx-muted">
-              Your own ranking. It is saved with the career and ends with the draft.
+              Your own ranking. The assistant drafts in this order if you let it finish the draft.
+              The list ends with the draft.
             </span>
           </div>
           <Table

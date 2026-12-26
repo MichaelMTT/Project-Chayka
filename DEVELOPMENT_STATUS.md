@@ -29,10 +29,10 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- jsim19 has the 0.5.4 draft assistant. Follow the shortlist first and use the scouts after it runs out.
+- J1 is built: the draft assistant follows the shortlist first and the scouts after it runs out. J2, ability assignment, is jsim19's next session.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
-`docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. The first are M1, attributes of real players, and J1, the shortlist draft.
+`docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. Next are M1, attributes of real players, and J2, ability assignment.
 
 `node scripts/release-check.mjs` says whether a branch can be published. GitHub builds and publishes the betas. The first run of that job still has to be watched.
 
