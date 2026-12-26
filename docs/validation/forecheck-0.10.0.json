@@ -1,0 +1,37 @@
+{
+ "first": 300,
+ "engine": "blue-line-live 0.10.0",
+ "pairs": 600,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "forecheck: 2-1-2": {
+   "hits": 2.7,
+   "takeaways": 0.5,
+   "carriedAgainst": 1.47
+  },
+  "forecheck: 2-3": {
+   "xg": 0.13,
+   "xgAgainst": 0.12,
+   "hits": 4.55,
+   "carriedAgainst": -1.87,
+   "dumpedAgainst": -1.25,
+   "zone": 0.08
+  },
+  "forecheck: 1-1-3": {
+   "xg": -0.23,
+   "shots": -1.43,
+   "attempts": -2.02,
+   "hits": 1.12,
+   "carriedAgainst": 1.3,
+   "dumpedAgainst": -1.63,
+   "carried": 1.13,
+   "passPctAgainst": -0.3
+  },
+  "forecheck: 1-3-1": {
+   "xg": -0.15,
+   "hits": 1.48,
+   "dumpedAgainst": -0.86,
+   "dumped": -1.24
+  }
+ }
+}
