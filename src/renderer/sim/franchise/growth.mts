@@ -1,6 +1,7 @@
 import { ageOf, bell, clamp, group, overall, roll, tell, promise, quality } from "./core.mts";
 import { form, trait } from "./form.mts";
-import type { Focus, League, Player, Ratings, Staff } from "./types.mts";
+import { ceilingFrom, declineWith, ratingOf, teach } from "./staff.mts";
+import type { Focus, League, Player, Ratings } from "./types.mts";
 import { growth as scale } from "./scale.mts";
 import { qualityOf, ratingFor, weights } from "../../engine/curve.mts";
 
@@ -216,9 +217,11 @@ function letClubChoose(l: League, p: Player, kind: Kind | null, age: number) {
 }
 
 export function coaching(l: League, clubId: string | null, goalie: boolean) {
-  const of = (role: Staff["role"]) =>
-    l.staff.find((s) => s.clubId === clubId && s.role === role)?.rating ?? 45;
-  return goalie ? of("Goalie coach") : of("Head coach") * 0.4 + of("Assistant coach") * 0.6;
+  if (goalie) return ratingOf(l, clubId, "Goalie coach");
+  return (
+    ratingOf(l, clubId, "Head coach") * teach.head +
+    ratingOf(l, clubId, "Assistant coach") * teach.assistant
+  );
 }
 /** Everyone ages differently: when the decline starts, how fast it goes and how early growth comes. */
 export const ageing = (p: Player) => ({
@@ -255,6 +258,7 @@ export function develop(l: League, months = 1) {
     if (!coach.has(key)) coach.set(key, coaching(l, id, goalie));
     return coach.get(key)!;
   };
+  const trainers = new Map(l.clubs.map((c) => [c.id, declineWith(ratingOf(l, c.id, "Trainer"))]));
   const kindIn = kinds(l);
   for (const p of Object.values(l.players)) {
     if (p.status === "retired") continue;
@@ -264,7 +268,7 @@ export function develop(l: League, months = 1) {
       kind = kindIn(p),
       own = ageing(p);
     if (p.focus === "Balanced") letClubChoose(l, p, kind, age);
-    const staff = p.clubId ? 0.75 + taught(p.clubId, goalie) / 240 : 0.85;
+    const staff = p.clubId ? 0.75 + taught(p.clubId, goalie) / teach.span : 0.85;
     // Before 22 an early developer moves faster, and later the others catch up.
     const net = goalie ? goalieTiming[goalieKind(p)] : null,
       time: Timing | null =
@@ -287,7 +291,9 @@ export function develop(l: League, months = 1) {
           months
         : 0;
     const past = Math.max(0, age - own.peak - (time?.peak ?? 0));
-    const fade = (Math.min(2.6, past * 0.4) * own.fade * months * step(ovr)) / 12;
+    // A good trainer keeps older players fit for longer.
+    const fit = trainers.get(p.clubId!) ?? 1;
+    const fade = (Math.min(2.6, past * 0.4) * own.fade * fit * months * step(ovr)) / 12;
     const share = kind && grow ? shares(p, kind, age) : null;
     for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
       if (goalie !== (k === "goaltending")) continue;
@@ -346,7 +352,8 @@ export function outlooks(l: League): (p: Player) => Reason[] {
   const most = (book: League["stats"]) =>
     Object.values(book).reduce((n, s) => Math.max(n, s.gp), 0);
   const club = most(l.stats),
-    farm = most(l.affiliate.stats);
+    farm = most(l.affiliate.stats),
+    coach = new Map(l.clubs.map((c) => [c.id, ceilingFrom(ratingOf(l, c.id, "Head coach"))]));
   return (p) => {
     if (ageOf(l, p) > JUDGED) return [];
     const out: Reason[] = [],
@@ -357,6 +364,8 @@ export function outlooks(l: League): (p: Player) => Reason[] {
     const room = learning(p) > 0 ? clamp((scale.most - p.potential) / 12, 0, 1) : 1;
     add(learning(p) * room * scale.learning, "learns quickly", "learns slowly");
     add(form(l, p) * 0.4, "had a strong season", "had a weak season");
+    if (p.position !== "G" && (p.status === "club" || p.status === "minors"))
+      add(coach.get(p.clubId!) ?? 0, "has a good head coach", "has a weak head coach");
     // Shares of a season, so a call-up from the affiliate counts for both.
     const above = club >= 20 ? (l.stats[p.id]?.gp ?? 0) / club : 0,
       below = farm >= 20 ? (l.affiliate.stats[p.id]?.gp ?? 0) / farm : 0;
