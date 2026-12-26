@@ -58,6 +58,13 @@ export function attackSpot(slot: number, r: Read, inZone: boolean): Spot {
     lane = [-25, 0, 25, -13, 13, 8][slot];
   if (inZone) {
     if (r.edge > 0 && r.count >= 4) return powerPlays[t.powerPlay][ppOrder[slot]];
+    // On a shorthanded rush the defenders stay out of the zone. Keep a high
+    // outlet for the puck carrier instead of setting up a full attack.
+    if (r.edge < 0 && r.count <= 4) {
+      if (back) return [12, lane];
+      if (slot === 1) return [36, s * 16];
+      return t.penaltyKill === "Aggressive" ? [62, -s * 14] : [38, -s * 18];
+    }
     const strong = (slot === 0 || slot === 3 ? -1 : 1) === s;
     if (r.count <= 3) return slot === 1 ? [70, -s * 14] : back ? [44, s * 6] : [60, s * 20];
     if (back)
