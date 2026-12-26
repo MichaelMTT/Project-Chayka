@@ -92,6 +92,11 @@ function read(r) {
     blocks: h.blocks,
     giveaways: h.giveaways,
     takeaways: h.takeaways,
+    carriedAgainst: a.entriesCarried,
+    dumpedAgainst: a.entries - a.entriesCarried,
+    neutralTakeaways: r.events.filter(
+      (e) => e.type === "takeaway" && e.side === "home" && Math.abs(e.x) <= 25,
+    ).length,
     carried: h.entriesCarried,
     dumped: h.entries - h.entriesCarried,
     zone: h.zone / 60,

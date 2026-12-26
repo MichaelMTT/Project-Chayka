@@ -8,6 +8,8 @@ import { clamp, type Plan } from "./rules.mts";
  */
 export type Spot = [x: number, y: number];
 export type Read = {
+  /** Slot already closing on the carrier. */
+  chaser?: number;
   /** Puck, in the club's frame */
   px: number;
   py: number;
@@ -185,6 +187,20 @@ export function defendSpot(place: number, r: Read): Spot {
       ],
     };
     return deep[r.plan === "press" ? "2-1-2" : t.forecheck][slot > 2 ? 1 : slot];
+  }
+  // Rotate around the first forward so a change of puck side never leaves an empty lane.
+  const first = r.chaser;
+  if (r.count === 5 && r.edge === 0 && first !== undefined && first < 3) {
+    if (t.neutralZone === "1-3-1") {
+      if (back) return slot === 3 ? [px - 18, py * 0.35] : [px - 31, py * 0.15];
+      const left = first === 0 ? 1 : 0;
+      return [px - 18, (slot === left ? -17 : 17) + py * 0.35];
+    }
+    if (t.neutralZone === "Left wing lock" && first !== 0) {
+      if (slot === 0) return [px - 24, -22];
+      if (back) return [px - 24, slot === 3 ? 0 : 22];
+      return [px - 10, 8 + py * 0.25];
+    }
   }
   // Neutral zone. Defenders keep a gap in front of the puck carrier.
   if (back) {

@@ -1,0 +1,24 @@
+{
+ "first": 900,
+ "engine": "blue-line-live 0.9.0",
+ "pairs": 900,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "neutralZone: 1-3-1": {
+   "carriedAgainst": 0.84
+  },
+  "neutralZone: Left wing lock": {
+   "giveaways": -0.35,
+   "carriedAgainst": 2.13,
+   "dumpedAgainst": -0.99
+  },
+  "neutralZone: Aggressive gap": {
+   "giveaways": -0.44,
+   "takeaways": 0.54,
+   "carriedAgainst": 0.96,
+   "dumpedAgainst": -2.92,
+   "neutralTakeaways": 0.35,
+   "passPctAgainst": -0.23
+  }
+ }
+}
