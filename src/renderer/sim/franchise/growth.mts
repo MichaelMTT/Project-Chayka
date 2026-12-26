@@ -183,6 +183,33 @@ export function clubFocus(p: Player, kind: Kind): Focus {
   return focusOn[[...useful].sort((a, b) => p.ratings[a] - p.ratings[b])[0]];
 }
 
+// Goalies
+export type GoalieKind = "Late" | "Streaky" | "Steady";
+/**
+ * Goalies have one skill, so what sets them apart is when they arrive and how much they change from
+ * year to year. It is fixed for each goalie and needs no saved field.
+ */
+export function goalieKind(p: Player): GoalieKind {
+  const t = trait(p.id, 71);
+  return t < 0.3 ? "Late" : t < 0.6 ? "Streaky" : "Steady";
+}
+/** From this age a club knows what kind of goalie it has. Before, nobody can tell. */
+export const GOALIE_KNOWN = 23;
+/**
+ * `grown` is the age by which the ceiling is reached, `from` moves the years of fastest growth, and
+ * `swing` is how far a season can lie from the goalie's level, in points of quality.
+ */
+const goalieTiming: Record<GoalieKind, Timing & { grown: number; from: number; swing: number }> = {
+  Late: { early: -0.5, late: 0.1, peak: 0.5, grown: 31.5, from: 4, swing: 1 },
+  Streaky: { early: 0, peak: 0, grown: 29, from: 0.5, swing: 3 },
+  Steady: { early: 0, peak: 0, grown: 29, from: 0.5, swing: 0 },
+};
+/** How far from the usual level a goalie is this season. It averages out over a career. */
+function swing(p: Player, season: number) {
+  if (p.position !== "G") return 0;
+  return Math.round((trait(p.id, 1000 + season) * 2 - 1) * goalieTiming[goalieKind(p)].swing);
+}
+
 /** Other clubs choose when a player has no focus yet, and again at each camp. */
 function letClubChoose(l: League, p: Player, kind: Kind | null, age: number) {
   if (kind && p.clubId && p.clubId !== l.user && age < GROWN - 1) p.focus = clubFocus(p, kind);
@@ -239,17 +266,20 @@ export function develop(l: League, months = 1) {
     if (p.focus === "Balanced") letClubChoose(l, p, kind, age);
     const staff = p.clubId ? 0.75 + taught(p.clubId, goalie) / 240 : 0.85;
     // Before 22 an early developer moves faster, and later the others catch up.
-    const time = kind && (isDefender(p) ? defenderTiming : forwardTiming)[kind as "Defensive"],
-      early = time?.early ?? 0;
+    const net = goalie ? goalieTiming[goalieKind(p)] : null,
+      time: Timing | null =
+        net ?? (kind && (isDefender(p) ? defenderTiming : forwardTiming)[kind as "Defensive"]),
+      early = time?.early ?? 0,
+      grown = net?.grown ?? GROWN;
     const pace = age < 22 ? own.early + early : 2 - own.early + (time?.late ?? -early);
     const mood = 1 + ((p.morale ?? 60) - 60) * 0.004;
     const grow =
-      age < GROWN - 1
-        ? ((p.potential - ovr) / (Math.max(1, GROWN - age) * 12)) *
+      age < grown - 1
+        ? ((p.potential - ovr) / (Math.max(1, grown - age) * 12)) *
           staff *
           pace *
           // Most of the climb comes by 23, as in NHL 27.
-          clamp(1.75 - (age - 18) * 0.14, 0.9, 1.75) *
+          clamp(1.75 - (age - 18 - (net?.from ?? 0)) * 0.14, 0.9, 1.75) *
           playing(l, p, age) *
           (1 + form(l, p) * 0.08) *
           mood *
@@ -281,10 +311,12 @@ function playing(l: League, p: Player, age: number) {
       .map((s) => s.gp),
   );
   if (most < 15) return 1;
-  if (games + farm < most * 0.4 && group(p.position) !== "G") return 0.82;
+  // A young goalie learns by playing. A backup who sees every fifth game would learn more on the farm.
+  if (p.position === "G") return clamp(0.88 + ((games + farm) / most) * 0.45, 0.88, 1.15);
+  if (games + farm < most * 0.4) return 0.82;
   // Ten minutes a night on a fourth line, or fifteen on a third pair, teach less than the affiliate
   // does, and a first line or pair much more.
-  if (group(p.position) !== "G" && games >= 10) {
+  if (games >= 10) {
     const usual = isDefender(p) ? 19.5 : 15;
     return clamp(1.06 + (l.stats[p.id].toi / games / 60 - usual) * 0.024, 0.92, 1.18);
   }
@@ -296,6 +328,11 @@ function playing(l: League, p: Player, age: number) {
  * ceilings at which it can happen was measured too: fourth lines climbed again. See LEAGUE_BEHAVIOUR.
  */
 const blooms = 0.09;
+/**
+ * What a yearly review takes off a ceiling on average. More goalies disappoint, because good ones
+ * last longer: with the same step the starters and backups of a league got better every decade.
+ */
+const REVIEW = { skater: 0.55, goalie: 0.8 } as const;
 /**
  * At camp ceilings are judged again. Most move a little until 24, and each year a few players break
  * out or stall. A good season makes a breakout more likely.
@@ -310,9 +347,22 @@ export function reconsider(l: League) {
       ovr = overall(p),
       shape = form(l, p);
     letClubChoose(l, p, kindIn(p), age);
+    // A streaky goalie has better and worse years. The ceiling moves along, so nothing is lost.
+    const by = swing(p, l.season) - swing(p, l.season - 1);
+    if (by && age > 20) {
+      const now = p.ratings.goaltending;
+      p.ratings.goaltending = Math.round(clamp(raised(now, by), 5, 99));
+      p.potential = clamp(p.potential + p.ratings.goaltending - now, 5, 99);
+    }
     if (age <= 24)
       p.potential = Math.round(
-        Math.max(ovr, raised(p.potential, bell(l) * 1.9 - 0.55 + shape * 0.4)),
+        Math.max(
+          ovr,
+          raised(
+            p.potential,
+            bell(l) * 1.9 - (p.position === "G" ? REVIEW.goalie : REVIEW.skater) + shape * 0.4,
+          ),
+        ),
       );
     // Late bloomers. Many NHL regulars were late picks nobody expected much from at 18.
     if (age >= 19 && age <= 24 && promise(p) < scale.bloomFrom && roll(l) < blooms) {

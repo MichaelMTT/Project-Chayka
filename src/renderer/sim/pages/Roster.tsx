@@ -11,7 +11,7 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
-import { kinds } from "../franchise/growth.mts";
+import { GOALIE_KNOWN, goalieKind, kinds } from "../franchise/growth.mts";
 import { moraleOf } from "../franchise/morale.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
@@ -274,8 +274,8 @@ function Development({ l }: { l: League }) {
       <p className="fx-muted">
         Players develop five times a year: January 1, March 1, the end of the season, June 20 and
         training camp, which counts most. Skater coaching {Math.round(coaching(l, l.user, false))},
-        goalie coaching {Math.round(coaching(l, l.user, true))}. Focus moves growth toward one
-        skill.
+        goalie coaching {Math.round(coaching(l, l.user, true))}. Focus moves a skater's growth
+        toward one skill.
       </p>
       <Table<Row>
         label="Development"
@@ -318,39 +318,40 @@ function Development({ l }: { l: League }) {
           {
             key: "type",
             label: "Type",
-            title: "What a skater is best at. It decides which skills grow most.",
+            title:
+              "What a skater is best at, which decides the skills that grow most. For goalies from 23 on: late, streaky or steady.",
             text: true,
-            value: (r) => kindIn(r.p) ?? "—",
+            value: (r) =>
+              kindIn(r.p) ??
+              (r.p.position === "G" && ageOf(l, r.p) >= GOALIE_KNOWN ? goalieKind(r.p) : "—"),
           },
           {
             key: "focus",
             label: "Focus",
             text: true,
             value: (r) => r.p.focus,
-            show: (r) => (
-              <select
-                aria-label={`Focus for ${r.p.name}`}
-                value={r.p.focus}
-                onChange={(e) => {
-                  const focus = e.target.value as Focus;
-                  act((x) => ({
-                    ...x,
-                    players: { ...x.players, [r.p.id]: { ...x.players[r.p.id], focus } },
-                  }));
-                }}
-              >
-                {focuses
-                  .filter((f) =>
-                    (r.p.position === "G"
-                      ? ["Balanced", "Goaltending"]
-                      : focuses.filter((g) => g !== "Goaltending")
-                    ).includes(f),
-                  )
-                  .map((f) => (
-                    <option key={f}>{f}</option>
-                  ))}
-              </select>
-            ),
+            show: (r) =>
+              r.p.position === "G" ? (
+                "—"
+              ) : (
+                <select
+                  aria-label={`Focus for ${r.p.name}`}
+                  value={r.p.focus}
+                  onChange={(e) => {
+                    const focus = e.target.value as Focus;
+                    act((x) => ({
+                      ...x,
+                      players: { ...x.players, [r.p.id]: { ...x.players[r.p.id], focus } },
+                    }));
+                  }}
+                >
+                  {focuses
+                    .filter((f) => f !== "Goaltending")
+                    .map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                </select>
+              ),
           },
         ]}
       />
