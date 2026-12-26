@@ -1,7 +1,7 @@
 import { clubOf, seasonLabel, shortDate } from "../franchise/core.mts";
 import { cupNations, cupTable, type CupRow } from "../franchise/cup.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
-import { nameCol } from "../ui/bits";
+import { nameCol, Person } from "../ui/bits";
 import { Crest, Empty, Flag } from "../ui/parts";
 import { replayGame } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
@@ -148,7 +148,12 @@ export function Cup({ l }: { l: League }) {
                     </td>
                   ))}
                   <td>
-                    {c.best && `${c.best.name} (${c.best.nation}), ${c.best.g + c.best.a} points`}
+                    {c.best && (
+                      <>
+                        <Person l={l} id={c.best.playerId} name={c.best.name} /> ({c.best.nation}),{" "}
+                        {c.best.g + c.best.a} points
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

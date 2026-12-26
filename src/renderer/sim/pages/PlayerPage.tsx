@@ -21,7 +21,7 @@ import { moodText, moraleGoal, moraleOf, moraleReasons } from "../franchise/mora
 import { report } from "../franchise/scouting.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
 import { Crest, Empty, Face, Flag, Points, Rating } from "../ui/parts";
-import { act, back, propose, switchPlayer, useFranchise } from "../ui/store";
+import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { expiring, Talks } from "./Contracts";
 import { span } from "./Scouting";
@@ -204,7 +204,13 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         <div>
           <span>
             <Flag nation={p.nation} size={24} />
-            {[club && clubName(club), where].filter(Boolean).join(", ")} · {p.position}
+            {club && (
+              <button className="fx-name" onClick={() => openClub(club.id)}>
+                {clubName(club)}
+              </button>
+            )}
+            {club && where && ", "}
+            {where} · {p.position}
             {club && ` · #${p.number}`}
           </span>
           <h1>{p.name}</h1>

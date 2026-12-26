@@ -1,8 +1,9 @@
 import { bands } from "../franchise/scale.mts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
-import type { Club } from "../franchise/types.mts";
+import type { Club, Staff } from "../franchise/types.mts";
 import { pictureUrl, useArt } from "./art";
+import { coachFace } from "./coaches.mts";
 
 type Look = {
   short: string;
@@ -58,6 +59,15 @@ export function Face({ p, size }: { p: { name: string; birth: string }; size: nu
   const art = useArt((s) => s.art);
   return (
     <Picture file={art ? faceOf(art, p) : undefined} size={size} className="fx-face">
+      {null}
+    </Picture>
+  );
+}
+/** Only for head coaches the folder has a photo of */
+export function StaffFace({ s, size = 24 }: { s: Staff; size?: number }) {
+  const coaches = useArt((a) => a.coaches);
+  return (
+    <Picture file={coachFace(coaches, s)} size={size} className="fx-face">
       {null}
     </Picture>
   );

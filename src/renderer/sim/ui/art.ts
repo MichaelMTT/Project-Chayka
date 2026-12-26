@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { artFrom, type Art, type Tables } from "../franchise/art.mts";
+import { coachFaces } from "./coaches.mts";
 
 type Folder = { name: string; tables: Tables };
 type Bridge = {
@@ -11,14 +12,22 @@ type Bridge = {
 const bridge = (globalThis as { chaykaArt?: Bridge }).chaykaArt;
 export const canUseArt = !!bridge;
 /** `turn` changes with the folder, so the page does not show pictures of the one before. */
-export const useArt = create<{ art: Art | null; name: string; turn: number }>(() => ({
+export const useArt = create<{
+  art: Art | null;
+  /** Photos of head coaches */
+  coaches: Map<string, string>;
+  name: string;
+  turn: number;
+}>(() => ({
   art: null,
+  coaches: new Map(),
   name: "",
   turn: 0,
 }));
 const show = (f: Folder | null) =>
   useArt.setState((s) => ({
     art: f && artFrom(f.tables),
+    coaches: coachFaces(f?.tables.coaches),
     name: f?.name ?? "",
     turn: s.turn + 1,
   }));

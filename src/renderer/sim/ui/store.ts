@@ -36,8 +36,14 @@ export const pages = [
   "Settings",
 ] as const;
 export type Page = (typeof pages)[number];
-/** Where Back returns to, with the scroll position */
-type Stop = { page: Page; player: string | null; game: string | null; y: number };
+/** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
+type Stop = {
+  page: Page;
+  player: string | null;
+  game: string | null;
+  y: number;
+  tab: Record<string, string | undefined>;
+};
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 type State = {
   league: League | null;
@@ -70,6 +76,10 @@ const set = useFranchise.setState,
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export const fail = (e: unknown) => set({ error: message(e) });
 
+/** What the League page shows: a junior or college club, one of their leagues, a club of the main league */
+export const teamKey = "Prospect club",
+  worldKey = "Prospect league",
+  clubKey = "League club";
 export const go = (page: Page, tab?: string) => {
   set((s) => ({
     page,
@@ -78,21 +88,33 @@ export const go = (page: Page, tab?: string) => {
     trail: [],
     error: "",
     note: "",
-    tab: tab ? { ...s.tab, [page]: tab } : s.tab,
+    tab: { ...s.tab, ...(tab && { [page]: tab }), [teamKey]: "" },
   }));
   window.scrollTo(0, 0);
 };
-const visit = (player: string | null, game: string | null, page?: Page, tab?: string) => {
+const visit = (
+  player: string | null,
+  game: string | null,
+  page?: Page,
+  tab: Record<string, string> = {},
+) => {
   set((s) => ({
     page: page ?? s.page,
-    tab: page && tab ? { ...s.tab, [page]: tab } : s.tab,
+    tab: { ...s.tab, ...tab },
     player,
     game,
     error: "",
     note: "",
-    trail: [...s.trail, { page: s.page, player: s.player, game: s.game, y: window.scrollY }].slice(
-      -30,
-    ),
+    trail: [
+      ...s.trail,
+      {
+        page: s.page,
+        player: s.player,
+        game: s.game,
+        y: window.scrollY,
+        tab: Object.fromEntries(Object.keys(tab).map((k) => [k, s.tab[k]])),
+      },
+    ].slice(-30),
   }));
   window.scrollTo(0, 0);
 };
@@ -101,7 +123,14 @@ export const openPlayer = (id: string) => {
 };
 export const openGame = (id: string) => visit(null, id);
 /** Opens a page from another one, such as the inbox. Back returns to where the user was. */
-export const openPage = (page: Page, tab?: string) => visit(null, null, page, tab);
+export const openPage = (page: Page, tab?: string) =>
+  visit(null, null, page, tab ? { [page]: tab } : {});
+export const openClub = (id: string) =>
+  visit(null, null, "League", { League: "Clubs", [clubKey]: id });
+export const openTeam = (team: string) =>
+  visit(null, null, "League", { League: "Prospects", [teamKey]: team });
+export const openWorld = (league: string) =>
+  visit(null, null, "League", { League: "Prospects", [teamKey]: "", [worldKey]: league });
 /** Something a page has to find again when the user comes back to it */
 export const keep = (key: string, value: string) =>
   set((s) => ({ tab: { ...s.tab, [key]: value } }));
@@ -112,9 +141,12 @@ export const switchPlayer = (id: string) => {
 };
 /** Returns to where the user was. A page under a player or game stayed open, so its filters are kept. */
 export const back = () => {
-  const { trail } = get(),
+  const { trail, tab } = get(),
     last = trail.at(-1);
   set({
+    tab: Object.fromEntries(
+      Object.entries({ ...tab, ...last?.tab }).filter((x): x is [string, string] => x[1] != null),
+    ),
     page: last?.page ?? get().page,
     player: last?.player ?? null,
     game: last?.game ?? null,

@@ -17,9 +17,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { matches } from "./ui/find";
+import { findPlayers } from "./ui/find";
 import { engine } from "./engine/registry.mts";
-import { clubName, clubOf, longDate, overall } from "./franchise/core.mts";
+import { clubName, clubOf, longDate } from "./franchise/core.mts";
 import { recordText } from "./franchise/records.mts";
 import { blocker, userGame } from "./franchise/season.mts";
 import type { League } from "./franchise/types.mts";
@@ -142,7 +142,7 @@ export function App() {
           <div hidden={!!(player && l.players[player]) || !!seen}>
             {trail.length > 0 && (
               <div className="fx-return">
-                <button onClick={back}>Back to {trail.at(-1)!.page}</button>
+                <button onClick={back}>Back to {placeOf(l, trail.at(-1)!)}</button>
               </div>
             )}
             <View l={l} />
@@ -152,6 +152,9 @@ export function App() {
     </>
   );
 }
+/** What Back leads to: a player, a game or a page */
+const placeOf = (l: League, to: ReturnType<typeof useFranchise.getState>["trail"][number]) =>
+  to.player && l.players[to.player] ? l.players[to.player].name : to.game ? "the game" : to.page;
 function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeave: () => void }) {
   const { page, player, game, busy, open } = useFranchise();
   // A replay may come from another engine than the one new games use.
@@ -222,12 +225,7 @@ const Preview = () => (
 function Finder({ l }: { l: League }) {
   const [q, set] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const found = q.trim()
-    ? Object.values(l.players)
-        .filter((p) => p.status !== "pool" && matches(p.name, q))
-        .sort((a, b) => overall(b) - overall(a))
-        .slice(0, 7)
-    : [];
+  const found = q.trim() ? findPlayers(l, q) : [];
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.key.toLowerCase() !== "k") return;
@@ -263,7 +261,12 @@ function Finder({ l }: { l: League }) {
               <button key={p.id} onClick={() => choose(p.id)}>
                 {p.name}
                 <span>
-                  {p.position}, {p.clubId ? clubOf(l, p.clubId).short : "no club"}
+                  {p.position},{" "}
+                  {p.clubId
+                    ? clubOf(l, p.clubId).short
+                    : p.status === "pool"
+                      ? `${l.season + 1} draft`
+                      : "no club"}
                 </span>
               </button>
             ))

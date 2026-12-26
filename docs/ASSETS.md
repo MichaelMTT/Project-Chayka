@@ -30,7 +30,7 @@ Pictures are PNG or JPEG. Six tables in the folder's `data` directory say what t
 | `teams.csv` | `name,logo_file` | Logos of clubs with the same name, such as those of a roster file |
 | `players.csv` | `first_name,last_name,birth_date,portrait_file,team,league,position,jersey,country_id,legend` | Photos. Name and birth date must both match, so an invented player never gets a real person's face |
 | `ratings.csv` | `game_id,birth_date,portrait_id,overall,hand` and Blue-Line attributes | Starting ratings for matching players |
-| `coaches.csv` | `first_name,last_name,team` | Head coach name by club |
+| `coaches.csv` | `first_name,last_name,team`, optional `portrait_file` | Head coach name by club, and a photo |
 | `nations.csv` | `nation,flag_file` | Flags by the three letters the game uses |
 
 The rules are in `src/renderer/sim/franchise/art.mts` and the reading in `src/main/chayka-art.cjs`, which refuses files outside the folder.
