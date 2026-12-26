@@ -1,4 +1,5 @@
 import { ratingSummary } from "./localRatings.mts";
+import { shape } from "./ratingShape.mts";
 import type { Identity, LocalTeam } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
 import { scheduleAffiliates } from "./affiliate.mts";
@@ -118,11 +119,6 @@ export function makeSchedule(
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 
-const shape: Record<string, Partial<Record<keyof Ratings, number>>> = {
-  C: { passing: 2, faceoffs: 6, physical: -4 },
-  W: { shooting: 3, skating: 1, faceoffs: -20, physical: -2 },
-  D: { defence: 5, shooting: -9, puck: -4, faceoffs: -38, physical: 3 },
-};
 export function makeRatings(l: { rng: number }, position: Position, target: number): Ratings {
   const g = group(position);
   const r = {} as Ratings;
