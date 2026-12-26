@@ -26,7 +26,10 @@ Rules are in `growth.mts`.
 - Defenders come along slower before 22 and are level with forwards by 28. In the supplied NHL lineups 9% of the best quarter of defenders are under 25, against 20% of the forwards, and they are 0.8 ± 0.7 years older. That is weak evidence, so the step is small. Defensive defenders decline latest.
 - A skater's focus gives one skill 2.2 times its share and leaves the overall alone. Other clubs choose one for skaters under 28 at camp, three times in four for the weak side. When they mostly trained strengths, the gap between offensive and defensive skills grew to 10 points for defenders, against 3 to 4 in the NHL lineups. Now it is about 6 after ten years.
 - A skater's ice time counts up to 25. For a forward 20 minutes a night give 25% more growth than 10. A defender needs 4.5 minutes more for the same. Regular games with the affiliate lie in between.
-- Goalies have one skill. That is J5.
+- Goalies have one skill, so they differ in when they arrive and how steady they are. Three in ten are late: well behind at 23 and still improving until 31. Three in ten are streaky: a season can lie up to 3 points of quality above or below the usual level, and the ceiling moves along. The rest are steady. The kind is fixed for each goalie, not saved, and shown on the Development tab from 23 on. On average no kind ends higher. **This is our own design.** The NHL lineups only show that goalies are the oldest group: 10% are under 25, and none is under 21.
+- A young goalie learns by playing. A backup with every seventh game learns less than with the affiliate.
+- The yearly review takes 0.6 off a goalie's ceiling on average, against 0.55 for skaters. Measured over 30 seasons in four leagues, starters then stay at 87.1 in the last ten years and backups at 81.7, against 87.4 and 81.6 in a new league. At 0.8 starters fell to 86.3.
+- Goalies have no focus. Until J4, "Goaltending" doubled the growth of the user's own goalies for nothing.
 - At camp a few players break out or fall back. A good season makes a breakout more likely. Each year about one in eleven low-potential players aged 19 to 24 turns out to be a late bloomer.
 - "Form" compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
 
