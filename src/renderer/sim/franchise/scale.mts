@@ -103,6 +103,8 @@ export const growth = {
   /** Late bloomers: ceilings below `from` may jump, up to `to` */
   bloomFrom: 70,
   bloomTo: 86,
+  /** Points of quality a year that quick or slow learning moves a ceiling until 24, at most, up or down */
+  learning: 1.5,
 } as const;
 /** A draft class from first to last, where rank runs from 0 to 1 */
 export const draft = {
@@ -110,8 +112,8 @@ export const draft = {
   now: 66,
   drop: 16,
   /** Ceiling: base + top * exp(-fall * rank). Later reviews lower it, on average by almost 4. */
-  base: 65,
-  top: 31,
+  base: 64.5,
+  top: 30,
   fall: 6.3,
   luck: 3.5,
 } as const;

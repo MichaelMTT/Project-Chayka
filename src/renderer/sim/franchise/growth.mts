@@ -333,19 +333,70 @@ const blooms = 0.09;
  * at their level for 30 seasons. At 0.8 starters fell by a point.
  */
 const REVIEW = { skater: 0.55, goalie: 0.6 } as const;
+/** Last age at which a ceiling is judged every year */
+export const JUDGED = 24;
+/** How quickly a player learns, from -1 to 1. Fixed for each player and shown once the player is in a club. */
+export const learning = (p: Player) => trait(p.id, 81) * 2 - 1;
+export type Reason = { text: string; by: number };
 /**
- * At camp ceilings are judged again. Most move a little until 24, and each year a few players break
- * out or stall. A good season makes a breakout more likely.
+ * Why a young player's ceiling will move at the next camp, in points of quality, the strongest reason
+ * first. The yearly loss that everyone has is not a reason.
+ */
+export function outlooks(l: League): (p: Player) => Reason[] {
+  const most = (book: League["stats"]) =>
+    Object.values(book).reduce((n, s) => Math.max(n, s.gp), 0);
+  const club = most(l.stats),
+    farm = most(l.affiliate.stats);
+  return (p) => {
+    if (ageOf(l, p) > JUDGED) return [];
+    const out: Reason[] = [],
+      add = (by: number, up: string, down: string) => {
+        if (Math.abs(by) >= 0.05) out.push({ text: by > 0 ? up : down, by });
+      };
+    // The last points below the top are the hardest, even for the quickest learner.
+    const room = learning(p) > 0 ? clamp((scale.most - p.potential) / 12, 0, 1) : 1;
+    add(learning(p) * room * scale.learning, "learns quickly", "learns slowly");
+    add(form(l, p) * 0.4, "had a strong season", "had a weak season");
+    // Shares of a season, so a call-up from the affiliate counts for both.
+    const above = club >= 20 ? (l.stats[p.id]?.gp ?? 0) / club : 0,
+      below = farm >= 20 ? (l.affiliate.stats[p.id]?.gp ?? 0) / farm : 0;
+    const known = p.status === "club" ? club >= 20 : p.status === "minors" && farm >= 20;
+    // Goalies share the net, so half as many games are a full season for them.
+    const full = p.position === "G" ? 0.5 : 1;
+    if (known) {
+      if (above >= 0.6 * full) add(0.4, "played regularly in the league", "");
+      else if (above + below < 0.3 * full) add(-0.8, "", "hardly played");
+    }
+    return out.sort((a, b) => Math.abs(b.by) - Math.abs(a.by));
+  };
+}
+/** What the next camp will probably do to a ceiling, with the loss everyone has taken off */
+export function trend(p: Player, reasons: Reason[]): "Rising" | "Level" | "Falling" {
+  const by =
+    reasons.reduce((n, r) => n + r.by, 0) - (p.position === "G" ? REVIEW.goalie : REVIEW.skater);
+  return by > 0.35 ? "Rising" : by < -0.95 ? "Falling" : "Level";
+}
+/**
+ * At camp ceilings are judged again. Until 24 they move for the reasons above and a little by chance,
+ * and each year a few players break out or stall. Good seasons and quick learning make a breakout likelier.
  */
 export function reconsider(l: League) {
   const up: Player[] = [],
     down: Player[] = [],
-    kindIn = kinds(l);
+    kindIn = kinds(l),
+    why = outlooks(l),
+    said = new Map<string, string>();
   for (const p of Object.values(l.players)) {
     if (p.status === "retired" || p.status === "pool") continue;
     const age = ageOf(l, p),
       ovr = overall(p),
-      shape = form(l, p);
+      shape = form(l, p),
+      reasons = why(p),
+      quick = age <= JUDGED ? learning(p) : 0;
+    const say = (by: 1 | -1) => {
+      const r = reasons.find((x) => x.by * by >= 0.3);
+      if (r) said.set(p.id, r.text);
+    };
     letClubChoose(l, p, kindIn(p), age);
     // A streaky goalie has better and worse years. The ceiling moves along, so nothing is lost.
     const by = swing(p, l.season) - swing(p, l.season - 1);
@@ -354,38 +405,51 @@ export function reconsider(l: League) {
       p.ratings.goaltending = Math.round(clamp(raised(now, by), 5, 99));
       p.potential = clamp(p.potential + p.ratings.goaltending - now, 5, 99);
     }
-    if (age <= 24)
+    if (age <= JUDGED)
       p.potential = Math.round(
         Math.max(
           ovr,
           raised(
             p.potential,
-            bell(l) * 1.9 - (p.position === "G" ? REVIEW.goalie : REVIEW.skater) + shape * 0.4,
+            bell(l) * 1.9 -
+              (p.position === "G" ? REVIEW.goalie : REVIEW.skater) +
+              reasons.reduce((n, r) => n + r.by, 0),
           ),
         ),
       );
     // Late bloomers. Many NHL regulars were late picks nobody expected much from at 18.
-    if (age >= 19 && age <= 24 && promise(p) < scale.bloomFrom && roll(l) < blooms) {
+    if (
+      age >= 19 &&
+      age <= JUDGED &&
+      promise(p) < scale.bloomFrom &&
+      roll(l) < blooms * (1 + quick)
+    ) {
       p.potential = Math.round(Math.max(ovr, raised(p.potential, 6 + roll(l) * 8, scale.bloomTo)));
       shift(l, p, 2);
+      say(1);
       if (p.clubId === l.user) up.push(p);
       continue;
     }
     if (p.status !== "club" && p.status !== "minors") continue;
     const luck = roll(l);
-    if (age <= 28 && luck < 0.045 + shape * 0.015) {
+    if (age <= 28 && luck < 0.045 + shape * 0.015 + quick * 0.02) {
       const by = 2 + Math.floor(roll(l) * 3);
       p.potential = Math.max(ovr, Math.round(raised(p.potential, by)));
       shift(l, p, Math.min(by, qualityOf(p.potential) - qualityOf(ovr)));
+      say(1);
       up.push(p);
-    } else if (luck > 0.955 + shape * 0.01) {
-      if (age <= 24)
+    } else if (luck > 0.955 + shape * 0.01 + quick * 0.02) {
+      if (age <= JUDGED)
         p.potential = Math.max(ovr, Math.round(raised(p.potential, -3 - Math.floor(roll(l) * 3))));
       else shift(l, p, -1 - Math.floor(roll(l) * (age >= 31 ? 3 : 2)));
+      say(-1);
       down.push(p);
     }
   }
-  const list = (some: Player[]) => some.map((p) => `${p.name} (${overall(p)})`).join(", ");
+  const list = (some: Player[]) =>
+    some
+      .map((p) => `${p.name} (${overall(p)}${said.has(p.id) ? `, ${said.get(p.id)}` : ""})`)
+      .join(", ");
   const mine = (some: Player[]) => some.filter((p) => p.clubId === l.user);
   if (mine(up).length || mine(down).length)
     tell(
