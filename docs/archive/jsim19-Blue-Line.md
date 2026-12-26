@@ -41,6 +41,6 @@ npm.cmd run build
 git diff --check
 ~~~
 
-Check the dashboard and player profile at 1024 and 1344 pixels wide. Record package results in docs/jsim19-progress.md. Separate real Windows observations, fixture tests and blocked checks. Never commit saves, game media, credentials, local paths or generated installers.
+Check the dashboard and player profile at 1024 and 1344 pixels wide. Record package results in docs/jsim19-progress.md. Separate real Windows observations, fixture tests and blocked checks. Never commit credentials, local paths or generated installers.
 
 Update the batch pull request for Michael to review. Include the reproduction, behavior changes, migration and rollback instructions, exact test counts and unresolved risks. If the checkout lacks push access, leave local commits and report the blocker. Do not push directly to master, merge the PR, change the app version or publish a release.

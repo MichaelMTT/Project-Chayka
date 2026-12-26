@@ -34,9 +34,9 @@ Tag `baseline/blue-line-3ad6290` is branch `michael/standalone-app` with its ful
 | Labs | `scripts` | In use |
 | Session logs | `docs/archive` | History only |
 
-## Removed
+## Blue Line history
 
-The NHL 27 save tools (the Blue Line companion), their documents and the import from a save were removed in 0.2.1. Commit `2cdf630` is the last one that has them.
+Commit `2cdf630` contains the Blue Line companion, its documentation and the NHL 27 save importer.
 
 ## Changed names
 
