@@ -60,7 +60,12 @@ Rules are in `staff.mts`. All effects are compared with a rating of 66, which is
 - The goalie coach is still the best value by far. That is set in the engine and by the pay in `create.mts`.
 
 ## Morale and trade requests
-Rules are in `morale.mts`. Morale moves on the first of each month toward a target built from role, results, pay, home, coaching, form and chances to win. The player page shows the reasons.
+Rules are in `morale.mts`. Morale moves on the first of each month toward a target built from role, results, pay, home, coaching, form and chances to win. The player page shows the reasons, where morale is heading and, for your own players, what helps.
+- A role is judged by the games since the last first of the month, or since the month before when that is under 5 games. Ice time counts by game. Games missed through injury, or before a player joined the club, do not count. Before J10 the whole season counted, so a third of the players said to hardly play had played most of the last month.
+- "Feels underpaid" shows only in the last season of a contract, when talks are open, and ends with a signed extension. "Wants a chance to win" ends once the club is in a playoff place after 20 games.
+- You get a message when a player rated 76 or more falls below 45, with the main reason and what helps.
+- Form compares a player with others of the same position. Before J10, centres and wingers were one group.
+- Morale does not change how a player plays in a match. It changes growth, contract talks and who wants to leave.
 - Under 36, a player rated 76 or more may ask for a trade. That player will not discuss an extension, can be traded despite a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 50 or after a move.
 
 ## What changes the asking price

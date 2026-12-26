@@ -27,7 +27,7 @@ function measure(l: League) {
   const rows = Object.entries(l.stats)
     .map(([id, s]) => ({ p: l.players[id], s }))
     .filter((x) => x.p && x.s.gp >= 20);
-  for (const kinds of ["CW", "D", "G"]) {
+  for (const kinds of ["C", "W", "D", "G"]) {
     const list = rows
       .filter((x) => kinds.includes(group(x.p.position)))
       .map(({ p, s }) => ({

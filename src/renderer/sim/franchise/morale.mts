@@ -1,29 +1,75 @@
-import { ageOf, clamp, clubOf, group, hit, overall, roll, tell, quality } from "./core.mts";
+import {
+  ageOf,
+  clamp,
+  clubOf,
+  group,
+  hit,
+  overall,
+  quality,
+  roll,
+  shortDate,
+  tell,
+} from "./core.mts";
 import { worth } from "./create.mts";
 import { form, service, titles } from "./form.mts";
 import type { League, Player } from "./types.mts";
 import { rated } from "./scale.mts";
 
-export type Reason = { label: string; by: number };
+/** `help` says what the club can do about a complaint. */
+export type Reason = { label: string; by: number; help?: string };
 export const moraleOf = (p: Player) => Math.round(p.morale ?? 60);
 export const moodText = (v: number) =>
   v >= 75 ? "Very happy" : v >= 60 ? "Happy" : v >= 45 ? "Content" : v >= 33 ? "Unhappy" : "Angry";
 
+/** Club games a role is judged by. With fewer since the last first of the month, the month before counts too. */
+const ENOUGH = 5;
+const place = (p: Player) => p.status + " " + p.clubId;
+/** The start of the season, for players nothing is remembered about yet */
+const opening = (p: Player) => ({ date: "", at: place(p), gp: 0, toi: 0 });
+/** Remembers where games and ice time stand, so a role can be judged by what happened since. */
+export function markRole(l: League, p: Player, only = false) {
+  const s = l.stats[p.id];
+  const mark = { date: l.date, at: place(p), gp: s?.gp ?? 0, toi: Math.round(s?.toi ?? 0) };
+  p.marks = only ? [mark] : [...(p.marks ?? [opening(p)]).slice(-1), mark];
+}
+/** Games and ice time lately, or null when it is too early to tell. `dates` are the club's games. */
+function lately(l: League, p: Player, dates: string[]) {
+  const s = l.stats[p.id];
+  // Without marks the season counts from its start: a new career, or one from before they existed.
+  const marks = p.marks ?? [opening(p)];
+  for (const m of [...marks].reverse()) {
+    if (m.at !== place(p)) return null;
+    const club = dates.filter((d) => d >= m.date).length;
+    if (club < ENOUGH) continue;
+    // A mark from last season says nothing about this one, which starts at 0.
+    const old = m.date <= dates[0];
+    return {
+      club,
+      gp: (s?.gp ?? 0) - (old ? 0 : m.gp),
+      toi: (s?.toi ?? 0) - (old ? 0 : m.toi),
+    };
+  }
+  return null;
+}
+
 /** Things that are the same for a whole club, worked out once for everyone in it */
 type Around = {
   place: number;
+  /** Would be in the playoffs if the season ended today */
+  inside: boolean;
   played: number;
   coach: number;
   order: Map<string, number>;
   time: Map<string, number>;
+  role: Map<string, ReturnType<typeof lately>>;
   missed: number;
 };
 function around(l: League, clubId: string): Around {
   const pts = new Map(l.clubs.map((c) => [c.id, 0]));
-  let played = 0;
+  const dates: string[] = [];
   for (const g of l.schedule) {
     if (!g.result || g.series) continue;
-    if (g.home === clubId || g.away === clubId) played++;
+    if (g.home === clubId || g.away === clubId) dates.push(g.date);
     const [h, a] = g.result.score;
     pts.set(h > a ? g.home : g.away, pts.get(h > a ? g.home : g.away)! + 2);
     if (g.result.finish !== "REG") {
@@ -32,18 +78,24 @@ function around(l: League, clubId: string): Around {
     }
   }
   const mine = pts.get(clubId)!;
-  const place = [...pts.values()].filter((v) => v > mine).length / Math.max(1, l.clubs.length - 1);
+  const ahead = [...pts.values()].filter((v) => v > mine).length;
+  dates.sort();
   const order = new Map<string, number>(),
     time = new Map<string, number>();
   const own = Object.values(l.players).filter(
     (p) => p.clubId === clubId && (p.status === "club" || p.status === "minors"),
   );
+  const role = new Map(own.map((p) => [p.id, lately(l, p, dates)]));
   for (const kind of ["C", "W", "D", "G"]) {
     const list = own.filter((p) => group(p.position) === kind);
     const rank = (into: Map<string, number>, value: (p: Player) => number) =>
       [...list].sort((a, b) => value(b) - value(a)).forEach((p, i) => into.set(p.id, i));
     rank(order, overall);
-    rank(time, (p) => l.stats[p.id]?.toi ?? 0);
+    // Ice time a game, so nobody drops for missing some. Goalies share the games instead.
+    rank(time, (p) => {
+      const r = role.get(p.id);
+      return r ? r.toi / Math.max(1, kind === "G" ? r.club : r.gp) : 0;
+    });
   }
   // Seasons in a row without a playoff place, from the final tables
   let missed = 0;
@@ -53,11 +105,13 @@ function around(l: League, clubId: string): Around {
     missed++;
   }
   return {
-    place,
-    played,
+    place: ahead / Math.max(1, l.clubs.length - 1),
+    inside: dates.length >= 20 && ahead < l.config.playoffClubs,
+    played: dates.length,
     coach: l.staff.find((s) => s.clubId === clubId && s.role === "Head coach")?.rating ?? 45,
     order,
     time,
+    role,
     missed,
   };
 }
@@ -66,67 +120,112 @@ const top = { C: 2, W: 4, D: 2, G: 1 } as const;
 /** Why a player feels this way. The points, added to 58, are where morale is heading. */
 export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.clubId) : null) {
   const out: Reason[] = [];
-  const add = (label: string, by: number) =>
-    void (Math.round(by) && out.push({ label, by: Math.round(by) }));
+  const add = (label: string, by: number, help?: string) =>
+    void (
+      Math.round(by) && out.push({ label, by: Math.round(by), ...(by < 0 && help && { help }) })
+    );
   if (!a || !p.clubId) return out;
   const kind = group(p.position),
     age = ageOf(l, p),
     club = clubOf(l, p.clubId);
   if (a.played >= 10)
-    add(a.place < 0.5 ? "The club is winning" : "The club is losing", (0.5 - a.place) * 22);
+    add(
+      a.place < 0.5 ? "The club is winning" : "The club is losing",
+      (0.5 - a.place) * 22,
+      "Win more games.",
+    );
   const should = a.order.get(p.id) ?? 0,
-    does = a.time.get(p.id) ?? 0;
+    does = a.time.get(p.id) ?? 0,
+    role = a.role.get(p.id);
   if (p.status === "minors") {
-    if (should < spots[kind]) add("Belongs in the NHL lineup, not with the affiliate", -22);
-    else if (age >= 26) add("Stuck with the affiliate", -7);
-  } else if (a.played >= 15 && !p.injury) {
-    const share = (l.stats[p.id]?.gp ?? 0) / a.played;
-    if (should < spots[kind] && share < 0.5 && kind !== "G") add("Hardly plays", -18);
-    else if (should < top[kind] && does >= top[kind] * 2) add("Wants a bigger role", -14);
+    if (should < spots[kind])
+      add("Belongs in the NHL lineup, not with the affiliate", -22, "Call the player up.");
+    else if (age >= 26) add("Stuck with the affiliate", -7, "Call the player up.");
+  } else if (role && !p.injury) {
+    if (should < spots[kind] && role.gp / role.club < 0.5 && kind !== "G")
+      add("Hardly plays", -18, "Put the player in the lineup.");
+    else if (should < top[kind] && does >= top[kind] * 2)
+      add(
+        "Wants a bigger role",
+        -14,
+        kind === "G" ? "Give the goalie more starts." : "Move the player to a higher line or pair.",
+      );
     else if (does < top[kind]) add("Has a big role", 6);
     else if (does < should - 1) add("Plays more than expected", 4);
   }
   if (p.contract && !p.contract.entry) {
     const fair = hit(p) / worth(quality(p), l.config);
-    if (fair < 0.55 && quality(p) >= rated.good) add("Feels underpaid", -9);
+    // Only when something can be done: talks open in the last season, and a signed extension settles it.
+    if (fair < 0.55 && quality(p) >= rated.good && p.contract.years === 1 && !p.contract.next)
+      add("Feels underpaid", -9, "Offer a new contract.");
     else if (fair > 1.15) add("Well paid", 4);
   }
   if (p.home === p.clubId) add("Plays for his home club", 7);
   if (service(p) >= 5) add("Settled with the club", 4);
   if (age >= 30 && !titles(l, p)) {
-    if (a.missed >= 2) add("Wants a chance to win", -6 - Math.min(3, a.missed) * 2);
-    else if (club.plan === "Contending") add("Has a chance to win", 5);
+    if (a.missed >= 2) {
+      if (!a.inside)
+        add("Wants a chance to win", -6 - Math.min(3, a.missed) * 2, "Get into a playoff place.");
+    } else if (club.plan === "Contending") add("Has a chance to win", 5);
   }
-  add(a.coach >= 60 ? "Likes the coaching" : "Doubts the coaching", (a.coach - 62) * 0.2);
+  add(
+    a.coach >= 60 ? "Likes the coaching" : "Doubts the coaching",
+    (a.coach - 62) * 0.2,
+    "Hire a better head coach.",
+  );
   const shape = form(l, p);
   if (Math.abs(shape) > 0.8)
-    add(shape > 0 ? "Having a strong season" : "Having a poor season", shape * 4);
-  if ((l.talks[p.id]?.until ?? "") > l.date) add("Contract talks broke down", -8);
+    add(
+      shape > 0 ? "Having a strong season" : "Having a poor season",
+      shape * 4,
+      kind === "G"
+        ? "Improve the defence in front of the goal."
+        : does < top[kind]
+          ? "Try other linemates."
+          : "Give the player more ice time or better linemates.",
+    );
+  const until = l.talks[p.id]?.until ?? "";
+  if (until > l.date)
+    add("Contract talks broke down", -8, `Talks can start again after ${shortDate(until)}.`);
   return out;
+}
+/** Where morale is heading while these reasons last */
+export const moraleGoal = (reasons: Reason[]) =>
+  clamp(58 + reasons.reduce((n, r) => n + r.by, 0), 5, 98);
+/** The strongest complaint and what helps, as text */
+function complaint(reasons: Reason[]) {
+  const worst = [...reasons].sort((a, b) => a.by - b.by)[0];
+  if (!worst || worst.by >= 0)
+    return { why: "Unhappy with the club", text: "Unhappy with the club." };
+  return { why: worst.label, text: `${worst.label}. ${worst.help ?? ""}`.trim() };
 }
 /** Runs on the first of each month. Morale moves a third of the way to where the reasons point. */
 export function monthlyMorale(l: League) {
   const clubs = new Map(l.clubs.map((c) => [c.id, around(l, c.id)]));
   for (const p of Object.values(l.players)) {
-    if (p.status !== "club" && p.status !== "minors") continue;
+    if (p.status !== "club" && p.status !== "minors") {
+      delete p.marks;
+      continue;
+    }
     const reasons = moraleReasons(l, p, clubs.get(p.clubId!));
-    const goal = clamp(58 + reasons.reduce((n, r) => n + r.by, 0), 5, 98);
+    // After the season the last months keep counting until camp.
+    if (l.phase === "Regular season") markRole(l, p);
     const now = p.morale ?? 60;
-    p.morale = Math.round((now + (goal - now) * 0.34) * 10) / 10;
+    p.morale = Math.round((now + (moraleGoal(reasons) - now) * 0.34) * 10) / 10;
+    const { why, text } = complaint(reasons);
     if (p.request) {
       if (p.morale < 50) continue;
       delete p.request;
       if (p.clubId === l.user)
         tell(l, "Club", `${p.name} wants to stay`, "The trade request is withdrawn.", p.id);
     } else if (p.morale < 36 && quality(p) >= rated.regular && p.contract && roll(l) < 0.3) {
-      const why = [...reasons].sort((a, b) => a.by - b.by)[0]?.label ?? "Unhappy with the club";
       p.request = { date: l.date, reason: why };
       if (p.clubId === l.user)
         tell(
           l,
           "Trade",
           `${p.name} asks for a trade`,
-          `${why}. The player will not discuss a new contract while this stands, and clubs know they can offer less.`,
+          `${text} The player will not discuss a new contract while this stands, and clubs know they can offer less.`,
           p.id,
         );
       else if (quality(p) >= rated.star)
@@ -137,11 +236,14 @@ export function monthlyMorale(l: League) {
           `${why}.`,
           p.id,
         );
-    }
+    } else if (p.clubId === l.user && p.morale < 45 && now >= 45 && quality(p) >= rated.regular)
+      tell(l, "Club", `${p.name} is unhappy`, text, p.id);
   }
 }
 /** A change of scene settles most complaints. */
 export function newStart(p: Player) {
   p.morale = Math.max(62, p.morale ?? 60);
+  // What happened elsewhere does not count here.
+  p.marks = [];
   delete p.request;
 }

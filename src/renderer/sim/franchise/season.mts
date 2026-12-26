@@ -51,7 +51,7 @@ import { reviewAbilities } from "./abilities.mts";
 import { clubGame, newBooks, openOffice, payDay, reviewSeason, staffBudget } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
-import { monthlyMorale } from "./morale.mts";
+import { markRole, monthlyMorale } from "./morale.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
@@ -242,6 +242,8 @@ function nextDay(l: League) {
           p.id,
         );
       p.injury = null;
+      // Games missed through injury are nobody's fault.
+      markRole(l, p, true);
     }
   openOffice(l);
   payDay(l);

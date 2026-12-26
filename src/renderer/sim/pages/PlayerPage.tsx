@@ -17,7 +17,7 @@ import { awardsOf } from "../franchise/form.mts";
 import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
 import { isRestricted } from "../franchise/restricted.mts";
-import { moodText, moraleOf, moraleReasons } from "../franchise/morale.mts";
+import { moodText, moraleGoal, moraleOf, moraleReasons } from "../franchise/morale.mts";
 import { report } from "../franchise/scouting.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
 import { Crest, Empty, Face, Flag, Points, Rating } from "../ui/parts";
@@ -42,6 +42,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const pool = p.status === "pool";
   const seen = pool ? report(l, p) : null;
   const mine = p.clubId === l.user;
+  const mood = moraleReasons(l, p);
   const goalie = p.position === "G";
   // Opened from the extension list, the page moves straight on to the next player.
   const working = useFranchise((s) => s.page === "Contracts" && s.tab.Contracts === "Extensions");
@@ -278,12 +279,15 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           <section>
             <h2>Morale</h2>
             <p>
-              <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100. It changes on the
-              first of each month.
+              <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100, heading for{" "}
+              {moraleGoal(mood)}. It changes on the first of each month.
             </p>
-            <Points
-              rows={moraleReasons(l, p).map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])}
-            />
+            <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
+            {mine && mood.some((r) => r.help) && (
+              <p className="fx-muted">
+                What helps: {[...new Set(mood.flatMap((r) => r.help ?? []))].join(" ")}
+              </p>
+            )}
           </section>
         )}
         {!pool && (
