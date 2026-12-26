@@ -78,6 +78,7 @@ export const focuses = [
   "Goaltending",
 ] as const;
 export type Focus = (typeof focuses)[number];
+export type Mark = { date: string; at: string; gp: number; toi: number };
 export type Player = {
   id: string;
   name: string;
@@ -108,6 +109,8 @@ export type Player = {
   abilities?: Ability[];
   /** 0 to 100. Left out means 60. */
   morale?: number;
+  /** Games and ice time at the start of the last two months, to judge a role by what happened since */
+  marks?: Mark[];
   /** The player has asked for a trade */
   request?: { date: string; reason: string };
   /** The club from the area the player grew up in */
