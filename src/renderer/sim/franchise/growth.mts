@@ -14,23 +14,26 @@ const focusKeys: Record<Focus, (keyof Ratings)[]> = {
   Faceoffs: ["faceoffs"],
   Goaltending: ["goaltending"],
 };
-// Forwards
+// Skaters
 type Skill = Exclude<keyof Ratings, "goaltending">;
 type Shares = Partial<Record<Skill, number>>;
 export type ForwardKind = "Skill" | "Power" | "Defensive" | "All-round";
+export type DefenderKind = "Offensive" | "Defensive" | "Two-way";
 const isForward = (p: Player) => "CW".includes(group(p.position));
+const isDefender = (p: Player) => group(p.position) === "D";
+/** How far a player's skills lie apart */
+function spreadOf(r: Ratings, base: number) {
+  const main = [r.skating, r.shooting, r.passing, r.puck, r.defence, r.physical];
+  return Math.max(2, Math.sqrt(main.reduce((n, v) => n + (v - base) ** 2, 0) / main.length));
+}
 /**
  * What kind of forward a player is, read from the ratings, so it needs no saved field and can change
  * over a career. Strengths are measured against the player's own spread, as for abilities.
  */
 export function forwardKind(p: Player): ForwardKind {
   const r = p.ratings,
-    base = overall(p);
-  const main = [r.skating, r.shooting, r.passing, r.puck, r.defence, r.physical];
-  const spread = Math.max(
-    2,
-    Math.sqrt(main.reduce((n, v) => n + (v - base) ** 2, 0) / main.length),
-  );
+    base = overall(p),
+    spread = spreadOf(r, base);
   // Forwards are weaker at the last two, so less is enough to stand out there.
   const fits: [ForwardKind, number][] = [
     ["Skill", ((r.passing + r.puck) / 2 - base) / spread],
@@ -40,12 +43,41 @@ export function forwardKind(p: Player): ForwardKind {
   const [first, second] = fits.sort((a, b) => b[1] - a[1]);
   return first[1] > 0.3 && first[1] - second[1] > 0.2 ? first[0] : "All-round";
 }
-/** Shares of a forward's growth by skill. 1 is an even share. */
-const bySpot: Record<"C" | "W", Shares> = {
+/** How much better a defender is with the puck than without it */
+const lean = ({ ratings: r }: Player) =>
+  (r.shooting + r.passing + r.puck) / 3 - (r.defence + r.physical) / 2;
+export type Kind = ForwardKind | DefenderKind;
+/**
+ * The kinds of all skaters in this league. Defenders are compared with the other defenders, because
+ * supplied and invented lineups place their skills differently.
+ */
+export function kinds(l: League): (p: Player) => Kind | null {
+  const every = Object.values(l.players).filter(isDefender),
+    clubs = every.filter((p) => p.status === "club"),
+    all = (clubs.length < 12 ? every : clubs).map(lean);
+  const mean = all.reduce((n, v) => n + v, 0) / Math.max(1, all.length),
+    sd = Math.max(1, Math.sqrt(all.reduce((n, v) => n + (v - mean) ** 2, 0) / all.length || 0));
+  return (p) => {
+    if (isForward(p)) return forwardKind(p);
+    if (!isDefender(p)) return null;
+    const by = (lean(p) - mean) / sd;
+    return by > 0.6 ? "Offensive" : by < -0.6 ? "Defensive" : "Two-way";
+  };
+}
+/** Shares of a skater's growth by skill. 1 is an even share. */
+const bySpot: Record<"C" | "W" | "D", Shares> = {
   C: { passing: 1.1, defence: 1.1, faceoffs: 1.25, shooting: 0.9 },
   W: { shooting: 1.12, skating: 1.05, defence: 0.9, faceoffs: 0.5 },
+  D: { defence: 1.1, physical: 1.05, shooting: 0.9, faceoffs: 0.3 },
 };
-const byKind: Record<ForwardKind, Shares> = {
+/** What a position is ahead at by nature. It does not count as a strength that slows down. */
+const natural: Record<"C" | "W" | "D", Shares> = { C: {}, W: {}, D: { defence: 5, physical: 3 } };
+const byDefender: Record<DefenderKind, Shares> = {
+  Offensive: { passing: 1.12, puck: 1.15, shooting: 1.15, defence: 0.92, physical: 0.85 },
+  Defensive: { defence: 1.1, physical: 1.12, passing: 0.9, puck: 0.88, shooting: 0.85 },
+  "Two-way": {},
+};
+const byForward: Record<ForwardKind, Shares> = {
   Skill: { passing: 1.25, puck: 1.3, shooting: 1.1, defence: 0.7, physical: 0.6 },
   Power: { physical: 1.5, shooting: 1.15, puck: 0.95, defence: 0.9, passing: 0.8 },
   Defensive: { defence: 1.4, faceoffs: 1.15, physical: 1.1, shooting: 0.8, puck: 0.8 },
@@ -60,22 +92,36 @@ const byAge: Shares = {
   faceoffs: 0.3,
   physical: 0.4,
 };
-/** How fast each kind comes along before 22, and by how many years the decline starts later */
-const timing: Record<ForwardKind, { early: number; peak: number }> = {
+/**
+ * How fast each kind comes along before 22, how much of that is made up later (all of it unless
+ * `late` says otherwise), and by how many years the decline starts later
+ */
+type Timing = { early: number; late?: number; peak: number };
+const forwardTiming: Record<ForwardKind, Timing> = {
   Skill: { early: 0.06, peak: 0 },
   Power: { early: -0.1, peak: -0.6 },
   Defensive: { early: -0.03, peak: 0.6 },
   "All-round": { early: 0, peak: 0 },
 };
+/**
+ * Defenders take longer. In the supplied NHL lineups 9% of the best quarter of defenders are under 25,
+ * against 20% of the forwards, and they are 0.8 years older. That is one set of 686 players, so the
+ * step is small.
+ */
+const defenderTiming: Record<DefenderKind, Timing> = {
+  Offensive: { early: -0.06, late: 0.02, peak: -0.2 },
+  Defensive: { early: -0.18, late: 0.08, peak: 0.4 },
+  "Two-way": { early: -0.12, late: 0.04, peak: 0.1 },
+};
 const FOCUS = 2.2;
 /**
- * How a forward's growth is divided. The overall grows as fast with every division, so neither the
+ * How a skater's growth is divided. The overall grows as fast with every division, so neither the
  * kind of player nor the focus makes anyone better, only different.
  */
-export function shares(p: Player, age: number): Record<Skill, number> {
-  const spot = group(p.position) as "C" | "W",
+export function shares(p: Player, type: Kind, age: number): Record<Skill, number> {
+  const spot = group(p.position) as "C" | "W" | "D",
     use = weights[spot],
-    kind = byKind[forwardKind(p)],
+    kind = isDefender(p) ? byDefender[type as DefenderKind] : byForward[type as ForwardKind],
     focus = focusKeys[p.focus],
     base = overall(p),
     late = clamp((age - 22) / 4, -1, 1);
@@ -85,7 +131,8 @@ export function shares(p: Player, age: number): Record<Skill, number> {
     if (k === "goaltending") continue;
     // A skill far ahead of the rest, or close to the top, is harder to improve.
     const ahead =
-      clamp(1 - (p.ratings[k] - base - 4) / 10, 0.15, 1) * clamp((99 - p.ratings[k]) / 12, 0.1, 1);
+      clamp(1 - (p.ratings[k] - base - (natural[spot][k] ?? 0) - 4) / 10, 0.15, 1) *
+      clamp((99 - p.ratings[k]) / 12, 0.1, 1);
     out[k] =
       (bySpot[spot][k] ?? 1) *
       (kind[k] ?? 1) *
@@ -105,11 +152,26 @@ const focusOn: Record<Exclude<Skill, "puck">, Focus> = {
   physical: "Strength",
   faceoffs: "Faceoffs",
 };
-/** What another club has a young forward work on: more often the strength, else the weakest skill */
-export function clubFocus(p: Player): Focus {
-  const taste = trait(p.id, 61);
-  if (trait(p.id, 62) < 0.65) {
-    const kind = forwardKind(p);
+/**
+ * What another club has a young skater work on. Mostly the weakest skill: when two in three trained their
+ * strength, the kinds drifted three times as far apart as in the NHL lineups within ten years.
+ */
+export function clubFocus(p: Player, kind: Kind): Focus {
+  const taste = trait(p.id, 61),
+    strength = trait(p.id, 62) < 0.25;
+  if (isDefender(p)) {
+    if (kind === "Offensive" && strength) return taste < 0.6 ? "Playmaking" : "Shooting";
+    if (kind === "Defensive" && !strength) return taste < 0.5 ? "Skating" : "Playmaking";
+    if (kind !== "Two-way") return taste < 0.6 ? "Defence" : "Strength";
+    return taste < 0.35
+      ? "Skating"
+      : taste < 0.65
+        ? "Defence"
+        : taste < 0.9
+          ? "Playmaking"
+          : "Strength";
+  }
+  if (strength) {
     if (kind === "Power") return taste < 0.75 ? "Strength" : "Shooting";
     if (kind === "Defensive") return "Defence";
     if (kind === "Skill") return taste < 0.6 ? "Playmaking" : "Shooting";
@@ -122,8 +184,8 @@ export function clubFocus(p: Player): Focus {
 }
 
 /** Other clubs choose when a player has no focus yet, and again at each camp. */
-function letClubChoose(l: League, p: Player, age: number) {
-  if (isForward(p) && p.clubId && p.clubId !== l.user && age < GROWN - 1) p.focus = clubFocus(p);
+function letClubChoose(l: League, p: Player, kind: Kind | null, age: number) {
+  if (kind && p.clubId && p.clubId !== l.user && age < GROWN - 1) p.focus = clubFocus(p, kind);
 }
 
 export function coaching(l: League, clubId: string | null, goalie: boolean) {
@@ -166,19 +228,20 @@ export function develop(l: League, months = 1) {
     if (!coach.has(key)) coach.set(key, coaching(l, id, goalie));
     return coach.get(key)!;
   };
+  const kindIn = kinds(l);
   for (const p of Object.values(l.players)) {
     if (p.status === "retired") continue;
     const age = ageOf(l, p),
       ovr = overall(p),
       goalie = p.position === "G",
-      forward = isForward(p),
+      kind = kindIn(p),
       own = ageing(p);
-    if (p.focus === "Balanced") letClubChoose(l, p, age);
+    if (p.focus === "Balanced") letClubChoose(l, p, kind, age);
     const staff = p.clubId ? 0.75 + taught(p.clubId, goalie) / 240 : 0.85;
     // Before 22 an early developer moves faster, and later the others catch up.
-    const kind = forward ? timing[forwardKind(p)] : null,
-      early = own.early + (kind?.early ?? 0);
-    const pace = age < 22 ? early : 2 - early;
+    const time = kind && (isDefender(p) ? defenderTiming : forwardTiming)[kind as "Defensive"],
+      early = time?.early ?? 0;
+    const pace = age < 22 ? own.early + early : 2 - own.early + (time?.late ?? -early);
     const mood = 1 + ((p.morale ?? 60) - 60) * 0.004;
     const grow =
       age < GROWN - 1
@@ -193,14 +256,12 @@ export function develop(l: League, months = 1) {
           1.15 *
           months
         : 0;
-    const past = Math.max(0, age - own.peak - (kind?.peak ?? 0));
+    const past = Math.max(0, age - own.peak - (time?.peak ?? 0));
     const fade = (Math.min(2.6, past * 0.4) * own.fade * months * step(ovr)) / 12;
-    const focus = focusKeys[p.focus],
-      share = forward && grow ? shares(p, age) : null;
+    const share = kind && grow ? shares(p, kind, age) : null;
     for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
       if (goalie !== (k === "goaltending")) continue;
-      const up =
-        grow * (share ? share[k as Skill] : focus.length ? (focus.includes(k) ? 2 : 0.88) : 1);
+      const up = grow * (share ? share[k as Skill] : 1);
       const moved = whole(up) - whole(fade * (fades[k] ?? 1));
       p.ratings[k] = clamp(p.ratings[k] + moved, 5, 99);
     }
@@ -221,9 +282,12 @@ function playing(l: League, p: Player, age: number) {
   );
   if (most < 15) return 1;
   if (games + farm < most * 0.4 && group(p.position) !== "G") return 0.82;
-  // Ten minutes a night on a fourth line teach less than the affiliate does, and twenty much more.
-  if (isForward(p) && games >= 10)
-    return clamp(1.06 + (l.stats[p.id].toi / games / 60 - 15) * 0.024, 0.92, 1.18);
+  // Ten minutes a night on a fourth line, or fifteen on a third pair, teach less than the affiliate
+  // does, and a first line or pair much more.
+  if (group(p.position) !== "G" && games >= 10) {
+    const usual = isDefender(p) ? 19.5 : 15;
+    return clamp(1.06 + (l.stats[p.id].toi / games / 60 - usual) * 0.024, 0.92, 1.18);
+  }
   return 1.06;
 }
 
@@ -238,13 +302,14 @@ const blooms = 0.09;
  */
 export function reconsider(l: League) {
   const up: Player[] = [],
-    down: Player[] = [];
+    down: Player[] = [],
+    kindIn = kinds(l);
   for (const p of Object.values(l.players)) {
     if (p.status === "retired" || p.status === "pool") continue;
     const age = ageOf(l, p),
       ovr = overall(p),
       shape = form(l, p);
-    letClubChoose(l, p, age);
+    letClubChoose(l, p, kindIn(p), age);
     if (age <= 24)
       p.potential = Math.round(
         Math.max(ovr, raised(p.potential, bell(l) * 1.9 - 0.55 + shape * 0.4)),
