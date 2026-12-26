@@ -132,6 +132,9 @@ test("rated young stars have room while veterans keep their current ceiling", as
   for (let rng = 1; rng <= 20; rng++) {
     const at = (age) => makePlayer({ rng, serial: 0 }, "C", 94, age, "2026-09-15", ratings);
     assert.ok(at(22).potential > 94);
+    assert.ok(at(23).potential > 94);
+    const max = { ...ratings, goaltending: 97 };
+    assert.equal(makePlayer({ rng, serial: 0 }, "G", 97, 23, "2026-09-15", max).potential, 97);
     assert.equal(at(32).potential, 94);
   }
 });
