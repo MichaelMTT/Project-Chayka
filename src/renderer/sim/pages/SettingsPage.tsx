@@ -2,6 +2,7 @@ import { engine } from "../engine/registry.mts";
 import { money, seasonLabel } from "../franchise/core.mts";
 import { csvColumns, rosterFileFrom } from "../franchise/importer.mts";
 import type { League } from "../franchise/types.mts";
+import { ArtFolder } from "../ui/ArtFolder";
 import { Backups } from "../ui/Backups";
 import { act, download, leave } from "../ui/store";
 
@@ -55,6 +56,8 @@ export function SettingsPage({ l }: { l: League }) {
           </div>
         </section>
         <section>
+          <h2>Your own pictures</h2>
+          <ArtFolder l={l} />
           <h2>Commissioner tools</h2>
           <label className="fx-check">
             <input

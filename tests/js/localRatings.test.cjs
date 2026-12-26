@@ -1,0 +1,114 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const f = "../../src/renderer/sim/franchise/";
+test("local ratings use the displayed scale once and retain draw skill", async () => {
+  const { localRatings } = await import(f + "localRatings.mts");
+  const { overallAs } = await import(f + "core.mts");
+  const row = {
+    overall: "88",
+    hand: "Left",
+    Faceoffs: "65",
+    Speed: "96",
+    Acceleration: "97",
+    Agility: "95",
+    Passing: "92",
+  };
+  for (const key of [
+    "Slap shot accuracy",
+    "Wrist shot accuracy",
+    "Slap shot power",
+    "Wrist shot power",
+    "Offensive awareness",
+    "Deking",
+    "Puck control",
+    "Hand eye",
+    "Defensive awareness",
+    "Stick checking",
+    "Shot blocking",
+    "Balance",
+    "Body checking",
+    "Strength",
+  ])
+    row[key] = "82";
+  for (const pos of ["C", "LW", "RD"]) {
+    const { ratings, shoots } = localRatings(row, pos);
+    assert.equal(shoots, "L");
+    assert.equal(overallAs(ratings, pos), 88);
+    assert.equal(ratings.faceoffs, 65);
+    assert.ok(ratings.skating > ratings.shooting);
+  }
+  assert.equal(localRatings({ ...row, Speed: "" }, "C"), undefined);
+  assert.equal(localRatings({ ...row, overall: "100" }, "G"), undefined);
+  assert.equal(localRatings(row, "G").ratings.goaltending, 88);
+  const elite = localRatings({ ...row, overall: "99", Faceoffs: "80" }, "C");
+  assert.equal(overallAs(elite.ratings, "C"), 97);
+});
+test("a rated reserve earns a place before ability assignment and survives a save", async () => {
+  const { createLeague, defaultConfig } = await import(f + "create.mts");
+  const { artFrom, localTeams, looksFor } = await import(f + "art.mts");
+  const { starting } = await import(f + "abilities.mts");
+  const { checkLeague } = await import(f + "storage.mts");
+  const clubs = ["city,nickname,short,division,field,trim"];
+  const players = [
+    "game_id,first_name,last_name,birth_date,portrait_id,league,team,position,jersey",
+  ];
+  const ratings = ["game_id,birth_date,portrait_id,overall,hand,Agility,Speed,Passing"];
+  for (let i = 0; i < 8; i++) {
+    clubs.push(["City", i, "X" + i, i >> 1, "#111111", "#dddddd"].join());
+    for (let j = 1; j <= 23; j++) {
+      const id = i * 100 + j;
+      players.push(
+        [
+          id,
+          "Test",
+          id,
+          "2000-01-01",
+          id,
+          "NHL",
+          "City " + i,
+          j <= 3 ? "G" : j <= 9 ? "LD" : "C",
+          j,
+        ].join(),
+      );
+      ratings.push([id, "2000-01-01", id, j === 3 ? 94 : 78, "Right", 82, 81, 80].join());
+    }
+  }
+  const art = artFrom({
+    clubs: clubs.join("\n"),
+    players: players.join("\n"),
+    ratings: ratings.join("\n"),
+  });
+  const teams = localTeams(art, looksFor(art, 8));
+  // Complete the synthetic skaters with a uniform rating so the entire roster can be ranked.
+  for (const team of teams)
+    for (const p of team.players)
+      if (p.position !== "G")
+        p.ratings = {
+          skating: 80,
+          shooting: 80,
+          passing: 80,
+          puck: 80,
+          defence: 80,
+          physical: 80,
+          faceoffs: 80,
+          goaltending: 12,
+        };
+  const l = checkLeague(
+    JSON.parse(
+      JSON.stringify(
+        createLeague(
+          { ...defaultConfig(), clubs: 8, playoffClubs: 4, roster: 20, seed: 91 },
+          undefined,
+          teams,
+        ),
+      ),
+    ),
+  );
+  const star = Object.values(l.players).find((p) => p.name === "Test 3");
+  assert.equal(star.status, "club");
+  assert.equal(star.ratings.goaltending, 94);
+  assert.equal(star.shoots, "R");
+  assert.deepEqual(star.abilities, starting(star));
+  assert.ok(star.potential >= 94);
+  assert.equal(l.clubs[0].lines.goalies[0], star.id);
+});

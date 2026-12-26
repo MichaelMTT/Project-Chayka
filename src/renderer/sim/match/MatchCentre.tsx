@@ -106,7 +106,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
               className={i ? "away-side" : "home-side"}
               data-puck={possession === s || undefined}
             >
-              <Crest club={{ short: t.short, ...t.colors }} size={46} />
+              <Crest club={{ short: t.short, name: t.name, ...t.colors }} size={46} />
               <div>
                 <strong>{t.name}</strong>
                 <span>

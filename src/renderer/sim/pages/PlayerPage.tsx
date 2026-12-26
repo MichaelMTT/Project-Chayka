@@ -20,7 +20,7 @@ import { isRestricted } from "../franchise/restricted.mts";
 import { moodText, moraleOf, moraleReasons } from "../franchise/morale.mts";
 import { report } from "../franchise/scouting.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
-import { Crest, Empty, Points, Rating } from "../ui/parts";
+import { Crest, Empty, Face, Flag, Points, Rating } from "../ui/parts";
 import { act, back, propose, switchPlayer, useFranchise } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { expiring, Talks } from "./Contracts";
@@ -199,8 +199,10 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         style={{ "--field": club?.field ?? "#2b2b30" } as CSSProperties}
       >
         {club ? <Crest club={club} size={120} /> : null}
+        <Face p={p} size={230} />
         <div>
           <span>
+            <Flag nation={p.nation} size={24} />
             {[club && clubName(club), where].filter(Boolean).join(", ")} · {p.position}
             {club && ` · #${p.number}`}
           </span>
