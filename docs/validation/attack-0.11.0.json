@@ -1,0 +1,67 @@
+{
+ "first": 600,
+ "engine": "blue-line-live 0.11.0",
+ "pairs": 600,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "offence: Overload": {
+   "xg": -0.18,
+   "xgPer100Attempts": -0.2
+  },
+  "offence: Behind the net": {
+   "goals": 0.34,
+   "xg": 0.25,
+   "xgPer100Attempts": 0.18,
+   "shots": 1.33,
+   "attempts": 2.33,
+   "hits": 0.93,
+   "carriedAgainst": 2.17,
+   "zone": -0.33
+  },
+  "offence: Net-front": {
+   "xg": 0.22,
+   "xgPer100Attempts": 0.15,
+   "attempts": 2.08,
+   "hits": 0.82,
+   "giveaways": -0.49,
+   "zone": -0.26
+  },
+  "offence: Point shots": {
+   "xgPer100Attempts": -0.27,
+   "shots": 1.05,
+   "attempts": 3.58,
+   "zone": -0.18
+  },
+  "shooting: Work for the best chance": {
+   "xgPer100Attempts": 1.15,
+   "shots": -5.83,
+   "attempts": -11.51,
+   "giveaways": 0.7,
+   "zone": 0.23
+  },
+  "shooting: Selective": {
+   "xgPer100Attempts": 0.56,
+   "shots": -3.16,
+   "attempts": -6,
+   "zone": 0.19
+  },
+  "shooting: Shoot more": {
+   "xgPer100Attempts": -0.4,
+   "shots": 3.27,
+   "shotsAgainst": 1.06,
+   "attempts": 6.71,
+   "giveaways": -0.44,
+   "zone": -0.2,
+   "ppGoals": -0.13
+  },
+  "shooting: Shoot on sight": {
+   "xg": 0.16,
+   "xgPer100Attempts": -0.71,
+   "shots": 6.92,
+   "attempts": 13.31,
+   "giveaways": -0.68,
+   "carriedAgainst": 1.22,
+   "zone": -0.37
+  }
+ }
+}
