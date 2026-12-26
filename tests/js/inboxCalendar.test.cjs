@@ -53,6 +53,7 @@ test("every message of a whole year opens a page or player that exists", async (
   assert.equal(l.season, year + 2);
   for (const title of ["Draft day", "Training camp", "Free agency is open", "champions"])
     assert.ok(seen.has(title), title);
+  assert.ok(seen.has(`The ${year + 2} draft class`));
 });
 
 test("messages without a player open their own place, not only a page for their kind", async () => {

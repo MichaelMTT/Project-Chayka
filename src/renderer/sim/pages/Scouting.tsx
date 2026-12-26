@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { shortDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
+import { classText, classView } from "../franchise/draftClass.mts";
 import { entryDeal } from "../franchise/market.mts";
 import { nations } from "../franchise/names.mts";
 import { assignScout, covered, rankListed, shortlist, sortListed } from "../franchise/scouting.mts";
@@ -25,6 +27,7 @@ export function Scouting({ l }: { l: League }) {
   const [tab, setTab] = useTab("Scouting", tabs);
   const of = useBoard(l);
   const { own, compared, compare, listButton, compareButton } = of;
+  const view = useMemo(() => classView(l), [l]);
   const place = (r: Row, to: number) => act((x) => rankListed(x, r.p.id, to));
   const ownCols = [
     mineCol,
@@ -71,6 +74,7 @@ export function Scouting({ l }: { l: League }) {
         <h1>Scouting</h1>
         <span className="fx-muted">
           {l.season + 1} draft, {shortDate(seasonDates(l.season).draft)}
+          {view && ". " + classText(view)}
         </span>
       </div>
       <Tabs

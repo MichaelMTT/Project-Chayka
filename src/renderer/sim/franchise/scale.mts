@@ -112,10 +112,13 @@ export const draft = {
   now: 66,
   drop: 16,
   /** Ceiling: base + top * exp(-fall * rank). Later reviews lower it, on average by almost 4. */
-  base: 64.5,
-  top: 30,
+  base: 64.2,
+  top: 29,
   fall: 6.3,
   luck: 3.5,
+  /** How far whole classes lie apart: ceilings of everyone, and of one position against the others */
+  strength: 1.8,
+  lean: 4,
 } as const;
 /** Positions in a draft class. Fewer defenders and goalies reach their ceiling than rosters need. */
 export const classMix = "C C C C C LW LW LW LW RW RW RW RW LD LD LD LD RD RD RD RD G G G".split(
