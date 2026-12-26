@@ -32,7 +32,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 - J1 is built: the draft assistant follows the shortlist first and the scouts after it runs out. J2 is built: abilities follow position and strengths. J3 is built: forwards grow by type, position, focus and ice time. J4, development of defenders, is jsim19's next session.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
-`docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. M1 is implemented in localRatings.mts. See docs/validation/M1-attributes.md for the 800-game checks. The release check and Electron smoke test still need verification. Next for Michael is M2, ceilings and contracts in create.mts.
+`docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. M1 is implemented in localRatings.mts. See docs/validation/M1-attributes.md for the 800-game checks. M1 passed GitHub CI. M2 in create.mts passed 254 tests. All 32 supplied clubs met the cap and floor on seeds 100-104. The Electron smoke test still needs verification. Next for Michael is M3, breakouts and entries.
 
 `node scripts/release-check.mjs` says whether a branch can be published. GitHub builds and publishes the betas. The first run of that job still has to be watched.
 
