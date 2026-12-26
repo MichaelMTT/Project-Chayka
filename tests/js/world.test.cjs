@@ -101,7 +101,8 @@ test("seasons stay with the player, a signed one stops, and a career without the
   assert.throws(() => x.checkLeague({ ...saved, world: {} }), /prospect leagues/);
   const old = structuredClone(l);
   delete old.world;
-  const { league: now } = await x.advance(old, x.previewEngine, "day");
+  // Nobody has looked after the roster, and a club that is short cannot play on.
+  const { league: now } = await x.advance(x.assistantRoster(old), x.previewEngine, "day");
   assert.equal(now.world.season, 2027);
   assert.ok(Object.keys(now.world.stats).length > 20);
 });
