@@ -2206,6 +2206,7 @@ export class LiveMatch {
           first = null;
       }
       read.chaser = hunt ? first?.slot : undefined;
+      read.second = hunt ? second?.slot : undefined;
       for (const p of t.ice) {
         p.effort = 0.82;
         if (p === this.holder) {
