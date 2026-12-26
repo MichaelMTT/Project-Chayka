@@ -27,7 +27,7 @@ The score-only stand-in, without affiliate games. The assistant only filled the 
 
 The limit was 2 of 16. The first goals missed it with NHL rosters: making the playoffs from the bottom 5 of 16, winning one round 7 of 16, and Eight clubs with a club from the middle 3 of 16. Each change was measured on new seeds.
 
-With NHL rosters the scenarios chose the same club for each of the three seeds looked at: Seattle, Colorado and Chicago. Seattle also had the lowest average points of all clubs over 12 seasons, but finished anywhere from 15th to 32nd.
+With NHL rosters the club hardly depends on the seed. From the bottom gave Seattle and One last run Colorado for each of three seeds, and Eight clubs gave Buffalo in the one start looked at. Seattle also had the lowest average points of all clubs over 12 seasons, but finished anywhere from 15th to 32nd.
 
 ### Tried and left out
 
