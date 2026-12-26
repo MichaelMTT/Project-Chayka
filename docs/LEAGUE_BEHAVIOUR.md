@@ -43,6 +43,22 @@ Rules are in `abilities.mts`. There are 16, in three tiers, and a player holds a
 - **This yearly rule is our own design.** Every NHL 27 save we have is from the same week, so how the game grants abilities over time could not be measured.
 - They work in games, through the engine. See [ENGINE_API.md](ENGINE_API.md).
 
+## Coaches and staff
+Rules are in `staff.mts`. All effects are compared with a rating of 66, which is the average on clubs' staffs, so the league as a whole neither gains nor loses. An empty post counts as 45. The Staff page shows the effect of each person, and for those available the difference to the one in that post.
+
+| Role | Effect of 20 points above average | Pay at 86 |
+| --- | --- | --- |
+| Head coach | +0.24 potential a year for skaters until 24, +3% skater growth, +4 morale | $3.2M |
+| Assistant coach | +5% skater growth | $0.9M |
+| Goalie coach | 0.20 fewer goals against a game, +8% goalie growth | $0.9M |
+| Trainer | Injuries 9% shorter, older players decline 8% slower | $0.9M |
+| Scout | Scouts 30% faster | $0.9M |
+
+- **The sizes are our own design**, except goals against, which was measured: 0.35 ± 0.06 fewer with 95 instead of 60, in 400 pairs of games on live 0.10.0. The page assumes a straight line between.
+- The engine also uses the head coach, the assistants and the trainer, but 1,200 pairs of games for each showed no clear effect on goals. The page does not claim one.
+- With a whole staff at 90 instead of 60, prospects are 1.9 points better at 27. It was 0.4 before J7.
+- The goalie coach is still the best value by far. That is set in the engine and by the pay in `create.mts`.
+
 ## Morale and trade requests
 Rules are in `morale.mts`. Morale moves on the first of each month toward a target built from role, results, pay, home, coaching, form and chances to win. The player page shows the reasons.
 - Under 36, a player rated 76 or more may ask for a trade. That player will not discuss an extension, can be traded despite a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 50 or after a move.
