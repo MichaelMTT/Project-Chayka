@@ -310,3 +310,26 @@ test("the moments of a finished game can be watched one by one or in a row", asy
   assert.equal(c.replay, null);
   c.close();
 });
+
+test("the overtime winner replays before the viewer ends the match", async () => {
+  const x = await load();
+  const engine = x.engineFor({ id: "blue-line-live", version: "0.12.0" });
+  const c = await x.MatchController.open(engine, setupOf(x), {
+    mode: "Goals only",
+    speed: 1,
+    autoReplay: true,
+  });
+  try {
+    c.play(true);
+    await watch(c, () => {
+      if (c.intermission) c.play(true);
+      return c.over || (c.tape.done && c.replay?.event.t === c.tape.end);
+    });
+    assert.equal(c.replay?.event.type, "goal");
+    assert.equal(c.replay.to, c.tape.end);
+    await watch(c, () => c.over);
+    assert.equal(c.time, c.tape.end);
+  } finally {
+    c.close();
+  }
+});

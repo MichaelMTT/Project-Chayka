@@ -1293,10 +1293,17 @@ export class LiveMatch {
     this.decide = this.tick + 7 + Math.floor(rng() * 9);
     // The clock is nearly out and the puck will not get anywhere.
     if (this.clock < 8) return;
+    const killing = t.count < foe.count && !t.pulled && !foe.pulled && !this.threes;
     const slip = 0.004 + (78 - p.r("puck")) * 0.0004 + (p.orders.risk === "Take risks" ? 0.004 : 0);
     if (press < 0.2 && rng() < slip) return this.fumble(p);
     if (x > 25) {
       if (x < 88.5 && this.look(p, t, press)) return;
+      // With no clean rush left, use the boards to burn time. Reassess on the next decision.
+      if (killing && (p.back || press > 0.25 || Math.abs(p.y) > 18) &&
+          rng() < (t.tactics.penaltyKill === "Aggressive" ? 0.3 : 0.65)) {
+        this.aim = [90, p.y * d > 0 ? 36 : -36];
+        return;
+      }
       const keep = p.back ? 0.24 : 0.34;
       if (rng() > keep || press > 0.6) if (this.pass(p, t, press)) return;
       this.plot(p, t);
@@ -1318,6 +1325,10 @@ export class LiveMatch {
       (q) => (q.x - p.x) * d > 0 && (q.x - p.x) * d < 26 && Math.abs(q.y - p.y) < 16,
     ).length;
     const entry = t.tactics.entry;
+    if (killing &&
+        foe.ice.some((q) => q.x * d > x + 4 && Math.abs(q.y - p.y) < 22) &&
+        rng() < (t.tactics.penaltyKill === "Aggressive" ? 0.18 : 0.48))
+      return this.clearPuck(p, d, s, true);
     if (x > 1) {
       const base =
         entry === "Dump and chase"
