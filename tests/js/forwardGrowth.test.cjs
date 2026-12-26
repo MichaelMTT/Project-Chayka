@@ -65,7 +65,7 @@ test("a strength keeps growing, but not without end", async () => {
   const base = x.overall(p);
   const at = (ahead) => {
     p.ratings.physical = base + ahead;
-    return x.shares(p, 22).physical;
+    return x.shares(p, x.forwardKind(p), 22).physical;
   };
   assert.ok(at(5) > 1, `more than an even share: ${at(5)}`);
   assert.ok(at(14) < at(5) / 2, "far ahead it slows down");
@@ -83,8 +83,8 @@ test("centres learn to pass and take draws, wingers to shoot", async () => {
 test("legs come first and strength later", async () => {
   const x = await load();
   const p = group(x, "RW", "All-round").list[0];
-  const young = x.shares(p, 18),
-    older = x.shares(p, 26);
+  const young = x.shares(p, "All-round", 18),
+    older = x.shares(p, "All-round", 26);
   assert.ok(young.skating > young.physical * 1.5);
   assert.ok(older.physical > older.skating * 1.2);
 });
@@ -135,7 +135,7 @@ test("other clubs choose a focus for young forwards, and yours is left alone", a
   );
   const was = new Map(Object.values(l.players).map((p) => [p.id, p.focus]));
   const theirs = young.filter((p) => p.clubId !== l.user),
-    wanted = theirs.map(x.clubFocus);
+    wanted = theirs.map((p) => x.clubFocus(p, x.forwardKind(p)));
   x.develop(l, 1);
   assert.ok(theirs.length > 100);
   assert.deepEqual(
@@ -145,14 +145,13 @@ test("other clubs choose a focus for young forwards, and yours is left alone", a
   assert.ok(new Set(theirs.map((p) => p.focus)).size >= 5, "they do not all choose the same");
   assert.ok(theirs.every((p) => p.focus !== "Goaltending"));
   for (const p of Object.values(l.players))
-    if (p.clubId === l.user || p.position === "G" || p.position.endsWith("D"))
-      assert.equal(p.focus, was.get(p.id));
+    if (p.clubId === l.user || p.position === "G") assert.equal(p.focus, was.get(p.id));
   // The choice stays for the season and is made again at camp.
   const [p] = theirs;
   p.focus = "Faceoffs";
   x.develop(l, 1);
   assert.equal(p.focus, "Faceoffs");
-  const again = x.clubFocus(p);
+  const again = x.clubFocus(p, x.forwardKind(p));
   x.reconsider(l);
   assert.equal(p.focus, again);
 });

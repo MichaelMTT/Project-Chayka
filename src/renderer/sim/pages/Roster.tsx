@@ -11,7 +11,7 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
-import { forwardKind } from "../franchise/growth.mts";
+import { kinds } from "../franchise/growth.mts";
 import { moraleOf } from "../franchise/morale.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
@@ -267,6 +267,7 @@ function Development({ l }: { l: League }) {
   const list = Object.values(l.players).filter(
     (p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status),
   );
+  const kindIn = kinds(l);
   type Row = { p: Player };
   return (
     <>
@@ -317,9 +318,9 @@ function Development({ l }: { l: League }) {
           {
             key: "type",
             label: "Type",
-            title: "What a forward is best at. It decides which skills grow most.",
+            title: "What a skater is best at. It decides which skills grow most.",
             text: true,
-            value: (r) => (["C", "LW", "RW"].includes(r.p.position) ? forwardKind(r.p) : "—"),
+            value: (r) => kindIn(r.p) ?? "—",
           },
           {
             key: "focus",

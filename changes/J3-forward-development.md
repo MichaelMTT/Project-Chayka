@@ -7,4 +7,4 @@
 - Other clubs choose a focus for their young forwards, at each camp.
 - The Development tab shows the type of each forward.
 - Try it: give two young wingers a different focus on the Development tab, or move one up from the fourth line, and compare them after camp.
-- Careers you already have use the new rules from the next growth day. Defenders and goalies grow as before.
+- Careers you already have use the new rules from the next growth day.
