@@ -36,7 +36,7 @@ Take your own list from top to bottom. A session that turns out too big is split
 | Session | One question | Done when |
 | --- | --- | --- |
 | **M1** Attribute calculation | Do a real player's attributes describe the player? | Attributes within a player differ as much as for invented ones, defenders shoot worse than forwards, overall ratings stay, goals are within 0.2 of invented lineups over 800 games |
-| **J1** Shortlist draft | Does the assistant draft who I listed? | Listed prospects go first, in your order, then the scouts decide |
+| **J1** Shortlist draft | Does the assistant draft who I listed? | Take available prospects in shortlist order, skipping those already picked. Fall back to scouts when the list runs out. Verify manual picks and other clubs still work |
 | **J2** Ability assignment | Does each player have abilities that fit him? | Abilities follow position and strengths for real and invented players, the best have the most, a career still gives and takes them each year |
 | **M2** Ceilings and contracts of real players | Is the first day believable? | Young stars have room to grow, veterans do not, every club is under the cap, and nobody is paid far from his rating |
 
@@ -124,6 +124,7 @@ Both of us may publish betas. Michael publishes final versions. The job tests `m
 | --- | --- | --- |
 | Your branch has everything on `main` | Yes | You were behind and would lose the other's work |
 | There is a change note since the last release | Yes | An empty release |
+| Asset inventory before and after packaging | Yes | An incomplete installer or portable ZIP |
 | Types, tests, build and smoke test | Yes | A broken game |
 | Careers of the last three releases open and play on | Yes | Lost careers |
 | The engine plays as released, or has a new number with the old one kept | Yes | Recorded games that no longer replay |
@@ -137,7 +138,7 @@ A warning names the pull request and the files or tests. Tell the other one. The
 
 GitHub cannot enforce this in a free private repository. Nothing stops a merge with red checks except us.
 
-Published builds come from the files in Git. They have no pictures or real lineups. Put your own `Chayka Assets` folder beside the game, or choose it in the game.
+Every Windows build includes the verified Chayka Assets folder. Run `npm run assets` after `npm ci` in a fresh development checkout. See [asset setup](ASSETS.md#your-own-pictures).
 
 **Never commit** credentials or personal paths.
 

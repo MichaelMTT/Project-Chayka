@@ -176,7 +176,9 @@ async function suite(dir) {
     r.ok
       ? []
       : i
-        ? [...r.text.matchAll(/^not ok \d+ - (.*)/gm)].map((m) => "test: " + m[1]).slice(0, 5)
+        ? (r.text.match(/^not ok .*$/gm)?.slice(0, 5) ?? [
+            "Test process failed: " + r.text.slice(-300),
+          ])
         : ["types: " + r.text.trim().split("\n")[0]],
   );
 }
@@ -259,8 +261,8 @@ async function main() {
     writeFileSync(
       path.join(root, "release/notes.md"),
       text +
-        "\n\n---\nUnsigned Windows build, so Windows may warn you. It has no pictures or real lineups. " +
-        "Choose your own folder in the game to use them.\n",
+        "\n\n---\nUnsigned Windows build, so Windows may warn you. The installer and portable ZIP include all 17,861 asset files. " +
+        "Keep Chayka Assets beside the game. For a custom folder, use Settings.\n",
     );
     if (process.env.GITHUB_OUTPUT)
       writeFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`, { flag: "a" });

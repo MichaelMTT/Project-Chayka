@@ -15,6 +15,7 @@
     "dev": "vite --host 127.0.0.1 --open /franchise.html",
     "smoke": "npm run build:game && electron . --smoke",
     "build:game": "tsc && vite build",
+    "assets": "node packaging/assets.mjs",
     "package": "npm run build:game && node packaging/package_native.mjs",
     "typecheck": "tsc",
     "test": "npm run test:js",

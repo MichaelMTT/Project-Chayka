@@ -25,7 +25,7 @@ Last updated 2026-12-25, version 0.5.4-beta.1. Everything through 0.5.3 and Mich
 
 A folder on the user's computer gives logos, photos and flags, and also lineups, head coaches and ratings. Checked with a real folder: 32 lineups, 760 players, 756 photos and 32 coaches. 759 of 760 keep the exact overall. The other one is a centre limited by his faceoffs. `docs/ASSETS.md` describes it.
 
-[PR 37](https://github.com/MichaelMTT/Project-Chayka/pull/37) added the folder support. [PR 38](https://github.com/MichaelMTT/Project-Chayka/pull/38) added packaging and fixed the average overall and offer sheet date. Both passed CI. The beta build passed 229 tests. Its smoke test did not start where it was built, but passes on the same computer outside that session. The asset folder is local, so a clean checkout needs it before packaging.
+[PR 37](https://github.com/MichaelMTT/Project-Chayka/pull/37) added the folder support. [PR 38](https://github.com/MichaelMTT/Project-Chayka/pull/38) added packaging and fixed the average overall and offer sheet date. Both passed CI. The beta build passed 229 tests. Its smoke test did not start where it was built, but passes on the same computer outside that session. Run `npm run assets` in a fresh checkout to use the shared lineups. Windows packaging restores and verifies all 17,861 files automatically.
 
 ## Next
 
