@@ -84,7 +84,20 @@ NHL 27 pays players with more abilities more at the same rating. The other sizes
 Decided when a contract ends, from age 33. Older and weaker players stop sooner. Nobody retires during a contract. Unsigned players may also stop at camp.
 
 ## Draft classes
-Each class has its own strength and depth. About 29 of 248 start with a ceiling of 85 or more, on the scale used since 0.2.0. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through. Followed without clubs, about 80% of the first round and 17% of rounds 3 to 7 reach 78 or more. Before J6 it was 86% and 14%.
+Each class has its own strength and depth, and since J9 its own positions. About 25 of 248 start with a ceiling of 85 or more. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through. Followed without clubs, about 79% of the first round and 17% of rounds 3 to 7 reach 78 or more. Before J6 it was 86% and 14%.
+
+A class that is strong at one position is weaker at others. Each number below is the range that eight in ten of 600 classes fall into.
+
+| In a class of 248 | Before J9 | Now |
+| --- | --- | --- |
+| Potential of 85 or more | 17 to 33 | 15 to 35 |
+| Share of defenders in the best 32 | 22 to 44% | 19 to 50% |
+| Centres with 82 or more | 3 to 10 | 2 to 12 |
+| Defenders with 82 or more | 6 to 15 | 5 to 17 |
+
+The Scouting page and a message at camp say in words how strong a class is at the top, how deep it is and which positions stand out (`draftClass.mts`). They give no ratings and name nobody. "Strong" and "weak" are each said of an eighth to a fifth of all classes.
+
+Measured over 30 seasons in four leagues, averages of the last ten years, against the same run before J8: line averages differ by up to 0.6, players rated 90 or more are 57 in both, and rounds 3 to 7 hold 29% of roster places in both.
 
 ## Scouting
 Rules are in `scouting.mts`. All sizes are our own design.

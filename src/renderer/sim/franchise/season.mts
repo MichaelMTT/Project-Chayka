@@ -71,6 +71,7 @@ import {
 } from "./market.mts";
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
 import { restrictedDay } from "./restricted.mts";
+import { classText, classView } from "./draftClass.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import { keepTotals } from "./totals.mts";
 import type { Focus, Game, League, Player, Position, Ratings, Series, Staff } from "./types.mts";
@@ -584,6 +585,8 @@ function openCamp(l: League) {
   l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
   makeClass(l, l.season);
+  const view = classView(l);
+  if (view) tell(l, "Scouting", `The ${l.season + 1} draft class`, classText(view));
   l.schedule = makeSchedule(
     l,
     l.clubs.map((c) => c.id),

@@ -243,8 +243,13 @@ export function makeClass(l: League, year: number) {
   const date = `${year}-09-15`;
   const count = l.clubs.length * l.config.draftRounds + 24;
   // Some years are stronger at the top, others have more good players further down.
-  const strength = bell(l) * 1.2,
+  const strength = bell(l) * draft.strength,
     deep = clamp(1 + bell(l) * 0.2, 0.6, 1.5);
+  // And some have good centres while others have good defenders. It evens out over the positions,
+  // so a class that is strong somewhere is weaker elsewhere.
+  const lean = { C: bell(l), W: bell(l), D: bell(l), G: bell(l) };
+  const usual =
+    classMix.reduce((n, p) => n + lean[group(p) as keyof typeof lean], 0) / classMix.length;
   for (let i = 0; i < count; i++) {
     const position = pick(l, classMix);
     const rank = i / count;
@@ -258,6 +263,7 @@ export function makeClass(l: League, year: number) {
           draft.base +
             draft.top * Math.exp((-draft.fall * rank) / deep) +
             strength +
+            (lean[group(position) as keyof typeof lean] - usual) * draft.lean +
             bell(l) * draft.luck,
           now + 3,
           growth.most,
