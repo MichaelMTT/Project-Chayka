@@ -568,13 +568,9 @@ export function finishLeague(l: League, supplied = false) {
       const flexible = veterans.reduce((n, p) => n + p.contract!.salary - protectedPay, 0);
       if (target !== used) {
         for (const p of veterans) {
-          const share = flexible
-            ? (p.contract!.salary - protectedPay) / flexible
-            : 1 / veterans.length;
-          p.contract!.salary = Math.max(
-            config.minimum,
-            Math.round((p.contract!.salary + share * (target - used)) / 25000) * 25000,
-          );
+          const share = flexible ? (p.contract!.salary - protectedPay) / flexible : 1 / veterans.length;
+          p.contract!.salary = Math.max(config.minimum,
+            Math.round((p.contract!.salary + share * (target - used)) / 25000) * 25000);
         }
       }
       club.lines = autoLines(own);
