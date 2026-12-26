@@ -2,10 +2,17 @@
 
 Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).
 
-## Next: 0.5.3
+## 0.5.4-beta.1
+
+- Home counts a player on injured reserve once when it calculates average overall.
+- Offer sheets show the last day you can match, the same day shown on the calendar.
+- The Windows installer and portable ZIP include the pictures and tables in Chayka Assets when built with that folder. Starting a career or choosing a roster or folder no longer asks for a permission statement.
+- Still to come in 0.5.4 is the option to let the assistant finish the draft in shortlist order.
+
+## 0.5.3
 
 - A folder with complete lineups can also give a new career its players, head coaches and ratings. The desktop game finds a folder named Chayka Assets by itself. Contracts and extra depth players are made up.
-- Show club logos, club colours, player photos and flags from a folder on your computer. The game ships none and copies none. See [ASSETS](docs/ASSETS.md#your-own-pictures).
+- Show club logos, club colours, player photos and flags from a folder on your computer. See [ASSETS](docs/ASSETS.md#your-own-pictures).
 
 ## 0.5.2, from 0.1.1
 

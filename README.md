@@ -2,9 +2,11 @@
 
 An independent hockey management game for Windows. Run a club for as many seasons as you like: lines and tactics, contracts and the cap, trades, scouting and the draft, staff, and games you can watch or simulate. It needs no other game, no save file, no account and no network.
 
-Clubs and players are original. You can also start from your own roster file.
+The Windows beta includes club logos, flags, portraits and lineups. You can also use original clubs and players or load a roster file.
 
 ## Play
+
+For the private beta, open [Releases](https://github.com/MichaelMTT/Project-Chayka/releases) and choose the installer or portable ZIP for 0.5.4-beta.1. Keep the Chayka Assets folder beside the game. A build from source needs that folder locally to include it.
 
 Unpack `Project-Chayka-<version>-portable.zip` and run `Project Chayka.exe`, or run `Project-Chayka-Setup.exe` to install for your Windows account. Builds are unsigned, so Windows may warn you.
 

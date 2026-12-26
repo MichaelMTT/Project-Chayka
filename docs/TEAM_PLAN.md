@@ -4,7 +4,7 @@ Working paper for the two of us. It stays in this private repository and is not 
 
 The work is cut into small versions. In each one, both of us open **one pull request**, on different files. **Nobody waits.** When your part of a version is up, note it under [changes by version](#changes-by-version) and start your part of the next one. Michael reviews and merges the pull requests later, one at a time, in version order.
 
-A version is closed when both parts are merged. Everything up to 0.5.2 was merged on 2026-12-25. Versions 0.5.3 to 0.6.1 are planned below.
+A version is closed when both parts are merged. Everything through 0.5.3 was merged on 2026-12-25. Versions 0.5.4 to 0.6.1 are planned below.
 
 ## Timeline
 
@@ -26,7 +26,7 @@ A version is closed when both parts are merged. Everything up to 0.5.2 was merge
 | **0.5.0** Prospect leagues | Junior and college leagues where prospects play and score | Nothing yet | 2026-12-25 |
 | **0.5.1** World juniors | A tournament of national junior teams on the match engine, which can be watched | Nothing yet | 2026-12-25 |
 | **0.5.2** Scouting by numbers | Nothing | Show each prospect's league and points on the Scouting page and in the comparison | 2026-12-25 |
-| **0.5.3** Your own pictures | Logos, colours, photos and flags from a folder of the user | Nothing | |
+| **0.5.3** Your own pictures | Logos, colours, photos and flags from a folder of the user | Nothing | 2026-12-25 |
 | **0.5.4** Small fixes | Average overall on Home, and the last day to match an offer sheet | The assistant finishes your draft by your shortlist | |
 | **0.5.5** Leagues abroad | Two or three invented professional leagues, with standings and season lines | Coaches: photos on the Staff page, and flags in the prospect lists | |
 | **0.5.6** Moving abroad | Players sign abroad and come back. Clubs scout and sign them | A page for the leagues abroad | |
@@ -55,7 +55,7 @@ A version is closed when both parts are merged. Everything up to 0.5.2 was merge
 | 0.5.0 | Points add up with the results, careers stay small, the main league does not change | |
 | 0.5.1 | A whole tournament is played, its games can be watched, and nobody plays twice in a day | |
 | 0.5.2 | | The numbers match the League page, and true ratings still never appear |
-| 0.5.3 | The same seed gives the same league without a folder, and no picture is in the package | |
+| 0.5.3 | The same seed gives the same league without a folder, and a build with the folder includes its pictures and tables | |
 | 0.5.4 | A test for each fix that fails without it | A test: listed prospects are taken first, in your order, and the scouts decide after that |
 | 0.5.5 | Points add up with the results, the main league does not change for the same seed, careers stay small | Everything looks as before without a folder |
 | 0.5.6 | Clubs keep to the cap, goals and payroll stay in their ranges over 20 seasons | Every player there can be opened, and Back returns |
@@ -327,7 +327,7 @@ Nothing to do.
 - Choose a folder with pictures under Settings or on the start page, and the game shows its club logos, player photos and flags. A career with invented players can wear the folder's clubs, and go back. Results do not change.
 - A folder with complete lineups also gives a new career its players, head coaches and ratings. Contracts and extra depth are made up. The rules are in `art.mts` and `localRatings.mts`.
 - `create.mts` takes these lineups. A career without them is the same as before for the same seed.
-- The tables are described in [ASSETS](ASSETS.md#your-own-pictures).
+- The tables are described in [ASSETS](ASSETS.md#your-own-pictures). [Pull request 37](https://github.com/MichaelMTT/Project-Chayka/pull/37)
 - For jsim19: `Crest` finds the logo by club name, so pass a whole club or a `name`. New are `Face` and `Flag` in `parts.tsx`.
 
 #### jsim19
@@ -340,10 +340,11 @@ Nothing to do.
 
 - Home shows the right average overall while a player is on injured reserve.
 - The message about an offer sheet names the last day you can match it. The calendar already did.
+- The Windows package picks up Chayka Assets from the project root. [Pull request 38](https://github.com/MichaelMTT/Project-Chayka/pull/38)
 
 #### jsim19
 
-Nothing yet.
+Still open for 0.5.4. The assistant should draft from the shortlist in order, then use the scouts.
 
 ## Prompt for jsim19
 

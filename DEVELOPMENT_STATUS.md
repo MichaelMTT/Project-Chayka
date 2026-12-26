@@ -1,6 +1,6 @@
 # Development status
 
-Last updated 2026-12-25, version 0.5.2. Everything up to 0.5.2 is merged.
+Last updated 2026-12-25, version 0.5.4-beta.1. Everything through 0.5.3 and Michael’s part of 0.5.4 is merged.
 
 ## Works, and was checked
 
@@ -21,11 +21,16 @@ Last updated 2026-12-25, version 0.5.2. Everything up to 0.5.2 is merged.
 | Other professional leagues | No code |
 | Historical scenarios | No code. Design notes only |
 
-## In review: 0.5.3
+## Windows beta
 
 A folder on the user's computer gives logos, photos and flags, and also lineups, head coaches and ratings. Checked with a real folder: 32 lineups, 760 players, 756 photos and 32 coaches. 759 of 760 keep the exact overall. The other one is a centre limited by his faceoffs. `docs/ASSETS.md` describes it.
 
+[PR 37](https://github.com/MichaelMTT/Project-Chayka/pull/37) added the folder support. [PR 38](https://github.com/MichaelMTT/Project-Chayka/pull/38) added packaging and fixed the average overall and offer sheet date. Both passed CI. The beta build passed 229 tests. The asset folder is local, so a clean checkout needs it before packaging.
+
 ## Next
+
+- jsim19 has the 0.5.4 draft assistant. Follow the shortlist first and use the scouts after it runs out.
+- Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
 `docs/TEAM_PLAN.md` holds the versions 0.5.4 to 0.6.1, with an owner for each file.
 
