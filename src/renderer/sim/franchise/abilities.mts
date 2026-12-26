@@ -15,8 +15,11 @@ type Kind = {
   who: string;
   /** Ratings that suit it */
   from: (keyof Ratings)[];
-  /** Added to the fit, so some are rarer than others */
-  rare?: number;
+  /**
+   * How far the ratings have to stand out before it suits a centre, winger or defender. Higher is
+   * rarer. In the player's own spread, see `fit`. Left out means 0.
+   */
+  rare?: Partial<Record<"C" | "W" | "D", number>>;
 };
 export const abilities: Record<AbilityKey, Kind> = {
   burst: {
@@ -24,72 +27,85 @@ export const abilities: Record<AbilityKey, Kind> = {
     about: "Skates faster than the rating says.",
     who: "CWD",
     from: ["skating"],
+    rare: { D: 0.2 },
   },
   edges: {
     name: "Edge work",
     about: "Harder to check off the puck.",
     who: "CWD",
     from: ["skating", "puck"],
+    rare: { C: 0.2, W: 0.2, D: 0.2 },
   },
   release: {
     name: "Quick release",
     about: "Wrist and snap shots beat goalies more often.",
     who: "CWD",
     from: ["shooting"],
+    rare: { C: 0.3, D: 1.3 },
   },
   cannon: {
     name: "Heavy shot",
     about: "Slap shots and one-timers beat goalies more often.",
     who: "CWD",
     from: ["shooting", "physical"],
-    rare: 1,
+    rare: { C: 0.8, W: 0.4, D: 0.3 },
   },
   net: {
     name: "Net-front touch",
     about: "Better on tips and rebounds.",
     who: "CW",
     from: ["physical", "shooting"],
+    rare: { C: 0.6 },
   },
-  tape: { name: "Tape to tape", about: "More accurate passes.", who: "CWD", from: ["passing"] },
+  tape: {
+    name: "Tape to tape",
+    about: "More accurate passes.",
+    who: "CWD",
+    from: ["passing"],
+    rare: { C: 0.3, W: 0.5, D: 0.35 },
+  },
   hands: {
     name: "Soft hands",
     about: "Keeps the puck when a defender reaches.",
     who: "CWD",
     from: ["puck"],
+    rare: { D: 0.3 },
   },
   power: {
     name: "Power forward",
     about: "Wins loose pucks and shoots through pressure.",
     who: "CW",
     from: ["physical", "puck"],
+    rare: { C: 0.6 },
   },
-  draws: { name: "Faceoff ace", about: "Wins more draws.", who: "C", from: ["faceoffs"], rare: 2 },
+  draws: { name: "Faceoff ace", about: "Wins more draws.", who: "C", from: ["faceoffs"] },
   leader: {
     name: "Leader",
     about: "Linemates play better together.",
     who: "CWD",
     from: ["defence", "physical", "passing"],
-    rare: 5,
+    rare: { C: 0.5, W: 0.5, D: 0.7 },
   },
   hitter: {
     name: "Big hitter",
     about: "Hits more often and wins more of them.",
     who: "CWD",
     from: ["physical"],
+    rare: { C: 0.5, W: 0.1 },
   },
   stick: {
     name: "Active stick",
     about: "Takes away more pucks and passes.",
     who: "CWD",
     from: ["defence"],
-    rare: 1,
+    rare: { C: 0.3, W: 0.5, D: 0.3 },
   },
   block: {
     name: "Shot blocker",
     about: "Gets in front of more shots.",
     who: "CWD",
     from: ["defence", "physical"],
-    rare: 1,
+    rare: { C: 0.9, W: 0.9, D: 0.6 },
   },
   reflex: {
     name: "Reflexes",
@@ -114,18 +130,41 @@ export const usual = (good: number) => clamp((good - gifts.from) * gifts.each, 0
 const taste = (p: Player) => (trait(p.id, 21) - 0.5) * 2.2;
 const usualTier = (good: number) => clamp(1.1 + (good - gifts.tierFrom) * gifts.tierEach, 1, 2.7);
 
+const skills = ["skating", "shooting", "passing", "puck", "defence", "physical"] as const;
+/**
+ * Faceoffs do not count towards the spread, because wingers and defenders hardly take any. From this
+ * rating on a centre stands out, up to `most`, so centres with very high ones do not all choose it.
+ */
+const draws = { from: 84, span: 4, most: 0.7 };
+/**
+ * How well an ability suits a player: own strengths, what the position needs and a little luck.
+ * Strengths are measured against the player's own spread, so they also show when the ratings are
+ * close together.
+ */
+export function fit(p: Player, key: AbilityKey) {
+  const { from, rare } = abilities[key],
+    kind = group(p.position),
+    luck = trait(p.id, abilityKeys.indexOf(key) + 40);
+  if (kind === "G") return luck;
+  const base = overall(p);
+  const spread = Math.max(
+    2,
+    Math.sqrt(skills.reduce((n, k) => n + (p.ratings[k] - base) ** 2, 0) / skills.length),
+  );
+  const strength =
+    key === "draws"
+      ? Math.min(draws.most, (p.ratings.faceoffs - draws.from) / draws.span)
+      : // Being good at two things at once is less common than at one.
+        from.reduce((n, k) => n + p.ratings[k] - base, 0) / Math.sqrt(from.length) / spread;
+  return strength - (rare?.[kind as "C" | "W" | "D"] ?? 0) + luck;
+}
 /** The ability that suits the player best and is not held yet */
 function next(p: Player): AbilityKey | undefined {
-  const held = new Set(p.abilities?.map((a) => a.key));
-  const kind = group(p.position),
-    base = overall(p);
+  const held = new Set(p.abilities?.map((a) => a.key)),
+    kind = group(p.position);
   return abilityKeys
     .filter((k) => abilities[k].who.includes(kind) && !held.has(k))
-    .map((k) => {
-      const { from, rare = 0 } = abilities[k];
-      const fit = from.reduce((n, r) => n + p.ratings[r], 0) / from.length - base;
-      return { k, fit: fit - rare + trait(p.id, abilityKeys.indexOf(k) + 40) * 9 };
-    })
+    .map((k) => ({ k, fit: fit(p, k) }))
     .sort((a, b) => b.fit - a.fit)[0]?.k;
 }
 /** What a player brings into a new league. Uses only the player's own id, so it never changes. */
@@ -134,10 +173,13 @@ export function starting(p: Player): Ability[] {
     want = usual(ovr) + taste(p);
   const n = clamp(Math.floor(want + trait(p.id, 22)), 0, 3);
   const q = { ...p, abilities: [] as Ability[] };
-  for (let i = 0; i < n; i++) {
+  // The highest tier goes to what suits the player best.
+  const tiers = Array.from({ length: n }, (_, i) =>
+    clamp(Math.round(usualTier(ovr) + (trait(p.id, 23 + i) - 0.5) * 1.9), 1, 3),
+  ).sort((a, b) => b - a);
+  for (const tier of tiers) {
     const key = next(q);
     if (!key) break;
-    const tier = clamp(Math.round(usualTier(ovr) + (trait(p.id, 23 + i) - 0.5) * 1.9), 1, 3);
     q.abilities.push({ key, tier: tier as Ability["tier"] });
   }
   return q.abilities;
@@ -169,13 +211,18 @@ export function reviewAbilities(l: League) {
         what = `${p.name} earns ${abilities[key].name}`;
       }
     } else if (held && tiers / held < usualTier(ovr) + shape * 0.25 + won * 0.6 + bell(l) * 0.4) {
-      const a = p.abilities.filter((x) => x.tier < 3).sort((x, y) => x.tier - y.tier)[0];
+      const a = p.abilities
+        .filter((x) => x.tier < 3)
+        .sort((x, y) => x.tier - y.tier || fit(p, y.key) - fit(p, x.key))[0];
       if (a && roll(l) < 0.4 + won * 0.5) {
         a.tier++;
         what = `${p.name}: ${abilities[a.key].name} is now ${tierNames[a.tier].toLowerCase()}`;
       }
     } else if (held && (want < held - 1.1 || tiers / held > usualTier(ovr) + 1) && roll(l) < 0.45) {
-      const a = [...p.abilities].sort((x, y) => x.tier - y.tier)[0];
+      // Of two at the same tier, the one that suits the player least goes first.
+      const a = [...p.abilities].sort(
+        (x, y) => x.tier - y.tier || fit(p, x.key) - fit(p, y.key),
+      )[0];
       if (a.tier > 1) a.tier--;
       else p.abilities = p.abilities.filter((x) => x !== a);
       what = `${p.name}: ${abilities[a.key].name} fades`;
