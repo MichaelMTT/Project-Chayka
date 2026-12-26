@@ -226,3 +226,15 @@ test("advancing always reaches the time asked for", async () => {
     assert.ok(g.time >= t);
   }
 });
+
+test("drop-pass entries replay on 0.7.0 and use the new decisions in 0.8.0", async () => {
+  const [{ setup }] = await ready;
+  const { engineFor } = await import("../../src/renderer/sim/engine/registry.mts");
+  const input = setup(3);
+  input.teams[0].tactics.entry = "Drop pass";
+  const play = (version) => engineFor({ id: "blue-line-live", version }).result(input);
+  const old = await play("0.7.0");
+  const current = await play("0.8.0");
+  assert.notDeepEqual(current.events, old.events);
+  assert.deepEqual(await play("0.8.0"), current);
+});

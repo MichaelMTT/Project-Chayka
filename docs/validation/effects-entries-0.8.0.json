@@ -1,0 +1,45 @@
+{
+ "engine": "blue-line-live 0.8.0",
+ "pairs": 300,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "breakout: Up the boards": {
+   "carried": 1.99,
+   "dumped": -1,
+   "passPct": -0.36
+  },
+  "breakout: Stretch pass": {
+   "hits": 1.08,
+   "giveaways": -0.83,
+   "carried": 5.92,
+   "passPct": -3.25
+  },
+  "breakout: Reverse": {
+   "zone": -0.12
+  },
+  "entry: Carry in": {
+   "shots": 2.26,
+   "attempts": 3.5,
+   "carried": 10.15,
+   "dumped": -12.92,
+   "zone": 0.33,
+   "passPct": -0.38
+  },
+  "entry: Dump and chase": {
+   "xg": -0.2,
+   "shots": -2.22,
+   "attempts": -4.84,
+   "hits": 1.35,
+   "giveaways": -0.75,
+   "carried": -11.59,
+   "dumped": 13.51,
+   "zone": -0.45
+  },
+  "entry: Drop pass": {
+   "attempts": -2.09,
+   "carried": 2.73,
+   "dumped": -7.17,
+   "passPct": -0.44
+  }
+ }
+}
