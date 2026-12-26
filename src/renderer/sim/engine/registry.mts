@@ -1,3 +1,4 @@
+import { live070 } from "./frozen/live-0.7.0/index.mts";
 import { SUPPORTED_CONTRACTS, type SimulationEngine } from "./contract.mts";
 import { live020 } from "./frozen/live-0.2.0/index.mts";
 import { live030 } from "./frozen/live-0.3.0/index.mts";
@@ -14,6 +15,7 @@ import { previewEngine } from "./preview.mts";
  */
 const known: SimulationEngine[] = [
   liveEngine,
+  live070,
   live060,
   live050,
   live040,

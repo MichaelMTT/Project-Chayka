@@ -1308,7 +1308,7 @@ export class LiveMatch {
     if (x > 1) {
       const base =
         entry === "Dump and chase"
-          ? 0.62
+          ? (block || press > 0.3 ? 0.47 : 0.11)
           : entry === "Carry in"
             ? 0.07
             : entry === "Drop pass"
@@ -1323,9 +1323,9 @@ export class LiveMatch {
           (t.special === "pp" ? 0.12 : 0)
       )
         return this.dump(p, t, d, s);
-      if (entry === "Drop pass" && x > 8 && rng() < 0.5) {
+      if (entry === "Drop pass" && x > 8 && (block > 0 || press > 0.2) && rng() < 0.42) {
         const back = t.ice
-          .filter((q) => q !== p && (q.x - p.x) * d < -5)
+          .filter((q) => q !== p && q.down <= this.tick && (q.x - p.x) * d < -5 && gap(q, p) <= 23)
           .sort((a, b) => gap(a, p) - gap(b, p))[0];
         if (back) return this.send(p, back, t, press);
       }
