@@ -849,6 +849,11 @@ ol.fx-list li:not(:has(*))::before {
   border: 0;
   text-align: left;
 }
+.fx-scenario {
+  display: grid;
+  gap: 0.8rem;
+  max-width: 40rem;
+}
 .fx-form {
   display: grid;
   gap: 0.5rem;

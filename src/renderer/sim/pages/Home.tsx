@@ -23,6 +23,7 @@ import { ClubCell, Name } from "../ui/bits";
 import { Crest, Empty } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
 import { LatestNews } from "./Inbox";
+import { ScenarioStatus } from "./Scenarios";
 
 export function Home({ l }: { l: League }) {
   const { busy } = useFranchise();
@@ -149,6 +150,7 @@ export function Home({ l }: { l: League }) {
           {stop.text} <button onClick={() => go(stop.page as Page)}>Open {stop.page}</button>
         </p>
       )}
+      <ScenarioStatus l={l} />
       <div className="fx-strip" aria-label="Schedule">
         {strip.map((g) => {
           const home = g.home === l.user,

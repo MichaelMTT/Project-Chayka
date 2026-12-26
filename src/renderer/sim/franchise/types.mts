@@ -412,6 +412,8 @@ export type League = {
     bronze: string;
     best?: { playerId: string; name: string; nation: string; g: number; a: number };
   }[];
+  /** A start with a goal, from scenarios.mts. `until` is the last season to reach it. */
+  scenario?: { id: string; until: number; result?: { season: number; met: boolean } };
   serial: number;
 };
 /** What a watched game needs to be replayed. Kept outside the career file. */

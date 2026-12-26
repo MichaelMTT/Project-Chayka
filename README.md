@@ -45,5 +45,6 @@ npm start
 | [PLAYER_VALUATION](docs/PLAYER_VALUATION.md) | Goals and wins above replacement |
 | [TESTING](docs/TESTING.md) | Tests, labs and results |
 | [ASSETS](docs/ASSETS.md) | Where every font, name and picture comes from |
-| [WORLD_SIMULATION](docs/WORLD_SIMULATION.md), [HISTORICAL_SCENARIOS](docs/HISTORICAL_SCENARIOS.md) | Plans only. Nothing is built |
+| [WORLD_SIMULATION](docs/WORLD_SIMULATION.md) | Plans only. Nothing is built |
+| [HISTORICAL_SCENARIOS](docs/HISTORICAL_SCENARIOS.md) | Scenarios, and the plan for other eras |
 | [MIGRATION](MIGRATION.md), [DECISIONS](DECISIONS.md), [CHANGELOG](CHANGELOG.md) | Where the code came from, why, and what changed |
