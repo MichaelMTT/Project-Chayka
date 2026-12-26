@@ -21,6 +21,10 @@ Last updated 2026-12-25, version 0.5.2. Everything up to 0.5.2 is merged.
 | Other professional leagues | No code |
 | Historical scenarios | No code. Design notes only |
 
+## In review: 0.5.3
+
+A folder on the user's computer gives logos, photos and flags, and also lineups, head coaches and ratings. Checked with a real folder: 32 lineups, 760 players, 756 photos and 32 coaches. 759 of 760 keep the exact overall. The other one is a centre limited by his faceoffs. The folder is ignored by Git and never in the package. `docs/ASSETS.md` describes it.
+
 ## Next
 
 The plan ends at 0.5.2. `ROADMAP.md` has what comes after it: other professional leagues, then history. Add the next versions to `docs/TEAM_PLAN.md` first, with an owner for each file.

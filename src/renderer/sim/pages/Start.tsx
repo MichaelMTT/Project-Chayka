@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { clubName, recordText2 } from "./text";
-import { clubSeeds, conferences, divisions } from "../franchise/names.mts";
+import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
+import { ratingSummary } from "../franchise/localRatings.mts";
+import { conferences } from "../franchise/names.mts";
 import { checkConfig, createLeague, defaultConfig } from "../franchise/create.mts";
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import type { Config } from "../franchise/types.mts";
 import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
+import { canUseArt, useArt } from "../ui/art";
+import { ArtFolder } from "../ui/ArtFolder";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Crest, Pick } from "../ui/parts";
 import { Backups } from "../ui/Backups";
 import { demo, enter, fail, remove, useFranchise } from "../ui/store";
 
 export function Start() {
+  const art = useArt((s) => s.art);
   const [making, setMaking] = useState(false);
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -37,7 +42,12 @@ export function Start() {
         <button onClick={() => file.current?.click()}>Import a career</button>
         <button
           onClick={() => {
-            const l = createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, seed: 47 });
+            const looks = art && looksFor(art, 32);
+            const teams = art && looks ? localTeams(art, looks) : undefined;
+            if (teams && !confirm("I own this roster data or have permission to use it.")) return;
+            const l = teams
+              ? createLeague({ ...defaultConfig(), name: "NHL", seed: 47 }, undefined, teams)
+              : createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, seed: 47 });
             void demo(setupFor(l, l.schedule[0]));
           }}
         >
@@ -108,35 +118,51 @@ export function Start() {
           ),
         )}
       </ul>
+      {canUseArt && (
+        <section>
+          <h2>Your own pictures</h2>
+          <ArtFolder />
+        </section>
+      )}
     </main>
   );
 }
 function Create({ onBack }: { onBack: () => void }) {
-  const [c, setConfig] = useState<Config>(defaultConfig);
-  const [short, setShort] = useState("NOR");
+  const art = useArt((s) => s.art);
+  const [c, setConfig] = useState<Config>(() => {
+    const base = defaultConfig();
+    const looks = art && looksFor(art, base.clubs);
+    return art && looks && localTeams(art, looks) ? { ...base, name: "NHL" } : base;
+  });
+  const [id, setId] = useState("NOR");
+  const [own, setOwn] = useState(true);
   const [data, setData] = useState<Checked | null>(null);
   const [agreed, agree] = useState(false);
   const [error, setError] = useState("");
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
+  const looks = art && looksFor(art, c.clubs);
+  const teams = !data && own && art && looks ? localTeams(art, looks) : undefined;
+  const plain = originalLooks(c.clubs);
+  // The id is the short name of the original club, whatever the club looks like.
   const clubs = data
     ? data.file.clubs.map((x) => ({
+        id: x.short,
         city: x.city,
         nickname: x.nickname,
         short: x.short,
         field: x.field ?? "#38383c",
         trim: x.trim ?? "#d6d6da",
+        division: x.division ?? "",
       }))
-    : clubSeeds
-        .slice(0, c.clubs)
-        .map(([city, nickname, s, field, trim]) => ({ city, nickname, short: s, field, trim }));
+    : (own && looks ? looks : plain).map((x, i) => ({ ...x, id: plain[i].short }));
   const per = Math.max(1, clubs.length / 4);
-  const chosen = clubs.some((x) => x.short === short) ? short : clubs[0]?.short;
+  const chosen = clubs.some((x) => x.id === id) ? id : clubs[0]?.id;
   const config = data ? { ...c, clubs: data.file.clubs.length as Config["clubs"] } : c;
   const wrong = [
     ...checkConfig(config),
     ...(data?.errors ?? []),
-    ...(data && !agreed ? ["Confirm that you may use this data."] : []),
+    ...((data || teams) && !agreed ? ["Confirm that you may use this data."] : []),
   ];
   const amount = (k: "cap" | "floor" | "minimum", label: string) => (
     <div className="fx-field">
@@ -168,10 +194,15 @@ function Create({ onBack }: { onBack: () => void }) {
   function create() {
     setError("");
     try {
+      const made = () => createLeague(c, chosen.toLowerCase());
       enter(
         data
           ? leagueFromFile(config, data, chosen, "The user confirmed they may use this data.")
-          : createLeague(c, chosen.toLowerCase()),
+          : teams
+            ? createLeague(c, chosen.toLowerCase(), teams)
+            : own && looks
+              ? dress(made(), looks)
+              : made(),
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -187,15 +218,11 @@ function Create({ onBack }: { onBack: () => void }) {
             {[0, 1, 2, 3].map((d) => (
               <fieldset key={d}>
                 <legend>
-                  {data?.file.clubs[d * per]?.division ?? divisions[d]}{" "}
+                  {clubs[d * per]?.division || originalLooks(32)[d * 8].division}{" "}
                   <span className="fx-muted">{conferences[d]}</span>
                 </legend>
                 {clubs.slice(d * per, (d + 1) * per).map((x) => (
-                  <button
-                    key={x.short}
-                    aria-pressed={x.short === chosen}
-                    onClick={() => setShort(x.short)}
-                  >
+                  <button key={x.id} aria-pressed={x.id === chosen} onClick={() => setId(x.id)}>
                     <Crest club={x} size={34} />
                     <span>
                       {x.city} <b>{x.nickname}</b>
@@ -221,6 +248,25 @@ function Create({ onBack }: { onBack: () => void }) {
                 put({ clubs: +v as Config["clubs"], playoffClubs: Math.min(c.playoffClubs, +v) })
               }
             />
+          )}
+          {!data && looks && (
+            <label className="fx-check">
+              <input
+                type="checkbox"
+                checked={own}
+                onChange={(e) => {
+                  setOwn(e.target.checked);
+                  if (c.name === "NHL" || c.name === "Chayka League")
+                    put({
+                      name:
+                        e.target.checked && art && looks && localTeams(art, looks)
+                          ? "NHL"
+                          : "Chayka League",
+                    });
+                }}
+              />{" "}
+              Use the clubs and available players from my art folder
+            </label>
           )}
           {number("games", "Games per club")}
           <Pick
@@ -263,7 +309,11 @@ function Create({ onBack }: { onBack: () => void }) {
           <p className="fx-muted">
             {data
               ? `${data.file.name}: ${data.file.clubs.length} clubs, ${data.file.players.length} players`
-              : "Original Project Chayka clubs and players."}
+              : teams
+                ? `NHL · ${teams.length} teams · ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
+                : own && looks
+                  ? "Folder clubs with generated players."
+                  : "Original Project Chayka clubs and players."}
           </p>
           <label className="fx-file">
             Use your own roster file (.json or .csv)
@@ -284,9 +334,9 @@ function Create({ onBack }: { onBack: () => void }) {
               }}
             />
           </label>
-          {data && (
+          {(data || teams) && (
             <>
-              {data.notes.map((n) => (
+              {data?.notes.map((n) => (
                 <p key={n} className="fx-muted">
                   {n}
                 </p>
@@ -295,7 +345,16 @@ function Create({ onBack }: { onBack: () => void }) {
                 <input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} />{" "}
                 I own this data or have permission to use it.
               </label>
-              <button onClick={() => setData(null)}>Use the original players instead</button>
+              {data && (
+                <button
+                  onClick={() => {
+                    setData(null);
+                    agree(false);
+                  }}
+                >
+                  Use default players instead
+                </button>
+              )}
             </>
           )}
           {(error || wrong[0]) && (

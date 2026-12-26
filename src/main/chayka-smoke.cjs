@@ -1,6 +1,6 @@
 // Plays through the built game in its own window: start a career, sign, simulate, reload, continue.
 // Run by "electron . --smoke" and by the packaged app with --smoke. Uses a new, empty data folder.
-const { app } = require("electron");
+const { app, nativeImage } = require("electron");
 const fs = require("node:fs"),
   path = require("node:path");
 
@@ -15,7 +15,25 @@ const helpers = `
   window.press = async (t) => { (await until("button " + t, () => button(t), 15000)).click(); await wait(80); };
   window.head = () => document.querySelector(".club-wire")?.innerText.replace(/\\s+/g, " ") + " " + document.querySelector("time")?.dateTime;
   true`;
-module.exports = async (win) => {
+/** A folder of pictures made here, with invented clubs, to try the art folder with. */
+module.exports.makeArt = (data) => {
+  const folder = path.join(data, "Test art");
+  fs.mkdirSync(path.join(folder, "data"), { recursive: true });
+  const dot = nativeImage.createFromBitmap(Buffer.alloc(64 * 64 * 4, 200), {
+    width: 64,
+    height: 64,
+  });
+  fs.writeFileSync(path.join(folder, "dot é.png"), dot.toPNG());
+  const rows = Array.from({ length: 32 }, (_, i) =>
+    ["Test", "Club " + i, "T" + i, "#204060", "#80c0f0", "Group " + (i >> 3), "dot é.png"].join(),
+  );
+  fs.writeFileSync(
+    path.join(folder, "data/clubs.csv"),
+    ["city,nickname,short,field,trim,division,logo_file", ...rows].join("\n"),
+  );
+  fs.writeFileSync(path.join(data, "art.json"), JSON.stringify({ folder }));
+};
+module.exports.play = async (win) => {
   const run = (code) => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
   const errors = [];
   win.webContents.on("console-message", (e) => e.level === "error" && errors.push(e.message));
@@ -25,6 +43,13 @@ module.exports = async (win) => {
     out.steps.push({ name, result: await run(code), ms: Date.now() - at });
   };
   await run(helpers);
+  await step(
+    "art folder",
+    `await press("New career"); await until("a logo", () => document.querySelector(".fx-pickclub img")?.naturalWidth);
+     if (!document.querySelector(".fx-pickclub").innerText.includes("Club 31")) throw Error("The folder's clubs are missing");
+     const outside = new Image(); outside.src = "chayka-art://folder/..%2Fart.json"; await outside.decode().then(() => { throw Error("A file outside was read") }, () => 0);
+     await press("Back"); return "ok"`,
+  );
   await step(
     "new career",
     `await press("New career"); await press("Start career"); await until("home", head); return head()`,

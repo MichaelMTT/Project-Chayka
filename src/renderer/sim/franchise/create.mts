@@ -1,3 +1,5 @@
+import { ratingSummary } from "./localRatings.mts";
+import type { Identity, LocalTeam } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
 import { scheduleAffiliates } from "./affiliate.mts";
 import {
@@ -168,9 +170,10 @@ export function makePlayer(
   target: number,
   age: number,
   date: string,
+  imported?: Ratings,
 ): Player {
   const who = person(() => roll(l));
-  const ratings = makeRatings(l, position, target);
+  const ratings = imported ? { ...imported } : makeRatings(l, position, target);
   const now = qualityOf(overallAs(ratings, position));
   // Someone who is already a star at 22 has less left to gain than an average player.
   const room =
@@ -227,8 +230,8 @@ export function makeContract(l: { rng: number }, p: Player, age: number, c: Pick
   };
 }
 /** Gives everyone in a club a different number. */
-export function fixNumbers(l: { rng: number }, players: Player[]) {
-  const used = new Set<number>();
+export function fixNumbers(l: { rng: number }, players: Player[], reserved: number[] = []) {
+  const used = new Set(reserved);
   for (const p of [...players].sort((a, b) => overall(b) - overall(a))) {
     while (used.has(p.number) || p.number < 1 || p.number > 98) p.number = between(l, 2, 98);
     used.add(p.number);
@@ -370,38 +373,99 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
     serial: 0,
   };
 }
-export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase()): League {
+export function createLeague(
+  config: Config,
+  user = clubSeeds[0][2].toLowerCase(),
+  teams?: LocalTeam[],
+): League {
   const box = { rng: config.seed >>> 0 };
   const per = config.clubs / 4;
   const clubs = clubSeeds
     .slice(0, config.clubs)
     .map((seed, i) => makeClub(box, seed[2].toLowerCase(), seed, Math.floor(i / per)));
+  if (teams) clubs.forEach((club, i) => Object.assign(club, teams[i].look));
   const l = emptyLeague(config, clubs, box.rng);
   if (!clubs.some((c) => c.id === user)) throw Error("Choose a club in this league.");
   l.user = user;
-  for (const club of clubs) {
+  for (const [i, club] of clubs.entries()) {
+    const local = teams?.[i];
     const tilt = bell(l) * 1.1;
     club.plan = tilt > 1 ? "Contending" : tilt < -1.2 ? "Rebuilding" : "Building";
-    const add = (position: Position, target: number, age: number, status: "club" | "minors") => {
+    const add = (
+      position: Position,
+      target: number,
+      age: number,
+      status: "club" | "minors",
+      identity?: Identity,
+    ) => {
       const p = makePlayer(
         l,
         position,
         Math.round(ratingFor(clamp(target, 50, depth.best))),
         age,
         l.date,
+        identity?.ratings,
       );
+      if (identity) {
+        const { ratings, ...bio } = identity;
+        Object.assign(p, bio);
+        if (ratings) p.potential = Math.max(p.potential, overall(p));
+      }
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
       l.players[p.id] = p;
+      return p;
     };
-    for (const [[position], list] of lineup)
-      for (const [t, spread] of list)
-        add(
-          position,
-          Math.min(depth.best, t + tilt + bell(l) * spread),
-          clamp(Math.round(27 + bell(l) * 4), 20, 38),
-          "club",
+    if (local) {
+      // Fill the 20 required positions first, then scratches. Keep each player's actual position.
+      const rated = local.players.every((p) => p.ratings);
+      const remaining = [...local.players];
+      if (rated)
+        remaining.sort(
+          (a, b) => overallAs(b.ratings!, b.position) - overallAs(a.ratings!, a.position),
         );
+      const unit = (pos: Position) => (pos === "G" ? "G" : pos.endsWith("D") ? "D" : "F");
+      let active = 0;
+      for (const [[slot], list] of lineup)
+        for (const [target, spread] of list) {
+          if (active >= config.roster || !remaining.length) break;
+          let index = rated
+            ? active >= 20
+              ? 0
+              : remaining.findIndex((p) => unit(p.position) === unit(slot))
+            : remaining.findIndex((p) => p.position === slot);
+          if (index < 0) index = remaining.findIndex((p) => group(p.position) === group(slot));
+          if (index < 0 && (slot === "C" || slot.endsWith("W")))
+            index = remaining.findIndex((p) => p.position === "C" || p.position.endsWith("W"));
+          if (index < 0 && active < 20) throw Error("Incomplete lineup for " + club.nickname);
+          const [p] = remaining.splice(Math.max(0, index), 1);
+          add(
+            p.position,
+            Math.min(depth.best, target + tilt + bell(l) * spread),
+            ageOn(p.birth, l.date),
+            "club",
+            p,
+          );
+          active++;
+        }
+      for (const p of remaining)
+        add(
+          p.position,
+          depth.minors[0] + bell(l) * depth.minors[1],
+          ageOn(p.birth, l.date),
+          "minors",
+          p,
+        );
+    } else
+      for (const [[position], list] of lineup)
+        for (const [t, spread] of list)
+          add(
+            position,
+            Math.min(depth.best, t + tilt + bell(l) * spread),
+            clamp(Math.round(27 + bell(l) * 4), 20, 38),
+            "club",
+          );
+    const reserves: Player[] = [];
     for (const position of [
       "C",
       "C",
@@ -416,11 +480,20 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
       "G",
       "G",
     ] as Position[])
-      add(position, depth.minors[0] + bell(l) * depth.minors[1], between(l, 19, 25), "minors");
-    fixNumbers(
-      l,
-      Object.values(l.players).filter((p) => p.clubId === club.id),
-    );
+      reserves.push(
+        add(position, depth.minors[0] + bell(l) * depth.minors[1], between(l, 19, 25), "minors"),
+      );
+    if (local)
+      fixNumbers(
+        l,
+        reserves,
+        local.players.map((p) => p.number),
+      );
+    else
+      fixNumbers(
+        l,
+        Object.values(l.players).filter((p) => p.clubId === club.id),
+      );
   }
   for (let i = 0; i < config.clubs * 3; i++) {
     const p = makePlayer(
@@ -433,6 +506,17 @@ export function createLeague(config: Config, user = clubSeeds[0][2].toLowerCase(
     l.players[p.id] = p;
   }
   finishLeague(l);
+  if (teams) {
+    l.source = {
+      kind: "import",
+      label: ratingSummary(teams) + " and simulated contracts",
+      statement: "The user confirmed they may use this data.",
+    };
+    teams.forEach(({ coach }, i) => {
+      const head = l.staff.find((s) => s.clubId === clubs[i].id && s.role === "Head coach");
+      if (head && coach) head.name = coach;
+    });
+  }
   return l;
 }
 /** One generated player in eight comes from the area of a club in the league. */

@@ -1,10 +1,85 @@
 import { bands } from "../franchise/scale.mts";
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { faceOf, plain } from "../franchise/art.mts";
 import type { Club } from "../franchise/types.mts";
+import { pictureUrl, useArt } from "./art";
 
-type Look = { short: string; field: string; trim: string };
-/** Original clubs have no logo artwork, so the crest is drawn from their colours and letters. */
+type Look = {
+  short: string;
+  field: string;
+  trim: string;
+  city?: string;
+  nickname?: string;
+  name?: string;
+};
+/** A picture from the user's folder, or what the game draws itself when there is none. */
+function Picture({
+  file,
+  size,
+  className,
+  children,
+}: {
+  file: string | undefined;
+  size: number;
+  className: string;
+  children: ReactNode;
+}) {
+  const turn = useArt((s) => s.turn);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [file, turn]);
+  if (!file || broken) return children;
+  return (
+    <img
+      className={className}
+      src={pictureUrl(file, size, turn)}
+      width={size}
+      height={size}
+      alt=""
+      loading="lazy"
+      onError={() => setBroken(true)}
+    />
+  );
+}
 export function Crest({ club, size = 28 }: { club: Look; size?: number }) {
+  const art = useArt((s) => s.art);
+  const name = club.name ?? (club.city ?? "") + (club.nickname ?? "");
+  return (
+    <Picture
+      file={name ? art?.logos.get(plain(name)) : undefined}
+      size={size}
+      className="fx-crest fx-logo"
+    >
+      <Drawn club={club} size={size} />
+    </Picture>
+  );
+}
+/** Only for players the folder has a photo of */
+export function Face({ p, size }: { p: { name: string; birth: string }; size: number }) {
+  const art = useArt((s) => s.art);
+  return (
+    <Picture file={art ? faceOf(art, p) : undefined} size={size} className="fx-face">
+      {null}
+    </Picture>
+  );
+}
+export function Flag({
+  nation,
+  size = 22,
+  children = null,
+}: {
+  nation: string;
+  size?: number;
+  children?: ReactNode;
+}) {
+  const art = useArt((s) => s.art);
+  return (
+    <Picture file={art?.flags.get(nation)} size={size} className="fx-flag">
+      {children}
+    </Picture>
+  );
+}
+/** Original clubs have no logo artwork, so the crest is drawn from their colours and letters. */
+function Drawn({ club, size }: { club: Look; size: number }) {
   const id = useId();
   return (
     <svg className="fx-crest" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">

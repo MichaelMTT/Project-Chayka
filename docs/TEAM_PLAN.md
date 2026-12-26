@@ -26,6 +26,7 @@ A version is closed when both parts are merged. Everything up to 0.5.2 was merge
 | **0.5.0** Prospect leagues | Junior and college leagues where prospects play and score | Nothing yet | 2026-12-25 |
 | **0.5.1** World juniors | A tournament of national junior teams on the match engine, which can be watched | Nothing yet | 2026-12-25 |
 | **0.5.2** Scouting by numbers | Nothing | Show each prospect's league and points on the Scouting page and in the comparison | 2026-12-25 |
+| **0.5.3** Your own pictures | Logos, colours, photos and flags from a folder of the user | Nothing | |
 
 **Version numbers.** The last number goes up for a small step that changes little in how the game plays. The middle number goes up when the game plays differently or gets a new area. Plans after 0.5.2 are in the [roadmap](../ROADMAP.md).
 
@@ -70,6 +71,7 @@ The owner may edit the file during that version. Anyone else asks first.
 | 0.5.0 | New `world.mts`, `worldClubs.mts`, `World.tsx`. One line each in `season.mts`, `League.tsx`, `PlayerPage.tsx` | |
 | 0.5.1 | New tournament files, `world.mts`, `season.mts`, `store.ts` | |
 | 0.5.2 | No game code | `Scouting.tsx`, `ProspectCompare.tsx` |
+| 0.5.3 | New art files, `localRatings.mts`, `create.mts`, `parts.tsx`, `Start.tsx`, `SettingsPage.tsx`, the desktop program and the package script | No game code |
 
 In 0.1.3 both of us come near `market.mts`, because it reads `career` for games played. Michael makes that one change for jsim19.
 
@@ -298,6 +300,20 @@ Nothing to do.
 - The numbers are the season lines of the League page, read by `prospectNumbers.mts`. A test compares both pages. Another checks that a row holds only the scouts' ranges and results.
 - The inbox opens the World juniors tab for its two messages, and the calendar shows the tournament.
 - For Michael: this branch brings your 0.4.0 to 0.5.1 together with my 0.2.3 to 0.3.1. Two lists had conflicts, in `types.mts` and `League.tsx`. No game code of yours changed.
+
+### 0.5.3
+
+#### Michael
+
+- Choose a folder with pictures under Settings or on the start page, and the game shows its club logos, player photos and flags. A career with invented players can wear the folder's clubs, and go back. Results do not change.
+- A folder with complete lineups also gives a new career its players, head coaches and ratings. You confirm that you may use them. Contracts and extra depth are made up. The rules are in `art.mts` and `localRatings.mts`.
+- `create.mts` takes these lineups. A career without them is the same as before for the same seed.
+- The package holds no picture. Each of us needs a folder of our own. The tables are described in [ASSETS](ASSETS.md#your-own-pictures).
+- For jsim19: `Crest` finds the logo by club name, so pass a whole club or a `name`. New are `Face` and `Flag` in `parts.tsx`.
+
+#### jsim19
+
+Nothing to do.
 
 ## Prompt for jsim19
 

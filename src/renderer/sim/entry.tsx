@@ -13,6 +13,7 @@ import "../styles/arena.css";
 import "../styles/rink.css";
 import "./sim.css";
 import { App } from "./App";
+import { readArt } from "./ui/art";
 import { pooled } from "./engine/pool.mts";
 import { engine, registerEngine } from "./engine/registry.mts";
 
@@ -23,4 +24,6 @@ registerEngine(
   ),
 );
 
-createRoot(document.getElementById("root")!).render(<App />);
+readArt()
+  .catch((e) => console.warn("The art folder could not be read.", e))
+  .finally(() => createRoot(document.getElementById("root")!).render(<App />));

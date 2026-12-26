@@ -16,3 +16,5 @@ _SaveData/
 *.pfx
 .pytest_cache/
 .DS_Store
+
+/Chayka Assets/

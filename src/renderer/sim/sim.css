@@ -140,6 +140,42 @@
   display: block;
   flex: none;
 }
+.fx-logo,
+.fx-flag {
+  object-fit: contain;
+}
+.fx-flag {
+  display: inline-block;
+  flex: none;
+  margin-right: 0.45rem;
+  vertical-align: middle;
+}
+.fx-club .fx-flag {
+  margin: 0;
+}
+.fx-face {
+  display: inline-block;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: #ffffff1c;
+  object-fit: cover;
+  /* Closer to the face, because these are small. */
+  object-view-box: inset(8% 28% 22%);
+  vertical-align: middle;
+}
+.fx-player .fx-face {
+  object-view-box: none;
+  align-self: end;
+  width: auto;
+  height: clamp(7rem, 12vw, 11rem);
+  margin: 0 0 -1.1rem;
+  border-radius: 0;
+  background: none;
+  object-fit: contain;
+}
 .fx-name {
   display: inline;
   padding: 0;

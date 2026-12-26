@@ -2,6 +2,11 @@
 
 Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).
 
+## Next: 0.5.3
+
+- A folder with complete lineups can also give a new career its players, head coaches and ratings. The desktop game finds a folder named Chayka Assets by itself. Contracts and extra depth players are made up.
+- Show club logos, club colours, player photos and flags from a folder on your computer. The game ships none and copies none. See [ASSETS](docs/ASSETS.md#your-own-pictures).
+
 ## 0.5.2, from 0.1.1
 
 Versions 0.1.1 to 0.5.2 were merged together on 2026-12-25. The details, by version and person, are in the [team plan](docs/TEAM_PLAN.md#changes-by-version).

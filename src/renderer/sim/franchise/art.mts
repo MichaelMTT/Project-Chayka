@@ -1,0 +1,194 @@
+import { localRatings, type LocalRatings } from "./localRatings.mts";
+import { clubName } from "./core.mts";
+import { parseCsv } from "./importer.mts";
+import { clubSeeds, divisions } from "./names.mts";
+import type { Position } from "../engine/contract.mts";
+import type { League, Player } from "./types.mts";
+
+/**
+ * Pictures from a folder on this computer that the user chose. The game ships none of them, and
+ * draws its own crests without them. docs/ASSETS.md describes the tables.
+ */
+export type ArtTable = "clubs" | "teams" | "players" | "nations" | "coaches" | "ratings";
+export type Tables = Partial<Record<ArtTable, string>>;
+export type Look = {
+  city: string;
+  nickname: string;
+  short: string;
+  field: string;
+  trim: string;
+  division: string;
+};
+export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
+  Partial<LocalRatings>;
+export type LocalTeam = { look: Look; players: Identity[]; coach?: string };
+export type Art = {
+  teams: Map<string, LocalTeam>;
+  /** Clubs a career can wear, eight to a division */
+  clubs: Look[];
+  /** By club name */
+  logos: Map<string, string>;
+  /** By player name and birth date */
+  faces: Map<string, string>;
+  /** By nation code */
+  flags: Map<string, string>;
+};
+/** Letters and digits only, so accents, dots and capitals do not matter. */
+export const plain = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .toLowerCase();
+const isPicture = (f: string | undefined): f is string =>
+  !!f && /^[^\\:]+\.(png|jpe?g)$/i.test(f) && !f.startsWith("/") && !f.split("/").includes("..");
+function rows(text: string | undefined): Record<string, string>[] {
+  if (!text) return [];
+  const [head, ...rest] = parseCsv(text);
+  return rest.map((r) => Object.fromEntries((head ?? []).map((h, i) => [h, r[i] ?? ""])));
+}
+
+/** Rows that cannot be used are left out, and the game draws those crests itself. */
+export function artFrom(t: Tables): Art {
+  const art: Art = {
+    teams: new Map(),
+    clubs: [],
+    logos: new Map(),
+    faces: new Map(),
+    flags: new Map(),
+  };
+  const shorts = new Set<string>();
+  for (const r of rows(t.clubs)) {
+    const look: Look = {
+      city: (r.city ?? "").slice(0, 40),
+      nickname: (r.nickname ?? "").slice(0, 40),
+      short: (r.short ?? "").slice(0, 4).toUpperCase(),
+      field: r.field ?? "",
+      trim: r.trim ?? "",
+      division: (r.division ?? "").slice(0, 30),
+    };
+    if (!look.nickname || !look.short || shorts.has(look.short)) continue;
+    if (![look.field, look.trim].every((c) => /^#[0-9a-f]{6}$/i.test(c))) continue;
+    shorts.add(look.short);
+    art.clubs.push(look);
+    if (isPicture(r.logo_file)) art.logos.set(plain(look.city + look.nickname), r.logo_file);
+  }
+  // The first team with a name keeps it. Later ones are older or special versions.
+  for (const r of rows(t.teams)) {
+    const key = plain(r.name ?? "");
+    if (key && isPicture(r.logo_file) && !art.logos.has(key)) art.logos.set(key, r.logo_file);
+  }
+  const countries = new Map<string, string>();
+  for (const r of rows(t.nations)) {
+    const id = r.flag_file?.match(/(?:^|\/)f(\d+)\.png$/i)?.[1];
+    if (id && r.nation) countries.set(id, r.nation.toUpperCase());
+  }
+  for (const look of art.clubs)
+    art.teams.set(plain(look.city + look.nickname), { look, players: [] });
+  for (const r of rows(t.coaches)) {
+    const team = art.teams.get(plain(r.team ?? ""));
+    if (team && r.first_name && r.last_name) team.coach = r.first_name + " " + r.last_name;
+  }
+  const profileKey = (r: Record<string, string>) =>
+    [r.game_id, r.birth_date, r.portrait_id].join("|");
+  const profiles = new Map(rows(t.ratings).map((r) => [profileKey(r), r]));
+  const seen = new Set<string>();
+  for (const r of rows(t.players)) {
+    const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
+    if (key && r.birth_date && isPicture(r.portrait_file))
+      art.faces.set(key + r.birth_date, r.portrait_file);
+    const team = art.teams.get(plain(r.team ?? ""));
+    if (!team || plain(r.league ?? "") !== "nhl" || r.legend === "1") continue;
+    const id = key + r.birth_date;
+    if (
+      !r.first_name ||
+      !r.last_name ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(r.birth_date) ||
+      !Number.isFinite(Date.parse(r.birth_date)) ||
+      !["C", "LW", "RW", "LD", "RD", "G"].includes(r.position) ||
+      !Number.isInteger(+r.jersey) ||
+      +r.jersey < 1 ||
+      +r.jersey > 98 ||
+      seen.has(id)
+    )
+      continue;
+    seen.add(id);
+    const profile = profiles.get(profileKey(r));
+    team.players.push({
+      ...(profile && localRatings(profile, r.position as Position)),
+      name: r.first_name + " " + r.last_name,
+      birth: r.birth_date,
+      number: +r.jersey,
+      position: r.position as Position,
+      nation: countries.get(r.country_id) ?? "UNK",
+    });
+  }
+  for (const r of rows(t.nations))
+    if (r.nation && isPicture(r.flag_file)) art.flags.set(r.nation.toUpperCase(), r.flag_file);
+  return art;
+}
+/** A photo belongs to one person, so an invented player with the same name does not get it. */
+export const faceOf = (art: Art, p: { name: string; birth: string }) =>
+  art.faces.get(plain(p.name) + p.birth);
+
+/** One look for each place in the league, or null when the folder has too few clubs. */
+export function looksFor(art: Art, clubs: number): Look[] | null {
+  const groups = [...new Set(art.clubs.map((c) => c.division))].map((d) =>
+    art.clubs.filter((c) => c.division === d),
+  );
+  const per = clubs / 4;
+  return groups.length >= 4 && groups.slice(0, 4).every((g) => g.length >= per)
+    ? groups.slice(0, 4).flatMap((g) => g.slice(0, per))
+    : null;
+}
+export const originalLooks = (clubs: number): Look[] =>
+  clubSeeds.slice(0, clubs).map(([city, nickname, short, field, trim], i) => ({
+    city,
+    nickname,
+    short,
+    field,
+    trim,
+    division: divisions[Math.floor(i / (clubs / 4))],
+  }));
+/**
+ * Gives every club another name, colours and division name. Ids, players, results and the seed stay,
+ * so nothing plays differently. Messages use the new names too.
+ */
+export function dress(o: League, looks: Look[]): League {
+  if (o.source.kind !== "original") throw Error("This career has clubs of its own.");
+  if (looks.length !== o.clubs.length) throw Error("There is not one look for every club.");
+  const l = structuredClone(o);
+  const names = new Map<string, string>();
+  l.clubs.forEach((c, i) => {
+    const { city, nickname, short, field, trim, division } = looks[i];
+    const was = clubName(c);
+    Object.assign(c, { city, nickname, short, field, trim, division });
+    names.set(was, clubName(c));
+  });
+  const swap = (s: string) => {
+    for (const [was, now] of names) s = s.replaceAll(was, now);
+    return s;
+  };
+  for (const n of l.news) Object.assign(n, { title: swap(n.title), body: swap(n.body) });
+  for (const m of l.moves) m.text = swap(m.text);
+  return l;
+}
+
+/** Only offer a complete set of playable lineups. Picture-only folders still work. */
+export function localTeams(art: Art, looks: Look[]): LocalTeam[] | undefined {
+  const teams: LocalTeam[] = [];
+  for (const look of looks) {
+    const team = art.teams.get(plain(look.city + look.nickname));
+    if (!team) return;
+    const count = (positions: Position[]) =>
+      team.players.filter((p) => positions.includes(p.position)).length;
+    if (
+      count(["G"]) < 2 ||
+      count(["LD", "RD"]) < 6 ||
+      count(["C", "LW", "RW"]) < 12 ||
+      team.players.length > 38
+    )
+      return;
+    teams.push(team);
+  }
+  return teams;
+}

@@ -10,12 +10,13 @@ import {
   savePct,
   threes,
 } from "../franchise/records.mts";
-import { Crest, Rating } from "./parts";
+import { Crest, Face, Rating } from "./parts";
 import { openPlayer } from "./store";
 import type { Col } from "./Table";
 
 export const Name = ({ l, p }: { l: League; p: Player }) => (
   <button className="fx-name" onClick={() => openPlayer(p.id)}>
+    <Face p={p} size={24} />
     {p.name}
     {!healthy(l, p) && (
       <em title={`${p.injury!.description}, until ${shortDate(p.injury!.until)}`}>Injured</em>

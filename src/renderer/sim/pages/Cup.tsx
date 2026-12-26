@@ -2,14 +2,19 @@ import { clubOf, seasonLabel, shortDate } from "../franchise/core.mts";
 import { cupNations, cupTable, type CupRow } from "../franchise/cup.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { nameCol } from "../ui/bits";
-import { Crest, Empty } from "../ui/parts";
+import { Crest, Empty, Flag } from "../ui/parts";
 import { replayGame } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
 type R = { p: Player; s: WorldLine };
 const Nation = ({ id }: { id: string }) => (
   <span className="fx-club">
-    <Crest club={{ short: id, ...cupNations[id] }} size={22} />
+    <Flag nation={id}>
+      <Crest
+        club={{ short: id, field: cupNations[id].field, trim: cupNations[id].trim }}
+        size={22}
+      />
+    </Flag>
     {cupNations[id].name}
   </span>
 );
