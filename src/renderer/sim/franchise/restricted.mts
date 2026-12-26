@@ -212,7 +212,7 @@ function openSheet(l: League, p: Player, to: string, t: Terms, picks: string[]) 
       l,
       "Contract",
       `Offer sheet for ${p.name}`,
-      `${text}. Match it by ${shortDate(sheet.until)} or take the picks. No answer means they leave.`,
+      `${text}. Match it by ${shortDate(addDays(sheet.until, -1))} or take the picks. No answer means they leave.`,
       p.id,
     );
 }

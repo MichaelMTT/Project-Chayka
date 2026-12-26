@@ -107,6 +107,8 @@ test("local NHL identities survive uneven positions, scratches and affiliate ass
     undefined,
     teams,
   );
+  assert.equal(l.source.kind, "import");
+  assert.equal(l.source.statement, undefined);
   assert.equal(l.staff[0].name, "Test Coach");
   for (const club of l.clubs) {
     assert.ok(club.lines);

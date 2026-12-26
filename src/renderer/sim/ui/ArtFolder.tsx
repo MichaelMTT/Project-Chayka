@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { dress, looksFor, originalLooks } from "../franchise/art.mts";
 import type { League } from "../franchise/types.mts";
 import { canUseArt, chooseArt, forgetArt, useArt } from "./art";
@@ -7,7 +6,6 @@ import { act, fail } from "./store";
 /** Settings for pictures from a folder of the user. */
 export function ArtFolder({ l }: { l?: League }) {
   const { art, name } = useArt();
-  const [agreed, agree] = useState(false);
   if (!canUseArt)
     return <p className="fx-muted">Your own pictures work in the installed game only.</p>;
   if (!art)
@@ -17,14 +15,8 @@ export function ArtFolder({ l }: { l?: League }) {
           Show club logos, player photos and flags from a folder on this computer. The game reads
           them there and copies nothing.
         </p>
-        <label className="fx-check">
-          <input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} />I may
-          use these pictures, and keep them to myself.
-        </label>
         <div className="fx-actions">
-          <button disabled={!agreed} onClick={() => chooseArt().catch(fail)}>
-            Choose folder
-          </button>
+          <button onClick={() => chooseArt().catch(fail)}>Choose folder</button>
         </div>
       </>
     );

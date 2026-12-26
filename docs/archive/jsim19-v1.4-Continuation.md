@@ -2,7 +2,7 @@
 
 ## Prompt to paste into Codex
 
-Read this file and `docs/jsim19-progress.md` in MichaelMTT/blue-line. Sync my private fork with upstream `master`, confirm the `v1.4.0` tag is an ancestor, and branch from the latest upstream commit as `jsim19/v14-franchise-reports`. Work through the batches below in order, skipping only items you can demonstrate are already covered. Test with disposable manual franchise copies. Push to my fork and open a PR against upstream master with reproduction steps, tests and remaining limits. Keep saves, game assets and credentials outside Git. Do not publish a release.
+Read this file and `docs/jsim19-progress.md` in MichaelMTT/blue-line. Sync my private fork with upstream `master`, confirm the `v1.4.0` tag is an ancestor, and branch from the latest upstream commit as `jsim19/v14-franchise-reports`. Work through the batches below in order, skipping only items you can demonstrate are already covered. Test with disposable manual franchise copies. Push to my fork and open a PR against upstream master with reproduction steps, tests and remaining limits. Keep credentials outside Git. Do not publish a release.
 
 ## 1. Verify the packaged workflows
 

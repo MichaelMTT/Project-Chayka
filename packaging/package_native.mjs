@@ -7,6 +7,8 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync,
+  createReadStream,
+  lstatSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -45,7 +47,31 @@ for (const f of ["chayka.cjs", "chayka-smoke.cjs", "chayka-art.cjs", "chayka-pre
 cpSync("dist/franchise", path.join(app, "dist/franchise"), { recursive: true });
 cpSync("public/barlow-condensed-LICENSE.txt", path.join(app, "barlow-condensed-LICENSE.txt"));
 
-// The game must never ship a save, a database or a path of the person who built it.
+// Keep the asset folder beside the executable, where chayka-art.cjs discovers it.
+const assets = "Chayka Assets";
+if (existsSync(assets)) {
+  let count = 0;
+  cpSync(assets, path.join(root, assets), {
+    recursive: true,
+    filter(src) {
+      const rel = path.relative(assets, src).replaceAll("\\", "/");
+      const entry = lstatSync(src);
+      if (entry.isDirectory()) return !rel || /^(data|flags|logos|portraits)(\/|$)/.test(rel);
+      if (
+        !entry.isFile() ||
+        !/^(data\/[^/]+\.csv|(flags|logos|portraits)\/.+\.jpe?g|(flags|logos|portraits)\/.+\.png)$/i.test(
+          rel,
+        )
+      )
+        return false;
+      count++;
+      return true;
+    },
+  });
+  console.log(count + " asset files");
+}
+
+// Check the application code separately from the asset directory.
 const list = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? list(path.join(dir, e.name)) : [path.join(dir, e.name)],
@@ -71,16 +97,18 @@ for (const f of files) {
 const zip = path.join(out, `Project-Chayka-${version}-portable.zip`),
   setup = path.join(out, "Project-Chayka-Setup.exe");
 rmSync(zip, { force: true });
-// Windows' own tar writes zip files.
-execFileSync(`${process.env.SystemRoot}\\System32\\tar.exe`, [
-  "-a",
-  "-c",
-  "-f",
-  zip,
-  "-C",
-  root,
-  ".",
-]);
+// Use the same ZIP implementation as the installer for large artwork collections.
+execFileSync(
+  "powershell.exe",
+  [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+      "[IO.Compression.ZipFile]::CreateFromDirectory($env:CHAYKA_ROOT, $env:CHAYKA_ZIP, [IO.Compression.CompressionLevel]::Fastest, $false)",
+  ],
+  { env: { ...process.env, CHAYKA_ROOT: root, CHAYKA_ZIP: zip }, stdio: "inherit" },
+);
 execFileSync(
   `${process.env.SystemRoot}\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe`,
   [
@@ -96,9 +124,12 @@ execFileSync(
   ],
   { stdio: "inherit" },
 );
-const sums = [zip, setup].map(
-  (f) => `${createHash("sha256").update(readFileSync(f)).digest("hex")}  ${path.basename(f)}`,
-);
+const sums = [];
+for (const file of [zip, setup]) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  sums.push(hash.digest("hex") + "  " + path.basename(file));
+}
 writeFileSync(path.join(out, "SHA256SUMS.txt"), sums.join("\n") + "\n");
 console.log(files.length + " app files");
 for (const f of [zip, setup])

@@ -4,7 +4,7 @@ import {
   clubOf,
   available,
   money,
-  overall,
+  averageOverall,
   roster,
   shortDate,
 } from "../franchise/core.mts";
@@ -276,11 +276,7 @@ export function Home({ l }: { l: League }) {
             </div>
             <div>
               <dt>Average overall</dt>
-              <dd>
-                {(
-                  roster(l, l.user).reduce((n, p) => n + overall(p), 0) / Math.max(1, cap.count)
-                ).toFixed(1)}
-              </dd>
+              <dd>{averageOverall(l, l.user).toFixed(1)}</dd>
             </div>
             <div>
               <dt>Expiring contracts</dt>

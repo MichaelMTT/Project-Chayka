@@ -5,8 +5,6 @@ What is missing or unverified in the game.
 ## Open bugs
 
 - **Too few late picks.** After 21 seasons picks from round 3 on hold about 22% of roster places instead of 30%. See [LEAGUE_BEHAVIOUR](docs/LEAGUE_BEHAVIOUR.md).
-- **Home shows a wrong average overall while a player is on injured reserve.** It adds up everyone but divides by the players without him.
-- **An offer sheet message names the wrong day.** "Match it by" is the day it is settled. The last day to match is the one before, as the calendar shows.
 - **The value model gives top skaters too little credit**, defenders most. See [PLAYER_VALUATION](docs/PLAYER_VALUATION.md).
 - **Long careers grow and slow down.** About 4.4 MB after 50 seasons with 8 clubs, more with 32. See [TESTING](docs/TESTING.md).
 

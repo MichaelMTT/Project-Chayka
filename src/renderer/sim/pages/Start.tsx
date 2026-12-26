@@ -44,7 +44,6 @@ export function Start() {
           onClick={() => {
             const looks = art && looksFor(art, 32);
             const teams = art && looks ? localTeams(art, looks) : undefined;
-            if (teams && !confirm("I own this roster data or have permission to use it.")) return;
             const l = teams
               ? createLeague({ ...defaultConfig(), name: "NHL", seed: 47 }, undefined, teams)
               : createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, seed: 47 });
@@ -137,7 +136,6 @@ function Create({ onBack }: { onBack: () => void }) {
   const [id, setId] = useState("NOR");
   const [own, setOwn] = useState(true);
   const [data, setData] = useState<Checked | null>(null);
-  const [agreed, agree] = useState(false);
   const [error, setError] = useState("");
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
@@ -159,11 +157,7 @@ function Create({ onBack }: { onBack: () => void }) {
   const per = Math.max(1, clubs.length / 4);
   const chosen = clubs.some((x) => x.id === id) ? id : clubs[0]?.id;
   const config = data ? { ...c, clubs: data.file.clubs.length as Config["clubs"] } : c;
-  const wrong = [
-    ...checkConfig(config),
-    ...(data?.errors ?? []),
-    ...((data || teams) && !agreed ? ["Confirm that you may use this data."] : []),
-  ];
+  const wrong = [...checkConfig(config), ...(data?.errors ?? [])];
   const amount = (k: "cap" | "floor" | "minimum", label: string) => (
     <div className="fx-field">
       <span>{label}</span>
@@ -197,7 +191,7 @@ function Create({ onBack }: { onBack: () => void }) {
       const made = () => createLeague(c, chosen.toLowerCase());
       enter(
         data
-          ? leagueFromFile(config, data, chosen, "The user confirmed they may use this data.")
+          ? leagueFromFile(config, data, chosen)
           : teams
             ? createLeague(c, chosen.toLowerCase(), teams)
             : own && looks
@@ -323,7 +317,6 @@ function Create({ onBack }: { onBack: () => void }) {
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 setError("");
-                agree(false);
                 if (!f) return setData(null);
                 try {
                   setData(readRosterFile(await f.text(), f.name));
@@ -334,27 +327,15 @@ function Create({ onBack }: { onBack: () => void }) {
               }}
             />
           </label>
-          {(data || teams) && (
+          {data && (
             <>
-              {data?.notes.map((n) => (
+              {" "}
+              {data.notes.map((n) => (
                 <p key={n} className="fx-muted">
                   {n}
                 </p>
               ))}
-              <label className="fx-check">
-                <input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} />{" "}
-                I own this data or have permission to use it.
-              </label>
-              {data && (
-                <button
-                  onClick={() => {
-                    setData(null);
-                    agree(false);
-                  }}
-                >
-                  Use default players instead
-                </button>
-              )}
+              <button onClick={() => setData(null)}>Use default players instead</button>
             </>
           )}
           {(error || wrong[0]) && (

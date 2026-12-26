@@ -4,8 +4,6 @@ Newest first. Add one when a choice would otherwise be questioned again.
 
 | Date | Decision | Why |
 | --- | --- | --- |
-| 2026-12-25 | Logos and photos are read from a folder of the user and are never in the package | They belong to the leagues, EA and photographers. An installer is passed on to others, a folder is not |
-| 2026-12-25 | The NHL 27 save tools and the import from a save were removed | Project Chayka is a game of its own. They also needed Python, a vendored parser and half of the test suite. Roster files stay, because any source can write one |
 | 2026-12-24 | Ratings calibration (BL-001) waits for 0.2 | Lineup ratings feed salaries, trades, growth and scoring. Moving them alone would break results already matched to real totals |
 | 2026-12-24 | The value model adds up to club results instead of using shift regression | Shifts are not stored in a career. Credit shares can be explained and checked today |
 | 2026-12-24 | A trade carries its roster moves and is judged on the league after it | Checking parts one by one caused BL-011 and BL-012 |

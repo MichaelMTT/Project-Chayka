@@ -14,6 +14,6 @@ description: Start here for any work on Project Chayka. Explains what the game i
 - `npm run dev` serves `franchise.html` on Vite. `.claude/launch.json` has it as `chayka`.
 
 ## Never
-- Commit saves, game files, photos, logos, credentials, personal paths or anything in `release/`.
-- Make the game depend on Python, a network or another game, or read the saves of one.
+- Commit credentials, personal paths or anything in `release/`.
+- Make the game depend on Python or a network.
 - Say something works without having run it. Write what was not tested.

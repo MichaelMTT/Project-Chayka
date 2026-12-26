@@ -56,7 +56,7 @@ Labels: **seen** was observed directly, **inferred** is a guess from shape or na
 - Seen: three simulations from linked copies of one day gave 29, 24 and 26 goals over four games, so results vary. What seeds them is unknown.
 - Unknown: the formulas, whether an edited file loads, and how chemistry, tactics or morale count.
 
-Use these as things to measure and compare. Write our own rules and values. Do not commit game files, extracted tables, decompiled code, logos, photos or saves.
+Use these as things to measure and compare. Write our own rules and values. Do not commit decompiled code.
 
 ## Suggested work, in order
 
@@ -71,4 +71,4 @@ Known gaps are in `docs/INTEGRATION_ISSUES.md`. `CLAUDE_PROGRESS.md`, `ENGINE_RE
 
 ## Prompt to paste into Claude
 
-> I am jsim19. In my blue-line checkout, fetch `michael/franchise-engine` from MichaelMTT/blue-line and create `jsim19/engine-merge` from it. Read `docs/JSIM_HANDOFF.md`, `docs/ENGINE_API.md`, `docs/INTEGRATION_ISSUES.md` and `CONTRIBUTING.md`. The goal is to run a full franchise in Blue Line without NHL 27 installed, while the save companion keeps working. Start with "Check first": run the build, the JavaScript tests and the career lab, then tell me what passed and failed. Fix the clubs that still go over the salary cap during a season, and add a test. Then propose a plan for calibrating the engine against my own NHL 27 results and connecting the companion, and wait for my OK. Use our own rules and values. Never commit game files, extracted tables, decompiled code, saves, logos, photos or credentials. Freeze engine 0.3.0 before changing how games play. Keep progress in `docs/jsim19-progress.md`. Push only to my branch, open a pull request into `michael/franchise-engine`, and never push to `master` or publish a release.
+> I am jsim19. In my blue-line checkout, fetch `michael/franchise-engine` from MichaelMTT/blue-line and create `jsim19/engine-merge` from it. Read `docs/JSIM_HANDOFF.md`, `docs/ENGINE_API.md`, `docs/INTEGRATION_ISSUES.md` and `CONTRIBUTING.md`. The goal is to run a full franchise in Blue Line without NHL 27 installed, while the save companion keeps working. Start with "Check first": run the build, the JavaScript tests and the career lab, then tell me what passed and failed. Fix the clubs that still go over the salary cap during a season, and add a test. Then propose a plan for calibrating the engine against my own NHL 27 results and connecting the companion, and wait for my OK. Use our own rules and values. Never commit decompiled code or credentials. Freeze engine 0.3.0 before changing how games play. Keep progress in `docs/jsim19-progress.md`. Push only to my branch, open a pull request into `michael/franchise-engine`, and never push to `master` or publish a release.
