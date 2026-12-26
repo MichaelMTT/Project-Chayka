@@ -10,19 +10,35 @@ import {
   savePct,
   threes,
 } from "../franchise/records.mts";
-import { Crest, Face, Rating } from "./parts";
-import { openPlayer } from "./store";
+import { Crest, Face, Flag, Rating } from "./parts";
+import { openPlayer, openTeam } from "./store";
 import type { Col } from "./Table";
 
 export const Name = ({ l, p }: { l: League; p: Player }) => (
   <button className="fx-name" onClick={() => openPlayer(p.id)}>
     <Face p={p} size={24} />
+    <Flag nation={p.nation} size={18} />
     {p.name}
     {!healthy(l, p) && (
       <em title={`${p.injury!.description}, until ${shortDate(p.injury!.until)}`}>Injured</em>
     )}
     {p.request && <em title={p.request.reason}>Wants a trade</em>}
     {p.suspension && <em title={p.suspension.reason}>Suspended, {p.suspension.games} left</em>}
+  </button>
+);
+/** A name in a sentence. Someone the career no longer knows cannot be opened. */
+export const Person = ({ l, id, name }: { l: League; id: string; name?: string }) =>
+  l.players[id] ? (
+    <button className="fx-name" onClick={() => openPlayer(id)}>
+      {l.players[id].name}
+    </button>
+  ) : (
+    <>{name ?? "Retired player"}</>
+  );
+/** A junior or college club */
+export const Team = ({ name }: { name: string }) => (
+  <button className="fx-name" onClick={() => openTeam(name)}>
+    {name}
   </button>
 );
 export const ClubCell = ({ l, id }: { l: League; id: string | null }) =>

@@ -153,6 +153,10 @@
 .fx-club .fx-flag {
   margin: 0;
 }
+/* A full table otherwise counts these as no width, and the name runs into the next column. */
+.fx-sheet .fx-name :is(.fx-face, .fx-flag) {
+  max-width: none;
+}
 .fx-face {
   display: inline-block;
   flex: none;
@@ -186,6 +190,9 @@
   font-weight: 700;
   text-align: left;
   white-space: nowrap;
+}
+.fx-name em {
+  margin-left: 0.45rem;
 }
 .fx-name:hover:not(:disabled) {
   text-decoration: underline;

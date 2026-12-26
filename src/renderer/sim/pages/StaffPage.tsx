@@ -4,7 +4,7 @@ import { staffBudget } from "../franchise/office.mts";
 import { dismiss, hire } from "../franchise/season.mts";
 import { AVERAGE, brings, STAND_IN } from "../franchise/staff.mts";
 import type { League, Staff } from "../franchise/types.mts";
-import { Rating } from "../ui/parts";
+import { Rating, StaffFace } from "../ui/parts";
 import { act } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
@@ -20,7 +20,18 @@ export function StaffPage({ l }: { l: League }) {
     return s.role === "Scout" && same.length < 3 ? 0 : same.length ? Math.min(...same) : STAND_IN;
   };
   const cols = (label: string, title: string, against: (s: Staff) => number): Col<Staff>[] => [
-    { key: "name", label: "Name", text: true, value: (s) => s.name },
+    {
+      key: "name",
+      label: "Name",
+      text: true,
+      value: (s) => s.name,
+      show: (s) => (
+        <>
+          <StaffFace s={s} />
+          {s.name}
+        </>
+      ),
+    },
     { key: "role", label: "Role", text: true, value: (s) => s.role },
     {
       key: "rating",

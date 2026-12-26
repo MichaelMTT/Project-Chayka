@@ -6,7 +6,7 @@ import { roundName } from "../franchise/season.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
-import { openGame, openPlayer, useFranchise, useTab } from "../ui/store";
+import { openClub, openPlayer, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 import { World } from "./World";
@@ -49,7 +49,9 @@ const cols = (l: League): Col<Row & { rank: number }>[] => [
     show: (r) => (
       <span className="fx-club">
         <Crest club={clubOf(l, r.clubId)} size={22} />
-        {clubName(clubOf(l, r.clubId))}
+        <button className="fx-name" onClick={() => openClub(r.clubId)}>
+          {clubName(clubOf(l, r.clubId))}
+        </button>
       </span>
     ),
   },

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, Fragment } from "react";
 import { ScoreGrid, TeamStats, PlayerLines } from "../match/MatchCentre";
 import type { MatchController } from "../match/controller.mts";
 import { Moments } from "../match/Moments";
@@ -8,7 +8,8 @@ import { feedback, type Note } from "../franchise/feedback.mts";
 import { clock } from "../franchise/records.mts";
 import type { Game, League } from "../franchise/types.mts";
 import { Crest, Empty, Tabs } from "../ui/parts";
-import { back, go, openPlayer, reopen, replayGame, useFranchise } from "../ui/store";
+import { Person } from "../ui/bits";
+import { back, go, reopen, replayGame, useFranchise } from "../ui/store";
 
 /** Loads a stored game and runs it to the end so every report can read it. */
 export function useFinishedGame(gameId: string | null) {
@@ -130,20 +131,15 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
                         </span>
                       </td>
                       <td data-text>
-                        <button
-                          className="fx-name"
-                          disabled={!l.players[g.player]}
-                          onClick={() => openPlayer(g.player)}
-                        >
-                          {l.players[g.player]?.name ?? "Retired player"}
-                        </button>
+                        <Person l={l} id={g.player} />
                         <span className="fx-muted">
-                          {g.assists.length
-                            ? " from " +
-                              g.assists
-                                .map((a) => l.players[a]?.name ?? "retired player")
-                                .join(", ")
-                            : " unassisted"}
+                          {g.assists.length ? " from " : " unassisted"}
+                          {g.assists.map((a, i) => (
+                            <Fragment key={a}>
+                              {i > 0 && ", "}
+                              <Person l={l} id={a} />
+                            </Fragment>
+                          ))}
                         </span>
                       </td>
                     </tr>
@@ -156,7 +152,9 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
             <h3>Three stars</h3>
             <ol className="fx-list">
               {r.stars.map((id) => (
-                <li key={id}>{l.players[id]?.name ?? "Retired player"}</li>
+                <li key={id}>
+                  <Person l={l} id={id} />
+                </li>
               ))}
             </ol>
           </section>

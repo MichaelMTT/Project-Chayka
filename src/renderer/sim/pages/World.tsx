@@ -12,19 +12,27 @@ import {
   type WorldStanding,
 } from "../franchise/world.mts";
 import { worldLeagues } from "../franchise/worldClubs.mts";
-import { ClubCell, nameCol } from "../ui/bits";
+import { ClubCell, nameCol, Team } from "../ui/bits";
+import { keep, openWorld, teamKey, useFranchise, worldKey } from "../ui/store";
+import { WorldClub } from "./WorldClub";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { Table, type Col } from "../ui/Table";
 
 type R = { p: Player; s: WorldLine };
-const rate = (s: WorldLine) => (s.sa ? 1 - (s.ga ?? 0) / s.sa : null);
-const pts = (s: WorldLine) => s.g + s.a;
+export const rate = (s: WorldLine) => (s.sa ? 1 - (s.ga ?? 0) / s.sa : null);
+export const pts = (s: WorldLine) => s.g + s.a;
 /** Who can still sign or draft him */
-const claim = (l: League, p: Player) =>
+export const claim = (l: League, p: Player) =>
   p.status === "pool" ? "Draft " + (l.season + 1) : p.clubId ? clubOf(l, p.clubId).short : "Free";
 const standing: Col<WorldStanding & { rank: number }>[] = [
   { key: "rank", label: "#", value: (r) => -r.rank, show: (r) => r.rank },
-  { key: "team", label: "Club", text: true, value: (r) => r.team },
+  {
+    key: "team",
+    label: "Club",
+    text: true,
+    value: (r) => r.team,
+    show: (r) => <Team name={r.team} />,
+  },
   { key: "gp", label: "GP", value: (r) => r.gp },
   { key: "w", label: "W", value: (r) => r.w },
   { key: "l", label: "L", value: (r) => r.l },
@@ -35,10 +43,12 @@ const standing: Col<WorldStanding & { rank: number }>[] = [
 ];
 /** The leagues prospects play in, with every prospect's season */
 export function World({ l }: { l: League }) {
-  const [name, setName] = useState("All leagues");
+  const name = useFranchise((s) => s.tab[worldKey]) ?? "All leagues",
+    team = useFranchise((s) => s.tab[teamKey]);
   const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
   const [who, setWho] = useState<"Everyone" | "Draft prospects" | "Your picks">("Everyone");
   const league = worldLeagues.find((w) => w.name === name);
+  if (team && leagueOfTeam(team)) return <WorldClub l={l} team={team} />;
   if (!l.world) return <Empty>Prospect leagues start with the next day you play.</Empty>;
   const rows: R[] = Object.entries(l.world.stats)
     .map(([id, s]) => ({ p: l.players[id], s }))
@@ -56,7 +66,13 @@ export function World({ l }: { l: League }) {
     nameCol(l),
     { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
     { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
-    { key: "team", label: "Club", text: true, value: (r) => r.s.team },
+    {
+      key: "team",
+      label: "Club",
+      text: true,
+      value: (r) => r.s.team,
+      show: (r) => <Team name={r.s.team} />,
+    },
     {
       key: "claim",
       label: "Rights",
@@ -94,9 +110,9 @@ export function World({ l }: { l: League }) {
       <div className="fx-actions">
         <Pick
           label="League"
-          value={name}
+          value={league ? name : "All leagues"}
           list={["All leagues", ...worldLeagues.map((w) => w.name)]}
-          onChange={setName}
+          onChange={(v) => keep(worldKey, v)}
         />
         <Pick
           label="Show"
@@ -149,7 +165,11 @@ export function Outside({ l, p }: { l: League; p: Player }) {
       <h2>Junior and college</h2>
       {now && (
         <p className="fx-muted">
-          Plays for {teamOf(p)} in the {leagueOf(p).name}.
+          Plays for <Team name={teamOf(p)} /> in the{" "}
+          <button className="fx-name" onClick={() => openWorld(leagueOf(p).name)}>
+            {leagueOf(p).name}
+          </button>
+          .
         </p>
       )}
       {lines.length ? (
@@ -174,7 +194,7 @@ export function Outside({ l, p }: { l: League; p: Player }) {
               {lines.map((s) => (
                 <tr key={s.season + s.team}>
                   <td>{seasonLabel(s.season)}</td>
-                  <td data-text>{s.team}</td>
+                  <td data-text>{leagueOfTeam(s.team) ? <Team name={s.team} /> : s.team}</td>
                   <td data-text>{leagueOfTeam(s.team)?.name ?? "World juniors"}</td>
                   <td>{s.gp}</td>
                   {(goalie ? [s.w, s.sa, s.ga, threes(rate(s))] : [s.g, s.a, pts(s)]).map(

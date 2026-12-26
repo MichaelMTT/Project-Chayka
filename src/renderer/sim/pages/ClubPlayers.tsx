@@ -1,16 +1,18 @@
-import { useState } from "react";
 import { clubName, clubOf, money, roster } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { recordText } from "../franchise/records.mts";
 import type { League } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol, skaterCols } from "../ui/bits";
-import { Crest, Pick } from "../ui/parts";
+import { Crest, Pick, StaffFace } from "../ui/parts";
+import { clubKey, keep, useFranchise } from "../ui/store";
 import { Table } from "../ui/Table";
 import { rowOf } from "./text";
 
 /** Any club's roster, for scouting opponents and trades. */
 export function Players({ l }: { l: League }) {
-  const [id, setId] = useState(l.clubs.find((c) => c.id !== l.user)!.id);
+  const chosen = useFranchise((s) => s.tab[clubKey]);
+  const id = (l.clubs.find((c) => c.id === chosen) ?? l.clubs.find((c) => c.id !== l.user)!).id;
+  const coach = l.staff.find((s) => s.clubId === id && s.role === "Head coach");
   const club = clubOf(l, id),
     cap = payroll(l, id),
     row = rowOf(l, id);
@@ -27,7 +29,7 @@ export function Players({ l }: { l: League }) {
             value={id}
             list={l.clubs.map((c) => c.id)}
             names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
-            onChange={setId}
+            onChange={(v) => keep(clubKey, v)}
           />
           <span>
             {recordText(row)}, {row.pts} points. {club.division}
@@ -35,6 +37,12 @@ export function Players({ l }: { l: League }) {
           <span className="fx-muted">
             {club.plan}. {money(cap.space)} cap space
           </span>
+          {coach && (
+            <span>
+              <StaffFace s={coach} />
+              Head coach {coach.name}, rated {coach.rating}
+            </span>
+          )}
         </div>
       </div>
       <Table<R>

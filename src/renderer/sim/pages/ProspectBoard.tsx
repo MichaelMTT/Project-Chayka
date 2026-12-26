@@ -11,7 +11,7 @@ import {
   TELLS,
 } from "../franchise/scouting.mts";
 import type { League } from "../franchise/types.mts";
-import { Pick } from "../ui/parts";
+import { Pick, Flag } from "../ui/parts";
 import { keep, openPlayer, use, useFranchise } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 import { span, type Row } from "./ProspectCompare";
@@ -89,6 +89,7 @@ export const aboutCols = (l: League, rows: Row[]): Col<Row>[] => [
     value: (r) => r.p.name,
     show: (r) => (
       <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
+        <Flag nation={r.p.nation} size={18} />
         {r.p.name}
       </button>
     ),
