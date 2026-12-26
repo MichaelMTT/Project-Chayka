@@ -37,6 +37,11 @@ test("local ratings use the displayed scale once and retain draw skill", async (
     assert.equal(ratings.faceoffs, 65);
     assert.ok(ratings.skating > ratings.shooting);
   }
+  const defender = localRatings(row, "LD").ratings;
+  const winger = localRatings(row, "RW").ratings;
+  assert.ok(defender.defence - defender.shooting >= 10);
+  assert.ok(winger.shooting > defender.shooting);
+  assert.ok(winger.skating - winger.puck > 14);
   assert.equal(localRatings({ ...row, Speed: "" }, "C"), undefined);
   assert.equal(localRatings({ ...row, overall: "100" }, "G"), undefined);
   assert.equal(localRatings(row, "G").ratings.goaltending, 88);
@@ -62,7 +67,7 @@ test("a rated reserve earns a place before ability assignment and survives a sav
           id,
           "Test",
           id,
-          "2000-01-01",
+          j === 3 ? "2006-01-01" : "2000-01-01",
           id,
           "NHL",
           "City " + i,
@@ -70,7 +75,7 @@ test("a rated reserve earns a place before ability assignment and survives a sav
           j,
         ].join(),
       );
-      ratings.push([id, "2000-01-01", id, j === 3 ? 94 : 78, "Right", 82, 81, 80].join());
+      ratings.push([id, j === 3 ? "2006-01-01" : "2000-01-01", id, j === 3 ? 94 : 78, "Right", 82, 81, 80].join());
     }
   }
   const art = artFrom({
@@ -106,9 +111,30 @@ test("a rated reserve earns a place before ability assignment and survives a sav
   );
   const star = Object.values(l.players).find((p) => p.name === "Test 3");
   assert.equal(star.status, "club");
+  assert.ok(star.contract.entry);
+  assert.equal(star.contract.salary, Math.round(l.config.cap * 0.0095 / 25000) * 25000);
+  const { payroll } = await import(f + "market.mts");
+  for (const club of l.clubs) {
+    const { used } = payroll(l, club.id);
+    assert.ok(used >= l.config.floor && used <= l.config.cap);
+  }
   assert.equal(star.ratings.goaltending, 94);
   assert.equal(star.shoots, "R");
   assert.deepEqual(star.abilities, starting(star));
   assert.ok(star.potential >= 94);
   assert.equal(l.clubs[0].lines.goalies[0], star.id);
+});
+
+test("rated young stars have room while veterans keep their current ceiling", async () => {
+  const { makePlayer } = await import(f + "create.mts");
+  const ratings = { skating: 94, shooting: 94, passing: 94, puck: 94, defence: 94,
+    physical: 94, faceoffs: 94, goaltending: 12 };
+  for (let rng = 1; rng <= 20; rng++) {
+    const at = (age) => makePlayer({ rng, serial: 0 }, "C", 94, age, "2026-09-15", ratings);
+    assert.ok(at(22).potential > 94);
+    assert.ok(at(23).potential > 94);
+    const max = { ...ratings, goaltending: 97 };
+    assert.equal(makePlayer({ rng, serial: 0 }, "G", 97, 23, "2026-09-15", max).potential, 97);
+    assert.equal(at(32).potential, 94);
+  }
 });

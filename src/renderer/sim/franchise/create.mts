@@ -1,4 +1,6 @@
 import { ratingSummary } from "./localRatings.mts";
+import { shape } from "./ratingShape.mts";
+import { payroll } from "./market.mts";
 import type { Identity, LocalTeam } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
 import { scheduleAffiliates } from "./affiliate.mts";
@@ -118,11 +120,6 @@ export function makeSchedule(
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 
-const shape: Record<string, Partial<Record<keyof Ratings, number>>> = {
-  C: { passing: 2, faceoffs: 6, physical: -4 },
-  W: { shooting: 3, skating: 1, faceoffs: -20, physical: -2 },
-  D: { defence: 5, shooting: -9, puck: -4, faceoffs: -38, physical: 3 },
-};
 export function makeRatings(l: { rng: number }, position: Position, target: number): Ratings {
   const g = group(position);
   const r = {} as Ratings;
@@ -174,7 +171,9 @@ export function makePlayer(
 ): Player {
   const who = person(() => roll(l));
   const ratings = imported ? { ...imported } : makeRatings(l, position, target);
-  const now = qualityOf(overallAs(ratings, position));
+  const current = overallAs(ratings, position);
+  const now = qualityOf(current);
+  const youngStar = imported && age <= 23 && current >= 85 && now < growth.most;
   // Someone who is already a star at 22 has less left to gain than an average player.
   const room =
     age >= 27
@@ -200,7 +199,10 @@ export function makePlayer(
     birth: addDays(`${+date.slice(0, 4) - age}-${date.slice(5)}`, -between(l, 1, 360)),
     nation: who.nation,
     ratings,
-    potential: Math.round(ratingFor(clamp(now + room, now, growth.most))),
+    potential: Math.max(
+      Math.round(ratingFor(clamp(now + room, now, growth.most))),
+      imported ? current + Number(youngStar) : 0,
+    ),
     clubId: null,
     status: "free",
     contract: null,
@@ -505,7 +507,7 @@ export function createLeague(
     );
     l.players[p.id] = p;
   }
-  finishLeague(l);
+  finishLeague(l, !!teams);
   if (teams) {
     l.source = {
       kind: "import",
@@ -524,7 +526,7 @@ const hometown = (l: League, p: Player) =>
     ? l.clubs[Math.floor(trait(p.id, 32) * l.clubs.length)].id
     : undefined;
 /** Everything a league needs besides clubs and players. Shared with roster imports. */
-export function finishLeague(l: League) {
+export function finishLeague(l: League, supplied = false) {
   const { config } = l;
   for (const p of Object.values(l.players)) {
     p.home ??= hometown(l, p);
@@ -549,6 +551,25 @@ export function finishLeague(l: League) {
     const own = Object.values(l.players).filter(
       (p) => p.clubId === club.id && p.status === "club" && p.contract,
     );
+    if (supplied) {
+      // Keep entry deals fixed. Share any cap or floor adjustment across veteran deals.
+      const veterans = own.filter((p) => !p.contract!.entry);
+      for (const p of veterans) p.contract!.salary = worth(quality(p), config);
+      const { used } = payroll(l, club.id);
+      const buffer = Math.min(25000 * veterans.length, (config.cap - config.floor) / 2);
+      const target = clamp(used, config.floor + buffer, config.cap - buffer);
+      const protectedPay = target < used ? config.minimum : 0;
+      const flexible = veterans.reduce((n, p) => n + p.contract!.salary - protectedPay, 0);
+      if (target !== used) {
+        for (const p of veterans) {
+          const share = flexible ? (p.contract!.salary - protectedPay) / flexible : 1 / veterans.length;
+          p.contract!.salary = Math.max(config.minimum,
+            Math.round((p.contract!.salary + share * (target - used)) / 25000) * 25000);
+        }
+      }
+      club.lines = autoLines(own);
+      continue;
+    }
     const total = own.reduce((n, p) => n + p.contract!.salary, 0);
     const goal = clamp(total, config.cap * 0.82, config.cap * 0.965);
     if (l.source.kind === "original" && goal !== total)

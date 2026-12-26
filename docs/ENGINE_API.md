@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.7.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.10.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 

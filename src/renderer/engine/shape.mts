@@ -8,6 +8,9 @@ import { clamp, type Plan } from "./rules.mts";
  */
 export type Spot = [x: number, y: number];
 export type Read = {
+  /** Slot already closing on the carrier. */
+  chaser?: number;
+  second?: number;
   /** Puck, in the club's frame */
   px: number;
   py: number;
@@ -155,7 +158,28 @@ export function defendSpot(place: number, r: Read): Spot {
     return tight < 1 ? [-68, wing * 11] : [-58, wing * 15 + s * 5];
   }
   if (px > 25) {
-    // Forecheck. The first skater in is sent at the puck by the engine.
+    // Only assign support after the engine has selected the actual pressure forwards.
+    if (r.count === 5 && r.edge === 0 && r.chaser !== undefined && r.chaser < 3) {
+      const system = r.plan === "press" ? "2-1-2" : t.forecheck;
+      const left = r.chaser === 0 ? 1 : 0;
+      if (r.second === undefined) {
+        if (system === "1-2-2") return back ? [16, wing * 13] : [44, slot === left ? -20 : 20];
+        if (system === "1-3-1") {
+          if (back) return slot === 3 ? [28, 0] : [8, 0];
+          return [28, slot === left ? -19 : 19];
+        }
+        if (system === "1-1-3") {
+          if (back) return [24, wing * 18];
+          // The nearer wing supports the checker, the weak side fills the back line.
+          const strong = s < 0 ? left : r.chaser === 2 ? 1 : 2;
+          return slot === strong ? [48, s * 6] : [24, 0];
+        }
+      } else if (r.second < 3) {
+        if (system === "2-1-2") return back ? [16, wing * 13] : [48, -s * 6];
+        if (system === "2-3") return [px > 60 ? 34 : 20, back ? wing * 17 : 0];
+      }
+    }
+    // Loose pucks, special teams and defensive pinches use the slot defaults.
     if (back) return t.forecheck === "2-3" ? [px > 60 ? 34 : 20, wing * 17] : [16, wing * 13];
     const deep: Record<Tactics["forecheck"], Spot[]> = {
       "1-2-2": [
@@ -185,6 +209,20 @@ export function defendSpot(place: number, r: Read): Spot {
       ],
     };
     return deep[r.plan === "press" ? "2-1-2" : t.forecheck][slot > 2 ? 1 : slot];
+  }
+  // Rotate around the first forward so a change of puck side never leaves an empty lane.
+  const first = r.chaser;
+  if (r.count === 5 && r.edge === 0 && first !== undefined && first < 3) {
+    if (t.neutralZone === "1-3-1") {
+      if (back) return slot === 3 ? [px - 18, py * 0.35] : [px - 31, py * 0.15];
+      const left = first === 0 ? 1 : 0;
+      return [px - 18, (slot === left ? -17 : 17) + py * 0.35];
+    }
+    if (t.neutralZone === "Left wing lock" && first !== 0) {
+      if (slot === 0) return [px - 24, -22];
+      if (back) return [px - 24, slot === 3 ? 0 : 22];
+      return [px - 10, 8 + py * 0.25];
+    }
   }
   // Neutral zone. Defenders keep a gap in front of the puck carrier.
   if (back) {

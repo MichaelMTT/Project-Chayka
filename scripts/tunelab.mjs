@@ -1,5 +1,5 @@
 // Plays the live engine and sets its averages beside what NHL 27 produced in docs/validation.
-// node scripts/tunelab.mjs [games] [--out=file] [--version=0.3.0] [--abilities=no]
+// node scripts/tunelab.mjs [games] [--out=file] [--version=0.3.0] [--abilities=no] [--local]
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -15,6 +15,19 @@ async function play({ from, count }) {
   const { setupFor } = await import(f + "franchise/lines.mts");
   const { engineFor, engine } = await import(f + "engine/registry.mts");
   const { overallAs } = await import(f + "franchise/core.mts");
+  let teams;
+  if (process.argv.includes("--local")) {
+    const { artFrom, looksFor, localTeams } = await import(f + "franchise/art.mts");
+    const data = ["clubs", "players", "ratings", "coaches"].map((key) => [
+      key,
+      readFileSync("Chayka Assets/data/" + key + ".csv", "utf8"),
+    ]);
+    const art = artFrom(Object.fromEntries(data));
+    const looks = looksFor(art, defaultConfig().clubs);
+    teams = looks && localTeams(art, looks);
+    if (!teams || teams.some((team) => team.players.some((p) => !p.ratings)))
+      throw Error("Expected complete local lineups with ratings");
+  }
   const version = flag("version");
   const e = version ? engineFor({ id: engine().info.id, version }) : engine();
   const t = {};
@@ -25,7 +38,7 @@ async function play({ from, count }) {
   for (let i = from; i < from + count; i++) {
     // A new league every 164 games, so one set of generated players cannot decide the result.
     if (!l || i % 164 === 0) {
-      l = createLeague({ ...defaultConfig(), seed: 100 + Math.floor(i / 164) });
+      l = createLeague({ ...defaultConfig(), seed: 100 + Math.floor(i / 164) }, undefined, teams);
       seen.clear();
     }
     const g = l.schedule[i % 164];

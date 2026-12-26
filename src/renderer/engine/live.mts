@@ -1308,7 +1308,7 @@ export class LiveMatch {
     if (x > 1) {
       const base =
         entry === "Dump and chase"
-          ? 0.62
+          ? (block || press > 0.3 ? 0.47 : 0.11)
           : entry === "Carry in"
             ? 0.07
             : entry === "Drop pass"
@@ -1323,9 +1323,9 @@ export class LiveMatch {
           (t.special === "pp" ? 0.12 : 0)
       )
         return this.dump(p, t, d, s);
-      if (entry === "Drop pass" && x > 8 && rng() < 0.5) {
+      if (entry === "Drop pass" && x > 8 && (block > 0 || press > 0.2) && rng() < 0.42) {
         const back = t.ice
-          .filter((q) => q !== p && (q.x - p.x) * d < -5)
+          .filter((q) => q !== p && q.down <= this.tick && (q.x - p.x) * d < -5 && gap(q, p) <= 23)
           .sort((a, b) => gap(a, p) - gap(b, p))[0];
         if (back) return this.send(p, back, t, press);
       }
@@ -2160,6 +2160,12 @@ export class LiveMatch {
           if (p.down > this.tick) continue;
           // Defenders do not chase deep, and forwards leave the slot to them.
           let g = gap(p, target);
+          // Keep the lock winger and the last defender in position unless they can
+          // challenge immediately or the forwards are too far away.
+          if (hunt && read.count === 5 && read.edge === 0 && Math.abs(read.px) <= 25 && g > 9) {
+            if (t.tactics.neutralZone === "Left wing lock" && (p.slot === 0 || p.back)) g += 24;
+            if (t.tactics.neutralZone === "1-3-1" && p.back) g += 12;
+          }
           if (hunt && p.back && read.px > 5) g += t.tactics.forecheck === "2-3" ? 18 : 45;
           if (chase && p.back && read.px > 40 && read.edge <= 0) g += 22;
           if (chase && read.edge > 0 && inZone && p.slot !== 3) g *= 0.8;
@@ -2199,6 +2205,8 @@ export class LiveMatch {
         )
           first = null;
       }
+      read.chaser = hunt ? first?.slot : undefined;
+      read.second = hunt ? second?.slot : undefined;
       for (const p of t.ice) {
         p.effort = 0.82;
         if (p === this.holder) {

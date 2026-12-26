@@ -1,7 +1,8 @@
 import type { LocalTeam } from "./art.mts";
 import type { Position } from "../engine/contract.mts";
 import type { Player, Ratings } from "./types.mts";
-import { clamp, overallAs } from "./core.mts";
+import { clamp, group, overallAs } from "./core.mts";
+import { shape } from "./ratingShape.mts";
 
 export type LocalRatings = Pick<Player, "ratings" | "shoots">;
 
@@ -35,6 +36,17 @@ export function localRatings(
   // Match the source overall as closely as positional weights allow. Keep actual draw skill.
   if (!goalie) {
     const adjust = ["skating", "shooting", "passing", "puck", "defence", "physical"] as const;
+    // Source groups vary by about two points within a skater. Expand those differences
+    // toward generated skaters' four points, then apply the same positional offsets.
+    const centre = adjust.reduce((sum, key) => sum + ratings[key], 0) / adjust.length;
+    const role = group(position);
+    const offsets = shape[role];
+    // Defenders already get a larger spread from their shooting and defence offsets.
+    const spread = role === "D" ? 1.5 : role === "C" ? 2.2 : 1.9;
+    for (const key of adjust) {
+      const delta = (ratings[key] - centre) * spread + (offsets[key] ?? 0);
+      ratings[key] = clamp(Math.round(target + delta), 0, 99);
+    }
     const ceiling = overallAs(
       { ...ratings, ...Object.fromEntries(adjust.map((k) => [k, 99])) },
       position,
