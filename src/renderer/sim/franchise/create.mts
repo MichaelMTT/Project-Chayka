@@ -510,7 +510,6 @@ export function createLeague(
     l.source = {
       kind: "import",
       label: ratingSummary(teams) + " and simulated contracts",
-      statement: "The user confirmed they may use this data.",
     };
     teams.forEach(({ coach }, i) => {
       const head = l.staff.find((s) => s.clubId === clubs[i].id && s.role === "Head coach");

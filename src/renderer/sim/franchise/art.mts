@@ -6,8 +6,8 @@ import type { Position } from "../engine/contract.mts";
 import type { League, Player } from "./types.mts";
 
 /**
- * Pictures from a folder on this computer that the user chose. The game ships none of them, and
- * draws its own crests without them. docs/ASSETS.md describes the tables.
+ * Bundled or custom artwork. The game draws its own crests when images are missing.
+ * See docs/ASSETS.md for the table formats.
  */
 export type ArtTable = "clubs" | "teams" | "players" | "nations" | "coaches" | "ratings";
 export type Tables = Partial<Record<ArtTable, string>>;

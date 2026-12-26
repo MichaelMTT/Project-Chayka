@@ -185,7 +185,8 @@ test("roster files: export and import again, and bad files say why", async () =>
     l = small(x);
   const back = x.readRosterFile(JSON.stringify(x.rosterFileFrom(l)), "a.json");
   assert.deepEqual(back.errors, []);
-  const n = x.leagueFromFile(l.config, back, back.file.clubs[1].short, "ok");
+  const n = x.leagueFromFile(l.config, back, back.file.clubs[1].short);
+  assert.equal(n.source.statement, undefined);
   assert.equal(n.clubs.length, 8);
   assert.equal(x.roster(n, n.user).length, x.roster(l, l.clubs[1].id).length);
   assert.throws(() => x.readRosterFile("not json", "a.json"));

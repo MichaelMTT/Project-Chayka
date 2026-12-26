@@ -14,10 +14,7 @@ import {
 import type { ClauseKind, Config, League, Player, Ratings } from "./types.mts";
 import { ratingFor } from "../../engine/curve.mts";
 
-/**
- * Custom roster databases. The file must come from the user, who confirms they may use it.
- * Project Chayka does not download or include third-party data.
- */
+/** Custom roster databases. */
 export type RosterFile = {
   format: "blue-line-roster";
   /** 1 until 0.1, 2 since ratings are spread as in NHL 27 */
@@ -326,15 +323,9 @@ const fallback = [
   "#6a2350",
   "#3d5a1f",
 ];
-export function leagueFromFile(
-  config: Config,
-  checked: Checked,
-  userShort: string,
-  statement: string,
-): League {
+export function leagueFromFile(config: Config, checked: Checked, userShort: string): League {
   const { file } = checked;
   if (checked.errors.length) throw Error(checked.errors[0]);
-  if (!statement.trim()) throw Error("Confirm that you may use this data.");
   const c = { ...config, clubs: file.clubs.length as Config["clubs"] };
   const box = { rng: c.seed >>> 0 };
   const per = c.clubs / 4;
@@ -352,7 +343,7 @@ export function leagueFromFile(
     return club;
   });
   const l = emptyLeague(c, clubs, box.rng);
-  l.source = { kind: "import", label: file.name, statement: statement.trim() };
+  l.source = { kind: "import", label: file.name };
   l.user = userShort.toLowerCase();
   if (!clubs.some((x) => x.id === l.user)) throw Error("Choose a club in this league.");
   const { open } = seasonDates(c.startYear);
