@@ -191,18 +191,19 @@ function clubsChoice(l: League, turn: Turn) {
   }
   return best;
 }
+/** Whom the assistant takes for the user: the first one left on the shortlist, or else the scouts' choice */
+function assistantsChoice(l: League) {
+  const [first] = listed(l);
+  return first
+    ? l.players[first]
+    : prospects(l).sort((a, b) => report(l, b).rank - report(l, a).rank)[0];
+}
 /** Other clubs pick until the user is on the clock or the draft is over. all also picks for the user. */
 export function runDraft(l: League, all = false): League {
   const n = structuredClone(l);
   if (!n.draft) throw Error("The draft is not open.");
   for (let t = onClock(n); t && (all || t.clubId !== n.user); t = onClock(n))
-    take(
-      n,
-      t,
-      t.clubId === n.user
-        ? prospects(n).sort((a, b) => report(n, b).rank - report(n, a).rank)[0]
-        : clubsChoice(n, t),
-    );
+    take(n, t, t.clubId === n.user ? assistantsChoice(n) : clubsChoice(n, t));
   return n;
 }
 export function draftPlayer(l: League, playerId: string): League {

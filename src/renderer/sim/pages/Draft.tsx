@@ -56,7 +56,10 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
         )}
         <button
           onClick={() =>
-            (!(mine || next) || confirm("Let the assistant make your remaining picks?")) &&
+            (!(mine || next) ||
+              confirm(
+                "Let the assistant make your remaining picks? Your shortlist comes first, in your order. After that your scouts decide.",
+              )) &&
             act((x) => runDraft(x, true), "The draft is over.")
           }
         >
