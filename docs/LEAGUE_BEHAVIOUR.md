@@ -75,7 +75,7 @@ Each class has its own strength and depth. About 29 of 248 start with a ceiling 
 - `scripts/tunelab.mjs [games]` sets the match engine beside `docs/validation/nhl27-targets.json`.
 
 ## Known gaps
-- Rounds 3 to 7 fill 28 to 29% of rosters after 24 seasons or more, 21% before J6. In NHL 27 it is about 30%. Only about 1% of them play four years after the draft.
+- Rounds 3 to 7 fill 27 to 29% of rosters after 24 seasons or more, 21% before J6. In NHL 27 it is about 30%. Only about 1% of them play four years after the draft.
 - Careers made before abilities existed get them on the next June 20.
 - Clubs have no memory of each other and there are no three-way deals.
 - The user is not held to the salary floor.
