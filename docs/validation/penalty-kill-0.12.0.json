@@ -1,0 +1,43 @@
+{
+  "version": "0.12.0",
+  "gamesPerFormation": 1000,
+  "varying": "away penalty kill",
+  "results": {
+    "Box": {
+      "opportunities": 2889,
+      "goals": 574,
+      "conversion": 0.1986846659743856,
+      "attempts5v4": 7854,
+      "pointShare": 0.1894576012223071,
+      "insideShare": 0.36121721415839064,
+      "rightShare": 0.6038961038961039
+    },
+    "Diamond": {
+      "opportunities": 2853,
+      "goals": 488,
+      "conversion": 0.17104801962846128,
+      "attempts5v4": 7651,
+      "pointShare": 0.1689975166644883,
+      "insideShare": 0.3549862763037511,
+      "rightShare": 0.6064566723304143
+    },
+    "Wedge": {
+      "opportunities": 2955,
+      "goals": 512,
+      "conversion": 0.17326565143824027,
+      "attempts5v4": 7862,
+      "pointShare": 0.1663698804375477,
+      "insideShare": 0.32396336809972015,
+      "rightShare": 0.6149834647672348
+    },
+    "Aggressive": {
+      "opportunities": 3047,
+      "goals": 619,
+      "conversion": 0.20315063997374466,
+      "attempts5v4": 9038,
+      "pointShare": 0.1888692188537287,
+      "insideShare": 0.3213100243416685,
+      "rightShare": 0.6137419783137862
+    }
+  }
+}

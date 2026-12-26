@@ -1,3 +1,4 @@
+import { live0110 } from "./frozen/live-0.11.0/index.mts";
 import { live0100 } from "./frozen/live-0.10.0/index.mts";
 import { live090 } from "./frozen/live-0.9.0/index.mts";
 import { live080 } from "./frozen/live-0.8.0/index.mts";
@@ -18,6 +19,7 @@ import { previewEngine } from "./preview.mts";
  */
 const known: SimulationEngine[] = [
   liveEngine,
+  live0110,
   live0100,
   live090,
   live080,

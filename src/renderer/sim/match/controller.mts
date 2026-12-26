@@ -150,7 +150,8 @@ export class MatchController {
         const { event } = this.goal;
         this.goal = null;
         // At high speed an automatic replay would take longer than the period.
-        if (this.autoReplay && this.speed <= 16 && this.playing) this.watch(event, true);
+        if (this.autoReplay && this.speed <= 16 && this.playing && this.mode !== "Instant")
+          return this.watch(event, true);
       }
     }
     if (!this.playing || this.over || this.intermission) return void this.#paint();
@@ -197,7 +198,9 @@ export class MatchController {
       }
     this.time = to;
     this.seen = Math.max(this.seen, to);
-    if (this.tape.done && to >= this.tape.end - 0.001) {
+    // A sudden-death goal shares its timestamp with the final whistle.
+    // Let its banner and optional replay finish before closing the game.
+    if (this.tape.done && !this.goal && to >= this.tape.end - 0.001) {
       this.over = true;
       this.playing = false;
       this.goal = null;
@@ -300,7 +303,10 @@ export class MatchController {
     const resume = this.replay?.resume ?? (auto || this.playing);
     this.replay = {
       from: Math.max(opening(event), event.t - 10),
-      to: event.t + (event.type === "goal" ? 3 : 1.5),
+      to: Math.min(
+        this.tape.done ? this.tape.end : Infinity,
+        event.t + (event.type === "goal" ? 3 : 1.5),
+      ),
       back,
       resume,
       event,
