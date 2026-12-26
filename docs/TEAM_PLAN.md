@@ -115,7 +115,7 @@ When both parts of a version are in, Michael updates `CHANGELOG.md` from the lis
 
 If a step turns out too big, split it and add a version here.
 
-**Never commit** credentials or personal paths.
+**Never commit** saves, game files, real rosters, photos, logos, credentials or personal paths.
 
 ## Changes by version
 
@@ -325,9 +325,9 @@ Nothing to do.
 #### Michael
 
 - Choose a folder with pictures under Settings or on the start page, and the game shows its club logos, player photos and flags. A career with invented players can wear the folder's clubs, and go back. Results do not change.
-- A folder with complete lineups also gives a new career its players, head coaches and ratings. Contracts and extra depth are made up. The rules are in `art.mts` and `localRatings.mts`.
+- A folder with complete lineups also gives a new career its players, head coaches and ratings. You confirm that you may use them. Contracts and extra depth are made up. The rules are in `art.mts` and `localRatings.mts`.
 - `create.mts` takes these lineups. A career without them is the same as before for the same seed.
-- The tables are described in [ASSETS](ASSETS.md#your-own-pictures).
+- The package holds no picture. Each of us needs a folder of our own. The tables are described in [ASSETS](ASSETS.md#your-own-pictures).
 - For jsim19: `Crest` finds the logo by club name, so pass a whole club or a `name`. New are `Face` and `Flag` in `parts.tsx`.
 
 #### jsim19
@@ -375,5 +375,5 @@ For each version:
 Everything up to 0.5.2 is merged. Your next part is 0.5.4. If the plan has no
 later version, stop and ask Michael for the next one.
 
-Never commit credentials or personal paths.
+Never commit saves, real rosters, photos, logos, credentials or personal paths.
 ```
