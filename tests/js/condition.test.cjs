@@ -43,6 +43,9 @@ test("playing yesterday tires a club, and its backup is fresher", async () => {
     r = await x.liveEngine.result(x.setupFor(l, g));
   l.date = g.date;
   const setup = x.setupFor(l, g);
+  // Keep the same players available for the next-day fatigue comparison.
+  r.injuries = [];
+  r.suspensions = [];
   x.recordGame(l, g, r, setup);
   assert.equal(x.freshness(l, g.home, x.addDays(g.date, 1)), 94);
   assert.equal(x.freshness(l, g.home, x.addDays(g.date, 2)), 98);
