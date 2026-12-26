@@ -86,6 +86,23 @@ Decided when a contract ends, from age 33. Older and weaker players stop sooner.
 ## Draft classes
 Each class has its own strength and depth. About 29 of 248 start with a ceiling of 85 or more, on the scale used since 0.2.0. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through. Followed without clubs, about 80% of the first round and 17% of rounds 3 to 7 reach 78 or more. Before J6 it was 86% and 14%.
 
+## Scouting
+Rules are in `scouting.mts`. All sizes are our own design.
+- Your scouts report a range for the overall and the potential. It always holds the true rating and never closes on it. The potential of an unseen prospect has a range of about 32 points, and of a fully scouted one about 5.
+- Each scout watches four prospects a day in the assignment. With everyone there at 95% or more, the scout helps out everywhere.
+- From 80% on, scouts can tell whether a prospect learns quickly or slowly, and rank accordingly. See Ratings and growth for what learning does.
+- Other clubs do not scout. Each has its own opinion of every prospect, up to 4 points off, and does not know how a prospect learns.
+
+240 drafts for each row, picking 16th in every round, by the scouts' ranking. The last columns are the overall at 26. The picks of rivals near that place reach 70.6, and 21 to 22% of them 78.
+
+| Your scouts | Before J8 | Now | 78 or more, before | Now |
+| --- | --- | --- | --- | --- |
+| None | 70.3 | 70.0 | 17% | 16% |
+| Three rated 66, everywhere | 70.9 | 70.6 | 19% | 18% |
+| Three rated 90, everywhere | 71.2 | 71.8 | 21% | 24% |
+| Three rated 66, on a shortlist of 40 from January | 70.8 | 72.0 | 20% | 28% |
+| Three rated 90, on that shortlist | 70.9 | 72.5 | 21% | 29% |
+
 ## Tools
 - `scripts/leaguelab.mjs [careers] [seasons]` measures all of this. It uses a score-only stand-in unless `--engine=live` is given, so do not judge games by it.
 - `scripts/tunelab.mjs [games]` sets the match engine beside `docs/validation/nhl27-targets.json`.

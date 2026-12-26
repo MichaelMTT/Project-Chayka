@@ -95,7 +95,7 @@ test("a row in Scouting holds the scouts' ranges and results, and nothing else",
       );
     const { now, short } = x.numbersOf(l, p),
       goalie = p.position === "G";
-    const { Scouts, Mine, button11, button12, button13, button14, button15, button16, ...shown } =
+    const { Scouts, Mine, button12, button13, button14, button15, button16, button17, ...shown } =
       row;
     assert.deepEqual(shown, {
       Player: p.name,
@@ -104,6 +104,7 @@ test("a row in Scouting holds the scouts' ranges and results, and nothing else",
       Nation: p.nation,
       "Overall now": x.span(x.report(l, p).now),
       Potential: x.span(x.report(l, p).ceiling),
+      Learns: x.report(l, p).learns,
       Scouted: "100%",
       League: short,
       GP: now ? String(now.gp) : "—",
