@@ -11,7 +11,7 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
-import { GOALIE_KNOWN, goalieKind, kinds } from "../franchise/growth.mts";
+import { GOALIE_KNOWN, goalieKind, JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
 import { moraleOf } from "../franchise/morale.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
@@ -267,7 +267,8 @@ function Development({ l }: { l: League }) {
   const list = Object.values(l.players).filter(
     (p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status),
   );
-  const kindIn = kinds(l);
+  const kindIn = kinds(l),
+    why = outlooks(l);
   type Row = { p: Player };
   return (
     <>
@@ -275,7 +276,8 @@ function Development({ l }: { l: League }) {
         Players develop five times a year: January 1, March 1, the end of the season, June 20 and
         training camp, which counts most. Skater coaching {Math.round(coaching(l, l.user, false))},
         goalie coaching {Math.round(coaching(l, l.user, true))}. Focus moves a skater's growth
-        toward one skill.
+        toward one skill. Until {JUDGED}, potential changes at camp. Point at the Camp column to see
+        why.
       </p>
       <Table<Row>
         label="Development"
@@ -298,8 +300,24 @@ function Development({ l }: { l: League }) {
             value: (r) => (ageOf(l, r.p) < 27 ? Math.max(0, r.p.potential - overall(r.p)) : 0),
           },
           {
+            key: "camp",
+            label: "Camp",
+            title: `Where potential is likely to go at the next camp, until ${JUDGED}. Luck plays a part.`,
+            text: true,
+            value: (r) => (ageOf(l, r.p) > JUDGED ? "—" : trend(r.p, why(r.p))),
+            show: (r) => {
+              if (ageOf(l, r.p) > JUDGED) return "—";
+              const reasons = why(r.p);
+              return (
+                <span title={reasons.map((x) => x.text).join(", ") || undefined}>
+                  {trend(r.p, reasons)}
+                </span>
+              );
+            },
+          },
+          {
             key: "since",
-            label: "This season",
+            label: "Change",
             title: "Change in overall since the season began",
             value: (r) => (r.p.growth.length ? overall(r.p) - r.p.growth.at(-1)!.overall : null),
             show: (r) =>

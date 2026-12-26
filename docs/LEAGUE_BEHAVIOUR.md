@@ -30,7 +30,8 @@ Rules are in `growth.mts`.
 - A young goalie learns by playing. A backup with every seventh game learns less than with the affiliate.
 - The yearly review takes 0.6 off a goalie's ceiling on average, against 0.55 for skaters. Measured over 30 seasons in four leagues, starters then stay at 87.1 in the last ten years and backups at 81.7, against 87.4 and 81.6 in a new league. At 0.8 starters fell to 86.3.
 - Goalies have no focus. Until J4, "Goaltending" doubled the growth of the user's own goalies for nothing.
-- At camp a few players break out or fall back. A good season makes a breakout more likely. Each year about one in eleven low-potential players aged 19 to 24 turns out to be a late bloomer.
+- At camp a few players break out or fall back. A good season and quick learning make a breakout more likely. Each year about one in eleven low-potential players aged 19 to 24 turns out to be a late bloomer, up to twice as many among quick learners and hardly any among slow ones.
+- Until 24 every camp also moves the ceiling, by up to 1.5 points of quality for how quickly a player learns, up to 0.8 for form, +0.4 for regular games in the league, -0.8 for hardly playing, and some luck. Learning is fixed for each player, invented and not saved. Within 12 points of the highest ceiling it helps less and less. The Development tab shows where a ceiling is likely to go, and the news at camp gives the reason.
 - "Form" compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
 
 ## Abilities
@@ -67,14 +68,14 @@ NHL 27 pays players with more abilities more at the same rating. The other sizes
 Decided when a contract ends, from age 33. Older and weaker players stop sooner. Nobody retires during a contract. Unsigned players may also stop at camp.
 
 ## Draft classes
-Each class has its own strength and depth. About 29 of 248 start with a ceiling of 85 or more, on the scale used since 0.2.0. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through.
+Each class has its own strength and depth. About 29 of 248 start with a ceiling of 85 or more, on the scale used since 0.2.0. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through. Followed without clubs, about 80% of the first round and 17% of rounds 3 to 7 reach 78 or more. Before J6 it was 86% and 14%.
 
 ## Tools
 - `scripts/leaguelab.mjs [careers] [seasons]` measures all of this. It uses a score-only stand-in unless `--engine=live` is given, so do not judge games by it.
 - `scripts/tunelab.mjs [games]` sets the match engine beside `docs/validation/nhl27-targets.json`.
 
 ## Known gaps
-- Rounds 3 to 7 fill about 22% of rosters after 20 seasons. In NHL 27 it is about 30%. About 2% play four years after the draft. More needs weaker first rounds: over 80% of first-round picks play seven years later. That is set by the draft classes in `scale.mts`.
+- Rounds 3 to 7 fill 28 to 29% of rosters after 24 seasons or more, 21% before J6. In NHL 27 it is about 30%. Only about 1% of them play four years after the draft.
 - Careers made before abilities existed get them on the next June 20.
 - Clubs have no memory of each other and there are no three-way deals.
 - The user is not held to the salary floor.
