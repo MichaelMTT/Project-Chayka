@@ -329,10 +329,10 @@ function playing(l: League, p: Player, age: number) {
  */
 const blooms = 0.09;
 /**
- * What a yearly review takes off a ceiling on average. More goalies disappoint, because good ones
- * last longer: with the same step the starters and backups of a league got better every decade.
+ * What a yearly review takes off a ceiling on average. The step for goalies keeps starters and backups
+ * at their level for 30 seasons. At 0.8 starters fell by a point.
  */
-const REVIEW = { skater: 0.55, goalie: 0.8 } as const;
+const REVIEW = { skater: 0.55, goalie: 0.6 } as const;
 /**
  * At camp ceilings are judged again. Most move a little until 24, and each year a few players break
  * out or stall. A good season makes a breakout more likely.

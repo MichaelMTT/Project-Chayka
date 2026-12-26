@@ -28,7 +28,7 @@ Rules are in `growth.mts`.
 - A skater's ice time counts up to 25. For a forward 20 minutes a night give 25% more growth than 10. A defender needs 4.5 minutes more for the same. Regular games with the affiliate lie in between.
 - Goalies have one skill, so they differ in when they arrive and how steady they are. Three in ten are late: well behind at 23 and still improving until 31. Three in ten are streaky: a season can lie up to 3 points of quality above or below the usual level, and the ceiling moves along. The rest are steady. The kind is fixed for each goalie, not saved, and shown on the Development tab from 23 on. On average no kind ends higher. **This is our own design.** The NHL lineups only show that goalies are the oldest group: 10% are under 25, and none is under 21.
 - A young goalie learns by playing. A backup with every seventh game learns less than with the affiliate.
-- The yearly review takes 0.8 off a goalie's ceiling on average, against 0.55 for skaters. With the same step, backups got better every decade.
+- The yearly review takes 0.6 off a goalie's ceiling on average, against 0.55 for skaters. Measured over 30 seasons in four leagues, starters then stay at 87.1 in the last ten years and backups at 81.7, against 87.4 and 81.6 in a new league. At 0.8 starters fell to 86.3.
 - Goalies have no focus. Until J4, "Goaltending" doubled the growth of the user's own goalies for nothing.
 - At camp a few players break out or fall back. A good season makes a breakout more likely. Each year about one in eleven low-potential players aged 19 to 24 turns out to be a late bloomer.
 - "Form" compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
