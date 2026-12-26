@@ -8,7 +8,6 @@ import { createHash } from "node:crypto";
 import {
   cpSync,
   createReadStream,
-  lstatSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -19,6 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { assets, ensureAssets, verifyAssets } from "./assets.mjs";
 
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 const out = path.resolve("release"),
@@ -28,6 +28,7 @@ const out = path.resolve("release"),
 if (!existsSync("dist/franchise/franchise.html")) throw Error("Run npm run build:game first.");
 if (!existsSync("node_modules/electron/dist/electron.exe"))
   throw Error("Electron is not downloaded. Run npx install-electron.");
+await ensureAssets();
 rmSync(root, { recursive: true, force: true });
 cpSync("node_modules/electron/dist", root, { recursive: true });
 renameSync(path.join(root, "electron.exe"), path.join(root, "Project Chayka.exe"));
@@ -48,28 +49,9 @@ cpSync("dist/franchise", path.join(app, "dist/franchise"), { recursive: true });
 cpSync("public/barlow-condensed-LICENSE.txt", path.join(app, "barlow-condensed-LICENSE.txt"));
 
 // Keep the asset folder beside the executable, where chayka-art.cjs discovers it.
-const assets = "Chayka Assets";
-if (existsSync(assets)) {
-  let count = 0;
-  cpSync(assets, path.join(root, assets), {
-    recursive: true,
-    filter(src) {
-      const rel = path.relative(assets, src).replaceAll("\\", "/");
-      const entry = lstatSync(src);
-      if (entry.isDirectory()) return !rel || /^(data|flags|logos|portraits)(\/|$)/.test(rel);
-      if (
-        !entry.isFile() ||
-        !/^(data\/[^/]+\.csv|(flags|logos|portraits)\/.+\.jpe?g|(flags|logos|portraits)\/.+\.png)$/i.test(
-          rel,
-        )
-      )
-        return false;
-      count++;
-      return true;
-    },
-  });
-  console.log(count + " asset files");
-}
+const destination = path.join(root, assets);
+cpSync(assets, destination, { recursive: true });
+verifyAssets(destination);
 
 // Check the application code separately from the asset directory.
 const list = (dir) =>

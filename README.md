@@ -6,7 +6,7 @@ The Windows beta includes club logos, flags, portraits and lineups. You can also
 
 ## Play
 
-For the private beta, open [Releases](https://github.com/MichaelMTT/Project-Chayka/releases) and choose the installer or portable ZIP for 0.5.4-beta.1. Keep the Chayka Assets folder beside the game. A build from source needs that folder locally to include it.
+For the private beta, open [Releases](https://github.com/MichaelMTT/Project-Chayka/releases) and choose the installer or portable ZIP for the latest beta. Keep the Chayka Assets folder beside the game. For development on Windows, sign in to GitHub CLI with repository access and run `npm run assets` after `npm ci`. See [asset setup](docs/ASSETS.md#your-own-pictures).
 
 Unpack `Project-Chayka-<version>-portable.zip` and run `Project Chayka.exe`, or run `Project-Chayka-Setup.exe` to install for your Windows account. Builds are unsigned, so Windows may warn you.
 
@@ -23,6 +23,7 @@ npm start
 
 | Command | What it does |
 | --- | --- |
+| `npm run assets` | Restore or verify the shared assets for development |
 | `npm start` | Build and open the game |
 | `npm run dev` | Serve the game in a browser with live reload |
 | `npm run test:js` | JavaScript tests, about 10 seconds |

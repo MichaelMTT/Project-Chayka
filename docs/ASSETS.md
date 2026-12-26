@@ -12,7 +12,11 @@
 
 ## Your own pictures
 
-When the project contains `Chayka Assets`, the Windows build includes CSV tables from `data` and PNG or JPEG images from `flags`, `logos` and `portraits` in both the portable ZIP and installer. Git can track these files. A build without this folder still supports custom folders.
+Every Windows installer and portable ZIP includes the same 17,861 files (12 CSV tables and 17,849 images). The game works offline after installation.
+
+For a fresh development checkout on Windows, run `npm ci`, sign in with `gh auth login` if needed, then run `npm run assets`. Packaging runs the same check automatically. Without a local folder, the script uses `release/Project-Chayka-0.5.4-beta.1-portable.zip` if present, otherwise it downloads that file from the private beta.1 release. Keep that release available. The script verifies the archive and extracts only Chayka Assets.
+
+The build checks paths and file contents against the shared set before and after copying. An altered folder stops the build. Move your modified folder aside before restoring the original. Choose a separate working folder in Settings for experiments. To adopt a new set, publish a versioned source archive, update the archive and inventory hashes in `packaging/assets.mjs` and test a clean restore before merging.
 
 The desktop game looks for `Chayka Assets` beside the executable or in the project root during development. Choosing a different folder or stopping the integration overrides that default across launches. Images stay in the folder. New careers and exports keep the selected names, colours and player data. Existing careers retain their rosters.
 
