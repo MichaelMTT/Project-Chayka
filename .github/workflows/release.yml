@@ -1,24 +1,58 @@
-# Builds and checks the Windows package by hand. It never publishes a release.
-name: Windows package
+# Checks, builds and publishes main. Both of us can start it: Actions, Publish, Run workflow,
+# or "gh workflow run release.yml -f level=beta". Nobody has to edit a version number.
+# The build comes from the files in Git only.
+name: Publish
 on:
   workflow_dispatch:
+    inputs:
+      level:
+        description: beta, or final and minor (owner only)
+        type: choice
+        options: [beta, final, minor]
+        default: beta
+      publish:
+        description: Publish it. Without this it only builds and checks.
+        type: boolean
+        default: true
 permissions:
-  contents: read
+  contents: write
+  pull-requests: read
+# Two releases at the same time wait for each other, so the second one tests and counts after the first.
+concurrency:
+  group: publish
+  cancel-in-progress: false
 jobs:
-  package:
+  publish:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
     steps:
+      - name: Only the owner publishes final versions
+        if: inputs.publish && inputs.level != 'beta' && github.actor != github.repository_owner
+        run: echo "Ask the owner, or publish a beta." && exit 1
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npx install-electron
-      - run: npm run test:js
+      - name: Check
+        id: check
+        run: |
+          set -o pipefail
+          node scripts/release-check.mjs --level=${{ inputs.level }} --write | tee check.txt
+      - name: Show the check
+        if: always()
+        run: (echo '```'; cat check.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"
       - run: npm run package
       - name: Play the packaged app and the unpacked installer
-        shell: bash
         run: |
           release/Project-Chayka-*-win-x64/"Project Chayka.exe" --smoke
           mkdir "$RUNNER_TEMP/setup" && cp release/Project-Chayka-Setup.exe "$RUNNER_TEMP/setup"
@@ -31,3 +65,10 @@ jobs:
             release/*.zip
             release/*.exe
             release/SHA256SUMS.txt
+      - name: Publish
+        if: inputs.publish
+        run: |
+          v="${{ steps.check.outputs.version }}"
+          gh release create "v$v" release/*.zip release/Project-Chayka-Setup.exe release/SHA256SUMS.txt \
+            --target "$(git rev-parse HEAD)" --title "Project Chayka $v" --notes-file release/notes.md \
+            ${{ inputs.level != 'final' && '--prerelease' || '' }}

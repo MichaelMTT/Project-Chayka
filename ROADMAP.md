@@ -1,6 +1,6 @@
 # Roadmap
 
-Built up to 0.5.2. The rest is planned, in this order. Details on what is missing: [KNOWN_ISSUES](KNOWN_ISSUES.md).
+Built up to 0.5.4-beta.1. The next work is a list of focused sessions, one subject each, in the [team plan](docs/TEAM_PLAN.md#sessions). Details on what is missing: [KNOWN_ISSUES](KNOWN_ISSUES.md).
 
 | Version | Goal | State |
 | --- | --- | --- |
@@ -8,8 +8,11 @@ Built up to 0.5.2. The rest is planned, in this order. Details on what is missin
 | 0.2 Hockey intelligence | Ratings calibration (BL-001), value model used by clubs, better scouting and depth decisions | Built in 0.2.0 to 0.2.3 |
 | 0.3 Deeper organization | Inbox, calendar, finances and draft as pages of their own. Owner goals and ticket income | Built in 0.3.0 and 0.3.1 |
 | 0.4 Match experience | Extra-attacker units, replays by moment, coaching feedback | Built in 0.4.0 to 0.4.2 |
-| 0.5 World | Other leagues and tournaments at several levels of detail | In work. Prospect leagues and a junior tournament built in 0.5.0 to 0.5.2. Other professional leagues are next |
-| 0.6 History | Scenarios with rules by era, from data the user may use | Planned |
+| 0.5 World | Other leagues and tournaments at several levels of detail | Prospect leagues and a junior tournament built in 0.5.0 to 0.5.2, own pictures and lineups in 0.5.3 |
+| 0.5.4 betas, stage 1 | Players are right: attributes, abilities, ceilings, contracts, shortlist draft | Next: M1, J1 |
+| 0.5.4 betas, stage 2 | Growth for forwards, defenders and goalies. Plays for every zone and special teams | Planned: J3 to J6, M3 to M9 |
+| 0.5.4 betas, stage 3 | Coaches, scouting, morale, trades and contracts | Planned: J7 to J10, M10 to M12 |
+| 0.6 World and history | Leagues abroad, moving between leagues, rules by era, scenarios | Planned: M13 to M16, J11, J12 |
 | 1.0 | Fifty-season careers at full size without slowing down, signed builds | Planned |
 
 ## Left from 0.2

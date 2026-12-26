@@ -5,11 +5,14 @@ description: Use when building, checking or versioning a Windows package.
 
 # Release management
 
-1. Set `version` in `package.json`, update `CHANGELOG.md`, `ROADMAP.md` and `DEVELOPMENT_STATUS.md`.
-2. Run the regression-testing skill.
-3. `npm run package` writes a portable zip, `Project-Chayka-Setup.exe` and `SHA256SUMS.txt` to `release/`. The script (`packaging/package_native.mjs`) refuses unexpected files and personal paths.
-4. Check the packaged app, not the source: run `Project Chayka.exe --smoke --out=<file>` in the built folder. It uses a new, empty data folder.
-5. Copy `Project-Chayka-Setup.exe` to an empty folder outside the repository and run it there with `--verify`. It unpacks beside itself and must exit with 0. Then run `--smoke` on the unpacked app, and delete the folder. Inside the repository it can fail with "Access is denied", because editors watch the folder and Windows then refuses the rename.
-6. Commit, tag `v<version>`, push. Publishing a GitHub release needs the owner's yes.
+Betas and final versions are built and published by GitHub, not on a person's computer. Rules and reasons: `docs/TEAM_PLAN.md`, "Publishing, and being ahead or behind".
+
+1. Each session adds one file to `changes/`. Do not edit the version in `package.json`. The job sets it.
+2. Run `node scripts/release-check.mjs` on your branch and fix every FAIL. Tell the other person about a warning.
+3. Merge when the checks of the pull request are green.
+4. With the person's yes: `gh workflow run release.yml -f level=beta`. Follow it with `gh run list --workflow=release.yml`. It checks, builds, plays the packaged game and the unpacked installer, and publishes. `-f publish=false` only builds.
+5. Final versions (`level=final` or `minor`) are Michael's. Before one, sum up `changes/` in `CHANGELOG.md`, and update `ROADMAP.md` and `DEVELOPMENT_STATUS.md`.
+
+**Building here.** `npm run package` writes to `release/` and also copies a `Chayka Assets` folder if there is one. To try the installer, copy it to an empty folder outside the repository and run it with `--verify`. Inside the repository it can fail with "Access is denied", because editors watch the folder.
 
 Builds are unsigned. Say so.
