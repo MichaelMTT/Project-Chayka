@@ -2,7 +2,14 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ageOf, group } from "../franchise/core.mts";
 import { numbersOf, pointsOf, savesOf } from "../franchise/prospectNumbers.mts";
 import { threes } from "../franchise/records.mts";
-import { compareLimit, listed, prospects, report, shortlist } from "../franchise/scouting.mts";
+import {
+  compareLimit,
+  listed,
+  prospects,
+  report,
+  shortlist,
+  TELLS,
+} from "../franchise/scouting.mts";
 import type { League } from "../franchise/types.mts";
 import { Pick } from "../ui/parts";
 import { keep, openPlayer, use, useFranchise } from "../ui/store";
@@ -100,6 +107,13 @@ export const aboutCols = (l: League, rows: Row[]): Col<Row>[] => [
     label: "Potential",
     value: (r) => r.r.ceiling[0] + r.r.ceiling[1],
     show: (r) => <b>{span(r.r.ceiling)}</b>,
+  },
+  {
+    key: "learns",
+    label: "Learns",
+    title: `How quickly potential tends to rise until 24. Known from ${TELLS}% scouted.`,
+    value: (r) => (r.r.learns ? { Quickly: 3, Usual: 2, Slowly: 1 }[r.r.learns] : null),
+    show: (r) => r.r.learns ?? "—",
   },
   { key: "known", label: "Scouted", value: (r) => r.r.known, show: (r) => r.r.known + "%" },
   ...numberCols(rows),

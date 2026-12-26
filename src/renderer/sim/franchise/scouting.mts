@@ -13,6 +13,7 @@ import {
   promise,
   quality,
 } from "./core.mts";
+import { learning } from "./growth.mts";
 import { pickLabel } from "./market.mts";
 import { standings } from "./records.mts";
 import type { League, Player } from "./types.mts";
@@ -26,8 +27,16 @@ export type Report = {
   known: number;
   now: [number, number];
   ceiling: [number, number];
+  /** How quickly the prospect learns, once the scouts have seen enough to say */
+  learns: "Quickly" | "Usual" | "Slowly" | null;
   rank: number;
 };
+/** How wide the ranges are before anyone has watched the prospect */
+export const unseen = { now: 14, ceiling: 32 };
+/** Share of the scouting at which scouts can tell how quickly a prospect learns */
+export const TELLS = 80;
+/** From here on there is next to nothing left to see. */
+export const DONE = 95;
 /** What the user's scouts think. The interface never shows a prospect's true ratings. */
 export function report(l: League, p: Player): Report {
   const known = l.scouting.knowledge[p.id] ?? 0;
@@ -37,26 +46,38 @@ export function report(l: League, p: Player): Report {
     const low = Math.min(98, Math.round(value - width * noise(p.id, salt)));
     return [clamp(low, 30, 99), clamp(low + width, 30, 99)];
   };
-  const now = range(overall(p), 12, 1),
-    ceiling = range(p.potential, 22, 2);
+  const now = range(overall(p), unseen.now, 1),
+    ceiling = range(p.potential, unseen.ceiling, 2);
+  const by = learning(p),
+    learns = known < TELLS ? null : by > 0.4 ? "Quickly" : by < -0.4 ? "Slowly" : "Usual";
   return {
     known: Math.round(known),
     now,
     ceiling,
-    rank: (now[0] + now[1]) * 0.35 + (ceiling[0] + ceiling[1]) * 0.65,
+    learns,
+    // Learning moves a ceiling by several points until 24, up or down.
+    rank:
+      (now[0] + now[1]) * 0.35 +
+      (ceiling[0] + ceiling[1]) * 0.65 +
+      (learns === "Quickly" ? 4 : learns === "Slowly" ? -4 : 0),
   };
 }
 export const prospects = (l: League) => Object.values(l.players).filter((p) => p.status === "pool");
+/** The prospects an assignment covers: everyone, the shortlist or one nation */
+export const covered = (l: League, where: string, pool = prospects(l)) =>
+  where === "Shortlist"
+    ? pool.filter((p) => l.scouting.list.includes(p.id))
+    : where === "Everywhere"
+      ? pool
+      : pool.filter((p) => p.nation === where);
 export function scoutDay(l: League) {
   const pool = prospects(l);
   for (const s of l.staff.filter((x) => x.role === "Scout" && x.clubId === l.user)) {
     const where = l.scouting.assigned[s.id] ?? "Everywhere";
-    const list =
-      where === "Shortlist"
-        ? pool.filter((p) => l.scouting.list.includes(p.id))
-        : where === "Everywhere"
-          ? pool
-          : pool.filter((p) => p.nation === where);
+    const open = (p: Player) => (l.scouting.knowledge[p.id] ?? 0) < DONE;
+    // With everyone there known, or nobody to watch, a scout helps out everywhere.
+    let list = covered(l, where, pool).filter(open);
+    if (!list.length) list = pool.filter(open);
     if (!list.length) continue;
     for (let i = 0; i < 4; i++) {
       const p = pick(l, list);

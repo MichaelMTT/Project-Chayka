@@ -93,6 +93,7 @@ export function ProspectCompare({
           <tbody>
             {ranged("Potential", (r) => r.ceiling)}
             {ranged("Overall now", (r) => r.now)}
+            {plain("Learns", (x) => x.r.learns ?? "Not known yet")}
             {plain("Scouted", (x) => x.r.known + "%")}
             {plain("Scouts' rank", (x) => x.rank)}
             {plain("My rank", (x) => x.mine ?? "—")}
