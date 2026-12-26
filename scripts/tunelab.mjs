@@ -1,5 +1,5 @@
 // Plays the live engine and sets its averages beside what NHL 27 produced in docs/validation.
-// node scripts/tunelab.mjs [games] [--out=file] [--version=0.3.0] [--abilities=no] [--local]
+// node scripts/tunelab.mjs [games] [--out=file] [--version=0.3.0] [--abilities=no] [--local] [--leagueSeed=100] [--gameSeed=7001]
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -10,6 +10,10 @@ const flag = (n, d) => {
   const at = process.argv.find((a) => a.startsWith(`--${n}=`));
   return at ? at.slice(n.length + 3) : d;
 };
+const leagueSeed = Number(flag("leagueSeed", 100));
+const gameSeed = Number(flag("gameSeed", 7001));
+if (![leagueSeed, gameSeed].every((s) => Number.isSafeInteger(s) && s >= 0))
+  throw Error("Expected non-negative integer seeds");
 async function play({ from, count }) {
   const { createLeague, defaultConfig } = await import(f + "franchise/create.mts");
   const { setupFor } = await import(f + "franchise/lines.mts");
@@ -38,11 +42,11 @@ async function play({ from, count }) {
   for (let i = from; i < from + count; i++) {
     // A new league every 164 games, so one set of generated players cannot decide the result.
     if (!l || i % 164 === 0) {
-      l = createLeague({ ...defaultConfig(), seed: 100 + Math.floor(i / 164) }, undefined, teams);
+      l = createLeague({ ...defaultConfig(), seed: leagueSeed + Math.floor(i / 164) }, undefined, teams);
       seen.clear();
     }
     const g = l.schedule[i % 164];
-    const setup = { ...setupFor(l, g), seed: 7001 + i };
+    const setup = { ...setupFor(l, g), seed: gameSeed + i };
     if (flag("abilities") === "no")
       for (const t of setup.teams) for (const p of t.players) delete p.abilities;
     const r = await e.result(setup);
@@ -201,6 +205,9 @@ else {
       JSON.stringify(
         {
           games: n,
+          leagueSeed,
+          gameSeed,
+          local: process.argv.includes("--local"),
           version: flag("version", "current"),
           ours,
           forwardMinutes: list("ft", 12),

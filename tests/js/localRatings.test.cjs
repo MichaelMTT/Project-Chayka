@@ -37,6 +37,13 @@ test("local ratings use the displayed scale once and retain draw skill", async (
     assert.equal(ratings.faceoffs, 65);
     assert.ok(ratings.skating > ratings.shooting);
   }
+  // A flat source winger should not receive a shooting bonus over puck control.
+  const flat = { ...row, overall: "82", Speed: "82", Acceleration: "82", Agility: "82", Passing: "82" };
+  const base = localRatings(flat, "RW").ratings;
+  const sniper = localRatings({ ...flat, "Wrist shot accuracy": "98" }, "RW").ratings;
+  assert.equal(base.shooting, base.puck);
+  assert.ok(sniper.shooting > base.shooting);
+  assert.equal(overallAs(sniper, "RW"), 82);
   const defender = localRatings(row, "LD").ratings;
   const winger = localRatings(row, "RW").ratings;
   assert.ok(defender.defence - defender.shooting >= 10);
