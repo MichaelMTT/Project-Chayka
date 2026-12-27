@@ -1,6 +1,6 @@
 # Development status
 
-Last updated 2026-12-26. The last beta is 0.5.4-beta.14, up to M21 and J19. M23 follows it. See `docs/TEAM_PLAN.md` for the current pipeline.
+Last updated 2026-12-26. Beta.15 includes M23. M26 adds league rules to new careers. See [league rules](docs/LEAGUE_RULES.md) for the differences and sources. See `docs/TEAM_PLAN.md` for the current pipeline.
 
 ## Works, and was checked
 
@@ -32,7 +32,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M1 to M8, M16, M17, M18, M27, J1 to J12, J14, J16 to J19 and M22 are merged. M19, M20 and M21 are merged and M23 is built. Next is M26 for Michael. jsim19 follows the J sessions. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
+- M1 to M8, M16, M17, M18, M27, J1 to J12, J14, J16 to J19 and M22 are merged. M19, M20 and M21 are merged and M23 is built. M26 passed 467 tests, typecheck and smoke. Three 32-club seeds completed a season and met CPU payroll limits on both opening nights in `node scripts/m26lab.mjs`. The interactive private-account upgrade still needs verification. Next for Michael is M11. jsim19 follows the J sessions. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
 - Live 0.14.0 (M22) plays at NHL 2024–25 levels: goals, shots, save percentage, power play and goals by defensemen. Numbers: `docs/SIMULATION_REALISM.md`. `tunelab.mjs` still prints the NHL 27 column.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 

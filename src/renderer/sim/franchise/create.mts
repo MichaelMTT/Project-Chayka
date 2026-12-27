@@ -43,7 +43,8 @@ import { qualityOf, ratingFor } from "../../engine/curve.mts";
 export const defaultConfig = (): Config => ({
   name: "Chayka League",
   clubs: 32,
-  games: 82,
+  games: 84,
+  nhlRules: true,
   cap: 104_000_000,
   floor: 76_900_000,
   minimum: 850_000,
@@ -354,7 +355,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 5,
+    schema: 6,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -550,6 +551,12 @@ const hometown = (l: League, p: Player) =>
 export function finishLeague(l: League, supplied = false) {
   const { config } = l;
   for (const p of Object.values(l.players)) {
+    // Starting rosters lack first-contract dates. Estimate from remaining entry years.
+    if (config.nhlRules && p.contract && !p.firstDeal) {
+      const age = l.season - Number(p.birth.slice(0,4));
+      const elapsed = p.contract.entry ? Math.max(0,3-p.contract.years) : Math.max(3,age-20);
+      p.firstDeal = {age:Math.max(18,age-elapsed),season:l.season-elapsed};
+    }
     p.home ??= hometown(l, p);
     p.abilities ??= starting(p);
     // Plans and home clubs have to be known before a player can say where he will not go.
