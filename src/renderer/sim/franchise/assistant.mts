@@ -1,0 +1,161 @@
+import { cannotMoveDown } from "./clauses.mts";
+import { available, clubOf, hit, logMove, overall, quality, roster } from "./core.mts";
+import { autoLines } from "./lines.mts";
+import {
+  buried,
+  type Kind,
+  kindOf,
+  needsWaivers,
+  payroll,
+  shortOf,
+  spare,
+  surplus,
+  toMinors,
+} from "./market.mts";
+import { signSomeone } from "./season.mts";
+import type { League, Player } from "./types.mts";
+
+/**
+ * The assistant who keeps the user's roster legal and able to play. It proposes moves the user can
+ * refuse one by one. While the calendar runs for a week or more it makes them itself, and then it
+ * puts nobody on waivers except players it called up before.
+ */
+export type Step = {
+  kind: "recall" | "sign" | "down" | "waivers";
+  playerId: string;
+  reason: string;
+};
+export type Plan = {
+  steps: Step[];
+  /** What is still wrong, when the assistant has nobody left to move */
+  left: string;
+  after: League;
+};
+const word: Record<Kind, string> = { G: "goalies", D: "defensemen", F: "forwards", C: "centres" };
+/** Two points of quality are not worth the risk of losing somebody on the way back. */
+const close = 2;
+
+/** Works on the league it is given. */
+function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "after"> {
+  const steps: Step[] = [],
+    keep = new Set([...(l.assistant?.keep ?? []), ...refused]);
+  const mine = (p?: Player) => p?.clubId === l.user && p.status === "club";
+  const called = new Set((l.assistant?.called ?? []).filter((id) => mine(l.players[id])));
+  const ready = () => roster(l, l.user).filter((p) => available(l, p));
+  for (let i = 0; i < 24; i++) {
+    const kind = shortOf(ready());
+    if (!kind) break;
+    const reason = `You are short of ${word[kind]} who can play.`;
+    const { space } = payroll(l, l.user);
+    const farm = roster(l, l.user, "minors")
+      .filter((p) => available(l, p) && !refused.has(p.id) && surplusKind(p, kind))
+      .sort((a, b) => quality(b) - quality(a));
+    // Somebody has to play, so an emergency goes before the cap. The page then says what is over.
+    const fits = farm.filter((p) => Math.min(hit(p), buried) <= space);
+    const list = fits.length ? fits : farm;
+    const best =
+      list.find((p) => !needsWaivers(l, p) && quality(p) >= quality(list[0]) - close) ?? list[0];
+    if (best) {
+      best.status = "club";
+      logMove(l, "Recall", `${best.name} recalled`, l.user);
+      steps.push({ kind: "recall", playerId: best.id, reason });
+      called.add(best.id);
+    } else {
+      const p = signSomeone(l, l.user, kind, refused);
+      steps.push({
+        kind: "sign",
+        playerId: p.id,
+        reason: reason + " Nobody at the affiliate can help.",
+      });
+      called.add(p.id);
+    }
+  }
+  const lineup = clubOf(l, l.user).lines;
+  const dressed = new Set(
+    lineup ? [...lineup.forwards.flat(), ...lineup.defence.flat(), ...lineup.goalies] : [],
+  );
+  while (spare(l, l.user)) {
+    const free = surplus(ready()).filter((p) => !cannotMoveDown(l, p) && !keep.has(p.id));
+    // Weakest first, and someone who only sits out before someone in the saved lines.
+    const list = free.sort(
+      (a, b) => Number(dressed.has(a.id)) - Number(dressed.has(b.id)) || quality(a) - quality(b),
+    );
+    const safe = list.find((p) => !needsWaivers(l, p) && !dressed.has(p.id));
+    const p = safe ?? (alone ? list.find((q) => called.has(q.id) && !dressed.has(q.id)) : list[0]);
+    if (!p) break;
+    const wire = needsWaivers(l, p);
+    toMinors(l, p);
+    called.delete(p.id);
+    steps.push({
+      kind: wire ? "waivers" : "down",
+      playerId: p.id,
+      reason: wire
+        ? `The roster is over the limit, and everybody you could spare has to clear waivers. Rated ${overall(p)}, the weakest of the spare players.`
+        : "The roster is over the limit. No waivers needed.",
+    });
+  }
+  if (called.size || l.assistant?.called.length)
+    l.assistant = { ...(l.assistant ?? { keep: [] }), called: [...called] };
+  const over = spare(l, l.user);
+  return {
+    steps,
+    left: !over
+      ? ""
+      : `The roster is still ${over} over the limit. Send someone down yourself, or let the assistant move a player you kept.`,
+  };
+}
+const surplusKind = (p: Player, kind: Kind) =>
+  kind === "C" ? p.position === "C" : kindOf(p) === kind;
+
+/** What the assistant would do. The same league and the same refusals always give the same plan. */
+export function rosterPlan(l: League, refused: string[] = []): Plan {
+  const after = structuredClone(l);
+  const done = work(after, new Set(refused), false);
+  // Saved lines stay as they are. A spot is filled for as long as its player is away.
+  const club = clubOf(after, after.user);
+  club.lines ??= autoLines(roster(after, after.user).filter((p) => available(after, p)));
+  return { ...done, after };
+}
+export const assistantRoster = (l: League): League => rosterPlan(l).after;
+
+/** The assistant's daily look while the calendar runs on its own. Changes the league it is given. */
+export function tend(l: League): Step[] {
+  if (l.assistant?.off) return [];
+  if (!spare(l, l.user) && !shortOf(roster(l, l.user).filter((p) => available(l, p)))) return [];
+  return work(l, new Set(), true).steps;
+}
+/** The moves as one sentence, for the note after the calendar stops */
+export function stepsText(l: League, steps: Step[]) {
+  if (!steps.length) return "";
+  const name = (s: Step) => l.players[s.playerId].name;
+  const list = (kinds: Step["kind"][], verb: string) => {
+    const names = [...new Set(steps.filter((s) => kinds.includes(s.kind)).map(name))];
+    if (!names.length) return [];
+    const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
+    return [`${verb} ${names.slice(0, 3).join(", ")}${more}`];
+  };
+  const parts = [
+    ...list(["recall"], "called up"),
+    ...list(["sign"], "signed"),
+    ...list(["down", "waivers"], "sent down"),
+  ];
+  return `Your assistant ${parts.join("; ")}.`;
+}
+/** Marks a player the assistant must never send down, or takes the mark away. */
+export function toggleKeep(l: League, playerId: string): League {
+  if (l.players[playerId]?.clubId !== l.user) throw Error("That player is not yours.");
+  const now = l.assistant ?? { keep: [], called: [] };
+  return {
+    ...l,
+    assistant: {
+      ...now,
+      keep: now.keep.includes(playerId)
+        ? now.keep.filter((id) => id !== playerId)
+        : [...now.keep, playerId],
+    },
+  };
+}
+export function letAssistantRun(l: League, on: boolean): League {
+  const { off: _, ...now } = l.assistant ?? { keep: [], called: [] };
+  return { ...l, assistant: on ? now : { ...now, off: true } };
+}

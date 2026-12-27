@@ -284,7 +284,9 @@ function Finder({ l }: { l: League }) {
 function Advance({ l }: { l: League }) {
   const busy = useFranchise((s) => s.busy);
   const stop = blocker(l),
-    today = userGame(l);
+    today = userGame(l),
+    // Over a week or more the assistant looks after the roster before each game.
+    long = stop && (stop.page !== "Roster" || !!l.assistant?.off);
   if (busy)
     return (
       <div className="fx-advance">
@@ -308,11 +310,13 @@ function Advance({ l }: { l: League }) {
       <select
         aria-label="Advance the calendar"
         value=""
-        disabled={!!stop}
+        disabled={!!long}
         onChange={(e) => void moveOn(e.target.value as "day")}
       >
         <option value="">Advance</option>
-        <option value="day">{today ? "Simulate today" : "One day"}</option>
+        <option value="day" disabled={!!stop}>
+          {today ? "Simulate today" : "One day"}
+        </option>
         <option value="week">One week</option>
         <option value="month">One month</option>
         <option value="phase">To the end of this phase</option>

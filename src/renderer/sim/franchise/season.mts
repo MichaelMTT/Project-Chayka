@@ -52,6 +52,7 @@ import { judgeScenario } from "./scenarios.mts";
 import { clubGame, newBooks, openOffice, payDay, reviewSeason, staffBudget } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
+import { type Step, stepsText, tend } from "./assistant.mts";
 import { markRole, monthlyMorale } from "./morale.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
@@ -61,14 +62,16 @@ import {
   entryDeal,
   incomingOffer,
   buried,
-  dressed,
+  type Kind,
+  kindOf,
   payroll,
+  shortOf,
   spare,
+  surplus,
   release,
   restricted,
   settleWaivers,
   sign,
-  toMinors,
 } from "./market.mts";
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
 import { restrictedDay } from "./restricted.mts";
@@ -166,9 +169,13 @@ export async function advance(
   const start = n.date,
     phase = n.phase;
   const end = target === "week" ? addDays(start, 7) : target === "month" ? addDays(start, 30) : "";
+  const long = target === "week" || target === "month" || target === "phase",
+    helped: Step[] = [];
   let note = "",
     drawn = performance.now();
   for (let i = 0; i < 400; i++) {
+    // Over a week or more nobody wants to stop for every injury.
+    if (long && userGame(n)) helped.push(...tend(n));
     const stop = blocker(n);
     if (stop) {
       note = stop.text;
@@ -194,7 +201,7 @@ export async function advance(
       drawn = performance.now();
     }
   }
-  return { league: n, note };
+  return { league: n, note: [stepsText(n, helped), note].filter(Boolean).join(" ") };
 }
 /** Called for the user's games and the world juniors, so the interface can keep what a replay needs. */
 export type Played = (
@@ -688,66 +695,57 @@ export function waive(l: League, p: Player) {
   p.status = "club";
   logMove(l, "Waivers", `${p.name} claimed from ${clubOf(l, from).short}`, to.id);
 }
-/** Keeps a club able to dress a team: recalls, minimum-salary signings and cuts. */
+/** Keeps a club of the computer able to dress a team: recalls, minimum-salary signings and cuts. */
 export function upkeep(l: League, clubId: string) {
-  const own = roster(l, clubId);
-  for (const kind of ["G", "D", "C", "W"] as const) {
-    const need = dressed[kind];
-    const fit = () =>
-      roster(l, clubId).filter((p) => group(p.position) === kind && available(l, p)).length;
-    const start = own.filter((p) => group(p.position) === kind && available(l, p)).length;
-    for (let i = 0; i < 12 && (i ? fit() : start) < need; i++) {
-      const best = (list: Player[]) =>
-        list
-          .filter((p) => group(p.position) === kind && available(l, p))
-          .sort((a, b) => quality(b) - quality(a))[0];
-      const { space } = payroll(l, clubId);
-      const up = best(
-        roster(l, clubId, "minors").filter(
-          (p) => clubId === l.user || Math.min(hit(p), buried) <= Math.max(space, l.config.minimum),
-        ),
-      );
-      if (up) {
-        up.status = "club";
-        logMove(l, "Recall", `${up.name} recalled`, clubId);
-        continue;
-      }
-      let free = best(
-        Object.values(l.players).filter((p) => p.status === "free" && ageOf(l, p) >= 19),
-      );
-      if (!free) {
-        // Nobody at this position is without a club, so someone comes in from a lower league.
-        const position = { G: "G", D: pick(l, ["LD", "RD"]), C: "C", W: pick(l, ["LW", "RW"]) }[
-          kind
-        ];
-        free = makePlayer(l, position as Position, between(l, 60, 66), between(l, 22, 29), l.date);
-        l.players[free.id] = free;
-      }
-      sign(l, free, clubId, { salary: l.config.minimum, years: 1 });
-    }
+  const ready = () => roster(l, clubId).filter((p) => available(l, p));
+  for (let i = 0; i < 24; i++) {
+    const kind = shortOf(ready());
+    if (!kind) break;
+    const { space } = payroll(l, clubId);
+    const up = roster(l, clubId, "minors")
+      .filter(
+        (p) =>
+          plays(p, kind) &&
+          available(l, p) &&
+          Math.min(hit(p), buried) <= Math.max(space, l.config.minimum),
+      )
+      .sort((a, b) => quality(b) - quality(a))[0];
+    if (up) {
+      up.status = "club";
+      logMove(l, "Recall", `${up.name} recalled`, clubId);
+    } else signSomeone(l, clubId, kind);
   }
   for (let i = 0; i < 12 && payroll(l, clubId).count > l.config.roster; i++) {
-    const fit = roster(l, clubId).filter((p) => available(l, p));
-    const extra = fit.filter(
-      (p) =>
-        !cannotMoveDown(l, p) &&
-        fit.filter((q) => group(q.position) === group(p.position)).length >
-          dressed[group(p.position)],
-    );
-    const cut = extra.sort((a, b) => quality(a) - quality(b))[0];
+    const cut = surplus(ready())
+      .filter((p) => !cannotMoveDown(l, p))
+      .at(-1);
     if (!cut) break;
     // Other clubs' cuts clear at once. Only the user's players go through the wire day by day.
-    if (clubId === l.user) toMinors(l, cut);
-    else cut.status = "minors";
+    cut.status = "minors";
   }
 }
-export function assistantRoster(l: League): League {
-  const n = structuredClone(l);
-  upkeep(n, n.user);
-  const club = clubOf(n, n.user);
-  club.lines = repairLines(n, club).lines;
-  return n;
+const plays = (p: Player, kind: Kind) => (kind === "C" ? p.position === "C" : kindOf(p) === kind);
+/** Signs the best free player for the minimum, or brings in someone from a lower league. */
+export function signSomeone(l: League, clubId: string, kind: Kind, not = new Set<string>()) {
+  let free = Object.values(l.players)
+    .filter(
+      (p) =>
+        p.status === "free" &&
+        plays(p, kind) &&
+        available(l, p) &&
+        ageOf(l, p) >= 19 &&
+        !not.has(p.id),
+    )
+    .sort((a, b) => quality(b) - quality(a))[0];
+  if (!free) {
+    const position = { G: "G", D: pick(l, ["LD", "RD"]), C: "C", F: pick(l, ["LW", "RW"]) }[kind];
+    free = makePlayer(l, position as Position, between(l, 60, 66), between(l, 22, 29), l.date);
+    l.players[free.id] = free;
+  }
+  sign(l, free, clubId, { salary: l.config.minimum, years: 1 });
+  return free;
 }
+export { assistantRoster } from "./assistant.mts";
 
 // Development
 export { coaching, develop } from "./growth.mts";

@@ -107,6 +107,18 @@
   align-items: center;
   gap: 0.5rem 1rem;
 }
+.fx-plan {
+  margin: 0.5rem 0 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--bl-line, #ffffff2e);
+}
+.fx-plan ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
 .fx-head button {
   margin-left: auto;
 }

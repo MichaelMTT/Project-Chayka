@@ -14,6 +14,7 @@ import {
 import { leagueValues } from "../analytics/value.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { awardsOf } from "../franchise/form.mts";
+import { toggleKeep } from "../franchise/assistant.mts";
 import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
 import { isRestricted } from "../franchise/restricted.mts";
@@ -179,6 +180,13 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         )}
         {mine && p.status === "club" && healthy(l, p) && (
           <button onClick={() => act((n) => sendDown(n, p.id))}>Send down</button>
+        )}
+        {mine && p.contract && (
+          <button onClick={() => act((n) => toggleKeep(n, p.id))}>
+            {l.assistant?.keep.includes(p.id)
+              ? "Let the assistant send down"
+              : "Never let the assistant send down"}
+          </button>
         )}
         {mine && p.status === "rights" && (
           <button
