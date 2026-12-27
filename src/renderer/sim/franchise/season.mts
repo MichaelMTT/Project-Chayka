@@ -49,11 +49,11 @@ import {
 import { cannotMoveDown, newLists } from "./clauses.mts";
 import { reviewAbilities } from "./abilities.mts";
 import { judgeScenario } from "./scenarios.mts";
-import { clubGame, newBooks, openOffice, payDay, reviewSeason, staffBudget } from "./office.mts";
+import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { type Step, stepsText, tend } from "./assistant.mts";
-import { markRole, monthlyMorale } from "./morale.mts";
+import { markRole, settleMorale } from "./morale.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
@@ -77,8 +77,10 @@ import { conferenceOf, fileGame, points, savePct, standings } from "./records.mt
 import { restrictedDay } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
+import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
+import { fileSeason, honour, keepNumbers } from "./legacy.mts";
 import { keepTotals } from "./totals.mts";
-import type { Focus, Game, League, Player, Position, Ratings, Series, Staff } from "./types.mts";
+import type { Focus, Game, League, Player, Position, Ratings, Series } from "./types.mts";
 import { rated } from "./scale.mts";
 import { playWorld } from "./world.mts";
 
@@ -253,6 +255,7 @@ function nextDay(l: League) {
       // Games missed through injury are nobody's fault.
       markRole(l, p, true);
     }
+  keepNumbers(l);
   openOffice(l);
   payDay(l);
   if (l.waivers.length)
@@ -264,12 +267,13 @@ function nextDay(l: League) {
     );
   l.offers = l.offers.filter((o) => o.date > addDays(date, -7));
   scoutDay(l);
+  staffDay(l, makeStaff);
   if (date === cupDays(l.season).group[0]) openCup(l);
   playWorld(l);
   const share = growthDays(l.season)[date];
   if (share) growthDay(l, share);
   if (date.endsWith("-06-20")) reviewAbilities(l);
-  if (date.endsWith("-01")) monthlyMorale(l);
+  if (new Date(date).getUTCDay() === 1) settleMorale(l);
   if (l.phase === "Regular season") {
     if (date <= dates.deadline && roll(l) < (l.block.length ? 0.1 : 0.05)) incomingOffer(l);
     if (roll(l) < 0.25) clubsShop(l, 3);
@@ -502,6 +506,7 @@ function closeSeason(l: League, champion: string, final: Series) {
     `${clubName(clubOf(l, champion))} are champions`,
     `They beat ${clubName(clubOf(l, l.history[0].runnerUp))} in the final.`,
   );
+  fileSeason(l);
   // Winning lifts everyone in the room, and an award lifts the player who gets it.
   for (const p of Object.values(l.players)) {
     if (!p.clubId || p.status === "retired") continue;
@@ -546,6 +551,7 @@ function openMarket(l: League) {
     else release(p);
   }
   retirements(l);
+  honour(l);
   newLists(l);
   tell(
     l,
@@ -555,19 +561,7 @@ function openMarket(l: League) {
       ? `Your expired contracts: ${left.join(", ")}. You keep the rights to players under 27 until camp.`
       : "None of your contracts expired.",
   );
-  for (const s of [...l.staff]) {
-    if (!s.clubId || --s.years > 0) continue;
-    if (s.clubId === l.user) {
-      tell(
-        l,
-        "Club",
-        `${s.name}'s contract is over`,
-        `${s.role}. Hire a replacement on the Staff page.`,
-      );
-      s.clubId = null;
-      s.years = 2;
-    } else s.years = 1 + Math.floor(roll(l) * 3);
-  }
+  staffYears(l);
 }
 function openCamp(l: League) {
   // Judged on the season just played, so before its statistics are filed away.
@@ -629,23 +623,7 @@ function openCamp(l: League) {
   // Camp cuts leave good players without a club, and several clubs with room.
   clubsShop(l, l.clubs.length * 2);
   newBooks(l);
-  const pool = l.staff.filter((s) => !s.clubId);
-  if (pool.length < 24)
-    for (let i = 0; i < 6; i++)
-      l.staff.push(
-        makeStaff(
-          l,
-          pick(l, [
-            "Head coach",
-            "Assistant coach",
-            "Goalie coach",
-            "Scout",
-            "Scout",
-            "Trainer",
-          ] as const),
-          null,
-        ),
-      );
+  staffCamp(l, makeStaff);
   tell(l, "League", "Training camp", "Set your roster and lines before opening night.");
 }
 
@@ -807,32 +785,4 @@ export function raiseCap(l: League) {
     "New salary cap",
     `The cap is ${money(c.cap)}, the floor ${money(c.floor)} and the minimum salary ${money(c.minimum)}.`,
   );
-}
-// Staff
-export function hire(l: League, staffId: string): League {
-  const s = l.staff.find((x) => x.id === staffId);
-  if (!s || s.clubId) throw Error("That person is not available.");
-  const limit = s.role === "Scout" ? 3 : 1;
-  if (l.staff.filter((x) => x.clubId === l.user && x.role === s.role).length >= limit)
-    throw Error(`Release your current ${s.role.toLowerCase()} first.`);
-  const pay = l.staff.reduce((n, x) => n + (x.clubId === l.user ? x.salary : 0), 0),
-    budget = staffBudget(l);
-  if (pay + s.salary > budget)
-    throw Error(
-      `The owner allows ${money(budget)} for staff. ${s.name} would bring it to ${money(pay + s.salary)}.`,
-    );
-  const n = structuredClone(l);
-  const t = n.staff.find((x) => x.id === staffId)!;
-  t.clubId = n.user;
-  logMove(n, "Staff", `${t.name} hired as ${t.role.toLowerCase()}`, n.user);
-  return n;
-}
-export function dismiss(l: League, staffId: string): League {
-  const n = structuredClone(l);
-  const t = n.staff.find((x) => x.id === staffId && x.clubId === n.user);
-  if (!t) throw Error("That person does not work for you.");
-  t.clubId = null;
-  delete n.scouting.assigned[staffId];
-  logMove(n, "Staff", `${t.name} released`, n.user);
-  return n;
 }

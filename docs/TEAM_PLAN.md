@@ -57,7 +57,7 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 | **M19** Ice time | Every club uses 29.5, 27, 24 and 19.5% for its lines | Shares for lines and pairs. More, normal or less for a player at even strength, on the power play and on the penalty kill. Show target and actual minutes | Actual minutes are within 1:00 of the target over 10 games. A forward at 24 minutes is measurably slower in the third period |
 | **M20** Injuries | Forwards on 17 minutes or more 6.1 injuries per 1,000 games, under 13 minutes 3.7. The one who hits is never hurt | Risk for hitters and fighters. Less from blocked shots. A hidden durability trait. Return dates that can slip | Per hour, physical fourth-liners are hurt at least 1.3 times as often as skilled first-liners (own choice). Forwards at least as often as defensemen. About 10 injuries per club stay |
 | **J14** Ceilings | Aged 24 to 26, 65% have two points or less to gain. From 27 nobody has any | A ceiling that can be reached and a likely level that growth heads for. Room until 29 for some. The user sees a range | **Done.** Median room 3 to 4 points at 24 to 26. One in five reaches his ceiling (own choice). Line averages move less than 0.5 in 30 seasons |
-| **J17** Staff negotiations | Anyone within the budget signs at once | Staff weigh pay, years, the standings and their role. They refuse, counter or leave. Extensions. CPU clubs fire and hire | A bottom-five club is refused by most coaches rated 85 or more. A coach can be lost to another club |
+| **J17** Staff negotiations | Anyone within the budget signs at once | Staff weigh pay, years, the standings and their role. They refuse, counter or leave. Extensions. CPU clubs fire and hire | **Done.** A bottom-five club is refused by most coaches rated 85 or more. A coach can be lost to another club |
 
 ### Stage C
 
@@ -66,7 +66,7 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 | **M21** World variation | 726 of 726 players equal in two careers | New career offers Real, Slight (standard) and Large. Slight: attributes ±1, ceilings ±2 to 4. Large: ±3 and up to ±8. Editing of players as a commissioner tool | In Slight, 15 of the best 20 are still in the best 20. Real plays as today |
 | **M23** Salary cap | 4% every year | Growth from the seed: 2 to 7% in most years, flat in about one of ten, a fall or a jump rarely. A forecast in January that can be wrong | 30 seasons differ by seed. No CPU club is over the cap on opening night |
 | **M26** NHL league rules | Eleven rules marked "differs" in [LEAGUE_RULES](LEAGUE_RULES.md) | 84 games, 7 and 6-year contracts, division playoffs with wild cards, NHL lottery, waiver exemption by signing age, 50 contracts and the floor for the user, waivers for CPU clubs. For new careers only | Every line in LEAGUE_RULES says "same" or gives the reason. Old careers keep their rules |
-| **J19** Career history | A page with champions and awards | Franchise records, a season page, retired numbers, drafts looked at again after five years, playoff rivalries | After 10 simulated seasons each page has content, and the save grows by less than 5% |
+| **J19** Career history | A page with champions and awards | Franchise records, a season page, retired numbers, drafts looked at again after five years, playoff rivalries | **Done.** After 10 simulated seasons each page has content, and the save grows by less than 5% |
 
 ### Stage D
 
@@ -75,7 +75,7 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 | **M11** Trades and movement | 22% of players rated 88 or more change club each year. After three years 48% are with their first club. 56 to 83 trades a year | First count real rosters on two opening nights. Trade depth, expiring contracts and picks. A star moves only after a request, in a rebuild or without an extension | Under 10% of stars move a year (own choice until counted). 100 to 150 trades. No trade can be repeated for profit |
 | **M12** Negotiations and free agency | Opens 4 to 12% over the price, signs at 90 to 97% of it. No rival offers | Two or three priorities for each player: money, term, role, winning, home, security. An agent's style. Rival offers with a deadline. A failed negotiation costs something | One player signs for terms at least 10% apart with two clubs. No fixed offer is accepted by more than half of 200 players |
 | **J15** Promises | None | A line, minutes, power play, penalty kill, starts or a playoff push, as a line in the offer. It lowers the price only if the player wants it | The game checks every promise by itself. A broken one costs morale and later negotiations |
-| **J16** Morale | Middle half of players 56 to 67 | Larger effects of role, streaks and promises. Personality. Changes after events, not only on the first of the month | Middle half about 45 to 75. A benched regular complains within 14 days, with the reason |
+| **J16** Morale | Middle half of players 56 to 67 | Larger effects of role, streaks and promises. Personality. Changes after events, not only on the first of the month | **Done**, except promises, which come with J15. Middle half about 45 to 75. A benched regular complains within 14 days, with the reason |
 
 ### Stage E and later
 

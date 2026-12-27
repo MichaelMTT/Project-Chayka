@@ -17,7 +17,14 @@ import { awardsOf } from "../franchise/form.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
 import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
-import { moodText, moraleGoal, moraleOf, moraleReasons } from "../franchise/morale.mts";
+import {
+  moodText,
+  moraleGoal,
+  moraleOf,
+  moraleReasons,
+  natureOf,
+  natures,
+} from "../franchise/morale.mts";
 import { teamOf } from "../franchise/world.mts";
 import { faceOf } from "../franchise/art.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
@@ -324,7 +331,10 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
             <h2>Morale</h2>
             <p>
               <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100, heading for{" "}
-              {moraleGoal(mood)}. It changes on the first of each month.
+              {moraleGoal(mood)}. It changes every Monday.
+            </p>
+            <p className="fx-muted">
+              {natureOf(p)}: {natures[natureOf(p)]}
             </p>
             <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
             {mine && mood.some((r) => r.help) && (

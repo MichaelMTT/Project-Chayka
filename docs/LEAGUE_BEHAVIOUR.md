@@ -45,11 +45,15 @@ Rules are in `abilities.mts`. There are 16, in three tiers, and a player holds a
 - They work in games, through the engine. See [ENGINE_API.md](ENGINE_API.md).
 
 ## Coaches and staff
+Staff choose where they work, by the rules in `staffMarket.mts`. **This is our own design.** They weigh the club's place in the standings (more, the better they are), the pay against the usual pay for their rating, the years they would like, the post, the city and whether they work there already. When it adds up to 0 or more they sign. Otherwise they name terms that are enough, or refuse when no pay would do. At most 25% over the usual pay counts. After three offers that are not enough, or a refusal, they stop listening for 30 days. Assistant coaches can be offered the head coach's post. Your own staff can be extended in the last season of a contract. On July 1 those without a new one are free, and other clubs can hire them.
+
+Other clubs go through the same rules. From December to March a head coach of the weakest five can be fired each month (12%), and on July 1 one in the lower half (20%). Empty posts are filled within days or weeks. Clubs misjudge ratings, so the average stays near 66. About one in 25 stops working each summer.
+
 Rules are in `staff.mts`. All effects are compared with a rating of 66, which is the average on clubs' staffs, so the league as a whole neither gains nor loses. An empty post counts as 45. The Staff page shows the effect of each person, and for those available the difference to the one in that post.
 
 | Role | Effect of 20 points above average | Pay at 86 |
 | --- | --- | --- |
-| Head coach | +0.24 potential a year for skaters until 24, +3% skater growth, +4 morale | $3.2M |
+| Head coach | +0.24 potential a year for skaters until 24, +3% skater growth, +6 morale | $3.2M |
 | Assistant coach | +5% skater growth | $0.9M |
 | Goalie coach | 0.20 fewer goals against a game, +8% goalie growth | $0.9M |
 | Trainer | Injuries 9% shorter, older players decline 8% slower | $0.9M |
@@ -61,13 +65,17 @@ Rules are in `staff.mts`. All effects are compared with a rating of 66, which is
 - The goalie coach is still the best value by far. That is set in the engine and by the pay in `create.mts`.
 
 ## Morale and trade requests
-Rules are in `morale.mts`. Morale moves on the first of each month toward a target built from role, results, pay, home, coaching, recent play and chances to win. The player page shows the reasons, where morale is heading and, for your own players, what helps.
-- A role is judged by the games since the last first of the month, or since the month before when that is under 5 games. Ice time counts by game. Games missed through injury, or before a player joined the club, do not count. Before J10 the whole season counted, so a third of the players said to hardly play had played most of the last month.
+Rules are in `morale.mts`. Morale moves every Monday, about two thirds of the way in a month, toward a target built from role, results, pay, home, coaching, recent play and chances to win. The player page shows the reasons, where morale is heading and, for your own players, what helps.
+- A role is judged by the games since the latest Monday that lies at least 5 games back, up to four Mondays. Ice time counts by game. Games missed through injury, or before a player joined the club, do not count. Before J10 the whole season counted, so a third of the players said to hardly play had played most of the last month.
 - "Feels underpaid" shows only in the last season of a contract, when talks are open, and ends with a signed extension. "Wants a chance to win" ends once the club is in a playoff place after 20 games.
-- You get a message when a player rated 76 or more falls below 45, with the main reason and what helps.
+- You get a message when a player rated 76 or more falls below 40, with the main reason and what helps.
 - Recent play compares a player with others of the same position. Before J10, centres and wingers were one group.
 - Morale does not change how a player plays in a game. It changes growth, contract talks and who wants to leave.
-- Under 36, a player rated 76 or more may ask for a trade. That player will not discuss an extension, can be traded despite a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 50 or after a move.
+- Each player has a nature, fixed, invented and not saved: ambitious (role counts half more), competitive (results), loyal (home and years with the club), easy-going (complaints count for 60%), hot-headed (everything counts 30% more) or balanced. The player page shows it. **This is our own design.**
+- Four wins or losses in a row are felt until the streak ends.
+- A regular who was dressed for less than half of the last five to seven club games complains at once, with a message, and loses six points on top.
+- Late in a season the middle half of the players lies between about 47 and 75. Before J16 it was 58 to 67. Measured with seeds 1 to 3 on the stand-in.
+- Under 16, a player rated 76 or more may ask for a trade. That player will not discuss an extension, can be traded despite a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 42 or after a move.
 
 ## What changes the asking price
 The rating sets the price. These are added, and the contract page lists them:
@@ -183,3 +191,11 @@ The live engine on new leagues: 5.97 goals (NHL 27 6.03) and 66.2 shots (66.5) i
 - `careers-0.4.0.json`: 2,133 games on the real engine with 8 clubs, no failed games and no broken rules.
 - `league-live.json`: 4 full leagues of 32 clubs on the real engine, up to 2 seasons, made before the last camp fix.
 - `engine-0.4.0.json`: 1,968 games. Goals 6.16 (NHL 27 6.03), shots 66.3 (66.5), save percentage .912 (.911), power play 20.0% (18.9%).
+
+## Career history
+Rules are in `legacy.mts`, and the pages are under League, History.
+- Records are kept for each club, for one season and for all seasons together: points, goals, assists and a goalie's wins, three names each. They are counted from the results of the games, so a traded player's season is split between the clubs. Careers begun before this version start from the season lines of active players, which name only the last club of a season.
+- A number is retired for a player who stops after six or more seasons with one club and was rated a star at the peak. **This is our own rule.** Other clubs decide at once. For your club you decide. Whoever arrives with a retired number gets the next free one within a day.
+- A past season shows its series and ten leading scorers. Seasons from before this version have neither.
+- A draft is shown again five seasons later, in the order of each player's best overall.
+- Two clubs that met more than once in the playoffs are rivals. It has no effect on games.
