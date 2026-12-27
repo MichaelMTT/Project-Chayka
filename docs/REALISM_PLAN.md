@@ -17,10 +17,12 @@ Written 2026-12-26 from the first test complaints and the code on `main` (`b15cd
 | Area | State |
 | --- | --- |
 | Match engine, tactics, special teams, faceoff plays | Done, M1 to M8 |
-| Growth by type, goalies, scouting, draft classes, staff effects, morale reasons | Done, J1 to J10 |
+| Growth by type, goalies, scouting, draft classes, staff effects, morale, ceilings, staff negotiations, career history | Done, J1 to J19 except J15 |
+| Roster assistant, goalie plan, ice time, injuries, NHL scoring, world variation, salary cap, league rules | Done, M17 to M23 and M26 |
 | Junior and college pages, scenarios, rules by era, Windows beta updates | Done |
 | What abilities do on the ice (M9), other clubs' coaches (M10) | Not started |
-| Trades (M11), contracts and free agency (M12) | Not started as sessions. The basics work, and most complaints about people land here |
+| Trades (M11) | Not started as a session. The basics work |
+| Contracts and free agency (M12), promises (J15) | In work, by jsim19 |
 | Long careers (M13), leagues abroad and moving there (M14, M15) | Not started |
 
 ## The 17 complaints
