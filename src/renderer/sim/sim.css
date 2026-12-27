@@ -721,6 +721,85 @@ ol.fx-list li:not(:has(*))::before {
   background: none;
   text-align: left;
 }
+.fx-homebox > .fx-columns {
+  gap: 0 clamp(1.2rem, 2.2vw, 3rem);
+}
+.fx-homebox h3 {
+  margin-top: 0.3rem;
+}
+.fx-homebox .fx-news li {
+  padding: 0.3rem 0;
+}
+.fx-homebox .fx-news span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 0.8rem;
+  margin-bottom: 0.6rem;
+}
+.fx-answer {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  background: #ffffff14;
+}
+.fx-page .fx-answer h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.fx-answer .fx-facts dd span {
+  display: block;
+}
+.fx-page.fx-recap {
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--bl-line);
+  background: #111113;
+}
+.fx-recap .fx-head h2 {
+  margin: 0;
+  outline: none;
+}
+.fx-recap .fx-head .fx-check {
+  margin-left: auto;
+}
+.fx-recap .fx-head button {
+  margin-left: 0;
+}
+.fx-recap .fx-columns h3:first-child {
+  margin-top: 0;
+}
+.fx-recap .fx-news {
+  max-height: 14rem;
+}
+.fx-recap .fx-columns .fx-muted {
+  margin-top: 0.5rem;
+}
+.fx-recap .fx-list .fx-muted {
+  margin-top: 0;
+}
+.fx-stars {
+  margin: 0 0 0.7rem;
+  padding-left: 1.3rem;
+  list-style: decimal;
+}
+.fx-played {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.7rem;
+}
+.fx-page .fx-played button {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
 .fx-count {
   padding: 0.05rem 0.45rem;
   background: #fff;

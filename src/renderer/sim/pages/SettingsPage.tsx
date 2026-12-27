@@ -4,10 +4,11 @@ import { csvColumns, rosterFileFrom } from "../franchise/importer.mts";
 import type { League } from "../franchise/types.mts";
 import { ArtFolder } from "../ui/ArtFolder";
 import { Backups } from "../ui/Backups";
-import { act, download, leave } from "../ui/store";
+import { act, download, leave, showRecaps, useFranchise } from "../ui/store";
 
 export function SettingsPage({ l }: { l: League }) {
   const { info } = engine();
+  const recaps = useFranchise((s) => s.recaps);
   const c = l.config;
   return (
     <main className="work fx-page">
@@ -58,6 +59,15 @@ export function SettingsPage({ l }: { l: League }) {
         <section>
           <h2>Your own pictures</h2>
           <ArtFolder l={l} />
+          <h2>After simulating</h2>
+          <label className="fx-check">
+            <input
+              type="checkbox"
+              checked={recaps}
+              onChange={(e) => showRecaps(e.target.checked)}
+            />
+            Show a recap
+          </label>
           <h2>Commissioner tools</h2>
           <label className="fx-check">
             <input

@@ -22,7 +22,7 @@ import type { Game, League } from "../franchise/types.mts";
 import { ClubCell, Name } from "../ui/bits";
 import { Crest, Empty } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
-import { LatestNews } from "./Inbox";
+import { HomeInbox } from "./Inbox";
 import { ScenarioStatus } from "./Scenarios";
 import { finishText, otherColumns, outcome } from "../franchise/eras.mts";
 
@@ -73,6 +73,7 @@ export function Home({ l }: { l: League }) {
           ))}
         </div>
       )}
+      <HomeInbox l={l} />
       {show && (
         <section
           className="fx-hero"
@@ -307,14 +308,7 @@ export function Home({ l }: { l: League }) {
           ) : (
             <Empty>Everyone can play.</Empty>
           )}
-          {l.offers.length > 0 && (
-            <p className="fx-alert">
-              {l.offers.length} trade offer{l.offers.length > 1 ? "s" : ""} waiting.{" "}
-              <button onClick={() => go("Transactions", "Offers")}>Review</button>
-            </p>
-          )}
         </section>
-        <LatestNews l={l} />
       </div>
     </main>
   );

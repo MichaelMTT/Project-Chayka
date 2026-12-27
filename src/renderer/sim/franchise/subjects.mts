@@ -62,6 +62,12 @@ export function subjectOf(l: League, n: News): Subject {
   return titles.find(([title]) => title.test(n.title))?.[1](l) ?? usual[n.kind] ?? page("Home");
 }
 
+/** News about other clubs and the league, and not about the user's club */
+export const aroundLeague = (n: News) =>
+  n.kind === "League" ||
+  / asks .+ for a trade$/.test(n.title) ||
+  /( win the world juniors|^The world juniors begin)$/.test(n.title);
+
 /** Players a message names. A name two players share is left out, since the text does not say who. */
 export function named(l: League, n: News): Player[] {
   const text = `${n.title} ${n.body}`,

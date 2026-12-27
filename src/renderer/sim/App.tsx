@@ -34,6 +34,7 @@ import { Home } from "./pages/Home";
 import { Inbox } from "./pages/Inbox";
 import { LeaguePage } from "./pages/League";
 import { Owner } from "./pages/Owner";
+import { Recap } from "./pages/Recap";
 import { PlayerPage } from "./pages/PlayerPage";
 import { Roster } from "./pages/Roster";
 import { Scouting } from "./pages/Scouting";
@@ -90,7 +91,7 @@ const views = {
 };
 
 export function App() {
-  const { league: l, page, player, game, error, note, open, busy, trail } = useFranchise();
+  const { league: l, page, player, game, error, note, open, busy, trail, recap } = useFranchise();
   const club = l ? clubOf(l, l.user) : null;
   useEffect(() => {
     const root = document.documentElement.style;
@@ -145,6 +146,8 @@ export function App() {
                 <button onClick={back}>Back to {placeOf(l, trail.at(-1)!)}</button>
               </div>
             )}
+            {/* Kept under a player or page opened from it, so Back finds it. */}
+            {recap && !trail.length && <Recap l={l} r={recap} />}
             <View l={l} />
           </div>
         </div>
