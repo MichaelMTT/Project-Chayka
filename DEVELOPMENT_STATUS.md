@@ -1,12 +1,14 @@
 # Development status
 
-Last updated 2026-12-26. The published baseline is 0.5.4-beta.5. Main includes era rules, more scenarios, a playoff Home fix and M8 faceoff plays. See `docs/TEAM_PLAN.md` for the current pipeline.
+Last updated 2026-12-26. The last beta checked is 0.5.4-beta.8, with M17, J18 and M27. M18 follows it. See `docs/TEAM_PLAN.md` for the current pipeline.
 
 ## Works, and was checked
 
 - The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D game view, export and import.
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
 - BL-003 to BL-015 are fixed. `tests/js/rosterRules.test.cjs` covers the rules, and the main ones were tried in the window.
+- Roster assistant (M17), goalie plan (M18), and player cards, game previews and questions on the page instead of popups (M27). Every page was looked at in the built app with the art folder, the main ones without it. Not tried: draft day with the cards, the questions for arbitration, restoring a copy and replacing a career, and the installed app.
+- First goalies start 54 games in the middle with real lineups, 63 at most. `node scripts/goalielab.mjs 3 --local` measures it on the stand-in engine. The effect on goals is not measured.
 - Careers are copied every month and can be restored.
 - The Windows package starts, plays and saves in an empty data folder.
 - Fifty-season careers with 8 clubs. Numbers and limits are in `docs/TESTING.md`.
@@ -30,7 +32,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M1 to M8, M16 and J1 to J12 are merged. Next are M17 and M18 for Michael, J13 and J18 for jsim19. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
+- M1 to M8, M16, M17, M27, J1 to J12 and J18 are merged, and M18 is built. Next is M22 for Michael. jsim19 follows the J sessions. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
 - M22 changes the scoring target from NHL 27 to the NHL. Numbers: `docs/SIMULATION_REALISM.md`.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
