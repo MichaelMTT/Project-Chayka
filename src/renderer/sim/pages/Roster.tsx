@@ -24,6 +24,7 @@ import { moraleOf } from "../franchise/morale.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
+import { IceTime } from "./IceTime";
 import { RosterPlan } from "./RosterPlan";
 import { coaching, nextUserGame } from "../franchise/season.mts";
 import {
@@ -46,6 +47,7 @@ import { Table, type Col } from "../ui/Table";
 const tabs = [
   "Players",
   "Lines",
+  "Ice time",
   "Tactics",
   "Instructions",
   "Matchups",
@@ -117,6 +119,12 @@ export function Roster({ l }: { l: League }) {
           </>
         ) : (
           <Empty>You need 18 skaters and 2 goalies who can play to set lines.</Empty>
+        ))}
+      {tab === "Ice time" &&
+        (lines ? (
+          <IceTime l={l} lines={lines} edit={edit} />
+        ) : (
+          <Empty>You need 18 skaters and 2 goalies who can play to share the ice time.</Empty>
         ))}
       {tab === "Tactics" && (
         <>

@@ -57,24 +57,40 @@ export function TacticsForm({
     </div>
   );
 }
+const styleNames: Partial<Record<keyof Instruction, string>> = {
+  shooting: "Shooting",
+  risk: "Risk",
+  physical: "Physical",
+  shifts: "Shifts",
+};
+const iceNames: Partial<Record<keyof Instruction, string>> = {
+  evenStrength: "Even strength",
+  powerPlay: "Power play",
+  penaltyKill: "Penalty kill",
+};
 export function InstructionTable({
   players,
   value,
   onChange,
+  ice,
 }: {
   players: PlayerSheet[];
   value: Record<string, Instruction>;
+  /** Ice time instead of the way to play */
+  ice?: boolean;
   onChange: (id: string, i: Instruction) => void;
 }) {
+  const keys = (Object.keys(instructionChoices) as (keyof Instruction)[]).filter(
+    (k) => k in iceNames === !!ice,
+  );
   return (
     <table className="fx-table mx-instructions">
       <thead>
         <tr>
           <th>Player</th>
-          <th>Shooting</th>
-          <th>Risk</th>
-          <th>Physical</th>
-          <th>Shifts</th>
+          {keys.map((k) => (
+            <th key={k}>{(ice ? iceNames : styleNames)[k]}</th>
+          ))}
         </tr>
       </thead>
       <tbody>
@@ -85,7 +101,7 @@ export function InstructionTable({
               <td>
                 {p.number} {p.name.split(" ").slice(1).join(" ") || p.name}
               </td>
-              {(Object.keys(instructionChoices) as (keyof Instruction)[]).map((k) => (
+              {keys.map((k) => (
                 <td key={k}>
                   <select
                     aria-label={`${p.name}, ${k}`}
@@ -164,7 +180,7 @@ export function MatchupForm({
   );
 }
 
-const sections = ["Tactics", "Lines", "Players", "Matchups", "Bench"] as const;
+const sections = ["Tactics", "Lines", "Players", "Ice time", "Matchups", "Bench"] as const;
 function say(c: Command, names: (id: string) => string) {
   switch (c.type) {
     case "tactics":
@@ -272,8 +288,9 @@ export function Coach({
             </div>
           </>
         )}
-        {tab === "Players" && (
+        {(tab === "Players" || tab === "Ice time") && (
           <InstructionTable
+            ice={tab === "Ice time"}
             players={sheet.players}
             value={sheet.instructions}
             onChange={(id, x) =>

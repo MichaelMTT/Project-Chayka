@@ -131,6 +131,10 @@ export const instructionChoices = {
   risk: ["Safe plays", "Team default", "Take risks"],
   physical: ["Avoid contact", "Team default", "Finish checks"],
   shifts: ["Short shifts", "Team default", "Long shifts"],
+  // Ice time, since 0.15.0
+  evenStrength: ["Less", "Team default", "More"],
+  powerPlay: ["Less", "Team default", "More"],
+  penaltyKill: ["Less", "Team default", "More"],
 } as const;
 export type Instruction = {
   [K in keyof typeof instructionChoices]?: (typeof instructionChoices)[K][number];
@@ -138,6 +142,8 @@ export type Instruction = {
 /** Send our unit out when theirs is on the ice. Indices start at 0. */
 export type MatchRule = { unit: "forwards" | "defence"; ours: number; theirs: number };
 
+/** Shares of even-strength time for four lines and three pairs, and of power-play time for the first unit, in percent */
+export type IceTime = { forwards: number[]; defence: number[]; powerPlay: number };
 export type TeamSheet = {
   clubId: string;
   name: string;
@@ -149,6 +155,8 @@ export type TeamSheet = {
   tactics: Tactics;
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
+  /** Since 0.15.0. Left out, the bench shares the time as it always did. */
+  iceTime?: IceTime;
   staff?: BenchStaff;
   /** How well each unit knows each other, 0 to 100. Left out means 50, which has no effect. */
   chemistry?: { forwards: number[]; defence: number[] };
