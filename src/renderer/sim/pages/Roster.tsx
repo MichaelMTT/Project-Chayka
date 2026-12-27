@@ -23,7 +23,7 @@ import {
 import { moraleOf } from "../franchise/morale.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
-import { bestLines, repairLines, setLines } from "../franchise/lines.mts";
+import { bestLines, repairLines, setLines, sittingOut } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
 import { IceTime } from "./IceTime";
 import { RosterPlan } from "./RosterPlan";
@@ -116,6 +116,7 @@ export function Roster({ l }: { l: League }) {
               </span>
             </div>
             <Promised l={l} />
+            <SittingOut l={l} club={club} />
             <Goalies l={l} edit={edit} lines={lines} />
             <Grid cols="minmax(0,1fr) 21.5rem">
               <LineEditor
@@ -487,6 +488,20 @@ function Development({ l }: { l: League }) {
         ]}
       />
     </>
+  );
+}
+/** Saved lines stay as they are, so say when a better player has no spot in them */
+function SittingOut({ l, club }: { l: League; club: Club }) {
+  const list = sittingOut(l, club);
+  if (!list.length) return null;
+  return (
+    <ul className="fx-vows" aria-label="Better players who sit out">
+      {list.map((x) => (
+        <li key={x.player.id} data-late>
+          <b>{x.player.name} sits out:</b> {x.now} {x.place}, where {x.over.name} is {x.is}
+        </li>
+      ))}
+    </ul>
   );
 }
 /** What the user promised players for this season, where the lines are set */

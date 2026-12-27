@@ -197,6 +197,54 @@ export function bestLines(l: League, club: Club): Lines | null {
   const lines = autoLines(ready);
   return lines && club.id === l.user ? keepPromises(l, club, lines, ready) : lines;
 }
+/** Points a player who sits out has to be better by before the user hears about it */
+const clearlyBetter = 3;
+/**
+ * Healthy players who sit out although somebody clearly weaker plays. Saved lines are never
+ * rearranged, so this is how the user finds out. Nobody is named whom Best lines would leave out too.
+ */
+export function sittingOut(l: League, club: Club) {
+  const { lines } = repairLines(l, club),
+    best = club.lines && lines && bestLines(l, club);
+  if (!best) return [];
+  const all = (x: Lines) => [...x.forwards.flat(), ...x.defence.flat(), ...x.goalies];
+  const plays = new Set(all(lines)),
+    wanted = new Set(all(best)),
+    kept = new Set(promisesNow(l).map((p) => p.id));
+  const spots = [
+    ...lines.forwards.flatMap((u, k) =>
+      u.map((id, i) => ({ id, slot: slots.forwards[i], place: `line ${k + 1}` })),
+    ),
+    ...lines.defence.flatMap((u, k) =>
+      u.map((id, i) => ({ id, slot: slots.defence[i], place: `pair ${k + 1}` })),
+    ),
+    ...lines.goalies.map((id, i) => ({
+      id,
+      slot: "G" as Position,
+      place: i ? "as the backup" : "as the starter",
+    })),
+  ].filter((s) => !kept.has(s.id));
+  const out: { player: Player; now: number; over: Player; is: number; place: string }[] = [];
+  const waiting = roster(l, club.id)
+    .filter((p) => available(l, p) && !plays.has(p.id) && wanted.has(p.id))
+    .sort((a, b) => overall(b) - overall(a));
+  for (const player of waiting) {
+    const gain = (s: (typeof spots)[number]) => fit(player, s.slot) - fit(l.players[s.id], s.slot);
+    const at = spots.sort((a, b) => gain(b) - gain(a))[0];
+    if (!at || gain(at) < clearlyBetter) continue;
+    // Two players who sit out are not compared with the same one.
+    spots.shift();
+    const over = l.players[at.id];
+    out.push({
+      player,
+      now: Math.round(fit(player, at.slot)),
+      over,
+      is: Math.round(fit(over, at.slot)),
+      place: at.slot === "G" ? at.place : `at ${at.slot} on ${at.place}`,
+    });
+  }
+  return out;
+}
 /**
  * Everything wrong with a set of lines, with the player, the spot and what to do about it. Empty when
  * the club can play with them today.

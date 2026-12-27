@@ -5,4 +5,5 @@
 - The Restricted page gave a day too many to answer an offer sheet. It now shows the right day.
 - Your restricted players are sorted by rating and show their age. The page says why a player cannot go to arbitration and when an award is binding.
 - When the calendar cannot go on, the button at the top opens the page where you can solve it.
+- The Lines page says when a healthy player sits out although someone clearly weaker plays. Your lines stay as they are until you change them or press Best lines.
 - Numbers that round to zero no longer show as -0.0.
