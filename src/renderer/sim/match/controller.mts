@@ -20,6 +20,15 @@ export type Replay = {
   event: MatchEvent;
   speed: number;
 };
+type Order = {
+  side: Side;
+  commands: Command[];
+  done: (r: Receipt[]) => void;
+  fail: (e: unknown) => void;
+};
+/** When a coaching change showed on the ice, or that a newer one took its place first */
+export type Effect = { t: number; period: number; clock: number } | "replaced";
+const pause = (ms = 0) => new Promise((done) => setTimeout(done, ms));
 type Options = { log?: TimedCommand[]; mode?: Mode; speed?: number; autoReplay?: boolean };
 /**
  * Runs one match for the screen: keeps the engine a little ahead of the viewer, moves the viewing
@@ -29,6 +38,7 @@ export class MatchController {
   readonly tape = new Tape();
   readonly setup: MatchSetup;
   readonly engine: EngineInfo;
+  readonly #engine: SimulationEngine;
   time = 0;
   /** Furthest moment seen. The interface never shows results past it. */
   seen = 0;
@@ -38,6 +48,8 @@ export class MatchController {
   /** A finished game played again. It takes no commands. */
   readonly recorded: boolean;
   autoReplay: boolean;
+  /** Pause at every whistle, so changes can be made without hurry */
+  whistles = false;
   replay: Replay | null = null;
   /** Moments still to come when several are watched in a row */
   queue: MatchEvent[] = [];
@@ -57,19 +69,23 @@ export class MatchController {
   #listeners = new Set<() => void>();
   #told = 0;
   #handled = new Set<number>();
+  #orders: Order[] = [];
+  #sending = false;
+  #reached = new Map<Receipt, { from: number; found?: Effect }>();
 
   static async open(engine: SimulationEngine, setup: MatchSetup, options: Options = {}) {
-    const c = new MatchController(
-      await engine.open(setup, options.log),
-      setup,
-      options,
-      engine.info,
-    );
+    const c = new MatchController(await engine.open(setup, options.log), setup, options, engine);
     await c.#pump();
     return c;
   }
-  constructor(session: MatchSession, setup: MatchSetup, options: Options, engine: EngineInfo) {
-    this.engine = engine;
+  constructor(
+    session: MatchSession,
+    setup: MatchSetup,
+    options: Options,
+    engine: SimulationEngine,
+  ) {
+    this.#engine = engine;
+    this.engine = engine.info;
     this.#session = session;
     this.setup = setup;
     this.recorded = !!options.log;
@@ -113,11 +129,16 @@ export class MatchController {
             ? this.time + Math.max(3, this.speed * 0.5)
             : // Highlights look for the next moment worth showing.
               (this.tape.next(this.time, this.mode)?.to ?? Infinity) + 20;
-      while (!this.tape.done && !this.#closed && this.#session.time < need()) {
+      while (
+        !this.tape.done &&
+        !this.#closed &&
+        !this.#orders.length &&
+        this.#session.time < need()
+      ) {
         const step = this.mode === "Full match" ? need() : this.#session.time + 45;
         this.tape.add(await this.#session.advance(step));
         // Leave time to draw during long searches.
-        if (this.mode !== "Full match") await new Promise((done) => setTimeout(done));
+        if (this.mode !== "Full match") await pause();
       }
       if (this.tape.done && !this.report && !this.#closed) this.report = this.#session.report();
       this.error = "";
@@ -195,6 +216,11 @@ export class MatchController {
           this.playing = false;
           break;
         }
+        if (this.whistles && (e.type === "stoppage" || e.type === "timeout")) {
+          to = e.t;
+          this.playing = false;
+          break;
+        }
       }
     this.time = to;
     this.seen = Math.max(this.seen, to);
@@ -231,6 +257,10 @@ export class MatchController {
     void this.#pump();
     this.#tell();
   }
+  setWhistles(on: boolean) {
+    this.whistles = on;
+    this.#tell();
+  }
   setSpeed(speed: number) {
     this.speed = Math.min(speeds.at(-1)!, Math.max(speeds[0], speed));
     void this.#pump();
@@ -260,7 +290,7 @@ export class MatchController {
           this.#go(this.tape.end);
           break;
         }
-        if (this.#busy) await new Promise((r) => setTimeout(r, 10));
+        if (this.#busy || this.#orders.length) await pause(10);
         else {
           this.#busy = true;
           try {
@@ -271,7 +301,7 @@ export class MatchController {
           }
         }
       }
-      if (!this.over && !this.intermission) this.playing = true;
+      if (!this.over && !this.intermission && !this.whistles) this.playing = true;
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -303,10 +333,8 @@ export class MatchController {
     const resume = this.replay?.resume ?? (auto || this.playing);
     this.replay = {
       from: Math.max(opening(event), event.t - 10),
-      to: Math.min(
-        this.tape.done ? this.tape.end : Infinity,
-        event.t + (event.type === "goal" ? 3 : 1.5),
-      ),
+      // Never past what has been seen: a change made now must not alter it.
+      to: Math.min(Math.max(this.seen, event.t), event.t + (event.type === "goal" ? 3 : 1.5)),
       back,
       resume,
       event,
@@ -326,24 +354,159 @@ export class MatchController {
     this.#tell();
   }
   async send(side: Side, command: Command) {
-    if (this.recorded) throw Error("This is a recording. Coaching changes cannot be made.");
+    return (await this.sendAll(side, [command]))[0];
+  }
+  /**
+   * Sends changes that belong together. They take effect at the furthest moment the user has seen, in
+   * every mode and at every speed, and all at the same moment.
+   */
+  sendAll(side: Side, commands: Command[]) {
+    if (this.recorded)
+      return Promise.reject(Error("This is a recording. Coaching changes cannot be made."));
+    return new Promise<Receipt[]>((done, fail) => {
+      this.#orders.push({ side, commands, done, fail });
+      void this.#deliver();
+    });
+  }
+  async #deliver() {
+    if (this.#sending) return;
+    this.#sending = true;
+    let mine = false;
     try {
-      const r = await this.#session.send(side, command);
-      this.receipts = [r, ...this.receipts];
-      // A command can change the engine's state at once.
-      this.tape.add(await this.#session.advance(this.#session.time));
-      return r;
+      // The engine finishes the stretch it is on.
+      while (this.#busy) await pause(1);
+      this.#busy = mine = true;
+      while (this.#orders.length) {
+        if (this.#closed) throw Error("The match is closed.");
+        await this.#rewind();
+        // Whatever came in meanwhile belongs to the same moment.
+        const orders = this.#orders.splice(0);
+        for (const o of orders) {
+          try {
+            const out: Receipt[] = [];
+            for (const c of o.commands) out.push(await this.#session.send(o.side, c));
+            this.receipts = [...[...out].reverse(), ...this.receipts];
+            // A command can change the engine's state at once.
+            this.tape.add(await this.#session.advance(this.#session.time));
+            o.done(out);
+          } catch (e) {
+            o.fail(e);
+          }
+        }
+      }
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+      this.playing = false;
+      for (const o of this.#orders.splice(0)) o.fail(e);
     } finally {
+      this.#sending = false;
+      if (mine) this.#busy = false;
       this.#tell();
+      if (!this.error) void this.#pump();
     }
   }
+  /**
+   * Takes the engine back to the furthest moment seen. What it played after that is thrown away, and
+   * the same game is played up to there again from its setup and its accepted commands.
+   */
+  async #rewind() {
+    const { tape } = this;
+    // The rink already moves towards the next sample, so that one counts as seen.
+    const next = tape.frames[Tape.at(tape.frames, this.seen - 1e-6) + 1];
+    const now = next?.t ?? this.seen;
+    if (this.#session.time <= now + 1e-6) return;
+    tape.cut(now);
+    this.report = null;
+    this.over = false;
+    this.queue = this.queue.filter((e) => e.t <= now);
+    this.waiting = true;
+    this.#tell();
+    const { log } = this;
+    const again = await this.#engine.open(
+      this.setup,
+      log.filter((c) => c.at < now - 1e-6),
+    );
+    let drawn = performance.now(),
+      done = false;
+    for (let t = 0; t < now && !done;) {
+      t = Math.min(now, t + 60);
+      ({ done } = await again.advance(t));
+      if (this.#closed) {
+        again.close();
+        throw Error("The match is closed.");
+      }
+      // The screen keeps drawing meanwhile.
+      if (performance.now() - drawn > 10) {
+        await pause();
+        drawn = performance.now();
+      }
+    }
+    // Earlier changes from this same moment come before the new one.
+    for (const c of log) if (c.at >= now - 1e-6) await again.send(c.side, c.command);
+    await again.advance(again.time);
+    this.#session.close();
+    this.#session = again;
+    this.waiting = false;
+    tape.done = done;
+    if (done) this.report = again.report();
+  }
+  /** Where a change made now takes effect */
+  get front() {
+    const s = sample(this.tape.frames, this.seen);
+    return { period: s?.frame.period ?? 1, clock: s?.clock ?? 0 };
+  }
+  /** The user went back, so a change takes effect later than what is on screen. */
+  get behind() {
+    return !this.replay && !this.finished && this.time < this.seen - 0.05;
+  }
   /** The moment a coaching change showed on the ice, once the viewer has reached it. */
-  effect(r: Receipt): MatchEvent | undefined {
+  effect(r: Receipt): Effect | undefined {
+    if (r.status !== "accepted") return;
+    if (r.applies === "immediately") return { t: r.at, period: r.period, clock: r.clock };
+    const memo = this.#reached.get(r) ?? { from: r.at };
+    this.#reached.set(r, memo);
+    memo.found ??= this.#find(r, memo);
+    return memo.found;
+  }
+  #find(r: Receipt, memo: { from: number }): Effect | undefined {
     const type = { lines: "coaching", goalie: "goalie-change", timeout: "timeout" }[
       r.command.type as string
     ];
-    if (!type || r.status !== "accepted") return;
-    return this.events().find((e) => e.type === type && e.side === r.side && e.t >= r.at);
+    const newer = this.receipts
+      .slice(0, this.receipts.indexOf(r))
+      .filter(
+        (x) => x.status === "accepted" && x.side === r.side && x.command.type === r.command.type,
+      )
+      .at(-1);
+    let at: { t: number; period: number; clock: number } | undefined;
+    if (type)
+      at = this.tape.events.find(
+        (e) => e.type === type && e.side === r.side && e.t >= r.at && e.t <= this.seen,
+      );
+    else {
+      // Matching has no event of its own. It decides from the bench's next change on. A skater who
+      // appears on the other side comes from the penalty box.
+      const own = new Set(
+        this.setup.teams[r.side === "home" ? 0 : 1].players
+          .filter((p) => p.position !== "G")
+          .map((p) => p.id),
+      );
+      const { frames } = this.tape;
+      let i = Math.max(1, Tape.at(frames, memo.from) + 1);
+      for (; i < frames.length && frames[i].t <= this.seen; i++)
+        if (
+          frames[i].onIce.some(
+            (id, k) =>
+              own.has(id) && frames[i].motion[k * 4 + 1] < 0 && !frames[i - 1].onIce.includes(id),
+          )
+        ) {
+          at = frames[i];
+          break;
+        }
+      memo.from = this.seen;
+    }
+    if (newer && (!at || newer.at <= at.t)) return "replaced";
+    return at && { t: at.t, period: at.period, clock: at.clock };
   }
   shot() {
     return sample(this.tape.frames, this.time);

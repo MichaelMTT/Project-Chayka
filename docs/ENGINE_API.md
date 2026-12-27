@@ -15,6 +15,7 @@ The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngin
 
 - Times are absolute seconds. `advance(t)` always reaches t or the end of the game. The engine runs ten ticks a second, and each tick is one frame.
 - Keep accepted receipts, oldest first. The setup and that list reproduce the game exactly, watched or not. Skip rejected commands.
+- A session cannot go back. To change something at an earlier moment, open the setup again with the accepted commands from before it, `advance` to that moment, `send` those from that same moment again in their order, then the new one. The match page does this for every change, because the engine runs ahead of the viewer. Up to that moment the frames and events are the same as before.
 - Coordinates are feet from centre ice. The home club attacks positive x in period 1. Positive y is the right-hand side of a club attacking positive x.
 - `result` skips frames. It takes about 70 ms alone and about 110 ms when 11 run side by side.
 
