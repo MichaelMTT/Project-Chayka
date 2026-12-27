@@ -33,7 +33,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M1 to M8, M12, M16 to M23, M26, M27, M29, M30 and J1 to J19 are merged. M26 passed 467 tests, typecheck and smoke. Three 32-club seeds completed a season and met CPU payroll limits on both opening nights in `node scripts/m26lab.mjs`. The interactive private-account upgrade still needs verification. jsim19 built M12 in Michael's place. Next for Michael is M11. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
+- M1 to M8, M12, M16 to M23, M26, M27, M29, M30 and J1 to J19 are merged. M26 passed 467 tests, typecheck and smoke. Three 32-club seeds completed a season and met CPU payroll limits on both opening nights in `node scripts/m26lab.mjs`. The interactive private-account upgrade still needs verification. jsim19 built M12 in Michael's place. M11 is built on michael/M11-trades. In 24 simulated seasons, star movement fell from 16.4% to 5.4% and trades rose from 63.6 to 125.6 per season. See [M11 validation](docs/validation/M11-trades.md). Typecheck, 493 tests and smoke passed locally. Check Actions budget availability and finish CI and publication before M28. M24 follows. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
 - Live 0.14.0 (M22) plays at NHL 2024–25 levels: goals, shots, save percentage, power play and goals by defensemen. Numbers: `docs/SIMULATION_REALISM.md`. `tunelab.mjs` still prints the NHL 27 column.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 

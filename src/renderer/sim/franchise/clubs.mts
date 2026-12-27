@@ -20,6 +20,8 @@ import { cannotMoveDown, clauseStops, usualClause } from "./clauses.mts";
 import { seasonDates, worth } from "./create.mts";
 import {
   asks,
+  availableForTrade,
+  isStar,
   buyOut,
   buried,
   clubsShop,
@@ -128,6 +130,7 @@ export function keepOwn(l: League) {
       if (p.request) continue;
       if (club.plan === "Rebuilding" && age > 28) keep -= 0.25;
       const ask = asks(l, p, club.id);
+      if (l.config.nhlRules && isStar(p) && club.plan !== "Rebuilding") keep = Math.max(keep, 0.96);
       const rest = Math.max(0, l.config.roster - 3 - count) * l.config.minimum * 1.5;
       if (roll(l) >= keep || pay + ask.salary + rest > l.config.cap * 0.97) continue;
       sign(
@@ -233,10 +236,16 @@ function tryTrade(l: League) {
   const level = lastDressed(l, buyer.id);
   const choices = roster(l, seller.id).filter(
     (p) =>
+      availableForTrade(l, p) &&
+      (!l.config.nhlRules ||
+        !isStar(p) ||
+        p.request ||
+        (near && yearsLeft(p) === 1) ||
+        (seller.plan === "Rebuilding" && ageOf(l, p) >= 30 && yearsLeft(p) <= 2)) &&
       !clauseStops(l, p, buyer.id) &&
       available(l, p) &&
       (p.position !== "G" || goalies > 2) &&
-      quality(p) - level[group(p.position)] >= 3 &&
+      quality(p) - level[group(p.position)] >= (l.config.nhlRules ? 1 : 3) &&
       // Near the deadline, sellers move players whose contracts are about to end.
       (near
         ? yearsLeft(p) === 1 && !restricted(l, p)
@@ -245,9 +254,18 @@ function tryTrade(l: League) {
   if (!choices.length) return false;
   // Players who asked to leave go first.
   const unhappy = choices.filter((p) => p.request);
+  const depth = l.config.nhlRules
+    ? choices.filter((p) => !isStar(p) && (yearsLeft(p) === 1 || quality(p) < rated.leading))
+    : [];
   const target = pick(
     l,
-    unhappy.length ? unhappy : choices.sort((a, b) => quality(b) - quality(a)).slice(0, 8),
+    unhappy.length
+      ? unhappy
+      : depth.length
+        ? depth
+        : l.config.nhlRules
+          ? choices
+          : choices.sort((a, b) => quality(b) - quality(a)).slice(0, 8),
   );
   const deal: Deal = {
     id: "d" + ++l.serial,
@@ -261,11 +279,12 @@ function tryTrade(l: League) {
   const pieces = [
     ...l.picks
       .filter((k) => k.owner === buyer.id && !locked.has(k.id))
-      .map((k) => ({ pick: true, id: k.id, v: pickValue(l, k, seller.id) })),
+      .map((k) => ({ pick: true, id: k.id, v: pickValue(l, k, seller.id, table) })),
     ...Object.values(l.players)
       .filter(
         (p) =>
           p.clubId === buyer.id &&
+          (!l.config.nhlRules || !isStar(p) || p.request) &&
           ["club", "minors", "rights"].includes(p.status) &&
           !clauseStops(l, p, seller.id) &&
           (p.position !== "G" || p.status !== "club"),
@@ -279,6 +298,7 @@ function tryTrade(l: League) {
       .filter(
         (p) =>
           p.position !== "G" &&
+          (!l.config.nhlRules || !isStar(p) || p.request) &&
           !clauseStops(l, p, seller.id) &&
           available(l, p) &&
           hit(target) - hit(p) <= Math.max(0, cap.space) &&
@@ -338,12 +358,14 @@ export function clubsTrade(l: League) {
     deals = within(deadline, 3) ? 5 : within(deadline, 14) ? 0.9 : 0.12;
   } else if (l.phase === "Draft") deals = within(draft, 3) ? 3 : 0.3;
   else if (l.phase === "Free agency") deals = l.date < addDays(market, 10) ? 1.2 : 0.15;
+  if (l.config.nhlRules) deals *= (2.35 * l.clubs.length) / 32;
   let left = Math.floor(deals) + Number(roll(l) < deals % 1);
   for (let i = 0; i < left * 12 && left > 0; i++) if (tryTrade(l)) left--;
 }
 
 /** A club over the cap gives a player away to the club he helps most, if one has the room. */
 export function handOver(l: League, p: Player) {
+  if (!availableForTrade(l, p)) return false;
   const kind = group(p.position),
     from = p.clubId!;
   const to = others(l)
@@ -431,6 +453,7 @@ function takeContract(l: League, to: string, short: number) {
     .flatMap((c) => roster(l, c.id))
     .filter(
       (p) =>
+        availableForTrade(l, p) &&
         !clauseStops(l, p, to) &&
         p.position !== "G" &&
         available(l, p) &&
@@ -441,7 +464,12 @@ function takeContract(l: League, to: string, short: number) {
     .sort((a, b) => hit(b) - worth(quality(b), l.config) - (hit(a) - worth(quality(a), l.config)));
   for (const p of list.slice(0, 8)) {
     const back = roster(l, to)
-      .filter((q) => group(q.position) === group(p.position) && !clauseStops(l, q, p.clubId!))
+      .filter(
+        (q) =>
+          group(q.position) === group(p.position) &&
+          availableForTrade(l, q) &&
+          !clauseStops(l, q, p.clubId!),
+      )
       .sort((a, b) => quality(a) - quality(b))[0];
     // The club that saves the money adds a pick for the trouble.
     const extra = l.picks.find((k) => k.owner === p.clubId && k.round === 3 && !locked.has(k.id));

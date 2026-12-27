@@ -290,6 +290,7 @@ export function asks(l: League, p: Player, clubId: string): Ask {
 /** Picks promised in a pending offer sheet or a conditional trade. They cannot be traded again. */
 export const lockedPicks = (l: League) =>
   new Set([
+    ...(l.draft?.made.map((m) => m.pickId) ?? []),
     ...l.sheets.flatMap((s) => s.picks),
     ...l.conditions.flatMap((c) => (c.otherwise ? [c.pick, c.otherwise] : [c.pick])),
   ]);
@@ -644,10 +645,17 @@ export function settleWaivers(l: League, worstFirst: string[]) {
 }
 
 // Trades
-export function playerValue(l: League, p: Player, forClub: string, cost = hit(p)) {
+export const isStar = (p: Player) => overall(p) >= 88;
+export function availableForTrade(l: League, p: Player) {
+  if (!l.config.nhlRules || !isStar(p) || p.clubId === l.user || p.request || !p.clubId)
+    return true;
+  return clubOf(l, p.clubId).plan === "Rebuilding" || (yearsLeft(p) === 1 && !restricted(l, p));
+}
+
+export function playerValue(l: League, p: Player, forClub: string | null, cost = hit(p)) {
   const age = ageOf(l, p),
     ovr = quality(p) + extra(p) * 0.5;
-  const plan = clubOf(l, forClub).plan;
+  const plan = forClub === null ? "Building" : clubOf(l, forClub).plan;
   const future =
     age < 26
       ? (promise(p) - ovr) * (plan === "Rebuilding" ? 0.55 : plan === "Contending" ? 0.25 : 0.4)
@@ -661,15 +669,14 @@ export function playerValue(l: League, p: Player, forClub: string, cost = hit(p)
   }
   if (!healthy(l, p)) value *= 0.75;
   // Everyone knows the club has to move a player who asked to leave.
-  if (p.request) value *= 0.85;
+  if (forClub !== null && p.request) value *= 0.85;
   return Math.max(0, value);
 }
-export function pickValue(l: League, k: Pick, forClub: string) {
-  const table = standing(l);
+export function pickValue(l: League, k: Pick, forClub: string | null, table = standing(l)) {
   const place = table.findIndex((id) => id === k.original);
   const early = k.year === l.season + 1 ? 1.35 - (0.7 * place) / Math.max(1, table.length - 1) : 1;
   const wait = 0.9 ** Math.max(0, k.year - l.season - 1);
-  const plan = clubOf(l, forClub).plan;
+  const plan = forClub === null ? "Building" : clubOf(l, forClub).plan;
   return (
     ([0, 11, 4.4, 2.4, 1.5, 1, 0.7, 0.5][k.round] ?? 0.5) *
     early *
@@ -788,6 +795,8 @@ export function judge(l: League, d: Deal): Verdict {
     problems.push("The trade deadline has passed.");
   if (l.phase === "Playoffs") problems.push("Trades are closed during the playoffs.");
   if (a === b) problems.push("Choose another club.");
+  for (const ids of [d.players.flat(), d.picks.flat()])
+    if (new Set(ids).size !== ids.length) problems.push("Include each player or pick only once.");
   if (!d.players.flat().length && !d.picks.flat().length)
     problems.push("Add something to the trade.");
   const share = (id: string) => d.retain?.[id] ?? 0;
@@ -864,7 +873,9 @@ export function judge(l: League, d: Deal): Verdict {
     for (const id of d.picks[i]) {
       if (l.picks.find((k) => k.id === id)?.owner !== owner)
         problems.push("A pick has already moved.");
-      if (locked.has(id)) problems.push("A pick is promised in another deal.");
+      if (l.draft?.made.some((m) => m.pickId === id))
+        problems.push("That pick has already been used.");
+      else if (locked.has(id)) problems.push("A pick is promised in another deal.");
       const k = l.picks.find((x) => x.id === id),
         t = d.terms?.[id];
       const bad = k && t && badTerms(l, k, t, owner, new Set([...locked, ...d.picks.flat()]));
@@ -922,7 +933,7 @@ export function judge(l: League, d: Deal): Verdict {
           );
     }
   });
-  const value = (i: number, forClub: string) => {
+  const value = (i: number, forClub: string | null) => {
     // Several small pieces do not add up to one star.
     const list = [
       ...d.players[i].map((id) =>
@@ -939,6 +950,7 @@ export function judge(l: League, d: Deal): Verdict {
         return later ? odds * full * 0.85 + (1 - odds) * pickValue(l, later, forClub) : odds * full;
       }),
     ].sort((x, y) => y - x);
+    if (forClub === null) return list.reduce((sum, v) => sum + v, 0);
     return list.reduce((n, v, k) => n + v * 0.82 ** k, 0);
   };
   // Keeping salary costs the answering club cap space, so it wants something for it.
@@ -957,20 +969,30 @@ export function judge(l: League, d: Deal): Verdict {
       : { Contending: 0.22, Building: 0.12, Rebuilding: 0 }[clubOf(l, b).plan];
   const give = value(1, b) + burden + Math.max(0, -swing) * care,
     get = value(0, b) + Math.max(0, swing) * care * 0.4,
-    need = give * 1.04 + 0.3;
+    asking = give * 1.04 + 0.3;
+  // Club fit and a disappearing trade request must not let a GM buy an asset
+  // from one club and immediately sell it to another for more. Use the same
+  // undiscounted price on both legs, independent of who currently holds it.
+  const protectedStar = d.players[1].find((id) => !availableForTrade(l, l.players[id]));
+  const need =
+    l.config.nhlRules && a === l.user
+      ? Math.max(asking, get + value(1, null) - value(0, null))
+      : asking;
   const gap = need - get;
   const hole = gap > 0 && -swing * care > gap * 0.5;
   const text = problems.length
     ? problems[0]
-    : gap <= 0
-      ? `${clubName(clubOf(l, b))} would accept.`
-      : gap < need * 0.12
-        ? `Close. ${clubName(clubOf(l, b))} want a little more.`
-        : gap < need * 0.4
-          ? `${clubName(clubOf(l, b))} want clearly more for this.`
-          : `${clubName(clubOf(l, b))} are not interested at this price.`;
+    : protectedStar
+      ? `${l.players[protectedStar].name} is part of the club’s core.`
+      : gap <= 0
+        ? `${clubName(clubOf(l, b))} would accept.`
+        : gap < need * 0.12
+          ? `Close. ${clubName(clubOf(l, b))} want a little more.`
+          : gap < need * 0.4
+            ? `${clubName(clubOf(l, b))} want clearly more for this.`
+            : `${clubName(clubOf(l, b))} are not interested at this price.`;
   return {
-    ok: !problems.length && gap <= 0,
+    ok: !problems.length && !protectedStar && gap <= 0,
     problems: [...new Set(problems)],
     fixes: fixes.filter((x, i) => fixes.findIndex((y) => y.id === x.id) === i),
     caps,
@@ -1122,7 +1144,10 @@ export function incomingOffer(l: League) {
   const options = [
     ...roster(l, them.id)
       .filter(
-        (p) => !clauseStops(l, p, l.user) && Math.abs(hit(p) - hit(wants)) < l.config.cap * 0.05,
+        (p) =>
+          availableForTrade(l, p) &&
+          !clauseStops(l, p, l.user) &&
+          Math.abs(hit(p) - hit(wants)) < l.config.cap * 0.05,
       )
       .map((p) => ({ k: "p", id: p.id, v: playerValue(l, p, l.user) })),
   ].filter((o) => o.v > value * 0.6 && o.v < value * 1.15);
@@ -1158,6 +1183,17 @@ export function incomingOffer(l: League) {
     if (k.round <= 2 && t.length && roll(l) < 0.4) deal.terms = { [id]: pick(l, t) };
   }
   if (judge(l, deal).problems.length) return;
+  // The offering GM must also accept the deal from the other side.
+  if (
+    l.config.nhlRules &&
+    !judge(l, {
+      ...deal,
+      clubs: [l.user, them.id],
+      players: [[wants.id], [main.id]],
+      picks: [[], picks],
+    }).ok
+  )
+    return;
   l.offers.unshift(deal);
   l.offers.length = Math.min(l.offers.length, 8);
   tell(
@@ -1302,7 +1338,12 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
   if (l.phase === "Playoffs") return [];
   return Object.values(l.players)
     .filter(
-      (p) => p.status === "club" && p.contract && p.clubId !== l.user && quality(p) >= rated.useful,
+      (p) =>
+        p.status === "club" &&
+        p.contract &&
+        p.clubId !== l.user &&
+        availableForTrade(l, p) &&
+        quality(p) >= rated.useful,
     )
     .flatMap((p) => {
       const club = clubOf(l, p.clubId),
