@@ -21,7 +21,7 @@ Written 2026-12-26 from the first test complaints and the code on `main` (`b15cd
 | Roster assistant, goalie plan, ice time, injuries, NHL scoring, world variation, salary cap, league rules | Done, M17 to M23 and M26 |
 | Junior and college pages, scenarios, rules by era, Windows beta updates | Done |
 | What abilities do on the ice (M9), other clubs' coaches (M10) | Not started |
-| Trades (M11) | Not started as a session. The basics work |
+| Trades (M11) | [Star movement and trade counts](validation/M11-trades.md) |
 | Contracts and free agency (M12), promises (J15) | In work, by jsim19 |
 | Long careers (M13), leagues abroad and moving there (M14, M15) | Not started |
 
@@ -92,7 +92,7 @@ Since M20 (engine 0.16.0) the one who hits and both players in a fight can be hu
 
 ### Player movement
 
-There are fewer trades than in the NHL, but the wrong players move. `tryTrade` in `src/renderer/sim/franchise/clubs.mts` picks its target from the **eight best** players a club could move. After three years only 48% of the stars are still with their first club. `keepOwn` adds to it: an unrestricted player stays with a chance of 20 to 82% before age, mood and home club count.
+Before M11, clubs targeted their eight best available players. M11 favours depth, players seeking a trade and expiring deals. See the [opening roster comparison and career trials](validation/M11-trades.md).
 
 ### Contract negotiations
 

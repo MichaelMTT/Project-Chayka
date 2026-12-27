@@ -100,6 +100,7 @@ async function career(seed, seasons, send) {
           .map((p) => (x.hit(p) / l.config.cap) * 100),
       );
     const stars = active.filter((p) => x.overall(p) >= 85);
+    const elite = stars.filter((p) => x.overall(p) >= 88 && p.clubId !== l.user);
     const row = {
       seed,
       year,
@@ -266,7 +267,16 @@ async function career(seed, seasons, send) {
           .filter(([, q]) => q.age >= lo && q.age <= hi && q.status === "club")
           .map(([id, q]) => x.overall(l.players[id]) - q.o),
       );
+    const returning = elite.filter((p) => l.players[p.id]?.status === "club");
+    const moved = returning.filter((p) => l.players[p.id].clubId !== p.clubId);
     Object.assign(row, {
+      elite88: elite.length,
+      returning88: returning.length,
+      changed88: moved.length,
+      moved88: moved.length / Math.max(1, returning.length),
+      traded88: moved.filter((p) =>
+        [...moves.values()].some((m) => m.kind === "Trade" && m.text.includes(p.name)),
+      ).length,
       retired: gone.length,
       retiredVets: vets.length,
       retiredAge: mean(vets.map(([, q]) => q.age)),
