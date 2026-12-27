@@ -146,7 +146,7 @@ An agent does not stop after one session. When a session is merged and published
 | --- | --- | --- | --- | --- |
 | **M29** Publish storage (built) | Run 52090136848 stopped after both smoke tests because each run archived 3.3 GB in Actions for 90 days | Verify the installer and ZIP checksums on every run. Keep an extra Actions copy only on request for one day | Dry run and publication succeed without extra Actions storage. All three release files are present | Upgrade check #78 |
 | **M30** Full window (built) | Pages scrolled, and many had large empty areas | Every page fits the window and only boxes scroll. Fill the space, show photos, logos and flags, and give each tab one purpose | The smoke test opens every page and none is taller than the window. Looked at from 1024×768 to 2560×1440 | M27 |
-| **M28** Hockey wording in Michael's files | Seven texts say "match", "level", "defenders" or "title": two in `liveEngine`, one each in `create`, `lines` and `market`, two in `MatchCentre`. The mode list still shows "Full match" | Change the texts, and give "Full match" another name on the page. The saved value stays | The list `waiting` in `tests/js/shownTexts.test.cjs` is empty | J18 |
+| **M28** Hockey wording in Michael's files | Six texts say "match", "level" or "defenders": two in `liveEngine`, one each in `create` and `lines`, two in `MatchCentre`. The mode list still shows "Full match" | Change the texts, and give "Full match" another name on the page. The saved value stays | The list `waiting` in `tests/js/shownTexts.test.cjs` is empty | J18 |
 
 ## Publishing, and being ahead or behind
 
