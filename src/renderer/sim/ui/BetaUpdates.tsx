@@ -57,7 +57,7 @@ export function BetaUpdates() {
             <span>@{login}</span>
             {tag && (
               <button className="primary" disabled={busy} onClick={() => run("update")}>
-                Download {tag}
+                Review {tag}
               </button>
             )}
             <button disabled={busy} onClick={() => run("check")}>

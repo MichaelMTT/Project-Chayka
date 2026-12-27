@@ -3,6 +3,7 @@
 //   release/Project-Chayka-<version>-win-x64/       the app folder, also usable as it is
 //   release/Project-Chayka-<version>-portable.zip
 //   release/Project-Chayka-Setup.exe                per-user installer
+import updates from "../src/main/chayka-files.cjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -49,6 +50,7 @@ for (const f of [
   "chayka-art.cjs",
   "chayka-preload.cjs",
   "chayka-update.cjs",
+  "chayka-files.cjs",
 ])
   cpSync(`src/main/${f}`, path.join(app, "src/main", f));
 cpSync("dist/franchise", path.join(app, "dist/franchise"), { recursive: true });
@@ -69,7 +71,7 @@ const home = process.env.USERPROFILE?.replaceAll("\\", "/").toLowerCase();
 for (const f of files) {
   const rel = path.relative(app, f).replaceAll("\\", "/");
   if (
-    !/^(package\.json|src\/main\/chayka(-smoke|-art|-preload|-update)?\.cjs|barlow-condensed-LICENSE\.txt|dist\/franchise\/.+\.(html|js|css|woff2?|svg|png))$/.test(
+    !/^(package\.json|src\/main\/chayka(-smoke|-art|-preload|-update|-files)?\.cjs|barlow-condensed-LICENSE\.txt|dist\/franchise\/.+\.(html|js|css|woff2?|svg|png))$/.test(
       rel,
     )
   )
@@ -118,6 +120,7 @@ for (const file of [zip, setup]) {
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   sums.push(hash.digest("hex") + "  " + path.basename(file));
 }
+sums.push(updates.indexZip(zip, version));
 writeFileSync(path.join(out, "SHA256SUMS.txt"), sums.join("\n") + "\n");
 console.log(files.length + " app files");
 for (const f of [zip, setup])
