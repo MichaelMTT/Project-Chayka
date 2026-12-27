@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   checkLines,
+  defaultTactics,
   instructionChoices,
   sideIndex,
   tacticChoices,
@@ -31,6 +32,9 @@ export const tacticNames: Record<keyof Tactics, string> = {
   powerPlay: "Power play",
   penaltyKill: "Penalty kill",
   emptyNet: "Pulling the goalie",
+  drawAttack: "Faceoff won, attacking zone",
+  drawNeutral: "Faceoff won, neutral zone",
+  drawOwn: "Faceoff won, own zone",
 };
 export function TacticsForm({
   value,
@@ -45,7 +49,7 @@ export function TacticsForm({
         <Pick
           key={k}
           label={tacticNames[k]}
-          value={value[k]}
+          value={value[k] ?? defaultTactics[k]!}
           list={tacticChoices[k] as readonly string[]}
           onChange={(v) => onChange({ [k]: v } as Partial<Tactics>)}
         />

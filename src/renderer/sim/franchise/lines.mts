@@ -1,5 +1,6 @@
 import {
   checkLines,
+  defaultTactics,
   type Lines,
   type MatchSetup,
   type Position,
@@ -241,7 +242,8 @@ export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
       };
     }),
     lines: structuredClone(lines),
-    tactics: { ...club.tactics },
+    // A career from before the faceoff plays leaves them to the assistant.
+    tactics: { ...defaultTactics, ...club.tactics },
     matching: structuredClone(club.matching),
     instructions: structuredClone(club.instructions),
     staff: benchStaff(l, club.id),

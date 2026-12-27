@@ -40,6 +40,7 @@ import {
   type XY,
 } from "./rules.mts";
 import { played } from "./curve.mts";
+import { cleanChance, drawZone, pickPlay, playSpot, type Play } from "./draws.mts";
 import { attackSpot, defendSpot, drawSpot, marks, type Read, type Spot } from "./shape.mts";
 
 /**
@@ -261,6 +262,15 @@ export class LiveMatch {
   private icing: Side | null = null;
   private rebound = 0;
   private caught = -99;
+  /** The faceoff play being run. first gets the draw, and s is the side of the dot. */
+  private set: {
+    i: number;
+    play: Play;
+    first: Skater;
+    s: number;
+    step: number;
+    until: number;
+  } | null = null;
   private battle = 0;
   private nextId = 1;
   private byPeriod: [number[], number[]] = [[0], [0]];
@@ -841,6 +851,7 @@ export class LiveMatch {
     this.battle = 0;
     this.touches = [];
     this.earlier = null;
+    this.set = null;
     this.puck.vx = this.puck.vy = 0;
     this.dead = { left: Math.round(seconds * TICKS), spot, party };
     if (this.called) this.serve();
@@ -966,41 +977,171 @@ export class LiveMatch {
     lost.stat.fol++;
     const t = this.teams[won.i];
     t.t.fow++;
-    this.emit("faceoff", won, `${this.name(won)} wins the draw from ${this.name(lost)}.`, {
-      other: lost.id,
-      x: spot.x,
-      y: spot.y,
-    });
+    const play = this.callPlay(t, won, lost, spot);
+    this.emit(
+      "faceoff",
+      won,
+      `${this.name(won)} wins the draw from ${this.name(lost)}${play ? `. ${play}` : ""}.`,
+      { other: lost.id, x: spot.x, y: spot.y, ...(play ? { play } : {}) },
+    );
     this.flip(won.i, "faceoff");
     this.since = this.tick;
     this.touches = [won];
     const mates = t.ice.filter((p) => p !== won);
     const to =
-      mates.filter((p) => p.back).sort((x, y) => gap(x, won) - gap(y, won))[
-        Number(this.rng() < 0.4)
-      ] ??
+      ((play && this.startPlay(t, play, mates, spot)) ||
+        mates.filter((p) => p.back).sort((x, y) => gap(x, won) - gap(y, won))[
+          Number(this.rng() < 0.4)
+        ]) ??
       mates[Math.floor(this.rng() * mates.length)] ??
       won;
+    // The shooter comes around the circle and meets the puck.
+    const d0 = this.dir(won.i);
+    const open = play === "Shot from the slot" && !!this.set;
+    const at =
+      open && this.set
+        ? { x: spot.x - 7 * d0, y: spot.y - this.set.s * d0 * 10 }
+        : { x: to.x, y: to.y };
     this.flight = {
       kind: "pass",
       from: won,
       to,
-      at: { x: to.x, y: to.y },
-      until: this.tick + 14,
+      at,
+      until: this.tick + (open ? 18 : 14),
       start: { ...spot },
       forced: true,
       tried: new Set(),
       free: true,
     };
-    const d = gap(spot, to) || 1;
-    this.puck.vx = ((to.x - spot.x) / d) * 38;
-    this.puck.vy = ((to.y - spot.y) / d) * 38;
+    const d = gap(spot, at) || 1;
+    const pace = open ? 15 : 38;
+    this.puck.vx = ((at.x - spot.x) / d) * pace;
+    this.puck.vy = ((at.y - spot.y) / d) * pace;
+  }
+
+  // Set plays after a draw
+  /** The play for a clean win at five against five. No play leaves the game as it was. */
+  private callPlay(t: Team, won: Skater, lost: Skater, spot: XY): Play | null {
+    const foe = this.teams[1 - t.i];
+    if (t.count !== 5 || foe.count !== 5 || t.pulled || foe.pulled || this.fours) return null;
+    const best = (list: Skater[], k: "shooting" | "passing") =>
+      Math.max(0, ...list.map((p) => p.r(k)));
+    const backs = t.ice.filter((p) => p.back && p !== won);
+    const play = pickPlay(
+      t.tactics,
+      drawZone(spot.x * this.dir(t.i)),
+      {
+        point: best(backs, "shooting"),
+        wing: best(
+          t.ice.filter((p) => !p.back && p !== won),
+          "shooting",
+        ),
+        outlet: best(backs, "passing"),
+        protect: t.plan === "protect",
+        x: spot.x * this.dir(t.i),
+      },
+      this.rng,
+    );
+    if (!play) return null;
+    const edge = won.r("faceoffs") + won.a("draws") - lost.r("faceoffs") - lost.a("draws");
+    return this.rng() < cleanChance(edge) ? play : null;
+  }
+  /** Sets the play up and returns who gets the draw. */
+  private startPlay(t: Team, play: Play, mates: Skater[], spot: XY): Skater | null {
+    const d = this.dir(t.i),
+      s = spot.y * d >= 0 ? 1 : -1;
+    const slot = (n: number) => mates.find((p) => p.slot === n);
+    const first = play === "Shot from the slot" ? slot(s > 0 ? 0 : 2) : slot(s > 0 ? 4 : 3);
+    if (!first) return null;
+    this.set = { i: t.i, play, first, s, step: 0, until: this.tick + 45 };
+    return first;
+  }
+  /** What the carrier does while a play runs. False goes on as usual. */
+  private runPlay(p: Skater, t: Team, x: number, press: number): boolean {
+    const set = this.set!,
+      d = this.dir(p.i),
+      { play, s } = set;
+    const mate = (n: number) => t.ice.find((q) => q.slot === n && q !== p && q.down <= this.tick);
+    const done = () => {
+      this.set = null;
+      return true;
+    };
+    if (p !== set.first && set.step === 0) {
+      this.set = null;
+      return false;
+    }
+    switch (play) {
+      case "Point shot":
+      case "Shot from the slot":
+        this.set = null;
+        // A closed lane ends the play. The club keeps the puck.
+        if (this.freedom(p, { x: NET * d, y: 0 }) < 1.6) return false;
+        this.shoot(p, t, press, false);
+        return true;
+      case "Across to the far point": {
+        if (set.step === 0) {
+          const far = mate(s > 0 ? 3 : 4);
+          if (!far) break;
+          set.step = 1;
+          this.send(p, far, t, press);
+          return true;
+        }
+        this.set = null;
+        // The defence has seen the pass, so he needs a wider lane.
+        if (!p.back || this.freedom(p, { x: NET * d, y: 0 }) < 2.6) return false;
+        this.shoot(p, t, press, false);
+        return true;
+      }
+      case "Quick up the wing":
+      case "Up the boards": {
+        if (set.step === 1) {
+          // He has speed and ice in front of him.
+          this.set = null;
+          this.aim = [x + 45, clamp(p.y * d, -28, 28)];
+          this.decide = this.tick + 13;
+          return true;
+        }
+        const list = play === "Up the boards" ? [mate(s > 0 ? 2 : 0)] : [mate(0), mate(2)];
+        const open = list
+          .filter((q): q is Skater => !!q && (q.x - p.x) * d > 6 && q.x * d < 24.5)
+          .sort((a, b) => this.freedom(p, b) - this.freedom(p, a))[0];
+        if (!open) break;
+        set.step = 1;
+        this.send(p, open, t, press);
+        return true;
+      }
+      case "Dump it in":
+        // Behind the red line a dump would be icing.
+        if (x < 1) {
+          this.aim = [x + 40, p.y * d * 0.9];
+          this.decide = this.tick + 2;
+          return true;
+        }
+        done();
+        this.dump(p, t, d, p.y * d >= 0 ? 1 : -1);
+        return true;
+      case "Behind the net":
+        if (set.step === 0) {
+          set.step = 1;
+          this.aim = [-95, s * 5];
+          this.decide = this.tick + 15;
+          return true;
+        }
+        break;
+      case "Clear the zone":
+        done();
+        this.clearPuck(p, d, s, false, true);
+        return true;
+    }
+    this.set = null;
+    return false;
   }
 
   // Possession
   private flip(i: number, cause: Cause) {
     const side: Side = i ? "away" : "home";
     if (this.with !== side) this.changes[cause] = (this.changes[cause] ?? 0) + 1;
+    if (this.set && this.set.i !== i) this.set = null;
     this.with = side;
   }
   private lose(cause: Cause) {
@@ -1045,6 +1186,8 @@ export class LiveMatch {
     this.touches.push(p);
     if (this.touches.length > 5) this.touches.shift();
     this.decide = this.tick + (t.special === "pp" ? 6 : 3) + Math.floor(this.rng() * 7);
+    // A play is known beforehand, so it goes on at once.
+    if (this.set) this.decide = Math.min(this.decide, this.tick + 3);
     this.plot(p, t);
   }
   private takeaway(p: Skater, from: Skater) {
@@ -1310,6 +1453,8 @@ export class LiveMatch {
     this.decide = this.tick + 7 + Math.floor(rng() * 9);
     // The clock is nearly out and the puck will not get anywhere.
     if (this.clock < 8) return;
+    if (this.set && this.tick > this.set.until) this.set = null;
+    if (this.set && this.runPlay(p, t, x, press)) return;
     const killing = t.count < foe.count && !t.pulled && !foe.pulled && !this.threes;
     const slip = 0.004 + (78 - p.r("puck")) * 0.0004 + (p.orders.risk === "Take risks" ? 0.004 : 0);
     if (press < 0.2 && rng() < slip) return this.fumble(p);
@@ -1387,13 +1532,13 @@ export class LiveMatch {
     this.puck.vx = ((to.x - this.puck.x) / g) * speed;
     this.puck.vy = ((to.y - this.puck.y) / g) * speed;
   }
-  private clearPuck(p: Skater, d: number, s: number, shorthanded: boolean) {
+  private clearPuck(p: Skater, d: number, s: number, shorthanded: boolean, planned = false) {
     const rng = this.rng;
     if (rng() < 0.006) {
       this.foul(p, undefined, "Delay of game");
       if (this.phase !== "play") return;
     }
-    const long = rng() < (shorthanded ? 0.75 : 0.14);
+    const long = rng() < (shorthanded ? 0.75 : planned ? 0.05 : 0.14);
     this.loose(0, 0, "clear");
     this.launch(
       p,
@@ -2282,11 +2427,14 @@ export class LiveMatch {
         }
         let spot: Spot;
         if (mine) {
-          spot = [...attackSpot(p.slot, read, inZone)];
+          const set = this.set?.i === t.i && this.tick <= this.set.until ? this.set : null;
+          const own = set && playSpot(set.play, p.slot, set.s);
+          spot = [...(own ?? attackSpot(p.slot, read, inZone))];
           // Keep out of the zone until the puck is in.
           if (!inZone && spot[0] > 17) spot = [17, spot[1]];
           if (!inZone && p.x * d > 24) p.effort = 1;
           if (this.tagUp === t.side) spot = [Math.min(spot[0], 21), spot[1]];
+          else if (own) p.effort = 0.95;
           else if (inZone && !p.back) {
             spot[0] += Math.sin(this.tick * 0.021 + p.phase) * 6;
             spot[1] += Math.cos(this.tick * 0.017 + p.phase) * 6;

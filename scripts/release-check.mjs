@@ -111,7 +111,8 @@ async function engines(dir, tag) {
   const [was, now, lab] = await Promise.all([
     load(dir, "engine/registry.mts"),
     load(root, "engine/registry.mts"),
-    import("./simlab.mjs"),
+    // The games come from the release. It does not know choices that were added since.
+    import(pathToFileURL(path.join(dir, "scripts/simlab.mjs")).href),
   ]);
   const before = was.engine(),
     current = now.engine(),

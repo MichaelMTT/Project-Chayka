@@ -90,8 +90,26 @@ export const tacticChoices = {
   powerPlay: ["1-3-1", "Umbrella", "Overload"],
   penaltyKill: ["Box", "Diamond", "Wedge", "Aggressive"],
   emptyNet: ["Assistant decides", "Only when I say"],
+  drawAttack: [
+    "Assistant decides",
+    "Hold the puck",
+    "Point shot",
+    "Shot from the slot",
+    "Across to the far point",
+  ],
+  drawNeutral: ["Assistant decides", "Hold the puck", "Quick up the wing", "Dump it in"],
+  drawOwn: [
+    "Assistant decides",
+    "Hold the puck",
+    "Up the boards",
+    "Behind the net",
+    "Clear the zone",
+  ],
 } as const;
-export type Tactics = { [K in keyof typeof tacticChoices]: (typeof tacticChoices)[K][number] };
+type Choices = { [K in keyof typeof tacticChoices]: (typeof tacticChoices)[K][number] };
+type Draws = "drawAttack" | "drawNeutral" | "drawOwn";
+/** Plays after a won draw are optional. Leaving one out holds the puck, as before 0.13.0. */
+export type Tactics = Omit<Choices, Draws> & Partial<Pick<Choices, Draws>>;
 export const defaultTactics: Tactics = {
   forecheck: "1-2-2",
   neutralZone: "1-2-2 trap",
@@ -103,6 +121,9 @@ export const defaultTactics: Tactics = {
   powerPlay: "1-3-1",
   penaltyKill: "Box",
   emptyNet: "Assistant decides",
+  drawAttack: "Assistant decides",
+  drawNeutral: "Assistant decides",
+  drawOwn: "Assistant decides",
 };
 
 export const instructionChoices = {
@@ -232,6 +253,8 @@ export type MatchEvent = {
   strength?: string;
   minutes?: number;
   infraction?: string;
+  /** The set play a clean faceoff win started */
+  play?: string;
   /** Games suspended, on the penalty that caused it */
   games?: number;
   days?: number;

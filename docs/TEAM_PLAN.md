@@ -53,7 +53,7 @@ Take your own list from top to bottom. A session that turns out too big is split
 | **M5** Plays in the attacking zone | Do cycle, overload, net-front and point play look different? | The same, and no shooting choice is best for everyone |
 | **M6** Power play | Do 1-3-1, Umbrella and Overload differ? | Different shots from different places, success near 19% |
 | **M7** Penalty kill | Do Box, Diamond, Wedge and Aggressive differ? | The same, and shorthanded goals fall towards 0.13 a game |
-| **M8** Faceoff plays | Can a won draw become a play? | Set plays after draws in all three zones, faceoff ratings and Faceoff ace matter |
+| **M8** Faceoff plays | Can a won draw become a play? | Set plays after draws in all three zones, faceoff ratings and Faceoff ace matter. Done by jsim19: [measurements](validation/faceoffs.md) |
 | **M9** Abilities on the ice | Does each of the 16 do what its text says? | A measured effect for each one, none so strong that it decides games |
 
 ### Stage 3: the people who decide
