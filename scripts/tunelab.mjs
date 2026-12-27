@@ -42,7 +42,11 @@ async function play({ from, count }) {
   for (let i = from; i < from + count; i++) {
     // A new league every 164 games, so one set of generated players cannot decide the result.
     if (!l || i % 164 === 0) {
-      l = createLeague({ ...defaultConfig(), seed: leagueSeed + Math.floor(i / 164) }, undefined, teams);
+      l = createLeague(
+        { ...defaultConfig(), seed: leagueSeed + Math.floor(i / 164) },
+        undefined,
+        teams,
+      );
       seen.clear();
     }
     const g = l.schedule[i % 164];

@@ -21,7 +21,7 @@ Live engine 0.14.0, 4,920 games each with invented and real lineups (`docs/valid
 | Hits | 38.9 | 39.8 | no source yet | none |
 | Past 60 minutes | 19.5% | 18.5% | no source yet | none |
 
-- **What changed in 0.14.0.** Until 0.13.0 the engine was tuned to games simulated by NHL 27: 70 shots and .917. Goals agreed with the NHL only because extra shots and extra saves cancelled out. Defenders now block 28 shots instead of 21, a few more miss, and clubs try 118 instead of 126. Each shot is worth more, and distance costs less, so defensemen score more. A power play gets better looks.
+- **What changed in 0.14.0.** Until 0.13.0 the engine was tuned to games simulated by NHL 27: 70 shots and .917. Goals agreed with the NHL only because extra shots and extra saves cancelled out. Defensemen and forwards now block 28 shots instead of 21, a few more miss, and clubs try 118 instead of 126. Each shot is worth more, and distance costs less, so defensemen score more. A power play gets better looks.
 - **Real lineups vary more between leagues.** Four sets of games gave 6.00, 6.00, 6.21 and 6.03 goals. The third was played with a setting 0.01 higher.
 - **Telling everyone to shoot more** was worth 0.56 goals a game while tuning. The instruction now adds less, and gains 0.19 expected goals, as on 0.13.0 (0.22). Selective shooting costs a club about 0.14 expected goals, as before.
 - **Block injuries** are a quarter less likely for each block, because there are a third more blocks.
