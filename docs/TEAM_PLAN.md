@@ -10,7 +10,7 @@ The work is cut into **focused sessions**. A session looks at one thing, makes i
 
 ## Pipeline after beta.4
 
-Michael has completed M1 through M7. The current release task adds optional GitHub sign-in and checks on startup. Next are M8 faceoff plays and M9 ability measurements. The ratings issue [BL-001](https://github.com/MichaelMTT/Project-Chayka/issues/1) still needs a fresh comparison.
+Michael has completed M1 through M7. The current release task adds optional GitHub sign-in and checks on startup. Jsim19 submitted M8 faceoff plays in [#67](https://github.com/MichaelMTT/Project-Chayka/pull/67). Review that engine change before M9 ability measurements. The ratings issue [BL-001](https://github.com/MichaelMTT/Project-Chayka/issues/1) still needs a fresh comparison.
 
 Jsim19 has delivered J1 through J12 and M16. Six historical starts, era rules and the playoff Home correction landed after beta.4. Keep those changes in the next Windows candidate.
 
