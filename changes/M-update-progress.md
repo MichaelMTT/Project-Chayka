@@ -1,0 +1,1 @@
+- See how much of an update has downloaded, the average speed and the estimated time remaining. This display starts with the next download after installing beta.6.

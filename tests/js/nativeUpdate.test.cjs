@@ -84,6 +84,7 @@ test("Windows session refresh rotates encrypted credentials and disconnect clear
   assert.ok(!fs.existsSync(file));
 });
 test("private downloads strip auth on redirect and require the requested range", async () => {
+  let received = 0;
   const asset = { id: 10, size: 500 };
   const data = await download(
     async (url, opts) => {
@@ -100,7 +101,9 @@ test("private downloads strip auth on redirect and require the requested range",
     15,
     3,
     true,
+    (n) => (received += n),
   );
+  assert.equal(received, 3);
   assert.equal(data.toString(), "abc");
   await assert.rejects(download(async () => new Response("full"), "test", asset, 15, 3, true));
   await assert.rejects(
@@ -132,4 +135,17 @@ test("cleanup retains current and previous, ignores modified, unknown and unconf
   fs.writeFileSync(path.join(b, "custom.png"), "user");
   run(e);
   for (const f of [b, c, e, other]) assert.ok(fs.existsSync(f));
+});
+
+test("progress counts received bytes across files and delays the estimate until measurable", () => {
+  const { meter } = require("../../src/main/chayka-update.cjs");
+  let now = 0;
+  const m = meter(1000, () => now);
+  m.add(100);
+  assert.equal(m.snapshot().seconds, null);
+  now = 2000;
+  m.add(300);
+  assert.deepEqual(m.snapshot(), { bytes: 400, total: 1000, speed: 200, seconds: 3 });
+  m.add(600);
+  assert.equal(m.snapshot().seconds, 0);
 });
