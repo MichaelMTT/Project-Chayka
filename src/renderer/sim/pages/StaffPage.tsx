@@ -1,3 +1,4 @@
+import { UserRound } from "lucide-react";
 import { useState } from "react";
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
@@ -17,8 +18,9 @@ import {
   type Terms,
 } from "../franchise/staffMarket.mts";
 import type { League, Staff } from "../franchise/types.mts";
+import { Grid, Panel, Top } from "../ui/Layout";
 import { MoneyInput } from "../ui/MoneyInput";
-import { Pick, Points, Rating, StaffFace } from "../ui/parts";
+import { Empty, Pick, Points, Rating, StaffFace } from "../ui/parts";
 import { Sure } from "../ui/Sure";
 import { act } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
@@ -66,11 +68,12 @@ function Talks({
     if (kind === "Counters" && wish) setTerms(wish);
   };
   return (
-    <section className="fx-stafftalks">
-      <h2>
-        {own ? "Extend" : "Talk to"} {s.name}
-      </h2>
-      <div className="fx-columns">
+    <Panel
+      className="fx-stafftalks"
+      title={`${own ? "Extend" : "Talk to"} ${s.name}`}
+      more={<button onClick={() => close()}>Close</button>}
+    >
+      <div>
         <div>
           <p className="fx-muted">
             {s.role}, rated {s.rating}.{" "}
@@ -103,7 +106,6 @@ function Talks({
             <button className="primary" disabled={!!no} onClick={offer}>
               Make the offer
             </button>
-            <button onClick={() => close()}>Close</button>
           </div>
           {said && <p role="status">{said.text}</p>}
           {no && <p className="fx-muted">{no}</p>}
@@ -119,7 +121,7 @@ function Talks({
           </p>
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }
 export function StaffPage({ l }: { l: League }) {
@@ -165,6 +167,11 @@ export function StaffPage({ l }: { l: League }) {
       title,
       text: true,
       value: (s) => (against(s) ? text(brings(s.role, s.rating, against(s))) : "One more scout"),
+      show: (s) => (
+        <span className="fx-wrap">
+          {against(s) ? text(brings(s.role, s.rating, against(s))) : "One more scout"}
+        </span>
+      ),
     },
   ];
   const mood = (s: Staff) =>
@@ -173,101 +180,114 @@ export function StaffPage({ l }: { l: League }) {
       : moods[interest(s, l.user, place)];
   return (
     <main className="work fx-page">
-      <div className="fx-head">
-        <h1>Staff</h1>
-        <span className="fx-muted">
-          {money(payroll(l, l.user).staff)} of the {money(staffBudget(l))} a season the owner
-          allows. Staff do not count against the cap.
-        </span>
-      </div>
-      <p className="fx-muted">
-        The head coach works with skaters and moves their potential until 24. The assistant coach
-        helps skaters grow, the goalie coach goalies. Goals against are for one game.
-      </p>
-      {talking && (
-        <Talks
-          key={talking.id}
-          l={l}
-          s={talking}
-          place={place}
-          close={(said) => setOpen(null, said)}
-        />
-      )}
+      <Top
+        title="Staff"
+        note={`${money(payroll(l, l.user).staff)} of the ${money(staffBudget(l))} a season the owner allows. Staff do not count against the cap.`}
+      />
       {signed && <p role="status">{signed}</p>}
-      <Table
-        label="Your staff"
-        rows={mine}
-        id={(s) => s.id}
-        empty="You employ nobody."
-        cols={[
-          ...cols(
-            "Against an average club",
-            `Compared with a rating of ${AVERAGE}, which is usual. Goals against were measured in simulated games.`,
-            () => AVERAGE,
-          ),
-          { key: "salary", label: "Salary", value: (s) => s.salary, show: (s) => money(s.salary) },
-          {
-            key: "years",
-            label: "Years",
-            title: "Seasons left, with this one",
-            value: (s) => s.years,
-          },
-          {
-            key: "x",
-            label: "",
-            value: () => null,
-            show: (s) => (
-              <>
-                {s.years === 1 && <button onClick={() => setOpen(s.id)}>Extend</button>}
-                <Sure
-                  ask={`Release ${s.name}?`}
-                  yes="Release"
-                  run={() => act((x) => dismiss(x, s.id), `${s.name} released.`)}
-                >
-                  Release
-                </Sure>
-              </>
-            ),
-          },
-        ]}
-      />
-      <h2>Available</h2>
-      <Table
-        label="Available staff"
-        rows={l.staff.filter((s) => !s.clubId)}
-        id={(s) => s.id}
-        sort={{ key: "rating", dir: -1 }}
-        empty="Nobody is available."
-        cols={[
-          ...cols(
-            "Against the one you have",
-            "What changes if this person takes over. An empty post counts as a rating of " +
-              STAND_IN +
-              ".",
-            now,
-          ),
-          {
-            key: "salary",
-            label: "Asking",
-            value: (s) => asks(s).salary,
-            show: (s) => money(asks(s).salary),
-          },
-          { key: "years", label: "Years", value: (s) => asks(s).years },
-          {
-            key: "mood",
-            label: "Interest",
-            title: "How they answer an offer at the usual pay",
-            text: true,
-            value: mood,
-          },
-          {
-            key: "x",
-            label: "",
-            value: () => null,
-            show: (s) => <button onClick={() => setOpen(s.id)}>Talk</button>,
-          },
-        ]}
-      />
+      <Grid cols="minmax(0,1fr) minmax(0,2fr)">
+        {talking ? (
+          <Talks
+            key={talking.id}
+            l={l}
+            s={talking}
+            place={place}
+            close={(said) => setOpen(null, said)}
+          />
+        ) : (
+          <Panel title="Your staff">
+            {mine.length ? (
+              <ul className="fx-staff fx-spread">
+                {mine.map((s) => (
+                  <li key={s.id}>
+                    <span className="fx-badge" data-big>
+                      <StaffFace s={s} size={96} />
+                      <UserRound size={26} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <small>{s.role}</small>
+                      <strong>{s.name}</strong>
+                      <span className="fx-muted">
+                        {text(brings(s.role, s.rating, AVERAGE))}. {money(s.salary)}, {s.years}{" "}
+                        season
+                        {s.years > 1 && "s"} left
+                      </span>
+                    </div>
+                    <div className="fx-staff-do">
+                      <Rating v={s.rating} />
+                      {s.years === 1 && <button onClick={() => setOpen(s.id)}>Extend</button>}
+                      <Sure
+                        ask={`Release ${s.name}?`}
+                        yes="Release"
+                        run={() => act((x) => dismiss(x, s.id), `${s.name} released.`)}
+                      >
+                        Release
+                      </Sure>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>You employ nobody.</Empty>
+            )}
+          </Panel>
+        )}
+        <Grid rows="minmax(0,3.4fr) minmax(0,1fr)">
+          <Panel title="Available">
+            <Table
+              label="Available staff"
+              rows={l.staff.filter((s) => !s.clubId)}
+              id={(s) => s.id}
+              sort={{ key: "rating", dir: -1 }}
+              empty="Nobody is available."
+              cols={[
+                ...cols(
+                  "Against the one you have",
+                  "What changes if this person takes over. An empty post counts as a rating of " +
+                    STAND_IN +
+                    ".",
+                  now,
+                ),
+                {
+                  key: "salary",
+                  label: "Asking",
+                  value: (s) => asks(s).salary,
+                  show: (s) => money(asks(s).salary),
+                },
+                { key: "years", label: "Years", value: (s) => asks(s).years },
+                {
+                  key: "mood",
+                  label: "Interest",
+                  title: "How they answer an offer at the usual pay",
+                  text: true,
+                  value: mood,
+                },
+                {
+                  key: "x",
+                  label: "",
+                  value: () => null,
+                  show: (s) => <button onClick={() => setOpen(s.id)}>Talk</button>,
+                },
+              ]}
+            />
+          </Panel>
+          <Panel title="What each post does">
+            <ul className="fx-notes">
+              <li>The head coach works with skaters and moves their potential until 24.</li>
+              <li>The assistant coach helps skaters grow, the goalie coach goalies.</li>
+              <li>Scouts watch prospects. You can employ three.</li>
+              <li>
+                Your list compares each person with an average club, a rating of {AVERAGE}. Goals
+                against are for one game, measured in simulated games.
+              </li>
+              <li>An empty post counts as a rating of {STAND_IN}.</li>
+            </ul>
+            <p className="fx-muted">
+              Choose Talk or Extend to make an offer. It opens here with what the person thinks.
+            </p>
+          </Panel>
+        </Grid>
+      </Grid>
     </main>
   );
 }

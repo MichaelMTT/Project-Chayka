@@ -5,10 +5,13 @@ import { draftPlayer, onClock, runDraft, turns, type Turn } from "../franchise/s
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { Sure } from "../ui/Sure";
+import { Grid, Panel, Top } from "../ui/Layout";
+import { Badge } from "../ui/PlayerCard";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { act, openPage, openPlayer, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
-import { ProspectList, useBoard } from "./ProspectBoard";
+import { ProspectList, Suggested, useBoard } from "./ProspectBoard";
+import { PicksHeld } from "./Scouting";
 import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
 const tabs = ["Prospects", "Compare", "Picks"] as const;
@@ -16,10 +19,7 @@ export function Draft({ l }: { l: League }) {
   const clock = onClock(l);
   return (
     <main className="work fx-page">
-      <div className="fx-head">
-        <h1>Draft</h1>
-        <span className="fx-muted">{longDate(seasonDates(l.season).draft)}</span>
-      </div>
+      <Top title="Draft" note={longDate(seasonDates(l.season).draft)} />
       {!l.draft ? <Before l={l} /> : clock ? <Live l={l} clock={clock} /> : <Over l={l} />}
     </main>
   );
@@ -72,17 +72,17 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
         names={of.compared.length ? { Compare: `Compare (${of.compared.length})` } : undefined}
       />
       {tab === "Prospects" && (
-        <div className="fx-columns fx-draft">
-          <section>
-            <ProspectList l={l} of={of} draft={mine ? draftButton : undefined} />
-          </section>
-          <section>
-            <h2>Your picks</h2>
-            <YourPicks l={l} />
-            <h2>Latest picks</h2>
-            <Latest l={l} />
-          </section>
-        </div>
+        <Grid cols="minmax(0,3.4fr) minmax(18rem,1fr)">
+          <ProspectList l={l} of={of} draft={mine ? draftButton : undefined} />
+          <Grid rows="minmax(0,1fr) minmax(0,1.5fr)">
+            <Panel title="Your picks">
+              <YourPicks l={l} />
+            </Panel>
+            <Panel title="Latest picks">
+              <Latest l={l} />
+            </Panel>
+          </Grid>
+        </Grid>
       )}
       {tab === "Compare" && (
         <ProspectCompare
@@ -134,6 +134,7 @@ function YourPicks({ l }: { l: League }) {
         return (
           <li key={t.overall}>
             <span>{t.overall}</span>
+            {p && <Badge l={l} p={p} size="small" />}
             {p ? (
               <button className="fx-name" onClick={() => openPlayer(p.id)}>
                 {p.name}, {p.position}
@@ -156,6 +157,7 @@ function Latest({ l }: { l: League }) {
         <li key={m.overall} data-mine={m.clubId === l.user || undefined}>
           <span>{m.overall}</span>
           <ClubCell l={l} id={m.clubId} />
+          {l.players[m.playerId] && <Badge l={l} p={l.players[m.playerId]} size="small" />}
           <button className="fx-name" onClick={() => openPlayer(m.playerId)}>
             {l.players[m.playerId]?.name}
           </button>
@@ -171,7 +173,7 @@ function Picks({ l }: { l: League }) {
   const rows = turns(l).filter((t) => show === "All" || t.clubId === l.user);
   const player = (t: Turn) => l.players[made.get(t.overall) ?? ""];
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Pick
           label="Show"
@@ -196,7 +198,7 @@ function Picks({ l }: { l: League }) {
             label: "Club",
             text: true,
             value: (t) => clubName(clubOf(l, t.clubId)),
-            show: (t) => <ClubCell l={l} id={t.clubId} />,
+            show: (t) => <ClubCell l={l} id={t.clubId} full />,
           },
           {
             key: "from",
@@ -224,44 +226,61 @@ function Picks({ l }: { l: League }) {
           { key: "nat", label: "Nation", text: true, value: (t) => player(t)?.nation },
         ]}
       />
-    </>
+    </div>
   );
 }
 function Before({ l }: { l: League }) {
-  const { own } = useBoard(l);
-  const picks = l.picks
-    .filter((k) => k.owner === l.user)
-    .sort((a, b) => a.year - b.year || a.round - b.round);
+  const { own, board, listButton } = useBoard(l);
+  // Between the draft and training camp there is no class yet, so the last one is shown.
+  if (!board.length) {
+    const last = Math.max(0, ...Object.values(l.players).map((p) => p.drafted?.year ?? 0));
+    const made = Object.values(l.players)
+      .filter((p) => last && p.drafted?.year === last)
+      .sort((a, b) => a.drafted!.overall - b.drafted!.overall);
+    return (
+      <Grid cols="minmax(0,1fr) minmax(0,2.6fr)">
+        <Panel title="Your picks">
+          <PicksHeld l={l} />
+        </Panel>
+        <Panel title={made.length ? `The ${last} draft` : "The next draft"}>
+          <p className="fx-muted">The next class arrives at training camp.</p>
+          <ul className="fx-list fx-tilelist">
+            {made.map((p) => (
+              <li key={p.id}>
+                <span>{p.drafted!.overall}</span>
+                <Badge l={l} p={p} />
+                <button className="fx-name" onClick={() => openPlayer(p.id)}>
+                  {p.name}, {p.position}
+                </button>
+                <ClubCell l={l} id={p.drafted!.clubId} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </Grid>
+    );
+  }
   return (
-    <div className="fx-columns fx-draft">
-      <section>
-        <h2>Your picks</h2>
-        <Table
-          label="Your picks"
-          rows={picks}
-          id={(k) => k.id}
-          empty="You hold no picks."
-          cols={[
-            { key: "year", label: "Draft", text: true, value: (k) => k.year },
-            { key: "round", label: "Round", value: (k) => k.round },
-            {
-              key: "from",
-              label: "Original club",
-              text: true,
-              value: (k) => clubName(clubOf(l, k.original)),
-            },
-          ]}
-        />
-      </section>
-      <section>
-        <h2>
-          Your shortlist <button onClick={() => openPage("Scouting", "Shortlist")}>Scouting</button>
-        </h2>
-        {own.length ? (
+    <Grid
+      cols={
+        own.length
+          ? "minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.15fr)"
+          : "minmax(0,1fr) minmax(0,2.6fr)"
+      }
+    >
+      <Panel title="Your picks">
+        <PicksHeld l={l} />
+      </Panel>
+      {own.length > 0 && (
+        <Panel
+          title="Your shortlist"
+          more={<button onClick={() => openPage("Scouting", "Shortlist")}>Scouting</button>}
+        >
           <ol className="fx-list" tabIndex={0} aria-label="Your shortlist">
             {own.map((r) => (
               <li key={r.p.id}>
                 <span>{r.mine}</span>
+                <Badge l={l} p={r.p} />
                 <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
                   {r.p.name}, {r.p.position}
                 </button>
@@ -269,10 +288,14 @@ function Before({ l }: { l: League }) {
               </li>
             ))}
           </ol>
-        ) : (
-          <Empty>Nobody is on your shortlist. Add prospects on the Scouting page.</Empty>
-        )}
-      </section>
-    </div>
+        </Panel>
+      )}
+      <Panel
+        title="The scouts' ranking"
+        more={<button onClick={() => openPage("Scouting", "Prospects")}>All prospects</button>}
+      >
+        <Suggested l={l} rows={board} action={listButton} tiles={!own.length} />
+      </Panel>
+    </Grid>
   );
 }

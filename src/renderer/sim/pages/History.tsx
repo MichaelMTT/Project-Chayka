@@ -12,9 +12,11 @@ import {
   type Rivalry,
 } from "../franchise/legacy.mts";
 import { recordText } from "../franchise/records.mts";
-import { roundName } from "../franchise/season.mts";
+import { awardsNow, roundName } from "../franchise/season.mts";
 import type { League, RecordMark, Season } from "../franchise/types.mts";
 import { ClubCell, nameCol, Person } from "../ui/bits";
+import { Grid, Panel } from "../ui/Layout";
+import { Badge } from "../ui/PlayerCard";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
 import { act } from "../ui/store";
 import { Table } from "../ui/Table";
@@ -25,14 +27,14 @@ export function History({ l }: { l: League }) {
     l.legacy?.numbers.some((n) => n.open) ? "Retired numbers" : "Seasons",
   );
   return (
-    <>
+    <div className="fx-fill">
       <Tabs label="History" list={views} value={view} onChange={setView} />
       {view === "Seasons" && <Seasons l={l} />}
       {view === "Records" && <Records l={l} />}
       {view === "Retired numbers" && <Numbers l={l} />}
       {view === "Old drafts" && <Drafts l={l} />}
       {view === "Rivalries" && <Rivals l={l} />}
-    </>
+    </div>
   );
 }
 const ClubPick = ({
@@ -55,11 +57,24 @@ const ClubPick = ({
 
 function Seasons({ l }: { l: League }) {
   const [year, setYear] = useState(String(l.history[0]?.year ?? ""));
-  if (!l.history.length)
-    return <Empty>Champions and awards appear here after the first season.</Empty>;
+  if (!l.history.length) {
+    const now = awardsNow(l);
+    return (
+      <Panel
+        title={`Awards if the season ended today, ${seasonLabel(l.season)}`}
+        className="fx-fill"
+      >
+        {now.length ? (
+          <Awards l={l} list={now} />
+        ) : (
+          <Empty>The race for the awards starts with the first games.</Empty>
+        )}
+      </Panel>
+    );
+  }
   const h = l.history.find((x) => String(x.year) === year) ?? l.history[0];
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Pick
           label="Season"
@@ -70,13 +85,33 @@ function Seasons({ l }: { l: League }) {
         />
       </div>
       <OneSeason l={l} h={h} />
-    </>
+    </div>
+  );
+}
+function Awards({ l, list }: { l: League; list: Season["awards"] }) {
+  return (
+    <ul className="fx-awards fx-spread">
+      {list.map((a) => (
+        <li key={a.name}>
+          {l.players[a.playerId] ? (
+            <Badge l={l} p={l.players[a.playerId]} size="big" />
+          ) : (
+            <span className="fx-badge" data-big />
+          )}
+          <span>
+            <small className="fx-muted">{a.name}</small>
+            <Person l={l} id={a.playerId} />
+          </span>
+          <b>{a.value}</b>
+        </li>
+      ))}
+    </ul>
   );
 }
 function OneSeason({ l, h }: { l: League; h: Season }) {
   const own = h.standings.findIndex((r) => r.clubId === l.user);
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-champion">
         <Crest club={clubOf(l, h.champion)} size={64} />
         <div>
@@ -89,27 +124,16 @@ function OneSeason({ l, h }: { l: League; h: Season }) {
           </span>
         </div>
       </div>
-      <div className="fx-columns">
-        <section>
-          <h2>Awards</h2>
-          <table className="fx-table">
-            <tbody>
-              {h.awards.map((a) => (
-                <tr key={a.name}>
-                  <td>{a.name}</td>
-                  <td data-text>
-                    <Person l={l} id={a.playerId} />
-                  </td>
-                  <td>{a.value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-        <section>
-          <h2>Leading scorers</h2>
+      <Grid
+        cols="minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr)"
+        rows="minmax(0,1.3fr) minmax(0,1fr)"
+      >
+        <Panel title="Awards">
+          <Awards l={l} list={h.awards} />
+        </Panel>
+        <Panel title="Leading scorers">
           {h.leaders ? (
-            <table className="fx-table">
+            <table className="fx-table fx-spread">
               <tbody>
                 {h.leaders.map((p) => (
                   <tr key={p.id}>
@@ -129,55 +153,57 @@ function OneSeason({ l, h }: { l: League; h: Season }) {
           ) : (
             <Empty>Not kept for this season.</Empty>
           )}
-        </section>
-      </div>
-      <h2>Playoffs</h2>
-      {h.series?.length ? (
-        <div className="fx-rounds">
-          {[...new Set(h.series.map((s) => s.round))].map((round) => (
-            <section key={round}>
-              <h3>{roundName(l, round)}</h3>
-              {h
-                .series!.filter((s) => s.round === round)
-                .map((s) => {
-                  const [w, x] = s.wins[0] > s.wins[1] ? [0, 1] : [1, 0];
-                  return (
-                    <p key={s.clubs.join()}>
-                      <ClubCell l={l} id={s.clubs[w]} />
-                      <span className="fx-muted">
-                        {s.wins[w]}–{s.wins[x]} against {clubOf(l, s.clubs[x]).short}
-                      </span>
-                    </p>
-                  );
-                })}
-            </section>
-          ))}
-        </div>
-      ) : (
-        <Empty>Not kept for this season.</Empty>
-      )}
-      <h2>Standings</h2>
-      <Table
-        label="Final standings"
-        rows={h.standings.map((r, i) => ({ ...r, rank: i + 1 }))}
-        id={(r) => r.clubId}
-        selected={(r) => r.clubId === l.user}
-        cols={[
-          { key: "rank", label: "#", value: (r) => -r.rank, show: (r) => r.rank },
-          {
-            key: "club",
-            label: "Club",
-            text: true,
-            value: (r) => clubName(clubOf(l, r.clubId)),
-            show: (r) => <ClubCell l={l} id={r.clubId} />,
-          },
-          { key: "rec", label: "Record", value: (r) => r.w, show: (r) => recordText(r) },
-          { key: "pts", label: "PTS", value: (r) => r.pts },
-          { key: "gf", label: "GF", value: (r) => r.gf },
-          { key: "ga", label: "GA", value: (r) => r.ga },
-        ]}
-      />
-    </>
+        </Panel>
+        <Panel title="Playoffs" className="fx-wide">
+          {h.series?.length ? (
+            <div className="fx-rounds">
+              {[...new Set(h.series.map((s) => s.round))].map((round) => (
+                <section key={round}>
+                  <h3>{roundName(l, round)}</h3>
+                  {h
+                    .series!.filter((s) => s.round === round)
+                    .map((s) => {
+                      const [w, x] = s.wins[0] > s.wins[1] ? [0, 1] : [1, 0];
+                      return (
+                        <p key={s.clubs.join()}>
+                          <ClubCell l={l} id={s.clubs[w]} />
+                          <span className="fx-muted">
+                            {s.wins[w]}–{s.wins[x]} against {clubOf(l, s.clubs[x]).short}
+                          </span>
+                        </p>
+                      );
+                    })}
+                </section>
+              ))}
+            </div>
+          ) : (
+            <Empty>Not kept for this season.</Empty>
+          )}
+        </Panel>
+        <Panel title="Standings" className="fx-tall">
+          <Table
+            label="Final standings"
+            rows={h.standings.map((r, i) => ({ ...r, rank: i + 1 }))}
+            id={(r) => r.clubId}
+            selected={(r) => r.clubId === l.user}
+            cols={[
+              { key: "rank", label: "#", value: (r) => -r.rank, show: (r) => r.rank },
+              {
+                key: "club",
+                label: "Club",
+                text: true,
+                value: (r) => clubName(clubOf(l, r.clubId)),
+                show: (r) => <ClubCell l={l} id={r.clubId} />,
+              },
+              { key: "rec", label: "Record", value: (r) => r.w, show: (r) => recordText(r) },
+              { key: "pts", label: "PTS", value: (r) => r.pts },
+              { key: "gf", label: "GF", value: (r) => r.gf },
+              { key: "ga", label: "GA", value: (r) => r.ga },
+            ]}
+          />
+        </Panel>
+      </Grid>
+    </div>
   );
 }
 
@@ -199,35 +225,36 @@ function Records({ l }: { l: League }) {
       </tr>
     ));
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <ClubPick l={l} value={club} onChange={setClub} />
+        <span className="fx-muted">
+          Regular season, since this career began. Only what a player did for this club counts.
+        </span>
       </div>
-      <p className="fx-muted">
-        Regular season, since this career began. Only what a player did for this club counts.
-      </p>
       {!book ? (
         <Empty>Records appear here after the first season.</Empty>
       ) : (
-        <div className="fx-columns">
+        <Grid cols="minmax(0,1fr) minmax(0,1fr)">
           {(["season", "career"] as const).map((kind) => (
-            <section key={kind}>
-              <h2>{kind === "season" ? "In one season" : "In all seasons"}</h2>
-              {recordKeys
-                .filter((k) => book[kind][k]?.length)
-                .map((k) => (
-                  <div key={k}>
-                    <h3>{recordNames[k]}</h3>
-                    <table className="fx-table">
-                      <tbody>{list(kind, book[kind][k]!)}</tbody>
-                    </table>
-                  </div>
-                ))}
-            </section>
+            <Panel key={kind} title={kind === "season" ? "In one season" : "In all seasons"}>
+              <div className="fx-records">
+                {recordKeys
+                  .filter((k) => book[kind][k]?.length)
+                  .map((k) => (
+                    <div key={k}>
+                      <h3>{recordNames[k]}</h3>
+                      <table className="fx-table">
+                        <tbody>{list(kind, book[kind][k]!)}</tbody>
+                      </table>
+                    </div>
+                  ))}
+              </div>
+            </Panel>
           ))}
-        </div>
+        </Grid>
       )}
-    </>
+    </div>
   );
 }
 
@@ -235,7 +262,7 @@ function Numbers({ l }: { l: League }) {
   const all = l.legacy?.numbers ?? [],
     open = all.filter((n) => n.open);
   return (
-    <>
+    <div className="fx-fill">
       {open.map((n) => (
         <section key={n.id} className="fx-decide">
           <p>
@@ -284,7 +311,7 @@ function Numbers({ l }: { l: League }) {
           { key: "to", label: "To", value: (n) => n.to, show: (n) => seasonLabel(n.to) },
         ]}
       />
-    </>
+    </div>
   );
 }
 
@@ -296,7 +323,7 @@ function Drafts({ l }: { l: League }) {
   const shown = years.includes(year) ? year : years[0],
     rows = redraft(l, +shown).map((r, i) => ({ ...r, now: i + 1 }));
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Pick label="Draft" value={shown} list={years} onChange={setYear} />
       </div>
@@ -356,7 +383,7 @@ function Drafts({ l }: { l: League }) {
           },
         ]}
       />
-    </>
+    </div>
   );
 }
 
@@ -364,7 +391,7 @@ function Rivals({ l }: { l: League }) {
   const [who, setWho] = useState<"Your club" | "All clubs">("Your club");
   const rows = rivalries(l).filter((r) => who === "All clubs" || r.clubs.includes(l.user));
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Pick label="Show" value={who} list={["Your club", "All clubs"]} onChange={setWho} />
       </div>
@@ -399,6 +426,6 @@ function Rivals({ l }: { l: League }) {
           { key: "last", label: "Last", value: (r) => r.last, show: (r) => seasonLabel(r.last) },
         ]}
       />
-    </>
+    </div>
   );
 }

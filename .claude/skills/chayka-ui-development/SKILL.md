@@ -10,7 +10,11 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - Reuse `Table`, `Tabs`, `Pick`, `Rating`, `Points` and `Crest` from `ui/`, `MoneyInput` for money, `dealText` for contracts.
 - Styles are in `src/renderer/sim/sim.css`. Club colours are `--club-accent` and `--club-field`.
 - Show the reason when something is refused, and an empty state when there is nothing.
-- Check at 1440 and 1024 wide, with the keyboard, and look at the console.
+- **A page never scrolls. Boxes do.** Every page is `main.work.fx-page` with `Top` (title, tabs, note) and `Grid` and `Panel` from `ui/Layout.tsx`, which share the height of the window. A long list, a table or a message scrolls inside its own panel. Styles are in `layout.css`. The smoke test opens every page and fails when one is taller than the window.
+- Sizes are in rem, and the size of a rem follows the window. Do not set heights in pixels.
+- Give each tab one purpose and fill the space beside a short list with something the user needs there. Show an empty list as one line and put the next useful thing in its place.
+- `Table` shows the player card beside it when there is room. Pass `wide` when a table has many columns, so it keeps the full width for longer.
+- Check at 1024×768, 1280×720, 1440×900 and 1920×1080, with and without the art folder, with the keyboard, and look at the console.
 
 ## Cards, previews and questions
 

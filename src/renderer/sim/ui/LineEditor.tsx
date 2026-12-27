@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import { overallAs } from "../franchise/core.mts";
 import { Energy, Rating, Tabs } from "./parts";
@@ -25,11 +25,10 @@ const groups = {
   goalies: { title: "Goalies", unit: "", spots: ["Starter", "Backup"] },
 } as const;
 const views = {
-  "Even strength": ["forwards", "defence"],
+  "Even strength": ["forwards", "defence", "goalies"],
   "Power play": ["powerPlay"],
   "Penalty kill": ["penaltyKill"],
   "Goalie pulled": ["extra"],
-  Goalies: ["goalies"],
 } as const satisfies Record<string, readonly Spot["group"][]>;
 type View = keyof typeof views;
 const about: Record<View, string> = {
@@ -39,7 +38,6 @@ const about: Record<View, string> = {
   "Penalty kill": "Only skaters who are on a line or pair can play here.",
   "Goalie pulled":
     "These six play when your goalie leaves for an extra attacker. Only skaters who are on a line or pair.",
-  Goalies: "Any healthy goalie on the roster can start.",
 };
 const unitOf = (l: Lines, s: Spot): string[] =>
   s.group === "goalies" ? l.goalies : s.group === "extra" ? (l.extra ?? []) : l[s.group][s.unit];
@@ -55,12 +53,15 @@ export function LineEditor({
   onChange,
   scratches = true,
   onPoint,
+  picture,
 }: {
   lines: Lines;
   players: PlayerSheet[];
   energy?: Record<string, number> | null;
   onChange: (l: Lines) => void;
   scratches?: boolean;
+  /** The photo beside a name, where the page knows the players */
+  picture?: (id: string) => ReactNode;
   /** Tells which player the pointer or the keyboard is on */
   onPoint?: (id: string) => void;
 }) {
@@ -123,6 +124,7 @@ export function LineEditor({
         onMouseEnter={() => p && onPoint?.(p.id)}
         onFocus={() => p && onPoint?.(p.id)}
       >
+        {picture && p && picture(p.id)}
         <small>
           {title}
           {p && /^[LR]?[WCD]$/.test(title) && p.position !== title && `, plays ${p.position}`}
@@ -141,7 +143,11 @@ export function LineEditor({
       )
     : [];
   return (
-    <div className="le" onKeyDown={(e) => e.key === "Escape" && hold(null)}>
+    <div
+      className="le"
+      data-photos={!!picture || undefined}
+      onKeyDown={(e) => e.key === "Escape" && hold(null)}
+    >
       <div className="le-top">
         <Tabs
           label="Units"
@@ -163,7 +169,7 @@ export function LineEditor({
               ? [lines.extra ?? []]
               : lines[group];
         return (
-          <section key={group}>
+          <section key={group} className="le-group" data-group={group}>
             <h3>{g.title}</h3>
             {units.map((_, unit) => (
               <div
@@ -181,14 +187,22 @@ export function LineEditor({
         );
       })}
       {scratches && spare.length > 0 && !special(views[view][0]) && (
-        <section>
+        <section className="le-scratches">
           <h3>Scratches</h3>
-          <p className="fx-muted">
-            {spare
-              .filter((p) => (p.position === "G") === (view === "Goalies"))
-              .map((p) => `${p.name} (${p.position})`)
-              .join(", ") || "None"}
-          </p>
+          {picture ? (
+            <ul className="le-spare">
+              {spare.map((p) => (
+                <li key={p.id} onMouseEnter={() => onPoint?.(p.id)}>
+                  {picture(p.id)}
+                  <span>{p.name}</span>
+                  <small>{p.position}</small>
+                  <Rating v={overallAs(p.ratings, p.position)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fx-muted">{spare.map((p) => `${p.name} (${p.position})`).join(", ")}</p>
+          )}
         </section>
       )}
       {held && (

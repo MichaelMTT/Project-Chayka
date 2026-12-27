@@ -10,11 +10,12 @@ import {
   shortlist,
   TELLS,
 } from "../franchise/scouting.mts";
-import type { League } from "../franchise/types.mts";
-import { Pick, Flag } from "../ui/parts";
+import type { League, Player } from "../franchise/types.mts";
+import { Badge } from "../ui/PlayerCard";
+import { Empty, Face, Flag, Pick } from "../ui/parts";
 import { keep, openPlayer, use, useFranchise } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
-import { span, type Row } from "./ProspectCompare";
+import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
 const kinds = ["All", "Shortlist", "F", "D", "G"] as const;
 /** Kept in the store, so Scouting and Draft compare the same prospects. */
@@ -89,7 +90,8 @@ export const aboutCols = (l: League, rows: Row[]): Col<Row>[] => [
     value: (r) => r.p.name,
     show: (r) => (
       <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
-        <Flag nation={r.p.nation} size={18} />
+        <Face p={r.p} size={40} />
+        <Flag nation={r.p.nation} size={22} />
         {r.p.name}
       </button>
     ),
@@ -170,6 +172,58 @@ export function useBoard(l: League) {
 }
 type Board = ReturnType<typeof useBoard>;
 
+/** A prospect beside the ones the scouts rank just above and below */
+export function Peers({ l, p }: { l: League; p: Player }) {
+  const { board, listButton, compareButton } = useBoard(l);
+  const at = board.findIndex((r) => r.p.id === p.id);
+  const from = Math.max(0, Math.min(at - 1, board.length - 3));
+  const near = board.slice(from, from + 3);
+  return (
+    <ProspectCompare
+      l={l}
+      rows={near}
+      actions={(r) => (
+        <span className="fx-move">
+          {listButton(r)}
+          {compareButton(r)}
+        </span>
+      )}
+    />
+  );
+}
+/** The highest prospects of a list, each with a photo and one button */
+export function Suggested({
+  l,
+  rows,
+  action,
+  tiles,
+}: {
+  l: League;
+  rows: Row[];
+  /** In columns, where the list has the page to itself */
+  tiles?: boolean;
+  action: (r: Row) => ReactNode;
+}) {
+  if (!rows.length) return <Empty>The next draft class arrives at training camp.</Empty>;
+  return (
+    <ul className={`fx-list fx-block${tiles ? " fx-tilelist" : ""}`}>
+      {rows.slice(0, tiles ? 60 : 30).map((r) => (
+        <li key={r.p.id}>
+          <Badge l={l} p={r.p} />
+          <div>
+            <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
+              {r.p.name}
+            </button>
+            <small className="fx-muted">
+              {r.rank}. {r.p.position}, {r.n.short}, potential {span(r.r.ceiling)}
+            </small>
+          </div>
+          {action(r)}
+        </li>
+      ))}
+    </ul>
+  );
+}
 /** The prospects with a filter. `draft` adds a button beside each name. */
 export function ProspectList({
   l,
@@ -196,7 +250,7 @@ export function ProspectList({
   // Beside the name, where a narrow window cannot hide it.
   if (draft) about.splice(1, 0, button("draft", draft));
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Pick
           label="Show"
@@ -208,6 +262,7 @@ export function ProspectList({
         {children}
       </div>
       <Table
+        wide
         // The shortlist opens in the user's own order.
         key={kind === "Shortlist" ? "own" : "scouts"}
         label="Prospects"
@@ -223,6 +278,6 @@ export function ProspectList({
         ]}
         empty={board.length ? "No player fits." : "The next draft class arrives at training camp."}
       />
-    </>
+    </div>
   );
 }

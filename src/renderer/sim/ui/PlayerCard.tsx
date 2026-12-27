@@ -111,9 +111,17 @@ export function Radar({ p }: { p: Player }) {
   );
 }
 /** The overall in a ring that fills up to 99 */
-export function Ring({ value, text }: { value: number; text: string }) {
+export function Ring({
+  value,
+  text,
+  label = "Overall",
+}: {
+  value: number;
+  text: string;
+  label?: string;
+}) {
   return (
-    <div className="fx-ring" role="img" aria-label={`Overall ${text}`}>
+    <div className="fx-ring" role="img" aria-label={`${label} ${text}`}>
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle cx="60" cy="60" r="52" />
         <circle
@@ -126,7 +134,7 @@ export function Ring({ value, text }: { value: number; text: string }) {
         />
       </svg>
       <b data-long={text.length > 2 || undefined}>{text}</b>
-      <small>Overall</small>
+      <small>{label}</small>
     </div>
   );
 }
@@ -248,58 +256,61 @@ export function Spotlight({
       aria-label={`Card of ${p.name}`}
       style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}
     >
-      <div className="fx-spot-hero">
-        {club && <Crest club={club} size={220} />}
-        <Portrait l={l} p={p} size={150} />
-        <div>
-          <span>{club ? clubName(club) : placeText(l, p)}</span>
-          <h2>{p.name}</h2>
-          <p>
-            <Flag nation={p.nation} size={20} />
-            {p.position}
-            {club && ` #${p.number}`}
-            {club && placeText(l, p) && `, ${placeText(l, p).toLowerCase()}`}
-          </p>
+      <div className="fx-spot-in">
+        <div className="fx-spot-hero">
+          {club && <Crest club={club} size={220} />}
+          <Portrait l={l} p={p} size={150} />
+          <div>
+            <span>{club ? clubName(club) : placeText(l, p)}</span>
+            <h2>{p.name}</h2>
+            <p>
+              <Flag nation={p.nation} size={20} />
+              {p.position}
+              {club && ` #${p.number}`}
+              {club && placeText(l, p) && `, ${placeText(l, p).toLowerCase()}`}
+            </p>
+          </div>
+          <strong aria-label={seen ? "Overall, estimated" : "Overall"}>{now}</strong>
         </div>
-        <strong aria-label={seen ? "Overall, estimated" : "Overall"}>{now}</strong>
-      </div>
-      {t.list.length > 0 && (
-        <dl className="fx-spot-tiles">
-          {t.list.map(([k, v]) => (
+        {t.list.length > 0 && (
+          <dl className="fx-spot-tiles">
+            {t.list.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <p className="fx-spot-about">{t.about}</p>
+        <div className="fx-actions">
+          <button className="primary" onClick={() => openPlayer(p.id)}>
+            Full profile
+          </button>
+          {club && <button onClick={() => openClub(club.id)}>Open {club.nickname}</button>}
+          {seen && <button onClick={() => openTeam(teamOf(p))}>{teamOf(p)}</button>}
+          {children}
+        </div>
+        {!seen && <Skills p={p} />}
+        {!seen && p.position !== "G" && <Radar p={p} />}
+        <dl className="fx-facts">
+          {facts.map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
               <dd>{v}</dd>
             </div>
           ))}
         </dl>
-      )}
-      <p className="fx-spot-about">{t.about}</p>
-      <div className="fx-actions">
-        <button className="primary" onClick={() => openPlayer(p.id)}>
-          Full profile
-        </button>
-        {club && <button onClick={() => openClub(club.id)}>Open {club.nickname}</button>}
-        {seen && <button onClick={() => openTeam(teamOf(p))}>{teamOf(p)}</button>}
-        {children}
+        {!seen && !!p.abilities?.length && (
+          <ul className="fx-spot-gifts">
+            {p.abilities.map((a) => (
+              <li key={a.key} data-tier={a.tier} title={abilities[a.key].about}>
+                {abilities[a.key].name} <small>{tierNames[a.tier]}</small>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      {!seen && <Skills p={p} />}
-      <dl className="fx-facts">
-        {facts.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {!seen && !!p.abilities?.length && (
-        <ul className="fx-spot-gifts">
-          {p.abilities.map((a) => (
-            <li key={a.key} data-tier={a.tier} title={abilities[a.key].about}>
-              {abilities[a.key].name} <small>{tierNames[a.tier]}</small>
-            </li>
-          ))}
-        </ul>
-      )}
     </aside>
   );
 }
@@ -311,56 +322,58 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
     cap = payroll(l, id);
   const best = roster(l, id)
     .sort((a, b) => overall(b) - overall(a))
-    .slice(0, 5);
+    .slice(0, 8);
   return (
     <aside
       className="fx-spot"
       aria-label={`Card of ${clubName(club)}`}
       style={{ "--spot": club.field } as CSSProperties}
     >
-      <div className="fx-spot-hero" data-club>
-        <Crest club={club} size={220} />
-        <div>
-          <span>{club.city}</span>
-          <h2>{club.nickname}</h2>
-          <p>{club.division}</p>
-        </div>
-      </div>
-      <dl className="fx-spot-tiles">
-        {(
-          [
-            ["Record", recordText(row)],
-            ["Points", row.pts],
-            ["GF", row.gf],
-            ["GA", row.ga],
-          ] as const
-        ).map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
+      <div className="fx-spot-in">
+        <div className="fx-spot-hero" data-club>
+          <Crest club={club} size={220} />
+          <div>
+            <span>{club.city}</span>
+            <h2>{club.nickname}</h2>
+            <p>{club.division}</p>
           </div>
-        ))}
-      </dl>
-      <p className="fx-spot-about">
-        {nth(table.indexOf(row) + 1)} in the league
-        <Form list={row.form} />
-      </p>
-      <div className="fx-actions">
-        <button className="primary" onClick={() => openClub(id)}>
-          Open club
-        </button>
+        </div>
+        <dl className="fx-spot-tiles">
+          {(
+            [
+              ["Record", recordText(row)],
+              ["Points", row.pts],
+              ["GF", row.gf],
+              ["GA", row.ga],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="fx-spot-about">
+          {nth(table.indexOf(row) + 1)} in the league
+          <Form list={row.form} />
+        </p>
+        <div className="fx-actions">
+          <button className="primary" onClick={() => openClub(id)}>
+            Open club
+          </button>
+        </div>
+        <PlayerList l={l} list={best} />
+        <dl className="fx-facts">
+          <div>
+            <dt>Cap space</dt>
+            <dd data-bad={cap.space < 0 || undefined}>{money(cap.space)}</dd>
+          </div>
+          <div>
+            <dt>Plan</dt>
+            <dd>{club.plan}</dd>
+          </div>
+        </dl>
       </div>
-      <PlayerList l={l} list={best} />
-      <dl className="fx-facts">
-        <div>
-          <dt>Cap space</dt>
-          <dd data-bad={cap.space < 0 || undefined}>{money(cap.space)}</dd>
-        </div>
-        <div>
-          <dt>Plan</dt>
-          <dd>{club.plan}</dd>
-        </div>
-      </dl>
     </aside>
   );
 }
@@ -378,14 +391,20 @@ export function PlayerList({
   l,
   list,
   note,
+  about,
+  spread,
 }: {
   l: League;
   list: Player[];
   note?: (p: Player) => ReactNode;
+  /** The line under the name, instead of position and club */
+  about?: (p: Player) => ReactNode;
+  /** Fill the box it is in */
+  spread?: boolean;
 }) {
   if (!list.length) return <Empty>Nobody.</Empty>;
   return (
-    <ul className="fx-minis">
+    <ul className={spread ? "fx-minis fx-spread" : "fx-minis"}>
       {list.map((p) => (
         <li key={p.id}>
           <button onClick={() => openPlayer(p.id)}>
@@ -393,7 +412,8 @@ export function PlayerList({
             <span>
               <strong>{p.name}</strong>
               <small>
-                {[p.position, p.clubId ? clubOf(l, p.clubId).short : placeText(l, p)].join(", ")}
+                {about?.(p) ??
+                  [p.position, p.clubId ? clubOf(l, p.clubId).short : placeText(l, p)].join(", ")}
               </small>
             </span>
             <b>{note?.(p) ?? known(l, p).now}</b>
@@ -404,15 +424,20 @@ export function PlayerList({
   );
 }
 /** The round picture in lists: the photo, or the club's crest */
-export function Badge({ l, p }: { l: League; p: Player }) {
+export function Badge({ l, p, size }: { l: League; p: Player; size?: "big" | "small" }) {
   const art = useArt((s) => s.art);
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   return (
-    <span className="fx-badge" style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}>
+    <span
+      className="fx-badge"
+      data-big={size === "big" || undefined}
+      data-small={size === "small" || undefined}
+      style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}
+    >
       {art && faceOf(art, p) ? (
-        <Face p={p} size={44} />
+        <Face p={p} size={64} />
       ) : club ? (
-        <Crest club={club} size={26} />
+        <Crest club={club} size={40} />
       ) : (
         p.position
       )}

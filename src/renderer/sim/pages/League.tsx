@@ -6,6 +6,7 @@ import { roundName } from "../franchise/season.mts";
 import { finishText, otherColumns } from "../franchise/eras.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
+import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
 import { openClub, openPlayer, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
@@ -28,8 +29,10 @@ export function LeaguePage({ l }: { l: League }) {
   const [tab, setTab] = useTab("League", tabs);
   return (
     <main className="work fx-page">
-      <h1>{l.config.name}</h1>
-      <Tabs label="League" list={tabs} value={tab} onChange={setTab} />
+      <Top
+        title={l.config.name}
+        tabs={<Tabs label="League" list={tabs} value={tab} onChange={setTab} />}
+      />
       {tab === "Standings" && <Standings l={l} />}
       {tab === "Playoffs" && <Bracket l={l} />}
       {tab === "Statistics" && <Leaders l={l} />}
@@ -50,7 +53,7 @@ const cols = (l: League): Col<Row & { rank: number }>[] => [
     value: (r) => clubName(clubOf(l, r.clubId)),
     show: (r) => (
       <span className="fx-club">
-        <Crest club={clubOf(l, r.clubId)} size={22} />
+        <Crest club={clubOf(l, r.clubId)} size={32} />
         <button className="fx-name" onClick={() => openClub(r.clubId)}>
           {clubName(clubOf(l, r.clubId))}
         </button>
@@ -101,8 +104,11 @@ function Standings({ l }: { l: League }) {
     by === "League"
       ? [""]
       : [...new Set(l.clubs.map((c) => (by === "Division" ? c.division : c.conference)))];
+  // Two or four tables beside each other show what decides a place. The whole league shows the rest.
+  const less = by === "League" ? [] : ["gf", "ga", "home", "away", "pct"];
+  const across = Math.min(2, names.length);
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Pick
           label="Group by"
@@ -114,25 +120,29 @@ function Standings({ l }: { l: League }) {
           The top {l.config.playoffClubs / 2} in each conference reach the playoffs.
         </span>
       </div>
-      {names.map((name) => (
-        <section key={name}>
-          {name && <h2>{name}</h2>}
-          <Table
-            label={name || "League"}
-            rows={all
-              .filter(
-                (r) =>
-                  !name ||
-                  [clubOf(l, r.clubId).division, clubOf(l, r.clubId).conference].includes(name),
-              )
-              .map((r, i) => ({ ...r, rank: i + 1 }))}
-            id={(r) => r.clubId}
-            selected={(r) => r.clubId === l.user}
-            cols={cols(l)}
-          />
-        </section>
-      ))}
-    </>
+      <Grid
+        cols={`repeat(${across},minmax(0,1fr))`}
+        rows={`repeat(${Math.ceil(names.length / across)},minmax(0,1fr))`}
+      >
+        {names.map((name) => (
+          <Panel key={name} title={name || undefined} label={name || "League"}>
+            <Table
+              label={name || "League"}
+              rows={all
+                .filter(
+                  (r) =>
+                    !name ||
+                    [clubOf(l, r.clubId).division, clubOf(l, r.clubId).conference].includes(name),
+                )
+                .map((r, i) => ({ ...r, rank: i + 1 }))}
+              id={(r) => r.clubId}
+              selected={(r) => r.clubId === l.user}
+              cols={cols(l).filter((c) => !less.includes(c.key))}
+            />
+          </Panel>
+        ))}
+      </Grid>
+    </div>
   );
 }
 function Bracket({ l }: { l: League }) {
@@ -140,35 +150,48 @@ function Bracket({ l }: { l: League }) {
   const cut = l.config.playoffClubs / 2;
   if (!rounds.length)
     return (
-      <>
+      <div className="fx-fill">
         <p className="fx-muted">If the season ended today</p>
-        <div className="fx-columns">
+        <Grid cols="repeat(auto-fit,minmax(20rem,1fr))">
           {[...new Set(l.clubs.map((c) => c.conference))].map((name) => {
-            const seeds = conferenceOf(l, name).slice(0, cut);
+            const all = conferenceOf(l, name),
+              seeds = all.slice(0, cut);
             return (
-              <section key={name}>
-                <h2>{name}</h2>
-                {seeds.slice(0, cut / 2).map((r, i) => (
-                  <div key={r.clubId} className="fx-series">
-                    {[r, seeds[cut - 1 - i]].map((x) => (
-                      <div key={x.clubId}>
-                        <ClubCell l={l} id={x.clubId} />
-                        <span className="fx-muted">
-                          {recordText(x)}, {x.pts} points
+              <Panel key={name} title={name}>
+                <div className="fx-fill fx-projected">
+                  {seeds.slice(0, cut / 2).map((r, i) => (
+                    <div key={r.clubId} className="fx-series">
+                      {[r, seeds[cut - 1 - i]].map((x) => (
+                        <div key={x.clubId}>
+                          <ClubCell l={l} id={x.clubId} full />
+                          <span className="fx-muted">
+                            {recordText(x)}, {x.pts} points
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                  <h3>Closest to a place</h3>
+                  <ul className="fx-list">
+                    {all.slice(cut, cut + 3).map((x) => (
+                      <li key={x.clubId}>
+                        <ClubCell l={l} id={x.clubId} full />
+                        <span>
+                          {x.pts} points, {seeds.at(-1)!.pts - x.pts} behind
                         </span>
-                      </div>
+                      </li>
                     ))}
-                  </div>
-                ))}
-              </section>
+                  </ul>
+                </div>
+              </Panel>
             );
           })}
-        </div>
-      </>
+        </Grid>
+      </div>
     );
   const total = Math.log2(l.config.playoffClubs);
   return (
-    <div className="fx-bracket">
+    <div className="fx-fill fx-bracket">
       {Array.from({ length: total }, (_, k) => k + 1).map((n) => {
         const list = l.series.filter((s) => s.round === n);
         return (
@@ -228,7 +251,7 @@ function Leaders({ l }: { l: League }) {
     );
   }, [l, year, kind, part, club]);
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Tabs
           label="Player type"
@@ -281,7 +304,7 @@ function Leaders({ l }: { l: League }) {
           ...(kind === "Goalies" ? goalieCols<R>() : skaterCols<R>()),
         ]}
       />
-    </>
+    </div>
   );
 }
 function Affiliates({ l }: { l: League }) {
@@ -301,7 +324,7 @@ function Affiliates({ l }: { l: League }) {
   const at = mine.findIndex((g) => !g.score),
     from = Math.max(0, (at < 0 ? mine.length : at) - 5);
   return (
-    <>
+    <div className="fx-fill">
       <p className="fx-muted">
         Affiliates play {mine.length} games on the same engine. Clubs fill empty spots with players
         on tryouts, who are not listed here. Nobody gets hurt in these games.
@@ -318,44 +341,52 @@ function Affiliates({ l }: { l: League }) {
           club
         </label>
       </div>
-      <Table<R>
-        label="Affiliate statistics"
-        rows={rows}
-        id={(r) => r.p.id}
-        sort={{ key: kind === "Goalies" ? "gp" : "pts", dir: -1 }}
-        empty="No affiliate games yet."
-        cols={[
-          nameCol(l),
-          clubCol(l),
-          { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
-          ...(kind === "Goalies" ? goalieCols<R>() : skaterCols<R>()),
-        ]}
-      />
-      <section>
-        <h2>Your affiliate's games</h2>
-        <ul className="fx-list">
-          {mine.slice(from, from + 10).map((g) => (
-            <li key={g.id}>
-              <span>{longDate(g.date)}</span>
-              <span>
-                {clubOf(l, g.away).short} at {clubOf(l, g.home).short}
-                {g.score &&
-                  `, ${g.score[1]}-${g.score[0]}${g.finish === "REG" ? "" : ` (${finishText(g.finish!)})`}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section>
-        <h2>Affiliate standings</h2>
-        <Table
-          label="Affiliate standings"
-          rows={affiliateTable(l).map((r, i) => ({ ...r, rank: i + 1 }))}
-          id={(r) => r.clubId}
-          selected={(r) => r.clubId === l.user}
-          cols={cols(l)}
+      <Grid cols="minmax(0,1.5fr) minmax(0,1fr)">
+        <Table<R>
+          label="Affiliate statistics"
+          rows={rows}
+          id={(r) => r.p.id}
+          sort={{ key: kind === "Goalies" ? "gp" : "pts", dir: -1 }}
+          empty="No affiliate games yet."
+          cols={[
+            nameCol(l),
+            clubCol(l),
+            { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+            ...(kind === "Goalies"
+              ? goalieCols<R>()
+              : skaterCols<R>().filter((c) => !["sp", "xg", "blocks", "drawn"].includes(c.key))),
+          ]}
         />
-      </section>
-    </>
+        <Grid rows="minmax(0,1fr) minmax(0,1.5fr)">
+          <Panel title="Your affiliate's games">
+            <ul className="fx-list fx-spread">
+              {mine.slice(from, from + 10).map((g) => (
+                <li key={g.id}>
+                  <span>{longDate(g.date)}</span>
+                  <Crest club={clubOf(l, g.away)} size={28} />
+                  <Crest club={clubOf(l, g.home)} size={28} />
+                  <span>
+                    {clubOf(l, g.away).short} at {clubOf(l, g.home).short}
+                    {g.score &&
+                      `, ${g.score[1]}-${g.score[0]}${g.finish === "REG" ? "" : ` (${finishText(g.finish!)})`}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <Panel title="Affiliate standings">
+            <Table
+              label="Affiliate standings"
+              rows={affiliateTable(l).map((r, i) => ({ ...r, rank: i + 1 }))}
+              id={(r) => r.clubId}
+              selected={(r) => r.clubId === l.user}
+              cols={cols(l).filter((c) =>
+                ["rank", "club", "gp", "w", "l", "otl", "t", "pts"].includes(c.key),
+              )}
+            />
+          </Panel>
+        </Grid>
+      </Grid>
+    </div>
   );
 }

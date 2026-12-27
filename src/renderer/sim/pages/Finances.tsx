@@ -15,6 +15,8 @@ import {
   usualPrice,
 } from "../franchise/office.mts";
 import type { League, Ledger } from "../franchise/types.mts";
+import { Grid, Panel, Top } from "../ui/Layout";
+import { ClubCell } from "../ui/bits";
 import { act, openGame } from "../ui/store";
 import { Table } from "../ui/Table";
 
@@ -58,20 +60,22 @@ export function Finances({ l }: { l: League }) {
   };
   return (
     <main className="work fx-page">
-      <div className="fx-head">
-        <h1>Finances</h1>
-        <span className="fx-muted">
-          {season(now.season)}
-          {now.since && `. The books were opened on ${longDate(now.since)}`}
-        </span>
-      </div>
+      <Top
+        title="Finances"
+        note={
+          season(now.season) +
+          (now.since ? `. The books were opened on ${longDate(now.since)}` : "")
+        }
+      />
       <dl className="fx-facts fx-facts-row">
         <div>
           <dt>In the bank</dt>
           <dd data-bad={balance(now) < 0 || undefined}>{money(balance(now))}</dd>
         </div>
         <div>
-          <dt>{running ? "Forecast for the season" : "Result of the season"}</dt>
+          <dt title="With today's contracts, ticket price and interest. Playoff games come on top.">
+            {running ? "Forecast for the season" : "Result of the season"}
+          </dt>
           <dd data-bad={result(end) < 0 || undefined}>{money(result(end))}</dd>
         </div>
         <div>
@@ -87,10 +91,9 @@ export function Finances({ l }: { l: League }) {
           <dd>{Math.round(o.interest)} of 100</dd>
         </div>
       </dl>
-      <div className="fx-columns">
-        <section>
-          <h2>Income and costs</h2>
-          <table className="fx-table">
+      <Grid cols="minmax(0,1.1fr) minmax(0,1fr)" rows="minmax(0,2fr) minmax(0,1fr)">
+        <Panel title="Income and costs">
+          <table className="fx-table fx-spread">
             <thead>
               <tr>
                 <th>
@@ -122,78 +125,85 @@ export function Finances({ l }: { l: League }) {
               </tr>
             </tbody>
           </table>
-          {running && (
-            <p className="fx-muted">
-              The forecast keeps today's contracts, ticket price and interest. Playoff games come on
-              top.
-            </p>
-          )}
-        </section>
+        </Panel>
         <Tickets key={o.price} l={l} running={running} />
-      </div>
-      <h2>Home games</h2>
-      <Table
-        label="Home games"
-        size={20}
-        rows={o.home.flatMap((h) => {
-          const g = l.schedule.find((x) => x.id === h.id);
-          return g ? [{ ...h, g }] : [];
-        })}
-        id={(r) => r.id}
-        empty="No home game has been played yet."
-        cols={[
-          {
-            key: "date",
-            label: "Date",
-            text: true,
-            value: (r) => r.g.date,
-            show: (r) => (
-              <button className="fx-name" onClick={() => openGame(r.id)}>
-                {shortDate(r.g.date)}
-              </button>
-            ),
-          },
-          { key: "foe", label: "Against", text: true, value: (r) => clubOf(l, r.g.away).short },
-          {
-            key: "crowd",
-            label: "Attendance",
-            value: (r) => r.crowd,
-            show: (r) => r.crowd.toLocaleString("en-US"),
-          },
-          {
-            key: "full",
-            label: "Seats sold",
-            value: (r) => r.crowd / economy.arena,
-            show: (r) => percent(r.crowd / economy.arena),
-          },
-          { key: "income", label: "Income", value: (r) => r.income, show: (r) => money(r.income) },
-        ]}
-      />
-      <h2>Earlier seasons</h2>
-      <Table
-        label="Earlier seasons"
-        rows={o.past}
-        id={(b) => String(b.season)}
-        empty="Nothing yet. A season is filed here when the next training camp opens."
-        cols={[
-          {
-            key: "season",
-            label: "Season",
-            text: true,
-            value: (b) => b.season,
-            show: (b) => season(b.season) + (b.since ? `, from ${shortDate(b.since)}` : ""),
-          },
-          { key: "crowd", label: "Average attendance", value: crowd },
-          ...(["tickets", "players"] as const).map((k) => ({
-            key: k,
-            label: names[k],
-            value: (b: Ledger) => (k === "tickets" ? b.in[k] : b.out[k]),
-            show: (b: Ledger) => money(k === "tickets" ? b.in[k] : b.out[k]),
-          })),
-          { key: "result", label: "Result", value: result, show: (b) => money(result(b)) },
-          { key: "bank", label: "In the bank", value: balance, show: (b) => money(balance(b)) },
-        ]}
-      />
+        <Panel title="Home games">
+          <Table
+            label="Home games"
+            size={20}
+            rows={o.home.flatMap((h) => {
+              const g = l.schedule.find((x) => x.id === h.id);
+              return g ? [{ ...h, g }] : [];
+            })}
+            id={(r) => r.id}
+            empty="No home game has been played yet."
+            cols={[
+              {
+                key: "date",
+                label: "Date",
+                text: true,
+                value: (r) => r.g.date,
+                show: (r) => (
+                  <button className="fx-name" onClick={() => openGame(r.id)}>
+                    {shortDate(r.g.date)}
+                  </button>
+                ),
+              },
+              {
+                key: "foe",
+                label: "Against",
+                text: true,
+                value: (r) => clubOf(l, r.g.away).short,
+                show: (r) => <ClubCell l={l} id={r.g.away} />,
+              },
+              {
+                key: "crowd",
+                label: "Attendance",
+                value: (r) => r.crowd,
+                show: (r) => r.crowd.toLocaleString("en-US"),
+              },
+              {
+                key: "full",
+                label: "Seats sold",
+                value: (r) => r.crowd / economy.arena,
+                show: (r) => percent(r.crowd / economy.arena),
+              },
+              {
+                key: "income",
+                label: "Income",
+                value: (r) => r.income,
+                show: (r) => money(r.income),
+              },
+            ]}
+          />
+        </Panel>
+        <Panel title="Earlier seasons">
+          <Table
+            label="Earlier seasons"
+            rows={o.past}
+            id={(b) => String(b.season)}
+            empty="Nothing yet. A season is filed here when the next training camp opens."
+            cols={[
+              {
+                key: "season",
+                label: "Season",
+                text: true,
+                value: (b) => b.season,
+                show: (b) => season(b.season) + (b.since ? `, from ${shortDate(b.since)}` : ""),
+              },
+              { key: "crowd", label: "Average attendance", value: crowd },
+              ...(["tickets", "players"] as const).map((k) => ({
+                key: k,
+                label: names[k],
+                value: (b: Ledger) => (k === "tickets" ? b.in[k] : b.out[k]),
+                show: (b: Ledger) => money(k === "tickets" ? b.in[k] : b.out[k]),
+              })),
+              { key: "result", label: "Result", value: result, show: (b) => money(result(b)) },
+              { key: "bank", label: "In the bank", value: balance, show: (b) => money(balance(b)) },
+            ]}
+          />
+        </Panel>
+      </Grid>
     </main>
   );
 }
@@ -212,58 +222,59 @@ function Tickets({ l, running }: { l: League; running: boolean }) {
   );
   const full = (p: number) => percent(crowdFor(l, p));
   return (
-    <section>
-      <h2>Ticket price</h2>
-      <label className="fx-price">
-        <span>
-          Average ticket <b>{dollars(base * price)}</b>
-        </span>
-        <input
-          type="range"
-          min={priceRange.from}
-          max={priceRange.to}
-          step={0.05}
-          value={price}
-          aria-valuetext={dollars(base * price)}
-          onChange={(e) => set(Math.round(+e.target.value * 100) / 100)}
-        />
-      </label>
-      <table className="fx-table">
-        <thead>
-          <tr>
-            <th>A home game</th>
-            <th>Now</th>
-            <th>At this price</th>
-          </tr>
-        </thead>
-        <tbody>
-          {row("Seats sold", full(o.price), full(price))}
-          {row(
-            "Income",
-            money(was.tickets + was.concessions),
-            money(gate.tickets + gate.concessions),
-          )}
-          {running &&
-            row(
-              "Forecast for the season",
-              money(result(forecast(l))),
-              money(result(forecast(l, price))),
+    <Panel title="Ticket price">
+      <div className="fx-fill fx-tickets">
+        <label className="fx-price">
+          <span>
+            Average ticket <b>{dollars(base * price)}</b>
+          </span>
+          <input
+            type="range"
+            min={priceRange.from}
+            max={priceRange.to}
+            step={0.05}
+            value={price}
+            aria-valuetext={dollars(base * price)}
+            onChange={(e) => set(Math.round(+e.target.value * 100) / 100)}
+          />
+        </label>
+        <table className="fx-table">
+          <thead>
+            <tr>
+              <th>A home game</th>
+              <th>Now</th>
+              <th>At this price</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row("Seats sold", full(o.price), full(price))}
+            {row(
+              "Income",
+              money(was.tickets + was.concessions),
+              money(gate.tickets + gate.concessions),
             )}
-        </tbody>
-      </table>
-      <p className="fx-muted">
-        The usual price in this league is {dollars(base)}. A higher price also makes people lose
-        interest over time, and a good record wins them back.
-      </p>
-      <button
-        className="primary"
-        disabled={price === o.price}
-        onClick={() =>
-          act((x) => setPrice(x, price), `Tickets now cost ${dollars(base * price)} on average.`)
-        }
-      >
-        Set the price
-      </button>
-    </section>
+            {running &&
+              row(
+                "Forecast for the season",
+                money(result(forecast(l))),
+                money(result(forecast(l, price))),
+              )}
+          </tbody>
+        </table>
+        <p className="fx-muted">
+          The usual price in this league is {dollars(base)}. A higher price also makes people lose
+          interest over time, and a good record wins them back.
+        </p>
+        <button
+          className="primary"
+          disabled={price === o.price}
+          onClick={() =>
+            act((x) => setPrice(x, price), `Tickets now cost ${dollars(base * price)} on average.`)
+          }
+        >
+          Set the price
+        </button>
+      </div>
+    </Panel>
   );
 }

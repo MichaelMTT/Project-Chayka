@@ -464,11 +464,8 @@ function settleSeries(l: League, game: Game) {
       name,
     );
 }
-function closeSeason(l: League, champion: string, final: Series) {
-  settleConditions(l, "season");
-  reviewSeason(l, champion);
-  judgeScenario(l, champion);
-  l.phase = "Draft";
+/** Who gets the awards as things are. The playoff award needs a champion. */
+export function awardsNow(l: League, champion?: string) {
   const table = standings(l);
   const lines = Object.entries(l.stats).map(([id, s]) => ({ p: l.players[id], s }));
   const best = (
@@ -487,65 +484,73 @@ function closeSeason(l: League, champion: string, final: Series) {
     const at = table.findIndex((r) => r.clubId === id);
     return at < 0 ? table.length : at;
   };
+  return [
+    ...best(
+      "Scoring champion",
+      "points",
+      [...skaters],
+      (x) => points(x.s),
+      (v) => v + " points",
+    ),
+    ...best(
+      "Top goal scorer",
+      "goals",
+      [...skaters],
+      (x) => x.s.g,
+      (v) => v + " goals",
+    ),
+    ...best(
+      "Top defenseman",
+      "points by a defenseman",
+      skaters.filter((x) => group(x.p.position) === "D"),
+      (x) => points(x.s),
+      (v) => v + " points",
+    ),
+    ...best(
+      "Top goalie",
+      "save percentage",
+      lines.filter((x) => x.p.position === "G" && x.s.gp >= enough),
+      (x) => savePct(x.s) ?? 0,
+      (v) => v.toFixed(3).slice(1),
+    ),
+    ...best(
+      "Top rookie",
+      "points, first season",
+      skaters.filter((x) => !x.p.career.length && ageOf(l, x.p) <= 22),
+      (x) => points(x.s),
+      (v) => v + " points",
+    ),
+    // Points, with more weight for doing it on a good club
+    ...best(
+      "Most valuable player",
+      "points for a leading club",
+      [...skaters],
+      (x) => points(x.s) * (1.25 - rankOf(x.p.clubId) / l.clubs.length / 2),
+      () => "",
+    ).map((a) => ({ ...a, value: points(l.stats[a.playerId]) + " points" })),
+    ...best(
+      "Playoff MVP",
+      "playoff points for the champions",
+      Object.entries(l.playoffStats)
+        .map(([id, s]) => ({ p: l.players[id], s }))
+        .filter((x) => champion && x.p?.clubId === champion && x.p.position !== "G"),
+      (x) => points(x.s),
+      (v) => v + " points",
+    ),
+  ];
+}
+function closeSeason(l: League, champion: string, final: Series) {
+  settleConditions(l, "season");
+  reviewSeason(l, champion);
+  judgeScenario(l, champion);
+  l.phase = "Draft";
+  const table = standings(l);
   l.history.unshift({
     year: l.season,
     champion,
     runnerUp: final.clubs.find((c) => c !== champion)!,
     best: { clubId: table[0].clubId, pts: table[0].pts },
-    awards: [
-      ...best(
-        "Scoring champion",
-        "points",
-        [...skaters],
-        (x) => points(x.s),
-        (v) => v + " points",
-      ),
-      ...best(
-        "Top goal scorer",
-        "goals",
-        [...skaters],
-        (x) => x.s.g,
-        (v) => v + " goals",
-      ),
-      ...best(
-        "Top defenseman",
-        "points by a defenseman",
-        skaters.filter((x) => group(x.p.position) === "D"),
-        (x) => points(x.s),
-        (v) => v + " points",
-      ),
-      ...best(
-        "Top goalie",
-        "save percentage",
-        lines.filter((x) => x.p.position === "G" && x.s.gp >= enough),
-        (x) => savePct(x.s) ?? 0,
-        (v) => v.toFixed(3).slice(1),
-      ),
-      ...best(
-        "Top rookie",
-        "points, first season",
-        skaters.filter((x) => !x.p.career.length && ageOf(l, x.p) <= 22),
-        (x) => points(x.s),
-        (v) => v + " points",
-      ),
-      // Points, with more weight for doing it on a good club
-      ...best(
-        "Most valuable player",
-        "points for a leading club",
-        [...skaters],
-        (x) => points(x.s) * (1.25 - rankOf(x.p.clubId) / l.clubs.length / 2),
-        () => "",
-      ).map((a) => ({ ...a, value: points(l.stats[a.playerId]) + " points" })),
-      ...best(
-        "Playoff MVP",
-        "playoff points for the champions",
-        Object.entries(l.playoffStats)
-          .map(([id, s]) => ({ p: l.players[id], s }))
-          .filter((x) => x.p?.clubId === champion && x.p.position !== "G"),
-        (x) => points(x.s),
-        (v) => v + " points",
-      ),
-    ],
+    awards: awardsNow(l, champion),
     standings: table.map(({ clubId, gp, w, l: lost, otl, t, pts, gf, ga }) => ({
       clubId,
       gp,

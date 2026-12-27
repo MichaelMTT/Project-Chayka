@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import type { Player } from "../franchise/types.mts";
 import { ClubSpotlight, Spotlight } from "./PlayerCard";
 import { useSort, type Column, type Sort } from "./SortHeading";
@@ -33,6 +40,7 @@ export function Table<T>({
   selected,
   empty = "Nothing here.",
   label,
+  wide,
 }: {
   rows: T[];
   cols: Col<T>[];
@@ -42,6 +50,8 @@ export function Table<T>({
   selected?: (row: T) => boolean;
   empty?: string;
   label: string;
+  /** Many columns: the card only shows in a very wide window */
+  wide?: boolean;
 }) {
   const t = useSort(rows, cols, sort);
   const l = useFranchise((s) => s.league);
@@ -69,7 +79,14 @@ export function Table<T>({
     else if (to.club) openClub(to.club);
   };
   const sheet = (
-    <div className="sheet fx-sheet" role="region" aria-label={label} tabIndex={0}>
+    <div
+      className="sheet fx-sheet"
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      // The rows grow until they fill the box.
+      style={{ "--rows": shown.length } as CSSProperties}
+    >
       <table>
         <thead>
           <tr>{t.headings}</tr>
@@ -110,25 +127,15 @@ export function Table<T>({
       </button>
     </div>
   );
-  if (!card || !l)
-    return (
-      <>
-        {sheet}
-        {pages}
-      </>
-    );
   return (
-    <div className="fx-stage">
-      <div>
+    <div className="fx-stage" data-wide={wide || undefined}>
+      <div data-alone={!card || undefined}>
         <div>
           {sheet}
           {pages}
         </div>
-        {about.player ? (
-          <Spotlight l={l} p={about.player} />
-        ) : (
-          <ClubSpotlight l={l} id={about.club!} />
-        )}
+        {l && about.player && <Spotlight l={l} p={about.player} />}
+        {l && about.club && !about.player && <ClubSpotlight l={l} id={about.club} />}
       </div>
     </div>
   );

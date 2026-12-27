@@ -9,7 +9,7 @@ import {
   hit,
   money,
   overall,
-  seasonLabel,
+  roster,
   shortDate,
 } from "../franchise/core.mts";
 import { termChoices, termsText } from "../franchise/conditions.mts";
@@ -25,13 +25,15 @@ import {
   trade,
   tradeBlock,
   toggleBlock,
+  needsWaivers,
   type Fix,
   type Verdict,
 } from "../franchise/market.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
-import { basicCols, clubCol, dealCols, nameCol, potentialCol } from "../ui/bits";
+import { basicCols, ClubCell, clubCol, dealCols, nameCol, potentialCol } from "../ui/bits";
+import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Face, Pick, Rating, Tabs } from "../ui/parts";
-import { Spotlight } from "../ui/PlayerCard";
+import { Badge, PlayerList, Spotlight } from "../ui/PlayerCard";
 import {
   act,
   fail,
@@ -46,15 +48,7 @@ import {
 import { Table } from "../ui/Table";
 import { OfferSheets } from "./Restricted";
 
-const tabs = [
-  "Trade",
-  "Offers",
-  "Trade block",
-  "Free agents",
-  "Offer sheets",
-  "Waivers",
-  "Log",
-] as const;
+const tabs = ["Trade", "Offers", "Free agents", "Offer sheets", "Waivers", "Log"] as const;
 type Row = { p: Player };
 export function Transactions({ l }: { l: League }) {
   const [tab, setTab] = useTab("Transactions", tabs);
@@ -62,64 +56,91 @@ export function Transactions({ l }: { l: League }) {
   const draft = useMemo(() => saved ?? freshDeal(l), [saved, l]);
   return (
     <main className="work fx-page">
-      <h1>Transactions</h1>
-      <Tabs
-        label="Transactions"
-        list={tabs}
-        value={tab}
-        onChange={setTab}
-        names={l.offers.length ? { Offers: `Offers (${l.offers.length})` } : undefined}
+      <Top
+        title="Transactions"
+        note={`${money(payroll(l, l.user).space)} cap space, ${payroll(l, l.user).count} of ${l.config.roster} players`}
+        tabs={
+          <Tabs
+            label="Transactions"
+            list={tabs}
+            value={tab}
+            onChange={setTab}
+            names={l.offers.length ? { Offers: `Offers (${l.offers.length})` } : undefined}
+          />
+        }
       />
       {tab === "Trade" && <TradeDesk l={l} deal={draft} onChange={setDraft} />}
       {tab === "Offers" && (
-        <Offers
-          l={l}
-          onCounter={(d) => {
-            setDraft({
-              ...d,
-              id: "draft",
-              clubs: [d.clubs[1], d.clubs[0]],
-              players: [d.players[1], d.players[0]],
-              picks: [d.picks[1], d.picks[0]],
-              retain: d.retain,
-              terms: d.terms,
-            });
-            setTab("Trade");
-          }}
-        />
+        <Grid cols="minmax(20rem,1fr) minmax(0,2.6fr)">
+          <div className="fx-fill">
+            <Offers
+              l={l}
+              onCounter={(d) => {
+                setDraft({
+                  ...d,
+                  id: "draft",
+                  clubs: [d.clubs[1], d.clubs[0]],
+                  players: [d.players[1], d.players[0]],
+                  picks: [d.picks[1], d.picks[0]],
+                  retain: d.retain,
+                  terms: d.terms,
+                });
+                setTab("Trade");
+              }}
+            />
+            <OwnBlock l={l} />
+          </div>
+          <Panel title="On the block around the league">
+            <Block l={l} />
+          </Panel>
+        </Grid>
       )}
-      {tab === "Trade block" && <Block l={l} />}
       {tab === "Free agents" && <FreeAgents l={l} />}
       {tab === "Offer sheets" && <OfferSheets l={l} />}
       {tab === "Waivers" && (
-        <Table
-          label="Waivers"
-          rows={l.waivers.map((w) => ({ p: l.players[w.playerId], w }))}
-          id={(r) => r.p.id}
-          empty="Nobody is on waivers today."
-          cols={[
-            nameCol(l),
-            clubCol(l),
-            ...basicCols<Row & { w: League["waivers"][number] }>(l),
-            ...dealCols<Row & { w: League["waivers"][number] }>(),
-            {
-              key: "claim",
-              label: "",
-              value: () => null,
-              show: (r) =>
-                r.w.clubId === l.user ? (
-                  <span className="fx-muted">Yours. Settles tomorrow</span>
-                ) : (
-                  <button onClick={() => act((x) => claim(x, r.p.id))}>
-                    {r.w.claims.includes(l.user) ? "Withdraw claim" : "Claim"}
-                  </button>
-                ),
-            },
-          ]}
-        />
+        <Grid
+          cols="minmax(0,1fr)"
+          rows={l.waivers.length ? "minmax(0,1fr) minmax(0,1.15fr)" : "7rem minmax(0,1fr)"}
+        >
+          <Panel title="On waivers today">
+            <Table
+              label="Waivers"
+              rows={l.waivers.map((w) => ({ p: l.players[w.playerId], w }))}
+              id={(r) => r.p.id}
+              empty="Nobody is on waivers today."
+              cols={[
+                nameCol(l),
+                clubCol(l),
+                ...basicCols<Row & { w: League["waivers"][number] }>(l),
+                ...dealCols<Row & { w: League["waivers"][number] }>(),
+                {
+                  key: "claim",
+                  label: "",
+                  value: () => null,
+                  show: (r) =>
+                    r.w.clubId === l.user ? (
+                      <span className="fx-muted">Yours. Settles tomorrow</span>
+                    ) : (
+                      <button onClick={() => act((x) => claim(x, r.p.id))}>
+                        {r.w.claims.includes(l.user) ? "Withdraw claim" : "Claim"}
+                      </button>
+                    ),
+                },
+              ]}
+            />
+          </Panel>
+          <Grid cols="minmax(0,1.6fr) minmax(0,1fr)">
+            <Panel title="Your players another club could claim">
+              <Exposed l={l} />
+            </Panel>
+            <Panel title="Latest on the wire">
+              <Wire l={l} />
+            </Panel>
+          </Grid>
+        </Grid>
       )}
       {tab === "Trade" && l.conditions.length > 0 && (
-        <section>
+        <section className="fx-kept">
           <h2>Conditional picks</h2>
           <ul className="fx-list">
             {l.conditions.map((c) => (
@@ -158,6 +179,13 @@ export function Transactions({ l }: { l: League }) {
               label: "Clubs",
               text: true,
               value: (r) => r.clubs.map((c) => clubOf(l, c).short).join(", "),
+              show: (r) => (
+                <span className="fx-pair">
+                  {r.clubs.map((c, i) => (
+                    <ClubCell key={i} l={l} id={c} />
+                  ))}
+                </span>
+              ),
             },
             { key: "text", label: "Details", text: true, value: (r) => r.text },
           ]}
@@ -209,6 +237,8 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const [seen, setSeen] = useState("");
   const shown =
     l.players[seen] ?? l.players[clean.players[1].at(-1) ?? clean.players[0].at(-1) ?? ""];
+  /** Before a player is chosen, the best one they have */
+  const best = roster(l, clean.clubs[1]).sort((a, b) => overall(b) - overall(a))[0];
   const [kind, setKind] = useState<Kind[]>(["Everything", "Everything"]);
   const fix = (f: Fix) => {
     if (f.kind === "move") return onChange({ ...clean, moves: { ...clean.moves, [f.id]: f.to } });
@@ -247,7 +277,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
           )
           .sort((a, b) => overall(b) - overall(a));
         return (
-          <section key={i}>
+          <section key={i} className="fx-panel">
             <header>
               <Crest club={club} size={40} />
               {i ? (
@@ -290,7 +320,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               />
             </div>
             <div
-              className="fx-assets"
+              className="fx-assets fx-panel-body"
               tabIndex={0}
               role="group"
               aria-label={`${clubName(club)} players and picks`}
@@ -309,7 +339,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   />
                   <Rating v={overall(p)} />
                   <span>
-                    <Face p={p} size={24} />
+                    <Face p={p} size={40} />
                     {p.name}
                   </span>
                   <small>
@@ -349,80 +379,81 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
           </section>
         );
       })}
-      <section className="fx-verdict">
-        <h2>Proposal</h2>
-        <Terms l={l} d={clean} onChange={onChange} />
-        {some && (
-          <>
-            <div className="fx-interest">
-              <i
-                data-ok={verdict.ok || undefined}
-                style={{
-                  width:
-                    Math.min(100, Math.max(3, (verdict.get / Math.max(0.1, verdict.need)) * 100)) +
-                    "%",
-                }}
-              />
-              <span>{verdict.text}</span>
-            </div>
-            {verdict.problems.slice(1).map((p) => (
-              <p key={p} className="fx-muted">
-                {p}
-              </p>
-            ))}
-            {verdict.fixes.length > 0 && (
-              <div className="fx-actions">
-                {verdict.fixes.map((f) => (
-                  <button key={f.kind + f.id + f.to} onClick={() => fix(f)}>
-                    {f.label}
-                  </button>
+      <div className="fx-fill">
+        <section className="fx-panel fx-verdict-box">
+          <h2>Proposal</h2>
+          <div className="fx-panel-body fx-verdict">
+            <Terms l={l} d={clean} onChange={onChange} />
+            {!some && <Empty>Tick players and picks on both sides to build a trade.</Empty>}
+            {some && (
+              <>
+                <div className="fx-interest">
+                  <i
+                    data-ok={verdict.ok || undefined}
+                    style={{
+                      width:
+                        Math.min(
+                          100,
+                          Math.max(3, (verdict.get / Math.max(0.1, verdict.need)) * 100),
+                        ) + "%",
+                    }}
+                  />
+                  <span>{verdict.text}</span>
+                </div>
+                {verdict.problems.slice(1).map((p) => (
+                  <p key={p} className="fx-muted">
+                    {p}
+                  </p>
                 ))}
-              </div>
+                {verdict.fixes.length > 0 && (
+                  <div className="fx-actions">
+                    {verdict.fixes.map((f) => (
+                      <button key={f.kind + f.id + f.to} onClick={() => fix(f)}>
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Moves l={l} d={clean} auto={verdict.auto} onChange={onChange} />
+                <Caps l={l} d={clean} caps={verdict.caps} />
+              </>
             )}
-            <Moves l={l} d={clean} auto={verdict.auto} onChange={onChange} />
-            <Caps l={l} d={clean} caps={verdict.caps} />
-          </>
-        )}
-        <div className="fx-actions">
-          <button
-            className="primary"
-            disabled={!verdict.ok}
-            onClick={() => {
-              if (act((x) => trade(x, clean), "Trade completed."))
-                onChange(freshDeal(l, clean.clubs[1]));
-            }}
-          >
-            Complete trade
-          </button>
-          <button
-            disabled={!some || verdict.ok || verdict.problems.length > 0}
-            onClick={() => {
-              const c = counter(l, clean);
-              if (!c) return setTip("No single change on your side would make this work.");
-              const next = structuredClone(clean);
-              if (c.kind === "retain") next.retain = { ...next.retain, [c.id]: c.share! };
-              else next[c.kind === "player" ? "players" : "picks"][0].push(c.id);
-              setTip(
-                `They would accept if you ${c.kind === "retain" ? "keep" : "add"} ${c.label}. It is in the proposal now.`,
-              );
-              onChange(next);
-            }}
-          >
-            Ask what they want
-          </button>
-          <button disabled={!some} onClick={() => onChange(freshDeal(l, clean.clubs[1]))}>
-            Clear
-          </button>
-        </div>
-        {tip && <p role="status">{tip}</p>}
-        {shown ? (
-          <Spotlight l={l} p={shown} />
-        ) : (
-          <Empty>
-            Point at a player to see their card. Tick players and picks to build a trade.
-          </Empty>
-        )}
-      </section>
+            <div className="fx-actions">
+              <button
+                className="primary"
+                disabled={!verdict.ok}
+                onClick={() => {
+                  if (act((x) => trade(x, clean), "Trade completed."))
+                    onChange(freshDeal(l, clean.clubs[1]));
+                }}
+              >
+                Complete trade
+              </button>
+              <button
+                disabled={!some || verdict.ok || verdict.problems.length > 0}
+                onClick={() => {
+                  const c = counter(l, clean);
+                  if (!c) return setTip("No single change on your side would make this work.");
+                  const next = structuredClone(clean);
+                  if (c.kind === "retain") next.retain = { ...next.retain, [c.id]: c.share! };
+                  else next[c.kind === "player" ? "players" : "picks"][0].push(c.id);
+                  setTip(
+                    `They would accept if you ${c.kind === "retain" ? "keep" : "add"} ${c.label}. It is in the proposal now.`,
+                  );
+                  onChange(next);
+                }}
+              >
+                Ask what they want
+              </button>
+              <button disabled={!some} onClick={() => onChange(freshDeal(l, clean.clubs[1]))}>
+                Clear
+              </button>
+            </div>
+            {tip && <p role="status">{tip}</p>}
+          </div>
+        </section>
+        {(shown ?? best) && <Spotlight l={l} p={shown ?? best} />}
+      </div>
     </div>
   );
 }
@@ -504,21 +535,58 @@ function Caps({ l, d, caps }: { l: League; d: Deal; caps: Verdict["caps"] }) {
     </table>
   );
 }
-function Block({ l }: { l: League }) {
-  const rows = tradeBlock(l);
-  const own = l.block.filter((id) => l.players[id]?.clubId === l.user).map((id) => l.players[id]);
-  type R = (typeof rows)[number];
+/** Who another club could take if they were sent down now */
+function Exposed({ l }: { l: League }) {
+  const list = roster(l, l.user)
+    .filter((p) => needsWaivers(l, p))
+    .sort((a, b) => overall(a) - overall(b));
   return (
     <>
-      <h2>Your trade block</h2>
+      <p className="fx-muted">
+        These players have to clear waivers when you send them down. The lowest rated come first.
+      </p>
+      {list.length ? (
+        <div className="fx-tiles">
+          <PlayerList l={l} list={list} about={(p) => `${p.position}, ${dealText(l, p)}`} />
+        </div>
+      ) : (
+        <Empty>Everyone on your roster can go down without waivers.</Empty>
+      )}
+    </>
+  );
+}
+function Wire({ l }: { l: League }) {
+  const list = l.moves.filter((m) => m.kind === "Waivers").slice(0, 30);
+  if (!list.length) return <Empty>Nobody has been on waivers yet.</Empty>;
+  return (
+    <ul className="fx-list">
+      {list.map((m, i) => (
+        <li key={i}>
+          <time className="fx-muted" dateTime={m.date}>
+            {shortDate(m.date)}
+          </time>
+          <Crest club={clubOf(l, m.clubs.at(-1)!)} size={30} />
+          <span>{m.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+function OwnBlock({ l }: { l: League }) {
+  const own = l.block.filter((id) => l.players[id]?.clubId === l.user).map((id) => l.players[id]);
+  return (
+    <Panel title="Your trade block">
       {own.length ? (
-        <ul className="fx-list">
+        <ul className="fx-list fx-block">
           {own.map((p) => (
             <li key={p.id}>
-              <button className="fx-name" onClick={() => openPlayer(p.id)}>
-                {p.name}, {p.position}, {overall(p)}
-              </button>
-              <span className="fx-muted">{dealText(l, p)}</span>
+              <Badge l={l} p={p} />
+              <div>
+                <button className="fx-name" onClick={() => openPlayer(p.id)}>
+                  {p.name}, {p.position}, {overall(p)}
+                </button>
+                <small className="fx-muted">{dealText(l, p)}</small>
+              </div>
               <button onClick={() => propose(p.id)}>Offer in a trade</button>
               <button onClick={() => act((n) => toggleBlock(n, p.id))}>Remove</button>
             </li>
@@ -529,34 +597,40 @@ function Block({ l }: { l: League }) {
           Nobody. Put a player on the block from their page, and other clubs call about them first.
         </Empty>
       )}
-      <h2>Around the league</h2>
-      <Table<R>
-        label="Players clubs would trade"
-        rows={rows}
-        id={(r) => r.p.id}
-        sort={{ key: "ovr", dir: -1 }}
-        empty="Nobody is available right now."
-        cols={[
-          nameCol(l),
-          clubCol(l),
-          ...basicCols<R>(l),
-          { key: "why", label: "Why", text: true, value: (r) => r.reason },
-          {
-            key: "deal",
-            label: "Contract",
-            text: true,
-            value: (r) => (r.p.contract ? hit(r.p) : 0),
-            show: (r) => dealText(l, r.p),
-          },
-          {
-            key: "go",
-            label: "",
-            value: () => null,
-            show: (r) => <button onClick={() => propose(r.p.id)}>Propose a trade</button>,
-          },
-        ]}
-      />
-    </>
+    </Panel>
+  );
+}
+function Block({ l }: { l: League }) {
+  const rows = tradeBlock(l);
+  type R = (typeof rows)[number];
+  return (
+    <Table<R>
+      label="Players clubs would trade"
+      rows={rows}
+      id={(r) => r.p.id}
+      sort={{ key: "ovr", dir: -1 }}
+      empty="Nobody is available right now."
+      cols={[
+        nameCol(l),
+        clubCol(l),
+        ...basicCols<R>(l),
+        { key: "why", label: "Why", text: true, value: (r) => r.reason },
+        {
+          key: "deal",
+          label: "Contract",
+          text: true,
+          value: (r) => (r.p.contract ? hit(r.p) : 0),
+          show: (r) =>
+            r.p.contract ? `${money(hit(r.p))} × ${r.p.contract.years}` : dealText(l, r.p),
+        },
+        {
+          key: "go",
+          label: "",
+          value: () => null,
+          show: (r) => <button onClick={() => propose(r.p.id)}>Propose a trade</button>,
+        },
+      ]}
+    />
   );
 }
 const sentence = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -569,6 +643,7 @@ function Terms({ l, d, onChange }: { l: League; d: Deal; onChange?: (d: Deal) =>
           <h3>{clubOf(l, d.clubs[i]).short} send</h3>
           {d.players[i].map((id) => (
             <div key={id} className="fx-term">
+              <Badge l={l} p={l.players[id]} />
               <button className="fx-name" onClick={() => openPlayer(id)}>
                 {l.players[id].name}, {l.players[id].position}, {overall(l.players[id])}
               </button>
@@ -641,42 +716,48 @@ function Terms({ l, d, onChange }: { l: League; d: Deal; onChange?: (d: Deal) =>
 }
 function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
   if (!l.offers.length)
-    return <Empty>No offers right now. Other clubs call when they want one of your players.</Empty>;
+    return (
+      <Panel title="Offers to you">
+        <Empty>No offers right now. Other clubs call when they want one of your players.</Empty>
+      </Panel>
+    );
   const drop = (d: Deal) => use({ ...l, offers: l.offers.filter((o) => o.id !== d.id) });
   return (
-    <div className="fx-offers">
-      {l.offers.map((d) => {
-        const v = judge(l, d);
-        return (
-          <section key={d.id}>
-            <h2>
-              <Crest club={clubOf(l, d.clubs[0])} size={30} /> {clubName(clubOf(l, d.clubs[0]))}
-            </h2>
-            <span className="fx-muted">Received {shortDate(d.date)}</span>
-            <Terms l={l} d={d} />
-            {v.problems.map((x) => (
-              <p key={x} className="fx-alert">
-                {x}
-              </p>
-            ))}
-            {v.problems.length > 0 && v.fixes.length > 0 && (
-              <p className="fx-muted">Use Change it to add the roster move or ask the player.</p>
-            )}
-            <div className="fx-actions">
-              <button
-                className="primary"
-                disabled={v.problems.length > 0}
-                onClick={() => act((x) => trade(x, d, false), "Trade completed.")}
-              >
-                Accept
-              </button>
-              <button onClick={() => onCounter(d)}>Change it</button>
-              <button onClick={() => drop(d)}>Decline</button>
-            </div>
-          </section>
-        );
-      })}
-    </div>
+    <Panel title="Offers to you">
+      <div className="fx-offers">
+        {l.offers.map((d) => {
+          const v = judge(l, d);
+          return (
+            <section key={d.id}>
+              <h2>
+                <Crest club={clubOf(l, d.clubs[0])} size={30} /> {clubName(clubOf(l, d.clubs[0]))}
+              </h2>
+              <span className="fx-muted">Received {shortDate(d.date)}</span>
+              <Terms l={l} d={d} />
+              {v.problems.map((x) => (
+                <p key={x} className="fx-alert">
+                  {x}
+                </p>
+              ))}
+              {v.problems.length > 0 && v.fixes.length > 0 && (
+                <p className="fx-muted">Use Change it to add the roster move or ask the player.</p>
+              )}
+              <div className="fx-actions">
+                <button
+                  className="primary"
+                  disabled={v.problems.length > 0}
+                  onClick={() => act((x) => trade(x, d, false), "Trade completed.")}
+                >
+                  Accept
+                </button>
+                <button onClick={() => onCounter(d)}>Change it</button>
+                <button onClick={() => drop(d)}>Decline</button>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </Panel>
   );
 }
 function FreeAgents({ l }: { l: League }) {
@@ -686,7 +767,7 @@ function FreeAgents({ l }: { l: League }) {
     .map((p) => ({ p, ask: asks(l, p, l.user) }));
   type R = (typeof rows)[number];
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Pick
           label="Position"
@@ -701,10 +782,6 @@ function FreeAgents({ l }: { l: League }) {
           }}
           onChange={setKind}
         />
-        <span className="fx-muted">
-          {money(payroll(l, l.user).space)} space, {payroll(l, l.user).count} of {l.config.roster}{" "}
-          players, {seasonLabel(l.season)}
-        </span>
       </div>
       <Table<R>
         label="Free agents"
@@ -730,6 +807,6 @@ function FreeAgents({ l }: { l: League }) {
           },
         ]}
       />
-    </>
+    </div>
   );
 }

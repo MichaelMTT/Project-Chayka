@@ -1,7 +1,6 @@
-import { sheetTerm } from "../franchise/market.mts";
 import { useState } from "react";
 import { clubName, clubOf, money, shortDate } from "../franchise/core.mts";
-import { asks, payroll } from "../franchise/market.mts";
+import { asks, payroll, restricted, sheetTerm } from "../franchise/market.mts";
 import {
   answerAward,
   answerSheet,
@@ -13,17 +12,20 @@ import {
   isRestricted,
   offerSheet,
   roundsText,
+  sheetCosts,
   summerDates,
   walkAway,
 } from "../franchise/restricted.mts";
 import type { League, Player } from "../franchise/types.mts";
-import { basicCols, clubCol, nameCol } from "../ui/bits";
+import { basicCols, clubCol, dealCols, nameCol } from "../ui/bits";
+import { Grid, Panel } from "../ui/Layout";
+import { Badge } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
-import { Empty } from "../ui/parts";
 import { act, fail, openPlayer, use, useFranchise } from "../ui/store";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Table } from "../ui/Table";
 
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const terms = (salary: number, years: number) =>
   `${money(salary)} for ${years} year${years > 1 ? "s" : ""}`;
 
@@ -33,12 +35,17 @@ export function OwnRestricted({ l }: { l: League }) {
   const dates = summerDates(l.season);
   if (!own.length)
     return (
-      <Empty>
-        No restricted free agents. Players under 27 land here when their contract ends on July 1.
-      </Empty>
+      <div className="fx-fill">
+        <p className="fx-muted">
+          No restricted free agents now. These players are in the last season of their contract and
+          land here on July 1, unless you extend them first.
+        </p>
+        <Upcoming l={l} own />
+        <Summer l={l} />
+      </div>
     );
   return (
-    <>
+    <div className="fx-fill">
       <p className="fx-muted">
         Players file on {shortDate(dates.file)}. Hearings start on {shortDate(dates.hearings)}. You
         lose the rights to anyone unsigned at camp on {shortDate(dates.camp)}. Cap space:{" "}
@@ -49,7 +56,92 @@ export function OwnRestricted({ l }: { l: League }) {
           <OwnCard key={p.id} l={l} p={p} />
         ))}
       </div>
-    </>
+      {own.length < 5 && <Summer l={l} />}
+    </div>
+  );
+}
+/** The dates of the summer and what an offer sheet brings */
+function Summer({ l }: { l: League }) {
+  return (
+    <Grid cols="minmax(0,1fr) minmax(0,1fr)">
+      <Panel title="How the summer goes">
+        <ul className="fx-notes">
+          <li>July 1: contracts end. You keep the rights to these players until camp.</li>
+          <li>
+            Until {shortDate(summerDates(l.season).file)}: they can ask for arbitration, which sets
+            a salary by {shortDate(summerDates(l.season).settle)}.
+          </li>
+          <li>Other clubs can sign them to an offer sheet. You match it or take the picks.</li>
+          <li>An extension now avoids all of that. Negotiate opens it.</li>
+        </ul>
+      </Panel>
+      <Panel title="Picks you would get for an offer sheet">
+        <table className="fx-table fx-spread">
+          <tbody>
+            {sheetCosts(l).map(({ to, rounds }, i, all) => (
+              <tr key={i}>
+                <td>{to ? `Up to ${money(to)}` : `Above ${money(all[i - 1].to!)}`}</td>
+                <td data-text>{capital(roundsText(rounds))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+    </Grid>
+  );
+}
+/** Who becomes a restricted free agent on July 1 as things are: yours, or the other clubs' */
+function Upcoming({ l, own }: { l: League; own?: boolean }) {
+  const rows = Object.values(l.players)
+    .filter(
+      (p) =>
+        p.clubId &&
+        (p.clubId === l.user) === !!own &&
+        p.contract?.years === 1 &&
+        !p.contract.next &&
+        restricted(l, p),
+    )
+    .map((p) => ({ p, ask: asks(l, p, own ? l.user : p.clubId!) }));
+  type R = (typeof rows)[number];
+  return (
+    <Table<R>
+      label="Restricted on July 1"
+      rows={rows}
+      id={(r) => r.p.id}
+      sort={{ key: "ovr", dir: -1 }}
+      empty="Nobody under 27 is in the last season of a contract."
+      cols={[
+        nameCol(l),
+        ...(own ? [] : [clubCol<R>(l)]),
+        ...basicCols<R>(l),
+        // Everyone here has one year left.
+        ...dealCols<R>().filter((c) => c.key !== "years"),
+        {
+          key: "ask",
+          label: "Asking",
+          value: (r) => r.ask.salary,
+          show: (r) => `${money(r.ask.salary)} × ${r.ask.years}`,
+        },
+        ...(own
+          ? []
+          : [
+              {
+                key: "cost",
+                label: "An offer sheet would cost",
+                text: true,
+                value: (r: R) => capital(roundsText(compensation(l, r.ask.salary))),
+              },
+            ]),
+        {
+          key: "go",
+          label: "",
+          value: () => null,
+          show: (r) => (
+            <button onClick={() => openPlayer(r.p.id)}>{own ? "Negotiate" : "Profile"}</button>
+          ),
+        },
+      ]}
+    />
   );
 }
 function OwnCard({ l, p }: { l: League; p: Player }) {
@@ -61,6 +153,7 @@ function OwnCard({ l, p }: { l: League; p: Player }) {
   return (
     <section>
       <h2>
+        <Badge l={l} p={p} size="big" />
         <button className="fx-name" onClick={() => openPlayer(p.id)}>
           {p.name}
         </button>
@@ -164,8 +257,18 @@ export function OfferSheets({ l }: { l: League }) {
     (p) => p.clubId !== l.user && isRestricted(l, p) && !canSheet(l, p, l.user),
   );
   const p = list.find((x) => x.id === id);
+  if (l.phase !== "Free agency")
+    return (
+      <div className="fx-fill">
+        <p className="fx-muted">
+          Offer sheets are open from July 1 until camp. These are the other clubs' players who could
+          be restricted free agents then.
+        </p>
+        <Upcoming l={l} />
+      </div>
+    );
   return (
-    <>
+    <div className="fx-fill">
       {l.sheets.length > 0 && (
         <section>
           <h2>Waiting for an answer</h2>
@@ -190,11 +293,7 @@ export function OfferSheets({ l }: { l: League }) {
         rows={list.map((x) => ({ p: x, ask: asks(l, x, l.user) }))}
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
-        empty={
-          l.phase === "Free agency"
-            ? "No restricted free agents are open to an offer."
-            : "Offer sheets are open from July 1 until camp."
-        }
+        empty="No restricted free agents are open to an offer."
         cols={[
           nameCol(l),
           clubCol(l),
@@ -222,7 +321,7 @@ export function OfferSheets({ l }: { l: League }) {
           },
         ]}
       />
-    </>
+    </div>
   );
 }
 function SheetForm({ l, p, onDone }: { l: League; p: Player; onDone: () => void }) {

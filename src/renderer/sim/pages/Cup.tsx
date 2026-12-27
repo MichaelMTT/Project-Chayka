@@ -2,6 +2,7 @@ import { clubOf, seasonLabel, shortDate } from "../franchise/core.mts";
 import { cupNations, cupTable, type CupRow } from "../franchise/cup.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { nameCol, Person } from "../ui/bits";
+import { Grid, Panel } from "../ui/Layout";
 import { Crest, Empty, Flag } from "../ui/parts";
 import { replayGame } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
@@ -9,10 +10,10 @@ import { Table, type Col } from "../ui/Table";
 type R = { p: Player; s: WorldLine };
 const Nation = ({ id }: { id: string }) => (
   <span className="fx-club">
-    <Flag nation={id}>
+    <Flag nation={id} size={30}>
       <Crest
         club={{ short: id, field: cupNations[id].field, trim: cupNations[id].trim }}
-        size={22}
+        size={30}
       />
     </Flag>
     {cupNations[id].name}
@@ -42,7 +43,6 @@ export function Cup({ l }: { l: League }) {
     .filter((r) => r.p && r.p.position !== "G");
   const cols: Col<R>[] = [
     nameCol(l),
-    { key: "nation", label: "Nation", text: true, value: (r) => r.p.nation },
     {
       key: "rights",
       label: "Rights",
@@ -60,7 +60,7 @@ export function Cup({ l }: { l: League }) {
     },
   ];
   return (
-    <>
+    <div className="fx-fill">
       <p className="fx-muted">
         Six national teams of players under 20 meet from December 26 to January 5, on the game
         engine. Teams come from the prospect leagues. Players already under contract stay with their
@@ -69,10 +69,9 @@ export function Cup({ l }: { l: League }) {
       {!cup ? (
         <Empty>The first tournament of this career starts on December 26.</Empty>
       ) : (
-        <div className="fx-columns">
-          <section>
-            <h2>{seasonLabel(cup.season)} games</h2>
-            <table className="fx-table">
+        <Grid cols="minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.15fr)">
+          <Panel title={`${seasonLabel(cup.season)} games`}>
+            <table className="fx-table fx-spread">
               <tbody>
                 {[...cup.games].reverse().map((g) => (
                   <tr key={g.id}>
@@ -81,12 +80,14 @@ export function Cup({ l }: { l: League }) {
                     <td data-text>
                       {g.score ? (
                         <>
-                          {cupNations[g.away].name} <b>{g.score[1]}</b>, {cupNations[g.home].name}{" "}
+                          <Nation id={g.away} /> <b>{g.score[1]}</b>, <Nation id={g.home} />{" "}
                           <b>{g.score[0]}</b>
                           {g.finish !== "REG" && ` (${g.finish})`}
                         </>
                       ) : (
-                        `${cupNations[g.away].name}, ${cupNations[g.home].name}`
+                        <>
+                          <Nation id={g.away} />, <Nation id={g.home} />
+                        </>
                       )}
                     </td>
                     <td>
@@ -103,64 +104,56 @@ export function Cup({ l }: { l: League }) {
                 ))}
               </tbody>
             </table>
-          </section>
-          <section>
-            <h2>Group</h2>
-            <Table
-              label="World juniors group"
-              rows={cupTable(l)}
-              id={(r) => r.nation}
-              cols={table}
-            />
-            <h2>Scorers</h2>
+          </Panel>
+          <Grid rows={l.cups?.length ? "minmax(0,1.4fr) minmax(0,1fr)" : undefined}>
+            <Panel title="Group">
+              <Table
+                label="World juniors group"
+                rows={cupTable(l)}
+                id={(r) => r.nation}
+                cols={table.filter((c) => !["gf", "ga"].includes(c.key))}
+              />
+            </Panel>
+            {!!l.cups?.length && <Winners l={l} />}
+          </Grid>
+          <Panel title="Scorers">
             <Table<R>
               label="World juniors scorers"
               rows={rows}
               id={(r) => r.p.id}
-              size={12}
               sort={{ key: "pts", dir: -1 }}
               empty="No games yet."
               cols={cols}
             />
-          </section>
-        </div>
+          </Panel>
+        </Grid>
       )}
-      {!!l.cups?.length && (
-        <section>
-          <h2>Winners</h2>
-          <table className="fx-table">
-            <thead>
-              <tr>
-                <th>Season</th>
-                <th>Gold</th>
-                <th>Silver</th>
-                <th>Bronze</th>
-                <th>Top scorer</th>
-              </tr>
-            </thead>
-            <tbody>
-              {l.cups.map((c) => (
-                <tr key={c.season}>
-                  <td>{seasonLabel(c.season)}</td>
-                  {[c.gold, c.silver, c.bronze].map((id) => (
-                    <td key={id}>
-                      <Nation id={id} />
-                    </td>
-                  ))}
-                  <td>
-                    {c.best && (
-                      <>
-                        <Person l={l} id={c.best.playerId} name={c.best.name} /> ({c.best.nation}),{" "}
-                        {c.best.g + c.best.a} points
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-    </>
+      {!cup && !!l.cups?.length && <Winners l={l} />}
+    </div>
+  );
+}
+function Winners({ l }: { l: League }) {
+  return (
+    <Panel title="Winners" className="fx-fill">
+      <ul className="fx-list fx-winners">
+        {l.cups!.map((c) => (
+          <li key={c.season}>
+            <b>{seasonLabel(c.season)}</b>
+            {[c.gold, c.silver, c.bronze].map((id, i) => (
+              <span key={id}>
+                <Nation id={id} />
+                <small className="fx-muted">{["Gold", "Silver", "Bronze"][i]}</small>
+              </span>
+            ))}
+            {c.best && (
+              <p>
+                Top scorer: <Person l={l} id={c.best.playerId} name={c.best.name} /> (
+                {c.best.nation}), {c.best.g + c.best.a} points
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

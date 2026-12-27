@@ -601,17 +601,17 @@ export const reports = ["Shots", "Flow", "Heatmap", "Passing", "Lines"] as const
 export function Reports(d: Data) {
   const [tab, setTab] = useState<(typeof reports)[number]>("Shots");
   return (
-    <div className="ax-reports">
+    <div className="fx-fill ax-reports">
       <Tabs label="Game analytics" list={reports} value={tab} onChange={setTab} />
       {tab === "Shots" && <ShotMap {...d} />}
       {tab === "Flow" && <Flow {...d} />}
       {tab === "Heatmap" && <Heatmap {...d} />}
       {tab === "Passing" && <PassNetwork {...d} />}
       {tab === "Lines" && (
-        <>
+        <div className="fx-fill ax-lines">
           <UnitTable {...d} />
           <GoalieTable {...d} />
-        </>
+        </div>
       )}
     </div>
   );

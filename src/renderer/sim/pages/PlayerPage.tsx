@@ -29,6 +29,7 @@ import { teamOf } from "../franchise/world.mts";
 import { faceOf } from "../franchise/art.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
 import { useArt } from "../ui/art";
+import { Grid, Panel } from "../ui/Layout";
 import { Jersey } from "../ui/Jersey";
 import { Crest, Empty, Flag, Points } from "../ui/parts";
 import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCard";
@@ -39,6 +40,7 @@ import { expiring, Talks } from "./Contracts";
 import { ceilingOf, likely } from "../franchise/growth.mts";
 import { span } from "../ui/bits";
 import { Outside } from "./World";
+import { Peers } from "./ProspectBoard";
 
 export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
@@ -170,7 +172,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const x = (i: number) => 20 + (i / Math.max(1, chart.length - 1)) * 260,
     y = (v: number) => 110 - ((v - low) / (high - low)) * 95;
   return (
-    <main className="work fx-page">
+    <main className="work fx-page fx-playerpage">
       <div className="fx-actions">
         <button onClick={back}>Back</button>
         {working && (
@@ -278,187 +280,198 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           ))}
         </dl>
       </header>
-      <div className="fx-flow">
-        {facts.length > 0 && (
-          <section>
-            <h2>Details</h2>
-            <dl className="fx-facts">
-              {facts.map(([k, v]) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-        <section>
-          <h2>Ratings</h2>
-          {seen ? (
-            <Empty>
-              Your scouts have watched {seen.known}% of what they need. Detailed ratings appear once
-              the player is drafted.
-            </Empty>
-          ) : (
-            <div className="fx-ratings">
-              {!goalie && <Radar p={p} />}
-              <Skills p={p} />
-            </div>
-          )}
-        </section>
-        {!pool && p.status !== "retired" && (
-          <section>
-            <h2>Abilities</h2>
-            {p.abilities?.length ? (
-              <dl className="fx-facts fx-gifts">
-                {p.abilities.map((a) => (
-                  <div key={a.key}>
-                    <dt>
-                      <b>{abilities[a.key].name}</b>
-                      {abilities[a.key].about}
-                    </dt>
-                    <dd data-tier={a.tier}>{tierNames[a.tier]}</dd>
+      <Grid rows={pool ? "minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)"}>
+        <div className="fx-grid fx-flowcols">
+          {(facts.length > 0 || (!pool && p.status !== "retired")) && (
+            <Panel title="Details">
+              <dl className="fx-facts">
+                {facts.map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
                   </div>
                 ))}
               </dl>
-            ) : (
-              <Empty>None yet. A strong season or an award can earn one.</Empty>
-            )}
-          </section>
-        )}
-        {(p.status === "club" || p.status === "minors") && (
-          <section>
-            <h2>Morale</h2>
-            <p>
-              <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100, heading for{" "}
-              {moraleGoal(mood)}. It changes every Monday.
-            </p>
-            <p className="fx-muted">
-              {natureOf(p)}: {natures[natureOf(p)]}
-            </p>
-            <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
-            {mine && mood.some((r) => r.help) && (
-              <p className="fx-muted">
-                What helps: {[...new Set(mood.flatMap((r) => r.help ?? []))].join(" ")}
-              </p>
-            )}
-          </section>
-        )}
-        {!pool && (
-          <section>
-            <h2>Development</h2>
-            <svg
-              viewBox="0 0 300 130"
-              className="ax-chart"
-              role="img"
-              aria-label={"Overall by season: " + chart.map((g) => g.overall).join(", ")}
-            >
-              {open && (
+              {!pool && p.status !== "retired" && (
                 <>
-                  <rect
-                    x="20"
-                    width="260"
-                    y={y(top)}
-                    height={Math.max(1, y(level) - y(top))}
-                    fill="#ffffff1f"
-                  />
-                  <text x="280" y={y(top) - 4} textAnchor="end" fontSize="9" fill="#b0b0b4">
-                    Potential {span([level, top])}
-                  </text>
+                  <h3>Abilities</h3>
+                  {p.abilities?.length ? (
+                    <dl className="fx-facts fx-gifts">
+                      {p.abilities.map((a) => (
+                        <div key={a.key}>
+                          <dt>
+                            <b>{abilities[a.key].name}</b>
+                            {abilities[a.key].about}
+                          </dt>
+                          <dd data-tier={a.tier}>{tierNames[a.tier]}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <Empty>None yet. A strong season or an award can earn one.</Empty>
+                  )}
                 </>
               )}
-              <polyline
-                points={chart.map((g, i) => `${x(i)},${y(g.overall)}`).join(" ")}
-                fill="none"
-                stroke="var(--bl-accent)"
-                strokeWidth="2.5"
-              />
-              {chart.map((g, i) => (
-                <g key={g.season}>
-                  <circle cx={x(i)} cy={y(g.overall)} r="3.5" fill="var(--bl-accent)" />
-                  <text
-                    x={x(i)}
-                    y={y(g.overall) - 8}
-                    textAnchor="middle"
-                    fontSize="10"
-                    fontWeight="700"
-                    fill="#fff"
-                  >
-                    {g.overall}
-                  </text>
-                  <text x={x(i)} y="126" textAnchor="middle" fontSize="8.5" fill="#96969c">
-                    {i === chart.length - 1 ? "Now" : seasonLabel(g.season)}
-                  </text>
-                </g>
-              ))}
-            </svg>
-          </section>
-        )}
-        {(mine || p.status === "free") && !pool && (
-          <Talks key={p.id + p.contract?.years} l={l} p={p} />
-        )}
-        {l.config.commissioner && p.contract && (
-          <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />
-        )}
-      </div>
-      {!pool && (
-        <section>
-          <h2>Statistics</h2>
-          {lines.length || totals.length ? (
-            <div className="sheet fx-sheet">
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "Season",
-                      "Club",
-                      "GP",
-                      ...(goalie
-                        ? ["Record", "SA", "GA", "SV%", "GAA", "GSAx", "SO"]
-                        : ["G", "A", "PTS", "+/-", "S", "xG", "HIT", "BLK", "PIM", "TOI/G"]),
-                    ].map((h) => (
-                      <th key={h} data-text={h === "Season" || h === "Club"}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {lines.map(({ s, farm }) => (
-                    <tr key={s.season + String(s.playoffs) + farm}>
-                      <td>
-                        {seasonLabel(s.season)}
-                        {s.playoffs && " playoffs"}
-                        {farm && " affiliate"}
-                      </td>
-                      <td data-text>{clubOf(l, s.clubId)?.short}</td>
-                      <td>{s.gp}</td>
-                      {cells(s)}
-                    </tr>
-                  ))}
-                  {totals.map(([label, t]) => (
-                    <tr key={label}>
-                      <td>
-                        {label}, {t.seasons} season{t.seasons > 1 && "s"}{" "}
-                        <span className="fx-muted">
-                          {seasonLabel(t.first)}
-                          {t.last > t.first && ` to ${seasonLabel(t.last)}`}
-                        </span>
-                      </td>
-                      <td data-text>{t.clubs.map((id) => clubOf(l, id)?.short).join(", ")}</td>
-                      <td>{t.gp}</td>
-                      {cells(t)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <Empty>No games yet.</Empty>
+            </Panel>
           )}
-        </section>
-      )}
-      <Outside l={l} p={p} />
+          <Panel
+            title={pool ? "Beside the prospects ranked around them" : "Ratings"}
+            className={pool ? undefined : goalie ? undefined : "fx-ratingbox fx-double"}
+          >
+            {pool ? (
+              <Peers l={l} p={p} />
+            ) : seen ? (
+              <Empty>
+                Your scouts have watched {seen.known}% of what they need. Detailed ratings appear
+                once the player is drafted.
+              </Empty>
+            ) : (
+              <div className="fx-ratings">
+                {!goalie && <Radar p={p} />}
+                <Skills p={p} />
+              </div>
+            )}
+          </Panel>
+
+          {(p.status === "club" || p.status === "minors") && (
+            <Panel title="Morale">
+              <p>
+                <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100, heading for{" "}
+                {moraleGoal(mood)}. It changes every Monday.
+              </p>
+              <p className="fx-muted">
+                {natureOf(p)}: {natures[natureOf(p)]}
+              </p>
+              <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
+              {mine && mood.some((r) => r.help) && (
+                <p className="fx-muted">
+                  What helps: {[...new Set(mood.flatMap((r) => r.help ?? []))].join(" ")}
+                </p>
+              )}
+            </Panel>
+          )}
+
+          {(mine || p.status === "free") && !pool && (
+            <Panel label="Contract talks">
+              <Talks key={p.id + p.contract?.years} l={l} p={p} />
+            </Panel>
+          )}
+          {l.config.commissioner && p.contract && (
+            <Panel label="Clause">
+              <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />
+            </Panel>
+          )}
+          {pool && <Outside l={l} p={p} />}
+        </div>
+        {!pool && (
+          <div className="fx-grid fx-flowcols">
+            {!pool && (
+              <Panel title="Development" className="fx-devbox">
+                <svg
+                  viewBox="0 0 300 130"
+                  className="fx-development"
+                  role="img"
+                  aria-label={"Overall by season: " + chart.map((g) => g.overall).join(", ")}
+                >
+                  {open && (
+                    <>
+                      <rect
+                        x="20"
+                        width="260"
+                        y={y(top)}
+                        height={Math.max(1, y(level) - y(top))}
+                        fill="#ffffff1f"
+                      />
+                      <text x="280" y={y(top) - 4} textAnchor="end" fontSize="9" fill="#b0b0b4">
+                        Potential {span([level, top])}
+                      </text>
+                    </>
+                  )}
+                  <polyline
+                    points={chart.map((g, i) => `${x(i)},${y(g.overall)}`).join(" ")}
+                    fill="none"
+                    stroke="var(--bl-accent)"
+                    strokeWidth="2.5"
+                  />
+                  {chart.map((g, i) => (
+                    <g key={g.season}>
+                      <circle cx={x(i)} cy={y(g.overall)} r="3.5" fill="var(--bl-accent)" />
+                      <text
+                        x={x(i)}
+                        y={y(g.overall) - 8}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight="700"
+                        fill="#fff"
+                      >
+                        {g.overall}
+                      </text>
+                      <text x={x(i)} y="126" textAnchor="middle" fontSize="8.5" fill="#96969c">
+                        {i === chart.length - 1 ? "Now" : seasonLabel(g.season)}
+                      </text>
+                    </g>
+                  ))}
+                </svg>
+              </Panel>
+            )}
+            <Panel title="Statistics" className="fx-double">
+              {lines.length || totals.length ? (
+                <div className="sheet fx-sheet">
+                  <table>
+                    <thead>
+                      <tr>
+                        {[
+                          "Season",
+                          "Club",
+                          "GP",
+                          ...(goalie
+                            ? ["Record", "SA", "GA", "SV%", "GAA", "GSAx", "SO"]
+                            : ["G", "A", "PTS", "+/-", "S", "xG", "HIT", "BLK", "PIM", "TOI/G"]),
+                        ].map((h) => (
+                          <th key={h} data-text={h === "Season" || h === "Club"}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lines.map(({ s, farm }) => (
+                        <tr key={s.season + String(s.playoffs) + farm}>
+                          <td>
+                            {seasonLabel(s.season)}
+                            {s.playoffs && " playoffs"}
+                            {farm && " affiliate"}
+                          </td>
+                          <td data-text>{clubOf(l, s.clubId)?.short}</td>
+                          <td>{s.gp}</td>
+                          {cells(s)}
+                        </tr>
+                      ))}
+                      {totals.map(([label, t]) => (
+                        <tr key={label}>
+                          <td>
+                            {label}, {t.seasons} season{t.seasons > 1 && "s"}{" "}
+                            <span className="fx-muted">
+                              {seasonLabel(t.first)}
+                              {t.last > t.first && ` to ${seasonLabel(t.last)}`}
+                            </span>
+                          </td>
+                          <td data-text>{t.clubs.map((id) => clubOf(l, id)?.short).join(", ")}</td>
+                          <td>{t.gp}</td>
+                          {cells(t)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Empty>No games yet.</Empty>
+              )}
+            </Panel>
+            <Outside l={l} p={p} />
+          </div>
+        )}
+      </Grid>
     </main>
   );
 }

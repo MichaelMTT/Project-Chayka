@@ -13,7 +13,8 @@ import {
 } from "../franchise/iceTime.mts";
 import type { Club, League } from "../franchise/types.mts";
 import { Spotlight } from "../ui/PlayerCard";
-import { openPlayer } from "../ui/store";
+import { Name } from "../ui/bits";
+import { Grid, Panel } from "../ui/Layout";
 
 const mmss = (minutes: number) => {
   const s = Math.round(minutes * 60);
@@ -93,128 +94,126 @@ export function IceTime({
           late in the game.
         </span>
       </div>
-      <div className="fx-shares">
-        <section>
-          <h2>Lines at even strength</h2>
-          {now.forwards.map((v, k) =>
-            share(`Line ${k + 1}`, v, iceLimits.forwards, situationMinutes.even, (to) =>
-              change(
-                (c) =>
-                  (c.iceTime = {
-                    ...now,
-                    forwards: withShare(now.forwards, k, to, iceLimits.forwards),
-                  }),
-              ),
-            ),
-          )}
-        </section>
-        <section>
-          <h2>Pairs at even strength</h2>
-          {now.defence.map((v, k) =>
-            share(`Pair ${k + 1}`, v, iceLimits.defence, situationMinutes.even, (to) =>
-              change(
-                (c) =>
-                  (c.iceTime = {
-                    ...now,
-                    defence: withShare(now.defence, k, to, iceLimits.defence),
-                  }),
-              ),
-            ),
-          )}
-        </section>
-        <section>
-          <h2>Power play</h2>
-          {share(
-            "First unit",
-            now.powerPlay,
-            iceLimits.powerPlay,
-            situationMinutes.powerPlay,
-            (to) =>
-              change(
-                (c) =>
-                  (c.iceTime = {
-                    ...now,
-                    powerPlay: Math.min(
-                      iceLimits.powerPlay[1],
-                      Math.max(iceLimits.powerPlay[0], to),
-                    ),
-                  }),
-              ),
-          )}
-          <p className="fx-muted">
-            Second unit: {mmss((1 - now.powerPlay / 100) * situationMinutes.powerPlay)}
-          </p>
-        </section>
-      </div>
-      <div className="fx-stage">
-        <div>
-          <div className="fx-scroll">
-            <table className="fx-table mx-instructions">
-              <thead>
-                <tr>
-                  <th>Player</th>
-                  <th>Unit</th>
-                  {iceOrders.map((k) => (
-                    <th key={k}>{names[k]}</th>
-                  ))}
-                  <th>Target</th>
-                  <th title={`Average of up to ${RECENT} games since the last change`}>Actual</th>
-                  <th>Games</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr
-                    key={r.p.id}
-                    onMouseEnter={() => setSeen(r.p.id)}
-                    onFocus={() => setSeen(r.p.id)}
-                  >
-                    <td>
-                      <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
-                        {r.p.name}
-                      </button>
-                    </td>
-                    <td>{r.unit}</td>
-                    {iceOrders.map((k) => {
-                      const value = club.instructions[r.p.id]?.[k] ?? "Team default";
-                      return (
-                        <td key={k}>
-                          <select
-                            aria-label={`${r.p.name}, ${names[k].toLowerCase()}`}
-                            data-set={value !== "Team default" || undefined}
-                            value={value}
-                            onChange={(e) =>
-                              change(
-                                (c) =>
-                                  (c.instructions[r.p.id] = {
-                                    ...c.instructions[r.p.id],
-                                    [k]: e.target.value,
-                                  } as Instruction),
-                              )
-                            }
-                          >
-                            {instructionChoices[k].map((v) => (
-                              <option key={v} value={v}>
-                                {v === "Team default" ? "Normal" : v}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      );
-                    })}
-                    <td>
-                      <b>{mmss(r.target)}</b>
-                    </td>
-                    <td>{r.actual === null ? "—" : mmss(r.actual)}</td>
-                    <td>{r.games}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <Grid cols="16rem minmax(0,1fr) 21.5rem">
+        <Panel label="Shares">
+          <div className="fx-shares fx-spread">
+            <section>
+              <h2>Lines at even strength</h2>
+              {now.forwards.map((v, k) =>
+                share(`Line ${k + 1}`, v, iceLimits.forwards, situationMinutes.even, (to) =>
+                  change(
+                    (c) =>
+                      (c.iceTime = {
+                        ...now,
+                        forwards: withShare(now.forwards, k, to, iceLimits.forwards),
+                      }),
+                  ),
+                ),
+              )}
+            </section>
+            <section>
+              <h2>Pairs at even strength</h2>
+              {now.defence.map((v, k) =>
+                share(`Pair ${k + 1}`, v, iceLimits.defence, situationMinutes.even, (to) =>
+                  change(
+                    (c) =>
+                      (c.iceTime = {
+                        ...now,
+                        defence: withShare(now.defence, k, to, iceLimits.defence),
+                      }),
+                  ),
+                ),
+              )}
+            </section>
+            <section>
+              <h2>Power play</h2>
+              {share(
+                "First unit",
+                now.powerPlay,
+                iceLimits.powerPlay,
+                situationMinutes.powerPlay,
+                (to) =>
+                  change(
+                    (c) =>
+                      (c.iceTime = {
+                        ...now,
+                        powerPlay: Math.min(
+                          iceLimits.powerPlay[1],
+                          Math.max(iceLimits.powerPlay[0], to),
+                        ),
+                      }),
+                  ),
+              )}
+              <p className="fx-muted">
+                Second unit: {mmss((1 - now.powerPlay / 100) * situationMinutes.powerPlay)}
+              </p>
+            </section>
           </div>
-          <Spotlight l={l} p={l.players[seen] ?? rows[0].p} />
-        </div>
-      </div>
+        </Panel>
+        <Panel label="Minutes of every skater">
+          <table className="fx-table mx-instructions fx-spread">
+            <thead>
+              <tr>
+                <th>Player</th>
+                <th>Unit</th>
+                {iceOrders.map((k) => (
+                  <th key={k}>{names[k]}</th>
+                ))}
+                <th>Target</th>
+                <th title={`Average of up to ${RECENT} games since the last change`}>Actual</th>
+                <th>GP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr
+                  key={r.p.id}
+                  onMouseEnter={() => setSeen(r.p.id)}
+                  onFocus={() => setSeen(r.p.id)}
+                >
+                  <td>
+                    <Name l={l} p={r.p} />
+                  </td>
+                  <td>{r.unit}</td>
+                  {iceOrders.map((k) => {
+                    const value = club.instructions[r.p.id]?.[k] ?? "Team default";
+                    return (
+                      <td key={k}>
+                        <select
+                          aria-label={`${r.p.name}, ${names[k].toLowerCase()}`}
+                          data-set={value !== "Team default" || undefined}
+                          value={value}
+                          onChange={(e) =>
+                            change(
+                              (c) =>
+                                (c.instructions[r.p.id] = {
+                                  ...c.instructions[r.p.id],
+                                  [k]: e.target.value,
+                                } as Instruction),
+                            )
+                          }
+                        >
+                          {instructionChoices[k].map((v) => (
+                            <option key={v} value={v}>
+                              {v === "Team default" ? "Normal" : v}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    );
+                  })}
+                  <td>
+                    <b>{mmss(r.target)}</b>
+                  </td>
+                  <td>{r.actual === null ? "—" : mmss(r.actual)}</td>
+                  <td>{r.games}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+        <Spotlight l={l} p={l.players[seen] ?? rows[0].p} />
+      </Grid>
     </>
   );
 }

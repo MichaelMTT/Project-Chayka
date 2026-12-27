@@ -36,11 +36,20 @@ import {
   type Workload,
 } from "../franchise/types.mts";
 import { InstructionTable, MatchupForm, TacticsForm } from "../match/Coach";
-import { basicCols, dealCols, goalieCols, nameCol, potentialCol, skaterCols } from "../ui/bits";
-import { Spotlight } from "../ui/PlayerCard";
+import {
+  basicCols,
+  clubCol,
+  Name,
+  goalieCols,
+  nameCol,
+  potentialCol,
+  skaterCols,
+} from "../ui/bits";
+import { Badge, Spotlight } from "../ui/PlayerCard";
+import { Grid, Panel, Top } from "../ui/Layout";
 import { Sure } from "../ui/Sure";
 import { LineEditor } from "../ui/LineEditor";
-import { Empty, Pick, Rating, Tabs } from "../ui/parts";
+import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { act, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
@@ -50,7 +59,6 @@ const tabs = [
   "Ice time",
   "Tactics",
   "Instructions",
-  "Matchups",
   "Affiliate",
   "Development",
   "Injuries",
@@ -82,17 +90,16 @@ export function Roster({ l }: { l: League }) {
   const foe = next && clubOf(l, next.home === l.user ? next.away : next.home);
   return (
     <main className="work fx-page">
-      <div className="fx-head">
-        <h1>Roster</h1>
-        <span className="fx-muted">
-          {own.length} of {l.config.roster} players
-        </span>
+      <Top
+        title="Roster"
+        note={`${own.length} of ${l.config.roster} players`}
+        tabs={<Tabs label="Roster" list={tabs} value={tab} onChange={setTab} />}
+      >
         <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
           Ask the assistant
         </button>
-      </div>
+      </Top>
       {asking && <RosterPlan l={l} close={() => setAsking(false)} />}
-      <Tabs label="Roster" list={tabs} value={tab} onChange={setTab} />
       {tab === "Players" && <Players l={l} list={own} />}
       {tab === "Affiliate" && <Players l={l} list={roster(l, l.user, "minors")} minors />}
       {tab === "Lines" &&
@@ -105,17 +112,16 @@ export function Roster({ l }: { l: League }) {
               </span>
             </div>
             <Goalies l={l} edit={edit} lines={lines} />
-            <div className="fx-stage">
-              <div>
-                <LineEditor
-                  lines={lines}
-                  players={fit.map(sheet)}
-                  onChange={(x) => act((n) => setLines(n, x))}
-                  onPoint={setSeen}
-                />
-                <Spotlight l={l} p={l.players[seen] ?? l.players[lines.forwards[0][1]]} />
-              </div>
-            </div>
+            <Grid cols="minmax(0,1fr) 21.5rem">
+              <LineEditor
+                lines={lines}
+                players={fit.map(sheet)}
+                onChange={(x) => act((n) => setLines(n, x))}
+                onPoint={setSeen}
+                picture={(id) => <Badge l={l} p={l.players[id]} size="big" />}
+              />
+              <Spotlight l={l} p={l.players[seen] ?? l.players[lines.forwards[0][1]]} />
+            </Grid>
           </>
         ) : (
           <Empty>You need 18 skaters and 2 goalies who can play to set lines.</Empty>
@@ -127,54 +133,75 @@ export function Roster({ l }: { l: League }) {
           <Empty>You need 18 skaters and 2 goalies who can play to share the ice time.</Empty>
         ))}
       {tab === "Tactics" && (
-        <>
-          <p className="fx-muted">
-            These go to the simulation engine at the start of every game. You can change them from
-            the bench during a game.
-          </p>
-          <TacticsForm
-            value={club.tactics}
-            onChange={(t) => edit((c) => Object.assign(c.tactics, t))}
-          />
-        </>
+        <Grid cols="minmax(0,1fr) minmax(0,1.25fr)">
+          <Panel title="Team tactics">
+            <div className="fx-fill fx-tactics">
+              <p className="fx-muted">
+                These go to the simulation engine at the start of every game. You can change them
+                from the bench during a game.
+              </p>
+              <TacticsForm
+                value={club.tactics}
+                onChange={(t) => edit((c) => Object.assign(c.tactics, t))}
+              />
+            </div>
+          </Panel>
+          <Panel
+            title={
+              <>
+                Line matching
+                {foe && (
+                  <small className="fx-muted">
+                    <Crest club={foe} size={30} /> {clubName(foe)}, your next opponent
+                  </small>
+                )}
+              </>
+            }
+          >
+            {lines ? (
+              <MatchupForm
+                lines={lines}
+                foe={foe ? repairLines(l, foe).lines : null}
+                names={names}
+                value={club.matching}
+                onChange={(r) => edit((c) => (c.matching = r))}
+                picture={(id) => <Badge l={l} p={l.players[id]} />}
+              />
+            ) : (
+              <Empty>Set your lines first.</Empty>
+            )}
+          </Panel>
+        </Grid>
       )}
       {tab === "Instructions" && (
-        <InstructionTable
-          players={own.map(sheet)}
-          value={club.instructions}
-          onChange={(id, i) => edit((c) => (c.instructions[id] = i))}
-        />
-      )}
-      {tab === "Matchups" &&
-        (lines ? (
-          <>
-            <p className="fx-muted">
-              {foe
-                ? `Lines shown are ${clubName(foe)}, your next opponent.`
-                : "Used for every opponent."}
-            </p>
-            <MatchupForm
-              lines={lines}
-              foe={foe ? repairLines(l, foe).lines : null}
-              names={names}
-              value={club.matching}
-              onChange={(r) => edit((c) => (c.matching = r))}
+        <Grid cols="minmax(0,1fr) 21.5rem">
+          <Panel label="Instructions">
+            <InstructionTable
+              players={own.map(sheet)}
+              value={club.instructions}
+              onChange={(id, i) => edit((c) => (c.instructions[id] = i))}
+              onPoint={setSeen}
+              name={(id) => <Name l={l} p={l.players[id]} />}
             />
-          </>
-        ) : (
-          <Empty>Set your lines first.</Empty>
-        ))}
+          </Panel>
+          <Spotlight l={l} p={own.find((p) => p.id === seen) ?? own[0]} />
+        </Grid>
+      )}
       {tab === "Development" && <Development l={l} />}
       {tab === "Injuries" && (
         <Table
           label="Injuries"
+          // Your club first, then everyone else, because an opponent's injuries matter too.
           rows={Object.values(l.players)
-            .filter((p) => p.clubId === l.user && !healthy(l, p))
+            .filter((p) => p.clubId && !healthy(l, p))
+            .sort((a, b) => Number(b.clubId === l.user) - Number(a.clubId === l.user))
             .map((p) => ({ p }))}
           id={(r: { p: Player }) => r.p.id}
-          empty="Everyone is healthy."
+          selected={(r) => r.p.clubId === l.user}
+          empty="Everyone in the league is healthy."
           cols={[
             nameCol(l),
+            clubCol(l),
             ...basicCols<{ p: Player }>(l),
             { key: "what", label: "Injury", text: true, value: (r) => r.p.injury!.description },
             {
@@ -298,7 +325,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     kind === "Ratings" ? true : (r.p.position === "G") === (kind === "Goalies"),
   );
   return (
-    <>
+    <div className="fx-fill">
       <Tabs
         label="Player columns"
         list={["Skaters", "Goalies", "Ratings"] as const}
@@ -335,13 +362,15 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
                   title: "0 to 100",
                   value: (r: Row) => moraleOf(r.p),
                 },
-                ...dealCols<Row>(),
-                ...(kind === "Goalies" ? goalieCols<Row>() : skaterCols<Row>()),
+                // Contracts and Analytics have the rest, so a row fits beside the card.
+                ...(kind === "Goalies"
+                  ? goalieCols<Row>()
+                  : skaterCols<Row>().filter((c) => !["sp", "xg", "drawn", "pim"].includes(c.key))),
               ]),
           move,
         ].sort((a, b) => Number(b.key === "name") - Number(a.key === "name"))}
       />
-    </>
+    </div>
   );
 }
 function Development({ l }: { l: League }) {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { clubName, clubOf, money, roster } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { recordText } from "../franchise/records.mts";
@@ -19,9 +20,9 @@ export function Players({ l }: { l: League }) {
   const rows = roster(l, id).map((p) => ({ p, s: l.stats[p.id] }));
   type R = (typeof rows)[number];
   return (
-    <>
-      <div className="fx-champion">
-        <Crest club={club} size={64} />
+    <div className="fx-fill">
+      <div className="fx-champion fx-clubhead" style={{ "--spot": club.field } as CSSProperties}>
+        <Crest club={club} size={110} />
         <div>
           <Pick
             label="Club"
@@ -39,19 +40,26 @@ export function Players({ l }: { l: League }) {
           </span>
           {coach && (
             <span>
-              <StaffFace s={coach} />
               Head coach {coach.name}, rated {coach.rating}
             </span>
           )}
         </div>
+        {coach && <StaffFace s={coach} size={110} />}
       </div>
       <Table<R>
         label={clubName(club)}
         rows={rows}
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
-        cols={[nameCol(l), ...basicCols<R>(l), ...dealCols<R>(), ...skaterCols<R>()]}
+        cols={[
+          nameCol(l),
+          ...basicCols<R>(l),
+          ...dealCols<R>(),
+          ...skaterCols<R>().filter(
+            (c) => !["sp", "xg", "drawn", "blocks", "hits"].includes(c.key),
+          ),
+        ]}
       />
-    </>
+    </div>
   );
 }

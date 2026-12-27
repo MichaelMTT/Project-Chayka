@@ -6,6 +6,7 @@ import { clearlyBest, compareLimit, type Report } from "../franchise/scouting.mt
 import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { Empty } from "../ui/parts";
 import { span } from "../ui/bits";
+import { Badge } from "../ui/PlayerCard";
 import { openPlayer } from "../ui/store";
 
 export { span };
@@ -30,9 +31,12 @@ export function ProspectCompare({
   l,
   rows,
   actions,
+  note,
 }: {
   l: League;
   rows: Row[];
+  /** Instead of how to read the ranges */
+  note?: string;
   actions: (r: Row) => ReactNode;
 }) {
   if (rows.length < 2)
@@ -74,18 +78,25 @@ export function ProspectCompare({
     goalies && plain(label, (x) => (x.n.now && goalie(x) ? of(x.n.now) : "—"));
   const season = l.world?.season ?? l.season;
   return (
-    <>
+    <section className="fx-panel">
+      {note && <p>{note}</p>}
       <p className="fx-muted">
         Ranges are your scouts' estimates. Where they overlap, your scouts cannot tell yet who is
         better. Points also depend on ice time and linemates.
       </p>
-      <div className="fx-compare" role="region" aria-label="Prospect comparison" tabIndex={0}>
-        <table className="fx-table">
+      <div
+        className="fx-panel-body fx-compare"
+        role="region"
+        aria-label="Prospect comparison"
+        tabIndex={0}
+      >
+        <table className="fx-table fx-spread">
           <thead>
             <tr>
               <td />
               {rows.map((x) => (
                 <th key={x.p.id} scope="col">
+                  <Badge l={l} p={x.p} size="big" />
                   <button className="fx-name" onClick={() => openPlayer(x.p.id)}>
                     {x.p.name}
                   </button>
@@ -125,6 +136,6 @@ export function ProspectCompare({
           </tbody>
         </table>
       </div>
-    </>
+    </section>
   );
 }

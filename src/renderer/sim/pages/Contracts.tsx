@@ -19,9 +19,10 @@ import {
 import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import type { ClauseKind, League, Player } from "../franchise/types.mts";
-import { basicCols, dealCols, nameCol } from "../ui/bits";
+import { basicCols, ClubCell, dealCols, nameCol } from "../ui/bits";
 import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
+import { Grid, Panel, Top } from "../ui/Layout";
 import { Pick, Points, Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
@@ -38,7 +39,19 @@ export function Contracts({ l }: { l: League }) {
   const most = Math.max(l.config.cap, ...years.map((y) => committed(l, l.user, y)));
   return (
     <main className="work fx-page">
-      <h1>Contracts</h1>
+      <Top
+        title="Contracts"
+        tabs={<Tabs label="Contracts" list={tabs} value={tab} onChange={setTab} />}
+        note={
+          !l.config.capGrowth
+            ? undefined
+            : next
+              ? forecastText(l, next)
+              : ["Regular season", "Playoffs"].includes(l.phase)
+                ? `The cap is ${money(l.config.cap)}. The league gives a forecast for next season on January 15.`
+                : `The cap is ${money(l.config.cap)}.`
+        }
+      />
       <dl className="fx-facts fx-facts-row">
         {(
           [
@@ -57,28 +70,20 @@ export function Contracts({ l }: { l: League }) {
             <dd data-bad={(k === "Cap space" && v < 0) || undefined}>{money(v)}</dd>
           </div>
         ))}
+        {l.config.nhlRules && (
+          <div title="Pending offer sheets and arbitration count too">
+            <dt>Contract slots</dt>
+            <dd>
+              {cap.contracts} of {contractLimit}
+            </dd>
+          </div>
+        )}
       </dl>
-      {!!l.config.capGrowth && (
-        <p className="fx-muted">
-          {next
-            ? forecastText(l, next)
-            : ["Regular season", "Playoffs"].includes(l.phase)
-              ? `The cap is ${money(l.config.cap)}. The league gives a forecast for next season on January 15.`
-              : `The cap is ${money(l.config.cap)}.`}
-        </p>
-      )}
-      {l.config.nhlRules && (
-        <p>
-          {cap.contracts} of {contractLimit} contract slots used, including pending offer sheets and
-          arbitration.
-        </p>
-      )}
       {cap.floorShortfall > 0 && (
         <p className="fx-alert">You are {money(cap.floorShortfall)} under the cap floor.</p>
       )}
-      <Tabs label="Contracts" list={tabs} value={tab} onChange={setTab} />
       {tab === "Payroll" && (
-        <>
+        <div className="fx-fill">
           <div
             className="fx-outlook"
             role="img"
@@ -89,10 +94,10 @@ export function Contracts({ l }: { l: League }) {
             {years.map((y) => (
               <div key={y}>
                 <span>{seasonLabel(l.season + y)}</span>
+                <b>{money(committed(l, l.user, y))}</b>
                 <i>
                   <i style={{ width: (committed(l, l.user, y) / most) * 100 + "%" }} />
                 </i>
-                <b>{money(committed(l, l.user, y))}</b>
               </div>
             ))}
           </div>
@@ -165,10 +170,10 @@ export function Contracts({ l }: { l: League }) {
               },
             ]}
           />
-        </>
+        </div>
       )}
       {tab === "Payroll" && keptBy(l, l.user).length > 0 && (
-        <section>
+        <section className="fx-kept">
           <h2>Salary you still pay</h2>
           <ul className="fx-list">
             {keptBy(l, l.user).map((r) => (
@@ -245,6 +250,7 @@ export function Contracts({ l }: { l: League }) {
               label: "Club",
               text: true,
               value: (r) => clubOf(l, r.c.id).city + " " + r.c.nickname,
+              show: (r) => <ClubCell l={l} id={r.c.id} full />,
             },
             { key: "count", label: "Players", value: (r) => r.cap.count },
             {
