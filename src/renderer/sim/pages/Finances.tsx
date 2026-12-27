@@ -75,7 +75,7 @@ export function Finances({ l }: { l: League }) {
           <dd data-bad={result(end) < 0 || undefined}>{money(result(end))}</dd>
         </div>
         <div>
-          <dt>Average crowd</dt>
+          <dt>Average attendance</dt>
           <dd>
             {now.gates
               ? `${crowd(now).toLocaleString("en-US")} (${percent(crowd(now) / economy.arena)})`
@@ -156,7 +156,7 @@ export function Finances({ l }: { l: League }) {
           { key: "foe", label: "Against", text: true, value: (r) => clubOf(l, r.g.away).short },
           {
             key: "crowd",
-            label: "Crowd",
+            label: "Attendance",
             value: (r) => r.crowd,
             show: (r) => r.crowd.toLocaleString("en-US"),
           },
@@ -183,7 +183,7 @@ export function Finances({ l }: { l: League }) {
             value: (b) => b.season,
             show: (b) => season(b.season) + (b.since ? `, from ${shortDate(b.since)}` : ""),
           },
-          { key: "crowd", label: "Average crowd", value: crowd },
+          { key: "crowd", label: "Average attendance", value: crowd },
           ...(["tickets", "players"] as const).map((k) => ({
             key: k,
             label: names[k],

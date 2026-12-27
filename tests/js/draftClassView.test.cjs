@@ -59,14 +59,14 @@ test("the text names positions, no player and no rating", async () => {
   const v = (top, depth, words) => ({
     top,
     depth,
-    positions: ["Centres", "Wingers", "Defenders", "Goalies"].map((name, i) => ({
+    positions: ["Centres", "Wingers", "Defensemen", "Goalies"].map((name, i) => ({
       name,
       word: words[i],
     })),
   });
   assert.equal(
     x.classText(v("Strong", "Usual", ["Strong", "Usual", "Strong", "Weak"])),
-    "Strong at the top, with the usual depth. Many good centres and defenders, few good goalies.",
+    "Strong at the top, with the usual depth. Many good centres and defensemen, few good goalies.",
   );
   assert.equal(
     x.classText(v("Usual", "Weak", ["Usual", "Usual", "Usual", "Usual"])),

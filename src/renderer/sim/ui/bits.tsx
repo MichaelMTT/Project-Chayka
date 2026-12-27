@@ -128,7 +128,7 @@ export const skaterCols = <T extends S>(): Col<T>[] => [
   {
     key: "drawn",
     label: "PD",
-    title: "Penalty minutes drawn. Counted since match engine 0.6.0",
+    title: "Penalty minutes drawn. Counted since game engine 0.6.0",
     value: (r) => r.s?.drawn,
   },
   {

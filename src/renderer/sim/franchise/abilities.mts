@@ -66,7 +66,7 @@ export const abilities: Record<AbilityKey, Kind> = {
   },
   hands: {
     name: "Soft hands",
-    about: "Keeps the puck when a defender reaches.",
+    about: "Keeps the puck when an opponent reaches.",
     who: "CWD",
     from: ["puck"],
     rare: { D: 0.3 },

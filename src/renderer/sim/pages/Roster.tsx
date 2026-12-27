@@ -23,7 +23,8 @@ import {
 import { moraleOf } from "../franchise/morale.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
-import { assistantRoster, coaching, nextUserGame } from "../franchise/season.mts";
+import { RosterPlan } from "./RosterPlan";
+import { coaching, nextUserGame } from "../franchise/season.mts";
 import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
 import { InstructionTable, MatchupForm, TacticsForm } from "../match/Coach";
 import { basicCols, dealCols, goalieCols, nameCol, potentialCol, skaterCols } from "../ui/bits";
@@ -52,6 +53,7 @@ const sheet = (p: Player): PlayerSheet => ({
 });
 export function Roster({ l }: { l: League }) {
   const [tab, setTab] = useTab("Roster", tabs);
+  const [asking, setAsking] = useState(false);
   const club = clubOf(l, l.user);
   const own = useMemo(() => roster(l, l.user), [l]);
   const edit = (f: (c: typeof club) => void) =>
@@ -72,10 +74,11 @@ export function Roster({ l }: { l: League }) {
         <span className="fx-muted">
           {own.length} of {l.config.roster} players
         </span>
-        <button onClick={() => act(assistantRoster, "The assistant checked the roster.")}>
-          Ask the assistant to fix the roster
+        <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
+          Ask the assistant
         </button>
       </div>
+      {asking && <RosterPlan l={l} close={() => setAsking(false)} />}
       <Tabs label="Roster" list={tabs} value={tab} onChange={setTab} />
       {tab === "Players" && <Players l={l} list={own} />}
       {tab === "Affiliate" && <Players l={l} list={roster(l, l.user, "minors")} minors />}
@@ -101,7 +104,7 @@ export function Roster({ l }: { l: League }) {
         <>
           <p className="fx-muted">
             These go to the simulation engine at the start of every game. You can change them from
-            the bench during a match.
+            the bench during a game.
           </p>
           <TacticsForm
             value={club.tactics}

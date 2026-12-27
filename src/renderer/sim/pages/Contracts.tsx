@@ -248,7 +248,7 @@ export function Contracts({ l }: { l: League }) {
             },
             {
               key: "dead",
-              label: "Buyouts and kept salary",
+              label: "Buyouts and retained salary",
               value: (r) => r.cap.dead + r.cap.retained,
               show: (r) => money(r.cap.dead + r.cap.retained),
             },

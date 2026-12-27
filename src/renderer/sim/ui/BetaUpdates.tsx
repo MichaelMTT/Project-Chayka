@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 type Status = {
+  transfer?: { bytes: number; total: number; speed: number; seconds: number | null };
   installed: string;
   login: string;
   busy: boolean;
@@ -37,7 +38,7 @@ export function BetaUpdates() {
     };
   }, [api, status?.busy]);
   if (!api || !status) return null;
-  const { busy, login, installed, tag, message } = status;
+  const { transfer, busy, login, installed, tag, message } = status;
   async function run(name: string) {
     report(false);
     set((s) => s && { ...s, busy: true });
@@ -76,6 +77,25 @@ export function BetaUpdates() {
           Releases
         </button>
       </div>
+      {transfer && transfer.total > 0 && (
+        <div>
+          <progress
+            style={{ width: "100%" }}
+            aria-label="Update download"
+            value={transfer.bytes}
+            max={transfer.total}
+          />
+          <small>
+            {Math.floor((100 * transfer.bytes) / transfer.total)}% ·{" "}
+            {(transfer.bytes / 1e6).toFixed(2)} / {(transfer.total / 1e6).toFixed(2)} MB ·{" "}
+            {transfer.seconds === 0
+              ? "Verifying files…"
+              : transfer.seconds === null
+                ? "Estimating time…"
+                : `${transfer.speed < 1000000 ? Math.ceil(transfer.speed / 1000) + " KB" : (transfer.speed / 1e6).toFixed(1) + " MB"}/s · About ${transfer.seconds >= 60 ? Math.ceil(transfer.seconds / 60) + " min" : transfer.seconds + " s"} left`}
+          </small>
+        </div>
+      )}
       <p role="status">
         {error
           ? "Update service unavailable. Try restarting Chayka."
