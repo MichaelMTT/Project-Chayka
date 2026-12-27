@@ -282,3 +282,21 @@ test("a change late in the third period is quick and leaves the screen time to d
   assert.ok(gap < 500, `the longest gap was ${gap.toFixed(0)} ms`);
   c.close();
 });
+
+test("in the highlight modes a goal's replay comes before the next goal", async () => {
+  const x = await load();
+  const c = await x.MatchController.open(x.liveEngine, x.labGame("league", 5), {
+    mode: "Goals only",
+    speed: 8,
+  });
+  c.play(true);
+  let shown = 0;
+  await until(c, () => {
+    if (c.replay) shown++;
+    // Nothing of a later goal's scene has been seen when the replay starts.
+    if (c.replay) assert.ok(c.seen <= c.replay.event.t + 7, `${c.seen} after ${c.replay.event.t}`);
+    return c.over;
+  });
+  assert.ok(shown > 0);
+  c.close();
+});

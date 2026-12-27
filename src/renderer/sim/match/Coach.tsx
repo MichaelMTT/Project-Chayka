@@ -301,7 +301,18 @@ export function Coach({
     setDraft(structuredClone(sent.lines));
   };
   const live = !match.finished;
-  const goalie = state.goalies[i];
+  // While the game is paused its state is from before a change made at this moment.
+  const now = match.receipts.filter(
+    (r) => r.side === side && r.status === "accepted" && r.at >= state.t - 1e-6,
+  );
+  const net = now.map((r) => r.command).find((c) => c.type === "empty-net");
+  const empty = net ? net.pulled : state.netEmpty[i];
+  const timeouts = now.some((r) => r.command.type === "timeout") ? 0 : state.timeouts[i];
+  const swap = now
+    .filter((r) => r.applies === "immediately")
+    .map((r) => r.command)
+    .find((c) => c.type === "goalie");
+  const goalie = swap ? swap.playerId : state.goalies[i];
   const recent = match.receipts.filter((r) => r.side === side).slice(0, 4);
   const took = (r: (typeof recent)[number]) => {
     const e = match.effect(r);
@@ -409,11 +420,7 @@ export function Coach({
                   <span>
                     <b>{p.name}</b>
                     <small>
-                      {p.id === goalie
-                        ? state.netEmpty[i]
-                          ? "On the bench, net empty"
-                          : "In goal"
-                        : "Backup"}
+                      {p.id === goalie ? (empty ? "On the bench, net empty" : "In goal") : "Backup"}
                     </small>
                   </span>
                   <button
@@ -427,18 +434,18 @@ export function Coach({
             <div>
               <span>
                 <b>Empty net</b>
-                <small>{state.netEmpty[i] ? "Extra skater on" : "Goalie in"}</small>
+                <small>{empty ? "Extra skater on" : "Goalie in"}</small>
               </span>
-              <button onClick={() => send({ type: "empty-net", pulled: !state.netEmpty[i] })}>
-                {state.netEmpty[i] ? "Put the goalie back" : "Pull the goalie"}
+              <button onClick={() => send({ type: "empty-net", pulled: !empty })}>
+                {empty ? "Put the goalie back" : "Pull the goalie"}
               </button>
             </div>
             <div>
               <span>
                 <b>Timeout</b>
-                <small>{state.timeouts[i]} left</small>
+                <small>{timeouts} left</small>
               </span>
-              <button disabled={!state.timeouts[i]} onClick={() => send({ type: "timeout" })}>
+              <button disabled={!timeouts} onClick={() => send({ type: "timeout" })}>
                 Call timeout
               </button>
             </div>

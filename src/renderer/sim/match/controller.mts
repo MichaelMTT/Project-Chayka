@@ -181,7 +181,10 @@ export class MatchController {
     if (this.mode === "Instant") to = this.tape.done ? this.tape.end : this.time;
     else if (this.mode !== "Full match") {
       const w = this.tape.next(this.time, this.mode);
-      if (w) to = Math.max(to, w.from);
+      // A goal keeps the screen until its banner is gone, then its replay comes, then the next one.
+      if (this.goal && w && w.from > to) to = this.time;
+      else if (w) to = Math.max(to, w.from);
+      else if (this.goal) to = this.tape.done ? Math.min(to, this.tape.end) : this.time;
       else to = this.tape.done ? this.tape.end : this.time;
     }
     const limit = this.tape.done ? this.tape.end : Math.max(this.time, this.tape.end - 0.2);
