@@ -1,8 +1,28 @@
-import { longDate, shortDate } from "../franchise/core.mts";
-import { named, subjectOf, type Subject } from "../franchise/subjects.mts";
-import type { League, News } from "../franchise/types.mts";
-import { Empty, Tabs } from "../ui/parts";
-import { act, keep, openPage, openPlayer, useFranchise, useTab, type Page } from "../ui/store";
+import { ArrowLeftRight, Binoculars, FileText, HeartPulse, Shield, Trophy } from "lucide-react";
+import { clubName, longDate, shortDate } from "../franchise/core.mts";
+import { questionOf, questions } from "../franchise/agenda.mts";
+import {
+  aroundLeague,
+  named,
+  namedClubs,
+  subjectOf,
+  type Subject,
+} from "../franchise/subjects.mts";
+import type { Club, League, News, Player } from "../franchise/types.mts";
+import { Badge, ClubSpotlight, PlayerList, Spotlight } from "../ui/PlayerCard";
+import { ClubTag, Empty, Tabs } from "../ui/parts";
+import { Answer } from "./Answer";
+import {
+  act,
+  keep,
+  openClub,
+  openPage,
+  openPlayer,
+  propose,
+  useFranchise,
+  useTab,
+  type Page,
+} from "../ui/store";
 
 const kinds = [
   "All",
@@ -15,7 +35,8 @@ const kinds = [
   "Scouting",
 ] as const;
 const fits = (n: News, kind: (typeof kinds)[number]) =>
-  kind === "All" || (kind === "Unread" ? !n.read : n.kind === kind);
+  kind === "All" ||
+  (kind === "Unread" ? !n.read : aroundLeague(n) ? kind === "League" : n.kind === kind);
 const read = (l: League, test: (n: News) => boolean): League => ({
   ...l,
   news: l.news.map((n) => (test(n) ? { ...n, read: true } : n)),
@@ -31,10 +52,12 @@ export function Inbox({ l }: { l: League }) {
   const [kind, setKind] = useTab("Inbox", kinds);
   const id = useFranchise((s) => s.tab[open]);
   const unread = l.news.filter((n) => !n.read).length;
-  const now = l.news.find((n) => String(n.id) === id);
+  // The newest message is open until another is chosen, and stays unread until then.
+  const picked = l.news.find((n) => String(n.id) === id);
+  const now = picked;
   // A message that was just read stays in the list of unread ones until another is chosen.
   const list = l.news.filter((n) => fits(n, kind) || (n === now && kind === "Unread"));
-  const shown = now && list.includes(now) ? now : undefined;
+  const shown = now && list.includes(now) ? now : list[0];
   const choose = (n: News) => {
     keep(open, String(n.id));
     if (!n.read) act((x) => read(x, (m) => m.id === n.id));
@@ -65,6 +88,7 @@ export function Inbox({ l }: { l: League }) {
                   data-new={!n.read || undefined}
                   onClick={() => choose(n)}
                 >
+                  <Sender l={l} n={n} />
                   <strong>
                     {!n.read && <span className="sr-only">Unread: </span>}
                     {n.title}
@@ -75,7 +99,7 @@ export function Inbox({ l }: { l: League }) {
               </li>
             ))}
           </ul>
-          {shown ? <Message key={shown.id} l={l} n={shown} /> : <Empty>Choose a message.</Empty>}
+          <Message key={shown.id} l={l} n={shown} />
         </div>
       ) : (
         <Empty>
@@ -85,69 +109,181 @@ export function Inbox({ l }: { l: League }) {
     </main>
   );
 }
+/** The face of the player a message is about, or a sign for its kind */
+function Sender({ l, n }: { l: League; n: News }) {
+  const p = n.playerId ? l.players[n.playerId] : undefined;
+  const Icon = signs[n.kind];
+  return p ? (
+    <Badge l={l} p={p} />
+  ) : (
+    <span className="fx-badge">
+      <Icon size={20} aria-hidden="true" />
+    </span>
+  );
+}
+const signs = {
+  Club: Shield,
+  League: Trophy,
+  Trade: ArrowLeftRight,
+  Injury: HeartPulse,
+  Contract: FileText,
+  Scouting: Binoculars,
+};
 function Message({ l, n }: { l: League; n: News }) {
   const about = subjectOf(l, n);
-  const others = named(l, n).filter((p) => about.kind !== "player" || p.id !== about.id);
+  const asks = questionOf(l, n);
+  const players = named(l, n),
+    clubs = namedClubs(l, n);
+  const main = (n.playerId && l.players[n.playerId]) || players[0];
+  const others = players.filter((p) => p !== main);
+  // Most messages name the user's club, so another one says more.
+  const club = main ? undefined : (clubs.find((c) => c.id !== l.user) ?? clubs[0]);
   return (
     <article className="fx-letter" aria-label="Message">
-      <p className="fx-muted">
-        {n.kind}, {longDate(n.date)}
-      </p>
-      <h2>{n.title}</h2>
-      <p>{n.body}</p>
-      <div className="fx-actions">
-        <button className="primary" onClick={() => openSubject(about)}>
-          Open {subjectText(about)}
-        </button>
-      </div>
-      {others.length > 0 && (
-        <>
-          <h3>Players named</h3>
+      <div>
+        <p className="fx-muted">
+          {n.kind}, {longDate(n.date)}
+        </p>
+        <h2>
+          <button
+            className="fx-name"
+            title={`Open ${subjectText(about)}`}
+            onClick={() => openSubject(about)}
+          >
+            {n.title}
+          </button>
+        </h2>
+        <p>
+          <Linked l={l} text={n.body} players={players} clubs={clubs} />
+        </p>
+        {asks && <Answer key={asks.id} l={l} q={asks} />}
+        {(about.kind !== "player" || about.id !== main?.id) && (
           <div className="fx-actions">
-            {others.map((p) => (
-              <button key={p.id} onClick={() => openPlayer(p.id)}>
-                {p.name}
-              </button>
-            ))}
+            <button className="primary" onClick={() => openSubject(about)}>
+              Open {subjectText(about)}
+            </button>
           </div>
-        </>
+        )}
+        {main && clubs.length > 0 && (
+          <div className="fx-actions">
+            {clubs
+              .filter((c) => c.id !== main.clubId)
+              .map((c) => (
+                <button key={c.id} onClick={() => openClub(c.id)}>
+                  <ClubTag club={c} full />
+                </button>
+              ))}
+          </div>
+        )}
+        {others.length > 0 && (
+          <>
+            <h3>Also in this message</h3>
+            <PlayerList l={l} list={others} />
+          </>
+        )}
+      </div>
+      {main ? (
+        <Spotlight l={l} p={main}>
+          {main.clubId && ["club", "minors", "rights"].includes(main.status) && (
+            <button onClick={() => propose(main.id)}>
+              {main.clubId === l.user ? "Offer in a trade" : "Propose a trade"}
+            </button>
+          )}
+        </Spotlight>
+      ) : (
+        club && <ClubSpotlight l={l} id={club.id} />
       )}
     </article>
   );
 }
-/** The newest messages, for the home page */
-export function LatestNews({ l }: { l: League }) {
-  const unread = l.news.filter((n) => !n.read).length;
+/** The text of a message, where every player and club it names can be opened */
+function Linked(o: { l: League; text: string; players: Player[]; clubs: Club[] }) {
+  const open = new Map<string, () => void>([
+    ...o.clubs.flatMap((c): [string, () => void][] => [
+      [clubName(c), () => openClub(c.id)],
+      [c.short, () => openClub(c.id)],
+    ]),
+    ...o.players.map((p): [string, () => void] => [p.name, () => openPlayer(p.id)]),
+  ]);
+  if (!open.size) return o.text;
+  // The longest first, so a full name is not cut into its parts.
+  const names = [...open.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = o.text.split(new RegExp(`(?<![\\p{L}])(${names.join("|")})(?![\\p{L}])`, "u"));
+  return parts.map((part, i) =>
+    i % 2 ? (
+      <button key={i} className="fx-name" onClick={open.get(part)}>
+        {part}
+      </button>
+    ) : (
+      part
+    ),
+  );
+}
+/** The top of the home page: what waits for an answer, then the newest messages */
+export function HomeInbox({ l }: { l: League }) {
+  const unread = l.news.filter((n) => !n.read).length,
+    waiting = questions(l);
   return (
-    <section>
+    <section className="fx-homebox" aria-label="Inbox">
       <h2>
         Inbox {unread > 0 && <span className="fx-count">{unread}</span>}
         <button onClick={() => openPage("Inbox")}>All messages</button>
       </h2>
-      {l.news.length ? (
-        <ul className="fx-news" tabIndex={0} aria-label="Newest messages">
-          {l.news.slice(0, 12).map((n) => (
+      {waiting.length > 0 && (
+        <div className="fx-answers">
+          {waiting.map((q) => (
+            <Answer key={q.id} l={l} q={q} />
+          ))}
+        </div>
+      )}
+      <div className="fx-columns">
+        <Latest
+          l={l}
+          title="Your club"
+          list={l.news.filter((n) => !aroundLeague(n))}
+          none="Nothing yet. News about your club arrives here."
+        />
+        <Latest
+          l={l}
+          title="Around the league"
+          list={l.news.filter(aroundLeague)}
+          none="No league news yet."
+        />
+      </div>
+    </section>
+  );
+}
+function Latest(o: { l: League; title: string; list: News[]; none: string }) {
+  return (
+    <div>
+      <h3>{o.title}</h3>
+      {o.list.length ? (
+        <ul className="fx-news">
+          {o.list.slice(0, 4).map((n) => (
             <li key={n.id} data-new={!n.read || undefined}>
-              <time>{shortDate(n.date)}</time>
+              <Sender l={o.l} n={n} />
               <div>
                 <strong>
                   <button
                     onClick={() => {
                       if (!n.read) act((x) => read(x, (m) => m.id === n.id));
-                      openSubject(subjectOf(l, n));
+                      openSubject(subjectOf(o.l, n));
                     }}
                   >
                     {n.title}
                   </button>
                 </strong>
-                <span>{n.body}</span>
+                <span title={n.body}>{n.body}</span>
               </div>
+              <time dateTime={n.date}>{shortDate(n.date)}</time>
             </li>
           ))}
         </ul>
       ) : (
-        <Empty>Nothing yet. News about your club arrives here.</Empty>
+        <Empty>{o.none}</Empty>
       )}
-    </section>
+    </div>
   );
 }

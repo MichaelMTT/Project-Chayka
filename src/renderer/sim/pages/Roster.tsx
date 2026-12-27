@@ -20,6 +20,8 @@ import { coaching, nextUserGame } from "../franchise/season.mts";
 import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
 import { InstructionTable, MatchupForm, TacticsForm } from "../match/Coach";
 import { basicCols, dealCols, goalieCols, nameCol, skaterCols } from "../ui/bits";
+import { Spotlight } from "../ui/PlayerCard";
+import { Sure } from "../ui/Sure";
 import { LineEditor } from "../ui/LineEditor";
 import { Empty, Rating, Tabs } from "../ui/parts";
 import { act, useTab } from "../ui/store";
@@ -46,6 +48,7 @@ const sheet = (p: Player): PlayerSheet => ({
 export function Roster({ l }: { l: League }) {
   const [tab, setTab] = useTab("Roster", tabs);
   const [asking, setAsking] = useState(false);
+  const [seen, setSeen] = useState("");
   const club = clubOf(l, l.user);
   const own = useMemo(() => roster(l, l.user), [l]);
   const edit = (f: (c: typeof club) => void) =>
@@ -83,11 +86,17 @@ export function Roster({ l }: { l: League }) {
                 Select a spot, then the player who takes it. Every change saves at once.
               </span>
             </div>
-            <LineEditor
-              lines={lines}
-              players={fit.map(sheet)}
-              onChange={(x) => act((n) => setLines(n, x))}
-            />
+            <div className="fx-stage">
+              <div>
+                <LineEditor
+                  lines={lines}
+                  players={fit.map(sheet)}
+                  onChange={(x) => act((n) => setLines(n, x))}
+                  onPoint={setSeen}
+                />
+                <Spotlight l={l} p={l.players[seen] ?? l.players[lines.forwards[0][1]]} />
+              </div>
+            </div>
           </>
         ) : (
           <Empty>You need 18 skaters and 2 goalies who can play to set lines.</Empty>
@@ -96,7 +105,7 @@ export function Roster({ l }: { l: League }) {
         <>
           <p className="fx-muted">
             These go to the simulation engine at the start of every game. You can change them from
-            the bench during a match.
+            the bench during a game.
           </p>
           <TacticsForm
             value={club.tactics}
@@ -169,24 +178,23 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
       ) : l.waivers.some((w) => w.playerId === p.id) ? (
         <span className="fx-muted">On waivers</span>
       ) : (
-        <button
+        <Sure
           disabled={!healthy(l, p)}
           title={needsWaivers(l, p) ? "Has to clear waivers" : "Does not need waivers"}
-          onClick={() => {
-            if (
-              !needsWaivers(l, p) ||
-              confirm(`${p.name} has to clear waivers. Another club may claim them. Continue?`)
+          when={needsWaivers(l, p)}
+          ask={`${p.name} has to clear waivers. Another club may claim them.`}
+          yes="Send down"
+          run={() =>
+            act(
+              (x) => sendDown(x, p.id),
+              needsWaivers(l, p)
+                ? `${p.name} is on waivers until tomorrow.`
+                : `${p.name} sent to the affiliate.`,
             )
-              act(
-                (x) => sendDown(x, p.id),
-                needsWaivers(l, p)
-                  ? `${p.name} is on waivers until tomorrow.`
-                  : `${p.name} sent to the affiliate.`,
-              );
-          }}
+          }
         >
           Send down
-        </button>
+        </Sure>
       ),
   };
   const ratings: Col<Row>[] = (

@@ -21,7 +21,7 @@ const usual = {
   G: [2, 6],
 } satisfies Record<string, [number, number]>;
 const size = 248;
-const names = { C: "Centres", W: "Wingers", D: "Defenders", G: "Goalies" } as const;
+const names = { C: "Centres", W: "Wingers", D: "Defensemen", G: "Goalies" } as const;
 const mean = (list: Player[]) =>
   list.reduce((n, p) => n + p.potential, 0) / Math.max(1, list.length);
 

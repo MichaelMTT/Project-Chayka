@@ -5,6 +5,7 @@ import { dismiss, hire } from "../franchise/season.mts";
 import { AVERAGE, brings, STAND_IN } from "../franchise/staff.mts";
 import type { League, Staff } from "../franchise/types.mts";
 import { Rating, StaffFace } from "../ui/parts";
+import { Sure } from "../ui/Sure";
 import { act } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
@@ -78,14 +79,13 @@ export function StaffPage({ l }: { l: League }) {
             label: "",
             value: () => null,
             show: (s) => (
-              <button
-                onClick={() =>
-                  confirm(`Release ${s.name}?`) &&
-                  act((x) => dismiss(x, s.id), `${s.name} released.`)
-                }
+              <Sure
+                ask={`Release ${s.name}?`}
+                yes="Release"
+                run={() => act((x) => dismiss(x, s.id), `${s.name} released.`)}
               >
                 Release
-              </button>
+              </Sure>
             ),
           },
         ]}

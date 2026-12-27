@@ -1,10 +1,11 @@
-import { type CSSProperties, useMemo } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import {
   clubName,
   clubOf,
   available,
   money,
   averageOverall,
+  overall,
   roster,
   shortDate,
 } from "../franchise/core.mts";
@@ -18,11 +19,13 @@ import {
   threes,
 } from "../franchise/records.mts";
 import { blocker, nextUserGame, linesNow, stageOf, userGame } from "../franchise/season.mts";
-import type { Game, League } from "../franchise/types.mts";
-import { ClubCell, Name } from "../ui/bits";
-import { Crest, Empty } from "../ui/parts";
+import type { Game, League, Player, SeasonLine } from "../franchise/types.mts";
+import { ClubCell } from "../ui/bits";
+import { PlayerList, Portrait } from "../ui/PlayerCard";
+import { Crest, Empty, Tabs } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
-import { LatestNews } from "./Inbox";
+import { HomeInbox } from "./Inbox";
+import { Matchup, WhoToWatch } from "./Preview";
 import { ScenarioStatus } from "./Scenarios";
 import { finishText, otherColumns, outcome } from "../franchise/eras.mts";
 
@@ -54,6 +57,10 @@ export function Home({ l }: { l: League }) {
     .filter((x) => x.p.position === "G")
     .sort((a, b) => b.s.gp - a.s.gp)
     .slice(0, 2);
+  const star = skaters[0];
+  const best = roster(l, l.user)
+    .sort((a, b) => overall(b) - overall(a))
+    .slice(0, 5);
   const conference = conferenceOf(l, own.conference);
   const place = Math.max(
     0,
@@ -74,79 +81,48 @@ export function Home({ l }: { l: League }) {
         </div>
       )}
       {show && (
-        <section
-          className="fx-hero"
-          style={
-            {
-              "--away": clubOf(l, show.away).field,
-              "--home": clubOf(l, show.home).field,
-            } as CSSProperties
-          }
-        >
-          {[show.away, show.home].map((id, i) => {
-            const c = clubOf(l, id),
-              r = table.find((x) => x.clubId === id)!;
-            return (
-              <div key={id} className={i ? "home-side" : "away-side"}>
-                <Crest club={c} size={150} />
-                <div>
-                  <span>{c.city}</span>
-                  <strong>{c.nickname}</strong>
-                  <p>
-                    <b>{recordText(r)}</b> {r.pts} points
-                    <span className="form-pips">
-                      {r.form.slice(-5).map((f, k) => (
-                        <i key={k} data-outcome={f}>
-                          {f}
-                        </i>
-                      ))}
-                    </span>
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-          <div className="fx-hero-center">
-            <strong>
-              {today
-                ? "Tonight"
-                : show.result
-                  ? show.result.score[1] + "–" + show.result.score[0]
-                  : shortDate(show.date)}
-            </strong>
-            <span>{stageOf(l, show)}</span>
-            {today ? (
-              <>
-                <button
-                  className="primary"
-                  disabled={!!busy || !!stop}
-                  onClick={() => void watchGame(today)}
-                >
-                  Go to the match
-                </button>
-                <button disabled={!!busy || !!stop} onClick={() => void moveOn("day")}>
-                  Simulate it
-                </button>
-              </>
-            ) : (
-              game && (
-                <button
-                  className="primary"
-                  disabled={!!busy || !!stop}
-                  onClick={() => void moveOn("game")}
-                >
-                  Go to game day
-                </button>
-              )
-            )}
-          </div>
-        </section>
+        <Matchup l={l} g={show}>
+          <strong>
+            {today
+              ? "Tonight"
+              : show.result
+                ? show.result.score[1] + "–" + show.result.score[0]
+                : shortDate(show.date)}
+          </strong>
+          <span>{stageOf(l, show)}</span>
+          {today ? (
+            <>
+              <button
+                className="primary"
+                disabled={!!busy || !!stop}
+                onClick={() => void watchGame(today)}
+              >
+                Go to the game
+              </button>
+              <button disabled={!!busy || !!stop} onClick={() => void moveOn("day")}>
+                Simulate it
+              </button>
+            </>
+          ) : (
+            game && (
+              <button
+                className="primary"
+                disabled={!!busy || !!stop}
+                onClick={() => void moveOn("game")}
+              >
+                Go to game day
+              </button>
+            )
+          )}
+          {!show.result && <button onClick={() => openGame(show.id)}>Preview</button>}
+        </Matchup>
       )}
       {stop && (
         <p className="fx-alert" role="alert">
           {stop.text} <button onClick={() => go(stop.page as Page)}>Open {stop.page}</button>
         </p>
       )}
+      <HomeInbox l={l} />
       <ScenarioStatus l={l} />
       <div className="fx-strip" aria-label="Schedule">
         {strip.map((g) => {
@@ -156,12 +132,7 @@ export function Home({ l }: { l: League }) {
           const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
           const mark = r ? outcome(l.config, us, them, r.finish) : "";
           return (
-            <button
-              key={g.id}
-              disabled={!r}
-              onClick={() => openGame(g.id)}
-              data-now={g === today || undefined}
-            >
+            <button key={g.id} onClick={() => openGame(g.id)} data-now={g === today || undefined}>
               <time>{shortDate(g.date)}</time>
               <span>
                 <Crest club={clubOf(l, foe)} size={20} /> {home ? "vs" : "at"}{" "}
@@ -213,52 +184,32 @@ export function Home({ l }: { l: League }) {
             </tbody>
           </table>
         </section>
+        {game && (
+          <section>
+            <h2>
+              Who to watch <button onClick={() => openGame(game.id)}>Preview</button>
+            </h2>
+            <WhoToWatch l={l} away={game.away} home={game.home} />
+          </section>
+        )}
         <section>
           <h2>
             Leading {own.city || own.nickname}{" "}
             <button onClick={() => go("League", "Statistics")}>Statistics</button>
           </h2>
-          {skaters.length ? (
-            <table className="fx-table">
-              <thead>
-                <tr>
-                  <th>Player</th>
-                  <th>GP</th>
-                  <th>G</th>
-                  <th>A</th>
-                  <th>PTS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {skaters.map(({ p, s }) => (
-                  <tr key={p.id}>
-                    <td>
-                      <Name l={l} p={p} />
-                    </td>
-                    <td>{s.gp}</td>
-                    <td>{s.g}</td>
-                    <td>{s.a}</td>
-                    <td>
-                      <b>{points(s)}</b>
-                    </td>
-                  </tr>
-                ))}
-                {goalies.map(({ p, s }) => (
-                  <tr key={p.id}>
-                    <td>
-                      <Name l={l} p={p} />
-                    </td>
-                    <td>{s.gp}</td>
-                    <td colSpan={2}>{recordText(s)}</td>
-                    <td>
-                      <b>{threes(savePct(s))}</b>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {star ? (
+            <>
+              <Star l={l} p={star.p} s={star.s} />
+              <PlayerList
+                l={l}
+                list={[...skaters.slice(1), ...goalies].map((x) => x.p)}
+                note={(p) =>
+                  p.position === "G" ? threes(savePct(stats[p.id])) : points(stats[p.id])
+                }
+              />
+            </>
           ) : (
-            <Empty>No games played yet.</Empty>
+            <PlayerList l={l} list={best} />
           )}
         </section>
         <section>
@@ -307,16 +258,59 @@ export function Home({ l }: { l: League }) {
           ) : (
             <Empty>Everyone can play.</Empty>
           )}
-          {l.offers.length > 0 && (
-            <p className="fx-alert">
-              {l.offers.length} trade offer{l.offers.length > 1 ? "s" : ""} waiting.{" "}
-              <button onClick={() => go("Transactions", "Offers")}>Review</button>
-            </p>
-          )}
+          <Leaders l={l} />
         </section>
-        <LatestNews l={l} />
       </div>
     </main>
+  );
+}
+/** The club's leading scorer, with a photo when there is one */
+function Star({ l, p, s }: { l: League; p: Player; s: SeasonLine }) {
+  return (
+    <button
+      className="fx-star"
+      style={{ "--spot": clubOf(l, l.user).field } as CSSProperties}
+      onClick={() => openPlayer(p.id)}
+    >
+      <Portrait l={l} p={p} size={150} />
+      <span>
+        <strong>{p.name}</strong>
+        <span>
+          <b>{s.g}</b> goals <b>{s.a}</b> assists <b>{points(s)}</b> points
+        </span>
+      </span>
+    </button>
+  );
+}
+/** Who leads the league */
+function Leaders({ l }: { l: League }) {
+  const [by, setBy] = useState<"Points" | "Goals" | "Assists">("Points");
+  const value = { Points: points, Goals: (s: SeasonLine) => s.g, Assists: (s: SeasonLine) => s.a }[
+    by
+  ];
+  const all = linesNow(l, l.user);
+  const list = Object.entries(all)
+    .filter(([id, s]) => l.players[id] && s.gp)
+    .sort(([a, x], [b, y]) => value(y) - value(x) || x.gp - y.gp || (a < b ? -1 : 1))
+    .slice(0, 5)
+    .map(([id]) => l.players[id]);
+  return (
+    <div className="fx-leaders">
+      <h2>
+        League leaders <button onClick={() => go("League", "Statistics")}>Statistics</button>
+      </h2>
+      <Tabs
+        label="League leaders"
+        list={["Points", "Goals", "Assists"] as const}
+        value={by}
+        onChange={setBy}
+      />
+      {list.length ? (
+        <PlayerList l={l} list={list} note={(p) => value(all[p.id])} />
+      ) : (
+        <Empty>No games played yet.</Empty>
+      )}
+    </div>
   );
 }
 function Score({ l, g }: { l: League; g: Game }) {
