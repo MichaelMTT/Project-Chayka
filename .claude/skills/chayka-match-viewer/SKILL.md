@@ -5,7 +5,7 @@ description: Use when working on the 2D match screen: rink drawing, playback, ca
 
 # Match viewer
 
-- `src/renderer/sim/match/controller.mts` keeps the engine a little ahead of the viewer. `playback.mts` picks what to show. `drawRink.ts` and `Rink.tsx` draw. `pose.mts` says which way a body faces, who is leaving and what gets a word on the ice. `Coach.tsx` sends commands. `MatchCentre.tsx` is the page.
+- `src/renderer/sim/match/controller.mts` keeps the engine a little ahead of the viewer. `playback.mts` picks what to show. `drawRink.ts` and `Rink.tsx` draw. `pose.mts` says which way a body faces, who is leaving and what gets a word on the ice. `Coach.tsx` sends commands. A command takes effect at the furthest moment seen: the controller throws away what was simulated past it and plays the same game up to there again. `MatchCentre.tsx` is the page.
 - Improve it, do not rebuild it.
 - The viewer never decides an outcome. It draws frames and sends commands through the engine's `send`. Watched and simulated games must give the same digest.
 - Positions are feet from centre ice, ten frames a second. Interpolate for drawing only.

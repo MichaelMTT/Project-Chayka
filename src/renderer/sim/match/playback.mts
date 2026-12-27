@@ -91,6 +91,12 @@ export class Tape {
     for (const s of b.states) this.states.push(s);
     this.done ||= b.done;
   }
+  /** Forgets everything after t, for when a coaching change makes the rest of the game a new one. */
+  cut(t: number) {
+    for (const list of [this.frames, this.events, this.states] as { t: number }[][])
+      list.length = Tape.at(list, t) + 1;
+    this.done = false;
+  }
   get end() {
     return Math.max(this.frames.at(-1)?.t ?? 0, this.events.at(-1)?.t ?? 0);
   }

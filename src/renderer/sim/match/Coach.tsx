@@ -219,6 +219,36 @@ function say(c: Command, names: (id: string) => string) {
       return "Timeout";
   }
 }
+/** The sheet as it is once the engine has the command. Net and timeout are not on it. */
+function put(sheet: TeamSheet, c: Command): TeamSheet {
+  switch (c.type) {
+    case "tactics":
+      return { ...sheet, tactics: { ...sheet.tactics, ...c.tactics } };
+    case "lines":
+      return { ...sheet, lines: structuredClone(c.lines) };
+    case "matching":
+      return { ...sheet, matching: c.rules };
+    case "instruction":
+      return {
+        ...sheet,
+        instructions: { ...sheet.instructions, [c.playerId]: c.instruction },
+      };
+    default:
+      return sheet;
+  }
+}
+/** Adds a change to those waiting. A second one for the same thing takes the place of the first. */
+export function collect(list: Command[], c: Command): Command[] {
+  const same = (x: Command) =>
+    x.type === c.type &&
+    (x.type !== "instruction" || (c.type === "instruction" && x.playerId === c.playerId));
+  const old = list.find(same);
+  const next =
+    old?.type === "tactics" && c.type === "tactics"
+      ? { ...c, tactics: { ...old.tactics, ...c.tactics } }
+      : c;
+  return old ? list.map((x) => (x === old ? next : x)) : [...list, next];
+}
 /** Every control sends a command to the engine. This panel never works out what the command does. */
 export function Coach({
   match,
@@ -230,10 +260,14 @@ export function Coach({
   state: GameState;
 }) {
   const [tab, setTab] = useState<(typeof sections)[number]>("Tactics");
-  const [sheet, setSheet] = useState<TeamSheet>(() =>
+  const [sent, setSent] = useState<TeamSheet>(() =>
     structuredClone(match.setup.teams[sideIndex(side)]),
   );
-  const [draft, setDraft] = useState<Lines>(() => structuredClone(sheet.lines));
+  /** Changes that wait to go together */
+  const [together, setTogether] = useState(false);
+  const [waiting, setWaiting] = useState<Command[]>([]);
+  const sheet = waiting.reduce(put, sent);
+  const [draft, setDraft] = useState<Lines>(() => structuredClone(sent.lines));
   const [error, setError] = useState("");
   const i = sideIndex(side),
     foe = match.setup.teams[1 - i];
@@ -242,40 +276,99 @@ export function Coach({
   const known = new Map(sheet.players.map((p) => [p.id, p]));
   const wrong = checkLines(draft, known);
   const edited = JSON.stringify(draft) !== JSON.stringify(sheet.lines);
-  async function send(command: Command, after?: (s: TeamSheet) => void) {
+  async function deliver(commands: Command[]) {
     setError("");
     try {
-      const r = await match.send(side, command);
-      if (r.status === "rejected") return setError(r.reason ?? "The engine rejected that.");
-      if (after)
-        setSheet((s) => {
-          const n = structuredClone(s);
-          after(n);
-          return n;
-        });
+      const out = await match.sendAll(side, commands);
+      const bad = out.find((r) => r.status === "rejected");
+      if (bad) setError(bad.reason ?? "The engine rejected that.");
+      setSent((s) => out.reduce((n, r) => (r.status === "accepted" ? put(n, r.command) : n), s));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
-  const live = !match.finished && !match.replay;
-  const goalie = state.goalies[i];
+  /** Goalie, net and timeout never wait for the others. */
+  const send = (c: Command) =>
+    together && put(sheet, c) !== sheet
+      ? setWaiting((list) => collect(list, c))
+      : void deliver([c]);
+  const sendAll = () => {
+    void deliver(waiting);
+    setWaiting([]);
+  };
+  const undo = () => {
+    setWaiting([]);
+    setDraft(structuredClone(sent.lines));
+  };
+  const live = !match.finished;
+  // While the game is paused its state is from before a change made at this moment.
+  const now = match.receipts.filter(
+    (r) => r.side === side && r.status === "accepted" && r.at >= state.t - 1e-6,
+  );
+  const net = now.map((r) => r.command).find((c) => c.type === "empty-net");
+  const empty = net ? net.pulled : state.netEmpty[i];
+  const timeouts = now.some((r) => r.command.type === "timeout") ? 0 : state.timeouts[i];
+  const swap = now
+    .filter((r) => r.applies === "immediately")
+    .map((r) => r.command)
+    .find((c) => c.type === "goalie");
+  const goalie = swap ? swap.playerId : state.goalies[i];
   const recent = match.receipts.filter((r) => r.side === side).slice(0, 4);
   const took = (r: (typeof recent)[number]) => {
     const e = match.effect(r);
-    if (e && r.applies !== "immediately") return "On the ice at " + clock(e.clock);
-    return "Applies " + (r.applies === "immediately" ? "now" : "at the " + r.applies);
+    if (e === "replaced") return "Replaced by a newer change";
+    if (e)
+      return `On the ice at ${periodName(e.period, match.setup.rules.playoff)} ${clock(e.clock)}`;
+    return "Applies at the " + r.applies;
   };
   return (
     <div className="mx-coach">
       <Tabs label="Coaching" list={sections} value={tab} onChange={setTab} />
+      {live && (
+        <div className="mx-how">
+          <label>
+            <input
+              type="checkbox"
+              checked={together}
+              onChange={(e) => {
+                setTogether(e.target.checked);
+                if (!e.target.checked && waiting.length) sendAll();
+              }}
+            />
+            Send changes together
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={match.whistles}
+              onChange={(e) => match.setWhistles(e.target.checked)}
+            />
+            Pause at whistles
+          </label>
+          {waiting.length > 0 && (
+            <div className="mx-send">
+              <button className="primary" onClick={sendAll}>
+                Send {waiting.length} {waiting.length === 1 ? "change" : "changes"}
+              </button>
+              <button onClick={undo}>Undo</button>
+              <span>{waiting.map((c) => say(c, names)).join(". ")}</span>
+            </div>
+          )}
+          {(match.behind || match.replay) && (
+            <p role="status">
+              You are looking back. A change applies at the furthest moment you have seen,{" "}
+              {periodName(match.front.period, match.setup.rules.playoff)} {clock(match.front.clock)}
+              .
+            </p>
+          )}
+        </div>
+      )}
       <fieldset disabled={!live}>
         <legend className="sr-only">Coaching controls</legend>
         {tab === "Tactics" && (
           <TacticsForm
             value={sheet.tactics}
-            onChange={(t) =>
-              void send({ type: "tactics", tactics: t }, (s) => Object.assign(s.tactics, t))
-            }
+            onChange={(t) => send({ type: "tactics", tactics: t })}
           />
         )}
         {tab === "Lines" && (
@@ -290,14 +383,9 @@ export function Coach({
               <button
                 className="primary"
                 disabled={!edited || wrong.length > 0}
-                onClick={() =>
-                  void send(
-                    { type: "lines", lines: draft },
-                    (s) => (s.lines = structuredClone(draft)),
-                  )
-                }
+                onClick={() => send({ type: "lines", lines: draft })}
               >
-                Send lines
+                {together ? "Add lines" : "Send lines"}
               </button>
               <button disabled={!edited} onClick={() => setDraft(structuredClone(sheet.lines))}>
                 Undo
@@ -311,12 +399,7 @@ export function Coach({
             ice={tab === "Ice time"}
             players={sheet.players}
             value={sheet.instructions}
-            onChange={(id, x) =>
-              void send(
-                { type: "instruction", playerId: id, instruction: x },
-                (s) => (s.instructions[id] = x),
-              )
-            }
+            onChange={(id, x) => send({ type: "instruction", playerId: id, instruction: x })}
           />
         )}
         {tab === "Matchups" && (
@@ -325,9 +408,7 @@ export function Coach({
             foe={foe.lines}
             names={names}
             value={sheet.matching}
-            onChange={(rules) =>
-              void send({ type: "matching", rules }, (s) => (s.matching = rules))
-            }
+            onChange={(rules) => send({ type: "matching", rules })}
           />
         )}
         {tab === "Bench" && (
@@ -339,16 +420,12 @@ export function Coach({
                   <span>
                     <b>{p.name}</b>
                     <small>
-                      {p.id === goalie
-                        ? state.netEmpty[i]
-                          ? "On the bench, net empty"
-                          : "In goal"
-                        : "Backup"}
+                      {p.id === goalie ? (empty ? "On the bench, net empty" : "In goal") : "Backup"}
                     </small>
                   </span>
                   <button
                     disabled={p.id === goalie}
-                    onClick={() => void send({ type: "goalie", playerId: p.id })}
+                    onClick={() => send({ type: "goalie", playerId: p.id })}
                   >
                     Put in goal
                   </button>
@@ -357,18 +434,18 @@ export function Coach({
             <div>
               <span>
                 <b>Empty net</b>
-                <small>{state.netEmpty[i] ? "Extra skater on" : "Goalie in"}</small>
+                <small>{empty ? "Extra skater on" : "Goalie in"}</small>
               </span>
-              <button onClick={() => void send({ type: "empty-net", pulled: !state.netEmpty[i] })}>
-                {state.netEmpty[i] ? "Put the goalie back" : "Pull the goalie"}
+              <button onClick={() => send({ type: "empty-net", pulled: !empty })}>
+                {empty ? "Put the goalie back" : "Pull the goalie"}
               </button>
             </div>
             <div>
               <span>
                 <b>Timeout</b>
-                <small>{state.timeouts[i]} left</small>
+                <small>{timeouts} left</small>
               </span>
-              <button disabled={!state.timeouts[i]} onClick={() => void send({ type: "timeout" })}>
+              <button disabled={!timeouts} onClick={() => send({ type: "timeout" })}>
                 Call timeout
               </button>
             </div>
@@ -397,7 +474,7 @@ export function Coach({
           ))
         )}
         {!recent.length && !error && !match.finished && (
-          <p>Changes go to the engine as you make them.</p>
+          <p>A change counts from the moment you are watching.</p>
         )}
       </div>
     </div>
