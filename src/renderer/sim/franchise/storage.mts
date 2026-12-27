@@ -138,6 +138,20 @@ export function checkLeague(v: unknown): League {
     !l.stats ||
     !l.config ||
     (l.config.nhlRules !== undefined && typeof l.config.nhlRules !== "boolean") ||
+    (l.config.clubIdentity !== undefined && typeof l.config.clubIdentity !== "boolean") ||
+    Object.values(l.players).some(
+      (p) => p?.estimatedRating !== undefined && typeof p.estimatedRating !== "boolean",
+    ) ||
+    Object.values(l.players).some(
+      (p) =>
+        p?.alternate !== undefined &&
+        (p.position === "G" || !["C", "LW", "RW", "LD", "RD"].includes(p.alternate)),
+    ) ||
+    Object.values(l.players).some(
+      (p) =>
+        p?.contract?.openingHit !== undefined &&
+        (!Number.isSafeInteger(p.contract.openingHit) || p.contract.openingHit < 0),
+    ) ||
     !l.scouting ||
     !l.affiliate ||
     !Number.isInteger(l.rng) ||

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { artFrom, localTeams, looksFor } from "../src/renderer/sim/franchise/art.mts";
+import { roster } from "../src/renderer/sim/franchise/core.mts";
 import assert from "node:assert/strict";
 import { quickEngine } from "./quick.mjs";
 const x = Object.assign(
@@ -8,8 +11,45 @@ const x = Object.assign(
     ),
   )),
 );
+// --supplied also checks that the offline snapshot loaded and affiliates can dress.
+let teams;
+if (process.argv.includes("--supplied")) {
+  const art = artFrom(
+    Object.fromEntries(
+      ["clubs", "teams", "nations", "players", "ratings", "coaches"].map((k) => [
+        k,
+        readFileSync("Chayka Assets/data/" + k + ".csv", "utf8"),
+      ]),
+    ),
+  );
+  teams = localTeams(art, looksFor(art, 32));
+  assert.ok(teams?.every((t) => t.current?.length));
+}
 for (const seed of [26, 27, 28]) {
-  let l = x.createLeague({ ...x.defaultConfig(), seed });
+  let l = x.createLeague({ ...x.defaultConfig(), seed }, undefined, teams);
+  if (teams) {
+    const players = Object.values(l.players).filter((p) => p.clubId);
+    const real = players.filter((p) => p.contract?.openingHit);
+    const block = x.tradeBlock(l);
+    console.log({
+      players: players.length,
+      published: real.length,
+      adjusted: real.filter((p) => p.contract.salary !== p.contract.openingHit).length,
+      alternate: players.filter((p) => p.alternate).length,
+      listed: block.length,
+      sellers: new Set(block.map((r) => r.p.clubId)).size,
+    });
+    for (const c of l.clubs) {
+      const affiliate = roster(l, c.id, "minors");
+      assert.equal(x.shortOf(affiliate), null, c.short);
+      assert.ok(
+        roster(l, c.id).filter((p) => p.position.endsWith("W") || p.alternate?.endsWith("W"))
+          .length >= 8,
+        c.short,
+      );
+      assert.ok(block.filter((r) => r.p.clubId === c.id).length <= 3);
+    }
+  }
   function opening() {
     const clubs = l.clubs
       .filter((c) => c.id !== l.user)

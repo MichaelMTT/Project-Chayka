@@ -77,6 +77,33 @@ module.exports.play = async (win) => {
      return seen.length`,
   );
   await step(
+    "hold a player and build a large trade",
+    `await press("Roster"); await press("Lines");
+     const hero = () => document.querySelector(".fx-spot-hero")?.innerText;
+     const hover = el => el.dispatchEvent(new MouseEvent("mouseover", {bubbles:true}));
+     document.querySelector(".le-spot").click(); await wait(180);
+     const held = hero();
+     hover(document.querySelectorAll(".le-spot")[3]); await wait(140);
+     if (!held || held !== hero()) throw Error("Hover changed the player being moved");
+     await press("Transactions");
+     for (let side of [0,1]) for (let j of [0,1,2,3,-1,-2,-3,-4]) {
+       [...document.querySelectorAll(".fx-assets")[side].querySelectorAll("input")].at(j).click();
+       await wait(40);
+     }
+     const selected = hero();
+     hover(document.querySelectorAll(".fx-assets label")[6]); await wait(200);
+     if (!selected || selected !== hero()) throw Error("Hover replaced the selected player");
+     const verdict = document.querySelector(".fx-verdict");
+     verdict.scrollTop = verdict.scrollHeight;
+     const actions = document.querySelector(".fx-trade-actions");
+     if (document.querySelectorAll(".fx-term").length !== 16 ||
+         actions.getBoundingClientRect().bottom > innerHeight ||
+         actions.getBoundingClientRect().top < verdict.getBoundingClientRect().bottom - 1 ||
+         [actions,verdict,...document.querySelectorAll(".fx-assets")].some(x => x.scrollWidth > x.clientWidth + 2))
+       throw Error("A large proposal does not fit");
+     await press("Clear"); await press("Home"); return "ok"`,
+  );
+  await step(
     "simulate a week",
     `const s = document.querySelector('[aria-label="Advance the calendar"]'), was = head();
      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "week");
@@ -86,6 +113,10 @@ module.exports.play = async (win) => {
      const bad = document.querySelector('.fx-message[data-error]')?.innerText;
      if (bad) throw Error(bad);
      return (window.name = head())`,
+  );
+  await step(
+    "manual save",
+    `await press("Save"); await until("saved", () => document.body.innerText.includes("Career saved."), 5000); return head()`,
   );
   await win.loadURL(win.webContents.getURL());
   await run(helpers);
