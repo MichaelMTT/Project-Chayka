@@ -104,7 +104,7 @@ export function App() {
   const exit = () => {
     if (
       !watching ||
-      confirm("Leave this match? The result is not recorded, and the game starts again next time.")
+      confirm("Leave this game? The result is not recorded, and it starts again next time.")
     )
       closeMatch();
   };
@@ -297,7 +297,7 @@ function Advance({ l }: { l: League }) {
     <div className="fx-advance" title={stop?.text}>
       {today ? (
         <button className="primary" disabled={!!stop} onClick={() => void watchGame(today)}>
-          <CalendarDays size={16} /> Match
+          <CalendarDays size={16} /> Watch game
         </button>
       ) : (
         <button className="primary" disabled={!!stop} onClick={() => void moveOn("game")}>

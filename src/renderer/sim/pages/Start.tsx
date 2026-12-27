@@ -301,7 +301,7 @@ function Create({ onBack }: { onBack: () => void }) {
             onChange={(v) => put({ bestOf: +v as Config["bestOf"] })}
           />
           <Pick
-            label="Level after 60 minutes, regular season"
+            label="Tied after 60 minutes, regular season"
             value={c.overtime ?? "3v3"}
             list={Object.keys(overtimes) as Overtime[]}
             names={Object.fromEntries(Object.entries(overtimes).map(([k, o]) => [k, o.name]))}

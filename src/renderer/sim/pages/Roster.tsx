@@ -93,7 +93,7 @@ export function Roster({ l }: { l: League }) {
         <>
           <p className="fx-muted">
             These go to the simulation engine at the start of every game. You can change them from
-            the bench during a match.
+            the bench during a game.
           </p>
           <TacticsForm
             value={club.tactics}

@@ -348,7 +348,7 @@ let opening = false;
 async function start(make: () => Promise<Open>) {
   if (opening) return;
   opening = true;
-  set({ busy: "Opening the match", error: "" });
+  set({ busy: "Opening the game", error: "" });
   try {
     get().open?.match.close();
     set({ open: await make() });

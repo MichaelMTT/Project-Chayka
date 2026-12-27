@@ -112,7 +112,7 @@ export function SettingsPage({ l }: { l: League }) {
               Results and statistics come from a stand-in engine. They are not validated.
             </p>
           )}
-          <h2>Match keys</h2>
+          <h2>Game keys</h2>
           <dl className="fx-facts">
             {[
               ["Space", "Play or pause"],
