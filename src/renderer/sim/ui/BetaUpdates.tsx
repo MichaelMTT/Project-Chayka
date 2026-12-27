@@ -82,7 +82,7 @@ export function BetaUpdates() {
           : message ||
             (busy
               ? "Waiting for GitHub…"
-              : "Optional · Use GitHub CLI to check for new betas at startup.")}
+              : "Optional · Sign in through your browser to check for new betas at startup.")}
       </p>
     </section>
   );

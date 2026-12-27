@@ -81,82 +81,56 @@ function harness(t) {
       },
     },
   };
-  h.boot = () =>
-    start(win, electron, {
-      file: __filename,
-      local: dir,
-      range: async (args, start, length) => {
-        assert.equal(args.at(-1), "Range: bytes=" + start + "-" + (start + length - 1));
-        h.ranges.push(start);
-        return h.corrupt ? Buffer.from("broken") : bodies.get(start);
-      },
-      spawn: (...args) => h.spawn(...args),
-      run: async (args) => {
-        h.requests.push(args);
-        if (args[0] === "api" && args[1] !== "user")
-          return JSON.stringify({
-            assets: [
-              { id: 10, size: 5000, name: "Project-Chayka-" + tagName.slice(1) + "-portable.zip" },
-            ],
-          });
-        if (args[0] === "api" && !h.login) throw Error("not signed in");
-        if (args[0] === "api") return h.login;
-        if (args[1] === "list") return JSON.stringify(rows);
-        assert.equal(args[1], "download");
-        assert.equal(args[2], tagName);
-        assert.ok(args.includes("MichaelMTT/Project-Chayka"));
-        const dest = args[args.indexOf("-D") + 1];
-        assert.ok(!args.includes("Project-Chayka-Setup.exe"));
-        fs.writeFileSync(
-          path.join(dest, "SHA256SUMS.txt"),
-          "# chayka-files-v1 " +
-            require("node:zlib")
-              .gzipSync(JSON.stringify({ files, version: tagName.slice(1) }))
-              .toString("base64"),
-        );
-        return "";
-      },
-    });
+  let saved = "";
+  const client = {
+    login: () => saved,
+    connect: async (show) => {
+      show("ABCD-1234");
+      saved = h.login;
+      return client.releases();
+    },
+    disconnect: () => {
+      saved = "";
+    },
+    identity: async () => {
+      h.requests.push("identity");
+      return h.login;
+    },
+    releases: async () => {
+      h.requests.push("list");
+      return rows;
+    },
+    metadata: async () => ({
+      assets: [
+        { id: 10, size: 5000, name: "Project-Chayka-" + tagName.slice(1) + "-portable.zip" },
+      ],
+    }),
+    index: async () =>
+      "# chayka-files-v1 " +
+      require("node:zlib")
+        .gzipSync(JSON.stringify({ files, version: tagName.slice(1) }))
+        .toString("base64"),
+    range: async (_, start) => {
+      h.ranges.push(start);
+      return h.corrupt ? Buffer.from("broken") : bodies.get(start);
+    },
+  };
+  h.boot = () => start(win, electron, { local: dir, client });
   h.boot();
   return h;
 }
-test("browser sign-in shows only the device code and waits for account confirmation", async (t) => {
-  const h = harness(t);
-  h.login = "";
-  const { PassThrough } = require("node:stream");
-  const child = new (require("node:events").EventEmitter)();
-  for (const n of ["stdin", "stdout", "stderr"]) child[n] = new PassThrough();
-  h.spawn = (_, args) => {
-    assert.ok(args.includes("--web"));
-    return child;
-  };
-  const pending = h.action("connect");
-  await new Promise((done) => setImmediate(done));
-  child.stderr.write("private diagnostic ABCD-");
-  child.stderr.write("1234");
-  const during = await h.action("status");
-  assert.match(during.message, /ABCD-1234/);
-  assert.doesNotMatch(during.message, /private/);
-  assert.equal(during.login, "");
-  h.login = "tester";
-  child.emit("close", 0);
-  const after = await pending;
-  assert.equal(after.login, "tester");
-  assert.doesNotMatch(after.message, /ABCD/);
-});
-test("offline until consent, startup check remembers only account, disconnect stops checks", async (t) => {
+test("offline until consent and disconnect stops startup checks", async (t) => {
   const h = harness(t);
   assert.equal(await h.action("connect", {}), undefined);
   assert.equal(h.requests.length, 0);
   assert.equal((await h.action("connect")).tag, tagName);
-  assert.equal(fs.readFileSync(path.join(h.dir, "beta-account.txt"), "utf8"), "tester");
   h.boot();
   await new Promise((done) => setImmediate(done));
   assert.equal((await h.action("status")).tag, tagName);
-  assert.equal(h.requests.length, 4);
+  assert.equal(h.requests.length, 3);
   await h.action("disconnect");
   h.boot();
-  assert.equal(h.requests.length, 4);
+  assert.equal(h.requests.length, 3);
   assert.equal((await h.action("status")).login, "");
 });
 test("an account switch cannot authorize a download", async (t) => {
@@ -164,7 +138,7 @@ test("an account switch cannot authorize a download", async (t) => {
   await h.action("connect");
   h.login = "other";
   assert.equal((await h.action("update")).tag, null);
-  assert.equal(h.requests.length, 3);
+  assert.equal(h.requests.length, 2);
 });
 test("corruption and cancelled restart leave game running", async (t) => {
   const h = harness(t);
