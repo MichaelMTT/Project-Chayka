@@ -414,6 +414,7 @@ export type League = {
   schedule: Game[];
   stats: Record<string, SeasonLine>;
   playoffStats: Record<string, SeasonLine>;
+  lotteryWins?: {id: string; year: number}[];
   series: Series[];
   picks: Pick[];
   dead: { clubId: string; playerId: string; amount: number; years: number }[];

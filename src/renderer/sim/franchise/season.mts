@@ -79,6 +79,7 @@ import {
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
 import { restrictedDay } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
+import { divisionPairs, leagueDraft } from "./postseason.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
 import { fileSeason, honour, keepNumbers } from "./legacy.mts";
@@ -310,7 +311,7 @@ function nextDay(l: League) {
       tell(l, "League", "Trade deadline", "Trades close at the end of today.");
     if (date >= dates.playoffs && l.schedule.every((g) => g.result)) openPlayoffs(l);
   } else if (l.phase === "Playoffs") scheduleSeries(l);
-  if (l.phase === "Draft" && date === dates.draft) openDraft(l);
+  if (l.phase === "Draft" && date === dates.draft) (l.config.nhlRules ? leagueDraft : openDraft)(l);
   if (date === addDays(dates.market, -2) && l.phase === "Draft") {
     keepOwn(l);
     giveChances(l);
@@ -334,27 +335,24 @@ function nextDay(l: League) {
 }
 
 // Playoffs
-const pairUp = (l: League, round: number, seeds: string[], conference: string) => {
+const pairUp = (l: League, round: number, seeds: string[], conference: string, offset = 0) => {
   for (let i = 0; i < seeds.length / 2; i++)
     l.series.push({
-      id: `${l.season}-r${round}-${conference}-${i}`,
+      id: `${l.season}-r${round}-${conference}-${i + offset}`,
       round,
       clubs: [seeds[i], seeds[seeds.length - 1 - i]],
       wins: [0, 0],
       conference,
     });
 };
-function openPlayoffs(l: League) {
+export function openPlayoffs(l: League) {
   l.phase = "Playoffs";
-  for (const name of new Set(l.clubs.map((c) => c.conference)))
-    pairUp(
-      l,
-      1,
-      conferenceOf(l, name)
-        .slice(0, l.config.playoffClubs / 2)
-        .map((r) => r.clubId),
-      name,
-    );
+  for (const name of new Set(l.clubs.map((c) => c.conference))) {
+    const ranked = conferenceOf(l,name).map(r => r.clubId);
+    const pairs = divisionPairs(l, ranked);
+    if (pairs) pairs.forEach((pair,i) => pairUp(l,1,pair,name,i));
+    else pairUp(l,1,ranked.slice(0,l.config.playoffClubs/2),name);
+  }
   settleConditions(l, "playoffs");
   const mine = l.series.find((s) => s.clubs.includes(l.user));
   tell(
@@ -425,6 +423,14 @@ function settleSeries(l: League, game: Game) {
   const rank = standings(l).map((r) => r.clubId);
   const alive = current.map((x) => x.winner!).sort((x, y) => rank.indexOf(x) - rank.indexOf(y));
   if (alive.length === 1) return closeSeason(l, alive[0], s);
+  if (s.round === 1 && divisionPairs(l, rank.filter(id => clubOf(l,id).conference === s.conference))) {
+    for (let i = 0; i < current.length; i += 2) {
+      const pair = current.slice(i,i+2).map(x => x.winner!);
+      pair.sort((a,b) => rank.indexOf(a) - rank.indexOf(b));
+      pairUp(l,2,pair,current[i].conference,i/2);
+    }
+    return;
+  }
   if (alive.length === 2) return pairUp(l, s.round + 1, alive, "Final");
   for (const name of new Set(l.clubs.map((c) => c.conference)))
     pairUp(
