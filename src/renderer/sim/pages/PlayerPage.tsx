@@ -35,6 +35,7 @@ import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCar
 import { Sure } from "../ui/Sure";
 import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
+import { PlayerEditor } from "../ui/PlayerEditor";
 import { expiring, Talks } from "./Contracts";
 import { ceilingOf, likely } from "../franchise/growth.mts";
 import { span } from "../ui/bits";
@@ -396,6 +397,9 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         )}
         {(mine || p.status === "free") && !pool && (
           <Talks key={p.id + p.contract?.years} l={l} p={p} />
+        )}
+        {l.config.commissioner && p.status !== "retired" && (
+          <PlayerEditor key={p.id + JSON.stringify([p.ratings, p.potential])} l={l} p={p} />
         )}
         {l.config.commissioner && p.contract && (
           <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />

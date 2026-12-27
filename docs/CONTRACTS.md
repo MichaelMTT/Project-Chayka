@@ -29,7 +29,7 @@ An extension is stored in `contract.next` and starts on July 1 when the running 
 - The list comes from the player's own preferences and is renewed each summer.
 - `size` without `clubs` means the source did not say which clubs. It is treated as blocking until the player agrees.
 - **Asking to waive** looks at how good the club is, the role, home, morale and the person. The answer holds 14 days, for that club only. A refusal costs 3 morale and can be asked again after 30 days. The contract does not change.
-- **Commissioner tools** (Settings) change the contract itself.
+- **Commissioner tools** (Settings) change the contract itself. Since M21 they edit ratings too.
 
 ## Trades
 

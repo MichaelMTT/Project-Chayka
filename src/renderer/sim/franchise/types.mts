@@ -207,6 +207,8 @@ export type Series = {
 };
 export type Phase = "Regular season" | "Playoffs" | "Draft" | "Free agency" | "Training camp";
 export type Config = {
+  /** How far real players start from their ratings. Left out means not at all. */
+  variation?: "Real" | "Slight" | "Large";
   /** When a regular-season game is level after 60 minutes. Left out means today's rule. */
   overtime?: Overtime;
   name: string;
