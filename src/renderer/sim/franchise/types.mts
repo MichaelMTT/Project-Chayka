@@ -133,6 +133,10 @@ export type Staff = {
   salary: number;
   years: number;
   clubId: string | null;
+  /** Offers made to them that were not enough, and until when they no longer listen */
+  talks?: { tries: number; until?: string };
+  /** Worked for the user until this summer */
+  former?: boolean;
 };
 export type Club = {
   id: string;
