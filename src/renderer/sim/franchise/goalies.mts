@@ -1,4 +1,5 @@
 import { addDays, overall } from "./core.mts";
+import { promisesNow } from "./promises.mts";
 import type { Club, Game, League } from "./types.mts";
 
 /**
@@ -17,8 +18,15 @@ const played = (l: League, clubId: string, before: string) =>
   );
 const starter = (g: Game, clubId: string) => g.result!.goalies![g.home === clubId ? 0 : 1];
 
-/** What the assistant asks of the starter in 82 games. The further the backup is behind, the more. */
+/** Goalies who were promised half of the starts this season */
+const promised = (l: League, goalies: readonly string[]) =>
+  promisesNow(l).filter((p) => p.promise!.kind === "starts" && goalies.includes(p.id));
+/**
+ * What the assistant asks of the starter in 82 games. The further the backup is behind, the more, but
+ * half of the starts go to a goalie who was promised that.
+ */
 export function usualWorkload(l: League, goalies: readonly string[]): number {
+  if (promised(l, goalies).some((p) => p.id === goalies[1])) return 41;
   const [first, second] = goalies.map((id) => overall(l.players[id]));
   return Math.round(Math.min(63, Math.max(44, 46 + 1.6 * (first - second))));
 }
@@ -32,6 +40,17 @@ export function startFor(l: League, club: Club, game: Game, goalies: readonly st
   if (game.series) return { id: first, why: "The starter plays in the playoffs" };
   const games = played(l, club.id, game.date).filter((g) => !g.series);
   const last = games.at(-1);
+  const vow = club.workload || club.id !== l.user ? undefined : promised(l, [second])[0]?.promise;
+  if (vow && last?.date !== addDays(game.date, -1)) {
+    // The promise is judged over ten games, and over five once the goalie has complained.
+    const of = vow.warned ? 5 : 10,
+      share = vow.warned ? 0.6 : 0.5;
+    const lately = vow.log.slice(1 - of);
+    const had = lately.filter(Boolean).length;
+    return had < share * (lately.length + 1)
+      ? { id: second, why: "You promised the backup half of the starts" }
+      : { id: first, why: "You promised the backup half of the starts" };
+  }
   if (last && starter(last, club.id) !== first) return { id: first, why: "The backup played last" };
   if (last?.date === addDays(game.date, -1))
     return { id: second, why: "The starter played yesterday" };

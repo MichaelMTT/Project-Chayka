@@ -104,6 +104,7 @@ export function watchPromises(
   game: Game,
   played: Record<string, { toi: number }>,
   setup?: MatchSetup,
+  thrownOut: ReadonlySet<string> = new Set(),
 ) {
   if (game.series || ![game.home, game.away].includes(l.user)) return;
   const lines =
@@ -112,8 +113,8 @@ export function watchPromises(
   for (const p of Object.values(l.players)) {
     const v = p.promise;
     if (!v || v.kind === "playoffs" || v.season !== l.season || p.clubId !== l.user) continue;
-    // Games missed through injury or a suspension are nobody's fault.
-    if (p.injury || p.suspension) continue;
+    // Games missed or cut short through injury or a suspension are nobody's fault.
+    if (p.injury || p.suspension || thrownOut.has(p.id)) continue;
     const has = (list: readonly (readonly string[])[]) =>
       Number(list.some((u) => u.includes(p.id)));
     v.log = [

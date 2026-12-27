@@ -39,8 +39,9 @@ An offer can hold one promise. It is a line in the offer, and the game checks it
 
 - Only players who want a big role, or to win, lower their price (`promiseWorth`). It counts half when it would come true anyway.
 - It runs for one season. An extension's promise starts with the new deal.
-- Games missed through injury or a suspension do not count. A game with the affiliate or in the stands does.
+- Games missed or cut short through injury or a suspension do not count. A game with the affiliate or in the stands does.
 - After 8 games the player says once if it is not being kept. It is in your inbox and the calendar. The message says until when: 21 more days. From then on only the latest 5 games count, so putting it right in time saves the promise. If not, it is broken. The Lines and Ice time pages list what you promised.
+- The assistant keeps promises (`bestLines` and `repairLines` in `lines.mts`, `startFor` in `goalies.mts`). Best lines moves as few players as it can. For minutes it goes step by step: a top line or pair, the power play, the first line, the penalty kill. An open spot goes first to whom it was promised. A goalie with a promise gets half of the starts while the assistant decides. Lines you saved are never rearranged, so a new promise needs Best lines or your own change.
 - A broken promise costs 12 morale at once and pulls morale down for as long as it is remembered, which is until the end of next season. That player asks for 10% more, and every other promise you make is worth half. A kept one adds 6 morale.
 - A trade ends a promise. Other clubs make none.
 

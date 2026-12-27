@@ -23,7 +23,7 @@ import {
 import { moraleOf } from "../franchise/morale.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
-import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
+import { bestLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
 import { IceTime } from "./IceTime";
 import { RosterPlan } from "./RosterPlan";
@@ -78,10 +78,10 @@ export function Roster({ l }: { l: League }) {
   const [seen, setSeen] = useState("");
   const club = clubOf(l, l.user);
   const own = useMemo(() => roster(l, l.user), [l]);
-  const edit = (f: (c: typeof club) => void) =>
+  const edit = (f: (c: typeof club, n: League) => void) =>
     act((x) => {
       const n = structuredClone(x);
-      f(clubOf(n, n.user));
+      f(clubOf(n, n.user), n);
       return n;
     });
   const { lines } = repairLines(l, club);
@@ -107,9 +107,12 @@ export function Roster({ l }: { l: League }) {
         (lines ? (
           <>
             <div className="fx-actions">
-              <button onClick={() => edit((c) => (c.lines = autoLines(fit)))}>Best lines</button>
+              <button onClick={() => edit((c, n) => (c.lines = bestLines(n, c)))}>
+                Best lines
+              </button>
               <span className="fx-muted">
                 Select a spot, then the player who takes it. Every change saves at once.
+                {promisesNow(l).length > 0 && " Best lines keeps your promises."}
               </span>
             </div>
             <Promised l={l} />
