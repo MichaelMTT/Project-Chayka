@@ -35,6 +35,8 @@ Take your own list from top to bottom. A session that turns out too big is split
 | **E** A bigger league | M24, M25, M13 | Full season by hand, issues | 32 named AHL clubs, and a day simulates as fast as before |
 | **F** Later | M9, M10, M14, M15 | – | – |
 
+**Decided by Michael on 2026-12-26:** scoring is tuned to the real NHL, not to NHL 27 (M22). Where the two differ, the NHL number wins.
+
 Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25 waits for M24. If yours waits, take the next one. M22, M19 and M20 each need a new engine number, one after the other. Everything else is free.
 
 ### Stage A
