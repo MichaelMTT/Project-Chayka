@@ -34,7 +34,17 @@ const moods: Record<Answer["kind"], string> = {
 const years = Array.from({ length: LONGEST }, (_, i) => String(i + 1));
 
 /** An offer to one person, with what speaks for and against it */
-function Talks({ l, s, place, close }: { l: League; s: Staff; place: number; close: () => void }) {
+function Talks({
+  l,
+  s,
+  place,
+  close,
+}: {
+  l: League;
+  s: Staff;
+  place: number;
+  close: (said?: string) => void;
+}) {
   const [terms, setTerms] = useState<Terms>(asks(s)),
     [said, setSaid] = useState<Answer | null>(null);
   const own = s.clubId === l.user,
@@ -50,6 +60,7 @@ function Talks({ l, s, place, close }: { l: League; s: Staff; place: number; clo
     });
     if (!done || !heard) return;
     const { kind, terms: wish } = heard as Answer;
+    if (kind === "Signs") return close((heard as Answer).text);
     setSaid(heard);
     if (kind === "Counters" && wish) setTerms(wish);
   };
@@ -91,7 +102,7 @@ function Talks({ l, s, place, close }: { l: League; s: Staff; place: number; clo
             <button className="primary" disabled={!!no} onClick={offer}>
               Make the offer
             </button>
-            <button onClick={close}>Close</button>
+            <button onClick={() => close()}>Close</button>
           </div>
           {said && <p role="status">{said.text}</p>}
           {no && <p className="fx-muted">{no}</p>}
@@ -111,7 +122,12 @@ function Talks({ l, s, place, close }: { l: League; s: Staff; place: number; clo
   );
 }
 export function StaffPage({ l }: { l: League }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, show] = useState<string | null>(null),
+    [signed, setSigned] = useState("");
+  const setOpen = (id: string | null, said = "") => {
+    show(id);
+    setSigned(said);
+  };
   const mine = l.staff.filter((s) => s.clubId === l.user),
     place = placesOf(l).get(l.user) ?? 0.5,
     talking = l.staff.find(
@@ -168,8 +184,15 @@ export function StaffPage({ l }: { l: League }) {
         helps skaters grow, the goalie coach goalies. Goals against are for one game.
       </p>
       {talking && (
-        <Talks key={talking.id} l={l} s={talking} place={place} close={() => setOpen(null)} />
+        <Talks
+          key={talking.id}
+          l={l}
+          s={talking}
+          place={place}
+          close={(said) => setOpen(null, said)}
+        />
       )}
+      {signed && <p role="status">{signed}</p>}
       <Table
         label="Your staff"
         rows={mine}
