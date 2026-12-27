@@ -111,7 +111,7 @@ In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`
 4. **Check what it touches.** See the table below.
 5. **Write it down.** Add one new file to `changes/`, as its [README](../changes/README.md) says. Do not edit `CHANGELOG.md` or the version. In this plan change nothing but your own session.
 6. **Check for release.** Commit, then run `node scripts/release-check.mjs`. Fix every FAIL.
-7. **Open the pull request**, titled `J2: Ability assignment`. When its checks are green, merge it yourself. A change to a file of the other one needs their yes first.
+7. **Open the pull request**, titled `J2: Ability assignment`. When its checks are green, whoever is promoting the change merges it. No review by Michael is needed. A change to a file of the other one needs their yes first.
 8. **Publish**: `gh workflow run release.yml -f level=beta`. Then start the next session.
 
 | If you changed | Also check |
@@ -126,7 +126,7 @@ In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`
 
 ## Publishing, and being ahead or behind
 
-Both of us may publish betas. Michael publishes final versions. The job tests `main` as it is at that moment, gives it the next number, builds it, plays the built game and only then publishes. If two are started together, the second waits and then counts and tests again.
+Whoever promotes a change pushes, merges and publishes it as a beta, Michael or jsim19. Nobody waits for a review. The checks have to be green. Final versions can so far only be started by the owner of the repository, because `release.yml` stops everyone else. The job tests `main` as it is at that moment, gives it the next number, builds it, plays the built game and only then publishes. If two are started together, the second waits and then counts and tests again.
 
 `scripts/release-check.mjs` looks at:
 
@@ -170,7 +170,7 @@ If the smoke test cannot start inside the sandbox, run it outside, or leave it
 to the pull request's checks and say so. Do not call it passed.
 
 Run node scripts/release-check.mjs before the pull request. When the checks are
-green, ask Michael before you merge and before you publish the beta.
+green, merge it and publish the beta. No further review is needed.
 Add files to Git by name, never with "git add -A".
 ```
 
@@ -189,7 +189,7 @@ thing only. Measure before and after with the same seeds. Change only
 jsim19's files. Say what you could not test. Never wait for Michael.
 
 Run node scripts/release-check.mjs before the pull request. When the checks are
-green, ask jsim19 before you merge and before you publish the beta.
+green, merge it and publish the beta. No further review is needed.
 Add files to Git by name, never with "git add -A".
 
 If Codex and Claude Code run at the same time, give each its own clone and its
