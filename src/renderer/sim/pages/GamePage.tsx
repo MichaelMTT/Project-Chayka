@@ -5,6 +5,7 @@ import { Moments } from "../match/Moments";
 import { Reports, periodName } from "../analytics/charts";
 import { clubName, clubOf, longDate } from "../franchise/core.mts";
 import { feedback, type Note } from "../franchise/feedback.mts";
+import { finishText } from "../franchise/eras.mts";
 import { clock } from "../franchise/records.mts";
 import type { Game, League } from "../franchise/types.mts";
 import { Crest, Empty, Tabs } from "../ui/parts";
@@ -95,7 +96,7 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
       </div>
       <h1>
         {clubOf(l, game.away).short} {r.score[1]}, {clubOf(l, game.home).short} {r.score[0]}
-        {r.finish !== "REG" && ` (${r.finish})`}
+        {r.finish !== "REG" && ` (${finishText(r.finish)})`}
       </h1>
       <p className="fx-muted">
         {longDate(game.date)}.{" "}

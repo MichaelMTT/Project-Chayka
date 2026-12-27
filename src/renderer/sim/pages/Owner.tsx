@@ -2,6 +2,7 @@ import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import {
   economy,
+  fallCost,
   goalNow,
   goalText,
   officeOf,
@@ -67,6 +68,10 @@ export function Owner({ l }: { l: League }) {
             </li>
             <li>Money above {money(l.config.cap * economy.most)} is taken out after the season.</li>
             <li>Winning the championship adds 20 trust.</li>
+            <li>
+              Falling three places or more in the league and missing the playoffs costs {fallCost}{" "}
+              trust.
+            </li>
           </ul>
         </section>
       </div>

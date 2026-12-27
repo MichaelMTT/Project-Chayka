@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { agenda, type Entry } from "../franchise/agenda.mts";
 import { addDays, clubName, clubOf, longDate, shortDate } from "../franchise/core.mts";
 import { gamesOn } from "../franchise/season.mts";
+import { finishText, outcome } from "../franchise/eras.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { Crest, Empty, Pick } from "../ui/parts";
@@ -83,8 +84,8 @@ export function Calendar({ l }: { l: League }) {
                     </em>
                   )}
                   {r && (
-                    <strong data-outcome={us > them ? "W" : r.finish === "REG" ? "L" : "OTL"}>
-                      {us > them ? "W" : r.finish === "REG" ? "L" : "OTL"} {us}–{them}
+                    <strong data-outcome={outcome(l.config, us, them, r.finish)}>
+                      {outcome(l.config, us, them, r.finish)} {us}–{them}
                     </strong>
                   )}
                   {plan.length > 0 && (
@@ -121,7 +122,8 @@ export function Calendar({ l }: { l: League }) {
                     <td>
                       {g.result ? (
                         <button onClick={() => openGame(g.id)}>
-                          Report{g.result.finish === "REG" ? "" : ", " + g.result.finish}
+                          Report
+                          {g.result.finish === "REG" ? "" : ", " + finishText(g.result.finish)}
                         </button>
                       ) : (
                         ""

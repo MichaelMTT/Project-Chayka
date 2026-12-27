@@ -6,6 +6,8 @@ import { conferences } from "../franchise/names.mts";
 import { checkConfig, createLeague, defaultConfig } from "../franchise/create.mts";
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
+import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
+import { scenarios } from "../franchise/scenarios.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import type { Config } from "../franchise/types.mts";
 import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
@@ -195,9 +197,10 @@ function Create({ onBack }: { onBack: () => void }) {
     return from ? dress(createLeague(rules, user), from) : createLeague(rules, user);
   };
   // A scenario sets its own rules, whatever was typed under the user's own.
+  const era = !!scenarios.find((s) => s.name === start)?.era;
   const fixed = useMemo(
-    () => ({ ...defaultConfig(), name: c.name, seed: c.seed }),
-    [art, own, c.name, c.seed],
+    () => ({ ...defaultConfig(), ...(!era && { name: c.name }), seed: c.seed }),
+    [art, own, era, c.name, c.seed],
   );
   function create() {
     setError("");
@@ -212,7 +215,12 @@ function Create({ onBack }: { onBack: () => void }) {
       <main className="work fx-page">
         <h1>New career</h1>
         <Tabs label="Start" list={starts} value={start} onChange={setStart} />
-        <ScenarioStart name={start} config={fixed} make={make} onBack={onBack} />
+        <ScenarioStart
+          name={start}
+          config={fixed}
+          make={era ? createLeague : make}
+          onBack={onBack}
+        />
       </main>
     );
   return (
@@ -290,6 +298,18 @@ function Create({ onBack }: { onBack: () => void }) {
             names={{ 3: "Best of 3", 5: "Best of 5", 7: "Best of 7" }}
             onChange={(v) => put({ bestOf: +v as Config["bestOf"] })}
           />
+          <Pick
+            label="Level after 60 minutes, regular season"
+            value={c.overtime ?? "3v3"}
+            list={Object.keys(overtimes) as Overtime[]}
+            names={Object.fromEntries(Object.entries(overtimes).map(([k, o]) => [k, o.name]))}
+            onChange={(v) => put({ overtime: v === "3v3" ? undefined : v })}
+          />
+          {!!overtimeOf(c).skaters && (
+            <p className="fx-muted">
+              A loss after 60 minutes gives {overtimeOf(c).loserPoint ? "one point" : "no points"}.
+            </p>
+          )}
           {amount("cap", "Salary cap")}
           {amount("floor", "Cap floor")}
           {amount("minimum", "Minimum salary")}

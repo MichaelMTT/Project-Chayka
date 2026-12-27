@@ -43,6 +43,14 @@ function check(setup: MatchSetup) {
     !Number.isInteger(setup.seed)
   )
     throw Error("Invalid match identity.");
+  const { overtime } = setup.rules;
+  if (
+    overtime &&
+    (![0, 3, 4, 5].includes(overtime.skaters) ||
+      typeof overtime.shootout !== "boolean" ||
+      (!overtime.skaters && overtime.shootout))
+  )
+    throw Error("Invalid overtime rule.");
   const within = (list: (number | undefined)[], top: number) =>
     list.every((v) => v === undefined || (Number.isFinite(v) && v >= 0 && v <= top));
   for (const t of setup.teams) {

@@ -12,6 +12,7 @@ import type {
   Tactics,
   TimedCommand,
 } from "../engine/contract.mts";
+import type { Overtime } from "./eras.mts";
 
 export type { Position, Ratings, StatLine };
 export type SeasonLine = StatLine & {
@@ -22,6 +23,8 @@ export type SeasonLine = StatLine & {
   w: number;
   l: number;
   otl: number;
+  /** Only in leagues with ties */
+  t?: number;
   so: number;
 };
 /** The sum of a retired player's season lines */
@@ -176,6 +179,8 @@ export type Series = {
 };
 export type Phase = "Regular season" | "Playoffs" | "Draft" | "Free agency" | "Training camp";
 export type Config = {
+  /** When a regular-season game is level after 60 minutes. Left out means today's rule. */
+  overtime?: Overtime;
   name: string;
   clubs: 8 | 16 | 24 | 32;
   games: number;
@@ -232,6 +237,7 @@ export type Season = {
     w: number;
     l: number;
     otl: number;
+    t?: number;
     pts: number;
     gf: number;
     ga: number;

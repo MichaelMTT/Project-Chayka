@@ -6,6 +6,7 @@ import {
   type StatLine,
 } from "../engine/contract.mts";
 import { clubOf } from "./core.mts";
+import { hasTies, outcome, pointsOf } from "./eras.mts";
 import type { Game, League, SeasonLine } from "./types.mts";
 
 export type Row = {
@@ -14,10 +15,13 @@ export type Row = {
   w: number;
   l: number;
   otl: number;
+  /** Only in leagues with ties */
+  t?: number;
   pts: number;
   rw: number;
   gf: number;
   ga: number;
+  /** Wins, losses and the rest */
   home: [number, number, number];
   away: [number, number, number];
   form: string[];
@@ -32,6 +36,8 @@ export const standings = (l: League, filter: (clubId: string) => boolean = () =>
   ).filter((r) => filter(r.clubId));
 /** Standings from a list of finished games, best first */
 export function tabulate(l: League, games: Score[]): Row[] {
+  const rules = l.config,
+    ties = hasTies(rules);
   const map = new Map(
     l.clubs.map((c): [string, Row] => [
       c.id,
@@ -41,6 +47,7 @@ export function tabulate(l: League, games: Score[]): Row[] {
         w: 0,
         l: 0,
         otl: 0,
+        ...(ties && { t: 0 }),
         pts: 0,
         rw: 0,
         gf: 0,
@@ -61,18 +68,16 @@ export function tabulate(l: League, games: Score[]): Row[] {
       r.gp++;
       r.gf += score[i] - Number(so && won);
       r.ga += score[1 - i] - Number(so && !won);
-      const k = won ? 0 : finish === "REG" ? 1 : 2;
-      (i ? r.away : r.home)[k]++;
-      if (won) {
+      const end = outcome(rules, score[i], score[1 - i], finish);
+      (i ? r.away : r.home)[end === "W" ? 0 : end === "L" ? 1 : 2]++;
+      r.pts += pointsOf[end];
+      if (end === "W") {
         r.w++;
-        r.pts += 2;
         if (finish === "REG") r.rw++;
-      } else if (finish === "REG") r.l++;
-      else {
-        r.otl++;
-        r.pts++;
-      }
-      r.form.push(won ? "W" : finish === "REG" ? "L" : "OT");
+      } else if (end === "L") r.l++;
+      else if (end === "T") r.t = (r.t ?? 0) + 1;
+      else r.otl++;
+      r.form.push(end === "OTL" ? "OT" : end);
     });
   }
   return [...map.values()].sort(byRank);
@@ -84,7 +89,9 @@ const byRank = (a: Row, b: Row) =>
   b.w - a.w ||
   b.gf - b.ga - (a.gf - a.ga) ||
   a.clubId.localeCompare(b.clubId);
-export const recordText = (r: Pick<Row, "w" | "l" | "otl">) => `${r.w}-${r.l}-${r.otl}`;
+/** Wins, losses and overtime losses. With ties: wins, losses, ties and any overtime losses. */
+export const recordText = (r: Pick<Row, "w" | "l" | "otl" | "t">) =>
+  [r.w, r.l, ...(r.t === undefined ? [r.otl] : r.otl ? [r.t, r.otl] : [r.t])].join("-");
 export const conferenceOf = (l: League, name: string) =>
   standings(l, (id) => clubOf(l, id).conference === name);
 
@@ -109,13 +116,13 @@ export function addStats<T extends StatLine>(into: T, s: StatLine) {
 }
 /**
  * The two goalies who get the decision: whoever was in when the winning goal went in. In a
- * shootout that is the last one.
+ * shootout or a tie that is the last one.
  */
 export function goaliesOfRecord(r: MatchReport, setup?: MatchSetup): [string, string] {
   const now: [string, string] = setup
     ? [setup.teams[0].lines.goalies[0], setup.teams[1].lines.goalies[0]]
     : [...r.final.goalies];
-  if (!setup || r.finish === "SO") return [...r.final.goalies];
+  if (!setup || r.finish === "SO" || r.finish === "TIE") return [...r.final.goalies];
   const winner = Number(r.score[1] > r.score[0]),
     decisive = r.score[1 - winner] + 1;
   let goals = 0;
@@ -166,11 +173,15 @@ export function fileGame(
     const line = (book[id] ??= blank(l.season, !!game.series, p.clubId ?? clubs[side]));
     addStats(line, s);
     line.gp++;
+    // On every line of such a league, because a number one season lacks makes a career total unknown.
+    if (hasTies(l.config)) line.t ??= 0;
     line.clubId = p.clubId ?? line.clubId;
     if (p.position !== "G" || goalies[side] !== id) continue;
     const won = r.score[side] > r.score[1 - side];
+    const end = outcome(l.config, r.score[side], r.score[1 - side], r.finish);
     if (won) line.w++;
-    else if (r.finish === "REG" || game.series) line.l++;
+    else if (end === "T") line.t = (line.t ?? 0) + 1;
+    else if (end === "L" || game.series) line.l++;
     else line.otl++;
     // A shutout belongs to a goalie who played the whole game.
     const alone = !Object.entries(r.final.players).some(

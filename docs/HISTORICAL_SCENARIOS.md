@@ -2,7 +2,7 @@
 
 ## Built: starts with a goal (J12)
 
-New career offers three scenarios beside the user's own rules. They play by today's rules and do not claim to be history. The rules are in `franchise/scenarios.mts`.
+New career offers three scenarios beside the user's own rules. They play by today's rules and do not claim to be history. Three more came later, see below. The rules are in `franchise/scenarios.mts`.
 
 | Scenario | How it starts | Goal |
 | --- | --- | --- |
@@ -33,16 +33,63 @@ With NHL rosters the club hardly depends on the seed. From the bottom gave Seatt
 
 - **Against the cap**, 99% of it spent: 8 of 8 clubs still made the playoffs.
 - **Half a season**, 48 games: a setting, not a task.
-- **Impatient owner**: see below.
+- **Weaker goals**: see the numbers above.
 
-### A finding for Michael (`office.mts`)
+## Built: an impatient owner (J12, after issue 64)
 
-An owner's trust rises even when a club gets worse, because the place asked for follows the club down. One unmanaged club finished 24th and then 32nd of 32 while trust went from 62 to 92. An owner scenario needs this looked at first.
+You take over the eighth weakest club with 25 trust. The goal is 75 within three seasons. It had to wait because trust used to rise while a club fell. That is fixed in `office.mts`, see [FINANCES](FINANCES.md).
 
-## Not built: other eras
+## Built: rules by era (M16) and two eras (J12)
 
-Planned for after M16: start in another era, with its number of clubs, schedule, points, overtime, roster and contract rules.
+`Config.overtime` says what happens to a regular-season game that is level after 60 minutes. A career without it plays today's rule. The rules are in `franchise/eras.mts`, and each is a choice under Your own rules.
 
-What exists already: a career can start in any year from 1950, with 8 to 32 clubs, its own cap and draft length, and a roster file of the user's. The engine always plays today's rules.
+| Rule | A loss in overtime | The NHL played it |
+| --- | --- | --- |
+| 3 on 3, then a shootout | 1 point | since 2015–16 |
+| 4 on 4, then a shootout | 1 point | 2005–06 to 2014–15 |
+| 4 on 4, then a tie | 1 point | before 2005–06. The first season was not confirmed |
+| 5 on 5, then a tie | nothing | from 1983–84 |
+| A tie, without overtime | | from 1942 to 1983 |
 
-Data must come from the user or an open licence. Missing statistics are left out or marked as low confidence, never invented.
+A tie is one point for each club. The table then has a column T. The affiliate league follows the rule of the league, the world juniors and the leagues abroad do not. The playoffs always go on until a goal.
+
+| Start | From the season | Club and goal |
+| --- | --- | --- |
+| 1972–73 rules | 16 clubs, 78 games, 8 in the playoffs, ties without overtime | The third weakest. The title within three seasons |
+| 1992–93 rules | 24 clubs, 84 games, 16 in the playoffs, 5 on 5 and then a tie | The weakest. The title within three seasons |
+
+Clubs and games: [1972–73](https://en.wikipedia.org/wiki/1972%E2%80%9373_NHL_season), [1992–93](https://en.wikipedia.org/wiki/1992%E2%80%9393_NHL_season). Overtime: [history of the rule](https://en.wikipedia.org/wiki/Overtime_(ice_hockey)).
+
+**Not from the season:** clubs and players are invented, also when a picture folder is there. How many goals fall, conferences, dates, salary cap, contracts, roster size and seven draft rounds are today's. The NHL had no salary cap then. A career needs one, because the other clubs plan with it.
+
+### Do today's rules give the same results as before?
+
+Yes. 60 games on the live engine and two careers of 8 and 32 clubs into the summer of 2027 are the same to the last digit before and after the change.
+
+200 games on the live engine, the same seeds for each rule. 34 of them were level after 60 minutes:
+
+| Rule | Overtime goal | Shootout | Tie | Goals a game |
+| --- | --- | --- | --- | --- |
+| 3 on 3, then a shootout | 23 | 11 | | 5.82 |
+| 4 on 4, then a shootout | 10 | 24 | | 5.75 |
+| 4 on 4, then a tie | 10 | | 24 | 5.75 |
+| 5 on 5, then a tie | 11 | | 23 | 5.75 |
+| A tie | | | 34 | 5.70 |
+
+### How often a club nobody manages meets the new goals
+
+Counted as above.
+
+| Scenario | Seeds | Invented players | NHL rosters |
+| --- | --- | --- | --- |
+| Impatient owner | 65 to 80 | 2 of 16 | 0 of 8, seeds 65 to 72 |
+| 1972–73 rules | 49 to 64 | 1 of 16 | always invented |
+| 1992–93 rules | 81 to 96 | 0 of 16 | always invented |
+
+With the third weakest club, 1992–93 rules gave 3 of 16 on seeds 49 to 64, over the limit of 2.
+
+## Not built
+
+- The original six and other sizes than 8, 16, 24 and 32 clubs, and more than seven draft rounds.
+- A league without a salary cap, older contract and free agency rules, and the scoring of an era.
+- Real clubs and players of a season. The data must come from the user or an open licence. Missing statistics are left out or marked as low confidence, never invented.

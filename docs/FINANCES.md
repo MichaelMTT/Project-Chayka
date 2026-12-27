@@ -28,6 +28,8 @@ Only your club has books. Other clubs keep to the cap and do not run out of mone
 At training camp the owner sets three goals: one for the table or the playoffs, from the strength of your lineup against the others, one for the result, and one for crowds or for games by players of 22 or younger. After the final they are judged.
 
 - Trust, 0 to 100, goes up or down by what each goal is worth. A championship adds 20.
+- A club too weak for the playoffs is asked for one place better than its strength today, and one better than last season.
+- Falling three places or more in the league and missing the playoffs costs 8 trust.
 - Trust sets the staff budget: 3% to 8% of the cap. Hiring above it is refused.
 - An empty bank after the season is filled by the owner and costs 8 trust. Money above 60% of the cap is taken out.
 - Nobody is dismissed over low trust.
@@ -35,6 +37,17 @@ At training camp the owner sets three goals: one for the table or the playoffs, 
 ## Older careers
 
 A career from before 0.3.0 opens its books on its next day, with 25% of the cap in the bank. That season is marked with the date the books were opened. Goals start at the next training camp. The career format did not change.
+
+## Trust of a club that falls
+
+Until issue 64 the place asked for followed the club down, so an owner was happier each year. Clubs from the middle of 32 that nobody managed, 4 seasons, stand-in engine, without affiliate games. The seeds differ, so compare the direction, not the decimals.
+
+| Season against the one before | Trust before the change, 24 careers | After, 12 careers on new seeds |
+| --- | --- | --- |
+| In the playoffs | +15.6 | +8.9 |
+| Out, fell three places or more | +4.6 | −12.0 |
+| Out, about the same place | +3.7 | +2.4 |
+| Out, rose three places or more | +12.8 | +17.0, two seasons only |
 
 ## Checked
 
