@@ -329,6 +329,25 @@ table.fx-spread {
 .fx-offerbox {
   grid-area: 1 / 2 / span 2;
 }
+.fx-offerbox .fx-talks label:not(.fx-check) {
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+}
+.fx-page .fx-offerbox .fx-talks {
+  overflow: visible;
+}
+/* What the player thinks of the offer and the button stay in sight when the rest scrolls */
+.fx-send {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.3rem 0;
+  background: #101012;
+}
+.fx-send p {
+  color: #ff9d8a;
+}
 .fx-offerbox .fx-money select {
   grid-column: 1/-1;
   width: 100%;
@@ -527,6 +546,21 @@ table.fx-spread {
 }
 
 /* Lines */
+.fx-vows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--bl-muted);
+}
+.fx-vows b {
+  color: #fff;
+}
+.fx-vows [data-late] {
+  color: #ff9d8a;
+}
 .fx-page .le[data-photos] {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);

@@ -15,6 +15,8 @@ const load = async () =>
         "agenda",
         "morale",
         "lines",
+        "goalies",
+        "iceTime",
         "promises",
         "market",
       ].map((n) => import(f + n + ".mts")),
@@ -134,6 +136,137 @@ test("putting it right after the warning saves the promise", async () => {
   assert.ok(!x.letDown(l, p, l.user), "forgotten after next season");
 });
 
+test("after a warning only the latest five games count, and the message says until when", async () => {
+  const x = await load();
+  for (const [kind, poor, good] of [
+    ["line", 0, 1],
+    ["minutes", 15, 21.5],
+  ]) {
+    const l = league(x);
+    l.phase = "Regular season";
+    const p = mine(x, l).find((q) => q.position === "LD" || q.position === "RD");
+    x.makePromise(l, p, kind);
+    p.promise.log = Array(8).fill(poor);
+    x.judgePromises(l);
+    const body = l.news.find((m) => /reminds you/.test(m.title)).body;
+    assert.ok(body.includes(x.shortDate(x.lastDay(p.promise))), body);
+    assert.deepEqual(x.promisesNow(l), [p]);
+    // Four more poor games, and then it is put right.
+    p.promise.log = [...Array(4).fill(poor), ...Array(5).fill(good)];
+    l.date = x.addDays(l.date, 21);
+    x.judgePromises(l);
+    assert.equal(p.letDown, undefined, kind);
+    assert.equal(p.promise.warned, undefined);
+    assert.equal(p.promise.log.length, 5, "the poor games are settled");
+    // At the end of the season it is the same.
+    p.promise.warned = l.date;
+    p.promise.log = [...Array(5).fill(poor), ...Array(5).fill(good)];
+    x.settlePromises(l);
+    assert.equal(p.letDown, undefined, kind);
+  }
+});
+
+test("best lines keep every promise with few changes, and nothing changes without one", async () => {
+  const x = await load();
+  for (const seed of [5, 6, 7]) {
+    const l = league(x, { seed });
+    l.phase = "Regular season";
+    const club = l.clubs.find((c) => c.id === l.user);
+    const plain = x.bestLines(l, club),
+      own = (id) => l.players[id];
+    const ready = mine(x, l).filter((p) => x.available(l, p));
+    assert.deepEqual(plain, x.autoLines(ready));
+    const units = [...plain.powerPlay, ...plain.penaltyKill].flat();
+    const vows = [
+      [plain.forwards[3][0], "line"],
+      [plain.forwards[3][2], "minutes"],
+      [plain.defence[2][0], "line"],
+      [plain.defence[1][1], "minutes"],
+      [plain.forwards[2].find((id) => !plain.powerPlay.flat().includes(id)), "powerPlay"],
+      [plain.defence.flat().find((id) => !units.includes(id)), "penaltyKill"],
+    ].filter(([id], i, all) => id && all.findIndex((v) => v[0] === id) === i);
+    // One at a time, and then all of them together.
+    for (const some of [...vows.map((v) => [v]), vows]) {
+      const n = structuredClone(l);
+      for (const [id, kind] of some) x.makePromise(n, n.players[id], kind);
+      const c = n.clubs.find((q) => q.id === n.user);
+      const lines = x.bestLines(n, c);
+      assert.deepEqual(x.lineProblems(n, n.user, lines), []);
+      const rows = x.iceRows(n, c, lines);
+      for (const [id, kind] of some) {
+        const back = own(id).position.endsWith("D");
+        const kept = {
+          line: () =>
+            (back ? lines.defence.slice(0, 1) : lines.forwards.slice(0, 2)).flat().includes(id),
+          minutes: () => rows.find((r) => r.p.id === id).target >= (back ? 21 : 17),
+          powerPlay: () => lines.powerPlay.flat().includes(id),
+          penaltyKill: () => lines.penaltyKill.flat().includes(id),
+        }[kind]();
+        assert.ok(kept, `seed ${seed}, ${kind} of ${own(id).position}, ${some.length} promises`);
+      }
+      if (some.length === 1 && some[0][1] === "line") {
+        const moved = [...lines.forwards.flat(), ...lines.defence.flat()].filter(
+          (id, i) => id !== [...plain.forwards.flat(), ...plain.defence.flat()][i],
+        );
+        assert.ok(moved.length >= 2 && moved.length <= 4, `${moved.length} moved`);
+        // Whoever makes room drops one line, unless the ones below are better.
+        const key = own(some[0][0]).position.endsWith("D") ? "defence" : "forwards";
+        const row = (all, id) => all[key].findIndex((u) => u.includes(id));
+        for (const id of moved)
+          if (id !== some[0][0] && row(lines, id) > row(plain, id) + 1)
+            for (let k = row(plain, id) + 1; k < row(lines, id); k++) {
+              const i = lines[key][row(lines, id)].indexOf(id),
+                slot = x.slots[key][i];
+              assert.ok(x.fit(own(lines[key][k][i]), slot) >= x.fit(own(id), slot));
+            }
+      }
+    }
+  }
+});
+
+test("a scratched player with a promise dresses, and lines the user saved stay as they are", async () => {
+  const x = await load(),
+    l = league(x);
+  l.phase = "Regular season";
+  const club = l.clubs.find((c) => c.id === l.user);
+  const plain = x.bestLines(l, club);
+  const dressed = [...plain.forwards.flat(), ...plain.defence.flat()];
+  const extra = mine(x, l).find((p) => p.position !== "G" && !dressed.includes(p.id));
+  x.makePromise(l, extra, extra.position.endsWith("D") ? "penaltyKill" : "powerPlay");
+  const lines = x.bestLines(l, club);
+  assert.deepEqual(x.lineProblems(l, l.user, lines), []);
+  assert.ok([...lines.powerPlay, ...lines.penaltyKill].flat().includes(extra.id));
+  club.lines = structuredClone(plain);
+  assert.deepEqual(x.repairLines(l, club).lines, plain);
+  // An open spot on the first line goes to the player it was promised to, not to the best one.
+  const free = l.players[club.lines.forwards[3][0]];
+  club.lines.forwards[3][0] = null;
+  club.lines.forwards[0][0] = null;
+  club.lines.powerPlay = club.lines.powerPlay.map((u) => u.map((id) => id));
+  x.makePromise(l, free, "line");
+  assert.equal(x.repairLines(l, club).lines.forwards[0][0], free.id);
+});
+
+test("a backup who was promised half of the starts gets them from the assistant", async () => {
+  const x = await load();
+  let l = league(x);
+  l = await play(x, l, (n) => n.phase === "Regular season");
+  l.config.injuries = false;
+  const club = () => l.clubs.find((c) => c.id === l.user);
+  club().lines = x.bestLines(l, club());
+  const [first, second] = club().lines.goalies;
+  l.players[second].contract = { salary: 1e6, years: 3, entry: false };
+  x.makePromise(l, l.players[second], "starts");
+  l = await play(x, l, (n) => n.phase !== "Regular season");
+  assert.ok(!l.news.some((m) => m.playerId === second && /reminds you/.test(m.title)));
+  assert.ok(l.news.some((m) => m.playerId === second && /You kept your promise/.test(m.title)));
+  const starts = l.schedule
+    .filter((g) => g.result && !g.series && [g.home, g.away].includes(l.user))
+    .map((g) => g.result.goalies[g.home === l.user ? 0 : 1]);
+  const n = starts.filter((id) => id === first).length;
+  assert.ok(n >= starts.length * 0.4 && n <= starts.length * 0.55, `${n} of ${starts.length}`);
+});
+
 test("games missed through injury do not count, and minutes and starts are read from the game", async () => {
   const x = await load(),
     l = league(x);
@@ -150,9 +283,11 @@ test("games missed through injury do not count, and minutes and starts are read 
   wing.injury = { description: "Knee", until: "2099-01-01" };
   x.watchPromises(l, g, {});
   x.watchPromises(l, { ...g, series: "s" }, {});
+  delete wing.injury;
+  x.watchPromises(l, g, { [wing.id]: { toi: 420 } }, undefined, new Set([wing.id]));
   assert.deepEqual(wing.promise.log, [18]);
-  assert.deepEqual(first.promise.log, [1, 1]);
-  assert.deepEqual(second.promise.log, [0, 0]);
+  assert.deepEqual(first.promise.log, [1, 1, 1]);
+  assert.deepEqual(second.promise.log, [0, 0, 0]);
 });
 
 test("a playoff promise is settled by the table, and an extension's promise waits for its deal", async () => {

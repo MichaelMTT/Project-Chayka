@@ -1,6 +1,6 @@
 import { cannotMoveDown } from "./clauses.mts";
 import { available, clubOf, hit, logMove, overall, quality, roster } from "./core.mts";
-import { autoLines } from "./lines.mts";
+import { bestLines } from "./lines.mts";
 import {
   buried,
   type Kind,
@@ -113,7 +113,7 @@ export function rosterPlan(l: League, refused: string[] = []): Plan {
   const done = work(after, new Set(refused), false);
   // Saved lines stay as they are. A spot is filled for as long as its player is away.
   const club = clubOf(after, after.user);
-  club.lines ??= autoLines(roster(after, after.user).filter((p) => available(after, p)));
+  club.lines ??= bestLines(after, club);
   return { ...done, after };
 }
 export const assistantRoster = (l: League): League => rosterPlan(l).after;

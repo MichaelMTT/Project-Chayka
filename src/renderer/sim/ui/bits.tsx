@@ -275,3 +275,12 @@ export const goalieCols = <T extends S>(): Col<T>[] => [
   },
   { key: "so", label: "SO", value: (r) => r.s?.so },
 ];
+/** Opens the page with the offer. While the agent will not talk, it says until when. */
+export function TalkButton({ l, p }: { l: League; p: Player }) {
+  const until = l.talks[p.id]?.until ?? "";
+  return (
+    <button onClick={() => openPlayer(p.id)}>
+      {until > l.date ? `No talks until ${shortDate(until)}` : "Negotiate"}
+    </button>
+  );
+}

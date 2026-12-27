@@ -136,7 +136,8 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   const { user } = l;
   fileGame(l, game, r, (days) => addDays(l.date, days), setup);
   clubGame(l, game);
-  watchPromises(l, game, r.final.players, setup);
+  const thrownOut = new Set(r.suspensions?.map((s) => s.player));
+  watchPromises(l, game, r.final.players, setup, thrownOut);
   if (setup) learnTogether(l, setup);
   for (const id of serveSuspensions(l, game, r)) {
     const p = l.players[id],

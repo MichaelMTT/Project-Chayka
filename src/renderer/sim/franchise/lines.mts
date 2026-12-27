@@ -22,7 +22,9 @@ import {
 import { overtimeSetup } from "./eras.mts";
 import { startFor, strain } from "./goalies.mts";
 import { fragility } from "./injuries.mts";
-import type { Club, Game, League, Player } from "./types.mts";
+import { iceShares, minutesOf } from "../../engine/minutes.mts";
+import { minutesPromised, promisesNow } from "./promises.mts";
+import type { Club, Game, League, Player, PromiseKind } from "./types.mts";
 
 export const slots = {
   forwards: ["LW", "C", "RW"] as Position[],
@@ -37,6 +39,7 @@ export function fit(p: Player, slot: Position) {
   return overallAs(p.ratings, slot) - (a === b ? 1 : (a === "D") !== (b === "D") ? 14 : 3);
 }
 const attack = (p: Player) => p.ratings.shooting + p.ratings.passing + p.ratings.puck;
+const guard = (p: Player) => p.ratings.defence * 1.6 + p.ratings.skating + p.ratings.physical * 0.4;
 /**
  * Who comes on when the goalie is pulled: the best attackers among those who dress, with a centre
  * for the faceoff and one defender at the point.
@@ -70,8 +73,6 @@ export function autoLines(players: Player[]): Lines | null {
   if ([...goalies, ...forwards.flat(), ...defence.flat()].some((p) => !p)) return null;
   const f = forwards.flat() as Player[],
     d = defence.flat() as Player[];
-  const guard = (p: Player) =>
-    p.ratings.defence * 1.6 + p.ratings.skating + p.ratings.physical * 0.4;
   const top = [...f].sort((a, b) => attack(b) - attack(a)),
     points = [...d].sort((a, b) => attack(b) - attack(a));
   const kill = [...f].sort((a, b) => guard(b) - guard(a)),
@@ -88,6 +89,113 @@ export function autoLines(players: Player[]): Lines | null {
     goalies: goalies.map((p) => p!.id) as [string, string],
   };
   return { ...lines, extra: extraUnit(lines, players) };
+}
+/** How much a spot on each line and pair counts when somebody has to make room */
+const weight = { forwards: [1, 0.9, 0.8, 0.65], defence: [1, 0.85, 0.7] } as const;
+/** Room over the promised minutes, because a game with many penalties gives less */
+const spareMinutes = 0.5;
+/**
+ * Puts everyone where the user promised, with as few changes as possible and the least loss. A player
+ * who was promised the same is never moved out for it.
+ */
+function keepPromises(l: League, club: Club, from: Lines, ready: Player[]): Lines {
+  const known = new Map(ready.map((p) => [p.id, p]));
+  const vowed = promisesNow(l).filter((p) => known.has(p.id));
+  if (!vowed.length) return from;
+  const lines = structuredClone(from);
+  const has = (kind: PromiseKind) => vowed.filter((p) => p.promise!.kind === kind);
+  const isD = (p: Player) => group(p.position) === "D";
+  const ids = (list: Player[]) => new Set(list.map((p) => p.id));
+  const top = ids([...has("line"), ...has("minutes")]);
+  /** Moves a player to one of the first lines or pairs, unless everyone there was promised it too */
+  const raise = (p: Player, units: number, fixed: Set<string>) => {
+    const key = isD(p) ? "defence" : "forwards",
+      rows = lines[key] as string[][],
+      spots = slots[key];
+    if (rows.slice(0, units).some((u) => u.includes(p.id))) return;
+    const at = rows.findIndex((u) => u.includes(p.id)),
+      col = at < 0 ? -1 : rows[at].indexOf(p.id);
+    let best: { row: number; i: number; value: number } | undefined;
+    for (let row = 0; row < units; row++)
+      spots.forEach((slot, i) => {
+        const other = known.get(rows[row][i])!;
+        if (fixed.has(other.id)) return;
+        const value =
+          weight[key][row] * (fit(p, slot) - fit(other, slot)) +
+          (at < 0 ? 0 : weight[key][at] * (fit(other, spots[col]) - fit(p, spots[col])));
+        if (!best || value > best.value) best = { row, i, value };
+      });
+    if (!best) return;
+    let out = rows[best.row][best.i];
+    rows[best.row][best.i] = p.id;
+    // Whoever makes room drops one line and not to the bottom, and so on down.
+    const down = at < 0 ? best.i : col,
+      stay = at < 0 ? ids(vowed) : top;
+    for (let row = best.row + 1; row < (at < 0 ? rows.length : at); row++) {
+      const other = rows[row][down],
+        better =
+          fit(known.get(out)!, spots[down]) > fit(known.get(other)!, spots[down]) || stay.has(out);
+      if (stay.has(other) || !better) continue;
+      rows[row][down] = out;
+      out = other;
+    }
+    if (at >= 0) rows[at][col] = out;
+    // Someone who no longer dresses leaves the special teams as well.
+    else
+      for (const u of [...lines.powerPlay, ...lines.penaltyKill])
+        if (u.includes(out)) u[u.indexOf(out)] = p.id;
+  };
+  /** Gives a dressed player a spot on a special team, the weakest one that is free, second unit first */
+  const special = (p: Player, key: "powerPlay" | "penaltyKill", fixed: Set<string>) => {
+    const units = lines[key],
+      rate = key === "powerPlay" ? attack : guard;
+    if (units.some((u) => u.includes(p.id))) return;
+    const spots = key === "powerPlay" ? (isD(p) ? [0] : [1, 2, 3, 4]) : isD(p) ? [2, 3] : [0, 1];
+    for (const u of [...units].reverse()) {
+      const free = spots
+        .filter((i) => !fixed.has(u[i]))
+        .sort((a, b) => rate(known.get(u[a])!) - rate(known.get(u[b])!));
+      if (!free.length) continue;
+      u[free[0]] = p.id;
+      return;
+    }
+  };
+  const dresses = (p: Player) => [...lines.forwards.flat(), ...lines.defence.flat()].includes(p.id);
+  const onLine = has("line"),
+    onIce = has("minutes"),
+    power = has("powerPlay"),
+    kill = has("penaltyKill");
+  for (const p of onLine) raise(p, isD(p) ? 1 : 2, ids(onLine));
+  // A special team needs a spot in the lineup first.
+  for (const p of [...power, ...kill]) if (!dresses(p)) raise(p, isD(p) ? 3 : 4, ids(vowed));
+  for (const p of power) special(p, "powerPlay", ids(power));
+  for (const p of kill) special(p, "penaltyKill", ids(kill));
+  for (const p of onIce) {
+    const enough = () =>
+      dresses(p) &&
+      minutesOf(iceShares(lines, club.iceTime, club.instructions).get(p.id)!) >=
+        minutesPromised[group(p.position)] + spareMinutes;
+    // One step after the other, and no more than it takes.
+    for (const step of [
+      () => raise(p, isD(p) ? 1 : 2, top),
+      () => dresses(p) && special(p, "powerPlay", ids([...power, ...onIce])),
+      () => raise(p, 1, top),
+      () => dresses(p) && special(p, "penaltyKill", ids([...kill, ...onIce])),
+    ])
+      if (!enough()) step();
+  }
+  for (const p of has("starts"))
+    if (!lines.goalies.includes(p.id)) {
+      const i = [1, 0].find((k) => known.get(lines.goalies[k])!.promise?.kind !== "starts");
+      if (i !== undefined) lines.goalies[i] = p.id;
+    }
+  return { ...lines, extra: extraUnit(lines, ready) };
+}
+/** The assistant's lines for a club: the best players, and for the user what was promised to them */
+export function bestLines(l: League, club: Club): Lines | null {
+  const ready = roster(l, club.id).filter((p) => available(l, p));
+  const lines = autoLines(ready);
+  return lines && club.id === l.user ? keepPromises(l, club, lines, ready) : lines;
 }
 /**
  * Everything wrong with a set of lines, with the player, the spot and what to do about it. Empty when
@@ -163,7 +271,7 @@ export function setLines(l: League, lines: Lines): League {
 /** Keeps the saved lines and fills only the spots that no longer have a healthy player. */
 export function repairLines(l: League, club: Club): { lines: Lines | null; changed: string[] } {
   const ready = roster(l, club.id).filter((p) => available(l, p));
-  if (!club.lines) return { lines: autoLines(ready), changed: [] };
+  if (!club.lines) return { lines: bestLines(l, club), changed: [] };
   const ok = new Map(ready.map((p) => [p.id, p]));
   // Special teams may only use skaters who are dressed, which checkLines does not look at.
   const inLineup = new Set([...club.lines.forwards.flat(), ...club.lines.defence.flat()]);
@@ -182,11 +290,28 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
   const used = new Set(
     [...lines.forwards.flat(), ...lines.defence.flat()].filter((id) => ok.has(id)),
   );
-  const fill = (unit: string[], i: number, slot: Position, taken: Set<string>) => {
+  const vowed = club.id === l.user ? promisesNow(l).filter((p) => ok.has(p.id)) : [];
+  /** An open spot goes first to somebody it was promised to. */
+  const promisedTo = (p: Player, slot: Position, kinds: PromiseKind[]) =>
+    Number(
+      vowed.includes(p) &&
+        kinds.includes(p.promise!.kind) &&
+        (group(p.position) === "D") === (group(slot) === "D"),
+    );
+  const fill = (
+    unit: string[],
+    i: number,
+    slot: Position,
+    taken: Set<string>,
+    kinds: PromiseKind[] = [],
+  ) => {
     if (ok.has(unit[i])) return true;
     const best = ready
       .filter((p) => !taken.has(p.id) && fit(p, slot) > 0)
-      .sort((a, b) => fit(b, slot) - fit(a, slot))[0];
+      .sort(
+        (a, b) =>
+          promisedTo(b, slot, kinds) - promisedTo(a, slot, kinds) || fit(b, slot) - fit(a, slot),
+      )[0];
     if (!best) return false;
     changed.push(best.id);
     taken.add(best.id);
@@ -194,30 +319,42 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
     return true;
   };
   let good = true;
-  for (const line of lines.forwards)
-    slots.forwards.forEach((s, i) => (good = fill(line, i, s, used) && good));
-  for (const pair of lines.defence)
-    slots.defence.forEach((s, i) => (good = fill(pair, i, s, used) && good));
+  const early: PromiseKind[] = ["line", "minutes"];
+  lines.forwards.forEach((line, k) =>
+    slots.forwards.forEach((s, i) => (good = fill(line, i, s, used, k < 2 ? early : []) && good)),
+  );
+  lines.defence.forEach((pair, k) =>
+    slots.defence.forEach((s, i) => (good = fill(pair, i, s, used, k ? [] : early) && good)),
+  );
   // The backup takes over from a starter who is out, and the recalled goalie sits on the bench.
   if (!ok.has(lines.goalies[0]) && ok.has(lines.goalies[1])) lines.goalies.reverse();
   const nets = new Set(lines.goalies.filter((id) => ok.has(id)));
-  [0, 1].forEach((i) => (good = fill(lines.goalies, i, "G", nets) && good));
-  if (!good) return { lines: autoLines(ready), changed: [] };
+  [0, 1].forEach((i) => (good = fill(lines.goalies, i, "G", nets, ["starts"]) && good));
+  if (!good) return { lines: bestLines(l, club), changed: [] };
   // Special teams only use dressed skaters.
   const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat()]);
   const f = lines.forwards.flat(),
     d = lines.defence.flat();
-  const patch = (unit: string[], defenders: (i: number) => boolean) => {
+  const patch = (
+    unit: string[],
+    defenders: (i: number) => boolean,
+    kind?: PromiseKind,
+    all: string[][] = [],
+  ) => {
     unit.forEach((id, i) => {
       if (dressed.has(id)) return;
-      unit[i] = (defenders(i) ? [...d, ...f] : [...f, ...d]).find((x) => !unit.includes(x))!;
+      const list = defenders(i) ? d : f;
+      const first = list.filter(
+        (x) => ok.get(x)?.promise?.kind === kind && kind && !all.some((u) => u.includes(x)),
+      );
+      unit[i] = [...first, ...list, ...(defenders(i) ? f : d)].find((x) => !unit.includes(x))!;
     });
   };
-  lines.powerPlay.forEach((u) => patch(u, (i) => i === 0));
-  lines.penaltyKill.forEach((u) => patch(u, (i) => i > 1));
+  lines.powerPlay.forEach((u) => patch(u, (i) => i === 0, "powerPlay", lines.powerPlay));
+  lines.penaltyKill.forEach((u) => patch(u, (i) => i > 1, "penaltyKill", lines.penaltyKill));
   if (lines.extra) patch(lines.extra, (i) => i === 3);
   return checkLines(lines, ok).length
-    ? { lines: autoLines(ready), changed: [] }
+    ? { lines: bestLines(l, club), changed: [] }
     : { lines: whole(lines), changed };
 }
 export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {

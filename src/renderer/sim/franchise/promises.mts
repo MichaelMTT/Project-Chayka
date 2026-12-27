@@ -1,4 +1,4 @@
-import { addDays, daysBetween, group, tell } from "./core.mts";
+import { addDays, daysBetween, group, shortDate, tell } from "./core.mts";
 import type { MatchSetup } from "../engine/contract.mts";
 import type { Game, League, Player, PromiseKind, Vow } from "./types.mts";
 
@@ -31,7 +31,8 @@ export const promiseText = (p: Player, kind: PromiseKind) =>
   })[kind];
 const remedy: Record<PromiseKind, string> = {
   line: "Move the player up in the lineup.",
-  minutes: "Move the player up, or give that line or pair more ice time.",
+  minutes:
+    "Move the player up, give that line or pair more ice time, or add the player to a power play or penalty kill unit.",
   powerPlay: "Put the player on a power play unit.",
   penaltyKill: "Put the player on a penalty kill unit.",
   starts: "Give the goalie more starts.",
@@ -63,7 +64,12 @@ export const letDown = (l: League, p: Player, clubId: string) =>
 export const trust = (l: League, clubId: string) =>
   0.5 ** Object.values(l.players).filter((p) => letDown(l, p, clubId)).length;
 
-const average = (v: Vow) => v.log.reduce((a, b) => a + b, 0) / Math.max(1, v.log.length);
+/** The games that count. After the first word only the latest do, so putting it right is enough. */
+const counted = (v: Vow) => (v.warned ? v.log.slice(-AGAIN) : v.log);
+const average = (v: Vow) => {
+  const log = counted(v);
+  return log.reduce((a, b) => a + b, 0) / Math.max(1, log.length);
+};
 const holds = (p: Player, v: Vow) =>
   v.kind === "playoffs" ||
   average(v) >= (v.kind === "minutes" ? minutesPromised[group(p.position)] : enough[v.kind]);
@@ -71,15 +77,26 @@ const holds = (p: Player, v: Vow) =>
 export function promiseState(p: Player, v: Vow) {
   if (v.kind === "playoffs") return "Decided when the regular season ends";
   if (!v.log.length) return "No games yet";
-  const n = v.log.length,
+  const log = counted(v),
+    n = log.length,
     games = `the last ${n === 1 ? "game" : `${n} games`}`;
   return v.kind === "minutes"
     ? `${average(v).toFixed(1)} minutes in ${games}`
-    : `Kept in ${v.log.filter(Boolean).length} of ${games}`;
+    : `Kept in ${log.filter(Boolean).length} of ${games}`;
 }
 /** The player's complaint while a promise is not being kept, and what to do about it */
 export const promiseHelp = (v: Vow) => remedy[v.kind];
 export const lastDay = (v: Vow) => addDays(v.warned!, GRACE);
+
+/** The promises of this season that the lines and the ice time decide, for the pages that set them */
+export const promisesNow = (l: League) =>
+  Object.values(l.players).filter(
+    (p) =>
+      p.promise &&
+      p.clubId === l.user &&
+      p.promise.season === seasonFor(l) &&
+      p.promise.kind !== "playoffs",
+  );
 
 /** Runs after every regular season game of the user's club, on the lineup that was sent out. */
 export function watchPromises(
@@ -87,6 +104,7 @@ export function watchPromises(
   game: Game,
   played: Record<string, { toi: number }>,
   setup?: MatchSetup,
+  thrownOut: ReadonlySet<string> = new Set(),
 ) {
   if (game.series || ![game.home, game.away].includes(l.user)) return;
   const lines =
@@ -95,8 +113,8 @@ export function watchPromises(
   for (const p of Object.values(l.players)) {
     const v = p.promise;
     if (!v || v.kind === "playoffs" || v.season !== l.season || p.clubId !== l.user) continue;
-    // Games missed through injury or a suspension are nobody's fault.
-    if (p.injury || p.suspension) continue;
+    // Games missed or cut short through injury or a suspension are nobody's fault.
+    if (p.injury || p.suspension || thrownOut.has(p.id)) continue;
     const has = (list: readonly (readonly string[])[]) =>
       Number(list.some((u) => u.includes(p.id)));
     v.log = [
@@ -130,8 +148,10 @@ export function judgePromises(l: League) {
     const v = p.promise;
     if (!v || v.season !== l.season || p.clubId !== l.user) continue;
     if (v.log.length < (v.warned ? AGAIN : FIRST) || v.kind === "playoffs") continue;
-    if (holds(p, v)) delete v.warned;
-    else if (!v.warned) {
+    if (holds(p, v)) {
+      v.log = counted(v);
+      delete v.warned;
+    } else if (!v.warned) {
       const state = promiseState(p, v);
       v.warned = l.date;
       // What happened before the warning is settled with it.
@@ -140,7 +160,7 @@ export function judgePromises(l: League) {
         l,
         "Contract",
         `${p.name} reminds you of a promise`,
-        `${promiseText(p, v.kind)}. ${state}. ${promiseHelp(v)}`,
+        `${promiseText(p, v.kind)}. ${state}. ${promiseHelp(v)} The player waits until ${shortDate(lastDay(v))}.`,
         p.id,
       );
     } else if (daysBetween(v.warned, l.date) >= GRACE) breakPromise(l, p, v.kind);

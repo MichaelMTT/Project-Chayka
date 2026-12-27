@@ -185,3 +185,32 @@ test("a career without bids opens, and a damaged one does not", async () => {
   assert.ok(x.checkLeague(JSON.parse(JSON.stringify(l))));
   assert.throws(() => x.checkLeague({ ...l, bids: [{ playerId: "nobody" }] }), /offer is damaged/);
 });
+
+test("the player says before the offer that would end negotiations, and never keeps talking after it", async () => {
+  const x = await load(),
+    l = x.createLeague({ ...x.defaultConfig(), seed: 7 });
+  let ended = 0,
+    insults = 0;
+  const own = Object.values(l.players).filter((p) => p.clubId === l.user && p.contract);
+  for (const q of own.slice(0, 20))
+    for (const share of [0.97, 0.9, 0.8, 0.7]) {
+      let n = structuredClone(l);
+      n.players[q.id].contract = { salary: 1e6, years: 1, entry: false };
+      n.config.minimum = 1;
+      for (let i = 0; i < 9; i++) {
+        const p = n.players[q.id],
+          { demand } = x.talksWith(n, p);
+        const offer = { ...demand, salary: demand.salary * share };
+        const { ends, mood } = x.talksWith(n, p, offer);
+        const r = x.offerContract(n, q.id, offer);
+        assert.equal(ends, r.reply.answer === "reject");
+        assert.equal(mood === "insult", /insult|too low/.test(r.reply.text));
+        assert.equal(mood === "yes", r.reply.answer === "accept");
+        ended += Number(ends);
+        insults += Number(mood === "insult");
+        n = r.league;
+        if (r.reply.answer !== "counter") break;
+      }
+    }
+  assert.ok(ended > 20 && insults > 5, `${ended} ended, ${insults} insults`);
+});
