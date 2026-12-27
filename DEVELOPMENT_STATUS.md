@@ -1,12 +1,14 @@
 # Development status
 
-Last updated 2026-12-26. The published baseline is 0.5.4-beta.6. Main includes era rules, more scenarios, a playoff Home fix and M8 faceoff plays. See `docs/TEAM_PLAN.md` for the current pipeline.
+Last updated 2026-12-27. Beta.16 includes M23 and M26. M26 adds league rules to new careers. See [league rules](docs/LEAGUE_RULES.md) for the differences and sources. See `docs/TEAM_PLAN.md` for the current pipeline.
 
 ## Works, and was checked
 
 - The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D game view, export and import.
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
 - BL-003 to BL-015 are fixed. `tests/js/rosterRules.test.cjs` covers the rules, and the main ones were tried in the window.
+- Roster assistant (M17), goalie plan (M18), and player cards, game previews and questions on the page instead of popups (M27). Every page was looked at in the built app with the art folder, the main ones without it. Not tried: draft day with the cards, the questions for arbitration, restoring a copy and replacing a career, and the installed app.
+- First goalies start 54 games in the middle with real lineups, 63 at most. `node scripts/goalielab.mjs 3 --local` measures it on the stand-in engine. The effect on goals is not measured.
 - Careers are copied every month and can be restored.
 - The Windows package starts, plays and saves in an empty data folder.
 - Fifty-season careers with 8 clubs. Numbers and limits are in `docs/TESTING.md`.
@@ -30,13 +32,13 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M1 to M8, M16 and J1 to J12 are merged. Next are M17 and M18 for Michael, J13 and J18 for jsim19. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
-- M22 changes the scoring target from NHL 27 to the NHL. Numbers: `docs/SIMULATION_REALISM.md`.
+- M1 to M8, M16, M17, M18, M27, J1 to J12, J14, J16 to J19 and M22 are merged. M19, M20 and M21 are merged and M23 is built. M26 passed 467 tests, typecheck and smoke. Three 32-club seeds completed a season and met CPU payroll limits on both opening nights in `node scripts/m26lab.mjs`. The interactive private-account upgrade still needs verification. Next for Michael is M11. jsim19 follows the J sessions. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
+- Live 0.14.0 (M22) plays at NHL 2024–25 levels: goals, shots, save percentage, power play and goals by defensemen. Numbers: `docs/SIMULATION_REALISM.md`. `tunelab.mjs` still prints the NHL 27 column.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
 `docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. M1 is implemented in localRatings.mts. See docs/validation/M1-attributes.md for the 800-game checks. M1 passed GitHub CI. M2 in create.mts passed 254 tests. All 32 supplied clubs met the cap and floor on seeds 100-104. The Electron smoke test still needs verification. M3a adjusts entries on live 0.8.0 and preserves 0.7.0 replays. See docs/validation/effects-entries-0.8.0.json. M3b found 0.25 fewer own-zone giveaways and 0.70 fewer shots per game against a 2-1-2 on the existing engine. See docs/validation/reverse.md. M4a adds live 0.9.0 with neutral-zone rotations. Checked simulated frame samples, not the Electron viewer. Over 800 games each, supplied lineups scored 6.491 goals per game and generated ones 6.295. Watch the gap and opponent carries in docs/validation/neutral-0.9.0.json. M4b rotates support around the pressure forwards in live 0.10.0. See docs/validation/forecheck-0.10.0.json. The supplied shooting follow-up reduced the scoring gap to 0.127 on 1,600 fresh games per roster. See docs/validation/forward-finishing.md. M5 adds screens, rebound support and chance-dependent shooting on live 0.11.0. In 800 games per roster, generated scoring was 6.116 and supplied scoring 6.119. See docs/validation/attack-0.11.0.json. M6 measured 20.3% conversion in 3,600 games. See docs/validation/power-play.md for the right-side bias of Overload. M7 changes shorthanded rushes on live 0.12.0. See docs/validation/penalty-kill-0.12.0.json. On 1,200 fresh games per roster, generated and supplied teams scored 0.139 and 0.171 shorthanded goals per game against a 0.13 target. Power plays converted at 17.8% and 18.2%. M8, done by jsim19, adds plays after a won draw on live 0.13.0. See docs/validation/faceoffs.md. Next is M9, abilities on the ice.
 
-Beta.5 adds browser device sign-in, Windows-encrypted sessions and verified file updates. Only managed builds older than the current and previous launches are eligible for cleanup. Modified folders are skipped. The next beta adds average speed and remaining time in BetaUpdates.tsx. CI checks private archive byte ranges and stages the upgrade against the previous release and, for beta.7, also beta.5. Interactive sign-in and an upgrade between published builds still need a tester. See README.md.
+Beta.5 adds browser device sign-in, Windows-encrypted sessions and verified file updates. Only managed builds older than the current and previous launches are eligible for cleanup. Modified folders are skipped. Beta.6 adds average speed and remaining time in BetaUpdates.tsx. CI checks private archive byte ranges. The Windows Publish job now stages the candidate from the previous release and runs its smoke test. The beta.14 to beta.15 trial used authenticated CLI access and continued a saved career. Interactive device sign-in and shortcut replacement still need a tester. See README.md.
 
 ## Good to know
 

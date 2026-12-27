@@ -5,7 +5,7 @@ const load = async () => ({
   ...Object.assign(
     {},
     ...(await Promise.all(
-      ["core", "create", "office", "records", "season", "storage", "upgrade"].map(
+      ["core", "create", "office", "records", "season", "staffMarket", "storage", "upgrade"].map(
         (n) => import(f + n + ".mts"),
       ),
     )),
@@ -152,10 +152,10 @@ test("trust sets the staff budget, and hiring above it is refused with the reaso
   const coach = l.staff.find((s) => s.clubId === l.user && s.role === "Head coach");
   coach.clubId = null;
   const next = l.staff.find((s) => !s.clubId && s.role === "Head coach" && s !== coach);
-  next.salary = 1e6;
-  assert.ok(x.hire(l, next.id).staff.find((s) => s.id === next.id).clubId === l.user);
-  next.salary = x.staffBudget(l);
-  assert.throws(() => x.hire(l, next.id), /The owner allows/);
+  const offer = { ...x.asks(next), salary: 1e6 };
+  assert.equal(x.hindered(l, next, offer), null);
+  offer.salary = x.staffBudget(l);
+  assert.throws(() => x.approach(l, next.id, offer), /The owner allows/);
   const low = structuredClone(l);
   low.office.trust = 0;
   assert.ok(x.staffBudget(low) < x.staffBudget(l));

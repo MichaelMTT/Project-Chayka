@@ -7,6 +7,7 @@ import {
 } from "../engine/contract.mts";
 import { clubOf } from "./core.mts";
 import { hasTies, outcome, pointsOf } from "./eras.mts";
+import { rememberIce } from "./iceTime.mts";
 import type { Game, League, SeasonLine } from "./types.mts";
 
 export type Row = {
@@ -166,6 +167,7 @@ export function fileGame(
       })),
   };
   const book = game.series ? l.playoffStats : l.stats;
+  if ([game.home, game.away].includes(l.user)) rememberIce(l, r.final.players);
   for (const [id, s] of Object.entries(r.final.players)) {
     const p = l.players[id];
     if (!p || !s.toi) continue;

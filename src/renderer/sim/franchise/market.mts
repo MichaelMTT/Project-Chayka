@@ -72,6 +72,9 @@ export function payroll(l: League, clubId: string) {
     stash = 0,
     retained = 0,
     relief = 0,
+    contracts =
+      l.sheets.filter((s) => s.to === clubId).length +
+      l.hearings.filter((h) => h.clubId === clubId).length,
     count = 0;
   // Called for every club every day, so everything comes from one pass.
   for (const id in l.players) {
@@ -79,6 +82,7 @@ export function payroll(l: League, clubId: string) {
     if (p.contract?.retained)
       for (const r of p.contract.retained) if (r.clubId === clubId) retained += r.amount;
     if (p.clubId !== clubId) continue;
+    if (p.contract) contracts++;
     // Someone on waivers counts as sent down already, or the calendar could never move on.
     if (p.status === "club" && !waived.has(id)) {
       base += hit(p);
@@ -90,6 +94,8 @@ export function payroll(l: League, clubId: string) {
   const dead = l.dead.reduce((n, d) => n + (d.clubId === clubId ? d.amount : 0), 0);
   const used = base + stash + dead + retained - relief;
   return {
+    contracts,
+    floorShortfall: Math.max(0, l.config.floor - used - (l.config.nhlRules ? relief : 0)),
     active: base,
     minors: stash,
     dead,
@@ -214,6 +220,10 @@ function priceParts(l: League, p: Player, clubId: string, own: boolean) {
   if (age > 28 && club.plan === "Rebuilding") add("The club is rebuilding", 0.08);
   return parts;
 }
+export const maxTerm = (l: League, p: Player, clubId: string) =>
+  !l.config.nhlRules ? 8 : p.clubId === clubId ? 7 : 6;
+export const sheetTerm = (l: League) => (l.config.nhlRules ? 6 : 7);
+
 export function asks(l: League, p: Player, clubId: string): Ask {
   const age = ageOf(l, p),
     own = p.clubId === clubId;
@@ -237,7 +247,7 @@ export function asks(l: League, p: Player, clubId: string): Ask {
     };
   // Good players want long deals, but few run past the age of 37.
   const wish = wishYears(ovr);
-  const years = clamp(Math.min(wish, age < 24 ? 3 : 8, 38 - age), 1, 8);
+  const years = clamp(Math.min(wish, age < 24 ? 3 : 8, 38 - age), 1, maxTerm(l, p, clubId));
   // The cap rises during a long deal, and agents count on part of that.
   salary *= 1 + ((l.config.capGrowth ?? 0) / 100) * (years - 1) * 0.3;
   return {
@@ -282,6 +292,10 @@ export function talksWith(l: League, p: Player, offer?: Terms) {
   const mood = gap <= 0.005 ? "yes" : gap <= 0.08 ? "close" : gap <= 0.24 ? "talks" : "insult";
   return { ...s, ask, demand, gap, mood: mood as "yes" | "close" | "talks" | "insult" };
 }
+export const contractLimit = 50;
+export const fullBook = (l: League, id: string) =>
+  !!l.config.nhlRules && payroll(l, id).contracts >= contractLimit;
+
 export function canTalk(l: League, p: Player, clubId: string): string | null {
   if (p.status === "retired" || p.status === "pool") return "This player cannot sign.";
   if (p.clubId && p.clubId !== clubId)
@@ -291,6 +305,8 @@ export function canTalk(l: League, p: Player, clubId: string): string | null {
   if (l.sheets.some((s) => s.playerId === p.id)) return "The player has signed an offer sheet.";
   if (l.hearings.some((h) => h.playerId === p.id && h.award))
     return "The arbitrator has decided this contract.";
+  if (!p.contract && !l.hearings.some((h) => h.playerId === p.id) && fullBook(l, clubId))
+    return "The limit is 50 contracts. Move a contract first.";
   if (p.clubId === clubId && p.contract && p.request)
     return "The player has asked for a trade and will not talk about a new contract.";
   if (p.clubId === clubId && p.contract?.next) return "The next contract is already signed.";
@@ -309,8 +325,8 @@ export function offerContract(
     p = l.players[playerId];
   const stop = canTalk(l, p, clubId);
   if (stop) throw Error(stop);
-  if (!Number.isInteger(offer.years) || offer.years < 1 || offer.years > 8)
-    throw Error("A contract runs from 1 to 8 years.");
+  if (!Number.isInteger(offer.years) || offer.years < 1 || offer.years > maxTerm(l, p, clubId))
+    throw Error(`A contract runs from 1 to ${maxTerm(l, p, clubId)} years.`);
   if (!Number.isFinite(offer.salary) || offer.salary < l.config.minimum)
     throw Error(`The minimum salary is ${money(l.config.minimum)}.`);
   if (offer.salary > l.config.cap * 0.2)
@@ -370,6 +386,11 @@ export function offerContract(
 }
 export function sign(l: League, p: Player, clubId: string, offer: Terms, extension = false) {
   const entry = entryDeal(p);
+  if (l.config.nhlRules && !p.firstDeal) {
+    const season = l.season + Number(l.phase === "Free agency");
+    const age = season - Number(p.birth.slice(0, 4));
+    p.firstDeal = { season, age: Math.max(age, p.birth.slice(5) > "09-15" ? 19 : 18) };
+  }
   // An extension waits until the running deal ends, so this season's cap hit does not change.
   const clause =
     offer.clause &&
@@ -439,6 +460,17 @@ export function release(p: Player) {
 // Waivers and the affiliate
 export function needsWaivers(l: League, p: Player) {
   const games = careerGames(l, p);
+  if (l.config.nhlRules && p.firstDeal) {
+    const { age, season, eleven } = p.firstDeal;
+    const goalie = p.position === "G";
+    const i = Math.min(age, 25) - 18;
+    const years = (goalie ? [6, 5, 4, 4, 4, 3, 2, 1] : [5, 4, 3, 3, 3, 3, 2, 1])[i];
+    const limit = (
+      goalie ? [80, 80, 80, 60, 60, 60, 60, Infinity] : [160, 160, 160, 80, 70, 60, 60, Infinity]
+    )[i];
+    const end = Math.min(season + years, (eleven ?? Infinity) + (goalie ? 4 : 3));
+    return l.season >= end || games + (l.playoffStats[p.id]?.gp ?? 0) >= limit;
+  }
   return !p.contract?.entry && (ageOf(l, p) >= 23 || games >= 160);
 }
 export function sendDown(l: League, playerId: string) {
@@ -474,6 +506,7 @@ export function callUp(l: League, playerId: string) {
 export function claim(l: League, playerId: string) {
   const w = l.waivers.find((x) => x.playerId === playerId);
   if (!w || w.clubId === l.user) throw Error("That player cannot be claimed.");
+  if (fullBook(l, l.user)) throw Error("The limit is 50 contracts.");
   const cap = payroll(l, l.user);
   if (hit(l.players[playerId]) > cap.space) throw Error("There is not enough cap space.");
   if (cap.count >= l.config.roster) throw Error("Your roster is full.");
@@ -506,6 +539,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
     const winner = worstFirst.find(
       (id) =>
         w.claims.includes(id) &&
+        !fullBook(l, id) &&
         payroll(l, id).count < l.config.roster &&
         payroll(l, id).space >= hit(p),
     );
@@ -646,7 +680,7 @@ export function project(l: League, d: Deal): { after: League; auto: Verdict["aut
     if (players[id]?.clubId === l.user) put(id, to, true);
   const auto: Verdict["auto"] = [];
   const move = (id: string, to: "club" | "minors") => {
-    put(id, to, false);
+    put(id, to, !!l.config.nhlRules);
     auto.push({ id, to });
   };
   for (const [i, clubId] of d.clubs.entries()) {
@@ -769,6 +803,14 @@ export function judge(l: League, d: Deal): Verdict {
       then = payroll(after, owner),
       { short } = clubOf(l, owner),
       mine = owner === l.user;
+    if (l.config.nhlRules && then.contracts > contractLimit && then.contracts > before.contracts)
+      problems.push(short + " would exceed the limit of 50 contracts.");
+    if (
+      l.config.nhlRules &&
+      l.phase === "Regular season" &&
+      then.floorShortfall > before.floorShortfall
+    )
+      problems.push(short + " would fall below the salary floor.");
     caps.push({ before, after: then });
     const incoming = new Set(d.players[1 - i]);
     const down = (p: Player, why = "") =>
@@ -968,6 +1010,10 @@ export function swap(l: League, d: Deal) {
       logMove(l, "Recall", `${l.players[id].name} recalled`, l.players[id].clubId!);
     }
   for (const { id, to } of auto) {
+    if (to === "minors" && l.config.nhlRules) {
+      toMinors(l, l.players[id]);
+      continue;
+    }
     l.players[id].status = to;
     logMove(
       l,
@@ -1063,6 +1109,7 @@ export function clubsShop(l: League, tries: number, only?: string) {
     if (club.id === l.user) continue;
     const cap = payroll(l, club.id),
       own = roster(l, club.id);
+    if (l.config.nhlRules && cap.contracts >= contractLimit) continue;
     const below = cap.used < l.config.floor;
     const spots = l.config.roster - cap.count;
     const depth = Object.fromEntries(
@@ -1103,7 +1150,10 @@ export function clubsShop(l: League, tries: number, only?: string) {
     if (spots <= 0) {
       const last = depth[group(best.position)].at(-1);
       if (!last || last.injury || last.contract!.years > 2) continue;
-      last.status = "minors";
+      if (l.config.nhlRules) {
+        if (!available(l, last) || cannotMoveDown(l, last)) continue;
+        toMinors(l, last);
+      } else last.status = "minors";
     }
     sign(l, best, club.id, {
       // A club that has to reach the salary floor pays more.

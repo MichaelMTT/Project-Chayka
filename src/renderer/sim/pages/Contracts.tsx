@@ -1,3 +1,4 @@
+import { contractLimit, maxTerm } from "../franchise/market.mts";
 import { useState } from "react";
 import { ageOf, clubOf, endsIn, money, overall, roster, seasonLabel } from "../franchise/core.mts";
 import { clauseNames, clauseText } from "../franchise/clauses.mts";
@@ -15,9 +16,11 @@ import {
   talksWith,
   type Reply,
 } from "../franchise/market.mts";
+import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import type { ClauseKind, League, Player } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol } from "../ui/bits";
+import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Pick, Points, Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
@@ -29,6 +32,7 @@ const tabs = ["Payroll", "Extensions", "Restricted", "League caps"] as const;
 export function Contracts({ l }: { l: League }) {
   const [tab, setTab] = useTab("Contracts", tabs);
   const cap = payroll(l, l.user);
+  const next = capForecast(l);
   const years = [0, 1, 2, 3, 4];
   const own = Object.values(l.players).filter((p) => p.clubId === l.user && p.contract);
   const most = Math.max(l.config.cap, ...years.map((y) => committed(l, l.user, y)));
@@ -54,8 +58,23 @@ export function Contracts({ l }: { l: League }) {
           </div>
         ))}
       </dl>
-      {cap.used < l.config.floor && (
-        <p className="fx-alert">You are {money(l.config.floor - cap.used)} under the cap floor.</p>
+      {!!l.config.capGrowth && (
+        <p className="fx-muted">
+          {next
+            ? forecastText(l, next)
+            : ["Regular season", "Playoffs"].includes(l.phase)
+              ? `The cap is ${money(l.config.cap)}. The league gives a forecast for next season on January 15.`
+              : `The cap is ${money(l.config.cap)}.`}
+        </p>
+      )}
+      {l.config.nhlRules && (
+        <p>
+          {cap.contracts} of {contractLimit} contract slots used, including pending offer sheets and
+          arbitration.
+        </p>
+      )}
+      {cap.floorShortfall > 0 && (
+        <p className="fx-alert">You are {money(cap.floorShortfall)} under the cap floor.</p>
       )}
       <Tabs label="Contracts" list={tabs} value={tab} onChange={setTab} />
       {tab === "Payroll" && (
@@ -135,19 +154,13 @@ export function Contracts({ l }: { l: League }) {
                 label: "",
                 value: () => null,
                 show: (r) => (
-                  <button
-                    onClick={() => {
-                      const c = buyoutCost(r.p);
-                      if (
-                        confirm(
-                          `Buy out ${r.p.name}? It costs ${money(c.amount)} of cap space a season for ${c.years} seasons, and they become a free agent.`,
-                        )
-                      )
-                        act((x) => buyout(x, r.p.id), `${r.p.name} bought out.`);
-                    }}
+                  <Sure
+                    ask={`Buy out ${r.p.name}? It costs ${money(buyoutCost(r.p).amount)} of cap space a season for ${buyoutCost(r.p).years} seasons, and they become a free agent.`}
+                    yes="Buy out"
+                    run={() => act((x) => buyout(x, r.p.id), `${r.p.name} bought out.`)}
                   >
                     Buy out
-                  </button>
+                  </Sure>
                 ),
               },
             ]}
@@ -336,7 +349,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           <Pick
             label="Years"
             value={String(years)}
-            list={["1", "2", "3", "4", "5", "6", "7", "8"]}
+            list={Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))}
             onChange={(v) => setYears(+v)}
           />
           {!entry && (

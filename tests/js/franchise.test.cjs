@@ -23,7 +23,7 @@ test("a new league is legal and the same seed gives the same league", async () =
   const x = await load(),
     l = x.createLeague({ ...x.defaultConfig(), seed: 8 });
   assert.deepEqual(x.createLeague({ ...x.defaultConfig(), seed: 8 }).players, l.players);
-  assert.equal(l.schedule.length, 1312);
+  assert.equal(l.schedule.length, 1344);
   const busy = new Set();
   for (const g of l.schedule)
     for (const id of [g.home, g.away]) {
@@ -32,8 +32,8 @@ test("a new league is legal and the same seed gives the same league", async () =
     }
   for (const c of l.clubs) {
     const own = l.schedule.filter((g) => [g.home, g.away].includes(c.id));
-    assert.equal(own.length, 82);
-    assert.equal(own.filter((g) => g.home === c.id).length, 41);
+    assert.equal(own.length, 84);
+    assert.equal(own.filter((g) => g.home === c.id).length, 42);
     const cap = x.payroll(l, c.id);
     assert.ok(cap.space >= 0 && cap.used >= l.config.floor && cap.count <= l.config.roster, c.id);
     assert.ok(x.repairLines(l, c).lines);
@@ -63,7 +63,7 @@ test("contracts: a fair offer is taken, a poor one is not, and the cap holds", a
     .sort((a, b) => x.overall(b) - x.overall(a))[0];
   const poor = x.offerContract(fresh, star.id, {
     salary: l.config.minimum,
-    years: 8,
+    years: 6,
   });
   assert.notEqual(poor.reply.answer, "accept");
   assert.equal(poor.league.players[star.id].status, "free");

@@ -1,4 +1,5 @@
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
+import { iceProblem } from "./iceTime.mts";
 import type { Archive, League } from "./types.mts";
 import { SCHEMA, upgrade } from "./upgrade.mts";
 
@@ -135,12 +136,20 @@ export function checkLeague(v: unknown): League {
     !l.players ||
     !l.stats ||
     !l.config ||
+    (l.config.nhlRules !== undefined && typeof l.config.nhlRules !== "boolean") ||
     !l.scouting ||
     !l.affiliate ||
     !Number.isInteger(l.rng) ||
     !/^\d{4}-\d\d-\d\d$/.test(l.date)
   )
     fail("Data is missing.");
+  for (const c of l.clubs)
+    if (c.workload !== undefined && ![45, 55, 62, "own"].includes(c.workload))
+      fail("A goalie workload is damaged.");
+  for (const c of l.clubs) {
+    const wrong = iceProblem(c.iceTime);
+    if (wrong) fail(wrong);
+  }
   if (l.assistant && (!Array.isArray(l.assistant.keep) || !Array.isArray(l.assistant.called)))
     fail("The assistant's list is damaged.");
   const o = l.office;
@@ -152,17 +161,31 @@ export function checkLeague(v: unknown): League {
       ![o.past, o.goals, o.reviews, o.home].every(Array.isArray))
   )
     fail("The finances are damaged.");
+  if (l.legacy && (!l.legacy.records || !Array.isArray(l.legacy.numbers)))
+    fail("The records are damaged.");
   if (l.world && (!l.world.stats || !l.world.table || !Number.isInteger(l.world.season)))
     fail("The prospect leagues are damaged.");
   if (l.cup && (!l.cup.teams || !l.cup.stats || !Array.isArray(l.cup.games)))
     fail("The world juniors are damaged.");
   const clubs = new Set(l.clubs.map((c) => c.id));
+  if (
+    l.lotteryWins !== undefined &&
+    (!Array.isArray(l.lotteryWins) ||
+      l.lotteryWins.some((w) => !w || !clubs.has(w.id) || !Number.isInteger(w.year)))
+  )
+    fail("The lottery history is damaged.");
   if (!clubs.has(l.user)) fail("Your club is missing.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))
     fail("A club colour is invalid.");
   for (const [id, p] of Object.entries(l.players))
     if (
       p.id !== id ||
+      (p.firstDeal !== undefined &&
+        (!p.firstDeal ||
+          !Number.isInteger(p.firstDeal.age) ||
+          p.firstDeal.age < 18 ||
+          !Number.isInteger(p.firstDeal.season) ||
+          (p.firstDeal.eleven !== undefined && !Number.isInteger(p.firstDeal.eleven)))) ||
       !p.ratings ||
       typeof p.name !== "string" ||
       !Array.isArray(p.career) ||

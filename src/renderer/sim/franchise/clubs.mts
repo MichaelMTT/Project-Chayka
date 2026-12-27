@@ -21,12 +21,15 @@ import { seasonDates, worth } from "./create.mts";
 import {
   asks,
   buyOut,
+  buried,
   clubsShop,
   dressed,
   swap,
   judge,
   lockedPicks,
   payroll,
+  toMinors,
+  fullBook,
   pickValue,
   playerValue,
   project,
@@ -105,7 +108,8 @@ export function keepOwn(l: League) {
     for (const p of own.sort((a, b) => rank(b) - rank(a) || quality(b) - quality(a))) {
       if (p.status === "rights") {
         const ready = ageOf(l, p) >= 19 || promise(p) >= prospect.early;
-        if (ready && promise(p) >= prospect.sign) sign(l, p, club.id, asks(l, p, club.id));
+        if (ready && promise(p) >= prospect.sign && !fullBook(l, club.id))
+          sign(l, p, club.id, asks(l, p, club.id));
         continue;
       }
       if (p.contract?.years !== 1 || p.contract.next) continue;
@@ -343,7 +347,12 @@ export function handOver(l: League, p: Player) {
   const kind = group(p.position),
     from = p.clubId!;
   const to = others(l)
-    .filter((c) => c.id !== from && payroll(l, c.id).space > hit(p) + l.config.cap * 0.03)
+    .filter(
+      (c) =>
+        c.id !== from &&
+        !fullBook(l, c.id) &&
+        payroll(l, c.id).space > hit(p) + l.config.cap * 0.03,
+    )
     .map((c) => ({ c, gain: quality(p) - lastDressed(l, c.id)[kind] }))
     .sort((a, b) => b.gain - a.gain)[0];
   if (!to || to.gain < 2 || hit(p) > worth(quality(p), l.config) * 1.8) return false;
@@ -352,7 +361,10 @@ export function handOver(l: League, p: Player) {
     .sort((a, b) => quality(a) - quality(b))[0];
   if (payroll(l, to.c.id).count >= l.config.roster) {
     if (!last) return false;
-    last.status = "minors";
+    if (l.config.nhlRules) {
+      if (!available(l, last)) return false;
+      toMinors(l, last);
+    } else last.status = "minors";
   }
   p.clubId = to.c.id;
   p.status = "club";
@@ -375,6 +387,41 @@ export function reachFloor(l: League) {
       const short = l.config.floor - payroll(l, c.id).used;
       if (short <= 0 || !takeContract(l, c.id, short)) break;
     }
+  }
+}
+/** Fill a payroll shortfall with one-year deals. A full roster needs a corresponding cut. */
+export function floorSignings(l: League, id: string) {
+  if (!l.config.nhlRules) return;
+  for (let i = 0; i < 6; i++) {
+    const cap = payroll(l, id);
+    const short = cap.floorShortfall;
+    if (short <= 0 || fullBook(l, id)) return;
+    const options = Object.values(l.players)
+      .filter((p) => p.status === "free" && available(l, p) && ageOf(l, p) >= 20)
+      .sort((a, b) => quality(b) - quality(a));
+    const own = roster(l, id)
+      .filter((p) => available(l, p) && !cannotMoveDown(l, p))
+      .sort((a, b) => quality(a) - quality(b));
+    let signed = false;
+    for (const p of options) {
+      const cut =
+        cap.count >= l.config.roster
+          ? own.find((q) => group(q.position) === group(p.position))
+          : undefined;
+      if (cap.count >= l.config.roster && !cut) continue;
+      const saved = cut ? Math.min(hit(cut), buried) : 0;
+      const salary = Math.min(
+        Math.floor(l.config.cap * 0.2),
+        cap.space + saved,
+        Math.max(asks(l, p, id).salary, short + saved),
+      );
+      if (salary <= saved || salary < asks(l, p, id).salary) continue;
+      if (cut) toMinors(l, cut);
+      sign(l, p, id, { salary, years: 1 });
+      signed = true;
+      break;
+    }
+    if (!signed) return;
   }
 }
 function takeContract(l: League, to: string, short: number) {

@@ -100,12 +100,13 @@ for (const schema of [3, 4])
     retired(p);
     // Format 4 already had the totals.
     if (schema === 4) x.keepTotals(p);
+    l.config.nhlRules = false;
     l.schema = schema;
     for (const c of l.clubs) c.lines = null;
     const before = structuredClone(l);
     const next = x.checkLeague(l);
     assert.deepEqual(l, before);
-    assert.equal(next.schema, 5);
+    assert.equal(next.schema, 6);
     assert.equal(next.players[p.id].totals.regular.g, 14);
     assert.deepEqual(next.players[p.id].career, []);
     // Ratings move to the scale of format 5, which has its own tests, and a message says so.

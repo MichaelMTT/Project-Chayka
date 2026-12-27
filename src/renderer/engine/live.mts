@@ -11,6 +11,7 @@ import {
   type GameState,
   type Instruction,
   type Lines,
+  type TeamSheet,
   type MatchEvent,
   type MatchReport,
   type MatchRule,
@@ -40,6 +41,7 @@ import {
   type XY,
 } from "./rules.mts";
 import { played } from "./curve.mts";
+import { asked, iceShares, unitShares, type Shares, type Situation } from "./minutes.mts";
 import { cleanChance, drawZone, pickPlay, playSpot, type Play } from "./draws.mts";
 import { attackSpot, defendSpot, drawSpot, marks, type Read, type Spot } from "./shape.mts";
 
@@ -67,9 +69,9 @@ export function shotPreference(style: Team["tactics"]["shooting"], value: number
     case "Selective":
       return -0.04 + 0.085 * quality;
     case "Shoot more":
-      return 0.04 * (1 - quality);
+      return 0.03 * (1 - quality);
     case "Shoot on sight":
-      return 0.08 * (1 - quality);
+      return 0.06 * (1 - quality);
     default:
       return 0;
   }
@@ -156,6 +158,12 @@ type Team = {
   unit: number;
   special: "pp" | "pk" | null;
   lineTime: number[];
+  /** Seconds each power-play unit has played */
+  unitTime: number[];
+  iceTime: TeamSheet["iceTime"];
+  shares: Map<string, Shares>;
+  /** Situations in which a player has more or less than the unit */
+  personal: Record<Situation, boolean>;
   fresh: boolean;
   box: Box;
   plan: Plan;
@@ -333,6 +341,10 @@ export class LiveMatch {
         unit: 0,
         special: null,
         lineTime: [0, 0, 0, 0],
+        unitTime: [0, 0],
+        iceTime: s.iceTime,
+        shares: new Map(),
+        personal: { even: false, powerPlay: false, penaltyKill: false },
         fresh: false,
         box: new Box(),
         plan: "normal",
@@ -362,6 +374,7 @@ export class LiveMatch {
       };
     }) as [Team, Team];
     for (const t of this.teams) {
+      this.planIce(t);
       this.deploy(t, true);
       for (const p of [...t.ice, t.goalie]) {
         const [x, y] = this.lineup(t, p, this.dead.spot);
@@ -506,6 +519,97 @@ export class LiveMatch {
   private ready(t: Team, p: Skater | undefined): p is Skater {
     return !!p && !p.goalie && !p.hurt && !p.ejected && !t.box.has(p.id);
   }
+  /** Works out what every skater should play, after the lines or the orders change. */
+  private planIce(t: Team) {
+    const orders = Object.fromEntries(t.roster.map((p) => [p.id, p.orders]));
+    t.shares = iceShares(t.lines, t.iceTime, orders);
+    for (const s of ["even", "powerPlay", "penaltyKill"] as const)
+      t.personal[s] = t.roster.some((p) => asked(p.orders, s) !== 0);
+  }
+  /** Does the bench keep to targets at even strength? */
+  private planned(t: Team) {
+    return !!t.iceTime || t.personal.even;
+  }
+  /** Seconds a skater is behind the target, by the time each really played */
+  private behind(t: Team, s: Situation) {
+    const played = (p: Skater) =>
+      s === "even"
+        ? p.stat.toi - p.stat.ppToi - p.stat.pkToi
+        : s === "powerPlay"
+          ? p.stat.ppToi
+          : p.stat.pkToi;
+    const done = [0, 0],
+      due = [0, 0];
+    for (const p of t.roster)
+      if (!p.goalie) {
+        done[Number(p.back)] += played(p);
+        due[Number(p.back)] += t.shares.get(p.id)?.[s] ?? 0;
+      }
+    return (p: Skater) => {
+      const k = Number(p.back);
+      return due[k] ? ((t.shares.get(p.id)?.[s] ?? 0) / due[k]) * done[k] - played(p) : 0;
+    };
+  }
+  /** The unit that is owed the most time, unless its legs are gone */
+  private owed(t: Team, units: string[][], now: number, late: (k: number) => number) {
+    const behind = this.behind(t, "even"),
+      mean = (u: string[], f: (p: Skater) => number) =>
+        u.reduce((n, id) => n + f(t.byId.get(id)!), 0) / u.length;
+    let best = 0,
+      top = -Infinity;
+    units.forEach((u, k) => {
+      if (k === now) return;
+      const v = mean(u, (p) => p.energy) * 0.7 + mean(u, behind) + late(k);
+      if (v > top) {
+        top = v;
+        best = k;
+      }
+    });
+    return best;
+  }
+  /**
+   * Gives a shift to someone who should play more, or takes one from someone who should play less.
+   * One skater of each group at a time, so lines stay lines.
+   */
+  private share(
+    t: Team,
+    s: Situation,
+    want: [slot: number, p: Skater | undefined][],
+    only?: "forwards" | "defence",
+  ) {
+    if (!t.personal[s]) return want;
+    const behind = this.behind(t, s),
+      next = [...want];
+    for (const back of [false, true]) {
+      if (only && (only === "defence") !== back) continue;
+      const own = next.filter(([, p]) => p && p.back === back && this.ready(t, p));
+      const free = t.roster.filter(
+        (p) =>
+          p.back === back &&
+          t.shares.has(p.id) &&
+          this.ready(t, p) &&
+          p.energy > 45 &&
+          !next.some(([, q]) => q === p) &&
+          !(p.on && this.tick - p.shiftStart > this.shiftLimit(t, p) * 0.6),
+      );
+      let best: [k: number, p: Skater] | null = null,
+        top = s === "even" ? 25 : 12;
+      for (const [slot, out] of own)
+        for (const p of free) {
+          if (!asked(out!.orders, s) && !asked(p.orders, s)) continue;
+          const v =
+            behind(p) -
+            behind(out!) -
+            (slot === 1 && s === "even" && p.sheet.position !== "C" ? 40 : 0);
+          if (v > top) {
+            top = v;
+            best = [next.findIndex(([, q]) => q === out), p];
+          }
+        }
+      if (best) next[best[0]] = [next[best[0]][0], best[1]];
+    }
+    return next;
+  }
   /** Picks who should be on the ice and sends them over the boards. */
   private deploy(t: Team, whistle: boolean, only?: "forwards" | "defence") {
     const foe = this.teams[1 - t.i];
@@ -532,10 +636,19 @@ export class LiveMatch {
               [4, d[1]],
               [2, f[2]],
             ];
+    const plan =
+      t.six || this.threes
+        ? want
+        : this.share(
+            t,
+            special === "pp" ? "powerPlay" : special === "pk" ? "penaltyKill" : "even",
+            want,
+            only,
+          );
     const slots =
       special === "pk" && mine === 3
-        ? want.filter(([s]) => s !== 0)
-        : want.slice(0, t.six ? 6 : mine);
+        ? plan.filter(([s]) => s !== 0)
+        : plan.slice(0, t.six ? 6 : mine);
     if (this.threes && slots.length > 3 && mine > 3) slots[3] = [2, f[2]];
     const next: Skater[] = [];
     const put = (slot: number, p: Skater) => {
@@ -626,6 +739,8 @@ export class LiveMatch {
       )
         return r.ours;
     const late = this.period >= 3 && t.plan === "press" ? 0.05 : 0;
+    if (this.planned(t))
+      return this.owed(t, t.lines.forwards, t.line, (k) => late * 600 * [1, 0.5, -0.5, -1][k]);
     const share = [0.295 + late, 0.27 + late / 2, 0.24 - late / 2, 0.195 - late];
     const total = t.lineTime.reduce((a, b) => a + b, 60);
     let best = 0,
@@ -647,6 +762,7 @@ export class LiveMatch {
     const foe = this.teams[1 - t.i];
     for (const r of t.matching)
       if (r.unit === "defence" && foe.pair === r.theirs && r.ours !== t.pair) return r.ours;
+    if (this.planned(t)) return this.owed(t, t.lines.defence, t.pair, () => 0);
     const e = (k: number) =>
       t.lines.defence[k].reduce((n, id) => n + t.byId.get(id)!.energy, 0) / 2 - k * 4.5;
     return [0, 1, 2].filter((k) => k !== t.pair).sort((a, b) => e(b) - e(a))[0];
@@ -654,8 +770,16 @@ export class LiveMatch {
   private shiftLimit(t: Team, p: Skater) {
     const o = p.orders.shifts;
     const base =
-      (this.threes ? 34 : t.special ? 52 : p.back ? 45 : 42) +
-      (o === "Short shifts" ? -10 : o === "Long shifts" ? 14 : 0);
+      (this.threes
+        ? 34
+        : t.special === "pp" && t.iceTime
+          ? // A unit stays for its part of the two minutes.
+            120 * unitShares(t.iceTime)[t.unit]
+          : t.special
+            ? 52
+            : p.back
+              ? 45
+              : 42) + (o === "Short shifts" ? -10 : o === "Long shifts" ? 14 : 0);
     return base * TICKS;
   }
   private rotate(t: Team, whistle: boolean) {
@@ -683,7 +807,10 @@ export class LiveMatch {
             (n, id) => n + t.byId.get(id)!.energy,
             0,
           ) / 5;
-        t.unit = t.unit === 0 ? 1 : rested(0) > 45 ? 0 : 1;
+        if (t.iceTime && t.special === "pp") {
+          const first = t.unitTime[0] / Math.max(1, t.unitTime[0] + t.unitTime[1]);
+          t.unit = first < unitShares(t.iceTime)[0] && rested(0) > 30 ? 0 : 1;
+        } else t.unit = t.unit === 0 ? 1 : rested(0) > 45 ? 0 : 1;
         this.deploy(t, whistle);
       } else if (whistle) this.deploy(t, true);
       return;
@@ -770,6 +897,7 @@ export class LiveMatch {
     this.dirty = true;
     const t = this.teams[i];
     t.lines = lines;
+    this.planIce(t);
     t.fresh = true;
     const d = new Set(lines.defence.flat());
     for (const p of t.roster) (p as { back: boolean }).back = d.has(p.id);
@@ -780,6 +908,7 @@ export class LiveMatch {
   }
   setInstruction(i: number, id: string, o: Instruction) {
     this.teams[i].byId.get(id)!.orders = o;
+    this.planIce(this.teams[i]);
   }
   setGoalie(i: number, id: string) {
     const t = this.teams[i],
@@ -1389,7 +1518,8 @@ export class LiveMatch {
     q.busy = this.tick + 30;
     q.vx *= 0.4;
     q.vy *= 0.4;
-    this.maybeHurt(p, 0.0034 + (big ? 0.006 : 0));
+    this.maybeHurt(p, 0.0022 + (big ? 0.004 : 0));
+    this.maybeHurt(q, (0.0016 + (big ? 0.003 : 0)) * this.hardness(q));
     const k = rng();
     const wild = q.orders.physical === "Finish checks" ? 1.5 : 1;
     if (k < (0.016 + (big ? 0.03 : 0) + (late ? 0.02 : 0)) * wild) {
@@ -1425,10 +1555,29 @@ export class LiveMatch {
       [tough, a],
     ] as const)
       this.penalise(p, q, "Fighting", 5, false, false);
+    for (const p of [a, tough]) this.maybeHurt(p, 0.05);
     this.whistle("Play stops for a fight.", a, this.dead.spot, 10, 1);
   }
+  /**
+   * What a hard style costs the one who hits: about 1 on average, more for those who live from it.
+   * Style is how physical a player is next to his own skill, because stars rate high in everything.
+   */
+  private hardness(p: Skater) {
+    const order = p.orders.physical,
+      r = p.sheet.ratings;
+    const style = r.physical - (r.shooting + r.passing + r.puck) / 3 + (p.back ? -7.5 : 3.5);
+    return (
+      clamp(1 + style * 0.13, 0.2, 3) *
+      (order === "Finish checks" ? 1.2 : order === "Avoid contact" ? 0.8 : 1)
+    );
+  }
   private maybeHurt(p: Skater, chance: number) {
-    if (this.rng() >= chance || this.setup.rules.injuries === false || p.hurt) return;
+    if (
+      this.rng() >= chance * (p.sheet.fragility ?? 1) ||
+      this.setup.rules.injuries === false ||
+      p.hurt
+    )
+      return;
     const t = this.teams[p.i];
     // The last goalie standing plays on.
     if (p.goalie && !t.roster.some((q) => q.goalie && q !== p && !q.hurt)) return;
@@ -1743,7 +1892,7 @@ export class LiveMatch {
     const t = this.teams[p.i],
       foe = this.teams[1 - p.i];
     return (
-      (t.count === foe.count ? 0.18 : 0.285) +
+      (t.count === foe.count ? 0.18 : 0.53) +
       (this.upBy(t) > 0 ? 0.02 : t.count < foe.count ? -0.1 : 0) +
       (p.i === 0 ? 0.035 : -0.035) -
       (foe.staff.goalies - 60) * 0.0035
@@ -1762,10 +1911,10 @@ export class LiveMatch {
         : openNet(view) * 0.2
       : goalChance({ ...view, pressure: press });
     let want =
-      0.012 +
-      value * 2.6 +
+      -0.017 +
+      value * 2.1 +
       shotPreference(t.tactics.shooting, value) +
-      (p.orders.shooting === "Shoot more" ? 0.12 : p.orders.shooting === "Shoot less" ? -0.12 : 0) +
+      (p.orders.shooting === "Shoot more" ? 0.05 : p.orders.shooting === "Shoot less" ? -0.07 : 0) +
       (p.r("shooting") - 75) * 0.0025;
     if (t.tactics.offence === "Point shots" && p.back && !t.special) {
       const screened = t.ice.some(
@@ -1775,7 +1924,7 @@ export class LiveMatch {
     }
     if (t.plan === "press") want += 0.05;
     if (t.plan === "protect") want -= 0.05;
-    if (p.back) want += 0.13;
+    if (p.back) want += 0.15;
     // A power play has time to wait for a good look.
     if (t.special === "pp") want += value * 0.8;
     if (t.special === "pk") want *= 0.6;
@@ -1909,7 +2058,7 @@ export class LiveMatch {
         const [far, u] = lane(q, p, goal);
         if (u < 0.06 || u > 0.93 || far > 3.4) continue;
         const brave =
-          0.27 +
+          0.41 +
           (q.r("defence") + q.a("block") * 1.5 - 75) * 0.004 +
           (foe.tactics.coverage === "Collapse" ? 0.07 : 0) +
           (foe.plan === "protect" ? 0.06 : 0);
@@ -1919,7 +2068,7 @@ export class LiveMatch {
         }
       }
     const wide = clamp(
-      0.25 +
+      0.285 +
         view.distance * 0.0022 +
         press * 0.09 -
         (p.r("shooting") - 75) * 0.003 +
@@ -2056,7 +2205,7 @@ export class LiveMatch {
       a.blocker.stat.blocks++;
       foe.t.blocks++;
       this.emit("shot", p, `${this.name(a.blocker)} blocks ${this.name(p)}, ${what}.`, facts);
-      this.maybeHurt(a.blocker, a.type === "Slap shot" ? 0.009 : 0.0022);
+      this.maybeHurt(a.blocker, a.type === "Slap shot" ? 0.0022 : 0.0006);
       this.loose((rng() - 0.5) * 34 - d * 5, (rng() - 0.5) * 34, "loose puck");
       return;
     }
@@ -2641,6 +2790,7 @@ export class LiveMatch {
       }
       if (!t.pulled) t.goalie.stat.toi += DT;
       if (!t.special) t.lineTime[t.line] += DT;
+      else if (t.special === "pp") t.unitTime[t.unit] += DT;
       if (this.tick % TICKS === 0) this.rest(t, 0.5 * (0.84 + t.staff.trainer / 375));
       const over = t.box.run(DT);
       if (over.length) {

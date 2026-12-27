@@ -138,12 +138,17 @@ export function SettingsPage({ l }: { l: League }) {
               ["Games", c.games],
               ["Salary cap", money(c.cap)],
               ["Cap floor", money(c.floor)],
+              [
+                "Cap growth",
+                `${c.capGrowth ?? 0}%${c.capPath === "Varied" ? " on average" : " every year"}`,
+              ],
               ["Minimum salary", money(c.minimum)],
               ["Roster", c.roster],
               ["Playoffs", `${c.playoffClubs} clubs, best of ${c.bestOf}`],
               ["Draft", c.draftRounds + " rounds"],
               ["Injuries", c.injuries ? "On" : "Off"],
               ["Players", l.source.label],
+              ["Differences from real ratings", c.variation ?? "Real"],
             ].map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>

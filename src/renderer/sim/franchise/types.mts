@@ -2,6 +2,7 @@ import type {
   Ability,
   EngineInfo,
   Finish,
+  IceTime,
   Instruction,
   Lines,
   MatchRule,
@@ -81,7 +82,14 @@ export const focuses = [
   "Goaltending",
 ] as const;
 export type Focus = (typeof focuses)[number];
-export type Mark = { date: string; at: string; gp: number; toi: number };
+export type Mark = {
+  date: string;
+  at: string;
+  gp: number;
+  toi: number;
+  /** Hardly played before this date */
+  sits?: boolean;
+};
 export type Player = {
   id: string;
   name: string;
@@ -89,20 +97,27 @@ export type Player = {
   position: Position;
   shoots: "L" | "R";
   birth: string;
+  firstDeal?: { age: number; season: number; eleven?: number };
   nation: string;
   ratings: Ratings;
+  /** The level growth heads for */
   potential: number;
+  /** Left out until a player breaks out after 24. Before that it follows from the potential. See ceilingOf. */
+  ceiling?: number;
   clubId: string | null;
   /** club plays, minors is the affiliate, rights is an unsigned draftee, pool is the coming draft */
   status: "club" | "minors" | "rights" | "free" | "pool" | "retired";
   contract: Contract | null;
-  injury: { description: string; until: string } | null;
+  /** `days` is what was expected at first. `slipped` is set when the date has moved once. */
+  injury: { description: string; until: string; days?: number; slipped?: boolean } | null;
   /** Club games still to sit out */
   suspension: { reason: string; games: number } | null;
   focus: Focus;
   drafted: { year: number; round: number; overall: number; clubId: string } | null;
   /** Empty for a retired player once the season is filed. See totals.mts. */
   career: SeasonLine[];
+  /** What the player did for each club, until retirement. From legacy.mts. */
+  served?: Record<string, Served>;
   /** Seasons with the affiliate, kept apart from league totals */
   minors?: SeasonLine[];
   /** Retired players only */
@@ -130,7 +145,13 @@ export type Staff = {
   salary: number;
   years: number;
   clubId: string | null;
+  /** Offers made to them that were not enough, and until when they no longer listen */
+  talks?: { tries: number; until?: string };
+  /** Worked for the user until this summer */
+  former?: boolean;
 };
+/** Starts asked of the first goalie in 82 games. With "own" the user's lines decide every game. */
+export type Workload = 45 | 55 | 62 | "own";
 export type Club = {
   id: string;
   city: string;
@@ -144,6 +165,14 @@ export type Club = {
   tactics: Tactics;
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
+  /** Left out means the usual split */
+  iceTime?: IceTime;
+  /** Seconds played in the last games by each skater of the user's club */
+  recentIce?: Record<string, number[]>;
+  /** Left out means the assistant decides */
+  workload?: Workload;
+  /** The user's choice for one game */
+  start?: { game: string; id: string };
   plan: "Contending" | "Building" | "Rebuilding";
   /** Recent games each line and pair has played together, by sorted player ids */
   together: Record<string, number>;
@@ -179,6 +208,8 @@ export type Series = {
 };
 export type Phase = "Regular season" | "Playoffs" | "Draft" | "Free agency" | "Training camp";
 export type Config = {
+  /** How far real players start from their ratings. Left out means not at all. */
+  variation?: "Real" | "Slight" | "Large";
   /** When a regular-season game is level after 60 minutes. Left out means today's rule. */
   overtime?: Overtime;
   name: string;
@@ -196,6 +227,9 @@ export type Config = {
   startYear: number;
   /** Percent the cap, floor and minimum salary rise after each season. Left out means none. */
   capGrowth?: number;
+  /** Varied: `capGrowth` is the average, and each year differs. Left out means the same every year. */
+  nhlRules?: boolean;
+  capPath?: "Steady" | "Varied";
   /** Lets the user change contracts directly */
   commissioner?: boolean;
   seed: number;
@@ -225,8 +259,31 @@ export type Deal = {
 };
 /** A player's answer about one club. It says nothing about any other club. */
 export type Waive = { playerId: string; to: string; yes: boolean; date: string; until: string };
+/** A name on a list of records. from and to are seasons. */
+export type RecordMark = { id: string; name: string; value: number; from: number; to: number };
+/** Seasons, goals, assists and goalie wins for one club, and the number worn there */
+export type Served = { n: number; from: number; g: number; a: number; w: number; no: number };
+export type Legacy = {
+  records: Record<
+    string,
+    Record<"season" | "career", Partial<Record<"points" | "g" | "a" | "w", RecordMark[]>>>
+  >;
+  numbers: {
+    clubId: string;
+    number: number;
+    id: string;
+    name: string;
+    from: number;
+    to: number;
+    /** The user has not decided yet */
+    open?: true;
+  }[];
+};
 export type Season = {
   year: number;
+  /** Seasons from before 0.5.4 have neither */
+  series?: { round: number; clubs: [string, string]; wins: [number, number] }[];
+  leaders?: { id: string; name: string; clubId: string; g: number; a: number }[];
   champion: string;
   runnerUp: string;
   best: { clubId: string; pts: number };
@@ -339,7 +396,7 @@ export type Office = {
   home: { id: string; crowd: number; income: number }[];
 };
 export type League = {
-  schema: 5;
+  schema: 6;
   id: string;
   config: Config;
   /** Where the roster came from */
@@ -357,6 +414,7 @@ export type League = {
   schedule: Game[];
   stats: Record<string, SeasonLine>;
   playoffStats: Record<string, SeasonLine>;
+  lotteryWins?: { id: string; year: number }[];
   series: Series[];
   picks: Pick[];
   dead: { clubId: string; playerId: string; amount: number; years: number }[];
@@ -400,6 +458,8 @@ export type League = {
   news: News[];
   moves: { date: string; kind: string; text: string; clubs: string[] }[];
   history: Season[];
+  /** Records and retired numbers, from legacy.mts. Left out until a season has ended. */
+  legacy?: Legacy;
   /** Careers from before 0.3.0 have none until their next day */
   office?: Office;
   /** The prospect leagues this season, played up to date. Careers from before 0.5.0 have none until their next day. */

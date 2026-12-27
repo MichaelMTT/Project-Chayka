@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { PlayerSheet } from "../engine/contract.mts";
+import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import {
   ageOf,
   clubName,
@@ -11,23 +11,43 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
-import { GOALIE_KNOWN, goalieKind, JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
+import {
+  ceilingOf,
+  GOALIE_KNOWN,
+  goalieKind,
+  JUDGED,
+  kinds,
+  outlooks,
+  trend,
+} from "../franchise/growth.mts";
 import { moraleOf } from "../franchise/morale.mts";
+import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
+import { IceTime } from "./IceTime";
 import { RosterPlan } from "./RosterPlan";
 import { coaching, nextUserGame } from "../franchise/season.mts";
-import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
+import {
+  focuses,
+  type Club,
+  type Focus,
+  type League,
+  type Player,
+  type Workload,
+} from "../franchise/types.mts";
 import { InstructionTable, MatchupForm, TacticsForm } from "../match/Coach";
-import { basicCols, dealCols, goalieCols, nameCol, skaterCols } from "../ui/bits";
+import { basicCols, dealCols, goalieCols, nameCol, potentialCol, skaterCols } from "../ui/bits";
+import { Spotlight } from "../ui/PlayerCard";
+import { Sure } from "../ui/Sure";
 import { LineEditor } from "../ui/LineEditor";
-import { Empty, Rating, Tabs } from "../ui/parts";
+import { Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { act, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
 const tabs = [
   "Players",
   "Lines",
+  "Ice time",
   "Tactics",
   "Instructions",
   "Matchups",
@@ -46,6 +66,7 @@ const sheet = (p: Player): PlayerSheet => ({
 export function Roster({ l }: { l: League }) {
   const [tab, setTab] = useTab("Roster", tabs);
   const [asking, setAsking] = useState(false);
+  const [seen, setSeen] = useState("");
   const club = clubOf(l, l.user);
   const own = useMemo(() => roster(l, l.user), [l]);
   const edit = (f: (c: typeof club) => void) =>
@@ -83,14 +104,27 @@ export function Roster({ l }: { l: League }) {
                 Select a spot, then the player who takes it. Every change saves at once.
               </span>
             </div>
-            <LineEditor
-              lines={lines}
-              players={fit.map(sheet)}
-              onChange={(x) => act((n) => setLines(n, x))}
-            />
+            <Goalies l={l} edit={edit} lines={lines} />
+            <div className="fx-stage">
+              <div>
+                <LineEditor
+                  lines={lines}
+                  players={fit.map(sheet)}
+                  onChange={(x) => act((n) => setLines(n, x))}
+                  onPoint={setSeen}
+                />
+                <Spotlight l={l} p={l.players[seen] ?? l.players[lines.forwards[0][1]]} />
+              </div>
+            </div>
           </>
         ) : (
           <Empty>You need 18 skaters and 2 goalies who can play to set lines.</Empty>
+        ))}
+      {tab === "Ice time" &&
+        (lines ? (
+          <IceTime l={l} lines={lines} edit={edit} />
+        ) : (
+          <Empty>You need 18 skaters and 2 goalies who can play to share the ice time.</Empty>
         ))}
       {tab === "Tactics" && (
         <>
@@ -147,12 +181,57 @@ export function Roster({ l }: { l: League }) {
               key: "back",
               label: "Expected back",
               value: (r) => r.p.injury!.until,
-              show: (r) => shortDate(r.p.injury!.until),
+              show: (r) =>
+                shortDate(r.p.injury!.until) +
+                (r.p.injury!.slipped ? ", later than first said" : ""),
             },
           ]}
         />
       )}
     </main>
+  );
+}
+/** How much the first goalie plays, and who starts next */
+function Goalies({
+  l,
+  lines,
+  edit,
+}: {
+  l: League;
+  lines: Lines;
+  edit: (f: (c: Club) => void) => void;
+}) {
+  const club = clubOf(l, l.user),
+    game = nextUserGame(l);
+  const start = game && startFor(l, club, game, lines.goalies);
+  const other = start && lines.goalies.find((id) => id !== start.id);
+  const usual = usualWorkload(l, lines.goalies);
+  return (
+    <div className="fx-actions">
+      <Pick
+        label="Games for the first goalie"
+        value={String(club.workload ?? "auto")}
+        list={["auto", ...workloads.map(String), "own"]}
+        names={{ auto: `Assistant decides (${usual})`, own: "Always the first in my lines" }}
+        onChange={(v) =>
+          edit((c) => {
+            if (v === "auto") delete c.workload;
+            else c.workload = v === "own" ? v : (Number(v) as Workload);
+          })
+        }
+      />
+      {start && other && (
+        <>
+          <span>
+            Next game: <b>{l.players[start.id].name}</b> starts.{" "}
+            <span className="fx-muted">{start.why}.</span>
+          </span>
+          <button onClick={() => edit((c) => (c.start = { game: game.id, id: other }))}>
+            Start {l.players[other].name}
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 function Players({ l, list, minors }: { l: League; list: Player[]; minors?: boolean }) {
@@ -169,24 +248,23 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
       ) : l.waivers.some((w) => w.playerId === p.id) ? (
         <span className="fx-muted">On waivers</span>
       ) : (
-        <button
+        <Sure
           disabled={!healthy(l, p)}
           title={needsWaivers(l, p) ? "Has to clear waivers" : "Does not need waivers"}
-          onClick={() => {
-            if (
-              !needsWaivers(l, p) ||
-              confirm(`${p.name} has to clear waivers. Another club may claim them. Continue?`)
+          when={needsWaivers(l, p)}
+          ask={`${p.name} has to clear waivers. Another club may claim them.`}
+          yes="Send down"
+          run={() =>
+            act(
+              (x) => sendDown(x, p.id),
+              needsWaivers(l, p)
+                ? `${p.name} is on waivers until tomorrow.`
+                : `${p.name} sent to the affiliate.`,
             )
-              act(
-                (x) => sendDown(x, p.id),
-                needsWaivers(l, p)
-                  ? `${p.name} is on waivers until tomorrow.`
-                  : `${p.name} sent to the affiliate.`,
-              );
-          }}
+          }
         >
           Send down
-        </button>
+        </Sure>
       ),
   };
   const ratings: Col<Row>[] = (
@@ -290,17 +368,12 @@ function Development({ l }: { l: League }) {
         cols={[
           nameCol(l),
           ...basicCols<Row>(l),
-          {
-            key: "pot",
-            label: "Potential",
-            value: (r) => r.p.potential,
-            show: (r) => <Rating v={r.p.potential} />,
-          },
+          potentialCol(l),
           {
             key: "room",
             label: "Room",
-            title: "Potential minus overall",
-            value: (r) => (ageOf(l, r.p) < 27 ? Math.max(0, r.p.potential - overall(r.p)) : 0),
+            title: "What is left to gain at best",
+            value: (r) => ceilingOf(l, r.p) - overall(r.p),
           },
           {
             key: "camp",

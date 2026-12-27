@@ -8,6 +8,7 @@ import { leagueFromFile, readRosterFile, type Checked } from "../franchise/impor
 import { setupFor } from "../franchise/lines.mts";
 import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
 import { scenarios } from "../franchise/scenarios.mts";
+import { variations, type Variation } from "../franchise/variation.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import type { Config } from "../franchise/types.mts";
 import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
@@ -15,8 +16,9 @@ import { canUseArt, useArt } from "../ui/art";
 import { ArtFolder } from "../ui/ArtFolder";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Crest, Pick, Tabs } from "../ui/parts";
+import { Sure } from "../ui/Sure";
 import { Backups } from "../ui/Backups";
-import { demo, enter, fail, remove, useFranchise } from "../ui/store";
+import { askFirst, demo, enter, fail, remove, useFranchise } from "../ui/store";
 import { ownRules, ScenarioStart, starts } from "./Scenarios";
 import { BetaUpdates } from "../ui/BetaUpdates";
 
@@ -68,11 +70,16 @@ export function Start() {
             try {
               const l = checkLeague(JSON.parse(await f.text()));
               const same = saved?.find((s) => s.id === l.id);
-              if (same) {
-                if (!confirm("You already have this career. Replace it with the file?")) return;
-                if (same.league) await backUp(same.league, "replaced");
-              }
-              enter(l);
+              if (same)
+                askFirst({
+                  text: "You already have this career. Replace it with the file? A copy of yours is kept.",
+                  yes: "Replace it",
+                  run: async () => {
+                    if (same.league) await backUp(same.league, "replaced");
+                    enter(l);
+                  },
+                });
+              else enter(l);
             } catch (x) {
               fail(x);
             }
@@ -110,14 +117,13 @@ export function Start() {
               <button className="primary" onClick={() => loadLeague(l.id).then(enter, fail)}>
                 Continue
               </button>
-              <button
-                onClick={() => {
-                  if (confirm(`Delete the ${clubName(l, l.user)} career? This cannot be undone.`))
-                    void remove(l.id).then(read, fail);
-                }}
+              <Sure
+                ask={`Delete the ${clubName(l, l.user)} career? This cannot be undone.`}
+                yes="Delete"
+                run={() => void remove(l.id).then(read, fail)}
               >
                 Delete
-              </button>
+              </Sure>
             </li>
           ),
         )}
@@ -134,7 +140,7 @@ export function Start() {
 function Create({ onBack }: { onBack: () => void }) {
   const art = useArt((s) => s.art);
   const [c, setConfig] = useState<Config>(() => {
-    const base = defaultConfig();
+    const base: Config = { ...defaultConfig(), variation: "Slight" };
     const looks = art && looksFor(art, base.clubs);
     return art && looks && localTeams(art, looks) ? { ...base, name: "NHL" } : base;
   });
@@ -201,8 +207,13 @@ function Create({ onBack }: { onBack: () => void }) {
   // A scenario sets its own rules, whatever was typed under the user's own.
   const era = !!scenarios.find((s) => s.name === start)?.era;
   const fixed = useMemo(
-    () => ({ ...defaultConfig(), ...(!era && { name: c.name }), seed: c.seed }),
-    [art, own, era, c.name, c.seed],
+    () => ({
+      ...defaultConfig(),
+      ...(!era && { name: c.name }),
+      seed: c.seed,
+      variation: c.variation,
+    }),
+    [art, own, era, c.name, c.seed, c.variation],
   );
   function create() {
     setError("");
@@ -315,7 +326,14 @@ function Create({ onBack }: { onBack: () => void }) {
           {amount("cap", "Salary cap")}
           {amount("floor", "Cap floor")}
           {amount("minimum", "Minimum salary")}
-          {number("capGrowth", "Yearly cap growth (%)")}
+          {number("capGrowth", "Average cap growth (%)")}
+          <Pick
+            label="Cap growth"
+            value={c.capPath ?? "Steady"}
+            list={["Varied", "Steady"] as const}
+            names={{ Varied: "Different every year", Steady: "The same every year" }}
+            onChange={(capPath) => put({ capPath })}
+          />
           {number("roster", "Roster size")}
           {number("draftRounds", "Draft rounds")}
           {number("startYear", "First season")}
@@ -345,6 +363,17 @@ function Create({ onBack }: { onBack: () => void }) {
                   ? "Folder clubs with generated players."
                   : "Original Project Chayka clubs and players."}
           </p>
+          {teams && (
+            <>
+              <Pick
+                label="Differences from real ratings"
+                value={c.variation ?? "Real"}
+                list={Object.keys(variations) as Variation[]}
+                onChange={(variation) => put({ variation })}
+              />
+              <p className="fx-muted">{variations[c.variation ?? "Real"].about}</p>
+            </>
+          )}
           <label className="fx-file">
             Use your own roster file (.json or .csv)
             <input

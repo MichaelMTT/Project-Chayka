@@ -61,7 +61,8 @@ test("a better centre wins more cleanly, and a game runs the plays it says", asy
   assert.ok(x.cleanChance(15) > x.cleanChance(0) && x.cleanChance(0) > x.cleanChance(-15));
   let better = 0,
     normal = 0;
-  for (let n = 0; n < 6; n++)
+  // Six games varied from 0.95 to 1.68 times as many. Over 120 games it is 1.23.
+  for (let n = 0; n < 24; n++)
     for (const boost of [0, 25]) {
       const s = x.labGame("league", 40 + n * 23);
       for (const t of s.teams)
@@ -88,13 +89,16 @@ test("a better centre wins more cleanly, and a game runs the plays it says", asy
     }
   assert.ok(better > normal * 1.1, normal + " and " + better);
 });
-test("a game without the new choices plays as on 0.12.0", async () => {
+test("on 0.13.0, a game without the new choices plays as on 0.12.0", async () => {
   const x = await load();
   const old = x.engineFor({ id: "blue-line-live", version: "0.12.0" });
   for (const n of [5, 300]) {
     const s = x.labGame("league", n);
     for (const t of s.teams) for (const k of keys) delete t.tactics[k];
-    const [a, b] = [await old.result(s), await x.engine().result(s)];
+    const [a, b] = [
+      await old.result(s),
+      await x.engineFor({ id: "blue-line-live", version: "0.13.0" }).result(s),
+    ];
     assert.deepEqual([b.events, b.final], [a.events, a.final]);
   }
 });

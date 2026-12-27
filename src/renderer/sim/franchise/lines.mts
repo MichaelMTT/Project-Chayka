@@ -20,6 +20,8 @@ import {
   shortDate,
 } from "./core.mts";
 import { overtimeSetup } from "./eras.mts";
+import { startFor, strain } from "./goalies.mts";
+import { fragility } from "./injuries.mts";
 import type { Club, Game, League, Player } from "./types.mts";
 
 export const slots = {
@@ -196,6 +198,8 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
     slots.forwards.forEach((s, i) => (good = fill(line, i, s, used) && good));
   for (const pair of lines.defence)
     slots.defence.forEach((s, i) => (good = fill(pair, i, s, used) && good));
+  // The backup takes over from a starter who is out, and the recalled goalie sits on the bench.
+  if (!ok.has(lines.goalies[0]) && ok.has(lines.goalies[1])) lines.goalies.reverse();
   const nets = new Set(lines.goalies.filter((id) => ok.has(id)));
   [0, 1].forEach((i) => (good = fill(lines.goalies, i, "G", nets) && good));
   if (!good) return { lines: autoLines(ready), changed: [] };
@@ -235,10 +239,14 @@ export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
         position: p.position,
         shoots: p.shoots,
         ratings: { ...p.ratings },
+        fragility: fragility(l, p),
         ...(p.abilities?.length && { abilities: p.abilities.map((a) => ({ ...a })) }),
         // A goalie who sat out yesterday is rested whatever the club did.
         freshness:
-          p.position !== "G" ? rest : startedYesterday(l, club.id, id, date) ? rest - 6 : 100,
+          p.position !== "G"
+            ? rest
+            : (startedYesterday(l, club.id, id, date) ? rest - 6 : 100) -
+              strain(l, club.id, id, date),
       };
     }),
     lines: structuredClone(lines),
@@ -246,6 +254,7 @@ export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
     tactics: { ...defaultTactics, ...club.tactics },
     matching: structuredClone(club.matching),
     instructions: structuredClone(club.instructions),
+    ...(club.iceTime && { iceTime: structuredClone(club.iceTime) }),
     staff: benchStaff(l, club.id),
     chemistry: chemistry(club, lines),
   };
@@ -255,6 +264,12 @@ function hash(s: string) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 }
+/** Who starts the game, as things are now. Null when the club cannot dress a lineup. */
+export function goalieFor(l: League, clubId: string, game: Game) {
+  const club = clubOf(l, clubId),
+    { lines } = repairLines(l, club);
+  return lines && startFor(l, club, game, lines.goalies);
+}
 export function setupFor(l: League, game: Game): MatchSetup {
   const [home, away] = [game.home, game.away].map((id) =>
     sheetFor(
@@ -263,13 +278,9 @@ export function setupFor(l: League, game: Game): MatchSetup {
       game.date,
     ),
   );
-  // Clubs the user does not run rest the starter now and then, and after he played yesterday.
   for (const sheet of [home, away])
     if (
-      sheet.clubId !== l.user &&
-      !game.series &&
-      (startedYesterday(l, sheet.clubId, sheet.lines.goalies[0], game.date) ||
-        hash(game.id + sheet.clubId) % 9 === 0)
+      startFor(l, clubOf(l, sheet.clubId), game, sheet.lines.goalies).id !== sheet.lines.goalies[0]
     )
       sheet.lines.goalies.reverse();
   return {

@@ -61,7 +61,7 @@ test("One last run gives an old, strong club without its first-round picks", () 
 });
 test("Eight clubs is a small league with its own playoffs", () => {
   const l = begin("eight");
-  assert.deepEqual([l.clubs.length, l.config.playoffClubs, l.config.games], [8, 4, 82]);
+  assert.deepEqual([l.clubs.length, l.config.playoffClubs, l.config.games], [8, 4, 84]);
   assert.equal(x.ranked(l).indexOf(l.user), 5);
 });
 test("an era has the clubs, games, playoffs and ties of its season", () => {

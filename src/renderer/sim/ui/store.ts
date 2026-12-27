@@ -46,6 +46,7 @@ type Stop = {
   tab: Record<string, string | undefined>;
 };
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
+export type Ask = { text: string; yes: string; run: () => unknown };
 type State = {
   league: League | null;
   page: Page;
@@ -57,6 +58,8 @@ type State = {
   busy: string;
   error: string;
   note: string;
+  /** A question for the bar at the top, when there is no button to ask beside */
+  ask: Ask | null;
   open: Open | null;
   /** What the last simulation brought, until the user moves on. Nothing of it is saved. */
   recap: Recap | null;
@@ -82,6 +85,7 @@ export const useFranchise = create<State>(() => ({
   busy: "",
   error: "",
   note: "",
+  ask: null,
   open: null,
   recap: null,
   recaps: wantsRecap(),
@@ -89,6 +93,10 @@ export const useFranchise = create<State>(() => ({
 const set = useFranchise.setState,
   get = useFranchise.getState;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const askFirst = (ask: Ask) => {
+  set({ ask, error: "", note: "" });
+  window.scrollTo(0, 0);
+};
 export const fail = (e: unknown) => set({ error: message(e) });
 
 /** What the League page shows: a junior or college club, one of their leagues, a club of the main league */
@@ -118,6 +126,7 @@ export const go = (page: Page, tab?: string) => {
     error: "",
     note: "",
     recap: null,
+    ask: null,
     tab: { ...s.tab, ...(tab && { [page]: tab }), [teamKey]: "" },
   }));
   window.scrollTo(0, 0);

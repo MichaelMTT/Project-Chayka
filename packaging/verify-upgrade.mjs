@@ -4,6 +4,12 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import updates from "../src/main/chayka-files.cjs";
 
+export function previousVersion(version, previous) {
+  if (!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(previous) || previous === version)
+    throw Error("Missing or invalid previous release for the upgrade check");
+  return previous;
+}
+
 // Only the test runner needs the old ZIP. The updater reads ranges of the candidate.
 export async function verifyUpgrade(zip, version, index, previous) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "chayka-upgrade-"));
@@ -14,7 +20,25 @@ export async function verifyUpgrade(zip, version, index, previous) {
     execFileSync("gh", ["release", "download", "v" + previous, "-p", old, "-D", parent], {
       stdio: "inherit",
     });
-    execFileSync("tar", ["-xf", path.join(parent, old), "-C", root], { stdio: "inherit" });
+    // Windows tar skips some Unicode logo names under the runner's code page.
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($env:CHAYKA_ZIP,$env:CHAYKA_STAGE)",
+      ],
+      {
+        env: { ...process.env, CHAYKA_ZIP: path.join(parent, old), CHAYKA_STAGE: root },
+        windowsHide: true,
+        stdio: "inherit",
+      },
+    );
+    const installed = JSON.parse(
+      fs.readFileSync(path.join(root, "resources/app/package.json"), "utf8"),
+    );
+    if (installed.version !== previous) throw Error("Wrong previous release in portable ZIP");
     fs.unlinkSync(path.join(parent, old));
     const files = updates.manifest(index, version);
     let received = 0,

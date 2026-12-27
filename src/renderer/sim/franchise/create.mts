@@ -23,6 +23,7 @@ import { trait } from "./form.mts";
 import { autoLines } from "./lines.mts";
 import { clubSeeds, conferences, divisions, person } from "./names.mts";
 import { openOffice } from "./office.mts";
+import { varied, variedCeiling, variations } from "./variation.mts";
 import { overtimes } from "./eras.mts";
 import type {
   Club,
@@ -42,7 +43,8 @@ import { qualityOf, ratingFor } from "../../engine/curve.mts";
 export const defaultConfig = (): Config => ({
   name: "Chayka League",
   clubs: 32,
-  games: 82,
+  games: 84,
+  nhlRules: true,
   cap: 104_000_000,
   floor: 76_900_000,
   minimum: 850_000,
@@ -54,6 +56,7 @@ export const defaultConfig = (): Config => ({
   tradeDeadline: true,
   startYear: 2026,
   capGrowth: 4,
+  capPath: "Varied",
   seed: (Date.now() ^ (Math.random() * 2 ** 32)) >>> 0,
 });
 export function checkConfig(c: Config): string[] {
@@ -74,7 +77,11 @@ export function checkConfig(c: Config): string[] {
   if (![3, 5, 7].includes(c.bestOf)) out.push("A series is best of 3, 5 or 7.");
   whole(c.draftRounds, 1, 7, "Draft rounds");
   whole(c.capGrowth ?? 0, 0, 10, "Yearly cap growth");
+  if (c.capPath !== undefined && !["Steady", "Varied"].includes(c.capPath))
+    out.push("Choose how the salary cap grows.");
   whole(c.startYear, 1950, 2200, "First season");
+  if (c.variation !== undefined && !Object.hasOwn(variations, c.variation))
+    out.push("Choose how much the players differ from their real ratings.");
   if (c.overtime !== undefined && !Object.hasOwn(overtimes, c.overtime))
     out.push("Choose what happens when a game is level after 60 minutes.");
   return out;
@@ -348,7 +355,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 5,
+    schema: 6,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -387,8 +394,13 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
 export function createLeague(
   config: Config,
   user = clubSeeds[0][2].toLowerCase(),
-  teams?: LocalTeam[],
+  real?: LocalTeam[],
 ): League {
+  const teams = real && varied(config, real);
+  // What a player will reach follows from his real ratings, so it is not varied twice.
+  const known = new Map(
+    teams?.flatMap((t, i) => t.players.map((p, k) => [p, real![i].players[k].ratings] as const)),
+  );
   const box = { rng: config.seed >>> 0 };
   const per = config.clubs / 4;
   const clubs = clubSeeds
@@ -415,12 +427,13 @@ export function createLeague(
         Math.round(ratingFor(clamp(target, 50, depth.best))),
         age,
         l.date,
-        identity?.ratings,
+        identity && known.get(identity),
       );
       if (identity) {
         const { ratings, ...bio } = identity;
-        Object.assign(p, bio);
-        if (ratings) p.potential = Math.max(p.potential, overall(p));
+        Object.assign(p, bio, ratings && { ratings: { ...ratings } });
+        if (ratings)
+          p.potential = clamp(p.potential + variedCeiling(config, p, l.date), overall(p), 99);
       }
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
@@ -538,6 +551,12 @@ const hometown = (l: League, p: Player) =>
 export function finishLeague(l: League, supplied = false) {
   const { config } = l;
   for (const p of Object.values(l.players)) {
+    // Starting rosters lack first-contract dates. Estimate from remaining entry years.
+    if (config.nhlRules && p.contract && !p.firstDeal) {
+      const age = l.season - Number(p.birth.slice(0,4));
+      const elapsed = p.contract.entry ? Math.max(0,3-p.contract.years) : Math.max(3,age-20);
+      p.firstDeal = {age:Math.max(18,age-elapsed),season:l.season-elapsed};
+    }
     p.home ??= hometown(l, p);
     p.abilities ??= starting(p);
     // Plans and home clubs have to be known before a player can say where he will not go.

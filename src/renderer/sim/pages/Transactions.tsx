@@ -29,8 +29,9 @@ import {
   type Verdict,
 } from "../franchise/market.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
-import { basicCols, clubCol, dealCols, nameCol } from "../ui/bits";
-import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
+import { basicCols, clubCol, dealCols, nameCol, potentialCol } from "../ui/bits";
+import { Crest, Empty, Face, Pick, Rating, Tabs } from "../ui/parts";
+import { Spotlight } from "../ui/PlayerCard";
 import {
   act,
   fail,
@@ -204,6 +205,10 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const some = clean.players.flat().length + clean.picks.flat().length > 0;
   const [tip, setTip] = useState("");
   const [find, setFind] = useState(["", ""]);
+  /** The player under the pointer, whose card is shown */
+  const [seen, setSeen] = useState("");
+  const shown =
+    l.players[seen] ?? l.players[clean.players[1].at(-1) ?? clean.players[0].at(-1) ?? ""];
   const [kind, setKind] = useState<Kind[]>(["Everything", "Everything"]);
   const fix = (f: Fix) => {
     if (f.kind === "move") return onChange({ ...clean, moves: { ...clean.moves, [f.id]: f.to } });
@@ -291,14 +296,22 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               aria-label={`${clubName(club)} players and picks`}
             >
               {list.map((p) => (
-                <label key={p.id} title={dealText(l, p)}>
+                <label
+                  key={p.id}
+                  title={dealText(l, p)}
+                  onMouseEnter={() => setSeen(p.id)}
+                  onFocus={() => setSeen(p.id)}
+                >
                   <input
                     type="checkbox"
                     checked={clean.players[i].includes(p.id)}
                     onChange={() => toggle("players", i, p.id)}
                   />
                   <Rating v={overall(p)} />
-                  <span>{p.name}</span>
+                  <span>
+                    <Face p={p} size={24} />
+                    {p.name}
+                  </span>
                   <small>
                     {p.position}, {ageOf(l, p)}
                     {p.contract ? `, ${money(hit(p))} × ${p.contract.years}` : ", unsigned"}
@@ -402,6 +415,13 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
           </button>
         </div>
         {tip && <p role="status">{tip}</p>}
+        {shown ? (
+          <Spotlight l={l} p={shown} />
+        ) : (
+          <Empty>
+            Point at a player to see their card. Tick players and picks to build a trade.
+          </Empty>
+        )}
       </section>
     </div>
   );
@@ -694,7 +714,7 @@ function FreeAgents({ l }: { l: League }) {
         cols={[
           nameCol(l),
           ...basicCols<R>(l),
-          { key: "pot", label: "Potential", value: (r) => r.p.potential },
+          potentialCol(l),
           {
             key: "ask",
             label: "Asking",

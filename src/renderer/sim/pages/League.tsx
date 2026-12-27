@@ -12,6 +12,7 @@ import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 import { World } from "./World";
 import { Cup } from "./Cup";
+import { History } from "./History";
 
 const tabs = [
   "Standings",
@@ -356,58 +357,5 @@ function Affiliates({ l }: { l: League }) {
         />
       </section>
     </>
-  );
-}
-function History({ l }: { l: League }) {
-  if (!l.history.length)
-    return <Empty>Champions and awards appear here after the first season.</Empty>;
-  return (
-    <div className="fx-history">
-      {l.history.map((h) => (
-        <section key={h.year}>
-          <h2>{seasonLabel(h.year)}</h2>
-          <div className="fx-champion">
-            <Crest club={clubOf(l, h.champion)} size={64} />
-            <div>
-              <strong>{clubName(clubOf(l, h.champion))}</strong>
-              <span>Champions. Beat {clubName(clubOf(l, h.runnerUp))}</span>
-              <span className="fx-muted">
-                Best record: {clubName(clubOf(l, h.best.clubId))}, {h.best.pts} points
-              </span>
-            </div>
-          </div>
-          <table className="fx-table">
-            <tbody>
-              {h.awards.map((a) => (
-                <tr key={a.name}>
-                  <td>{a.name}</td>
-                  <td data-text>
-                    {l.players[a.playerId] ? (
-                      <button className="fx-name" onClick={() => openPlayer(a.playerId)}>
-                        {l.players[a.playerId].name}
-                      </button>
-                    ) : (
-                      "Retired player"
-                    )}
-                  </td>
-                  <td>{a.value}</td>
-                </tr>
-              ))}
-              {h.standings
-                .filter((r) => r.clubId === l.user)
-                .map((r) => (
-                  <tr key="own">
-                    <td>Your club</td>
-                    <td data-text>
-                      {recordText(r)}, {r.pts} points
-                    </td>
-                    <td>#{h.standings.indexOf(r) + 1}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
-    </div>
   );
 }

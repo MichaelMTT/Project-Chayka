@@ -1,3 +1,4 @@
+import { sheetTerm } from "../franchise/market.mts";
 import { useState } from "react";
 import { clubName, clubOf, money, shortDate } from "../franchise/core.mts";
 import { asks, payroll } from "../franchise/market.mts";
@@ -17,6 +18,7 @@ import {
 } from "../franchise/restricted.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { basicCols, clubCol, nameCol } from "../ui/bits";
+import { Sure } from "../ui/Sure";
 import { Empty } from "../ui/parts";
 import { act, fail, openPlayer, use, useFranchise } from "../ui/store";
 import { MoneyInput } from "../ui/MoneyInput";
@@ -122,20 +124,19 @@ function OwnCard({ l, p }: { l: League; p: Player }) {
             >
               Accept
             </button>
-            <button
+            <Sure
               disabled={h.award.salary < walkAway(l)}
               title={
                 h.award.salary < walkAway(l)
                   ? `Awards under ${money(walkAway(l))} are binding.`
                   : undefined
               }
-              onClick={() =>
-                confirm(`Walk away from ${p.name}? They become a free agent.`) &&
-                act((x) => answerAward(x, p.id, false))
-              }
+              ask={`Walk away from ${p.name}? They become a free agent.`}
+              yes="Walk away"
+              run={() => act((x) => answerAward(x, p.id, false))}
             >
               Walk away
-            </button>
+            </Sure>
           </div>
         </>
       )}
@@ -264,7 +265,7 @@ function SheetForm({ l, p, onDone }: { l: League; p: Player; onDone: () => void 
         <input
           type="number"
           min={1}
-          max={7}
+          max={sheetTerm(l)}
           value={years}
           onChange={(e) => setYears(+e.target.value)}
         />
