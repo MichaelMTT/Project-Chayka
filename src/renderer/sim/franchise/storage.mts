@@ -141,6 +141,9 @@ export function checkLeague(v: unknown): League {
     !/^\d{4}-\d\d-\d\d$/.test(l.date)
   )
     fail("Data is missing.");
+  for (const c of l.clubs)
+    if (c.workload !== undefined && ![45, 55, 62, "own"].includes(c.workload))
+      fail("A goalie workload is damaged.");
   if (l.assistant && (!Array.isArray(l.assistant.keep) || !Array.isArray(l.assistant.called)))
     fail("The assistant's list is damaged.");
   const o = l.office;

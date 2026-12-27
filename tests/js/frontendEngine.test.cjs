@@ -12,13 +12,13 @@ const load = async () => ({
   ...(await import(sim + "match/playback.mts")),
   ...(await import(sim + "analytics/derive.mts")),
 });
-const setupOf = (x) => {
+const setupOf = (x, seed = 12) => {
   const l = x.createLeague({
     ...x.defaultConfig(),
     clubs: 8,
     playoffClubs: 4,
     games: 28,
-    seed: 12,
+    seed,
   });
   return x.setupFor(l, l.schedule[0]);
 };
@@ -314,7 +314,7 @@ test("the moments of a finished game can be watched one by one or in a row", asy
 test("the overtime winner replays before the viewer ends the match", async () => {
   const x = await load();
   const engine = x.engineFor({ id: "blue-line-live", version: "0.12.0" });
-  const c = await x.MatchController.open(engine, setupOf(x), {
+  const c = await x.MatchController.open(engine, setupOf(x, 15), {
     mode: "Goals only",
     speed: 1,
     autoReplay: true,

@@ -134,6 +134,8 @@ export type Staff = {
   years: number;
   clubId: string | null;
 };
+/** Starts asked of the first goalie in 82 games. With "own" the user's lines decide every game. */
+export type Workload = 45 | 55 | 62 | "own";
 export type Club = {
   id: string;
   city: string;
@@ -147,6 +149,10 @@ export type Club = {
   tactics: Tactics;
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
+  /** Left out means the assistant decides */
+  workload?: Workload;
+  /** The user's choice for one game */
+  start?: { game: string; id: string };
   plan: "Contending" | "Building" | "Rebuilding";
   /** Recent games each line and pair has played together, by sorted player ids */
   together: Record<string, number>;

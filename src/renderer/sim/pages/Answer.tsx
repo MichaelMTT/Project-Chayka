@@ -11,6 +11,7 @@ import {
 } from "../franchise/restricted.mts";
 import type { Deal, League } from "../franchise/types.mts";
 import { Person } from "../ui/bits";
+import { Sure } from "../ui/Sure";
 import { Crest } from "../ui/parts";
 import { act, openPage, setDraft } from "../ui/store";
 
@@ -149,14 +150,13 @@ function Restricted({ l, q }: { l: League; q: Exclude<Question, { kind: "offer" 
           Accept
         </button>
         {!binding && (
-          <button
-            onClick={() =>
-              confirm(`Walk away from ${name}? They become a free agent.`) &&
-              act((x) => answerAward(x, id, false))
-            }
+          <Sure
+            ask={`Walk away from ${name}? They become a free agent.`}
+            yes="Walk away"
+            run={() => act((x) => answerAward(x, id, false))}
           >
             Walk away
-          </button>
+          </Sure>
         )}
         <span className="fx-muted">Until {shortDate(q.until)}</span>
       </div>
