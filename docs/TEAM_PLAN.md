@@ -109,7 +109,7 @@ In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`
 2. **Look.** Before changing anything, measure how it is now and write the numbers in the pull request. If nothing is wrong, say so and close the session.
 3. **Fix that one thing.** Add a test that fails without the change.
 4. **Check what it touches.** See the table below.
-5. **Write it down.** Add one new file to `changes/`, as its [README](../changes/README.md) says. Do not edit `CHANGELOG.md` or the version. In this plan change nothing but your own session.
+5. **Write it down.** Add one new file to `changes/`, as its [README](../changes/README.md) says. Do not edit `CHANGELOG.md` or the version. In this plan change only your own session, and add what you found, as described below.
 6. **Check for release.** Commit, then run `node scripts/release-check.mjs`. Fix every FAIL.
 7. **Open the pull request**, titled `J2: Ability assignment`. When its checks are green, whoever is promoting the change merges it. No review by Michael is needed. A change to a file of the other one needs their yes first.
 8. **Publish**: `gh workflow run release.yml -f level=beta`. Then start the next session.
@@ -123,6 +123,24 @@ In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`
 | Trades, contracts or clubs | `node scripts/clublab.mjs`, `scripts/careerlab.mjs` |
 | What a career stores | `upgrade.mts`, export and import, and a career of the last release |
 | A page | `npm run smoke`, and look at it at 1024 pixels |
+
+### Going on, and adding what you find
+
+An agent does not stop after one session. When a session is merged and published, it fetches `main` and takes the next one from its list. Each session keeps its own branch and pull request, so a fault can be traced and undone.
+
+**What you find on the way goes into this plan**, not into the session you are in:
+
+1. Add a row to the table "Found while working", in the pull request of the running session. Say what is wrong now, with a number or the steps to see it, and when it is done. Do not add guesses or wishes without a reason.
+2. Give it the next free number: **J** if it is in jsim19's files, **M** if it is in Michael's. Look at `main` and the open pull requests first, so no number is used twice.
+3. Put it in order. A crash, a lost career or a wrong rule comes before the next planned session. Everything else comes after the current stage.
+4. If the running session caused it, fix it there and add no row.
+
+**Stop and ask** when a session needs a file of the other one, a choice between two ways to play that the plan does not settle, or when the same check fails three times. Write the question in the pull request, and go on with the next session that does not depend on it. Stop for good when no such session is left.
+
+### Found while working
+
+| Session | Now | Build | Done when | Found in |
+| --- | --- | --- | --- | --- |
 
 ## Publishing, and being ahead or behind
 
@@ -178,18 +196,30 @@ Add files to Git by name, never with "git add -A".
 
 ```text
 You are working with jsim19 on Project Chayka, a hockey management game.
-Do one focused session.
+Keep working through the J sessions, one after the other, until you have to
+stop.
 
-Read AGENTS.md, CLAUDE.md, DEVELOPMENT_STATUS.md and docs/TEAM_PLAN.md on the
-newest main. Take the first J session that has no pull request yet. Read the
-skill in .claude/skills for its area.
+Read AGENTS.md, CLAUDE.md, DEVELOPMENT_STATUS.md, docs/TEAM_PLAN.md,
+docs/REALISM_PLAN.md and docs/HOCKEY_TERMS.md on the newest main.
 
-Follow "How a session works" in docs/TEAM_PLAN.md, step by step. Look at one
-thing only. Measure before and after with the same seeds. Change only
-jsim19's files. Say what you could not test. Never wait for Michael.
+For each session:
+1. Fetch, and branch from the newest main. Take the first J session that has
+   no pull request yet. J rows in "Found while working" count too, in the
+   order the plan gives. Read the skill in .claude/skills for its area.
+2. Follow "How a session works" in docs/TEAM_PLAN.md, step by step. Look at
+   one thing only. Measure before and after with the same seeds. Change only
+   jsim19's files. Say what you could not test.
+3. Add everything else you find to the plan, as "Going on, and adding what
+   you find" says. Do not fix it in this session.
+4. Run node scripts/release-check.mjs, then open the pull request. When its
+   checks are green, merge it and publish the beta. No further review is
+   needed.
+5. Tell jsim19 in a few lines what changed, what you added to the plan and
+   what comes next. Then start the next session without asking.
 
-Run node scripts/release-check.mjs before the pull request. When the checks are
-green, merge it and publish the beta. No further review is needed.
+Never wait for Michael. If a session needs Michael's answer, write the question
+in its pull request and take the next one that does not depend on it.
+Do not publish a final version unless jsim19 asks for it.
 Add files to Git by name, never with "git add -A".
 
 If Codex and Claude Code run at the same time, give each its own clone and its
