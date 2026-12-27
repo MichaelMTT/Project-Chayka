@@ -87,9 +87,13 @@ export const quickEngine = {
       for (let k = 0; k < score[i]; k++) goal(i, 1 + (k % 3));
     });
     let finish = "REG";
-    if (score[0] === score[1]) {
+    const { playoff, overtime } = setup.rules;
+    // Leagues with ties. About half of the overtimes with skaters have a goal, as in the other branch.
+    if (score[0] === score[1] && !playoff && overtime && !overtime.shootout)
+      if (!overtime.skaters || roll() < 0.5) finish = "TIE";
+    if (score[0] === score[1] && finish !== "TIE") {
       const i = Number(roll() > 0.5 + gap * 0.01);
-      finish = setup.rules.playoff || roll() < 0.5 ? "OT" : "SO";
+      finish = playoff || (overtime && !overtime.shootout) || roll() < 0.5 ? "OT" : "SO";
       score[i]++;
       if (finish === "OT") goal(i, 4);
     }

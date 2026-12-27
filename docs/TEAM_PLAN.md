@@ -75,7 +75,7 @@ Take your own list from top to bottom. A session that turns out too big is split
 | **M13** Long careers | What slows a 32-club career after 20 seasons? |
 | **M14** Leagues abroad, then **M15** moving abroad | Can players leave and come back? |
 | **J11** Pages for the leagues abroad, photos of coaches, flags in lists | Can everybody be opened, and does Back return? |
-| **M16** Rules by era, then **J12** scenarios | Do today's rules give the same results as before? |
+| **M16** Rules by era, then **J12** scenarios | Do today's rules give the same results as before? Both done by jsim19: [scenarios](HISTORICAL_SCENARIOS.md). M16 does not have to be done again |
 
 ### Joint checks
 

@@ -7,6 +7,7 @@ import {
 import { available, clubName, clubOf, roster } from "./core.mts";
 import { makePlayer, makeSchedule } from "./create.mts";
 import { autoLines } from "./lines.mts";
+import { hasTies, outcome, overtimeSetup } from "./eras.mts";
 import { addStats, blank, tabulate } from "./records.mts";
 import type { AffiliateGame, Club, League, Player } from "./types.mts";
 
@@ -100,7 +101,7 @@ export const affiliateSetup = (l: League, g: AffiliateGame): MatchSetup => ({
   seed: hash(l.config.seed + g.id),
   teams: [sheet(l, clubOf(l, g.home)), sheet(l, clubOf(l, g.away))],
   // Injuries are only modelled in the main league.
-  rules: { playoff: false, injuries: false },
+  rules: { playoff: false, injuries: false, ...overtimeSetup(l.config) },
 });
 export function fileAffiliate(l: League, g: AffiliateGame, r: MatchReport) {
   if (g.score) throw Error("This game already has a result.");
@@ -115,8 +116,10 @@ export function fileAffiliate(l: League, g: AffiliateGame, r: MatchReport) {
     line.clubId = p.clubId!;
     const side = p.clubId === g.home ? 0 : 1;
     if (p.position !== "G" || r.final.goalies[side] !== id) continue;
-    if (r.score[side] > r.score[1 - side]) line.w++;
-    else if (r.finish === "REG") line.l++;
+    const end = outcome(l.config, r.score[side], r.score[1 - side], r.finish);
+    if (end === "W") line.w++;
+    else if (end === "L") line.l++;
+    else if (end === "T") line.t = (line.t ?? 0) + 1;
     else line.otl++;
     if (!r.score[1 - side]) line.so++;
   }

@@ -24,6 +24,7 @@ import { Crest, Empty } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
 import { LatestNews } from "./Inbox";
 import { ScenarioStatus } from "./Scenarios";
+import { finishText, otherColumns, outcome } from "../franchise/eras.mts";
 
 export function Home({ l }: { l: League }) {
   const { busy } = useFranchise();
@@ -157,7 +158,7 @@ export function Home({ l }: { l: League }) {
             foe = home ? g.away : g.home;
           const r = g.result;
           const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
-          const mark = !r ? "" : us > them ? "W" : r.finish === "REG" ? "L" : "OTL";
+          const mark = r ? outcome(l.config, us, them, r.finish) : "";
           return (
             <button
               key={g.id}
@@ -189,7 +190,9 @@ export function Home({ l }: { l: League }) {
                 <th>GP</th>
                 <th>W</th>
                 <th>L</th>
-                <th>OTL</th>
+                {otherColumns(l.config).map((c) => (
+                  <th key={c.key}>{c.label}</th>
+                ))}
                 <th>PTS</th>
               </tr>
             </thead>
@@ -203,7 +206,9 @@ export function Home({ l }: { l: League }) {
                   <td>{r.gp}</td>
                   <td>{r.w}</td>
                   <td>{r.l}</td>
-                  <td>{r.otl}</td>
+                  {otherColumns(l.config).map((c) => (
+                    <td key={c.key}>{r[c.key] ?? 0}</td>
+                  ))}
                   <td>
                     <b>{r.pts}</b>
                   </td>
@@ -327,7 +332,7 @@ function Score({ l, g }: { l: League; g: Game }) {
           {clubOf(l, i ? g.away : g.home).short} <b>{r.score[i]}</b>
         </span>
       ))}
-      <small>{r.finish === "REG" ? "" : r.finish}</small>
+      <small>{finishText(r.finish)}</small>
     </button>
   );
 }

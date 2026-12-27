@@ -32,6 +32,7 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 | `teams[].staff.trainer` | 60 | Recovery on the bench during the game |
 | `teams[].chemistry` | 50 | Passing choice, accuracy and reception at five on five |
 | `rules.injuries` | on | `false` turns injuries off |
+| `rules.overtime` | 3 on 3 and a shootout | Regular season only. `skaters` a side in five minutes of overtime, 0 for none, and `shootout`. Without a shootout a level game ends with `finish` `TIE`. Added to 0.12.0: without the field a game plays exactly as before |
 
 Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and the type `coaching`, sent when a change reaches the ice.
 
@@ -50,7 +51,7 @@ Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joi
 - `drawn` in a player's statistics, since 0.6.0: penalty minutes that cost the other club a skater. Left out while it is zero.
 - Named infractions from the play they happen in. Minors, double minors, majors, coincidental minors, delayed calls, five on three, and suspensions for the worst majors.
 - Injuries from hits, blocked shots and, rarely, saves. The player leaves the game and the lines adjust.
-- Three-on-three overtime and a tracked shootout in the regular season. Full five-on-five overtime in the playoffs.
+- Three-on-three overtime and a tracked shootout in the regular season, or the overtime of `rules.overtime`. Full five-on-five overtime in the playoffs.
 
 ## Limits
 

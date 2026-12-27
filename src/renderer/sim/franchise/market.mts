@@ -49,6 +49,7 @@ import {
 import { seasonDates, worth } from "./create.mts";
 import { gained, perCap, ratingOnly, strength } from "./lift.mts";
 import { repairLines } from "./lines.mts";
+import { outcome, pointsOf } from "./eras.mts";
 import { answer, clauseValue, offerWorth, salaryFor, stance, type Terms } from "./negotiate.mts";
 import type { Deal, League, Pick, Player } from "./types.mts";
 import { rated, wishYears } from "./scale.mts";
@@ -552,10 +553,9 @@ export function standing(l: League) {
   for (const g of l.schedule) {
     if (!g.result || g.series) continue;
     const [h, a] = g.result.score;
-    const win = h > a ? g.home : g.away,
-      lose = h > a ? g.away : g.home;
-    pts.set(win, pts.get(win)! + 2);
-    if (g.result.finish !== "REG") pts.set(lose, pts.get(lose)! + 1);
+    const { finish } = g.result;
+    pts.set(g.home, pts.get(g.home)! + pointsOf[outcome(l.config, h, a, finish)]);
+    pts.set(g.away, pts.get(g.away)! + pointsOf[outcome(l.config, a, h, finish)]);
   }
   return [...pts].sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 }

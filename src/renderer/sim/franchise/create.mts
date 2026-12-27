@@ -23,6 +23,7 @@ import { trait } from "./form.mts";
 import { autoLines } from "./lines.mts";
 import { clubSeeds, conferences, divisions, person } from "./names.mts";
 import { openOffice } from "./office.mts";
+import { overtimes } from "./eras.mts";
 import type {
   Club,
   Config,
@@ -74,6 +75,8 @@ export function checkConfig(c: Config): string[] {
   whole(c.draftRounds, 1, 7, "Draft rounds");
   whole(c.capGrowth ?? 0, 0, 10, "Yearly cap growth");
   whole(c.startYear, 1950, 2200, "First season");
+  if (c.overtime !== undefined && !Object.hasOwn(overtimes, c.overtime))
+    out.push("Choose what happens when a game is level after 60 minutes.");
   return out;
 }
 export const seasonDates = (year: number) => ({

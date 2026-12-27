@@ -25,6 +25,7 @@ import {
   board,
   Box,
   clamp,
+  fourAside,
   gap,
   goalChance,
   lane,
@@ -60,11 +61,16 @@ const NET = 89;
 export function shotPreference(style: Team["tactics"]["shooting"], value: number) {
   const quality = clamp((value - 0.035) / 0.075, 0, 1);
   switch (style) {
-    case "Work for the best chance": return -0.08 + 0.17 * quality;
-    case "Selective": return -0.04 + 0.085 * quality;
-    case "Shoot more": return 0.04 * (1 - quality);
-    case "Shoot on sight": return 0.08 * (1 - quality);
-    default: return 0;
+    case "Work for the best chance":
+      return -0.08 + 0.17 * quality;
+    case "Selective":
+      return -0.04 + 0.085 * quality;
+    case "Shoot more":
+      return 0.04 * (1 - quality);
+    case "Shoot on sight":
+      return 0.08 * (1 - quality);
+    default:
+      return 0;
   }
 }
 /** The chance that a shot at an empty net goes in, if nobody blocks it */
@@ -360,8 +366,19 @@ export class LiveMatch {
   dir(i: number) {
     return (i === 0 ? 1 : -1) * (this.period % 2 ? 1 : -1);
   }
+  /** Five minutes of overtime with fewer skaters, in the regular season */
+  private overtime(skaters: number) {
+    const { playoff, overtime } = this.setup.rules;
+    return this.period > 3 && !playoff && (overtime?.skaters ?? 3) === skaters;
+  }
   private get threes() {
-    return this.period > 3 && !this.setup.rules.playoff;
+    return this.overtime(3);
+  }
+  private get fours() {
+    return this.overtime(4);
+  }
+  private men(own: number, foe: number) {
+    return this.fours ? fourAside(own, foe) : skaters(own, foe, this.threes);
   }
   private name(p: Skater) {
     return p.name;
@@ -482,9 +499,9 @@ export class LiveMatch {
   /** Picks who should be on the ice and sends them over the boards. */
   private deploy(t: Team, whistle: boolean, only?: "forwards" | "defence") {
     const foe = this.teams[1 - t.i];
-    if (whistle) t.count = skaters(t.box.short, foe.box.short, this.threes);
+    if (whistle) t.count = this.men(t.box.short, foe.box.short);
     const mine = t.count,
-      theirs = whistle ? skaters(foe.box.short, t.box.short, this.threes) : foe.count;
+      theirs = whistle ? this.men(foe.box.short, t.box.short) : foe.count;
     const special = this.threes ? null : mine > theirs ? "pp" : mine < theirs ? "pk" : null;
     if (special && t.special !== special) t.unit = special === "pp" || t.unit > 1 ? 0 : t.unit;
     t.special = special;
@@ -834,7 +851,7 @@ export class LiveMatch {
     this.rotate(this.teams[0], true);
     for (const t of this.teams) {
       const other = this.teams[1 - t.i];
-      if (t.count !== skaters(t.box.short, other.box.short, this.threes)) this.deploy(t, true);
+      if (t.count !== this.men(t.box.short, other.box.short)) this.deploy(t, true);
       if (t.i === 0 && !t.special && !t.noChange)
         for (const r of t.matching)
           if (
@@ -1299,8 +1316,11 @@ export class LiveMatch {
     if (x > 25) {
       if (x < 88.5 && this.look(p, t, press)) return;
       // With no clean rush left, use the boards to burn time. Reassess on the next decision.
-      if (killing && (p.back || press > 0.25 || Math.abs(p.y) > 18) &&
-          rng() < (t.tactics.penaltyKill === "Aggressive" ? 0.3 : 0.65)) {
+      if (
+        killing &&
+        (p.back || press > 0.25 || Math.abs(p.y) > 18) &&
+        rng() < (t.tactics.penaltyKill === "Aggressive" ? 0.3 : 0.65)
+      ) {
         this.aim = [90, p.y * d > 0 ? 36 : -36];
         return;
       }
@@ -1325,14 +1345,18 @@ export class LiveMatch {
       (q) => (q.x - p.x) * d > 0 && (q.x - p.x) * d < 26 && Math.abs(q.y - p.y) < 16,
     ).length;
     const entry = t.tactics.entry;
-    if (killing &&
-        foe.ice.some((q) => q.x * d > x + 4 && Math.abs(q.y - p.y) < 22) &&
-        rng() < (t.tactics.penaltyKill === "Aggressive" ? 0.18 : 0.48))
+    if (
+      killing &&
+      foe.ice.some((q) => q.x * d > x + 4 && Math.abs(q.y - p.y) < 22) &&
+      rng() < (t.tactics.penaltyKill === "Aggressive" ? 0.18 : 0.48)
+    )
       return this.clearPuck(p, d, s, true);
     if (x > 1) {
       const base =
         entry === "Dump and chase"
-          ? (block || press > 0.3 ? 0.47 : 0.11)
+          ? block || press > 0.3
+            ? 0.47
+            : 0.11
           : entry === "Carry in"
             ? 0.07
             : entry === "Drop pass"
@@ -1599,8 +1623,9 @@ export class LiveMatch {
       (p.orders.shooting === "Shoot more" ? 0.12 : p.orders.shooting === "Shoot less" ? -0.12 : 0) +
       (p.r("shooting") - 75) * 0.0025;
     if (t.tactics.offence === "Point shots" && p.back && !t.special) {
-      const screened = t.ice.some((q) => q !== p && q.down <= this.tick &&
-        q.x * d < NET && netView(q, d).distance < 14);
+      const screened = t.ice.some(
+        (q) => q !== p && q.down <= this.tick && q.x * d < NET && netView(q, d).distance < 14,
+      );
       want += screened ? 0.1 : -0.08;
     }
     if (t.plan === "press") want += 0.05;
@@ -2472,7 +2497,7 @@ export class LiveMatch {
       const over = t.box.run(DT);
       if (over.length) {
         for (const s of over)
-          if (s.short && (this.threes ? t.count < 5 : 5 - t.box.short > t.count)) {
+          if (s.short && (this.threes || this.fours ? t.count < 5 : 5 - t.box.short > t.count)) {
             t.count++;
             this.join(t, t.byId.get(s.player));
             for (const u of this.teams) if (t.count === this.teams[1 - t.i].count) u.special = null;
@@ -2597,6 +2622,11 @@ export class LiveMatch {
     this.flight = null;
     const label = this.period <= 3 ? `End of period ${this.period}.` : "End of overtime.";
     if (this.period >= 3 && !level) return this.end();
+    const { overtime } = this.setup.rules;
+    if (!playoff && overtime && !overtime.shootout && this.period >= (overtime.skaters ? 4 : 3)) {
+      this.finish = "TIE";
+      return this.end();
+    }
     this.phase = "dead";
     this.emit("period-end", null, label);
     // The finished period stays on the board until the next step opens another.

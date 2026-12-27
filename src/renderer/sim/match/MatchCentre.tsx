@@ -131,7 +131,9 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
             {final
               ? match.report?.finish === "REG"
                 ? "Regulation"
-                : match.report?.finish
+                : match.report?.finish === "TIE"
+                  ? "Tie"
+                  : match.report?.finish
               : periodName(now.period, setup.rules.playoff)}
           </span>
           {!final && (

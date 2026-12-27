@@ -3,6 +3,7 @@ import { clubName, clubOf, longDate, seasonLabel } from "../franchise/core.mts";
 import { affiliateTable } from "../franchise/affiliate.mts";
 import { conferenceOf, recordText, standings, type Row } from "../franchise/records.mts";
 import { roundName } from "../franchise/season.mts";
+import { finishText, otherColumns } from "../franchise/eras.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
@@ -58,7 +59,11 @@ const cols = (l: League): Col<Row & { rank: number }>[] => [
   { key: "gp", label: "GP", value: (r) => r.gp },
   { key: "w", label: "W", value: (r) => r.w },
   { key: "l", label: "L", value: (r) => r.l },
-  { key: "otl", label: "OTL", value: (r) => r.otl },
+  ...otherColumns(l.config).map(({ key, label }) => ({
+    key,
+    label,
+    value: (r: Row) => r[key] ?? 0,
+  })),
   { key: "pts", label: "PTS", value: (r) => r.pts, show: (r) => <b>{r.pts}</b> },
   {
     key: "pct",
@@ -83,7 +88,9 @@ const cols = (l: League): Col<Row & { rank: number }>[] => [
     label: "Last 10",
     value: (r) => r.form.slice(-10).filter((x) => x === "W").length,
     show: (r) =>
-      ["W", "L", "OT"].map((k) => r.form.slice(-10).filter((x) => x === k).length).join("-"),
+      ["W", "L", ...otherColumns(l.config).map((c) => (c.key === "t" ? "T" : "OT"))]
+        .map((k) => r.form.slice(-10).filter((x) => x === k).length)
+        .join("-"),
   },
 ];
 function Standings({ l }: { l: League }) {
@@ -332,7 +339,7 @@ function Affiliates({ l }: { l: League }) {
               <span>
                 {clubOf(l, g.away).short} at {clubOf(l, g.home).short}
                 {g.score &&
-                  `, ${g.score[1]}-${g.score[0]}${g.finish === "REG" ? "" : ` (${g.finish})`}`}
+                  `, ${g.score[1]}-${g.score[0]}${g.finish === "REG" ? "" : ` (${finishText(g.finish!)})`}`}
               </span>
             </li>
           ))}

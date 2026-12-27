@@ -64,6 +64,35 @@ test("Eight clubs is a small league with its own playoffs", () => {
   assert.deepEqual([l.clubs.length, l.config.playoffClubs, l.config.games], [8, 4, 82]);
   assert.equal(x.ranked(l).indexOf(l.user), 5);
 });
+test("an era has the clubs, games, playoffs and ties of its season", () => {
+  for (const [id, year, clubs, games, places, overtime, fromBottom] of [
+    ["1972", 1972, 16, 78, 8, "tie", 3],
+    ["1992", 1992, 24, 84, 16, "5v5-tie", 1],
+  ]) {
+    const l = begin(id),
+      c = l.config;
+    assert.deepEqual(
+      [l.season, l.clubs.length, c.games, c.playoffClubs, c.bestOf, c.overtime],
+      [year, clubs, games, places, 7, overtime],
+    );
+    assert.equal(x.ranked(l).indexOf(l.user), clubs - fromBottom);
+    assert.equal(l.source.kind, "original");
+    for (const { id: club } of l.clubs)
+      assert.equal(l.schedule.filter((g) => [g.home, g.away].includes(club)).length, games);
+    assert.equal(l.date.slice(0, 4), String(year));
+  }
+});
+test("Impatient owner starts with little trust and is judged by it", () => {
+  const l = begin("owner");
+  assert.equal(x.ranked(l).indexOf(l.user), 24);
+  assert.equal(l.office.trust, x.ownerTrust.start);
+  l.office.trust = x.ownerTrust.goal - 1;
+  x.judgeScenario(l, l.user);
+  assert.equal(l.scenario.result, undefined, "the title alone is not the goal");
+  l.office.trust++;
+  x.judgeScenario(l, l.clubs.find((c) => c.id !== l.user).id);
+  assert.equal(l.scenario.result.met, true);
+});
 test("a goal is met or missed, and judged once", () => {
   const l = begin("bottom");
   x.judgeScenario(l, l.clubs[0].id);

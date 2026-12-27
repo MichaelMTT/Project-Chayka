@@ -12,6 +12,7 @@ import {
 } from "./core.mts";
 import { worth } from "./create.mts";
 import { form, service, titles } from "./form.mts";
+import { outcome, pointsOf } from "./eras.mts";
 import type { League, Player } from "./types.mts";
 import { rated } from "./scale.mts";
 
@@ -71,11 +72,9 @@ function around(l: League, clubId: string): Around {
     if (!g.result || g.series) continue;
     if (g.home === clubId || g.away === clubId) dates.push(g.date);
     const [h, a] = g.result.score;
-    pts.set(h > a ? g.home : g.away, pts.get(h > a ? g.home : g.away)! + 2);
-    if (g.result.finish !== "REG") {
-      const lost = h > a ? g.away : g.home;
-      pts.set(lost, pts.get(lost)! + 1);
-    }
+    const { finish } = g.result;
+    pts.set(g.home, pts.get(g.home)! + pointsOf[outcome(l.config, h, a, finish)]);
+    pts.set(g.away, pts.get(g.away)! + pointsOf[outcome(l.config, a, h, finish)]);
   }
   const mine = pts.get(clubId)!;
   const ahead = [...pts.values()].filter((v) => v > mine).length;

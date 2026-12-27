@@ -94,6 +94,58 @@ test("goals move the owner's trust, and debt is paid by the owner", async () => 
   assert.equal(rich.office.reviews.length, 1);
 });
 
+test("a club that falls is asked for as much as before, and loses trust", async () => {
+  const x = await load();
+  // Eight clubs, four in the playoffs.
+  const after = (last, now) => {
+    const l = league(x),
+      others = l.clubs.map((c) => c.id).filter((c) => c !== l.user);
+    const order = (at) => [...others.slice(0, at - 1), l.user, ...others.slice(at - 1)];
+    if (last)
+      l.history = [{ year: l.season - 1, standings: order(last).map((clubId) => ({ clubId })) }];
+    // Every club beats those below it, which gives the table in this order.
+    const table = order(now);
+    l.schedule.forEach((g) => {
+      const home = table.indexOf(g.home) < table.indexOf(g.away);
+      g.result = { score: home ? [2, 1] : [1, 2], finish: "REG" };
+    });
+    l.office.trust = 50;
+    l.office.book.open = 1e6;
+    return l;
+  };
+  const judged = (l) => {
+    l.office.goals = [];
+    x.reviewSeason(l, "nobody");
+    return l;
+  };
+  const goal = { kind: "young", target: 0, worth: 6 };
+  const trust = (last, now, inPlayoffs = false) => {
+    const l = after(last, now);
+    l.office.goals = [goal];
+    if (inPlayoffs) l.series = [{ clubs: [l.user, "x"], wins: [0, 0], round: 1 }];
+    x.reviewSeason(l, "nobody");
+    return l.office.trust;
+  };
+  assert.equal(trust(5, 8), 56 - x.fallCost);
+  assert.equal(trust(6, 8), 56, "two places are not a fall");
+  assert.equal(trust(8, 5), 56);
+  assert.equal(trust(0, 8), 56, "nothing to compare in the first season");
+  assert.equal(trust(1, 4, true), 56, "a playoff place is enough");
+  assert.match(judged(after(5, 8)).news[0].body, /fell from 5th to 8th/);
+  // The weakest lineup of the league, and a better place last season
+  const asked = (last) => {
+    const l = after(last, 8);
+    for (const p of Object.values(l.players))
+      if (p.clubId === l.user) for (const k of Object.keys(p.ratings)) p.ratings[k] = 30;
+    x.setGoals(l);
+    return l.office.goals[0];
+  };
+  assert.deepEqual(asked(0), { kind: "place", target: 7, worth: 13 });
+  assert.equal(asked(8).target, 7);
+  assert.equal(asked(6).target, 5);
+  assert.equal(asked(2).target, 5, "never a playoff place");
+});
+
 test("trust sets the staff budget, and hiring above it is refused with the reason", async () => {
   const x = await load(),
     l = league(x);

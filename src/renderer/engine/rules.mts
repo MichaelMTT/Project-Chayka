@@ -96,6 +96,9 @@ export class Box {
 /** Skaters a club may have. Regular-season overtime is three a side and adds instead of removing. */
 export const skaters = (own: number, foe: number, threeOnThree: boolean) =>
   threeOnThree ? Math.min(5, 3 + Math.max(0, foe - own)) : 5 - own;
+/** Overtime with four a side: a penalty leaves three, and a second one gives the other club five. */
+export const fourAside = (own: number, foe: number) =>
+  Math.min(5, Math.max(3, 4 - own) + Math.max(0, foe - 1));
 
 // Shots
 export type ShotType = "Wrist shot" | "Snap shot" | "Slap shot" | "Backhand" | "One-timer" | "Tip";

@@ -18,6 +18,7 @@ import {
   roster,
   shortDate,
 } from "./core.mts";
+import { overtimeSetup } from "./eras.mts";
 import type { Club, Game, League, Player } from "./types.mts";
 
 export const slots = {
@@ -273,6 +274,6 @@ export function setupFor(l: League, game: Game): MatchSetup {
     matchId: game.id,
     seed: (l.config.seed ^ hash(l.season + game.id)) >>> 0,
     teams: [home, away],
-    rules: { playoff: !!game.series, injuries: l.config.injuries },
+    rules: { playoff: !!game.series, injuries: l.config.injuries, ...overtimeSetup(l.config) },
   };
 }

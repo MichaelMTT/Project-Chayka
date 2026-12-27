@@ -45,8 +45,10 @@ export function ScenarioStart({
       <h2>{goalOf(s)}</h2>
       <p>{s.start}</p>
       <p className="fx-muted">
-        Today's rules, with {s.rules?.clubs ?? config.clubs} clubs and {config.games} games. The
-        career goes on after the last season of the scenario.
+        {s.era
+          ? "The clubs and players are invented. Scoring, the salary cap, contracts, rosters and the draft are today's."
+          : `Today's rules, with ${s.rules?.clubs ?? config.clubs} clubs and ${config.games} games.`}{" "}
+        The career goes on after the last season of the scenario.
       </p>
       {l && own && (
         <>

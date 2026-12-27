@@ -140,7 +140,15 @@ export type MatchSetup = {
   seed: number;
   teams: [home: TeamSheet, away: TeamSheet];
   /** Injuries happen unless this is false. */
-  rules: { playoff: boolean; injuries?: boolean };
+  rules: {
+    playoff: boolean;
+    injuries?: boolean;
+    /**
+     * Regular-season games level after 60 minutes: skaters a side in five minutes of overtime, 0 for
+     * none, and whether a shootout follows or the game is a tie. Left out means 3 and a shootout.
+     */
+    overtime?: { skaters: 0 | 3 | 4 | 5; shootout: boolean };
+  };
 };
 
 export type Command =
@@ -317,7 +325,8 @@ export type GameState = {
   byPeriod: [number[], number[]];
 };
 export type Batch = { frames: Frame[]; events: MatchEvent[]; states: GameState[]; done: boolean };
-export type Finish = "REG" | "OT" | "SO";
+/** TIE only when the setup allows it */
+export type Finish = "REG" | "OT" | "SO" | "TIE";
 export type MatchReport = {
   matchId: string;
   engine: EngineInfo;

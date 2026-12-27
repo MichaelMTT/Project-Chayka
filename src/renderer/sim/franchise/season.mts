@@ -466,12 +466,13 @@ function closeSeason(l: League, champion: string, final: Series) {
         (v) => v + " points",
       ),
     ],
-    standings: table.map(({ clubId, gp, w, l: lost, otl, pts, gf, ga }) => ({
+    standings: table.map(({ clubId, gp, w, l: lost, otl, t, pts, gf, ga }) => ({
       clubId,
       gp,
       w,
       l: lost,
       otl,
+      ...(t !== undefined && { t }),
       pts,
       gf,
       ga,

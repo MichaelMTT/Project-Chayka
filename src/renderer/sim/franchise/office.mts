@@ -188,6 +188,11 @@ export const youngGames = (l: League) =>
     const p = l.players[id];
     return n + (p?.clubId === l.user && ageOf(l, p) <= 22 ? s.gp : 0);
   }, 0);
+/** Where the user's club finished last season, or 0 in the first one */
+const lastPlace = (l: League) =>
+  (l.history[0]?.standings.findIndex((r) => r.clubId === l.user) ?? -1) + 1;
+/** Trust lost when the club falls three places or more and misses the playoffs */
+export const fallCost = 8;
 /** Three goals for a season, from what the club looks able to do on the day they are set */
 export function setGoals(l: League) {
   const o = (l.office ??= officeOf(l));
@@ -198,12 +203,14 @@ export function setGoals(l: League) {
       .findIndex((c) => c.id === l.user) + 1;
   const spots = l.config.playoffClubs,
     size = l.clubs.length;
+  // One better than last season too, so a club that gets worse is not asked for less each year.
+  const asked = Math.min(place, lastPlace(l) || size) - 1;
   const goals: Goal[] = [
     place <= Math.max(1, Math.round(size * 0.12))
       ? { kind: "rounds", target: 1, worth: 15 }
       : place <= spots
         ? { kind: "playoffs", target: 1, worth: 15 }
-        : { kind: "place", target: Math.max(spots + 1, place - 1), worth: 13 },
+        : { kind: "place", target: Math.max(spots + 1, asked), worth: 13 },
   ];
   // Room for a cheap mistake, but not for a payroll the club cannot carry.
   const expected = result(forecast(l)) - l.config.cap * 0.05;
@@ -322,13 +329,20 @@ export function reviewSeason(l: League, champion: string) {
   const { cap } = l.config,
     now = balance(o.book);
   let settled = "";
+  const last = lastPlace(l),
+    place = standings(l).findIndex((r) => r.clubId === l.user) + 1;
+  const played = l.series.some((s) => s.clubs.includes(l.user));
+  if (last && !played && place - last >= 3) {
+    trust -= fallCost;
+    settled = ` The club fell from ${ordinal(last)} to ${ordinal(place)}, which cost ${fallCost} trust.`;
+  }
   if (now < 0) {
     o.book.in.owner = -now;
     trust -= 8;
-    settled = ` The owner paid ${money(-now)} to cover the club's debt.`;
+    settled += ` The owner paid ${money(-now)} to cover the club's debt.`;
   } else if (now > cap * economy.most) {
     o.book.out.payout = Math.round(now - cap * economy.most);
-    settled = ` The owner took out ${money(o.book.out.payout)}.`;
+    settled += ` The owner took out ${money(o.book.out.payout)}.`;
   }
   // A season only partly on the books is settled, but nothing was asked of it.
   o.trust =
