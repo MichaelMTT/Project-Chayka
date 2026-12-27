@@ -5,7 +5,7 @@ What the code enforces today, beside the NHL in 2026–27. Defaults come from `d
 | Rule | Chayka | NHL | |
 | --- | --- | --- | --- |
 | Clubs | 32 in 2 conferences and 4 divisions. 8, 16 and 24 also work | 32 | same |
-| Regular season | 82 games, 10 to 84 can be chosen | [84](https://www.nhl.com/news/nhl-new-collective-bargaining-agreement-details) | differs |
+| Regular season | New careers default to 84 games. Choose 10 to 84. Existing careers keep their schedule length. | [84, Article 16](https://media.nhl.com/site/asset/public/ext/2026-2030CBA.pdf#page=122) | same |
 | Playoffs | The best 8 of each conference | [Top 3 of each division and 2 wild cards](https://nhl.com/info/standings-info/playoff-format) | differs |
 | Series | Best of seven | Best of seven | same |
 | Points | 2 for a win, 1 for a loss after 60 minutes | The same | same |

@@ -43,7 +43,7 @@ import { qualityOf, ratingFor } from "../../engine/curve.mts";
 export const defaultConfig = (): Config => ({
   name: "Chayka League",
   clubs: 32,
-  games: 82,
+  games: 84,
   cap: 104_000_000,
   floor: 76_900_000,
   minimum: 850_000,
