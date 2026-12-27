@@ -4,6 +4,8 @@ Last updated 2026-12-27. Beta.16 includes M23 and M26. M26 adds league rules to 
 
 ## Works, and was checked
 
+- Beta.18 includes M30 (#91). PR #95 combines that layout with M12, J15, their play-test fixes and M11. In built Electron, 20 views fit at 1024×768, 1280×720, 1440×900 and 1920×1080 with and without local art. Tab reached a button and the console showed no errors. The Offers table can scroll horizontally at 1024 with art. Full keyboard navigation and a packaged build of this combination remain untested.
+
 - The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D game view, export and import.
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
 - BL-003 to BL-015 are fixed. `tests/js/rosterRules.test.cjs` covers the rules, and the main ones were tried in the window.
