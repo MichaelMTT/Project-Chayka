@@ -43,6 +43,7 @@ import {
   keepOwn,
   mostDead,
   reachFloor,
+  floorSignings,
   retire,
   retirements,
   trimClub,
@@ -53,7 +54,7 @@ import { judgeScenario } from "./scenarios.mts";
 import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
-import { type Step, stepsText, tend } from "./assistant.mts";
+import { assistantRoster as arrangeRoster, type Step, stepsText, tend } from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
 import { setback } from "./injuries.mts";
 import { capForecast, forecastDay, forecastText, moveCap } from "./salaryCap.mts";
@@ -74,6 +75,9 @@ import {
   release,
   restricted,
   settleWaivers,
+  toMinors,
+  fullBook,
+  contractLimit,
   sign,
 } from "./market.mts";
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
@@ -104,8 +108,16 @@ export function blocker(l: League): { text: string; page: string } | null {
           : "The draft is under way.",
       page: "Draft",
     };
-  if (!userGame(l)) return null;
+  if (!userGame(l) && !(l.config.nhlRules && l.phase === "Regular season")) return null;
   const cap = payroll(l, l.user);
+  if (l.config.nhlRules && cap.contracts > contractLimit)
+    return { text: "You have more than 50 contracts. Trade a player.", page: "Contracts" };
+  if (l.config.nhlRules && l.phase === "Regular season" && cap.floorShortfall > 0)
+    return {
+      text: "You are below the salary floor. Recall, sign or trade for a player.",
+      page: "Contracts",
+    };
+  if (!userGame(l)) return null;
   if (spare(l, l.user))
     return {
       text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}.`,
@@ -325,6 +337,12 @@ function nextDay(l: League) {
     if (roll(l) < 0.05) incomingOffer(l);
     if (date === dates.camp) openCamp(l);
   } else if (l.phase === "Training camp" && date === dates.open) {
+    if (l.config.nhlRules)
+      for (const c of l.clubs)
+        if (c.id !== l.user) {
+          fitCap(l, c.id, (p) => waive(l, p));
+          floorSignings(l, c.id);
+        }
     l.phase = "Regular season";
     tell(l, "League", "Opening night", `The ${l.season} season starts today.`);
   }
@@ -348,10 +366,10 @@ const pairUp = (l: League, round: number, seeds: string[], conference: string, o
 export function openPlayoffs(l: League) {
   l.phase = "Playoffs";
   for (const name of new Set(l.clubs.map((c) => c.conference))) {
-    const ranked = conferenceOf(l,name).map(r => r.clubId);
+    const ranked = conferenceOf(l, name).map((r) => r.clubId);
     const pairs = divisionPairs(l, ranked);
-    if (pairs) pairs.forEach((pair,i) => pairUp(l,1,pair,name,i));
-    else pairUp(l,1,ranked.slice(0,l.config.playoffClubs/2),name);
+    if (pairs) pairs.forEach((pair, i) => pairUp(l, 1, pair, name, i));
+    else pairUp(l, 1, ranked.slice(0, l.config.playoffClubs / 2), name);
   }
   settleConditions(l, "playoffs");
   const mine = l.series.find((s) => s.clubs.includes(l.user));
@@ -423,11 +441,17 @@ function settleSeries(l: League, game: Game) {
   const rank = standings(l).map((r) => r.clubId);
   const alive = current.map((x) => x.winner!).sort((x, y) => rank.indexOf(x) - rank.indexOf(y));
   if (alive.length === 1) return closeSeason(l, alive[0], s);
-  if (s.round === 1 && divisionPairs(l, rank.filter(id => clubOf(l,id).conference === s.conference))) {
+  if (
+    s.round === 1 &&
+    divisionPairs(
+      l,
+      rank.filter((id) => clubOf(l, id).conference === s.conference),
+    )
+  ) {
     for (let i = 0; i < current.length; i += 2) {
-      const pair = current.slice(i,i+2).map(x => x.winner!);
-      pair.sort((a,b) => rank.indexOf(a) - rank.indexOf(b));
-      pairUp(l,2,pair,current[i].conference,i/2);
+      const pair = current.slice(i, i + 2).map((x) => x.winner!);
+      pair.sort((a, b) => rank.indexOf(a) - rank.indexOf(b));
+      pairUp(l, 2, pair, current[i].conference, i / 2);
     }
     return;
   }
@@ -540,6 +564,12 @@ function closeSeason(l: League, champion: string, final: Series) {
     `${clubName(clubOf(l, champion))} are champions`,
     `They beat ${clubName(clubOf(l, l.history[0].runnerUp))} in the final.`,
   );
+  if (l.config.nhlRules)
+    for (const p of Object.values(l.players)) {
+      const deal = p.firstDeal;
+      if (deal && deal.age < 20 && (l.stats[p.id]?.gp ?? 0) + (l.playoffStats[p.id]?.gp ?? 0) >= 11)
+        deal.eleven ??= l.season;
+    }
   fileSeason(l);
   // Winning lifts everyone in the room, and an award lifts the player who gets it.
   for (const p of Object.values(l.players)) {
@@ -668,7 +698,11 @@ function camp(l: League, clubId: string) {
     const list = own
       .filter((p) => group(p.position) === kind)
       .sort((a, b) => campRank(l, b) - campRank(l, a));
-    list.forEach((p, i) => (p.status = i < wanted[kind] ? "club" : "minors"));
+    list.forEach((p, i) => {
+      if (i < wanted[kind]) p.status = "club";
+      else if (!l.config.nhlRules) p.status = "minors";
+      else if (p.status === "club" && available(l, p) && !cannotMoveDown(l, p)) toMinors(l, p);
+    });
   }
   fitCap(l, clubId, (p) => {
     // Another club with room takes a useful player over. Only the rest are bought out.
@@ -688,7 +722,13 @@ export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
   for (let i = 0; i < 20 && payroll(l, clubId).space < 0; i++) {
     // Someone on the minimum saves nothing, because his replacement costs as much.
     const worst = roster(l, clubId)
-      .filter((p) => healthy(l, p) && hit(p) > l.config.minimum && !cannotMoveDown(l, p))
+      .filter(
+        (p) =>
+          healthy(l, p) &&
+          (!l.config.nhlRules || available(l, p)) &&
+          hit(p) > l.config.minimum &&
+          !cannotMoveDown(l, p),
+      )
       .sort(
         (a, b) =>
           Number(quality(a) >= rated.leading) - Number(quality(b) >= rated.leading) ||
@@ -705,7 +745,12 @@ export function waive(l: League, p: Player) {
   const to = l.clubs
     .filter((c) => c.id !== from && c.id !== l.user)
     .map((c) => ({ id: c.id, ...payroll(l, c.id) }))
-    .filter((c) => c.space >= hit(p) && c.count < l.config.roster)
+    .filter(
+      (c) =>
+        (!l.config.nhlRules || c.contracts < contractLimit) &&
+        c.space >= hit(p) &&
+        c.count < l.config.roster,
+    )
     .sort((a, b) => b.space - a.space)[0];
   if (!to) return release(p);
   p.clubId = to.id;
@@ -737,13 +782,18 @@ export function upkeep(l: League, clubId: string) {
       .filter((p) => !cannotMoveDown(l, p))
       .at(-1);
     if (!cut) break;
-    // Other clubs' cuts clear at once. Only the user's players go through the wire day by day.
-    cut.status = "minors";
+    if (l.config.nhlRules) toMinors(l, cut);
+    else cut.status = "minors";
   }
 }
 const plays = (p: Player, kind: Kind) => (kind === "C" ? p.position === "C" : kindOf(p) === kind);
 /** Signs the best free player for the minimum, or brings in someone from a lower league. */
 export function signSomeone(l: League, clubId: string, kind: Kind, not = new Set<string>()) {
+  if (fullBook(l, clubId)) {
+    if (clubId === l.user)
+      throw Error("Move a contract before signing another player. The limit is 50.");
+    trimClub(l, clubId, contractLimit - 1);
+  }
   let free = Object.values(l.players)
     .filter(
       (p) =>
@@ -762,7 +812,12 @@ export function signSomeone(l: League, clubId: string, kind: Kind, not = new Set
   sign(l, free, clubId, { salary: l.config.minimum, years: 1 });
   return free;
 }
-export { assistantRoster } from "./assistant.mts";
+/** Headless careers delegate the GM's spending decision. Interactive play stops for it. */
+export function assistantRoster(l: League) {
+  const next = arrangeRoster(l);
+  if (next.phase === "Regular season") floorSignings(next, next.user);
+  return next;
+}
 
 // Development
 export { coaching, develop } from "./growth.mts";

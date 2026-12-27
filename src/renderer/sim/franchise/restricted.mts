@@ -22,6 +22,7 @@ import {
   lockedPicks,
   payroll,
   sheetTerm,
+  fullBook,
   pickValue,
   playerValue,
   release,
@@ -59,6 +60,7 @@ const sheetOf = (l: League, id: string) => l.sheets.find((s) => s.playerId === i
 export function canArbitrate(l: League, p: Player): string | null {
   if (!isRestricted(l, p)) return "Only restricted free agents go to arbitration.";
   if (hearingOf(l, p.id)) return "A hearing is already set.";
+  if (fullBook(l, p.clubId!)) return "The limit is 50 contracts.";
   if (sheetOf(l, p.id)) return "The player has signed an offer sheet.";
   if (l.date >= summerDates(l.season).hearings) return "The filing period is over.";
   const games = careerGames(l, p);
@@ -187,6 +189,7 @@ export function canSheet(l: League, p: Player, clubId: string): string | null {
   if (l.phase !== "Free agency") return "Offer sheets are open from July 1 until camp.";
   if (!isRestricted(l, p) || p.clubId === clubId)
     return "Offer sheets are for other clubs' restricted free agents.";
+  if (fullBook(l, clubId)) return "The limit is 50 contracts.";
   if (hearingOf(l, p.id)) return "The player has chosen arbitration.";
   if (sheetOf(l, p.id)) return "The player has already signed an offer sheet.";
   if ((l.talks[p.id]?.until ?? "") > l.date)
@@ -302,6 +305,7 @@ export function answerSheet(l: League, sheetId: string, match: boolean) {
   const s = l.sheets.find((x) => x.id === sheetId);
   if (!s || s.from !== l.user) throw Error("That offer sheet is no longer open.");
   const { space } = payroll(l, l.user);
+  if (match && fullBook(l, l.user)) throw Error("The limit is 50 contracts.");
   if (match && s.salary > space)
     throw Error(`You are ${money(s.salary - space)} short of the cap space to match.`);
   return change(l, (n) =>
@@ -313,6 +317,7 @@ export function answerSheet(l: League, sheetId: string, match: boolean) {
   );
 }
 const wouldMatch = (l: League, s: Sheet) =>
+  !fullBook(l, s.from) &&
   s.salary <= payroll(l, s.from).space &&
   playerValue(l, withDeal(l.players[s.playerId], s), s.from) >= cost(l, s.picks, s.from) * 0.85;
 
@@ -396,7 +401,8 @@ export function restrictedDay(l: League) {
   for (const p of theirs()) {
     if (!last && roll(l) > 0.06) continue;
     const ask = asks(l, p, p.clubId!);
-    if (ask.salary <= payroll(l, p.clubId!).space) sign(l, p, p.clubId!, ask);
+    if (!fullBook(l, p.clubId!) && ask.salary <= payroll(l, p.clubId!).space)
+      sign(l, p, p.clubId!, ask);
     else if (last) release(p);
   }
 }

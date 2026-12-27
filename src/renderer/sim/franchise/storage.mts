@@ -168,8 +168,11 @@ export function checkLeague(v: unknown): League {
   if (l.cup && (!l.cup.teams || !l.cup.stats || !Array.isArray(l.cup.games)))
     fail("The world juniors are damaged.");
   const clubs = new Set(l.clubs.map((c) => c.id));
-  if (l.lotteryWins !== undefined && (!Array.isArray(l.lotteryWins) ||
-      l.lotteryWins.some(w => !w || !clubs.has(w.id) || !Number.isInteger(w.year))))
+  if (
+    l.lotteryWins !== undefined &&
+    (!Array.isArray(l.lotteryWins) ||
+      l.lotteryWins.some((w) => !w || !clubs.has(w.id) || !Number.isInteger(w.year)))
+  )
     fail("The lottery history is damaged.");
   if (!clubs.has(l.user)) fail("Your club is missing.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))
@@ -177,6 +180,12 @@ export function checkLeague(v: unknown): League {
   for (const [id, p] of Object.entries(l.players))
     if (
       p.id !== id ||
+      (p.firstDeal !== undefined &&
+        (!p.firstDeal ||
+          !Number.isInteger(p.firstDeal.age) ||
+          p.firstDeal.age < 18 ||
+          !Number.isInteger(p.firstDeal.season) ||
+          (p.firstDeal.eleven !== undefined && !Number.isInteger(p.firstDeal.eleven)))) ||
       !p.ratings ||
       typeof p.name !== "string" ||
       !Array.isArray(p.career) ||

@@ -1,4 +1,4 @@
-import { maxTerm } from "../franchise/market.mts";
+import { contractLimit, maxTerm } from "../franchise/market.mts";
 import { useState } from "react";
 import { ageOf, clubOf, endsIn, money, overall, roster, seasonLabel } from "../franchise/core.mts";
 import { clauseNames, clauseText } from "../franchise/clauses.mts";
@@ -67,8 +67,14 @@ export function Contracts({ l }: { l: League }) {
               : `The cap is ${money(l.config.cap)}.`}
         </p>
       )}
-      {cap.used < l.config.floor && (
-        <p className="fx-alert">You are {money(l.config.floor - cap.used)} under the cap floor.</p>
+      {l.config.nhlRules && (
+        <p>
+          {cap.contracts} of {contractLimit} contract slots used, including pending offer sheets and
+          arbitration.
+        </p>
+      )}
+      {cap.floorShortfall > 0 && (
+        <p className="fx-alert">You are {money(cap.floorShortfall)} under the cap floor.</p>
       )}
       <Tabs label="Contracts" list={tabs} value={tab} onChange={setTab} />
       {tab === "Payroll" && (

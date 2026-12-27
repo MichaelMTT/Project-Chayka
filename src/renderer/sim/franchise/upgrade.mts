@@ -34,7 +34,8 @@ function spread(l: League) {
 export function upgrade(v: unknown): unknown {
   const l = v as Omit<League, "schema"> & { schema: number };
   // Schema 6 opts in at creation only. Never spread schema 5 ratings twice.
-  if (l?.schema === 5) return { ...l, schema: SCHEMA, config: l.config && { ...l.config, nhlRules: false } };
+  if (l?.schema === 5)
+    return { ...l, schema: SCHEMA, config: l.config && { ...l.config, nhlRules: false } };
   if (!l || typeof l !== "object" || ![1, 2, 3, 4].includes(l.schema)) return v;
   const next = structuredClone(l);
   if (next.players && typeof next.players === "object")

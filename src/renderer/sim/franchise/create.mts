@@ -551,6 +551,12 @@ const hometown = (l: League, p: Player) =>
 export function finishLeague(l: League, supplied = false) {
   const { config } = l;
   for (const p of Object.values(l.players)) {
+    // Starting rosters lack first-contract dates. Estimate from remaining entry years.
+    if (config.nhlRules && p.contract && !p.firstDeal) {
+      const age = l.season - Number(p.birth.slice(0,4));
+      const elapsed = p.contract.entry ? Math.max(0,3-p.contract.years) : Math.max(3,age-20);
+      p.firstDeal = {age:Math.max(18,age-elapsed),season:l.season-elapsed};
+    }
     p.home ??= hometown(l, p);
     p.abilities ??= starting(p);
     // Plans and home clubs have to be known before a player can say where he will not go.

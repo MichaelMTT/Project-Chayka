@@ -100,3 +100,74 @@ test("M26: lottery weights, repeat winners, ten-place ceiling and playoff picks"
   leagueDraft(l);
   assert.deepEqual(l.draft.order.slice(-2), [clubs[1], clubs[0]]);
 });
+
+test("M26: first signing age, goalie limits and the eleven-game clock", async () => {
+  const x = await load(),
+    l = small(x),
+    p = x.roster(l, l.user)[0];
+  p.position = "C";
+  p.firstDeal = { season: l.season - 2, age: 22 };
+  l.stats[p.id] = { gp: 69 };
+  assert.equal(x.needsWaivers(l, p), false);
+  l.playoffStats[p.id] = { gp: 1 };
+  assert.equal(x.needsWaivers(l, p), true);
+  p.position = "G";
+  p.firstDeal = { season: l.season - 3, age: 18 };
+  assert.equal(x.needsWaivers(l, p), false);
+  p.firstDeal.eleven = l.season - 3;
+  p.position = "C";
+  assert.equal(x.needsWaivers(l, p), true);
+  p.position = "G";
+  assert.equal(x.needsWaivers(l, p), false);
+  l.stats[p.id].gp = 79;
+  assert.equal(x.needsWaivers(l, p), true);
+  p.firstDeal = { age: 25, season: l.season - 1 };
+  assert.equal(x.needsWaivers(l, p), true);
+  assert.throws(() =>
+    x.checkLeague({ ...l, players: { ...l.players, [p.id]: { ...p, firstDeal: { age: 4 } } } }),
+  );
+});
+
+test("M26: CPU cuts go on the wire overnight, old clubs still assign immediately", async () => {
+  const x = await load();
+  for (const modern of [true, false]) {
+    const l = small(x),
+      id = l.clubs.find((c) => c.id !== l.user).id;
+    l.config.nhlRules = modern;
+    const spare = x.roster(l, id, "minors").find((p) => p.position !== "G");
+    spare.status = "club";
+    for (const p of x.roster(l, id)) {
+      delete p.contract.clause;
+      p.firstDeal = { age: 20, season: l.season - 7 };
+    }
+    x.upkeep(l, id);
+    assert.equal(x.payroll(l, id).count, 23);
+    assert.equal(l.waivers.length, Number(modern));
+    if (modern) {
+      const w = l.waivers[0];
+      assert.equal(w.clubId, id);
+      x.settleWaivers(l, []);
+      assert.equal(l.waivers.length, 1);
+      l.date = x.addDays(l.date, 1);
+      x.settleWaivers(l, []);
+      assert.equal(l.players[w.playerId].status, "minors");
+    }
+  }
+});
+
+test("M26: affiliate contracts count toward 50 and the user must meet the floor", async () => {
+  const x = await load(),
+    l = small(x);
+  const p = x.roster(l, l.user, "minors")[0];
+  while (x.payroll(l, l.user).contracts < 50) {
+    const id = "reserve" + Object.keys(l.players).length;
+    l.players[id] = { ...p, id };
+  }
+  const free = Object.values(l.players).find((p) => p.status === "free");
+  assert.match(x.canTalk(l, free, l.user), /50/);
+  l.config.floor = x.payroll(l, l.user).used + 1;
+  assert.match(x.blocker(l).text, /floor/);
+  l.config.nhlRules = false;
+  assert.equal(x.canTalk(l, free, l.user), null);
+  assert.equal(x.blocker(l), null);
+});
