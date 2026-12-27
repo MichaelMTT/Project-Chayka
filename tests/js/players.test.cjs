@@ -125,9 +125,10 @@ test("an unhappy player asks out, will not extend, waives the clause and settles
   const p = x.roster(l, l.user).sort((a, b) => x.overall(b) - x.overall(a))[0];
   p.contract.years = 1;
   p.contract.clause = { kind: "NTC" };
-  for (let i = 0; i < 40 && !p.request; i++) {
+  for (let i = 0; i < 200 && !p.request; i++) {
     p.morale = 5;
-    x.monthlyMorale(l);
+    l.date = x.addDays(l.date, 3);
+    x.settleMorale(l);
   }
   assert.ok(p.request, "no request");
   assert.ok(l.news.some((n) => n.title.includes("asks for a trade")));
@@ -136,7 +137,7 @@ test("an unhappy player asks out, will not extend, waives the clause and settles
   const said = JSON.stringify(x.judge(l, deal));
   assert.ok(!said.includes("no-trade"), said);
   p.morale = 70;
-  x.monthlyMorale(l);
+  x.settleMorale(l);
   assert.equal(p.request, undefined);
   assert.ok(l.news.some((n) => n.title.includes("wants to stay")));
 });
@@ -149,7 +150,7 @@ test("careers from before abilities and morale still open and play on", async ()
   const old = x.checkLeague(JSON.parse(JSON.stringify(l)));
   const p = regulars(old)[0];
   assert.ok(x.asks(old, p, p.clubId).salary > 0);
-  x.monthlyMorale(old);
+  x.settleMorale(old);
   x.reviewAbilities(old);
   assert.ok(Array.isArray(p.abilities) && p.morale > 0);
 });

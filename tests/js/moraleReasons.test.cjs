@@ -30,7 +30,7 @@ function play(x, l, to, dressed, wins = false) {
 }
 const month = (x, l, to, dressed, wins) => {
   play(x, l, to, dressed, wins);
-  x.monthlyMorale(l);
+  x.settleMorale(l);
 };
 const says = (x, l, p, label) => x.moraleReasons(l, p).some((r) => r.label === label);
 /** The user's best centres with minutes, the best first */
@@ -172,7 +172,7 @@ test("careers without marks play on, and marks survive saving", async () => {
   assert.ok(Object.values(l.players).every((p) => !p.marks));
   const old = x.checkLeague(JSON.parse(JSON.stringify(l)));
   assert.ok(says(x, old, old.players[list[0].id], "Hardly plays"));
-  x.monthlyMorale(old);
+  x.settleMorale(old);
   const again = x.checkLeague(JSON.parse(JSON.stringify(old)));
   assert.deepEqual(again.players[list[0].id].marks, old.players[list[0].id].marks);
   assert.equal(again.players[list[0].id].marks.length, 2);
