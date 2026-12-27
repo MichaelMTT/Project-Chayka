@@ -4,7 +4,6 @@ What is missing or unverified in the game.
 
 ## Open bugs
 
-- **The roster assistant waives good players** and signs weaker ones. Session M17.
 - **Goalies hardly rest.** The user's starter plays up to 82 games, others 67 to 70. Session M18.
 - **Too many shots and saves.** 70 shots and .916, against 56 and .900 in the NHL. Session M22, see [SIMULATION_REALISM](docs/SIMULATION_REALISM.md).
 - **CPU clubs trade their stars too often**, and send players down without waivers. Sessions M11 and M26.
