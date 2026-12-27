@@ -66,7 +66,7 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 | **M21** World variation | 726 of 726 players equal in two careers | New career offers Real, Slight (standard) and Large. Slight: attributes ±1, ceilings ±2 to 4. Large: ±3 and up to ±8. Editing of players as a commissioner tool | In Slight, 15 of the best 20 are still in the best 20. Real plays as today |
 | **M23** Salary cap | 4% every year | Growth from the seed: 2 to 7% in most years, flat in about one of ten, a fall or a jump rarely. A forecast in January that can be wrong | 30 seasons differ by seed. No CPU club is over the cap on opening night |
 | **M26** NHL league rules | Eleven rules marked "differs" in [LEAGUE_RULES](LEAGUE_RULES.md) | 84 games, 7 and 6-year contracts, division playoffs with wild cards, NHL lottery, waiver exemption by signing age, 50 contracts and the floor for the user, waivers for CPU clubs. For new careers only | Every line in LEAGUE_RULES says "same" or gives the reason. Old careers keep their rules |
-| **J19** Career history | A page with champions and awards | Franchise records, a season page, retired numbers, drafts looked at again after five years, playoff rivalries | After 10 simulated seasons each page has content, and the save grows by less than 5% |
+| **J19** Career history | A page with champions and awards | Franchise records, a season page, retired numbers, drafts looked at again after five years, playoff rivalries | **Done.** After 10 simulated seasons each page has content, and the save grows by less than 5% |
 
 ### Stage D
 

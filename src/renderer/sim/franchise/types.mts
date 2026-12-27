@@ -106,6 +106,8 @@ export type Player = {
   drafted: { year: number; round: number; overall: number; clubId: string } | null;
   /** Empty for a retired player once the season is filed. See totals.mts. */
   career: SeasonLine[];
+  /** What the player did for each club, until retirement. From legacy.mts. */
+  served?: Record<string, Served>;
   /** Seasons with the affiliate, kept apart from league totals */
   minors?: SeasonLine[];
   /** Retired players only */
@@ -238,8 +240,31 @@ export type Deal = {
 };
 /** A player's answer about one club. It says nothing about any other club. */
 export type Waive = { playerId: string; to: string; yes: boolean; date: string; until: string };
+/** A name on a list of records. from and to are seasons. */
+export type RecordMark = { id: string; name: string; value: number; from: number; to: number };
+/** Seasons, goals, assists and goalie wins for one club, and the number worn there */
+export type Served = { n: number; from: number; g: number; a: number; w: number; no: number };
+export type Legacy = {
+  records: Record<
+    string,
+    Record<"season" | "career", Partial<Record<"points" | "g" | "a" | "w", RecordMark[]>>>
+  >;
+  numbers: {
+    clubId: string;
+    number: number;
+    id: string;
+    name: string;
+    from: number;
+    to: number;
+    /** The user has not decided yet */
+    open?: true;
+  }[];
+};
 export type Season = {
   year: number;
+  /** Seasons from before 0.5.4 have neither */
+  series?: { round: number; clubs: [string, string]; wins: [number, number] }[];
+  leaders?: { id: string; name: string; clubId: string; g: number; a: number }[];
   champion: string;
   runnerUp: string;
   best: { clubId: string; pts: number };
@@ -413,6 +438,8 @@ export type League = {
   news: News[];
   moves: { date: string; kind: string; text: string; clubs: string[] }[];
   history: Season[];
+  /** Records and retired numbers, from legacy.mts. Left out until a season has ended. */
+  legacy?: Legacy;
   /** Careers from before 0.3.0 have none until their next day */
   office?: Office;
   /** The prospect leagues this season, played up to date. Careers from before 0.5.0 have none until their next day. */

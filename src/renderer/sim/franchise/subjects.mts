@@ -30,6 +30,7 @@ const titles: [RegExp, (l: League) => Subject][] = [
     (l) => page("League", l.series.length ? "Playoffs" : "History"),
   ],
   [/( are champions|^Award winners improve)$/, () => page("League", "History")],
+  [/^Retire number \d+\?$/, () => page("League", "History")],
   [/^Breakout players$/, () => page("League", "Clubs")],
   [/^Retirements$/, () => page("League", "Statistics")],
   [/^Draft day$/, (l) => (l.draft ? page("Draft") : page("Scouting", "Unsigned picks"))],
