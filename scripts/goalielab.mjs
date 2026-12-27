@@ -40,6 +40,7 @@ for (let seed = 1; seed <= seeds; seed++) {
     return Math.max(...own);
   });
   all.push(...games.filter((_, i) => l.clubs[i].id !== l.user));
+  if (process.argv.includes("--list")) console.log([...games].sort((a, b) => a - b).join(" "));
   mine.push(games[l.clubs.findIndex((c) => c.id === l.user)]);
   most.push(Math.max(...games));
   many.push(games.filter((g) => g >= 60).length);

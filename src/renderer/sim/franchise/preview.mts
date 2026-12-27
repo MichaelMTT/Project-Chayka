@@ -1,5 +1,5 @@
-import { available, clubOf, overall, roster } from "./core.mts";
-import { repairLines } from "./lines.mts";
+import { available, overall, roster } from "./core.mts";
+import { goalieFor } from "./lines.mts";
 import { points, savePct, tabulate } from "./records.mts";
 import { linesNow } from "./season.mts";
 import type { Game, League, Player, SeasonLine } from "./types.mts";
@@ -95,10 +95,10 @@ export function duels(l: League, away: string, home: string): Duel[] {
     ),
   ];
 }
-/** The goalie at the top of the lines as they would be used now. Null when the club cannot dress a lineup. */
-export function likelyGoalie(l: League, clubId: string): Player | null {
-  const id = repairLines(l, clubOf(l, clubId)).lines?.goalies[0];
-  return (id && l.players[id]) || null;
+/** The goalie who would start this game as things are now. Null when the club cannot dress a lineup. */
+export function likelyGoalie(l: League, clubId: string, g: Game): Player | null {
+  const start = goalieFor(l, clubId, g);
+  return (start && l.players[start.id]) || null;
 }
 /** Games these two clubs have already played this season, newest first */
 export const meetings = (l: League, g: Game) =>
