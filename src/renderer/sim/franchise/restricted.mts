@@ -20,6 +20,7 @@ import {
   entryDeal,
   interest,
   lockedPicks,
+  maxSalary,
   payroll,
   sheetTerm,
   fullBook,
@@ -75,7 +76,8 @@ function file(l: League, p: Player, by: "club" | "player") {
     clubId: p.clubId!,
     date: addDays(summerDates(l.season).hearings, l.hearings.length % 10),
     club: round(ask * 0.85),
-    player: round(ask * 1.18),
+    // Nobody can be awarded more than the highest salary there is.
+    player: Math.min(maxSalary(l), round(ask * 1.18)),
   });
   logMove(
     l,
@@ -120,7 +122,10 @@ export function decide(l: League, h: Hearing) {
   // An unserious number from the club counts against it.
   const cheek = h.club < fair * 0.7 ? 1.06 : 1;
   const value = clamp(fair * form * cheek * (0.95 + roll(l) * 0.1), h.club, h.player);
-  return { salary: Math.round(value / 25000) * 25000, years: ageOf(l, p) >= 25 ? 1 : 2 };
+  return {
+    salary: Math.min(maxSalary(l), Math.round(value / 25000) * 25000),
+    years: ageOf(l, p) >= 25 ? 1 : 2,
+  };
 }
 /** Above this the club may walk away and lose the player. */
 export const walkAway = (l: League) => l.config.cap * 0.05;
@@ -382,7 +387,10 @@ export function restrictedDay(l: League) {
         settleAward(
           l,
           h,
-          h.award.salary < walkAway(l) || h.award.salary < worth(quality(p), l.config) * 1.2,
+          // Nobody lets a leading player go for nothing over one or two dear seasons.
+          h.award.salary < walkAway(l) ||
+            quality(p) >= rated.leading ||
+            h.award.salary < worth(quality(p), l.config) * 1.2,
         );
       else
         tell(

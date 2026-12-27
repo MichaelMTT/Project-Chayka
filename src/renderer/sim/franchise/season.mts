@@ -74,6 +74,7 @@ import {
   surplus,
   release,
   restricted,
+  settleBids,
   settleWaivers,
   toMinors,
   fullBook,
@@ -303,6 +304,7 @@ function nextDay(l: League) {
         .reverse(),
     );
   l.offers = l.offers.filter((o) => o.date > addDays(date, -7));
+  settleBids(l);
   scoutDay(l);
   staffDay(l, makeStaff);
   if (date === cupDays(l.season).group[0]) openCup(l);

@@ -163,6 +163,19 @@ export function checkLeague(v: unknown): League {
     fail("The finances are damaged.");
   if (l.legacy && (!l.legacy.records || !Array.isArray(l.legacy.numbers)))
     fail("The records are damaged.");
+  if (
+    l.bids !== undefined &&
+    (!Array.isArray(l.bids) ||
+      l.bids.some(
+        (b) =>
+          !b ||
+          !l.players[b.playerId] ||
+          !l.clubs.some((c) => c.id === b.clubId) ||
+          ![b.salary, b.years].every((n) => Number.isFinite(n) && n > 0) ||
+          !/^\d{4}-\d\d-\d\d$/.test(b.until),
+      ))
+  )
+    fail("Another club's offer is damaged.");
   if (l.world && (!l.world.stats || !l.world.table || !Number.isInteger(l.world.season)))
     fail("The prospect leagues are damaged.");
   if (l.cup && (!l.cup.teams || !l.cup.stats || !Array.isArray(l.cup.games)))

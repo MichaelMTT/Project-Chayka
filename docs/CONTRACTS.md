@@ -1,6 +1,6 @@
 # Contracts, clauses and the cap
 
-Code: `franchise/market.mts`, `negotiate.mts`, `clauses.mts`, `restricted.mts`. Tests: `tests/js/rosterRules.test.cjs`. The sizes are design choices, not measurements.
+Code: `franchise/market.mts`, `negotiate.mts`, `clauses.mts`, `restricted.mts`, `wants.mts`. Tests: `tests/js/rosterRules.test.cjs`, `negotiations.test.cjs`. The sizes are design choices, not measurements.
 
 ## Payroll
 
@@ -10,12 +10,17 @@ For careers created with M26, payroll also counts active and affiliate contracts
 
 ## Negotiations
 
-1. `asks` sets the price from rating, age and circumstances. [LEAGUE_BEHAVIOUR](LEAGUE_BEHAVIOUR.md) lists them.
-2. `offerWorth` compares an offer with it. Each year more or fewer than wanted lowers the offer's worth by 2.2%, on an entry-level contract by 10%. A clause raises it: no-movement 5%, no-trade 3.5%, modified 2%.
-3. `stance` holds the numbers of the person. They open at 104 to 112% of the price, sign for no less than 90 to 97% of it, and sit through 4 to 6 rounds. On an entry-level contract they open at 100% and take 98%.
-4. `answer` decides each round. A better offer moves the price 35 to 65% of the way down to the least they would take. The same offer again moves nothing. An offer more than 18% under the least is an insult: it raises the least by 2%, up to 6% in all, and uses up two rounds. When the rounds run out, negotiations stop for 7 days, or 14 after an insult. An insult to your own player also costs 3 morale.
+1. `wants.mts` gives each player two or three of money, term, role, winning, home and security, in order. They follow from the player and never change. This is our own design.
+2. `asks` sets the price from rating, age, circumstances and what this club offers of those wants. [LEAGUE_BEHAVIOUR](LEAGUE_BEHAVIOUR.md) lists them. No price or arbitration award goes over 20% of the cap (`maxSalary`).
+3. `offerWorth` compares an offer with it. Each year more or fewer than wanted lowers the offer's worth by 2.2%, on an entry-level contract by 10%. A clause raises it: no-movement 5%, no-trade 3.5%, modified 2%. For those who want term a wrong number of years costs more, and for those who want security a clause counts for more (`leaning`).
+4. `stance` holds the numbers of the person. The least they take is 88 to 100% of the price. How far above it they open, how much they give and how many rounds they sit through depends on the agent: straightforward, hard bargainer, impatient or patient (`styles`). On an entry-level contract they open at 100% and take 98%.
+5. `answer` decides each round. A better offer moves the price part of the way down to the least they would take. The same offer again moves nothing. An offer more than 18% under the least is an insult: it raises the least by 2%, up to 6% in all, and uses up two rounds. When the rounds run out, negotiations stop for 7 days, or 14 after an insult. That costs something: the least they take rises by 3%, up to 10% with insults, the price goes back to the opening one, and your own player loses 4 morale, or 7 after an insult. After the second time a player of 27 or more waits until July 1.
 
 An offer below the last counteroffer is always answered. The counteroffer comes in up to two forms: on the player's favourite term, and on the one you offered.
+
+### Other clubs
+
+When you have made a free agent an offer in the last 5 days, another club that wants the player bids (`League.bids`) and does not sign them at once. The player decides 2 to 4 days later. A better bid replaces the first one, with the same deadline. To sign the player you must beat the best bid, seen through what the player wants, so it need not be the most money. A club withdraws if it has no room left on the day. An open bid keeps its cap space and roster spot.
 
 An extension is stored in `contract.next` and starts on July 1 when the running deal ends, so it never changes this season's cap.
 
@@ -37,6 +42,14 @@ An extension is stored in `contract.next` and starts on July 1 when the running 
 
 `judge` builds the league as it would be after the trade, with your roster moves and the other club's, and checks that. Problems on your side come with fixes you can add to the proposal. A club over the cap may make a trade that lowers its payroll. Retained salary: at most half of a salary, three players per club, two clubs per player and 15% of the cap in total (`retainLimit`).
 
-## Known problem
+## Measured
 
-Every player wants the same thing, money, so one offer slightly under the price nearly always works. Session M12 changes that. See [REALISM_PLAN](REALISM_PLAN.md#contract-negotiations).
+`node scripts/talklab.mjs --seed=1 --summers=2` makes 200 players the same offer. Seeds 1 to 3:
+
+| | Before M12 | Now |
+| --- | --- | --- |
+| Sign for 97% of the opening price | 100% | 42 to 45% |
+| Sign for 94% of it | 34 to 37% | 16 to 19% |
+| Would sign for terms 10% or more apart with two clubs | 28 to 39% | 72 to 76% |
+
+The opening price itself is always accepted. That is what asking for it means.

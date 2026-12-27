@@ -85,12 +85,17 @@ The rating sets the price. These are added, and the contract page lists them:
 | Special abilities, compared with others of that rating | -12% to +20% |
 | Last season's play | up to 10% either way |
 | Awards in the last two seasons | +6% each, at most +15% |
-| Hometown discount | -4% to -12% |
+| Hometown discount | -2% to -17%, most for players who want to play at home |
+| Wants to play at home, and you are not home | up to +5% |
+| Wants to win: your place in the standings | up to 12% either way |
+| Wants a big role: compared with your lineup | -10% to +12% |
+| Wants the most money | up to +4% |
+| Wants security | up to -4% |
 | Loyal: 4 or more seasons and content | up to -10% |
 | Unhappy with the club | up to +38% |
 | New club | +5% |
-| Aged 31 or more, no championship, and the club is contending | -7% |
-| Over 28 and the club is rebuilding | +8% |
+| Aged 31 or more, no championship, and the club is contending | -7%, not for players who want to win |
+| Over 28 and the club is rebuilding | +8%, not for players who want to win |
 
 NHL 27 pays players with more abilities more at the same rating. The other sizes are design choices. In original leagues one player in eight has a home club. For imported saves it comes from the birth town, only where one club is clearly the nearest.
 
