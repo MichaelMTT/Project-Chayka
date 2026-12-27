@@ -81,7 +81,14 @@ export const focuses = [
   "Goaltending",
 ] as const;
 export type Focus = (typeof focuses)[number];
-export type Mark = { date: string; at: string; gp: number; toi: number };
+export type Mark = {
+  date: string;
+  at: string;
+  gp: number;
+  toi: number;
+  /** Hardly played before this date */
+  sits?: boolean;
+};
 export type Player = {
   id: string;
   name: string;

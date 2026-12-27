@@ -53,7 +53,7 @@ import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.m
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { type Step, stepsText, tend } from "./assistant.mts";
-import { markRole, monthlyMorale } from "./morale.mts";
+import { markRole, settleMorale } from "./morale.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
@@ -273,7 +273,7 @@ function nextDay(l: League) {
   const share = growthDays(l.season)[date];
   if (share) growthDay(l, share);
   if (date.endsWith("-06-20")) reviewAbilities(l);
-  if (date.endsWith("-01")) monthlyMorale(l);
+  if (new Date(date).getUTCDay() === 1) settleMorale(l);
   if (l.phase === "Regular season") {
     if (date <= dates.deadline && roll(l) < (l.block.length ? 0.1 : 0.05)) incomingOffer(l);
     if (roll(l) < 0.25) clubsShop(l, 3);

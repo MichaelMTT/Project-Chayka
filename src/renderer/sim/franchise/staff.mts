@@ -42,7 +42,7 @@ export function brings(role: StaffRole, rating: number, against = AVERAGE): stri
   if (role === "Head coach") {
     say(signed(by * CEILING, 1), " potential a year");
     say(signed(growth(teach.head)), "% growth");
-    say(signed(by * 0.2), " morale");
+    say(signed(by * 0.3), " morale");
   } else if (role === "Assistant coach") say(signed(growth(teach.assistant)), "% growth");
   else if (role === "Goalie coach") {
     say(signed(-by * GOALS, 2), " goals against");
