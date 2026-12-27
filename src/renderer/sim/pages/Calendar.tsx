@@ -126,7 +126,7 @@ export function Calendar({ l }: { l: League }) {
                           {g.result.finish === "REG" ? "" : ", " + finishText(g.result.finish)}
                         </button>
                       ) : (
-                        ""
+                        <button onClick={() => openGame(g.id)}>Preview</button>
                       )}
                     </td>
                   </tr>

@@ -4,6 +4,7 @@ import { seasonDates } from "../franchise/create.mts";
 import { draftPlayer, onClock, runDraft, turns, type Turn } from "../franchise/scouting.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
+import { Sure } from "../ui/Sure";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { act, openPage, openPlayer, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
@@ -54,17 +55,14 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
             Go to my next pick
           </button>
         )}
-        <button
-          onClick={() =>
-            (!(mine || next) ||
-              confirm(
-                "Let the assistant make your remaining picks? Your shortlist comes first, in your order. After that your scouts decide.",
-              )) &&
-            act((x) => runDraft(x, true), "The draft is over.")
-          }
+        <Sure
+          when={mine || !!next}
+          ask="Let the assistant make your remaining picks? Your shortlist comes first, in your order. After that your scouts decide."
+          yes="Finish the draft"
+          run={() => act((x) => runDraft(x, true), "The draft is over.")}
         >
           Finish the draft
-        </button>
+        </Sure>
       </div>
       <Tabs
         label="Draft"

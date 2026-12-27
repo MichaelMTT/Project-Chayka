@@ -1,4 +1,5 @@
-import type { League, News, Player } from "./types.mts";
+import { clubName } from "./core.mts";
+import type { Club, League, News, Player } from "./types.mts";
 
 /** What a message is about: a player, or a page and its tab. The inbox opens it. */
 export type Subject =
@@ -79,4 +80,13 @@ export function named(l: League, n: News): Player[] {
   const about = n.playerId ? l.players[n.playerId] : undefined;
   if (about && !list.includes(about)) list.push(about);
   return list.sort((a, b) => at(a) - at(b));
+}
+/** Clubs a message names in full or by their letters, in the order of the text */
+export function namedClubs(l: League, n: Pick<News, "title" | "body">): Club[] {
+  const text = `${n.title} ${n.body}`;
+  const at = (c: Club) => {
+    const full = text.indexOf(clubName(c));
+    return full >= 0 ? full : text.search(new RegExp(`\\b${c.short}\\b`));
+  };
+  return l.clubs.filter((c) => at(c) >= 0).sort((a, b) => at(a) - at(b));
 }
