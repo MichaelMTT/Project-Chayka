@@ -97,6 +97,7 @@ export type Player = {
   position: Position;
   shoots: "L" | "R";
   birth: string;
+  firstDeal?: { age: number; season: number; eleven?: number };
   nation: string;
   ratings: Ratings;
   /** The level growth heads for */
@@ -227,6 +228,7 @@ export type Config = {
   /** Percent the cap, floor and minimum salary rise after each season. Left out means none. */
   capGrowth?: number;
   /** Varied: `capGrowth` is the average, and each year differs. Left out means the same every year. */
+  nhlRules?: boolean;
   capPath?: "Steady" | "Varied";
   /** Lets the user change contracts directly */
   commissioner?: boolean;
@@ -394,7 +396,7 @@ export type Office = {
   home: { id: string; crowd: number; income: number }[];
 };
 export type League = {
-  schema: 5;
+  schema: 6;
   id: string;
   config: Config;
   /** Where the roster came from */

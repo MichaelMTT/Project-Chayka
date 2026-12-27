@@ -1,3 +1,4 @@
+import { sheetTerm } from "../franchise/market.mts";
 import { useState } from "react";
 import { clubName, clubOf, money, shortDate } from "../franchise/core.mts";
 import { asks, payroll } from "../franchise/market.mts";
@@ -264,7 +265,7 @@ function SheetForm({ l, p, onDone }: { l: League; p: Player; onDone: () => void 
         <input
           type="number"
           min={1}
-          max={7}
+          max={sheetTerm(l)}
           value={years}
           onChange={(e) => setYears(+e.target.value)}
         />

@@ -113,6 +113,7 @@ test("a career saved by the first version opens, and upgrading twice changes not
   // Affiliates join an old career at its next camp.
   l.affiliate = { schedule: [], stats: {} };
   const old = structuredClone(l);
+  l.config.nhlRules = false;
   old.schema = 1;
   for (const p of Object.values(old.players)) delete p.suspension;
   for (const c of old.clubs) delete c.together;
@@ -120,7 +121,7 @@ test("a career saved by the first version opens, and upgrading twice changes not
   const before = JSON.stringify(old);
   const next = x.checkLeague(old);
   assert.equal(JSON.stringify(old), before, "the original is not touched");
-  assert.equal(next.schema, 5);
+  assert.equal(next.schema, 6);
   assert.deepEqual(x.upgrade(next), next);
   // Apart from the new rating scale, which has its own tests, nothing else differs.
   const rest = (v) => ({

@@ -63,7 +63,7 @@ test("contracts: a fair offer is taken, a poor one is not, and the cap holds", a
     .sort((a, b) => x.overall(b) - x.overall(a))[0];
   const poor = x.offerContract(fresh, star.id, {
     salary: l.config.minimum,
-    years: 8,
+    years: 6,
   });
   assert.notEqual(poor.reply.answer, "accept");
   assert.equal(poor.league.players[star.id].status, "free");

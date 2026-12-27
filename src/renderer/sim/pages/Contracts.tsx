@@ -1,3 +1,4 @@
+import { maxTerm } from "../franchise/market.mts";
 import { useState } from "react";
 import { ageOf, clubOf, endsIn, money, overall, roster, seasonLabel } from "../franchise/core.mts";
 import { clauseNames, clauseText } from "../franchise/clauses.mts";
@@ -342,7 +343,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           <Pick
             label="Years"
             value={String(years)}
-            list={["1", "2", "3", "4", "5", "6", "7", "8"]}
+            list={Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))}
             onChange={(v) => setYears(+v)}
           />
           {!entry && (

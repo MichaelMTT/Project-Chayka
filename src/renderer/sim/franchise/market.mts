@@ -214,6 +214,10 @@ function priceParts(l: League, p: Player, clubId: string, own: boolean) {
   if (age > 28 && club.plan === "Rebuilding") add("The club is rebuilding", 0.08);
   return parts;
 }
+export const maxTerm = (l: League, p: Player, clubId: string) =>
+  !l.config.nhlRules ? 8 : p.clubId === clubId ? 7 : 6;
+export const sheetTerm = (l: League) => l.config.nhlRules ? 6 : 7;
+
 export function asks(l: League, p: Player, clubId: string): Ask {
   const age = ageOf(l, p),
     own = p.clubId === clubId;
@@ -237,7 +241,7 @@ export function asks(l: League, p: Player, clubId: string): Ask {
     };
   // Good players want long deals, but few run past the age of 37.
   const wish = wishYears(ovr);
-  const years = clamp(Math.min(wish, age < 24 ? 3 : 8, 38 - age), 1, 8);
+  const years = clamp(Math.min(wish, age < 24 ? 3 : 8, 38 - age), 1, maxTerm(l, p, clubId));
   // The cap rises during a long deal, and agents count on part of that.
   salary *= 1 + ((l.config.capGrowth ?? 0) / 100) * (years - 1) * 0.3;
   return {
@@ -309,8 +313,8 @@ export function offerContract(
     p = l.players[playerId];
   const stop = canTalk(l, p, clubId);
   if (stop) throw Error(stop);
-  if (!Number.isInteger(offer.years) || offer.years < 1 || offer.years > 8)
-    throw Error("A contract runs from 1 to 8 years.");
+  if (!Number.isInteger(offer.years) || offer.years < 1 || offer.years > maxTerm(l, p, clubId))
+    throw Error(`A contract runs from 1 to ${maxTerm(l, p, clubId)} years.`);
   if (!Number.isFinite(offer.salary) || offer.salary < l.config.minimum)
     throw Error(`The minimum salary is ${money(l.config.minimum)}.`);
   if (offer.salary > l.config.cap * 0.2)

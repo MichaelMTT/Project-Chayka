@@ -136,6 +136,7 @@ export function checkLeague(v: unknown): League {
     !l.players ||
     !l.stats ||
     !l.config ||
+    (l.config.nhlRules !== undefined && typeof l.config.nhlRules !== "boolean") ||
     !l.scouting ||
     !l.affiliate ||
     !Number.isInteger(l.rng) ||

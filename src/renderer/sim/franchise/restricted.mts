@@ -21,6 +21,7 @@ import {
   interest,
   lockedPicks,
   payroll,
+  sheetTerm,
   pickValue,
   playerValue,
   release,
@@ -226,8 +227,8 @@ export function offerSheet(
   const p = l.players[playerId],
     stop = canSheet(l, p, l.user);
   if (stop) throw Error(stop);
-  if (!Number.isInteger(t.years) || t.years < 1 || t.years > 7)
-    throw Error("An offer sheet runs from 1 to 7 years.");
+  if (!Number.isInteger(t.years) || t.years < 1 || t.years > sheetTerm(l))
+    throw Error(`An offer sheet runs from 1 to ${sheetTerm(l)} years.`);
   if (!Number.isFinite(t.salary) || t.salary < l.config.minimum)
     throw Error(`The minimum salary is ${money(l.config.minimum)}.`);
   if (t.salary > l.config.cap * 0.2)
@@ -326,7 +327,7 @@ function clubsSheet(l: League) {
     ask = asks(l, p, to.id);
   const t = {
     salary: Math.round((ask.salary * (1.08 + roll(l) * 0.2)) / 25000) * 25000,
-    years: clamp(ask.years, 1, 7),
+    years: clamp(ask.years, 1, sheetTerm(l)),
   };
   const cap = payroll(l, to.id),
     picks = sheetPicks(l, to.id, t.salary);
