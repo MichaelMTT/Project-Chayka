@@ -356,6 +356,17 @@ export const roundName = (l: League, round: number) => {
   const total = Math.log2(l.config.playoffClubs);
   return round === total ? "Final" : round === total - 1 ? "Conference finals" : "Round " + round;
 };
+/** What a game belongs to. One already played may be from before the phase the career is in. */
+export function stageOf(l: League, g: Game) {
+  const s = l.series.find((x) => x.id === g.series);
+  return s ? roundName(l, s.round) : g.result ? "Regular season" : l.phase;
+}
+/** Statistics to show for a club: the playoffs once it has played there, or else the season. */
+export const linesNow = (l: League, clubId: string) =>
+  l.phase === "Playoffs" &&
+  l.schedule.some((g) => g.series && g.result && [g.home, g.away].includes(clubId))
+    ? l.playoffStats
+    : l.stats;
 function settleSeries(l: League, game: Game) {
   const s = l.series.find((x) => x.id === game.series)!;
   const [h, a] = game.result!.score;

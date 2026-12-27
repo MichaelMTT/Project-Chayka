@@ -17,7 +17,7 @@ import {
   standings,
   threes,
 } from "../franchise/records.mts";
-import { blocker, nextUserGame, roundName, userGame } from "../franchise/season.mts";
+import { blocker, nextUserGame, linesNow, stageOf, userGame } from "../franchise/season.mts";
 import type { Game, League } from "../franchise/types.mts";
 import { ClubCell, Name } from "../ui/bits";
 import { Crest, Empty } from "../ui/parts";
@@ -41,7 +41,7 @@ export function Home({ l }: { l: League }) {
   const own = clubOf(l, l.user);
   const cap = payroll(l, l.user);
   const show = game ?? mine.at(-1);
-  const stats = l.phase === "Playoffs" ? l.playoffStats : l.stats;
+  const stats = linesNow(l, l.user);
   const mineOut = roster(l, l.user).filter((p) => !available(l, p));
   const top = Object.entries(stats)
     .map(([id, s]) => ({ p: l.players[id], s }))
@@ -114,11 +114,7 @@ export function Home({ l }: { l: League }) {
                   ? show.result.score[1] + "–" + show.result.score[0]
                   : shortDate(show.date)}
             </strong>
-            <span>
-              {show.series
-                ? roundName(l, l.series.find((s) => s.id === show.series)!.round)
-                : l.phase}
-            </span>
+            <span>{stageOf(l, show)}</span>
             {today ? (
               <>
                 <button
