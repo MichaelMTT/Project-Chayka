@@ -21,6 +21,7 @@ import {
 } from "./core.mts";
 import { overtimeSetup } from "./eras.mts";
 import { startFor, strain } from "./goalies.mts";
+import { fragility } from "./injuries.mts";
 import type { Club, Game, League, Player } from "./types.mts";
 
 export const slots = {
@@ -238,6 +239,7 @@ export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
         position: p.position,
         shoots: p.shoots,
         ratings: { ...p.ratings },
+        fragility: fragility(l, p),
         ...(p.abilities?.length && { abilities: p.abilities.map((a) => ({ ...a })) }),
         // A goalie who sat out yesterday is rested whatever the club did.
         freshness:

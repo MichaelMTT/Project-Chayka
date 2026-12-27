@@ -38,6 +38,8 @@ export type PlayerSheet = {
   ratings: Ratings;
   /** 100 is fully rested. Recent games lower it. Left out means 100. */
   freshness?: number;
+  /** Times the usual risk of an injury, since 0.16.0. Left out means 1. */
+  fragility?: number;
   /** Special abilities. Left out means none, and the game plays exactly as without this field. */
   abilities?: Ability[];
 };

@@ -22,7 +22,7 @@ import {
 const info: EngineInfo = {
   id: "blue-line-live",
   name: "Blue Line Live",
-  version: "0.15.0",
+  version: "0.16.0",
   contract: CONTRACT_VERSION,
   preview: false,
   models: ["matching", "instruction", "tactics", "lines", "goalie", "empty-net", "timeout"],
@@ -56,6 +56,13 @@ function check(setup: MatchSetup) {
   for (const t of setup.teams) {
     if (t.players.some((p) => !within(Object.values(p.ratings), 99) || !within([p.freshness], 100)))
       throw Error("Invalid rating.");
+    if (
+      !within(
+        t.players.map((p) => p.fragility),
+        5,
+      )
+    )
+      throw Error("Invalid fragility.");
     for (const a of t.players.flatMap((p) => p.abilities ?? []))
       if (!abilityList.includes(a.key) || ![1, 2, 3].includes(a.tier))
         throw Error("Invalid ability.");

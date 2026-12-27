@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.15.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.16.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -32,6 +32,7 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 | `teams[].staff.trainer` | 60 | Recovery on the bench during the game |
 | `teams[].chemistry` | 50 | Passing choice, accuracy and reception at five on five |
 | `teams[].tactics.drawAttack`, `drawNeutral`, `drawOwn` | hold the puck | Since 0.13.0: the set play after a clean faceoff win at five against five, by the winner's zone. A `faceoff` event that starts one carries `play`. Without the fields a game plays exactly as on 0.12.0 |
+| `teams[].players[].fragility` | 1 | Since 0.16.0: times the usual risk of an injury, 0 to 5 |
 | `teams[].iceTime` | the usual split | Since 0.15.0: shares in percent for four lines, three pairs and the first power-play unit. `src/renderer/engine/minutes.mts` turns them into targets, and the bench steers by the minutes everyone really played |
 | `teams[].instructions[].evenStrength`, `powerPlay`, `penaltyKill` | `Team default` | Since 0.15.0: More or Less time for one skater. Without these fields a game plays exactly as on 0.14.0 |
 | `rules.injuries` | on | `false` turns injuries off |
@@ -68,8 +69,8 @@ Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joi
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.15.0 | `sim/engine/liveEngine.mts` | 2 |
-| 0.7.0 to 0.14.0 | `sim/engine/frozen/live-<version>` | 2 |
+| 0.16.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.7.0 to 0.15.0 | `sim/engine/frozen/live-<version>` | 2 |
 | 0.6.0 | `sim/engine/frozen/live-0.6.0` | 2 |
 | 0.5.0 | `sim/engine/frozen/live-0.5.0` | 2 |
 | 0.4.0 | `sim/engine/frozen/live-0.4.0` | 2 |

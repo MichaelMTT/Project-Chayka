@@ -10,6 +10,7 @@ import {
   between,
   clamp,
   clubName,
+  shortDate,
   clubOf,
   group,
   healthy,
@@ -54,6 +55,7 @@ import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { type Step, stepsText, tend } from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
+import { setback } from "./injuries.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
@@ -129,13 +131,20 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
       p.clubId!,
     );
     if (p.clubId === user)
-      tell(l, "Club", `${p.name} is suspended`, `${s.reason}. Out for ${s.games} game${s.games > 1 ? "s" : ""}.`, id);
+      tell(
+        l,
+        "Club",
+        `${p.name} is suspended`,
+        `${s.reason}. Out for ${s.games} game${s.games > 1 ? "s" : ""}.`,
+        id,
+      );
   }
   for (const x of r.injuries) {
     const p = l.players[x.player];
     if (!l.config.injuries || !p?.injury) continue;
     const days = Math.max(1, Math.round(x.days * (1.2 - trainer(l, p.clubId) / 250)));
     p.injury.until = addDays(l.date, days);
+    p.injury.days = days;
     if (p.clubId === user)
       tell(l, "Injury", `${p.name} is hurt`, `${x.description}. Out about ${days} days.`, p.id);
   }
@@ -241,7 +250,20 @@ function nextDay(l: League) {
   l.date = addDays(l.date, 1);
   const dates = seasonDates(l.season);
   const { date } = l;
-  for (const p of Object.values(l.players))
+  for (const p of Object.values(l.players)) {
+    const more = setback(l, p);
+    if (more) {
+      p.injury!.until = addDays(p.injury!.until, more);
+      p.injury!.slipped = true;
+      if (p.clubId === l.user)
+        tell(
+          l,
+          "Injury",
+          `${p.name} needs more time`,
+          `${p.injury!.description}. Out about ${more} days longer, until ${shortDate(p.injury!.until)}.`,
+          p.id,
+        );
+    }
     if (p.injury && p.injury.until <= date) {
       if (p.clubId === l.user)
         tell(
@@ -255,6 +277,7 @@ function nextDay(l: League) {
       // Games missed through injury are nobody's fault.
       markRole(l, p, true);
     }
+  }
   keepNumbers(l);
   openOffice(l);
   payDay(l);

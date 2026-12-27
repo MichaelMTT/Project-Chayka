@@ -1518,7 +1518,8 @@ export class LiveMatch {
     q.busy = this.tick + 30;
     q.vx *= 0.4;
     q.vy *= 0.4;
-    this.maybeHurt(p, 0.0034 + (big ? 0.006 : 0));
+    this.maybeHurt(p, 0.0022 + (big ? 0.004 : 0));
+    this.maybeHurt(q, (0.0016 + (big ? 0.003 : 0)) * this.hardness(q));
     const k = rng();
     const wild = q.orders.physical === "Finish checks" ? 1.5 : 1;
     if (k < (0.016 + (big ? 0.03 : 0) + (late ? 0.02 : 0)) * wild) {
@@ -1554,10 +1555,29 @@ export class LiveMatch {
       [tough, a],
     ] as const)
       this.penalise(p, q, "Fighting", 5, false, false);
+    for (const p of [a, tough]) this.maybeHurt(p, 0.05);
     this.whistle("Play stops for a fight.", a, this.dead.spot, 10, 1);
   }
+  /**
+   * What a hard style costs the one who hits: about 1 on average, more for those who live from it.
+   * Style is how physical a player is next to his own skill, because stars rate high in everything.
+   */
+  private hardness(p: Skater) {
+    const order = p.orders.physical,
+      r = p.sheet.ratings;
+    const style = r.physical - (r.shooting + r.passing + r.puck) / 3 + (p.back ? -7.5 : 3.5);
+    return (
+      clamp(1 + style * 0.13, 0.2, 3) *
+      (order === "Finish checks" ? 1.2 : order === "Avoid contact" ? 0.8 : 1)
+    );
+  }
   private maybeHurt(p: Skater, chance: number) {
-    if (this.rng() >= chance || this.setup.rules.injuries === false || p.hurt) return;
+    if (
+      this.rng() >= chance * (p.sheet.fragility ?? 1) ||
+      this.setup.rules.injuries === false ||
+      p.hurt
+    )
+      return;
     const t = this.teams[p.i];
     // The last goalie standing plays on.
     if (p.goalie && !t.roster.some((q) => q.goalie && q !== p && !q.hurt)) return;
@@ -2185,7 +2205,7 @@ export class LiveMatch {
       a.blocker.stat.blocks++;
       foe.t.blocks++;
       this.emit("shot", p, `${this.name(a.blocker)} blocks ${this.name(p)}, ${what}.`, facts);
-      this.maybeHurt(a.blocker, a.type === "Slap shot" ? 0.0068 : 0.0017);
+      this.maybeHurt(a.blocker, a.type === "Slap shot" ? 0.0022 : 0.0006);
       this.loose((rng() - 0.5) * 34 - d * 5, (rng() - 0.5) * 34, "loose puck");
       return;
     }

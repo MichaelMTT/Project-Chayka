@@ -1,6 +1,6 @@
 # Development status
 
-Last updated 2026-12-26. The last beta is 0.5.4-beta.11, up to M22 and J19. M19 follows it. See `docs/TEAM_PLAN.md` for the current pipeline.
+Last updated 2026-12-26. The last beta is 0.5.4-beta.12, up to M19 and J19. M20 follows it. See `docs/TEAM_PLAN.md` for the current pipeline.
 
 ## Works, and was checked
 
@@ -32,7 +32,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M1 to M8, M16, M17, M18, M27, J1 to J12, J14, J16 to J19 and M22 are merged. M19 is built. Next is M20 for Michael. jsim19 follows the J sessions. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
+- M1 to M8, M16, M17, M18, M27, J1 to J12, J14, J16 to J19 and M22 are merged. M19 is merged and M20 is built. Next is M21 for Michael. jsim19 follows the J sessions. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
 - Live 0.14.0 (M22) plays at NHL 2024–25 levels: goals, shots, save percentage, power play and goals by defensemen. Numbers: `docs/SIMULATION_REALISM.md`. `tunelab.mjs` still prints the NHL 27 column.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
