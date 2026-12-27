@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
 import { engine, engineFor } from "../engine/registry.mts";
+import { recapOf, type Recap } from "../franchise/recap.mts";
 import { recordWatched, advance, type Target } from "../franchise/season.mts";
 import { longDate } from "../franchise/core.mts";
 import { setupFor } from "../franchise/lines.mts";
@@ -57,6 +58,18 @@ type State = {
   error: string;
   note: string;
   open: Open | null;
+  /** What the last simulation brought, until the user moves on. Nothing of it is saved. */
+  recap: Recap | null;
+  /** The user's choice on this computer, for every career */
+  recaps: boolean;
+};
+const recapKey = "project-chayka-recap";
+const wantsRecap = () => {
+  try {
+    return localStorage.getItem(recapKey) !== "off";
+  } catch {
+    return true;
+  }
 };
 export const useFranchise = create<State>(() => ({
   league: null,
@@ -70,6 +83,8 @@ export const useFranchise = create<State>(() => ({
   error: "",
   note: "",
   open: null,
+  recap: null,
+  recaps: wantsRecap(),
 }));
 const set = useFranchise.setState,
   get = useFranchise.getState;
@@ -80,6 +95,20 @@ export const fail = (e: unknown) => set({ error: message(e) });
 export const teamKey = "Prospect club",
   worldKey = "Prospect league",
   clubKey = "League club";
+export const closeRecap = () => set({ recap: null });
+export function showRecaps(on: boolean) {
+  set({ recaps: on });
+  try {
+    localStorage.setItem(recapKey, on ? "on" : "off");
+  } catch {
+    // Without storage the choice lasts until the game is closed.
+  }
+}
+function recapped(before: League, after: League) {
+  if (!get().recaps) return;
+  set({ recap: recapOf(before, after) });
+  window.scrollTo(0, 0);
+}
 export const go = (page: Page, tab?: string) => {
   set((s) => ({
     page,
@@ -88,6 +117,7 @@ export const go = (page: Page, tab?: string) => {
     trail: [],
     error: "",
     note: "",
+    recap: null,
     tab: { ...s.tab, ...(tab && { [page]: tab }), [teamKey]: "" },
   }));
   window.scrollTo(0, 0);
@@ -244,6 +274,7 @@ export function enter(l: League) {
     game: null,
     trail: [],
     draft: null,
+    recap: null,
     tab: {},
     error: "",
     note: "",
@@ -258,6 +289,7 @@ export async function leave() {
     game: null,
     trail: [],
     draft: null,
+    recap: null,
     error: "",
     note: "",
     open: null,
@@ -286,7 +318,7 @@ export async function moveOn(target: Target) {
   const { league, busy } = get();
   if (!league || busy) return;
   stop = false;
-  set({ busy: "Simulating", error: "", note: "" });
+  set({ busy: "Simulating", error: "", note: "", recap: null });
   const kept: Archive[] = [];
   let shown = 0;
   try {
@@ -304,6 +336,7 @@ export async function moveOn(target: Target) {
     );
     use(r.league);
     set({ note: r.note });
+    recapped(league, r.league);
     for (const a of kept) await saveGame(a);
   } catch (e) {
     fail(e);
@@ -348,6 +381,7 @@ export async function finishGame() {
     return;
   const { league: next } = get();
   closeMatch();
+  recapped(league, next!);
   try {
     await saveGame(archive(next!, game, match.setup, match.log, match.report!));
   } catch (e) {

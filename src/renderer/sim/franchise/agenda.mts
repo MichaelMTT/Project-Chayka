@@ -4,7 +4,7 @@ import { cupDays } from "./cup.mts";
 import { walkAway } from "./restricted.mts";
 import { growthDays } from "./season.mts";
 import type { Subject } from "./subjects.mts";
-import type { League } from "./types.mts";
+import type { Deal, Hearing, League, News, Sheet } from "./types.mts";
 
 export type Entry = {
   date: string;
@@ -18,6 +18,52 @@ const page = (name: string, tab?: string): Subject => ({
   page: name,
   ...(tab && { tab }),
 });
+/** Something another club or an arbitrator waits for the user to answer, and the last day for it */
+export type Question = { id: string; players: string[]; until: string } & (
+  | { kind: "offer"; deal: Deal }
+  | { kind: "sheet"; sheet: Sheet }
+  | { kind: "award"; hearing: Hearing }
+);
+export function questions(l: League): Question[] {
+  const list: Question[] = [
+    ...l.offers.map((deal) => ({
+      kind: "offer" as const,
+      id: deal.id,
+      players: deal.players[1],
+      until: addDays(deal.date, 6),
+      deal,
+    })),
+    ...l.sheets
+      .filter((s) => s.from === l.user)
+      .map((sheet) => ({
+        kind: "sheet" as const,
+        id: sheet.id,
+        players: [sheet.playerId],
+        until: addDays(sheet.until, -1),
+        sheet,
+      })),
+    ...l.hearings
+      .filter((h) => h.clubId === l.user && h.award)
+      .map((hearing) => ({
+        kind: "award" as const,
+        id: "award-" + hearing.playerId,
+        players: [hearing.playerId],
+        until: addDays(hearing.date, 1),
+        hearing,
+      })),
+  ];
+  return list.sort((a, b) => a.until.localeCompare(b.until));
+}
+const asking = {
+  offer: / make an offer$/,
+  sheet: /^Offer sheet for /,
+  award: /^Award for /,
+};
+/** What a message asks, while it can still be answered */
+export const questionOf = (l: League, n: News) =>
+  n.playerId
+    ? questions(l).find((q) => q.players.includes(n.playerId!) && asking[q.kind].test(n.title))
+    : undefined;
 /** Everything with a date besides games: the league's year, and what waits for the user. */
 export function agenda(l: League): Entry[] {
   const d = seasonDates(l.season),
