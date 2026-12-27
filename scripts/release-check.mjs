@@ -2,6 +2,7 @@
 // node scripts/release-check.mjs [--quick] [--level=beta|final|minor] [--write]
 //   --quick  leaves out the tests, the build and the smoke test. Pull requests run them on their own.
 //   --write  sets the version in package.json and writes release/notes.md. Only the publish job does.
+import updater from "../src/main/chayka-files.cjs";
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -210,6 +211,24 @@ async function main() {
     const version = nextVersion(last, level);
     console.log(`Last release ${last}. This would be v${version}.\n`);
 
+    if (process.env.GITHUB_ACTIONS && process.env.GH_TOKEN) {
+      const options = { timeout: 30000, windowsHide: true };
+      const release = JSON.parse(
+        execFileSync(
+          "gh",
+          ["api", "repos/MichaelMTT/Project-Chayka/releases/tags/" + last],
+          options,
+        ),
+      );
+      const asset = updater.archive(release, last.slice(1));
+      const bytes = execFileSync("gh", updater.rangeArgs(asset, 0, 4), {
+        ...options,
+        maxBuffer: 8192,
+      });
+      if (bytes.length !== 4 || bytes.readUInt32LE() !== 0x04034b50)
+        throw Error("Expected four ZIP header bytes");
+      report("ok", "File updates", "GitHub served only the requested four bytes");
+    }
     const behind = +git("rev-list", "--count", "HEAD..origin/main");
     if (behind) report("FAIL", "Up to date", `main has ${behind} newer commits. Merge main first.`);
     else report("ok", "Up to date", "has everything on main");

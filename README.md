@@ -16,7 +16,7 @@ Careers save on your computer after every change, with earlier copies made each 
 
 Install the first updater-enabled build manually. On Windows, install [GitHub CLI](https://cli.github.com/) in its standard Program Files folder. Choose **Connect GitHub for updates** on the Franchise screen. Approve the account that can read this repository. If prompted, enter the displayed code only at github.com/login/device. GitHub CLI manages authentication. The game remembers the account name.
 
-Connected copies check for published releases at launch. Choose **Check for updates** to retry. Approve the full download, then confirm the installer after its checksum matches. Keep the game open while downloading. Finish Windows setup and launch the new version from Start. Portable users can instead open **Releases** for the ZIP. **Disconnect** stops checks without signing out of GitHub CLI. You can keep playing offline.
+Connected copies check for published releases at launch. Choose **Check for updates** to retry. Choose **Review** to compare the local files with the release index. Approve only the new and changed files. Chayka checks their SHA-256 hashes and copies unchanged files locally into a new Windows build. Files absent from the new version stay behind. Allow room for a second copy and keep the game open. **Restart** switches the Start menu shortcut to the new build. The previous executable still works, but newer careers may need the newer engine. Back up your career before updating. Portable users who want to stay portable can instead open **Releases** for the ZIP. **Disconnect** stops checks without signing out of GitHub CLI. You can keep playing offline.
 
 ## Develop
 

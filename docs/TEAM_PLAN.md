@@ -14,7 +14,7 @@ Michael has completed M1 through M7. The current release task adds optional GitH
 
 Jsim19 has delivered J1 through J12 and M16. Six historical starts, era rules and the playoff Home correction landed after beta.4. Keep those changes in the next Windows candidate.
 
-Before publishing, run Publish on main with publication off. Both packaged smoke runs must find the GitHub button without credentials. Test a private account on Windows against a newer published version, including disconnect, cancellation, relaunch and an existing career. Keep the installer and SHA256SUMS.txt together on each release. Beta.4 users need one manual upgrade.
+Before publishing, run Publish on main with publication off. Both packaged smoke runs must find the GitHub button without credentials. Test a private account on Windows against a newer published version, including disconnect, cancellation, relaunch and an existing career. Publish the indexed SHA256SUMS.txt and matching portable ZIP together. CI requests just four ZIP header bytes from the previous release to detect broken range support. Verify a changed file, an addition and a deletion. Keep the installer for first installs. Beta.4 users need one manual upgrade.
 
 ## What the examination of 0.5.4-beta.1 found
 

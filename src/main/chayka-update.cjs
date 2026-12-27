@@ -1,10 +1,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFile, spawn } = require("node:child_process");
-const { createHash } = require("node:crypto");
+const { manifest, stageUpdate, archive, rangeArgs } = require("./chayka-files.cjs");
 const { promisify } = require("node:util");
 const repo = "MichaelMTT/Project-Chayka";
-const setup = "Project-Chayka-Setup.exe";
+
 const releaseUrl = "https://github.com/" + repo + "/releases";
 
 function version(tag) {
@@ -31,17 +31,6 @@ function latest(rows, current) {
     }
   }
   return result;
-}
-async function verify(dir) {
-  const lines = fs.readFileSync(path.join(dir, "SHA256SUMS.txt"), "utf8").split(/\r?\n/);
-  const matches = lines.filter((line) => /^[a-f0-9]{64}  Project-Chayka-Setup\.exe$/i.test(line));
-  if (matches.length !== 1) throw Error("Missing installer checksum");
-  const file = path.join(dir, setup);
-  const hash = createHash("sha256");
-  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
-  if (hash.digest("hex") !== matches[0].slice(0, 64).toLowerCase())
-    throw Error("Installer checksum mismatch");
-  return file;
 }
 function start(win, { app, ipcMain, dialog, shell }, cli = {}) {
   const dir = app.getPath("userData");
@@ -176,54 +165,96 @@ function start(win, { app, ipcMain, dialog, shell }, cli = {}) {
   }
   async function update() {
     const target = tag;
-    if (
-      !target ||
-      !(await ask(
-        "Download " + target + "?",
-        "About 1.65 GB. Keep this screen open. You can review the unsigned installer before launching it.",
-        "Download",
-      ))
-    )
-      return;
-    message = "Downloading " + target + "…";
+    const version = target.slice(1);
+    message = "Reading update index…";
     const temp = fs.mkdtempSync(path.join(app.getPath("temp"), "Chayka-"));
-    let launched = false;
+    let files;
     try {
       await run(
-        [
-          "release",
-          "download",
-          target,
-          "-R",
-          repo,
-          "-D",
-          temp,
-          "-p",
-          setup,
-          "-p",
-          "SHA256SUMS.txt",
-        ],
-        1800000,
+        ["release", "download", target, "-R", repo, "-D", temp, "-p", "SHA256SUMS.txt"],
+        90000,
       );
-      message = "Checking installer…";
-      const file = await verify(temp);
-      if (
-        !(await ask(
-          "Install " + target + " and close Chayka?",
-          "The checksum matches the GitHub release. The Windows installer is unsigned. Finish setup, then reopen from the Start menu. Portable users will get a separate installation.",
-          "Run installer",
-        ))
-      ) {
-        showVersion(await releases());
-        return;
-      }
-      const error = await shell.openPath(file);
-      if (error) throw Error("Setup failed");
-      launched = true;
-      app.quit();
+      files = manifest(fs.readFileSync(path.join(temp, "SHA256SUMS.txt"), "utf8"), version);
     } finally {
-      if (!launched) fs.rmSync(temp, { recursive: true, force: true });
+      fs.rmSync(temp, { recursive: true, force: true });
     }
+    const meta = JSON.parse(await run(["api", "repos/" + repo + "/releases/tags/" + target]));
+    const asset = archive(meta, version);
+    const range = async (start, length) => {
+      if (!length) return Buffer.alloc(0);
+      const args = rangeArgs(asset, start, length);
+      const data = cli.range
+        ? await cli.range(args, start, length)
+        : (
+            await promisify(execFile)(gh, args, {
+              ...options,
+              encoding: "buffer",
+              timeout: 600000,
+              maxBuffer: length + 8192,
+            })
+          ).stdout;
+      if (data.length !== length) throw Error("Expected partial response");
+      return data;
+    };
+    message = "Comparing local game files…";
+    const parent = path.join(
+      cli.local || process.env.LOCALAPPDATA || app.getPath("userData"),
+      "Programs",
+      "Project Chayka",
+    );
+    const shortcut = path.join(
+      app.getPath("appData"),
+      "Microsoft",
+      "Windows",
+      "Start Menu",
+      "Programs",
+      "Project Chayka.lnk",
+    );
+    const staged = await stageUpdate({
+      root: path.dirname(app.getPath("exe")),
+      parent,
+      version,
+      files,
+      range,
+      approve: async (count, total) => {
+        if (
+          !(await ask(
+            "Update to " + target + "?",
+            count +
+              " new or changed files (" +
+              (total / 1e6).toFixed(2) +
+              " MB). Unchanged files are copied locally. The previous version stays available. Allow disk space for a second copy.",
+            "Download changes",
+          ))
+        )
+          return false;
+        if ((await identity()) !== login) throw Error("Account changed");
+        message = "Downloading changes…";
+        return true;
+      },
+      progress: (n, total) => {
+        message = "Verified " + n + " of " + total + " changed files";
+      },
+    });
+    if (!staged) {
+      showVersion(await releases());
+      return;
+    }
+    if (
+      !(await ask(
+        "Restart with " + target + "?",
+        "This unsigned build passed the file checks. Restart updates your Start menu shortcut. Your existing installation and careers stay on disk.",
+        "Restart",
+      ))
+    ) {
+      await fs.promises.rm(path.dirname(staged), { recursive: true, force: true });
+      showVersion(await releases());
+      return;
+    }
+    if (!shell.writeShortcutLink(shortcut, "create", { target: staged, cwd: path.dirname(staged) }))
+      throw Error("Shortcut failed");
+    app.relaunch({ execPath: staged, args: [] });
+    app.quit();
   }
   const state = () => ({ installed, login, busy, message, tag });
   async function action(name) {
@@ -254,7 +285,7 @@ function start(win, { app, ipcMain, dialog, shell }, cli = {}) {
       tag = null;
       message =
         name === "update"
-          ? "Update failed. No installer was started. Check disk space and retry."
+          ? "Update stopped. Your current version is unchanged. Check access, disk space and connection, then retry."
           : "Cannot check releases. Check GitHub CLI sign-in, repository access and connection.";
     } finally {
       busy = false;
@@ -267,4 +298,4 @@ function start(win, { app, ipcMain, dialog, shell }, cli = {}) {
   });
   if (login) void action("check");
 }
-module.exports = { start, latest, verify };
+module.exports = { start, latest };
