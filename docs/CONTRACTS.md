@@ -6,6 +6,8 @@ Code: `franchise/market.mts`, `negotiate.mts`, `clauses.mts`, `restricted.mts`. 
 
 `payroll(l, clubId)` is the only calculation. It adds the roster, the part of affiliate salaries above $1.15M, buyouts, salary retained in trades and signed offer sheets, and takes off relief for long injuries. A player on injured reserve or on waivers holds no roster spot.
 
+For careers created with M26, payroll also counts active and affiliate contracts and reserves places for offer sheets and arbitration. The limit is 50. The floor uses payroll before long injury relief. The regular season stops for a user below the floor. See [league rules](LEAGUE_RULES.md) for sources and differences.
+
 ## Negotiations
 
 1. `asks` sets the price from rating, age and circumstances. [LEAGUE_BEHAVIOUR](LEAGUE_BEHAVIOUR.md) lists them.
