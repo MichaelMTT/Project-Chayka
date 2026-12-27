@@ -23,6 +23,7 @@ import { trait } from "./form.mts";
 import { autoLines } from "./lines.mts";
 import { clubSeeds, conferences, divisions, person } from "./names.mts";
 import { openOffice } from "./office.mts";
+import { varied, variedCeiling, variations } from "./variation.mts";
 import { overtimes } from "./eras.mts";
 import type {
   Club,
@@ -75,6 +76,8 @@ export function checkConfig(c: Config): string[] {
   whole(c.draftRounds, 1, 7, "Draft rounds");
   whole(c.capGrowth ?? 0, 0, 10, "Yearly cap growth");
   whole(c.startYear, 1950, 2200, "First season");
+  if (c.variation !== undefined && !Object.hasOwn(variations, c.variation))
+    out.push("Choose how much the players differ from their real ratings.");
   if (c.overtime !== undefined && !Object.hasOwn(overtimes, c.overtime))
     out.push("Choose what happens when a game is level after 60 minutes.");
   return out;
@@ -387,8 +390,13 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
 export function createLeague(
   config: Config,
   user = clubSeeds[0][2].toLowerCase(),
-  teams?: LocalTeam[],
+  real?: LocalTeam[],
 ): League {
+  const teams = real && varied(config, real);
+  // What a player will reach follows from his real ratings, so it is not varied twice.
+  const known = new Map(
+    teams?.flatMap((t, i) => t.players.map((p, k) => [p, real![i].players[k].ratings] as const)),
+  );
   const box = { rng: config.seed >>> 0 };
   const per = config.clubs / 4;
   const clubs = clubSeeds
@@ -415,12 +423,13 @@ export function createLeague(
         Math.round(ratingFor(clamp(target, 50, depth.best))),
         age,
         l.date,
-        identity?.ratings,
+        identity && known.get(identity),
       );
       if (identity) {
         const { ratings, ...bio } = identity;
-        Object.assign(p, bio);
-        if (ratings) p.potential = Math.max(p.potential, overall(p));
+        Object.assign(p, bio, ratings && { ratings: { ...ratings } });
+        if (ratings)
+          p.potential = clamp(p.potential + variedCeiling(config, p, l.date), overall(p), 99);
       }
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;

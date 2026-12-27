@@ -20,7 +20,7 @@ We take ideas from FM, not its words. Chayka is a hockey game: see [HOCKEY_TERMS
 | A fourth-liner should feel weaker on the ice | [Operation Sports, NHL 27](https://forums.operationsports.com/forums/forum/hockey/ea-sports-nhl/26944355-nhl-27-really-is-a-great-game) | Works: forwards rated 76 score 0.31 points a game, those rated 88 score 0.84 (1,200 games) | – |
 | Everybody always has full energy | [Operation Sports](https://forums.operationsports.com/forums/forum/hockey/ea-sports-nhl/953136-reflection-on-ea-sports-nhl-franchise-mode) | Energy falls in a game and carries over to the next day. It does not build up over weeks | M18, M19 |
 | Too many numbers take the fun away | Same post | A risk for us: Analytics alone has five tabs | J13 |
-| Let me edit players and turn rules off | Several EA forum threads | Commissioner tools edit clauses only | M21 |
+| Let me edit players and turn rules off | Several EA forum threads | Commissioner tools edit clauses only | Not planned. Michael decided on 2026-12-27 that a player editor is not part of the game |
 
 ## What people like about Football Manager
 

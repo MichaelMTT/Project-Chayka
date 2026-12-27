@@ -8,6 +8,7 @@ import { leagueFromFile, readRosterFile, type Checked } from "../franchise/impor
 import { setupFor } from "../franchise/lines.mts";
 import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
 import { scenarios } from "../franchise/scenarios.mts";
+import { variations, type Variation } from "../franchise/variation.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import type { Config } from "../franchise/types.mts";
 import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
@@ -139,7 +140,7 @@ export function Start() {
 function Create({ onBack }: { onBack: () => void }) {
   const art = useArt((s) => s.art);
   const [c, setConfig] = useState<Config>(() => {
-    const base = defaultConfig();
+    const base: Config = { ...defaultConfig(), variation: "Slight" };
     const looks = art && looksFor(art, base.clubs);
     return art && looks && localTeams(art, looks) ? { ...base, name: "NHL" } : base;
   });
@@ -206,8 +207,13 @@ function Create({ onBack }: { onBack: () => void }) {
   // A scenario sets its own rules, whatever was typed under the user's own.
   const era = !!scenarios.find((s) => s.name === start)?.era;
   const fixed = useMemo(
-    () => ({ ...defaultConfig(), ...(!era && { name: c.name }), seed: c.seed }),
-    [art, own, era, c.name, c.seed],
+    () => ({
+      ...defaultConfig(),
+      ...(!era && { name: c.name }),
+      seed: c.seed,
+      variation: c.variation,
+    }),
+    [art, own, era, c.name, c.seed, c.variation],
   );
   function create() {
     setError("");
@@ -350,6 +356,17 @@ function Create({ onBack }: { onBack: () => void }) {
                   ? "Folder clubs with generated players."
                   : "Original Project Chayka clubs and players."}
           </p>
+          {teams && (
+            <>
+              <Pick
+                label="Differences from real ratings"
+                value={c.variation ?? "Real"}
+                list={Object.keys(variations) as Variation[]}
+                onChange={(variation) => put({ variation })}
+              />
+              <p className="fx-muted">{variations[c.variation ?? "Real"].about}</p>
+            </>
+          )}
           <label className="fx-file">
             Use your own roster file (.json or .csv)
             <input
