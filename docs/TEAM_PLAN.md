@@ -126,7 +126,7 @@ In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`
 
 ## Publishing, and being ahead or behind
 
-Whoever promotes a change pushes, merges and publishes it as a beta, Michael or jsim19. Nobody waits for a review. The checks have to be green. Final versions can so far only be started by the owner of the repository, because `release.yml` stops everyone else. The job tests `main` as it is at that moment, gives it the next number, builds it, plays the built game and only then publishes. If two are started together, the second waits and then counts and tests again.
+Whoever promotes a change pushes, merges and publishes it, Michael or jsim19. Nobody waits for a review. The checks have to be green. This holds for betas and final versions. Tell the other one before a final version. The job tests `main` as it is at that moment, gives it the next number, builds it, plays the built game and only then publishes. If two are started together, the second waits and then counts and tests again.
 
 `scripts/release-check.mjs` looks at:
 

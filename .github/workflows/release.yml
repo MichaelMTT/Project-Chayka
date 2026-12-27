@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       level:
-        description: beta, or final and minor (owner only)
+        description: beta, final or minor
         type: choice
         options: [beta, final, minor]
         default: beta
@@ -30,9 +30,6 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Only the owner publishes final versions
-        if: inputs.publish && inputs.level != 'beta' && github.actor != github.repository_owner
-        run: echo "Ask the owner, or publish a beta." && exit 1
       - uses: actions/checkout@v4
         with:
           ref: main
