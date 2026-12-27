@@ -56,6 +56,7 @@ import { develop, reconsider } from "./growth.mts";
 import { type Step, stepsText, tend } from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
 import { setback } from "./injuries.mts";
+import { capForecast, forecastDay, forecastText, moveCap } from "./salaryCap.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
@@ -297,6 +298,10 @@ function nextDay(l: League) {
   if (share) growthDay(l, share);
   if (date.endsWith("-06-20")) reviewAbilities(l);
   if (new Date(date).getUTCDay() === 1) settleMorale(l);
+  if (date === forecastDay(l.season)) {
+    const cap = l.config.capGrowth ? capForecast(l) : null;
+    if (cap) tell(l, "League", "Salary cap forecast", forecastText(l, cap));
+  }
   if (l.phase === "Regular season") {
     if (date <= dates.deadline && roll(l) < (l.block.length ? 0.1 : 0.05)) incomingOffer(l);
     if (roll(l) < 0.25) clubsShop(l, 3);
@@ -668,7 +673,10 @@ function camp(l: League, clubId: string) {
     else release(p);
   });
 }
-/** Sheds the worst deals until the club is under the cap and can still dress a team. */
+/**
+ * Sheds the worst deals until the club is under the cap and can still dress a team. A star goes only
+ * when nobody else is left, because no club gives one away for being a little too expensive.
+ */
 export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
   upkeep(l, clubId);
   for (let i = 0; i < 20 && payroll(l, clubId).space < 0; i++) {
@@ -676,7 +684,9 @@ export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
     const worst = roster(l, clubId)
       .filter((p) => healthy(l, p) && hit(p) > l.config.minimum && !cannotMoveDown(l, p))
       .sort(
-        (a, b) => hit(b) - worth(quality(b), l.config) - (hit(a) - worth(quality(a), l.config)),
+        (a, b) =>
+          Number(quality(a) >= rated.leading) - Number(quality(b) >= rated.leading) ||
+          hit(b) - worth(quality(b), l.config) - (hit(a) - worth(quality(a), l.config)),
       )[0];
     if (!worst) return;
     shed(worst);
@@ -794,18 +804,9 @@ function growthDay(l: League, share: number) {
 /** The new cap is set once the playoffs are over. Deals under the new minimum are raised to it. */
 export function raiseCap(l: League) {
   const c = l.config,
-    by = 1 + (c.capGrowth ?? 0) / 100;
-  if (by === 1) return;
-  const step = (n: number, to: number) => Math.round((n * by) / to) * to;
-  c.cap = step(c.cap, 100_000);
-  c.floor = step(c.floor, 100_000);
-  c.minimum = step(c.minimum, 5_000);
+    text = moveCap(l);
+  if (!text) return;
   for (const p of Object.values(l.players))
     if (p.contract && p.contract.salary < c.minimum) p.contract.salary = c.minimum;
-  tell(
-    l,
-    "League",
-    "New salary cap",
-    `The cap is ${money(c.cap)}, the floor ${money(c.floor)} and the minimum salary ${money(c.minimum)}.`,
-  );
+  tell(l, "League", "New salary cap", text);
 }

@@ -12,7 +12,7 @@ What the code enforces today, beside the NHL in 2026–27. Defaults come from `d
 | Overtime | 3 on 3, then a shootout. 5 on 5 in the playoffs | The same | same |
 | Roster | 23, and 18 skaters and 2 goalies dress | 23 | same |
 | Cap and floor | $104M and $76.9M | [$104M and $76.9M](https://thescore.com/nhl/news/3205832) | same |
-| Cap next year | 4% more, every year | Follows revenue. $113.5M projected for 2027–28 | differs, M23 |
+| Cap next year | Different every year, 4% on average. A forecast on January 15. Careers from before M23: 4% every year | Follows revenue. $113.5M projected for 2027–28 | differs, because revenue is not simulated |
 | Floor for the user | Not enforced | Applies to every club | differs |
 | Highest salary | 20% of the cap | 20% of the cap | same, NHL side not looked up again |
 | Contract length | 1 to 8 years, offer sheets 1 to 7 | 7 with the own club, 6 elsewhere | differs |
