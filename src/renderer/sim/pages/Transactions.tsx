@@ -29,7 +29,7 @@ import {
   type Verdict,
 } from "../franchise/market.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
-import { basicCols, clubCol, dealCols, nameCol } from "../ui/bits";
+import { basicCols, clubCol, dealCols, nameCol, potentialCol } from "../ui/bits";
 import { Crest, Empty, Face, Pick, Rating, Tabs } from "../ui/parts";
 import { Spotlight } from "../ui/PlayerCard";
 import {
@@ -714,7 +714,7 @@ function FreeAgents({ l }: { l: League }) {
         cols={[
           nameCol(l),
           ...basicCols<R>(l),
-          { key: "pot", label: "Potential", value: (r) => r.p.potential },
+          potentialCol(l),
           {
             key: "ask",
             label: "Asking",

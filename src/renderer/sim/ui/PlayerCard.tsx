@@ -12,6 +12,7 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { faceOf } from "../franchise/art.mts";
+import { ceilingOf, likely } from "../franchise/growth.mts";
 import { payroll } from "../franchise/market.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import { placeOf, seasonOf } from "../franchise/preview.mts";
@@ -62,7 +63,7 @@ export function known(l: League, p: Player) {
   return {
     seen,
     now: seen ? range(seen.now) : String(overall(p)),
-    ceiling: seen ? range(seen.ceiling) : String(p.potential),
+    ceiling: range(seen ? seen.ceiling : [likely(l, p), ceilingOf(l, p)]),
   };
 }
 export function Radar({ p }: { p: Player }) {

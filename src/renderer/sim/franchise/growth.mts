@@ -243,6 +243,25 @@ const GROWN = 28.5;
 /** A rating after its quality has changed */
 const raised = (rating: number, by: number, most: number = scale.most) =>
   ratingFor(Math.min(most, qualityOf(rating) + by));
+/** From this age a player is what he is. Late goalies improve for longer. */
+const settled = (p: Player) => (p.position === "G" && goalieKind(p) === "Late" ? 32 : 29);
+/** Half of the players still have room above their likely level at 27 and 28 */
+const lateRoom = (p: Player) => trait(p.id, 91) >= 0.5;
+/** Points of quality between the likely level and the ceiling. The younger, the less is certain. */
+function headroom(p: Player, age: number) {
+  if (age >= settled(p) || (age >= 27 && !lateRoom(p))) return 0;
+  return scale.above + trait(p.id, 92) * scale.spread + Math.max(0, JUDGED - age) * scale.unsure;
+}
+/** The level a player will probably reach */
+export const likely = (l: League, p: Player) =>
+  ageOf(l, p) >= settled(p) ? overall(p) : Math.max(overall(p), p.potential);
+/** The best a player can still become, if everything goes right. Nobody grows past it after 24. */
+export function ceilingOf(l: League, p: Player) {
+  const room = headroom(p, ageOf(l, p)),
+    level = likely(l, p);
+  if (!room) return level;
+  return Math.max(level, p.ceiling ?? Math.round(raised(p.potential, room)));
+}
 /** Rating points for one point of quality at this level */
 const step = (rating: number) =>
   (ratingFor(qualityOf(rating) + 1) - ratingFor(qualityOf(rating) - 1)) / 2;
@@ -336,9 +355,10 @@ function playing(l: League, p: Player, age: number) {
 const blooms = 0.09;
 /**
  * What a yearly review takes off a ceiling on average. The step for goalies keeps starters and backups
- * at their level for 30 seasons. At 0.8 starters fell by a point.
+ * at their level for 30 seasons. At 0.8 starters fell by a point,
+ * and at 0.6 by half a point once ceilings held older goalies back.
  */
-const REVIEW = { skater: 0.55, goalie: 0.6 } as const;
+const REVIEW = { skater: 0.55, goalie: 0.5 } as const;
 /** Last age at which a ceiling is judged every year */
 export const JUDGED = 24;
 /** How quickly a player learns, from -1 to 1. Fixed for each player and shown once the player is in a club. */
@@ -413,6 +433,7 @@ export function reconsider(l: League) {
       const now = p.ratings.goaltending;
       p.ratings.goaltending = Math.round(clamp(raised(now, by), 5, 99));
       p.potential = clamp(p.potential + p.ratings.goaltending - now, 5, 99);
+      if (p.ceiling) p.ceiling = clamp(p.ceiling + p.ratings.goaltending - now, 5, 99);
     }
     if (age <= JUDGED)
       p.potential = Math.round(
@@ -441,10 +462,30 @@ export function reconsider(l: League) {
     }
     if (p.status !== "club" && p.status !== "minors") continue;
     const luck = roll(l);
-    if (age <= 28 && luck < 0.045 + shape * 0.015 + quick * 0.02) {
+    const top = ceilingOf(l, p),
+      grownUp = age > JUDGED;
+    if (grownUp && !headroom(p, age)) delete p.ceiling;
+    // After 24 only players with room can break out, so the few who have it late do so more often.
+    const chance = !grownUp
+      ? 0.045
+      : top <= p.potential
+        ? 0
+        : age >= 27
+          ? scale.lateBreakout
+          : scale.breakout;
+    if (age <= 28 && chance && luck < chance + shape * 0.015 + quick * 0.02) {
       const by = 2 + Math.floor(roll(l) * 3);
       p.potential = Math.max(ovr, Math.round(raised(p.potential, by)));
+      if (grownUp) {
+        p.ceiling = top;
+        p.potential = Math.min(p.potential, top);
+      }
       shift(l, p, Math.min(by, qualityOf(p.potential) - qualityOf(ovr)));
+      // Each rating moves with a little luck, which must not carry a player over his ceiling.
+      if (grownUp && overall(p) > top)
+        for (const k of Object.keys(p.ratings) as (keyof Ratings)[])
+          if ((p.position === "G") === (k === "goaltending"))
+            p.ratings[k] = Math.max(5, p.ratings[k] - 1);
       say(1);
       up.push(p);
     } else if (luck > 0.955 + shape * 0.01 + quick * 0.02) {

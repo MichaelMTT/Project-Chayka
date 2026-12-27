@@ -91,7 +91,10 @@ export type Player = {
   birth: string;
   nation: string;
   ratings: Ratings;
+  /** The level growth heads for */
   potential: number;
+  /** Left out until a player breaks out after 24. Before that it follows from the potential. See ceilingOf. */
+  ceiling?: number;
   clubId: string | null;
   /** club plays, minors is the affiliate, rights is an unsigned draftee, pool is the coming draft */
   status: "club" | "minors" | "rights" | "free" | "pool" | "retired";

@@ -11,7 +11,15 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
-import { GOALIE_KNOWN, goalieKind, JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
+import {
+  ceilingOf,
+  GOALIE_KNOWN,
+  goalieKind,
+  JUDGED,
+  kinds,
+  outlooks,
+  trend,
+} from "../franchise/growth.mts";
 import { moraleOf } from "../franchise/morale.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
@@ -27,7 +35,7 @@ import {
   type Workload,
 } from "../franchise/types.mts";
 import { InstructionTable, MatchupForm, TacticsForm } from "../match/Coach";
-import { basicCols, dealCols, goalieCols, nameCol, skaterCols } from "../ui/bits";
+import { basicCols, dealCols, goalieCols, nameCol, potentialCol, skaterCols } from "../ui/bits";
 import { Spotlight } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
 import { LineEditor } from "../ui/LineEditor";
@@ -350,17 +358,12 @@ function Development({ l }: { l: League }) {
         cols={[
           nameCol(l),
           ...basicCols<Row>(l),
-          {
-            key: "pot",
-            label: "Potential",
-            value: (r) => r.p.potential,
-            show: (r) => <Rating v={r.p.potential} />,
-          },
+          potentialCol(l),
           {
             key: "room",
             label: "Room",
-            title: "Potential minus overall",
-            value: (r) => (ageOf(l, r.p) < 27 ? Math.max(0, r.p.potential - overall(r.p)) : 0),
+            title: "What is left to gain at best",
+            value: (r) => ceilingOf(l, r.p) - overall(r.p),
           },
           {
             key: "camp",

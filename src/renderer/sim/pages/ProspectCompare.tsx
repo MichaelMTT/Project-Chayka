@@ -5,10 +5,13 @@ import { threes } from "../franchise/records.mts";
 import { clearlyBest, compareLimit, type Report } from "../franchise/scouting.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { Empty } from "../ui/parts";
+import { span } from "../ui/bits";
 import { openPlayer } from "../ui/store";
 
+export { span };
+
 export type Row = { p: Player; r: Report; n: Numbers; rank: number; mine: number | null };
-export const span = ([a, b]: [number, number]) => (a === b ? String(a) : a + "–" + b);
+
 /** Where a range lies between 30 and 99, the lowest and highest a scout can report. */
 const Range = ({ of: [a, b] }: { of: [number, number] }) => (
   <i className="fx-range" aria-hidden="true">
