@@ -2,6 +2,7 @@ import type {
   Ability,
   EngineInfo,
   Finish,
+  IceTime,
   Instruction,
   Lines,
   MatchRule,
@@ -162,6 +163,10 @@ export type Club = {
   tactics: Tactics;
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
+  /** Left out means the usual split */
+  iceTime?: IceTime;
+  /** Seconds played in the last games by each skater of the user's club */
+  recentIce?: Record<string, number[]>;
   /** Left out means the assistant decides */
   workload?: Workload;
   /** The user's choice for one game */

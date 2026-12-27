@@ -252,6 +252,7 @@ export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
     tactics: { ...defaultTactics, ...club.tactics },
     matching: structuredClone(club.matching),
     instructions: structuredClone(club.instructions),
+    ...(club.iceTime && { iceTime: structuredClone(club.iceTime) }),
     staff: benchStaff(l, club.id),
     chemistry: chemistry(club, lines),
   };

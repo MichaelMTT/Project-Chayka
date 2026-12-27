@@ -22,7 +22,7 @@ import {
 const info: EngineInfo = {
   id: "blue-line-live",
   name: "Blue Line Live",
-  version: "0.14.0",
+  version: "0.15.0",
   contract: CONTRACT_VERSION,
   preview: false,
   models: ["matching", "instruction", "tactics", "lines", "goalie", "empty-net", "timeout"],
@@ -59,6 +59,13 @@ function check(setup: MatchSetup) {
     for (const a of t.players.flatMap((p) => p.abilities ?? []))
       if (!abilityList.includes(a.key) || ![1, 2, 3].includes(a.tier))
         throw Error("Invalid ability.");
+    if (
+      t.iceTime &&
+      (t.iceTime.forwards.length !== 4 ||
+        t.iceTime.defence.length !== 3 ||
+        !within([...t.iceTime.forwards, ...t.iceTime.defence, t.iceTime.powerPlay], 100))
+    )
+      throw Error("Invalid ice time.");
     if (!within(Object.values(t.staff ?? {}), 99)) throw Error("Invalid staff rating.");
     if (t.chemistry && !within([...t.chemistry.forwards, ...t.chemistry.defence], 100))
       throw Error("Invalid chemistry.");

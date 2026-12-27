@@ -1,4 +1,5 @@
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
+import { iceProblem } from "./iceTime.mts";
 import type { Archive, League } from "./types.mts";
 import { SCHEMA, upgrade } from "./upgrade.mts";
 
@@ -144,6 +145,10 @@ export function checkLeague(v: unknown): League {
   for (const c of l.clubs)
     if (c.workload !== undefined && ![45, 55, 62, "own"].includes(c.workload))
       fail("A goalie workload is damaged.");
+  for (const c of l.clubs) {
+    const wrong = iceProblem(c.iceTime);
+    if (wrong) fail(wrong);
+  }
   if (l.assistant && (!Array.isArray(l.assistant.keep) || !Array.isArray(l.assistant.called)))
     fail("The assistant's list is damaged.");
   const o = l.office;
