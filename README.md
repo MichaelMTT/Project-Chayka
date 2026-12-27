@@ -12,6 +12,12 @@ Unpack `Project-Chayka-<version>-portable.zip` and run `Project Chayka.exe`, or 
 
 Careers save on your computer after every change, with earlier copies made each month. See [saving](docs/ARCHITECTURE.md#saving).
 
+### Private beta updates
+
+Install the first updater-enabled build manually. On Windows, install [GitHub CLI](https://cli.github.com/) in its standard Program Files folder. Choose **Connect GitHub for updates** on the Franchise screen. Approve the account that can read this repository. If prompted, enter the displayed code only at github.com/login/device. GitHub CLI manages authentication. The game remembers the account name.
+
+Connected copies check for published releases at launch. Choose **Check for updates** to retry. Approve the full download, then confirm the installer after its checksum matches. Keep the game open while downloading. Finish Windows setup and launch the new version from Start. Portable users can instead open **Releases** for the ZIP. **Disconnect** stops checks without signing out of GitHub CLI. You can keep playing offline.
+
 ## Develop
 
 You need Windows and Node 22.18 or newer.
