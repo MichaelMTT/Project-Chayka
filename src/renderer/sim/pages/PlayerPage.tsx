@@ -138,6 +138,16 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     ] as [string, ReactNode][]
   ).filter(([, v]) => v);
   const facts: [string, string][] = pool ? [] : [["Contract", dealText(l, p)]];
+  if (p.estimatedRating) facts.push(["Starting ratings", "Estimated from age and roster role"]);
+  if (p.contract?.openingHit !== undefined)
+    facts.push([
+      "Dec 27, 2026",
+      p.contract.openingHit === 0
+        ? "Simulated contract"
+        : "PuckPedia $" +
+          p.contract.openingHit.toLocaleString("en-US") +
+          (p.contract.salary !== p.contract.openingHit ? " · adjusted in game" : ""),
+    ]);
   if (p.home && l.clubs.some((c) => c.id === p.home))
     facts.push(["Home club", clubName(clubOf(l, p.home))]);
   const won = pool ? [] : awardsOf(l, p.id, 99);
@@ -264,7 +274,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                   {clubName(club)}
                 </button>
               )}
-              <span>{p.position}</span>
+              <span>{[p.position, p.alternate].filter(Boolean).join(" / ")}</span>
               {club && <span>#{p.number}</span>}
               {where && <span>{where}</span>}
               {!healthy(l, p) && <em>Injured</em>}

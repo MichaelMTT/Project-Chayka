@@ -1,3 +1,4 @@
+import { additions, birthdays, opening } from "./opening2026.mts";
 import { localRatings, type LocalRatings } from "./localRatings.mts";
 import { clubName } from "./core.mts";
 import { parseCsv } from "./importer.mts";
@@ -21,7 +22,18 @@ export type Look = {
 };
 export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
   Partial<LocalRatings>;
-export type LocalTeam = { look: Look; players: Identity[]; coach?: string };
+export type OpeningPlayer = Identity & {
+  alternate?: Position;
+  depth: number;
+  salary: number;
+  years: number;
+};
+export type LocalTeam = {
+  look: Look;
+  players: Identity[];
+  coach?: string;
+  current?: OpeningPlayer[];
+};
 export type Art = {
   teams: Map<string, LocalTeam>;
   /** Clubs a career can wear, eight to a division */
@@ -91,13 +103,33 @@ export function artFrom(t: Tables): Art {
   const profileKey = (r: Record<string, string>) =>
     [r.game_id, r.birth_date, r.portrait_id].join("|");
   const profiles = new Map(rows(t.ratings).map((r) => [profileKey(r), r]));
+  const current = new Map(art.clubs.map((c) => [c.short, [] as OpeningPlayer[]]));
+  const matched = new Set<string>();
+  const collect = (id: string, bio: Identity) => {
+    const key = id + "-" + bio.birth;
+    const data = opening.get(key);
+    if (!data || matched.has(key)) return;
+    const { club, ...facts } = data;
+    const dest = current.get(club);
+    if (!dest) return;
+    const birth = birthdays[id] ?? bio.birth;
+    const face = faceOf(art, bio);
+    if (face && birth !== bio.birth) art.faces.set(plain(bio.name) + birth, face);
+    dest.push({ ...bio, ...facts, birth });
+    matched.add(key);
+  };
   const seen = new Set<string>();
   for (const r of rows(t.players)) {
     const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
     if (key && r.birth_date && isPicture(r.portrait_file))
       art.faces.set(key + r.birth_date, r.portrait_file);
     const team = art.teams.get(plain(r.team ?? ""));
-    if (!team || plain(r.league ?? "") !== "nhl" || r.legend === "1") continue;
+    const league = plain(r.league ?? "");
+    if (
+      r.legend === "1" ||
+      (!["nhl", "ahl"].includes(league) && !opening.has(r.game_id + "-" + r.birth_date))
+    )
+      continue;
     const id = key + r.birth_date;
     if (
       !r.first_name ||
@@ -113,15 +145,22 @@ export function artFrom(t: Tables): Art {
       continue;
     seen.add(id);
     const profile = profiles.get(profileKey(r));
-    team.players.push({
+    const bio: Identity = {
       ...(profile && localRatings(profile, r.position as Position)),
       name: r.first_name + " " + r.last_name,
       birth: r.birth_date,
       number: +r.jersey,
       position: r.position as Position,
       nation: countries.get(r.country_id) ?? "UNK",
-    });
+    };
+    if (league === "nhl") team?.players.push(bio);
+    collect(r.game_id, bio);
   }
+  for (const [id, birth, name, number, nation] of additions)
+    collect(id, { name, birth, number, nation, position: opening.get(id + "-" + birth)!.position });
+  // Never overlay an incomplete or custom folder with a partial league.
+  if (matched.size === opening.size)
+    for (const t of art.teams.values()) t.current = current.get(t.look.short);
   for (const r of rows(t.nations))
     if (r.nation && isPicture(r.flag_file)) art.flags.set(r.nation.toUpperCase(), r.flag_file);
   return art;

@@ -1,7 +1,8 @@
 import { ratingSummary } from "./localRatings.mts";
 import { shape } from "./ratingShape.mts";
 import { payroll } from "./market.mts";
-import type { Identity, LocalTeam } from "./art.mts";
+import { openingPoints } from "./opening2026.mts";
+import type { Identity, LocalTeam, OpeningPlayer } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
 import { scheduleAffiliates } from "./affiliate.mts";
 import {
@@ -45,6 +46,7 @@ export const defaultConfig = (): Config => ({
   clubs: 32,
   games: 84,
   nhlRules: true,
+  clubIdentity: true,
   cap: 104_000_000,
   floor: 76_900_000,
   minimum: 850_000,
@@ -355,7 +357,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 6,
+    schema: 7,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -391,15 +393,60 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
     serial: 0,
   };
 }
+/** Prefer signed players. Leave room for the draft and keep enough depth at every position. */
+function openingRoster(t: LocalTeam, config: Config): LocalTeam {
+  const pool = [...t.current!].sort(
+    (a, b) => a.depth - b.depth || Number(!!b.salary) - Number(!!a.salary) || b.salary - a.salary,
+  );
+  const chosen = new Set(pool.filter((p) => p.depth === 0 || p.salary));
+  for (const [group, count] of [
+    ["G", 4],
+    ["D", 13],
+    ["F", 26],
+  ] as const) {
+    const at = (p: OpeningPlayer) =>
+      (p.position === "G" ? "G" : p.position.endsWith("D") ? "D" : "F") === group;
+    for (const p of pool.filter(at)) {
+      if ([...chosen].filter(at).length >= count || chosen.size >= 48) break;
+      chosen.add(p);
+    }
+  }
+  for (const p of pool) if (chosen.size < 45) chosen.add(p);
+  const players = [...chosen].map((p) => {
+    if (p.ratings) return p;
+    const age = config.startYear - Number(p.birth.slice(0, 4));
+    const target =
+      p.depth === 0
+        ? 73 + Math.min(5, p.salary / 1_500_000)
+        : 69 + (p.salary ? 1 : -1) - (age < 21 ? 1 : 0);
+    const rng = { rng: Math.floor(trait(p.name + p.birth, 412) * 0xffffffff) };
+    return {
+      ...p,
+      estimatedRating: true,
+      ratings: makeRatings(rng, p.position, Math.round(ratingFor(target + bell(rng) * 1.4))),
+    };
+  });
+  return { ...t, players };
+}
 export function createLeague(
   config: Config,
   user = clubSeeds[0][2].toLowerCase(),
   real?: LocalTeam[],
 ): League {
-  const teams = real && varied(config, real);
+  const current =
+    !!real?.length &&
+    config.startYear === 2026 &&
+    config.clubs === 32 &&
+    config.nhlRules &&
+    config.clubIdentity &&
+    real.every((t) => t.current?.length);
+  const originals = current ? real!.map((t) => openingRoster(t, config)) : real;
+  const teams = originals && varied(config, originals);
   // What a player will reach follows from his real ratings, so it is not varied twice.
   const known = new Map(
-    teams?.flatMap((t, i) => t.players.map((p, k) => [p, real![i].players[k].ratings] as const)),
+    teams?.flatMap((t, i) =>
+      t.players.map((p, k) => [p, originals![i].players[k].ratings] as const),
+    ),
   );
   const box = { rng: config.seed >>> 0 };
   const per = config.clubs / 4;
@@ -414,6 +461,10 @@ export function createLeague(
     const local = teams?.[i];
     const tilt = bell(l) * 1.1;
     club.plan = tilt > 1 ? "Contending" : tilt < -1.2 ? "Rebuilding" : "Building";
+    if (current) {
+      const pct = openingPoints[club.short];
+      club.plan = pct >= 0.61 ? "Contending" : pct < 0.45 ? "Rebuilding" : "Building";
+    }
     const add = (
       position: Position,
       target: number,
@@ -430,13 +481,19 @@ export function createLeague(
         identity && known.get(identity),
       );
       if (identity) {
-        const { ratings, ...bio } = identity;
+        const { ratings, depth: tier, salary, years, ...bio } = identity as OpeningPlayer;
         Object.assign(p, bio, ratings && { ratings: { ...ratings } });
         if (ratings)
           p.potential = clamp(p.potential + variedCeiling(config, p, l.date), overall(p), 99);
       }
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
+      if (current && identity) {
+        const { salary, years } = identity as OpeningPlayer;
+        if (salary && years)
+          p.contract = { salary, years, entry: age <= 23 && salary <= 1_050_000 && years <= 3 };
+        p.contract!.openingHit = salary;
+      }
       l.players[p.id] = p;
       return p;
     };
@@ -453,11 +510,18 @@ export function createLeague(
       for (const [[slot], list] of lineup)
         for (const [target, spread] of list) {
           if (active >= config.roster || !remaining.length) break;
-          let index = rated
-            ? active >= 20
-              ? 0
-              : remaining.findIndex((p) => unit(p.position) === unit(slot))
-            : remaining.findIndex((p) => p.position === slot);
+          // Preserve a full affiliate lineup when choosing NHL scratches.
+          const spare = (p: Identity) =>
+            remaining.filter((q) => unit(q.position) === unit(p.position)).length >
+            { G: 2, D: 6, F: 12 }[unit(p.position)];
+          let index =
+            current && active >= 20
+              ? remaining.findIndex(spare)
+              : rated
+                ? active >= 20
+                  ? 0
+                  : remaining.findIndex((p) => unit(p.position) === unit(slot))
+                : remaining.findIndex((p) => p.position === slot);
           if (index < 0) index = remaining.findIndex((p) => group(p.position) === group(slot));
           if (index < 0 && (slot === "C" || slot.endsWith("W")))
             index = remaining.findIndex((p) => p.position === "C" || p.position.endsWith("W"));
@@ -489,6 +553,13 @@ export function createLeague(
             clamp(Math.round(27 + bell(l) * 4), 20, 38),
             "club",
           );
+    if (current) {
+      fixNumbers(
+        l,
+        Object.values(l.players).filter((p) => p.clubId === club.id),
+      );
+      continue;
+    }
     const reserves: Player[] = [];
     for (const position of [
       "C",
@@ -529,11 +600,13 @@ export function createLeague(
     );
     l.players[p.id] = p;
   }
-  finishLeague(l, !!teams);
+  finishLeague(l, !!teams, !!current);
   if (teams) {
     l.source = {
       kind: "import",
-      label: ratingSummary(teams) + " and simulated contracts",
+      label: current
+        ? "Dec 27, 2026 · NHL and AHL · PuckPedia cap hits and terms, estimates and cap adjustments"
+        : ratingSummary(teams) + " and simulated contracts",
     };
     teams.forEach(({ coach }, i) => {
       const head = l.staff.find((s) => s.clubId === clubs[i].id && s.role === "Head coach");
@@ -548,7 +621,7 @@ const hometown = (l: League, p: Player) =>
     ? l.clubs[Math.floor(trait(p.id, 32) * l.clubs.length)].id
     : undefined;
 /** Everything a league needs besides clubs and players. Shared with roster imports. */
-export function finishLeague(l: League, supplied = false) {
+export function finishLeague(l: League, supplied = false, current = false) {
   const { config } = l;
   for (const p of Object.values(l.players)) {
     // Starting rosters lack first-contract dates. Estimate from remaining entry years.
@@ -582,10 +655,11 @@ export function finishLeague(l: League, supplied = false) {
     if (supplied) {
       // Keep entry deals fixed. Share any cap or floor adjustment across veteran deals.
       const veterans = own.filter((p) => !p.contract!.entry);
-      for (const p of veterans) p.contract!.salary = worth(quality(p), config);
+      if (!current) for (const p of veterans) p.contract!.salary = worth(quality(p), config);
       const { used } = payroll(l, club.id);
       const buffer = Math.min(25000 * veterans.length, (config.cap - config.floor) / 2);
-      const target = clamp(used, config.floor + buffer, config.cap - buffer);
+      const target = current && used >= config.floor && used <= config.cap
+        ? used : clamp(used, config.floor + buffer, config.cap - buffer);
       const protectedPay = target < used ? config.minimum : 0;
       const flexible = veterans.reduce((n, p) => n + p.contract!.salary - protectedPay, 0);
       if (target !== used) {

@@ -120,9 +120,12 @@ export function LineEditor({
           e.preventDefault();
           if (held) press(s);
         }}
-        onClick={() => press(s)}
-        onMouseEnter={() => p && onPoint?.(p.id)}
-        onFocus={() => p && onPoint?.(p.id)}
+        onClick={() => {
+          if (p) onPoint?.(p.id);
+          press(s);
+        }}
+        onMouseEnter={() => !held && p && onPoint?.(p.id)}
+        onFocus={() => !held && p && onPoint?.(p.id)}
       >
         {picture && p && picture(p.id)}
         <small>
@@ -192,7 +195,7 @@ export function LineEditor({
           {picture ? (
             <ul className="le-spare">
               {spare.map((p) => (
-                <li key={p.id} onMouseEnter={() => onPoint?.(p.id)}>
+                <li key={p.id} onMouseEnter={() => !held && onPoint?.(p.id)}>
                   {picture(p.id)}
                   <span>{p.name}</span>
                   <small>{p.position}</small>

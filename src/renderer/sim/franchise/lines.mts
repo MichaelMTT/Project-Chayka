@@ -33,6 +33,7 @@ export const slots = {
 /** Overall in a spot, with a cost for playing away from the listed position. */
 export function fit(p: Player, slot: Position) {
   if (p.position === slot) return overall(p);
+  if (p.alternate === slot) return overallAs(p.ratings, slot);
   if ((p.position === "G") !== (slot === "G")) return 0;
   const a = group(p.position),
     b = group(slot);

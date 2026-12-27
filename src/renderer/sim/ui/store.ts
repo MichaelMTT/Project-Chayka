@@ -228,7 +228,7 @@ export const useTab = <T extends string>(page: Page, list: readonly T[]) => {
 };
 
 // Saves run one after another, and only the newest waiting one is kept.
-let saving: Promise<unknown> | null = null,
+let saving: Promise<boolean> | null = null,
   waiting: League | null = null;
 const newest = new Map<string, Pick<BackupInfo, "date" | "phase"> | undefined>();
 /** Copies the career when a month or a phase begins. A failed copy never stops the game. */
@@ -241,11 +241,14 @@ async function keepCopy(l: League) {
 function store(l: League) {
   waiting = l;
   saving ??= (async () => {
+    let ok = false;
     while (waiting) {
       const next = waiting;
       waiting = null;
       try {
+        ok = false;
         await saveLeague(next);
+        ok = true;
         await keepCopy(next).catch((e) => console.warn("No backup was made.", e));
       } catch (e) {
         set({
@@ -256,7 +259,15 @@ function store(l: League) {
       }
     }
     saving = null;
+    return ok;
   })();
+  return saving;
+}
+export async function saveNow() {
+  const { league, busy } = get();
+  if (!league || busy) return;
+  const ok = await store(league);
+  if (ok && get().league === league) set({ error: "", note: "Career saved." });
 }
 export function use(l: League) {
   set({ league: l });

@@ -1,10 +1,10 @@
 # Development status
 
-Last updated 2026-12-27. Beta.16 includes M23 and M26. M26 adds league rules to new careers. See [league rules](docs/LEAGUE_RULES.md) for the differences and sources. M30 makes every page fit the window. See `docs/TEAM_PLAN.md` for the current pipeline.
+Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching. M32 adds the December 27 roster snapshot, team preferences and manual saving. See [M32 validation](docs/validation/M32.md) for sources, model limits and measurements.
 
 ## Works, and was checked
 
-- Beta.18 includes M30 (#91). PR #95 combines that layout with M12, J15, their play-test fixes and M11. In built Electron, 20 views fit at 1024×768, 1280×720, 1440×900 and 1920×1080 with and without local art. Tab reached a button and the console showed no errors. The Offers table can scroll horizontally at 1024 with art. Full keyboard navigation and a packaged build of this combination remain untested.
+- M32 passed typecheck, 515 tests and the Electron smoke test including a 16-asset proposal and manual save with reload. In six four-season careers, 4,711 games finished without reported problems after correcting same-day waiver claims. Three supplied-roster seasons met CPU payroll limits at both starts. Full keyboard coverage and disk failure recovery remain untested.
 
 - The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D game view, export and import.
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
@@ -23,7 +23,7 @@ Last updated 2026-12-27. Beta.16 includes M23 and M26. M26 adds league rules to 
 | BL-001 ratings too close together | Built in 0.2.0. On new seeds the first line ends at 87.9 instead of 88 and the second at 83.0 instead of 84. Michael decides whether that is enough |
 | Regulars from rounds 2 to 7 | 38% of roster places after 21 seasons, and round 2 lost some. `docs/LEAGUE_BEHAVIOUR.md` |
 | Save size and speed after many seasons | Size more than halved in 0.1.3. Speed not improved |
-| AHL | Affiliates play 36 games with nameless players in the empty spots. M24, M25 |
+| AHL | The supplied 2026 start has full affiliate lineups. M24 still needs strength and startup measurements. M25 covers league structure. |
 | Other professional leagues | No code |
 | Historical scenarios | Six starts with a goal, two of them by the rules of 1972–73 and 1992–93. Real clubs and players of a season, no salary cap and older contracts are not built |
 
@@ -35,7 +35,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M1 to M8, M12, M16 to M23, M26, M27, M29, M30 and J1 to J19 are merged. M26 passed 467 tests, typecheck and smoke. Three 32-club seeds completed a season and met CPU payroll limits on both opening nights in `node scripts/m26lab.mjs`. The interactive private-account upgrade still needs verification. jsim19 built M12 in Michael's place. M11 is built on michael/M11-trades. In 24 simulated seasons, star movement fell from 16.4% to 5.4% and trades rose from 63.6 to 125.6 per season. See [M11 validation](docs/validation/M11-trades.md). Typecheck, 493 tests and smoke passed locally. Check Actions budget availability and finish CI and publication before M28. M24 follows. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
+- M11 merged in beta.19. Public Actions runs succeeded. Next are M28, the remaining M24 measurements and M33 for opening payroll differences. See `docs/TEAM_PLAN.md`.
 - Live 0.14.0 (M22) plays at NHL 2024–25 levels: goals, shots, save percentage, power play and goals by defensemen. Numbers: `docs/SIMULATION_REALISM.md`. `tunelab.mjs` still prints the NHL 27 column.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
@@ -46,4 +46,4 @@ Beta.5 adds browser device sign-in, Windows-encrypted sessions and verified file
 ## Good to know
 
 - Two skills named in the directive are missing. Historical scenarios have six starts, described in `docs/HISTORICAL_SCENARIOS.md`. World simulation has, and `docs/WORLD_SIMULATION.md` describes it for now.
-- `gh` works for this repository. The remote is private.
+- `gh` works for this repository. The repository is public.

@@ -69,9 +69,15 @@ export function Table<T>({
   /** A short wait, so the way to the card does not change it on every row it crosses */
   const point = (key: string) => {
     clearTimeout(wait.current);
-    wait.current = setTimeout(() => setLit(key), 90);
+    wait.current = setTimeout(() => {
+      const state = useFranchise.getState();
+      if (!state.player && !state.game && !document.activeElement?.closest("tbody tr[data-lit]"))
+        setLit(key);
+    }, 90);
   };
   const open = (e: MouseEvent, r: T) => {
+    clearTimeout(wait.current);
+    setLit(id(r));
     if ((e.target as Element).closest("button, a, input, select, label, .fx-sure")) return;
     if (getSelection()?.toString()) return;
     const to = subject(r, l?.players);

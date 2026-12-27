@@ -16,7 +16,7 @@ Updated 2026-12-27, after 0.5.4-beta.18.
 
 **Shared files:** J13 and J18 show texts from Michael's files, and M26 changes the lottery in `scouting`. Ask the owner first.
 
-**In work:** nothing. jsim19 built **M12** in Michael's place, and J15. Michael: M12 is done, go on with M11, then M24.
+**In work:** M11 and jsim19's J20 and J21 are merged. M32 covers the roster, trade and save feedback. M24 still needs the strength and startup comparisons for the expanded roster.
 
 **Next:** the 17 complaints of the first test. [REALISM_PLAN](REALISM_PLAN.md) has the cause and the numbers for each, [PLAYER_FEEDBACK](PLAYER_FEEDBACK.md) what players of other games say, [LEAGUE_RULES](LEAGUE_RULES.md) where our rules differ from the NHL.
 
@@ -155,6 +155,8 @@ An agent does not stop after one session. When a session is merged and published
 
 | Session | Now | Build | Done when | Found in |
 | --- | --- | --- | --- | --- |
+| **M32** Rosters, trades and saving (built) | Generated affiliates, random opening plans, large trade blocks, changing cards and no manual save | Dated opening rosters, club preferences, shorter blocks, stable selection and Save | [Checks and sources](validation/M32.md). All affiliates can dress a team. A 16-asset proposal fits. Save survives reload | Michael's play test |
+| **M33** Opening cap differences | Five clubs need cap adjustments in the December snapshot | Model the opening reserve and retained charges from verified records and compare payroll club by club | Explain every difference without changing a published player cap hit | M32 |
 | **M29** Publish storage (built) | Run 52090136848 stopped after both smoke tests because each run archived 3.3 GB in Actions for 90 days | Verify the installer and ZIP checksums on every run. Keep an extra Actions copy only on request for one day | Dry run and publication succeed without extra Actions storage. All three release files are present | Upgrade check #78 |
 | **M30** Full window (built) | Pages scrolled, and many had large empty areas | Every page fits the window and only boxes scroll. Fill the space, show photos, logos and flags, and give each tab one purpose | The smoke test opens every page and none is taller than the window. Looked at from 1024×768 to 2560×1440 | M27 |
 | **M31** Actions budget | GitHub stopped main run 52162624085 before the test job could start. No checks ran | Review the Windows runner minutes for CI and Publish and remove duplicate work while keeping the release checks | A pull request, main CI and both Publish runs finish within the available budget, including upgrade and package checks | M11 |

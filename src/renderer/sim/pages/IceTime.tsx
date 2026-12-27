@@ -168,7 +168,10 @@ export function IceTime({
               {rows.map((r) => (
                 <tr
                   key={r.p.id}
-                  onMouseEnter={() => setSeen(r.p.id)}
+                  onMouseEnter={(e) => {
+                    if (!e.currentTarget.parentElement?.contains(document.activeElement))
+                      setSeen(r.p.id);
+                  }}
                   onFocus={() => setSeen(r.p.id)}
                 >
                   <td>
