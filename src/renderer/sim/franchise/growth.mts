@@ -355,9 +355,10 @@ function playing(l: League, p: Player, age: number) {
 const blooms = 0.09;
 /**
  * What a yearly review takes off a ceiling on average. The step for goalies keeps starters and backups
- * at their level for 30 seasons. At 0.8 starters fell by a point.
+ * at their level for 30 seasons. At 0.8 starters fell by a point,
+ * and at 0.6 by half a point once ceilings held older goalies back.
  */
-const REVIEW = { skater: 0.55, goalie: 0.6 } as const;
+const REVIEW = { skater: 0.55, goalie: 0.5 } as const;
 /** Last age at which a ceiling is judged every year */
 export const JUDGED = 24;
 /** How quickly a player learns, from -1 to 1. Fixed for each player and shown once the player is in a club. */
