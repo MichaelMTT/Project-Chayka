@@ -107,7 +107,8 @@ export type Player = {
   /** club plays, minors is the affiliate, rights is an unsigned draftee, pool is the coming draft */
   status: "club" | "minors" | "rights" | "free" | "pool" | "retired";
   contract: Contract | null;
-  injury: { description: string; until: string } | null;
+  /** `days` is what was expected at first. `slipped` is set when the date has moved once. */
+  injury: { description: string; until: string; days?: number; slipped?: boolean } | null;
   /** Club games still to sit out */
   suspension: { reason: string; games: number } | null;
   focus: Focus;

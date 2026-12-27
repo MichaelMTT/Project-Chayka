@@ -54,6 +54,7 @@ async function season(seed) {
         add("games", 1);
         add("goals", goals);
         add("squares", goals * goals);
+        add("hurt", r.injuries.length);
         for (const c of r.final.teams) {
           add("shots", c.shots);
           add("ppGoals", c.ppGoals);
@@ -96,6 +97,6 @@ else {
   const n = t.games,
     mean = t.goals / n;
   console.log(
-    `${n} games, goals ${mean.toFixed(2)} (error ${Math.sqrt((t.squares / n - mean * mean) / n).toFixed(2)}), shots ${(t.shots / n).toFixed(1)}, save ${(1 - t.ga / t.sa).toFixed(4)}, power play ${((100 * t.ppGoals) / t.ppChances).toFixed(1)}%, goals by defensemen ${((100 * t.back) / (t.back + t.front)).toFixed(1)}%, backups in ${((100 * t.backups) / t.nets).toFixed(0)}% of nets, ${t.skipped ?? 0} games skipped`,
+    `${n} games, goals ${mean.toFixed(2)} (error ${Math.sqrt((t.squares / n - mean * mean) / n).toFixed(2)}), shots ${(t.shots / n).toFixed(1)}, save ${(1 - t.ga / t.sa).toFixed(4)}, power play ${((100 * t.ppGoals) / t.ppChances).toFixed(1)}%, goals by defensemen ${((100 * t.back) / (t.back + t.front)).toFixed(1)}%, backups in ${((100 * t.backups) / t.nets).toFixed(0)}% of nets, ${((41 * t.hurt) / n).toFixed(1)} injuries a club in 82 games, ${t.skipped ?? 0} games skipped`,
   );
 }

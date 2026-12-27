@@ -86,6 +86,8 @@ A target without an NHL figure is our own choice. **M11 starts by counting real 
 
 Per hour, stars are not hurt more. Per game they are, because they play more. What is missing is the cost of a hard style: only the player who is hit can be hurt, never the one who hits, and a fight hurts nobody. Defensemen suffer most because blocked shots carry a high risk. In the NHL [forwards have the highest rate](https://www.ebsco.com/articles/sports-and-leisure/c0a40fff-0471-5748-be33-a28ebfd82750/the-epidemiology-of-professional-ice-hockey-injuries-in-the-national-hockey-league-a-retrospective-analysis-from-2012-to-2023), so that needs correcting too.
 
+Since M20 (engine 0.16.0) the one who hits and both players in a fight can be hurt, and blocked shots hurt fewer. Over 7,700 games, per 1,000 hours: physical fourth-liners 28.4 ± 3.6, skilled first-liners 18.5 ± 1.8, forwards 21.4 ± 0.7, defensemen 20.7 ± 0.8. Whole seasons give 10.7 injuries a club. `scripts/injurylab.mjs` measures it.
+
 ### Player movement
 
 There are fewer trades than in the NHL, but the wrong players move. `tryTrade` in `src/renderer/sim/franchise/clubs.mts` picks its target from the **eight best** players a club could move. After three years only 48% of the stars are still with their first club. `keepOwn` adds to it: an unrestricted player stays with a chance of 20 to 82% before age, mood and home club count.

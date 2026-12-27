@@ -181,7 +181,9 @@ export function Roster({ l }: { l: League }) {
               key: "back",
               label: "Expected back",
               value: (r) => r.p.injury!.until,
-              show: (r) => shortDate(r.p.injury!.until),
+              show: (r) =>
+                shortDate(r.p.injury!.until) +
+                (r.p.injury!.slipped ? ", later than first said" : ""),
             },
           ]}
         />
