@@ -1,9 +1,20 @@
 import { contractLimit, maxTerm } from "../franchise/market.mts";
 import { useState } from "react";
-import { ageOf, clubOf, endsIn, money, overall, roster, seasonLabel } from "../franchise/core.mts";
+import {
+  ageOf,
+  clubName,
+  clubOf,
+  endsIn,
+  money,
+  overall,
+  roster,
+  seasonLabel,
+  shortDate,
+} from "../franchise/core.mts";
 import { clauseNames, clauseText } from "../franchise/clauses.mts";
 import {
   asks,
+  bidFor,
   buyout,
   buyoutCost,
   canTalk,
@@ -19,6 +30,7 @@ import {
 import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import type { ClauseKind, League, Player } from "../franchise/types.mts";
+import { agentOf, styles, wantsOf, wantText } from "../franchise/wants.mts";
 import { basicCols, ClubCell, dealCols, nameCol } from "../ui/bits";
 import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
@@ -307,10 +319,36 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { mood, gap } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
-  const entry = entryDeal(p);
+  const entry = entryDeal(p),
+    rival = bidFor(l, p.id),
+    agent = agentOf(p);
   return (
     <section className="fx-talks">
       <h2>{extension ? "Extension" : "Contract offer"}</h2>
+      {!entry && (
+        <dl className="fx-facts">
+          <div>
+            <dt>Looks for</dt>
+            <dd>
+              {wantsOf(l, p)
+                .map((w, i) => (i ? wantText[w.want].toLowerCase() : wantText[w.want]))
+                .join(", then ")}
+            </dd>
+          </div>
+          <div>
+            <dt>Agent</dt>
+            <dd>
+              {agent}. {styles[agent].about}
+            </dd>
+          </div>
+        </dl>
+      )}
+      {rival && (
+        <p className="fx-alert">
+          {clubName(clubOf(l, rival.clubId))} offer {money(rival.salary)} for {rival.years} year
+          {rival.years > 1 ? "s" : ""}. The player decides on {shortDate(rival.until)}.
+        </p>
+      )}
       {stop ? (
         <p className="fx-muted">{stop}</p>
       ) : (
@@ -334,6 +372,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           <p>
             Asking {money(demand.salary)} for {ask.years} year{ask.years > 1 ? "s" : ""}.{" "}
             {ask.reason}.{extension && " The new deal starts when this one ends."}
+            {!!l.talks[p.id]?.failed && " Negotiations failed before, so the price is higher."}
           </p>
           <Points
             rows={ask.parts.map((x) => [

@@ -1,23 +1,27 @@
 import { clamp } from "./core.mts";
 import { trait } from "./form.mts";
 import type { ClauseKind, League, Player } from "./types.mts";
+import { agentOf, styles } from "./wants.mts";
 
 /**
  * How contract talks move. All prices are shares of what the player is worth to the club, so a price
  * agreed today still makes sense when the market moves. See docs/CONTRACTS.md.
  */
 export type Terms = { salary: number; years: number; clause?: ClauseKind };
-export type Wish = { salary: number; years: number };
+/** `lean` is what counts for this player: the cost of a year too many or too few, and clauses. */
+export type Wish = { salary: number; years: number; lean?: { term: number; clause: number } };
 export type Talk = League["talks"][string];
 
 /** What a clause is worth to a player, as a share of the salary */
 export const clauseValue: Record<ClauseKind, number> = { NMC: 0.05, NTC: 0.035, "M-NTC": 0.02 };
-const termCost = (entry: boolean) => (entry ? 0.1 : 0.022);
+const termCost = (wish: Wish, entry: boolean) => (entry ? 0.1 : (wish.lean?.term ?? 0.022));
+const clauseWorth = (wish: Wish, clause: ClauseKind | undefined) =>
+  clause ? clauseValue[clause] * (wish.lean?.clause ?? 1) : 0;
 /** One number for an offer: the pay, less for a term the player does not want, more for a clause. */
 export const offerWorth = (wish: Wish, o: Terms, entry: boolean) =>
   o.salary / wish.salary -
-  Math.abs(o.years - wish.years) * termCost(entry) +
-  (o.clause ? clauseValue[o.clause] : 0);
+  Math.abs(o.years - wish.years) * termCost(wish, entry) +
+  clauseWorth(wish, o.clause);
 /** The salary that makes an offer with this term and clause worth `value` */
 export const salaryFor = (
   wish: Wish,
@@ -28,45 +32,80 @@ export const salaryFor = (
 ) =>
   Math.ceil(
     (wish.salary *
-      (value +
-        Math.abs(years - wish.years) * termCost(entry) -
-        (clause ? clauseValue[clause] : 0))) /
+      (value + Math.abs(years - wish.years) * termCost(wish, entry) - clauseWorth(wish, clause))) /
       25000 -
       1e-6,
   ) * 25000;
 
 export const lowball = 0.18;
-/** Where the player stands: what he asks for now, and the least he would take. */
-export function stance(p: Player, talk: Talk | undefined, entry: boolean) {
-  const heat = talk?.heat ?? 0;
-  const reserve = entry ? 0.98 : 0.9 + 0.07 * trait(p.id, 42) + heat;
-  const open = entry ? 1 : 1.04 + 0.08 * trait(p.id, 41);
+/** What negotiations that end without a deal cost: on the least the player takes, and in morale */
+export const failure = { heat: 0.03, morale: 4 } as const;
+const most = { heat: 0.1 } as const;
+/** The least comes from another club's offer, and the most from the highest salary there is. */
+export type Bounds = { rival?: number; most?: number };
+/** Where the player stands: what they ask for now, and the least they would take. */
+export function stance(
+  p: Player,
+  talk: Talk | undefined,
+  entry: boolean,
+  { rival = 0, most = Infinity }: Bounds = {},
+) {
+  const heat = talk?.heat ?? 0,
+    style = styles[agentOf(p)];
+  const least = (entry ? 0.98 : 0.88 + 0.12 * trait(p.id, 42)) + heat;
+  const open = entry ? 1 : least + style.opens[0] + style.opens[1] * trait(p.id, 41);
+  const reserve = Math.min(most, Math.max(least, rival));
   return {
-    demand: Math.max(reserve, talk?.at ?? open),
+    demand: Math.min(most, Math.max(reserve, talk?.at ?? open)),
     reserve,
-    patience: talk?.patience ?? 4 + Math.round(trait(p.id, 43) * 2),
+    patience: talk?.patience ?? style.rounds[0] + Math.round(trait(p.id, 43) * style.rounds[1]),
   };
 }
 export type Round = { accept: boolean; ended: boolean; insult: boolean; talk: Talk };
 /** Answers one offer. Better offers are met part of the way, and poor ones cost patience. */
-export function answer(p: Player, before: Talk | undefined, value: number, entry: boolean): Round {
-  const s = stance(p, before, entry);
-  const talk: Talk = { rounds: (before?.rounds ?? 0) + 1, until: "", heat: before?.heat ?? 0 };
+export function answer(
+  p: Player,
+  before: Talk | undefined,
+  value: number,
+  entry: boolean,
+  bounds: Bounds = {},
+): Round {
+  const s = stance(p, before, entry, bounds);
+  const talk: Talk = {
+    rounds: (before?.rounds ?? 0) + 1,
+    until: "",
+    heat: before?.heat ?? 0,
+    ...(before?.failed && { failed: before.failed }),
+  };
   if (value >= s.demand - 0.005) return { accept: true, ended: false, insult: false, talk };
   const last = before?.last;
   const insult = value < s.reserve - lowball;
   const better = last === undefined || value > last + 0.003;
   let demand = s.demand,
     patience = s.patience - (insult ? 2 : 1);
-  if (insult) talk.heat = clamp((talk.heat ?? 0) + 0.02, 0, 0.06);
+  if (insult) talk.heat = clamp((talk.heat ?? 0) + 0.02, 0, most.heat);
   else if (better)
     demand -=
-      (s.demand - s.reserve) * (0.35 + clamp(last === undefined ? 0 : (value - last) * 4, 0, 0.3));
+      (s.demand - s.reserve) *
+      (styles[agentOf(p)].gives + clamp(last === undefined ? 0 : (value - last) * 4, 0, 0.3));
   const ended = patience <= 0;
+  // Nothing agreed so far counts any more, and the next time costs more.
+  if (ended)
+    return {
+      accept: false,
+      ended,
+      insult,
+      talk: {
+        rounds: 0,
+        until: "",
+        heat: clamp((talk.heat ?? 0) + failure.heat, 0, most.heat),
+        failed: (talk.failed ?? 0) + 1,
+      },
+    };
   return {
     accept: false,
     ended,
     insult,
-    talk: { ...talk, at: demand, last: value, ...(!ended && { patience }) },
+    talk: { ...talk, at: demand, last: value, patience },
   };
 }

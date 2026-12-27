@@ -120,6 +120,12 @@ export function agenda(l: League): Entry[] {
         `Answer to your offer sheet for ${nameOf(s.playerId)}.`,
         page("Transactions", "Offer sheets"),
       );
+  for (const b of l.bids ?? [])
+    add(b.until, "Free agent", `${nameOf(b.playerId)} decides on another club's offer.`, {
+      kind: "player",
+      id: b.playerId,
+      label: nameOf(b.playerId),
+    });
   for (const o of l.offers)
     add(
       addDays(o.date, 6),

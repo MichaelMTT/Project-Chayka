@@ -300,6 +300,15 @@ export type Season = {
     ga: number;
   }[];
 };
+/** Another club's offer to a free agent, who decides on the day `until` */
+export type Bid = {
+  playerId: string;
+  clubId: string;
+  salary: number;
+  years: number;
+  clause?: ClauseKind;
+  until: string;
+};
 /** A restricted free agent and the club, waiting for an arbitrator */
 export type Hearing = {
   playerId: string;
@@ -448,8 +457,14 @@ export type League = {
       last?: number;
       patience?: number;
       heat?: number;
+      /** How often negotiations have ended without a deal since camp */
+      failed?: number;
+      /** The user's last offer */
+      on?: string;
     }
   >;
+  /** Other clubs' offers to free agents the user is negotiating with. Left out means none. */
+  bids?: Bid[];
   scouting: { knowledge: Record<string, number>; assigned: Record<string, string>; list: string[] };
   draft: {
     order: string[];
