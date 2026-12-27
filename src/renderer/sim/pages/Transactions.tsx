@@ -15,7 +15,7 @@ import {
 import { termChoices, termsText } from "../franchise/conditions.mts";
 import {
   lockedPicks,
-  asks,
+  talksWith,
   claim,
   counter,
   dealText,
@@ -30,7 +30,15 @@ import {
   type Verdict,
 } from "../franchise/market.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
-import { basicCols, ClubCell, clubCol, dealCols, nameCol, potentialCol } from "../ui/bits";
+import {
+  basicCols,
+  ClubCell,
+  clubCol,
+  dealCols,
+  nameCol,
+  potentialCol,
+  TalkButton,
+} from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Face, Pick, Rating, Tabs } from "../ui/parts";
 import { Badge, PlayerList, Spotlight } from "../ui/PlayerCard";
@@ -764,7 +772,7 @@ function FreeAgents({ l }: { l: League }) {
   const [kind, setKind] = useState<"All" | "C" | "W" | "D" | "G">("All");
   const rows = Object.values(l.players)
     .filter((p) => p.status === "free" && (kind === "All" || group(p.position) === kind))
-    .map((p) => ({ p, ask: asks(l, p, l.user) }));
+    .map((p) => ({ p, ask: talksWith(l, p).demand }));
   type R = (typeof rows)[number];
   return (
     <div className="fx-fill">
@@ -803,7 +811,7 @@ function FreeAgents({ l }: { l: League }) {
             key: "go",
             label: "",
             value: () => null,
-            show: (r) => <button onClick={() => openPlayer(r.p.id)}>Negotiate</button>,
+            show: (r) => <TalkButton l={l} p={r.p} />,
           },
         ]}
       />

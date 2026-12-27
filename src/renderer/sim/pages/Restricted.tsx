@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { clubName, clubOf, money, shortDate } from "../franchise/core.mts";
-import { asks, payroll, restricted, sheetTerm } from "../franchise/market.mts";
+import { asks, payroll, restricted, sheetTerm, talksWith } from "../franchise/market.mts";
 import {
   answerAward,
   answerSheet,
@@ -17,7 +17,7 @@ import {
   walkAway,
 } from "../franchise/restricted.mts";
 import type { League, Player } from "../franchise/types.mts";
-import { basicCols, clubCol, dealCols, nameCol } from "../ui/bits";
+import { basicCols, clubCol, dealCols, nameCol, TalkButton } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
 import { Badge } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
@@ -101,7 +101,7 @@ function Upcoming({ l, own }: { l: League; own?: boolean }) {
         !p.contract.next &&
         restricted(l, p),
     )
-    .map((p) => ({ p, ask: asks(l, p, own ? l.user : p.clubId!) }));
+    .map((p) => ({ p, ask: own ? talksWith(l, p).demand : asks(l, p, p.clubId!) }));
   type R = (typeof rows)[number];
   return (
     <Table<R>
@@ -136,9 +136,12 @@ function Upcoming({ l, own }: { l: League; own?: boolean }) {
           key: "go",
           label: "",
           value: () => null,
-          show: (r) => (
-            <button onClick={() => openPlayer(r.p.id)}>{own ? "Negotiate" : "Profile"}</button>
-          ),
+          show: (r) =>
+            own ? (
+              <TalkButton l={l} p={r.p} />
+            ) : (
+              <button onClick={() => openPlayer(r.p.id)}>Profile</button>
+            ),
         },
       ]}
     />
@@ -147,7 +150,7 @@ function Upcoming({ l, own }: { l: League; own?: boolean }) {
 function OwnCard({ l, p }: { l: League; p: Player }) {
   const h = l.hearings.find((x) => x.playerId === p.id),
     s = l.sheets.find((x) => x.playerId === p.id),
-    ask = asks(l, p, l.user);
+    ask = talksWith(l, p).demand;
   const [offer, setOffer] = useState(h?.club ?? 0);
   const stop = canArbitrate(l, p);
   return (

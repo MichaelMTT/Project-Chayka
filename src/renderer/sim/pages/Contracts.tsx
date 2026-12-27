@@ -32,7 +32,7 @@ import { moodText, moraleOf } from "../franchise/morale.mts";
 import { promiseKinds, promiseText } from "../franchise/promises.mts";
 import type { ClauseKind, League, Player, PromiseKind } from "../franchise/types.mts";
 import { agentOf, styles, wantsOf, wantText } from "../franchise/wants.mts";
-import { basicCols, ClubCell, dealCols, nameCol } from "../ui/bits";
+import { basicCols, ClubCell, dealCols, nameCol, TalkButton } from "../ui/bits";
 import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Grid, Panel, Top } from "../ui/Layout";
@@ -238,7 +238,7 @@ export function Contracts({ l }: { l: League }) {
               key: "talk",
               label: "",
               value: () => null,
-              show: (r) => <button onClick={() => openPlayer(r.p.id)}>Negotiate</button>,
+              show: (r) => <TalkButton l={l} p={r.p} />,
             },
           ]}
         />
@@ -324,7 +324,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
     ...(promise !== "none" && { promise }),
   };
   const worth = promise === "none" ? 0 : (ask.lean?.promises?.[promise] ?? 0);
-  const { mood, gap } = talksWith(l, p, offer);
+  const { mood, gap, ends } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
   const entry = entryDeal(p),
@@ -349,6 +349,25 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           {clubName(clubOf(l, rival.clubId))} offer {money(rival.salary)} for {rival.years} year
           {rival.years > 1 ? "s" : ""}. The player decides on {shortDate(rival.until)}.
         </p>
+      )}
+      {reply && (
+        <div role="status" className="fx-alert">
+          <p>{reply.text}</p>
+          {!stop &&
+            reply.options?.map((o) => (
+              <button
+                key={o.years + (o.clause ?? "")}
+                onClick={() => {
+                  setSalary(o.salary);
+                  setYears(o.years);
+                  setClause(o.clause ?? "none");
+                }}
+              >
+                Use {money(o.salary)} × {o.years}
+                {o.clause ? `, ${clauseNames[o.clause].toLowerCase()}` : ""}
+              </button>
+            ))}
+        </div>
       )}
       {stop ? (
         <p className="fx-muted">{stop}</p>
@@ -412,16 +431,19 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               onChange={setPromise}
             />
           )}
-          <div className="fx-interest">
-            <i
-              style={{ width: Math.min(100, Math.max(4, (1 - gap) * 100)) + "%" }}
-              data-ok={mood === "yes" || undefined}
-            />
-            <span>{moods[mood]}</span>
+          <div className="fx-send">
+            {ends && <p>The agent is out of patience. This offer ends negotiations.</p>}
+            <div className="fx-interest">
+              <i
+                style={{ width: Math.min(100, Math.max(4, (1 - gap) * 100)) + "%" }}
+                data-ok={mood === "yes" || undefined}
+              />
+              <span>{ends && mood === "talks" ? "Wants more" : moods[mood]}</span>
+            </div>
+            <button className="primary" disabled={!!busy}>
+              Send offer
+            </button>
           </div>
-          <button className="primary" disabled={!!busy}>
-            Send offer
-          </button>
           {promise !== "none" && (
             <p className="fx-muted">
               {worth >= 0.005
@@ -442,25 +464,6 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             ])}
           />
         </form>
-      )}
-      {reply && (
-        <div role="status" className="fx-alert">
-          <p>{reply.text}</p>
-          {!stop &&
-            reply.options?.map((o) => (
-              <button
-                key={o.years + (o.clause ?? "")}
-                onClick={() => {
-                  setSalary(o.salary);
-                  setYears(o.years);
-                  setClause(o.clause ?? "none");
-                }}
-              >
-                Use {money(o.salary)} × {o.years}
-                {o.clause ? `, ${clauseNames[o.clause].toLowerCase()}` : ""}
-              </button>
-            ))}
-        </div>
       )}
     </section>
   );

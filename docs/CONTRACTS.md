@@ -13,7 +13,7 @@ For careers created with M26, payroll also counts active and affiliate contracts
 1. `wants.mts` gives each player two or three of money, term, role, winning, home and security, in order. They follow from the player and never change. This is our own design.
 2. `asks` sets the price from rating, age, circumstances and what this club offers of those wants. [LEAGUE_BEHAVIOUR](LEAGUE_BEHAVIOUR.md) lists them. No price or arbitration award goes over 20% of the cap (`maxSalary`).
 3. `offerWorth` compares an offer with it. Each year more or fewer than wanted lowers the offer's worth by 2.2%, on an entry-level contract by 10%. A clause raises it: no-movement 5%, no-trade 3.5%, modified 2%. For those who want term a wrong number of years costs more, and for those who want security a clause counts for more (`leaning`).
-4. `stance` holds the numbers of the person. The least they take is 88 to 100% of the price. How far above it they open, how much they give and how many rounds they sit through depends on the agent: straightforward, hard bargainer, impatient or patient (`styles`). On an entry-level contract they open at 100% and take 98%.
+4. `stance` holds the numbers of the person. The least they take is 88 to 100% of the price. How far above it they open, how much they give and how many rounds they sit through depends on the agent: straightforward, hard bargainer, impatient or patient (`styles`). On an entry-level contract they open at 100% and take 98%. `talksWith` also says when an offer would end negotiations (`ends`), and the page shows it before you send it.
 5. `answer` decides each round. A better offer moves the price part of the way down to the least they would take. The same offer again moves nothing. An offer more than 18% under the least is an insult: it raises the least by 2%, up to 6% in all, and uses up two rounds. When the rounds run out, negotiations stop for 7 days, or 14 after an insult. That costs something: the least they take rises by 3%, up to 10% with insults, the price goes back to the opening one, and your own player loses 4 morale, or 7 after an insult. After the second time a player of 27 or more waits until July 1.
 
 An offer below the last counteroffer is always answered. The counteroffer comes in up to two forms: on the player's favourite term, and on the one you offered.
@@ -40,7 +40,7 @@ An offer can hold one promise. It is a line in the offer, and the game checks it
 - Only players who want a big role, or to win, lower their price (`promiseWorth`). It counts half when it would come true anyway.
 - It runs for one season. An extension's promise starts with the new deal.
 - Games missed through injury or a suspension do not count. A game with the affiliate or in the stands does.
-- After 8 games the player says once if it is not being kept. It is in your inbox and the calendar. After 21 more days, judged on the games since then, it is broken.
+- After 8 games the player says once if it is not being kept. It is in your inbox and the calendar. The message says until when: 21 more days. From then on only the latest 5 games count, so putting it right in time saves the promise. If not, it is broken. The Lines and Ice time pages list what you promised.
 - A broken promise costs 12 morale at once and pulls morale down for as long as it is remembered, which is until the end of next season. That player asks for 10% more, and every other promise you make is worth half. A kept one adds 6 morale.
 - A trade ends a promise. Other clubs make none.
 

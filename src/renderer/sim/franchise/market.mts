@@ -54,6 +54,7 @@ import {
   answer,
   clauseValue,
   failure,
+  lowball,
   offerWorth,
   salaryFor,
   stance,
@@ -227,7 +228,7 @@ function priceParts(l: League, p: Player, clubId: string, own: boolean) {
     const years = service(p);
     if (years >= 4 && mood >= 58) add("Loyal to the club", -Math.min(0.07, years * 0.012) * heart);
     if (mood < 48) add("Unhappy with the club", (48 - mood) * 0.008);
-  } else add("New club", 0.05);
+  } else add("Open to every club", 0.05);
   if (letDown(l, p, clubId)) add("You broke a promise", 0.1);
   for (const x of appeal(l, p, clubId)) add(x.label, x.by);
   // Those who put winning first have looked at the standings already.
@@ -329,9 +330,13 @@ export function talksWith(l: League, p: Player, offer?: Terms) {
     ),
     years: ask.years,
   };
-  const gap = offer ? s.demand - offerWorth(ask, offer, entry) : 0;
-  const mood = gap <= 0.005 ? "yes" : gap <= 0.08 ? "close" : gap <= 0.24 ? "talks" : "insult";
-  return { ...s, ask, demand, gap, mood: mood as "yes" | "close" | "talks" | "insult" };
+  const value = offer ? offerWorth(ask, offer, entry) : s.demand,
+    gap = s.demand - value,
+    insult = value < s.reserve - lowball;
+  const mood = gap <= 0.005 ? "yes" : insult ? "insult" : gap <= 0.08 ? "close" : "talks";
+  /** Sending this offer would end negotiations */
+  const ends = mood !== "yes" && s.patience <= (insult ? 2 : 1);
+  return { ...s, ask, demand, gap, ends, mood: mood as "yes" | "close" | "talks" | "insult" };
 }
 export const contractLimit = 50;
 export const fullBook = (l: League, id: string) =>

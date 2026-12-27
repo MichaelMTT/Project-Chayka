@@ -21,6 +21,7 @@ import {
   trend,
 } from "../franchise/growth.mts";
 import { moraleOf } from "../franchise/morale.mts";
+import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
@@ -111,6 +112,7 @@ export function Roster({ l }: { l: League }) {
                 Select a spot, then the player who takes it. Every change saves at once.
               </span>
             </div>
+            <Promised l={l} />
             <Goalies l={l} edit={edit} lines={lines} />
             <Grid cols="minmax(0,1fr) 21.5rem">
               <LineEditor
@@ -128,7 +130,10 @@ export function Roster({ l }: { l: League }) {
         ))}
       {tab === "Ice time" &&
         (lines ? (
-          <IceTime l={l} lines={lines} edit={edit} />
+          <>
+            <Promised l={l} />
+            <IceTime l={l} lines={lines} edit={edit} />
+          </>
         ) : (
           <Empty>You need 18 skaters and 2 goalies who can play to share the ice time.</Empty>
         ))}
@@ -479,5 +484,21 @@ function Development({ l }: { l: League }) {
         ]}
       />
     </>
+  );
+}
+/** What the user promised players for this season, where the lines are set */
+function Promised({ l }: { l: League }) {
+  const list = promisesNow(l);
+  if (!list.length) return null;
+  return (
+    <ul className="fx-vows" aria-label="What you promised">
+      {list.map((p) => (
+        <li key={p.id} data-late={!!p.promise!.warned || undefined}>
+          <b>{p.name}:</b> {promiseText(p, p.promise!.kind).toLowerCase()}.{" "}
+          {promiseState(p, p.promise!)}
+          {p.promise!.warned ? `. Waits until ${shortDate(lastDay(p.promise!))}` : ""}
+        </li>
+      ))}
+    </ul>
   );
 }

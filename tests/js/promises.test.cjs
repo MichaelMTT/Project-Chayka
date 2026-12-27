@@ -134,6 +134,36 @@ test("putting it right after the warning saves the promise", async () => {
   assert.ok(!x.letDown(l, p, l.user), "forgotten after next season");
 });
 
+test("after a warning only the latest five games count, and the message says until when", async () => {
+  const x = await load();
+  for (const [kind, poor, good] of [
+    ["line", 0, 1],
+    ["minutes", 15, 21.5],
+  ]) {
+    const l = league(x);
+    l.phase = "Regular season";
+    const p = mine(x, l).find((q) => q.position === "LD" || q.position === "RD");
+    x.makePromise(l, p, kind);
+    p.promise.log = Array(8).fill(poor);
+    x.judgePromises(l);
+    const body = l.news.find((m) => /reminds you/.test(m.title)).body;
+    assert.ok(body.includes(x.shortDate(x.lastDay(p.promise))), body);
+    assert.deepEqual(x.promisesNow(l), [p]);
+    // Four more poor games, and then it is put right.
+    p.promise.log = [...Array(4).fill(poor), ...Array(5).fill(good)];
+    l.date = x.addDays(l.date, 21);
+    x.judgePromises(l);
+    assert.equal(p.letDown, undefined, kind);
+    assert.equal(p.promise.warned, undefined);
+    assert.equal(p.promise.log.length, 5, "the poor games are settled");
+    // At the end of the season it is the same.
+    p.promise.warned = l.date;
+    p.promise.log = [...Array(5).fill(poor), ...Array(5).fill(good)];
+    x.settlePromises(l);
+    assert.equal(p.letDown, undefined, kind);
+  }
+});
+
 test("games missed through injury do not count, and minutes and starts are read from the game", async () => {
   const x = await load(),
     l = league(x);
