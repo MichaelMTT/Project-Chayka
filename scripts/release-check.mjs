@@ -221,6 +221,7 @@ async function main() {
           options,
         ),
       );
+      if (release.draft || release.tag_name !== last) throw Error("Expected a published release for " + last);
       const asset = updater.archive(release, last.slice(1));
       const bytes = await nativeUpdates.download(fetch, process.env.GH_TOKEN, asset, 0, 4, true);
       if (bytes.length !== 4 || bytes.readUInt32LE() !== 0x04034b50)
@@ -282,6 +283,8 @@ async function main() {
         "\n\n---\nUnsigned Windows build, so Windows may warn you. The installer and portable ZIP include all 17,861 asset files. " +
         "Keep Chayka Assets beside the game. For a custom folder, use Settings.\n",
     );
+    if (process.env.GITHUB_ENV)
+      writeFileSync(process.env.GITHUB_ENV, `CHAYKA_PREVIOUS=${last.slice(1)}\n`, { flag: "a" });
     if (process.env.GITHUB_OUTPUT)
       writeFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`, { flag: "a" });
   } finally {

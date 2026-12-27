@@ -19,3 +19,11 @@ test("releases are sorted by number, and a final one comes after its betas", asy
     ["v0.10.0", "v0.9.1", "v0.5.4", "v0.5.4-beta.10", "v0.5.4-beta.2"],
   );
 });
+
+test("release packaging uses the last release and refuses a missing or identical baseline", async () => {
+  const { previousVersion } = await import("../../packaging/verify-upgrade.mjs");
+  assert.equal(previousVersion("0.5.4-beta.17", "0.5.4-beta.16"), "0.5.4-beta.16");
+  assert.equal(previousVersion("0.6.0-beta.1", "0.5.4"), "0.5.4");
+  for (const value of [undefined, "", "0.5.4-beta.17", "v0.5.4-beta.16", "../invalid"])
+    assert.throws(() => previousVersion("0.5.4-beta.17", value), /previous release/);
+});
