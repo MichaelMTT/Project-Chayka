@@ -127,7 +127,7 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
       p.clubId!,
     );
     if (p.clubId === user)
-      tell(l, "Club", `${p.name} is suspended`, `${s.reason}. Out for ${s.games} games.`, id);
+      tell(l, "Club", `${p.name} is suspended`, `${s.reason}. Out for ${s.games} game${s.games > 1 ? "s" : ""}.`, id);
   }
   for (const x of r.injuries) {
     const p = l.players[x.player];

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { BackupInfo } from "../franchise/backups.mts";
 import { longDate } from "../franchise/core.mts";
 import { listBackups } from "../franchise/storage.mts";
+import { Sure } from "./Sure";
 import { fail, goBackTo } from "./store";
 
 const why = {
@@ -26,18 +27,13 @@ export function Backups({ id, open }: { id: string; open?: boolean }) {
               {longDate(b.date)}, {b.phase.toLowerCase()}
               {why[b.why]}
             </span>
-            <button
-              onClick={() => {
-                if (
-                  confirm(
-                    `Go back to ${longDate(b.date)}? The career as it is now is kept as a copy.`,
-                  )
-                )
-                  void goBackTo(b.key);
-              }}
+            <Sure
+              ask={`Go back to ${longDate(b.date)}? The career as it is now is kept as a copy.`}
+              yes="Go back"
+              run={() => void goBackTo(b.key)}
             >
               Go back to this
-            </button>
+            </Sure>
           </li>
         ))}
       </ul>
