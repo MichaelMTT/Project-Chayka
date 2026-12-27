@@ -1743,7 +1743,7 @@ export class LiveMatch {
     const t = this.teams[p.i],
       foe = this.teams[1 - p.i];
     return (
-      (t.count === foe.count ? 0.18 : 0.5) +
+      (t.count === foe.count ? 0.18 : 0.53) +
       (this.upBy(t) > 0 ? 0.02 : t.count < foe.count ? -0.1 : 0) +
       (p.i === 0 ? 0.035 : -0.035) -
       (foe.staff.goalies - 60) * 0.0035
@@ -1762,7 +1762,7 @@ export class LiveMatch {
         : openNet(view) * 0.2
       : goalChance({ ...view, pressure: press });
     let want =
-      -0.01 +
+      -0.017 +
       value * 2.1 +
       shotPreference(t.tactics.shooting, value) +
       (p.orders.shooting === "Shoot more" ? 0.05 : p.orders.shooting === "Shoot less" ? -0.07 : 0) +

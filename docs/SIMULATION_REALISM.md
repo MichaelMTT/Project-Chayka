@@ -4,30 +4,37 @@ How close the game is to the NHL and to its older targets, with the file each nu
 
 ## Game totals today, beside the NHL
 
-Live engine 0.14.0, 4,920 games each with invented and real lineups (`docs/validation/engine-0.14.0.json` and `docs/validation/engine-0.14.0-supplied.json`, league seed 2100, game seed 210001). These games were not used to tune. NHL 2024–25 from [Hockey-Reference](https://www.hockey-reference.com/leagues/stats.html), doubled where the source counts one club.
+Live engine 0.14.0 over whole seasons: 20 seasons each with invented and real lineups, one game day a week, 4,322 and 4,329 games (`node scripts/seasonlab.mjs 20 --from=240 --times=1`, also with `--local`). These seasons were not used to tune. NHL 2024–25 from [Hockey-Reference](https://www.hockey-reference.com/leagues/stats.html), doubled where the source counts one club.
 
-| | Invented | Real lineups | NHL 2024–25 | Goal of M22 |
-| --- | --- | --- | --- | --- |
-| Goals | 5.92 | 6.03 | 6.02 | 5.9 to 6.2, met |
-| Shots | 57.0 | 56.7 | 56.2 | 54 to 58, met |
-| Save percentage | .899 | .897 | .900 | .897 to .903, met |
-| Power-play success | 21.6% | 21.5% | 21.6% | 20.5 to 22.5%, met |
-| Goals by defensemen | 14.1% | 14.3% | about 14.4% | 13 to 16%, met |
-| Blocks | 27.5 | 28.0 | about 28, from three clubs | none |
-| Shot attempts | 118 | 118 | no source yet | none |
-| Power plays | 5.8 | 5.8 | 5.4 | a little high |
-| Shorthanded goals | 0.18 | 0.16 | no source yet | none |
-| Faceoffs | 63 | 62 | no source yet | none |
-| Hits | 38.9 | 39.8 | no source yet | none |
-| Past 60 minutes | 19.5% | 18.5% | no source yet | none |
+| | 0.13.0, invented | Invented | Real lineups | NHL 2024–25 | Goal of M22 |
+| --- | --- | --- | --- | --- | --- |
+| Goals | 6.31 | 6.02 | 6.06 | 6.02 | 5.9 to 6.2, met |
+| Shots | 72.7 | 57.2 | 57.1 | 56.2 | 54 to 58, met |
+| Save percentage | .916 | .898 | .897 | .900 | .897 to .903, met |
+| Power-play success | 18.0% | 21.5% | 20.9% | 21.6% | 20.5 to 22.5%, met |
+| Goals by defensemen | 12.6% | 14.1% | 14.3% | about 14.4% | 13 to 16%, met |
 
-- **What changed in 0.14.0.** Until 0.13.0 the engine was tuned to games simulated by NHL 27: 70 shots and .917. Goals agreed with the NHL only because extra shots and extra saves cancelled out. Defensemen and forwards now block 28 shots instead of 21, a few more miss, and clubs try 118 instead of 126. Each shot is worth more, and distance costs less, so defensemen score more. A power play gets better looks.
-- **Real lineups vary more between leagues.** Four sets of games gave 6.00, 6.00, 6.21 and 6.03 goals. The third was played with a setting 0.01 higher.
-- **Telling everyone to shoot more** was worth 0.56 goals a game while tuning. The instruction now adds less, and gains 0.19 expected goals, as on 0.13.0 (0.22). Selective shooting costs a club about 0.14 expected goals, as before.
+- **Measure whole seasons.** `tunelab.mjs` plays the first games of a season, where every starter is in goal and rested. Backups play 34 to 36% of the games (M18). An earlier setting that met every goal in `tunelab` gave 6.35 goals over a season. The standard error above is 0.04 goals.
+- The numbers of 0.13.0 are from ten seasons, 2,152 games.
+
+The other totals come from opening games, 2,460 for each kind of lineup (`docs/validation/engine-0.14.0.json`, `docs/validation/engine-0.14.0-supplied.json`):
+
+| | Invented | Real lineups | NHL 2024–25 |
+| --- | --- | --- | --- |
+| Goals, shots | 5.49, 54.5 | 5.68, 55.0 | see above |
+| Blocks | 26.7 | 27.4 | about 28, from three clubs |
+| Shot attempts | 113 | 114 | no source yet |
+| Power plays | 5.8 | 5.8 | 5.4, so a little high |
+| Shorthanded goals | 0.16 | 0.15 | no source yet |
+| Faceoffs | 61 | 61 | no source yet |
+| Hits | 38.9 | 39.7 | no source yet |
+| Past 60 minutes | 19.7% | 19.5% | no source yet |
+
+- **What changed in 0.14.0.** Until 0.13.0 the engine was tuned to games simulated by NHL 27: 70 shots and .917. Goals agreed with the NHL only because extra shots and extra saves cancelled out. Defensemen and forwards now block 27 shots instead of 21, a few more miss, and clubs try 114 instead of 126. Each shot is worth more, and distance costs less, so defensemen score more. A power play gets better looks.
+- **Telling everyone to shoot more** was worth 0.56 goals a game while tuning. The instruction now adds less, and gains 0.20 expected goals, as on 0.13.0 (0.22). Selective shooting costs a club about 0.14 expected goals, as before.
 - **Block injuries** are a quarter less likely for each block, because there are a third more blocks.
 - **Blocks** in the NHL: [StatMuse](https://www.statmuse.com/nhl/ask/toronto-allowed-blocks) gives 13.7 a game against Toronto, 14.5 against [Detroit](https://www.statmuse.com/nhl/ask/detroit-allowed-blocks) and 14.7 by [Pittsburgh](https://www.statmuse.com/nhl/ask/penguins-blocks-per-game). That is three clubs, not the league.
 - **Goals by defensemen:** [StatMuse](https://www.statmuse.com/nhl/ask/nhl-defensemen-stats-2025) lists 1,138 goals in 15,884 games by defensemen. That is about six for each club and game of one season. Divided by 1,312 games with 6.02 goals it gives 14.4%. No second source was found.
-- **Goalie rest (M18) is not in these numbers.** The games are played at the start of a season, when nobody is tired.
 
 ## Game totals up to 0.7.0
 
@@ -192,4 +199,4 @@ See [TESTING](TESTING.md) for long careers and [LEAGUE_BEHAVIOUR](LEAGUE_BEHAVIO
 
 ## How to measure again
 
-`node scripts/tunelab.mjs` for match totals. Save the output in `docs/validation` with its seed and version. One game's goals vary by about 2.3 for each club, so 400 games still leave a margin of about 0.23.
+`node scripts/seasonlab.mjs` for goals, shots and saves over seasons, `node scripts/tunelab.mjs` for the other totals. Save the output in `docs/validation` with its seed and version. One game's goals vary by about 2.3 for each club, so 400 games still leave a margin of about 0.23.
