@@ -35,7 +35,7 @@ import { Inbox } from "./pages/Inbox";
 import { LeaguePage } from "./pages/League";
 import { Owner } from "./pages/Owner";
 import { PreviewPage } from "./pages/Preview";
-import { Recap } from "./pages/Recap";
+import { hasNews, Recap } from "./pages/Recap";
 import { PlayerPage } from "./pages/PlayerPage";
 import { Roster } from "./pages/Roster";
 import { Scouting } from "./pages/Scouting";
@@ -115,6 +115,7 @@ export function App() {
   }, [club?.trim, club?.field]);
   const View = views[page];
   const seen = l && game ? l.schedule.find((g) => g.id === game) : undefined;
+  const recapped = !!recap && !trail.length && hasNews(recap);
   const watching = open && !open.match.over && !!open.game;
   const exit = () => {
     if (!watching) return closeMatch();
@@ -179,15 +180,17 @@ export function App() {
             ))
           )}
           {/* The page stays open under a player or game, so Back finds its filters and lists. */}
-          <div hidden={!!(player && l.players[player]) || !!seen}>
+          <div className="fx-under" hidden={!!(player && l.players[player]) || !!seen}>
             {trail.length > 0 && (
               <div className="fx-return">
                 <button onClick={back}>Back to {placeOf(l, trail.at(-1)!)}</button>
               </div>
             )}
             {/* Kept under a player or page opened from it, so Back finds it. */}
-            {recap && !trail.length && <Recap l={l} r={recap} />}
-            <View l={l} />
+            {recapped && <Recap l={l} r={recap} />}
+            <div className="fx-under" hidden={recapped}>
+              <View l={l} />
+            </div>
           </div>
         </div>
       )}

@@ -4,7 +4,8 @@ import { clubName, clubOf, seasonLabel, shortDate } from "../franchise/core.mts"
 import { num, percent, savePct, share } from "../franchise/records.mts";
 import { listGames } from "../franchise/storage.mts";
 import type { Archive, League, Player, SeasonLine } from "../franchise/types.mts";
-import { advancedCols, clubCol, goalieCols, nameCol } from "../ui/bits";
+import { advancedCols, ClubCell, clubCol, goalieCols, nameCol } from "../ui/bits";
+import { Top } from "../ui/Layout";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { fail, replayGame, useTab } from "../ui/store";
 import { leagueValues, type Value } from "../analytics/value.mts";
@@ -16,23 +17,26 @@ type R = { p: Player; s: SeasonLine };
 export function Analytics({ l }: { l: League }) {
   const [tab, setTab] = useTab("Analytics", tabs);
   const [club, setClub] = useState(l.user);
+  // A club has two goalies, so theirs are compared across the league first.
+  const [goalieClub, setGoalieClub] = useState("");
+  const by = tab === "Goalies" ? goalieClub : club;
   const [least, setLeast] = useState("5");
   const stats = l.phase === "Playoffs" ? { ...l.stats } : l.stats;
   const rows = useMemo(
     () =>
       Object.entries(stats)
         .map(([id, s]): R => ({ p: l.players[id], s }))
-        .filter((r) => r.p && (!club || r.p.clubId === club) && r.s.gp >= +least),
-    [l, club, least],
+        .filter((r) => r.p && (!by || r.p.clubId === by) && r.s.gp >= +least),
+    [l, by, least],
   );
   const filter = (
     <div className="fx-actions">
       <Pick
         label="Club"
-        value={club}
+        value={by}
         list={["", ...l.clubs.map((c) => c.id)]}
         names={{ "": "All clubs", ...Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)])) }}
-        onChange={setClub}
+        onChange={tab === "Goalies" ? setGoalieClub : setClub}
       />
       <Pick
         label="Games played"
@@ -46,19 +50,22 @@ export function Analytics({ l }: { l: League }) {
   );
   return (
     <main className="work fx-page">
-      <h1>Analytics</h1>
-      <Tabs label="Analytics" list={tabs} value={tab} onChange={setTab} />
+      <Top
+        title="Analytics"
+        tabs={<Tabs label="Analytics" list={tabs} value={tab} onChange={setTab} />}
+      />
       {tab === "Games" && <Games l={l} />}
       {tab === "Value" && (
-        <>
+        <div className="fx-fill">
           {filter}
           <ValueTable l={l} rows={rows} />
-        </>
+        </div>
       )}
       {tab === "Players" && (
-        <>
+        <div className="fx-fill">
           {filter}
           <Table<R>
+            wide
             label="Advanced player statistics"
             rows={rows.filter((r) => r.p.position !== "G")}
             id={(r) => r.p.id}
@@ -71,10 +78,10 @@ export function Analytics({ l }: { l: League }) {
               ...advancedCols<R>(),
             ]}
           />
-        </>
+        </div>
       )}
       {tab === "Goalies" && (
-        <>
+        <div className="fx-fill">
           {filter}
           <Table<R>
             label="Advanced goalie statistics"
@@ -84,7 +91,7 @@ export function Analytics({ l }: { l: League }) {
             empty="Nobody has played enough games yet."
             cols={[nameCol(l), clubCol(l), ...goalieCols<R>()]}
           />
-        </>
+        </div>
       )}
       {tab === "Clubs" && <Clubs l={l} />}
     </main>
@@ -199,7 +206,7 @@ function Games({ l }: { l: League }) {
     `${shortDate(a.date)}: ${a.setup.teams[1].short} ${a.score[1]}, ${a.setup.teams[0].short} ${a.score[0]}`;
   const game = l.schedule.find((g) => g.id === chosen.gameId);
   return (
-    <>
+    <div className="fx-fill">
       <div className="fx-actions">
         <Pick
           label="Game"
@@ -220,7 +227,7 @@ function Games({ l }: { l: League }) {
       ) : (
         <Empty>{error || "Loading the game."}</Empty>
       )}
-    </>
+    </div>
   );
 }
 function Clubs({ l }: { l: League }) {
@@ -273,7 +280,13 @@ function Clubs({ l }: { l: League }) {
       sort={{ key: "xgf", dir: -1 }}
       selected={(r) => r.c.id === l.user}
       cols={[
-        { key: "club", label: "Club", text: true, value: (r) => clubName(clubOf(l, r.c.id)) },
+        {
+          key: "club",
+          label: "Club",
+          text: true,
+          value: (r) => clubName(clubOf(l, r.c.id)),
+          show: (r) => <ClubCell l={l} id={r.c.id} full />,
+        },
         { key: "gp", label: "GP", value: (r) => r.gp },
         { key: "gpg", label: "G/GP", value: (r) => per(r.g, r), show: (r) => num(per(r.g, r), 2) },
         {

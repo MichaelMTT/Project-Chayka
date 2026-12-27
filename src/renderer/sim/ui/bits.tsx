@@ -1,5 +1,14 @@
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
-import { ageOf, clubOf, healthy, hit, money, overall, shortDate } from "../franchise/core.mts";
+import {
+  ageOf,
+  clubName,
+  clubOf,
+  healthy,
+  hit,
+  money,
+  overall,
+  shortDate,
+} from "../franchise/core.mts";
 import {
   clock,
   gaa,
@@ -17,7 +26,7 @@ import type { Col } from "./Table";
 
 export const Name = ({ l, p }: { l: League; p: Player }) => (
   <button className="fx-name" onClick={() => openPlayer(p.id)}>
-    <Face p={p} size={24} />
+    <Face p={p} size={40} />
     <Flag nation={p.nation} size={18} />
     {p.name}
     {!healthy(l, p) && (
@@ -42,11 +51,11 @@ export const Team = ({ name }: { name: string }) => (
     {name}
   </button>
 );
-export const ClubCell = ({ l, id }: { l: League; id: string | null }) =>
+export const ClubCell = ({ l, id, full }: { l: League; id: string | null; full?: boolean }) =>
   id ? (
     <span className="fx-club">
-      <Crest club={clubOf(l, id)} size={20} />
-      {clubOf(l, id).short}
+      <Crest club={clubOf(l, id)} size={24} />
+      {full ? clubName(clubOf(l, id)) : clubOf(l, id).short}
     </span>
   ) : (
     <span className="fx-muted">Free agent</span>

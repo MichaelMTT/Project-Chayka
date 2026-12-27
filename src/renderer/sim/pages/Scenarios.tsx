@@ -1,5 +1,13 @@
 import { useMemo } from "react";
-import { ageOf, averageOverall, clubName, clubOf, money, roster } from "../franchise/core.mts";
+import {
+  ageOf,
+  averageOverall,
+  clubName,
+  clubOf,
+  money,
+  overall,
+  roster,
+} from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import {
   goalOf,
@@ -10,6 +18,8 @@ import {
   startScenario,
 } from "../franchise/scenarios.mts";
 import type { Config, League } from "../franchise/types.mts";
+import { Grid, Panel } from "../ui/Layout";
+import { PlayerList } from "../ui/PlayerCard";
 import { Crest } from "../ui/parts";
 import { enter, useFranchise } from "../ui/store";
 
@@ -41,58 +51,70 @@ export function ScenarioStart({
   }, [s, config]);
   const own = l && roster(l, l.user);
   return (
-    <section className="fx-scenario">
-      <h2>{goalOf(s)}</h2>
-      <p>{s.start}</p>
-      <p className="fx-muted">
-        {s.era
-          ? "The clubs and players are invented. Scoring, the salary cap, contracts, rosters and the draft are today's."
-          : `Today's rules, with ${s.rules?.clubs ?? config.clubs} clubs and ${config.games} games.`}{" "}
-        The career goes on after the last season of the scenario.
-      </p>
-      {l && own && (
-        <>
-          <div className="fx-champion">
-            <Crest club={clubOf(l, l.user)} size={64} />
-            <div>
-              <strong>{clubName(clubOf(l, l.user))}</strong>
-              <span>
-                Ranked {ranked(l).indexOf(l.user) + 1} of {l.clubs.length} by strength
-              </span>
-            </div>
-          </div>
-          <dl className="fx-facts">
-            <div>
-              <dt>Average overall</dt>
-              <dd>{averageOverall(l, l.user).toFixed(1)}</dd>
-            </div>
-            <div>
-              <dt>Average age</dt>
-              <dd>{(own.reduce((n, p) => n + ageOf(l, p), 0) / own.length).toFixed(1)}</dd>
-            </div>
-            <div>
-              <dt>Cap space</dt>
-              <dd>{money(payroll(l, l.user).space)}</dd>
-            </div>
-            <div>
-              <dt>First-round picks, next three drafts</dt>
-              <dd>{l.picks.filter((p) => p.round === 1 && p.owner === l.user).length}</dd>
-            </div>
-          </dl>
-        </>
-      )}
-      {error && (
-        <p className="fx-alert" role="alert">
-          {error}
+    <Grid cols="minmax(0,1.2fr) minmax(0,1fr)" className="fx-scenario">
+      <Panel title={goalOf(s)}>
+        <p>{s.start}</p>
+        <p className="fx-muted">
+          {s.era
+            ? "The clubs and players are invented. Scoring, the salary cap, contracts, rosters and the draft are today's."
+            : `Today's rules, with ${s.rules?.clubs ?? config.clubs} clubs and ${config.games} games.`}{" "}
+          The career goes on after the last season of the scenario.
         </p>
-      )}
-      <div className="fx-actions">
-        <button className="primary" disabled={!l || !!busy} onClick={() => l && enter(l)}>
-          Start career
-        </button>
-        <button onClick={onBack}>Back</button>
-      </div>
-    </section>
+        {l && own && (
+          <>
+            <div className="fx-champion">
+              <Crest club={clubOf(l, l.user)} size={130} />
+              <div>
+                <strong>{clubName(clubOf(l, l.user))}</strong>
+                <span>
+                  Ranked {ranked(l).indexOf(l.user) + 1} of {l.clubs.length} by strength
+                </span>
+              </div>
+            </div>
+            <dl className="fx-facts">
+              <div>
+                <dt>Average overall</dt>
+                <dd>{averageOverall(l, l.user).toFixed(1)}</dd>
+              </div>
+              <div>
+                <dt>Average age</dt>
+                <dd>{(own.reduce((n, p) => n + ageOf(l, p), 0) / own.length).toFixed(1)}</dd>
+              </div>
+              <div>
+                <dt>Cap space</dt>
+                <dd>{money(payroll(l, l.user).space)}</dd>
+              </div>
+              <div>
+                <dt>First-round picks, next three drafts</dt>
+                <dd>{l.picks.filter((p) => p.round === 1 && p.owner === l.user).length}</dd>
+              </div>
+            </dl>
+          </>
+        )}
+        {error && (
+          <p className="fx-alert" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="fx-actions">
+          <button className="primary" disabled={!l || !!busy} onClick={() => l && enter(l)}>
+            Start career
+          </button>
+          <button onClick={onBack}>Back</button>
+        </div>
+      </Panel>
+      <Panel title="Best players of the club">
+        {l && own && (
+          <div inert>
+            <PlayerList
+              l={l}
+              list={[...own].sort((a, b) => overall(b) - overall(a)).slice(0, 12)}
+              about={(p) => `${p.position}, ${ageOf(l, p)} years old`}
+            />
+          </div>
+        )}
+      </Panel>
+    </Grid>
   );
 }
 /** The goal on the Home page. Nothing in a career without a scenario. */

@@ -21,7 +21,7 @@ const titles: [RegExp, (l: League) => Subject][] = [
   [/^(Training camp|Ratings are spread wider)$/, () => page("Roster", "Players")],
   [/^(Trade completed|A condition is settled)$/, () => page("Transactions", "Log")],
   [/^Free agency is open$/, () => page("Transactions", "Free agents")],
-  [/^Trade deadline$/, () => page("Transactions", "Trade block")],
+  [/^Trade deadline$/, () => page("Transactions", "Offers")],
   [/^New salary cap$/, () => page("Contracts", "League caps")],
   [/^Opening night$/, () => page("Calendar")],
   // The bracket is cleared at camp. After that the season is in the history.

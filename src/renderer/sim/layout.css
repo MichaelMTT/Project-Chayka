@@ -1,0 +1,1307 @@
+/* The window is one fixed screen. Pages share its height between boxes, and only a box scrolls. */
+html {
+  /* Everything grows and shrinks with the window, so the same page fits a laptop and a large monitor. */
+  font-size: max(13px, min(min(1.1111vw, 1.7778vh), calc(8px + min(0.5556vw, 0.8889vh))));
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+#root {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+#root > :is(.management, .fx-message) {
+  flex: none;
+}
+.fx-body,
+.fx-under {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.work.fx-page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0.8rem 1.4rem 1rem;
+  overflow: hidden;
+}
+.work.fx-page > * {
+  flex: none;
+}
+.fx-page > :is(.fx-grid, .fx-stage, .fx-fill) {
+  flex: 1 1 0;
+}
+.fx-fill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 0;
+}
+.fx-fill > * {
+  flex: none;
+}
+.fx-fill > :is(.fx-grid, .fx-stage, .fx-fill) {
+  flex: 1 1 0;
+}
+.fx-return {
+  flex: none;
+  padding: 0.7rem 1.4rem 0;
+}
+
+/* The line at the top of a page: title, tabs, a note and buttons */
+.fx-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  align-items: center;
+  min-width: 0;
+}
+.work.fx-page .fx-top h1 {
+  margin: 0;
+  font-size: 2.1rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.fx-top .fx-tabs {
+  border: 0;
+}
+.fx-top-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.88rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-top-more {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* Boxes */
+.fx-grid {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 0;
+}
+.fx-grid > * {
+  min-width: 0;
+  min-height: 0;
+}
+.work.fx-page section.fx-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.75rem 0.95rem 0.8rem;
+  background: #101012d9;
+}
+.fx-page .fx-panel > h2 {
+  flex: none;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.4rem;
+}
+.fx-panel > h2 > span:first-child {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+.fx-page .fx-panel > h2 button {
+  flex: none;
+  margin-left: 0;
+  white-space: nowrap;
+}
+.fx-panel-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5b5b60 transparent;
+}
+.fx-panel-body:has(> :is(.fx-stage, .fx-grid, .fx-fill)) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  overflow: hidden;
+}
+.fx-panel-body > :is(.fx-stage, .fx-grid, .fx-fill) {
+  flex: 1 1 0;
+}
+.fx-page .fx-panel-body > :is(h3, h2):first-child {
+  margin-top: 0;
+}
+/* A list or table that spreads over its box when there is room */
+.fx-spread {
+  min-height: 100%;
+}
+ul.fx-spread,
+ol.fx-spread,
+dl.fx-spread {
+  display: grid;
+  grid-auto-rows: minmax(max-content, 1fr);
+}
+dl.fx-facts.fx-spread > div {
+  align-items: center;
+}
+table.fx-spread {
+  height: 100%;
+}
+.fx-page .fx-spread > li > button {
+  height: 100%;
+}
+
+/* Tables fill their box, and their rows grow until they do */
+.fx-stage {
+  container: stage / size;
+  min-width: 0;
+  min-height: 0;
+}
+.fx-stage > div {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.9rem;
+  height: 100%;
+}
+.fx-stage > div > div:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.fx-page .fx-stage .fx-sheet {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5b5b60 transparent;
+}
+.fx-stage .fx-pages {
+  flex: none;
+  padding-top: 0.5rem;
+}
+.fx-stage .fx-sheet tbody tr {
+  --row: clamp(1.95rem, calc((100cqh - 2.8rem) / var(--rows, 20)), 4.4rem);
+  height: var(--row);
+}
+.fx-sheet :is(td, th) {
+  padding-inline: 0.5rem;
+}
+.fx-sheet .fx-name .fx-face {
+  width: min(calc(var(--row, 2.1rem) - 0.35rem), 2.9rem);
+  height: min(calc(var(--row, 2.1rem) - 0.35rem), 2.9rem);
+}
+.fx-sheet .fx-club .fx-crest {
+  width: min(calc(var(--row, 2.1rem) - 0.7rem), 2.2rem);
+  height: auto;
+}
+@container stage (min-width: 76rem) {
+  .fx-stage > div {
+    grid-template-columns: minmax(0, 1fr) 21.5rem;
+  }
+}
+
+/* The card beside a list. What matters less goes first when the window is low. */
+.fx-spot {
+  container: spot / size;
+  display: block;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.fx-spot > .fx-spot-in {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  height: 100%;
+  margin: 0;
+  overflow: auto;
+  padding-bottom: 0.8rem;
+  scrollbar-width: thin;
+  scrollbar-color: #5b5b60 transparent;
+}
+.fx-spot-in > * {
+  flex: none;
+}
+.fx-spot-in > :not(.fx-spot-hero, .fx-spot-tiles) {
+  margin-inline: 1rem;
+}
+.fx-spot-in > .fx-radar {
+  display: none;
+  flex: 1 1 0;
+  width: auto;
+  min-height: 0;
+  max-width: none;
+}
+.fx-spot-in .fx-skills {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem 1.1rem;
+}
+.fx-spot-in .fx-skills > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.5rem;
+}
+.fx-spot-in .fx-skills > div > i {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 0.3rem;
+}
+.fx-spot-in .fx-facts > div {
+  padding: 0.24rem 0;
+}
+@container spot (min-height: 46rem) {
+  .fx-spot-in > .fx-radar {
+    display: block;
+  }
+}
+@container spot (max-height: 34rem) {
+  .fx-spot-in > :is(.fx-spot-gifts, .fx-spot-about) {
+    display: none;
+  }
+  .fx-spot-in > .fx-spot-hero {
+    min-height: 6.6rem;
+  }
+}
+.fx-minis.fx-spread button {
+  align-content: center;
+}
+
+/* Photos in rows and tiles */
+.fx-badge[data-big] {
+  width: 3.6rem;
+  height: 3.6rem;
+}
+.fx-badge[data-small] {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.8rem;
+}
+.fx-badge .fx-crest {
+  width: 62%;
+  height: auto;
+}
+
+/* Match centre */
+#root > .mx {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+/* Pages */
+.fx-fill > .fx-panel {
+  flex: 1 1 0;
+}
+.fx-kept {
+  max-height: 25%;
+  overflow: auto;
+}
+.fx-page .fx-facts-row {
+  margin: 0;
+}
+.fx-flowcols {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.fx-double {
+  grid-column: span 2;
+}
+.fx-bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-bars li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  gap: 0.25rem 0.8rem;
+  padding: 0.35rem 0;
+}
+.fx-bars li > span {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 700;
+}
+.fx-bars i {
+  display: block;
+  grid-column: 1 / -1;
+  height: 0.55rem;
+  background: #ffffff1a;
+}
+.fx-bars li > b {
+  grid-row: 1;
+  grid-column: 2;
+}
+.fx-bars i i {
+  height: 100%;
+  background: #d7d7db;
+}
+.fx-bars small {
+  grid-column: 1 / -1;
+}
+.fx-block li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+}
+.fx-block li > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.fx-block .fx-name {
+  justify-self: start;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.fx-panel .fx-list > li {
+  align-items: center;
+}
+.fx-pair {
+  display: inline-flex;
+  gap: 0.9rem;
+}
+.fx-tiles .fx-minis {
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0 1.4rem;
+}
+
+/* Home */
+.fx-page .fx-scores {
+  margin: 0;
+}
+.fx-page .fx-hero {
+  min-height: 0;
+}
+.fx-hero .fx-crest {
+  width: min(8.4rem, 15vh);
+}
+.fx-hero > div:not(.fx-hero-center) {
+  padding-block: 0.5rem;
+}
+.fx-page .fx-hero .fx-name {
+  font-size: 3.4rem;
+}
+.fx-hero-center strong {
+  font-size: 2.6rem;
+}
+.fx-homebox .fx-answers {
+  grid-template-columns: 1fr;
+}
+.fx-homebox .fx-news,
+.fx-panel .fx-news {
+  max-height: none;
+}
+.fx-leaders > .fx-minis,
+.fx-leaders > .fx-empty {
+  flex: 1 1 0;
+  grid-auto-rows: minmax(max-content, 1fr);
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.fx-leaders {
+  margin: 0;
+}
+.fx-page .fx-leaders .fx-star {
+  min-height: 7rem;
+}
+.fx-page .fx-leaders .fx-star .fx-face {
+  width: 6.2rem;
+  height: 6.8rem;
+}
+.fx-page .fx-leaders .fx-star strong {
+  font-size: 1.6rem;
+}
+.fx-panel .fx-duels {
+  grid-auto-rows: minmax(max-content, 1fr);
+  min-height: 100%;
+}
+.fx-panel .fx-duels li {
+  align-items: center;
+}
+.fx-panel .fx-duels small {
+  top: 50%;
+  translate: -50% -50%;
+}
+.fx-panel .fx-duels span:not(.fx-badge) {
+  max-width: 7.5rem;
+}
+
+/* Inbox */
+.fx-page .fx-inbox {
+  container: inbox / inline-size;
+  grid-template-columns: minmax(17rem, 4fr) minmax(0, 8fr);
+  gap: 0.75rem;
+  align-items: stretch;
+}
+.fx-mail {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.fx-inbox .fx-letter {
+  position: static;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: stretch;
+  min-height: 0;
+}
+.fx-inbox .fx-letter > div {
+  align-content: start;
+  min-height: 0;
+  padding: 1rem 1.2rem;
+  overflow: auto;
+  background: #101012d9;
+  scrollbar-width: thin;
+}
+@container inbox (min-width: 62rem) {
+  .fx-inbox .fx-letter {
+    grid-template-columns: minmax(0, 1fr) 21.5rem;
+  }
+}
+
+/* Calendar */
+.fx-page .fx-calendar {
+  grid-template-columns: minmax(0, 2.5fr) minmax(18rem, 1fr);
+  gap: 0.75rem;
+}
+.fx-calendar > section {
+  height: 100%;
+}
+.fx-page .fx-month {
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(0, 1fr);
+  height: 100%;
+}
+.fx-page .fx-month button {
+  min-height: 0;
+  overflow: hidden;
+}
+.fx-page .fx-month em {
+  gap: 0.6rem;
+}
+.fx-month em .fx-crest {
+  width: min(3.4rem, 5.6vh);
+  height: auto;
+}
+.fx-page .fx-top .fx-month-name {
+  min-width: 11rem;
+  margin: 0;
+  text-align: center;
+}
+.fx-calendar > .fx-fill > .fx-panel {
+  flex: 1 1 0;
+}
+
+/* Lines */
+.fx-page .le[data-photos] {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0.7rem;
+  align-content: stretch;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.le[data-photos] .le-spot {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 0.6rem;
+  align-content: center;
+  align-items: center;
+  height: 100%;
+  padding: 0.3rem 0.6rem;
+}
+.le[data-photos] .le-spot .fx-badge {
+  grid-row: 1 / 4;
+}
+.le[data-photos] .le-spot :is(small, .fx-energy) {
+  grid-column: 2 / -1;
+}
+.le[data-photos] .le-group {
+  display: flex;
+  flex-direction: column;
+}
+.le[data-photos] .le-unit {
+  flex: 1;
+  align-items: stretch;
+}
+.le[data-photos] .le-unit > b {
+  align-self: center;
+}
+.le-scratches {
+  grid-column: 1 / -1;
+}
+.le-spare {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.35rem 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.le-spare li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.3rem 0.6rem;
+  background: #1a1a1c;
+  font-weight: 700;
+}
+
+/* Ice time, tactics and matchups */
+.fx-shares.fx-spread {
+  grid-template-columns: 1fr;
+  align-content: space-around;
+  margin: 0;
+}
+.fx-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  margin-top: 0.35rem;
+}
+.fx-faces > span {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--bl-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+.fx-tactics {
+  justify-content: space-evenly;
+}
+
+/* Contracts */
+.fx-outlook {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: none;
+}
+.fx-outlook > div {
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.6rem;
+}
+.fx-outlook > div > i {
+  grid-column: 1 / -1;
+}
+
+/* Trades */
+.fx-page > .fx-trade {
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(19rem, 0.95fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: stretch;
+  min-height: 0;
+}
+.fx-trade > .fx-panel > header {
+  flex: none;
+}
+.fx-page .fx-assets {
+  min-height: 0;
+  max-height: none;
+}
+.fx-page .fx-trade > .fx-fill {
+  grid-row: auto;
+  grid-column: auto;
+}
+.fx-trade .fx-verdict-box {
+  flex: 0 1 auto;
+  max-height: 60%;
+}
+.fx-verdict-box > .fx-panel-body {
+  flex: 0 1 auto;
+}
+.fx-trade > .fx-fill > .fx-spot {
+  display: block;
+  flex: 1 1 0;
+  height: auto;
+  margin: 0;
+}
+.fx-verdict .fx-term {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+.fx-verdict .fx-term > :not(.fx-badge, .fx-name) {
+  grid-column: 1 / -1;
+}
+
+/* Playoffs */
+.fx-page .fx-bracket {
+  display: grid;
+  gap: 0.9rem;
+  overflow: auto;
+}
+.fx-projected > .fx-series {
+  display: grid;
+  flex: 1 1 0;
+  margin: 0;
+}
+.fx-projected h3 {
+  margin: 0;
+}
+.fx-series .fx-crest {
+  width: 2.4rem;
+  height: auto;
+}
+
+/* Awards */
+.fx-awards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-awards li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-awards li > span:not(.fx-badge) {
+  display: grid;
+  justify-items: start;
+}
+.fx-awards li > b {
+  font: 800 1.3rem/1 var(--bl-display);
+}
+.fx-wide {
+  grid-row: 2;
+  grid-column: 1 / 3;
+}
+.fx-tall {
+  grid-row: 1 / 3;
+  grid-column: 3;
+}
+.fx-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.6rem 1.4rem;
+}
+.fx-worldtable + .fx-worldtable {
+  margin-top: 1rem;
+}
+.fx-worldtable .fx-table :is(th, td):not([data-text]) {
+  text-align: right;
+}
+
+/* Clubs */
+.fx-clubhead {
+  position: relative;
+  min-height: 7.4rem;
+  margin: 0;
+  padding: 0 1.4rem;
+  overflow: hidden;
+  background: linear-gradient(100deg, var(--spot), #0b0b0c 80%);
+}
+.fx-clubhead > .fx-face {
+  align-self: end;
+  height: 7rem;
+  margin-left: auto;
+  border-radius: 0;
+  background: none;
+}
+.fx-page .fx-champion {
+  margin: 0;
+}
+
+/* Game analytics */
+.fx-page .ax-reports {
+  display: flex;
+}
+.fx-page .ax-reports > .ax {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.fx-page .ax-plot {
+  flex: 1 1 0;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.fx-page .ax-plot :is(canvas, svg) {
+  object-fit: contain;
+}
+.fx-page .ax-note {
+  min-height: 1.4em;
+}
+.fx-page .ax-split {
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 2.4fr) minmax(16rem, 1fr);
+  min-height: 0;
+}
+.fx-page .ax-split > * {
+  min-height: 0;
+}
+.fx-page .ax-net {
+  height: 100%;
+}
+.fx-page .ax > .ax-chart {
+  flex: 1 1 0;
+  max-width: none;
+  min-height: 0;
+}
+.fx-page .ax-lines {
+  flex: 1 1 0;
+  overflow: auto;
+}
+
+/* Staff */
+.fx-staff {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-staff li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.2rem 0.9rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-page .fx-staff .fx-face {
+  width: 5rem;
+  height: 5rem;
+  margin: 0;
+}
+.fx-staff li > div:not(.fx-staff-do) {
+  display: grid;
+  grid-column: 2;
+}
+.fx-staff li > .fx-rating {
+  grid-row: 1;
+  grid-column: 3;
+}
+.fx-staff small {
+  color: var(--bl-muted);
+}
+.fx-staff strong {
+  font: 800 1.45rem/1.1 var(--bl-display);
+}
+.fx-staff p {
+  margin: 0;
+}
+.fx-staff-do {
+  display: flex;
+  grid-column: 2 / -1;
+  gap: 0.5rem;
+}
+.fx-trust {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  height: 100%;
+}
+.fx-trust strong {
+  font: 800 1.8rem/1 var(--bl-display);
+}
+.fx-tickets {
+  height: 100%;
+  justify-content: space-between;
+}
+.fx-page .fx-tickets > button {
+  align-self: start;
+}
+
+/* Start */
+.fx-saves li[data-club] {
+  margin-bottom: 0.6rem;
+  padding: 0.6rem 1rem;
+  border: 0;
+  background: linear-gradient(100deg, var(--spot), #1a1a1c 75%);
+}
+.fx-page .fx-pickclub {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 1.2rem;
+  min-height: 100%;
+}
+.fx-page .fx-pickclub fieldset {
+  grid-auto-rows: minmax(max-content, 1fr);
+  align-content: stretch;
+  min-width: 0;
+}
+.fx-page .fx-pickclub button {
+  min-width: 0;
+}
+.fx-page .fx-rules {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.45rem 1.1rem;
+}
+.fx-rules > p {
+  grid-column: 1 / -1;
+}
+
+/* Player page */
+.fx-page .fx-card-hero {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  padding-block: 0;
+}
+.fx-page .fx-card-art .fx-face {
+  height: min(10.5rem, 18vh);
+}
+.fx-card-art .pc-jersey {
+  width: min(9.6rem, 16vh);
+  margin: 0.5rem 0;
+}
+.fx-page .fx-card-name h1 {
+  margin: 0.1rem 0 0.45rem;
+  font-size: 3.1rem;
+}
+.fx-card-hero .fx-ring {
+  width: min(8.4rem, 14vh);
+  height: min(8.4rem, 14vh);
+}
+.fx-card-facts {
+  padding-block: 0.4rem;
+}
+.fx-ratingbox .fx-ratings {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+}
+.fx-ratingbox .fx-radar {
+  max-width: 15rem;
+}
+.fx-devbox .fx-panel-body {
+  display: flex;
+}
+.fx-development {
+  width: 100%;
+  height: 100%;
+}
+.fx-panel-body > .fx-sheet {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+/* Finished games */
+.fx-final {
+  display: inline-flex;
+  gap: 0.7rem;
+  align-items: center;
+}
+.fx-final .fx-crest {
+  width: 3.2rem;
+  height: auto;
+}
+.fx-page > .fx-moments {
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 2.1fr) minmax(18rem, 1fr);
+  gap: 0.9rem;
+  align-items: stretch;
+  min-height: 0;
+}
+.fx-moments > section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.fx-page .fx-moments .mx-rink {
+  flex: 1 1 0;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.fx-page .fx-moments .mx-plays {
+  flex: 1 1 0;
+  max-height: none;
+  min-height: 0;
+}
+.fx-recap .fx-stars {
+  padding: 0;
+  list-style: none;
+}
+.fx-recap .fx-stars li {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.3rem 0;
+}
+.fx-page .fx-played button {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.work.fx-page.fx-recap {
+  border: 0;
+}
+
+/* The card gives way to the table in a narrow box, and longer for tables with many columns */
+.fx-stage .fx-spot {
+  display: none;
+}
+@container stage (min-width: 76rem) {
+  .fx-stage .fx-spot {
+    display: block;
+  }
+}
+@container stage (max-width: 100rem) {
+  .fx-stage[data-wide] > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fx-stage[data-wide] .fx-spot {
+    display: none;
+  }
+}
+/* Anything placed for screen readers only stays inside the box it belongs to */
+.fx-mail,
+.fx-panel-body,
+.fx-sheet,
+.fx-spot-in,
+.fx-letter > div {
+  position: relative;
+}
+.fx-home-grid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+}
+.fx-home-grid > :is(.fx-hero, .fx-strip) {
+  grid-column: 1 / 4;
+}
+.fx-home-club {
+  grid-row: 1 / 3;
+  grid-column: 4;
+}
+.fx-home-club .fx-facts > div {
+  padding: 0.2rem 0;
+}
+.fx-page .fx-duels li {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.fx-page .fx-duels small {
+  position: static;
+  order: 1;
+  translate: none;
+}
+.fx-page .fx-duels [data-side="home"] {
+  order: 2;
+}
+.fx-page .fx-duels button {
+  gap: 0.5rem;
+  width: 100%;
+}
+.fx-tilelist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: 0 1.6rem;
+}
+.fx-years {
+  height: 100%;
+}
+.fx-years > section {
+  display: flex;
+  flex-direction: column;
+}
+.fx-years .fx-spread {
+  flex: 1;
+  min-height: 0;
+}
+.fx-page .fx-years .fx-crest {
+  width: 3.2rem;
+  height: auto;
+}
+.fx-calendar .fx-day {
+  flex: 0 1 auto !important;
+  max-height: 55%;
+}
+.fx-day > .fx-panel-body {
+  flex: 0 1 auto;
+}
+.fx-page .fx-facts-row {
+  justify-content: space-between;
+}
+.fx-panel > h2 small {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  font: 500 0.95rem/1.2 var(--bl-font, inherit);
+}
+/* Defence pairs and goalies share the right side, beside the four lines */
+.fx-page .le[data-photos]:has([data-group="forwards"]) {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(max-content, 3fr) minmax(max-content, 1.3fr) auto;
+}
+.le[data-photos] .le-group[data-group="forwards"] {
+  grid-row: 3 / 5;
+  grid-column: 1;
+}
+.le[data-photos] .le-group[data-group="defence"] {
+  grid-row: 3;
+  grid-column: 2;
+}
+.le[data-photos] .le-group[data-group="goalies"] {
+  grid-row: 4;
+  grid-column: 2;
+}
+.le[data-photos] .fx-badge[data-big] {
+  width: 3.2rem;
+  height: 3.2rem;
+}
+.fx-wrap {
+  display: block;
+  white-space: normal;
+}
+.fx-page .fx-winners li {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem 0.6rem;
+}
+.fx-winners li > b {
+  grid-column: 1 / -1;
+}
+.fx-winners li > span {
+  display: grid;
+}
+.fx-staff .fx-badge > svg {
+  opacity: 0.5;
+}
+.fx-page .fx-staff .fx-badge > .fx-face {
+  width: 100%;
+  height: 100%;
+}
+.fx-staff .fx-badge:has(.fx-face) > svg {
+  display: none;
+}
+.fx-page .fx-staff li {
+  align-content: center;
+}
+.fx-page .fx-staff li > .fx-staff-do {
+  grid-row: 1;
+  grid-column: 3;
+  align-items: center;
+}
+.fx-trustbox > .fx-trust {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.fx-page .fx-clubhead > .fx-face {
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  object-view-box: none;
+}
+.fx-page .fx-awards.fx-spread {
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: 0 2.4rem;
+}
+.fx-page .fx-tickets {
+  gap: 0.5rem;
+}
+.fx-tickets p {
+  margin: 0;
+}
+.fx-page .fx-winners p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.fx-page .fx-scenario {
+  max-width: none;
+}
+.fx-rules > :is(.fx-field, .fx-check) {
+  grid-column: 1 / -1;
+}
+.fx-page .fx-rules > .fx-field {
+  grid-template-columns: 9rem minmax(0, 1fr);
+  align-items: center;
+}
+.fx-ratingbox .fx-ratings {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+}
+.fx-scorer .fx-badge {
+  float: left;
+  margin-right: 0.6rem;
+}
+.work.fx-page.fx-recap {
+  background: none;
+}
+.fx-page .fx-duels small {
+  max-width: 5rem;
+  text-align: center;
+}
+.fx-panel-body > .fx-panel {
+  padding: 0 !important;
+  background: none !important;
+}
+.mx .fx-fill {
+  display: grid;
+  flex: none;
+}
+.mx .fx-page {
+  flex: 1 1 0;
+}
+@media (max-width: 62rem) {
+  .mx-body {
+    grid-template-columns: minmax(0, 1fr) clamp(19rem, 34vw, 24rem);
+  }
+  .mx-rink {
+    flex: 1;
+    aspect-ratio: auto;
+  }
+  .mx-side {
+    border-top: 0;
+    border-left: 1px solid var(--bl-line);
+  }
+  .management .toolbar {
+    flex-wrap: nowrap;
+  }
+}
+.fx-panel-body > .fx-panel {
+  display: block;
+  overflow: visible;
+}
+.fx-panel-body > .fx-panel > .fx-sheet {
+  overflow: visible;
+}
+.fx-saves > li {
+  flex-shrink: 0;
+}
+.fx-page .fx-list li > span:has(> small) {
+  display: grid;
+  gap: 0.15rem;
+}
+/* The numbers of a page of facts spread over the box they are in */
+.fx-scenario .fx-panel-body > .fx-facts > div {
+  padding: 0.7rem 0;
+}
+.fx-page .fx-tickets,
+.fx-page .fx-projected {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+.fx-page .fx-winners .fx-nation,
+.fx-winners li > span {
+  font-size: 0.85rem;
+}
+/* The middle of the banner holds three lines and two buttons, whatever its height */
+.fx-home-grid .fx-hero-center {
+  gap: 0.25rem;
+  padding-block: 0.3rem;
+}
+.fx-home-grid .fx-hero-center strong {
+  font-size: 1.5rem;
+  line-height: 1.05;
+}
+.fx-home-grid .fx-hero-center button {
+  padding-block: 0.28rem;
+}
+.fx-advance select {
+  min-width: 6.6rem;
+}
+/* A panel inside a panel leaves the scrolling to the outer one */
+.fx-panel .fx-panel > .fx-panel-body {
+  height: auto;
+  overflow: visible;
+}
+.fx-startside > .fx-panel:not(:nth-child(2)) {
+  min-height: max-content;
+}
+.fx-startside > .fx-panel:not(:nth-child(2)) > .fx-panel-body {
+  overflow: visible;
+}
+.fx-page .fx-startside li > button {
+  white-space: nowrap;
+}
+.fx-page .fx-awards.fx-spread {
+  grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+}
+.fx-awards.fx-spread .fx-badge {
+  width: min(7rem, 14vh);
+  height: min(7rem, 14vh);
+}
+.fx-awards.fx-spread li > span:not(.fx-badge) {
+  font-size: 1.15rem;
+}
+.fx-awards.fx-spread li > b {
+  font-size: 1.8rem;
+}
+.fx-page .fx-hero .fx-name {
+  font-size: min(3.4rem, 3.3vw);
+}
+.fx-advance select {
+  width: 8.4rem;
+}
+/* Small windows */
+@media (max-width: 1180px) {
+  .le[data-photos] .fx-badge[data-big] {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+  .fx-page .le[data-photos]:has([data-group="forwards"]) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+  .fx-page .le[data-photos] .le-group button {
+    gap: 0.35rem;
+    padding: 0.3rem;
+    font-size: 0.85rem;
+  }
+  .fx-page .fx-month em {
+    gap: 0.25rem;
+    font-size: 0.8rem;
+  }
+  .fx-month em .fx-crest {
+    width: 1.9rem;
+  }
+  .fx-page .fx-staff.fx-spread {
+    grid-auto-rows: auto;
+    align-content: start;
+  }
+  .fx-page .fx-staff .fx-badge {
+    width: 3rem;
+    height: 3rem;
+  }
+  .fx-page .fx-duels .fx-badge {
+    display: none;
+  }
+}
+.fx-startside > .fx-panel:not(:nth-child(2)) > .fx-panel-body {
+  flex: none;
+}
+@media (max-width: 1180px) {
+  .fx-page .fx-hero .fx-name {
+    font-size: 2.7vw;
+  }
+  .fx-home-grid .fx-hero-center > :is(span, small) {
+    display: none;
+  }
+  .fx-page .fx-staff li > .fx-staff-do {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+}

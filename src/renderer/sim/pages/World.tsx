@@ -15,6 +15,7 @@ import { worldLeagues } from "../franchise/worldClubs.mts";
 import { ClubCell, nameCol, Team } from "../ui/bits";
 import { keep, openWorld, teamKey, useFranchise, worldKey } from "../ui/store";
 import { WorldClub } from "./WorldClub";
+import { Grid, Panel } from "../ui/Layout";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { Table, type Col } from "../ui/Table";
 
@@ -101,7 +102,7 @@ export function World({ l }: { l: League }) {
         ] satisfies Col<R>[])),
   ];
   return (
-    <>
+    <div className="fx-fill">
       <p className="fx-muted">
         Draft prospects and unsigned picks play here until they sign. The games are worked out from
         strengths, not on the game engine. Points also depend on ice time and linemates, so they are
@@ -127,31 +128,56 @@ export function World({ l }: { l: League }) {
           onChange={setKind}
         />
       </div>
-      <Table<R>
-        key={kind}
-        label="Prospect statistics"
-        rows={rows}
-        id={(r) => r.p.id}
-        size={25}
-        sort={{ key: kind === "Goalies" ? "sv" : "pts", dir: -1 }}
-        empty="Nobody here has played yet."
-        cols={cols}
-      />
-      {(league ? [league] : worldLeagues).map((w) => (
-        <section key={w.id}>
-          <h2>{w.name}</h2>
-          <p className="fx-muted">
-            {w.about}. {w.games} games.
-          </p>
-          <Table
-            label={w.name + " standings"}
-            rows={worldTable(l, w).map((r, i) => ({ ...r, rank: i + 1 }))}
-            id={(r) => r.team}
-            cols={standing}
-          />
-        </section>
-      ))}
-    </>
+      <Grid cols="minmax(0,1.9fr) minmax(0,1fr)">
+        <Table<R>
+          wide
+          key={kind}
+          label="Prospect statistics"
+          rows={rows}
+          id={(r) => r.p.id}
+          size={25}
+          sort={{ key: kind === "Goalies" ? "sv" : "pts", dir: -1 }}
+          empty="Nobody here has played yet."
+          cols={cols}
+        />
+        <Panel title={league ? league.name : "Standings"}>
+          {(league ? [league] : worldLeagues).map((w) => (
+            <section key={w.id} className="fx-worldtable">
+              {!league && (
+                <h3>
+                  <button className="fx-name" onClick={() => keep(worldKey, w.name)}>
+                    {w.name}
+                  </button>
+                </h3>
+              )}
+              <p className="fx-muted">
+                {w.about}. {w.games} games.
+              </p>
+              <table className="fx-table" aria-label={w.name + " standings"}>
+                <thead>
+                  <tr>
+                    {standing.map((c) => (
+                      <th key={c.key}>{c.label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {worldTable(l, w).map((r, i) => (
+                    <tr key={r.team}>
+                      {standing.map((c) => (
+                        <td key={c.key} data-text={c.text || undefined}>
+                          {(c.show ?? c.value)({ ...r, rank: i + 1 })}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))}
+        </Panel>
+      </Grid>
+    </div>
   );
 }
 /** A player's seasons before the main league, on his page */
@@ -161,8 +187,7 @@ export function Outside({ l, p }: { l: League; p: Player }) {
   if (!lines.length && !now) return null;
   const goalie = p.position === "G";
   return (
-    <section>
-      <h2>Junior and college</h2>
+    <Panel title="Junior and college">
       {now && (
         <p className="fx-muted">
           Plays for <Team name={teamOf(p)} /> in the{" "}
@@ -210,6 +235,6 @@ export function Outside({ l, p }: { l: League; p: Player }) {
       ) : (
         <Empty>No games yet.</Empty>
       )}
-    </section>
+    </Panel>
   );
 }

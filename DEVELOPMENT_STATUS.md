@@ -1,6 +1,6 @@
 # Development status
 
-Last updated 2026-12-27. Beta.16 includes M23 and M26. M26 adds league rules to new careers. See [league rules](docs/LEAGUE_RULES.md) for the differences and sources. See `docs/TEAM_PLAN.md` for the current pipeline.
+Last updated 2026-12-27. Beta.16 includes M23 and M26. M26 adds league rules to new careers. See [league rules](docs/LEAGUE_RULES.md) for the differences and sources. M30 makes every page fit the window. See `docs/TEAM_PLAN.md` for the current pipeline.
 
 ## Works, and was checked
 
@@ -8,6 +8,7 @@ Last updated 2026-12-27. Beta.16 includes M23 and M26. M26 adds league rules to 
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
 - BL-003 to BL-015 are fixed. `tests/js/rosterRules.test.cjs` covers the rules, and the main ones were tried in the window.
 - Roster assistant (M17), goalie plan (M18), and player cards, game previews and questions on the page instead of popups (M27). Every page was looked at in the built app with the art folder, the main ones without it. Not tried: draft day with the cards, the questions for arbitration, restoring a copy and replacing a career, and the installed app.
+- Every page fits the window from 1024×768 to 2560×1440 and only boxes scroll (M30). Looked at in the built app. Not looked at: draft day, free agency in July, offers with content, playoffs under way, arbitration and the installed app.
 - First goalies start 54 games in the middle with real lineups, 63 at most. `node scripts/goalielab.mjs 3 --local` measures it on the stand-in engine. The effect on goals is not measured.
 - Careers are copied every month and can be restored.
 - The Windows package starts, plays and saves in an empty data folder.
@@ -32,7 +33,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M1 to M8, M16, M17, M18, M27, J1 to J12, J14, J16 to J19 and M22 are merged. M19, M20 and M21 are merged and M23 is built. M26 passed 467 tests, typecheck and smoke. Three 32-club seeds completed a season and met CPU payroll limits on both opening nights in `node scripts/m26lab.mjs`. The interactive private-account upgrade still needs verification. Next for Michael is M11. jsim19 follows the J sessions. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
+- M1 to M8, M16, M17, M18, M27, J1 to J12, J14, J16 to J19 and M22 are merged. M19, M20, M21 and M23 are merged and M30 is built. M26 passed 467 tests, typecheck and smoke. Three 32-club seeds completed a season and met CPU payroll limits on both opening nights in `node scripts/m26lab.mjs`. The interactive private-account upgrade still needs verification. Next for Michael is M11. jsim19 follows the J sessions. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
 - Live 0.14.0 (M22) plays at NHL 2024–25 levels: goals, shots, save percentage, power play and goals by defensemen. Numbers: `docs/SIMULATION_REALISM.md`. `tunelab.mjs` still prints the NHL 27 column.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 

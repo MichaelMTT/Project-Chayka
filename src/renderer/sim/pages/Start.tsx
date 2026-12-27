@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clubName, recordText2 } from "./text";
 import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
 import { ratingSummary } from "../franchise/localRatings.mts";
@@ -7,15 +7,17 @@ import { checkConfig, createLeague, defaultConfig } from "../franchise/create.mt
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
-import { scenarios } from "../franchise/scenarios.mts";
+import { goalOf, scenarios } from "../franchise/scenarios.mts";
 import { variations, type Variation } from "../franchise/variation.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import type { Config } from "../franchise/types.mts";
-import { longDate, clubOf, seasonLabel } from "../franchise/core.mts";
+import { longDate, clubOf, overall, roster, seasonLabel } from "../franchise/core.mts";
 import { canUseArt, useArt } from "../ui/art";
+import { Grid, Panel, Top } from "../ui/Layout";
 import { ArtFolder } from "../ui/ArtFolder";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Crest, Pick, Tabs } from "../ui/parts";
+import { Badge } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
 import { Backups } from "../ui/Backups";
 import { askFirst, demo, enter, fail, remove, useFranchise } from "../ui/store";
@@ -24,7 +26,8 @@ import { BetaUpdates } from "../ui/BetaUpdates";
 
 export function Start() {
   const art = useArt((s) => s.art);
-  const [making, setMaking] = useState(false);
+  /** The start chosen for a new career, or null while the careers are listed */
+  const [making, setMaking] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const read = () =>
@@ -37,12 +40,11 @@ export function Start() {
         fail(Error("Saved careers could not be read. " + String(e)));
       });
   useEffect(() => void read(), []);
-  if (making) return <Create onBack={() => setMaking(false)} />;
+  if (making) return <Create first={making} onBack={() => setMaking(null)} />;
   return (
     <main className="work fx-page fx-start">
-      <h1>Franchise</h1>
-      <div className="fx-actions">
-        <button className="primary" onClick={() => setMaking(true)}>
+      <Top title="Franchise">
+        <button className="primary" onClick={() => setMaking(ownRules)}>
           New career
         </button>
         <button onClick={() => file.current?.click()}>Import a career</button>
@@ -85,59 +87,97 @@ export function Start() {
             }
           }}
         />
-      </div>
-      <BetaUpdates />
-      <h2>Your careers</h2>
-      {saved && !saved.length && (
-        <p className="fx-empty">No careers yet. Start one, or import a career file.</p>
-      )}
-      <ul className="fx-saves">
-        {saved?.map(({ id, league: l, error }) =>
-          !l ? (
-            <li key={id}>
-              <div>
-                <strong>Damaged career</strong>
-                <span className="fx-muted">{error} Go back to an earlier copy of it.</span>
-                <Backups id={id} open />
-              </div>
-            </li>
-          ) : (
-            <li key={l.id}>
-              <Crest club={clubOf(l, l.user)} size={54} />
-              <div>
-                <strong>{clubName(l, l.user)}</strong>
-                <span>
-                  {l.config.name}, {seasonLabel(l.season)}
-                </span>
-                <span className="fx-muted">
-                  {longDate(l.date)}, {recordText2(l)}
-                </span>
-                <Backups id={l.id} />
-              </div>
-              <button className="primary" onClick={() => loadLeague(l.id).then(enter, fail)}>
-                Continue
-              </button>
-              <Sure
-                ask={`Delete the ${clubName(l, l.user)} career? This cannot be undone.`}
-                yes="Delete"
-                run={() => void remove(l.id).then(read, fail)}
-              >
-                Delete
-              </Sure>
-            </li>
-          ),
-        )}
-      </ul>
-      {canUseArt && (
-        <section>
-          <h2>Your own pictures</h2>
-          <ArtFolder />
-        </section>
-      )}
+      </Top>
+      <Grid cols="minmax(0,1.9fr) minmax(18rem,1fr)">
+        <Panel title="Your careers">
+          {saved && !saved.length && (
+            <p className="fx-empty">No careers yet. Start one, or import a career file.</p>
+          )}
+          <ul className="fx-saves">
+            {saved?.map(({ id, league: l, error }) =>
+              !l ? (
+                <li key={id}>
+                  <div>
+                    <strong>Damaged career</strong>
+                    <span className="fx-muted">{error} Go back to an earlier copy of it.</span>
+                    <Backups id={id} open />
+                  </div>
+                </li>
+              ) : (
+                <li
+                  key={l.id}
+                  data-club
+                  style={{ "--spot": clubOf(l, l.user).field } as CSSProperties}
+                >
+                  <Crest club={clubOf(l, l.user)} size={110} />
+                  <div>
+                    <strong>{clubName(l, l.user)}</strong>
+                    <span>
+                      {l.config.name}, {seasonLabel(l.season)}
+                    </span>
+                    <span className="fx-muted">
+                      {longDate(l.date)}, {recordText2(l)}
+                    </span>
+                    <div className="fx-faces">
+                      {roster(l, l.user)
+                        .sort((a, b) => overall(b) - overall(a))
+                        .slice(0, 7)
+                        .map((p) => (
+                          <span key={p.id} title={p.name}>
+                            <Badge l={l} p={p} size="big" />
+                          </span>
+                        ))}
+                    </div>
+                    <Backups id={l.id} />
+                  </div>
+                  <button className="primary" onClick={() => loadLeague(l.id).then(enter, fail)}>
+                    Continue
+                  </button>
+                  <Sure
+                    ask={`Delete the ${clubName(l, l.user)} career? This cannot be undone.`}
+                    yes="Delete"
+                    run={() => void remove(l.id).then(read, fail)}
+                  >
+                    Delete
+                  </Sure>
+                </li>
+              ),
+            )}
+          </ul>
+        </Panel>
+        <Grid rows="max-content minmax(0,1fr) max-content" className="fx-startside">
+          <Panel title="What a career is">
+            <ul className="fx-notes">
+              <li>Pick a club and run it: roster, lines, contracts, trades, scouting and staff.</li>
+              <li>Simulate to the next game, or watch your games from the bench.</li>
+              <li>An exhibition is one game to watch. Nothing is saved.</li>
+            </ul>
+            <BetaUpdates />
+          </Panel>
+          <Panel title="Scenarios">
+            <ul className="fx-list fx-spread">
+              {scenarios.map((s) => (
+                <li key={s.id}>
+                  <span>
+                    <b>{s.name}</b>
+                    <small className="fx-muted">{goalOf(s)}</small>
+                  </span>
+                  <button onClick={() => setMaking(s.name)}>Open</button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          {canUseArt && (
+            <Panel title="Your own pictures">
+              <ArtFolder />
+            </Panel>
+          )}
+        </Grid>
+      </Grid>
     </main>
   );
 }
-function Create({ onBack }: { onBack: () => void }) {
+function Create({ first, onBack }: { first: string; onBack: () => void }) {
   const art = useArt((s) => s.art);
   const [c, setConfig] = useState<Config>(() => {
     const base: Config = { ...defaultConfig(), variation: "Slight" };
@@ -148,7 +188,7 @@ function Create({ onBack }: { onBack: () => void }) {
   const [own, setOwn] = useState(true);
   const [data, setData] = useState<Checked | null>(null);
   const [error, setError] = useState("");
-  const [start, setStart] = useState(ownRules);
+  const [start, setStart] = useState(first);
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
   const looks = art && looksFor(art, c.clubs);
@@ -226,8 +266,10 @@ function Create({ onBack }: { onBack: () => void }) {
   if (start !== ownRules)
     return (
       <main className="work fx-page">
-        <h1>New career</h1>
-        <Tabs label="Start" list={starts} value={start} onChange={setStart} />
+        <Top
+          title="New career"
+          tabs={<Tabs label="Start" list={starts} value={start} onChange={setStart} />}
+        />
         <ScenarioStart
           name={start}
           config={fixed}
@@ -238,11 +280,22 @@ function Create({ onBack }: { onBack: () => void }) {
     );
   return (
     <main className="work fx-page">
-      <h1>New career</h1>
-      <Tabs label="Start" list={starts} value={start} onChange={setStart} />
-      <div className="fx-create">
-        <section>
-          <h2>Choose your club</h2>
+      <Top
+        title="New career"
+        tabs={<Tabs label="Start" list={starts} value={start} onChange={setStart} />}
+      >
+        <button onClick={onBack}>Back</button>
+        <button className="primary" disabled={wrong.length > 0 || !!busy} onClick={create}>
+          Start career
+        </button>
+      </Top>
+      {(error || wrong[0]) && (
+        <p className="fx-alert" role="alert">
+          {error || wrong[0]}
+        </p>
+      )}
+      <Grid cols="minmax(0,1.7fr) minmax(0,1.35fr)">
+        <Panel title="Choose your club">
           <div className="fx-pickclub">
             {[0, 1, 2, 3].map((d) => (
               <fieldset key={d}>
@@ -261,161 +314,164 @@ function Create({ onBack }: { onBack: () => void }) {
               </fieldset>
             ))}
           </div>
-        </section>
-        <section className="fx-form">
-          <h2>League rules</h2>
-          <label>
-            Name
-            <input value={c.name} maxLength={50} onChange={(e) => put({ name: e.target.value })} />
-          </label>
-          {!data && (
-            <Pick
-              label="Clubs"
-              value={String(c.clubs)}
-              list={["8", "16", "24", "32"]}
-              onChange={(v) =>
-                put({ clubs: +v as Config["clubs"], playoffClubs: Math.min(c.playoffClubs, +v) })
-              }
-            />
-          )}
-          {!data && looks && (
-            <label className="fx-check">
-              <input
-                type="checkbox"
-                checked={own}
-                onChange={(e) => {
-                  setOwn(e.target.checked);
-                  if (c.name === "NHL" || c.name === "Chayka League")
+        </Panel>
+        <Grid rows="minmax(0,2fr) minmax(0,1fr)">
+          <Panel title="League rules">
+            <div className="fx-form fx-rules">
+              <label>
+                Name
+                <input
+                  value={c.name}
+                  maxLength={50}
+                  onChange={(e) => put({ name: e.target.value })}
+                />
+              </label>
+              {!data && (
+                <Pick
+                  label="Clubs"
+                  value={String(c.clubs)}
+                  list={["8", "16", "24", "32"]}
+                  onChange={(v) =>
                     put({
-                      name:
-                        e.target.checked && art && looks && localTeams(art, looks)
-                          ? "NHL"
-                          : "Chayka League",
-                    });
-                }}
-              />{" "}
-              Use the clubs and available players from my art folder
-            </label>
-          )}
-          {number("games", "Games per club")}
-          <Pick
-            label="Playoff clubs"
-            value={String(c.playoffClubs)}
-            list={["4", "8", "16"].filter((x) => +x <= config.clubs)}
-            onChange={(v) => put({ playoffClubs: +v })}
-          />
-          <Pick
-            label="Playoff series"
-            value={String(c.bestOf)}
-            list={["3", "5", "7"]}
-            names={{ 3: "Best of 3", 5: "Best of 5", 7: "Best of 7" }}
-            onChange={(v) => put({ bestOf: +v as Config["bestOf"] })}
-          />
-          <Pick
-            label="Tied after 60 minutes, regular season"
-            value={c.overtime ?? "3v3"}
-            list={Object.keys(overtimes) as Overtime[]}
-            names={Object.fromEntries(Object.entries(overtimes).map(([k, o]) => [k, o.name]))}
-            onChange={(v) => put({ overtime: v === "3v3" ? undefined : v })}
-          />
-          {!!overtimeOf(c).skaters && (
-            <p className="fx-muted">
-              A loss after 60 minutes gives {overtimeOf(c).loserPoint ? "one point" : "no points"}.
-            </p>
-          )}
-          {amount("cap", "Salary cap")}
-          {amount("floor", "Cap floor")}
-          {amount("minimum", "Minimum salary")}
-          {number("capGrowth", "Average cap growth (%)")}
-          <Pick
-            label="Cap growth"
-            value={c.capPath ?? "Steady"}
-            list={["Varied", "Steady"] as const}
-            names={{ Varied: "Different every year", Steady: "The same every year" }}
-            onChange={(capPath) => put({ capPath })}
-          />
-          {number("roster", "Roster size")}
-          {number("draftRounds", "Draft rounds")}
-          {number("startYear", "First season")}
-          <label className="fx-check">
-            <input
-              type="checkbox"
-              checked={c.injuries}
-              onChange={(e) => put({ injuries: e.target.checked })}
-            />{" "}
-            Injuries
-          </label>
-          <label className="fx-check">
-            <input
-              type="checkbox"
-              checked={c.tradeDeadline}
-              onChange={(e) => put({ tradeDeadline: e.target.checked })}
-            />{" "}
-            Trade deadline
-          </label>
-          <h2>Players</h2>
-          <p className="fx-muted">
-            {data
-              ? `${data.file.name}: ${data.file.clubs.length} clubs, ${data.file.players.length} players`
-              : teams
-                ? `NHL · ${teams.length} teams · ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
-                : own && looks
-                  ? "Folder clubs with generated players."
-                  : "Original Project Chayka clubs and players."}
-          </p>
-          {teams && (
-            <>
+                      clubs: +v as Config["clubs"],
+                      playoffClubs: Math.min(c.playoffClubs, +v),
+                    })
+                  }
+                />
+              )}
+              {!data && looks && (
+                <label className="fx-check">
+                  <input
+                    type="checkbox"
+                    checked={own}
+                    onChange={(e) => {
+                      setOwn(e.target.checked);
+                      if (c.name === "NHL" || c.name === "Chayka League")
+                        put({
+                          name:
+                            e.target.checked && art && looks && localTeams(art, looks)
+                              ? "NHL"
+                              : "Chayka League",
+                        });
+                    }}
+                  />{" "}
+                  Use the clubs and available players from my art folder
+                </label>
+              )}
+              {number("games", "Games per club")}
               <Pick
-                label="Differences from real ratings"
-                value={c.variation ?? "Real"}
-                list={Object.keys(variations) as Variation[]}
-                onChange={(variation) => put({ variation })}
+                label="Playoff clubs"
+                value={String(c.playoffClubs)}
+                list={["4", "8", "16"].filter((x) => +x <= config.clubs)}
+                onChange={(v) => put({ playoffClubs: +v })}
               />
-              <p className="fx-muted">{variations[c.variation ?? "Real"].about}</p>
-            </>
-          )}
-          <label className="fx-file">
-            Use your own roster file (.json or .csv)
-            <input
-              type="file"
-              accept=".json,.csv"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                setError("");
-                if (!f) return setData(null);
-                try {
-                  setData(readRosterFile(await f.text(), f.name));
-                } catch (x) {
-                  setData(null);
-                  setError(x instanceof Error ? x.message : String(x));
-                }
-              }}
-            />
-          </label>
-          {data && (
-            <>
-              {" "}
-              {data.notes.map((n) => (
-                <p key={n} className="fx-muted">
-                  {n}
+              <Pick
+                label="Playoff series"
+                value={String(c.bestOf)}
+                list={["3", "5", "7"]}
+                names={{ 3: "Best of 3", 5: "Best of 5", 7: "Best of 7" }}
+                onChange={(v) => put({ bestOf: +v as Config["bestOf"] })}
+              />
+              <Pick
+                label="Tied after 60 minutes, regular season"
+                value={c.overtime ?? "3v3"}
+                list={Object.keys(overtimes) as Overtime[]}
+                names={Object.fromEntries(Object.entries(overtimes).map(([k, o]) => [k, o.name]))}
+                onChange={(v) => put({ overtime: v === "3v3" ? undefined : v })}
+              />
+              {!!overtimeOf(c).skaters && (
+                <p className="fx-muted">
+                  A loss after 60 minutes gives{" "}
+                  {overtimeOf(c).loserPoint ? "one point" : "no points"}.
                 </p>
-              ))}
-              <button onClick={() => setData(null)}>Use default players instead</button>
-            </>
-          )}
-          {(error || wrong[0]) && (
-            <p className="fx-alert" role="alert">
-              {error || wrong[0]}
-            </p>
-          )}
-          <div className="fx-actions">
-            <button className="primary" disabled={wrong.length > 0 || !!busy} onClick={create}>
-              Start career
-            </button>
-            <button onClick={onBack}>Back</button>
-          </div>
-        </section>
-      </div>
+              )}
+              {amount("cap", "Salary cap")}
+              {amount("floor", "Cap floor")}
+              {amount("minimum", "Minimum salary")}
+              {number("capGrowth", "Average cap growth (%)")}
+              <Pick
+                label="Cap growth"
+                value={c.capPath ?? "Steady"}
+                list={["Varied", "Steady"] as const}
+                names={{ Varied: "Different every year", Steady: "The same every year" }}
+                onChange={(capPath) => put({ capPath })}
+              />
+              {number("roster", "Roster size")}
+              {number("draftRounds", "Draft rounds")}
+              {number("startYear", "First season")}
+              <label className="fx-check">
+                <input
+                  type="checkbox"
+                  checked={c.injuries}
+                  onChange={(e) => put({ injuries: e.target.checked })}
+                />{" "}
+                Injuries
+              </label>
+              <label className="fx-check">
+                <input
+                  type="checkbox"
+                  checked={c.tradeDeadline}
+                  onChange={(e) => put({ tradeDeadline: e.target.checked })}
+                />{" "}
+                Trade deadline
+              </label>
+            </div>
+          </Panel>
+          <Panel title="Players">
+            <div className="fx-form">
+              <p className="fx-muted">
+                {data
+                  ? `${data.file.name}: ${data.file.clubs.length} clubs, ${data.file.players.length} players`
+                  : teams
+                    ? `NHL, ${teams.length} teams, ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
+                    : own && looks
+                      ? "Folder clubs with generated players."
+                      : "Original Project Chayka clubs and players."}
+              </p>
+              {teams && (
+                <>
+                  <Pick
+                    label="Differences from real ratings"
+                    value={c.variation ?? "Real"}
+                    list={Object.keys(variations) as Variation[]}
+                    onChange={(variation) => put({ variation })}
+                  />
+                  <p className="fx-muted">{variations[c.variation ?? "Real"].about}</p>
+                </>
+              )}
+              <label className="fx-file">
+                Use your own roster file (.json or .csv)
+                <input
+                  type="file"
+                  accept=".json,.csv"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    setError("");
+                    if (!f) return setData(null);
+                    try {
+                      setData(readRosterFile(await f.text(), f.name));
+                    } catch (x) {
+                      setData(null);
+                      setError(x instanceof Error ? x.message : String(x));
+                    }
+                  }}
+                />
+              </label>
+              {data && (
+                <>
+                  {" "}
+                  {data.notes.map((n) => (
+                    <p key={n} className="fx-muted">
+                      {n}
+                    </p>
+                  ))}
+                  <button onClick={() => setData(null)}>Use default players instead</button>
+                </>
+              )}
+            </div>
+          </Panel>
+        </Grid>
+      </Grid>
     </main>
   );
 }

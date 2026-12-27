@@ -5,6 +5,7 @@ import { gamesOn } from "../franchise/season.mts";
 import { finishText, outcome } from "../franchise/eras.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
+import { Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Pick } from "../ui/parts";
 import { keep, openGame, useFranchise } from "../ui/store";
 import { openSubject, subjectText } from "./Inbox";
@@ -17,7 +18,7 @@ export function Calendar({ l }: { l: League }) {
   const setDate = (day: string) => keep(chosen, `${day} ${l.date}`);
   const plans = useMemo(() => agenda(l), [l]);
   const today = plans.filter((e) => e.date === date);
-  const next = plans.filter((e) => e.date > l.date).slice(0, 6);
+  const next = plans.filter((e) => e.date > l.date).slice(0, 12);
   const [club, setClub] = useState(l.user);
   const month = date.slice(0, 7);
   const first = new Date(month + "-01T12:00:00Z").getUTCDay();
@@ -29,12 +30,12 @@ export function Calendar({ l }: { l: League }) {
   };
   return (
     <main className="work fx-page">
-      <h1>Calendar</h1>
-      <div className="fx-calendar">
-        <section>
-          <div className="fx-actions">
+      <Top
+        title="Calendar"
+        tabs={
+          <>
             <button onClick={() => step(-1)}>Previous month</button>
-            <h2>
+            <h2 className="fx-month-name">
               {new Date(month + "-01T12:00:00Z").toLocaleDateString("en-US", {
                 month: "long",
                 year: "numeric",
@@ -42,14 +43,19 @@ export function Calendar({ l }: { l: League }) {
               })}
             </h2>
             <button onClick={() => step(1)}>Next month</button>
-            <Pick
-              label="Club"
-              value={club}
-              list={l.clubs.map((c) => c.id)}
-              names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
-              onChange={setClub}
-            />
-          </div>
+          </>
+        }
+      >
+        <Pick
+          label="Club"
+          value={club}
+          list={l.clubs.map((c) => c.id)}
+          names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
+          onChange={setClub}
+        />
+      </Top>
+      <div className="fx-grid fx-calendar">
+        <section>
           <div className="fx-month">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
               <b key={d}>{d}</b>
@@ -80,7 +86,10 @@ export function Calendar({ l }: { l: League }) {
                   <span>{i + 1}</span>
                   {foe && (
                     <em>
-                      <Crest club={foe} size={20} /> {home ? "vs" : "at"} {foe.short}
+                      <Crest club={foe} size={48} />
+                      <span>
+                        {home ? "vs" : "at"} {foe.short}
+                      </span>
                     </em>
                   )}
                   {r && (
@@ -99,46 +108,57 @@ export function Calendar({ l }: { l: League }) {
             })}
           </div>
         </section>
-        <section>
-          <h2>{longDate(date)}</h2>
-          <div className="fx-actions">
-            <button onClick={() => setDate(addDays(date, -1))}>Previous day</button>
-            <button onClick={() => setDate(l.date)}>Today</button>
-            <button onClick={() => setDate(addDays(date, 1))}>Next day</button>
-          </div>
-          <Plans list={today} />
-          {games.length ? (
-            <table className="fx-table">
-              <tbody>
-                {games.map((g) => (
-                  <tr key={g.id} data-mine={[g.home, g.away].includes(l.user) || undefined}>
-                    <td>
-                      <ClubCell l={l} id={g.away} />
-                    </td>
-                    <td>{g.result ? `${g.result.score[1]}–${g.result.score[0]}` : "at"}</td>
-                    <td>
-                      <ClubCell l={l} id={g.home} />
-                    </td>
-                    <td>
-                      {g.result ? (
-                        <button onClick={() => openGame(g.id)}>
-                          Report
-                          {g.result.finish === "REG" ? "" : ", " + finishText(g.result.finish)}
-                        </button>
-                      ) : (
-                        <button onClick={() => openGame(g.id)}>Preview</button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <Empty>No games.</Empty>
-          )}
-          <h2>Coming up</h2>
-          {next.length ? <Plans list={next} dated /> : <Empty>Nothing is planned.</Empty>}
-        </section>
+        <div className="fx-fill">
+          <Panel
+            className="fx-day"
+            title={longDate(date)}
+            more={
+              <>
+                <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}>
+                  ‹
+                </button>
+                <button onClick={() => setDate(l.date)}>Today</button>
+                <button aria-label="Next day" onClick={() => setDate(addDays(date, 1))}>
+                  ›
+                </button>
+              </>
+            }
+          >
+            <Plans list={today} />
+            {games.length ? (
+              <table className="fx-table">
+                <tbody>
+                  {games.map((g) => (
+                    <tr key={g.id} data-mine={[g.home, g.away].includes(l.user) || undefined}>
+                      <td>
+                        <ClubCell l={l} id={g.away} />
+                      </td>
+                      <td>{g.result ? `${g.result.score[1]}–${g.result.score[0]}` : "at"}</td>
+                      <td>
+                        <ClubCell l={l} id={g.home} />
+                      </td>
+                      <td>
+                        {g.result ? (
+                          <button onClick={() => openGame(g.id)}>
+                            Report
+                            {g.result.finish === "REG" ? "" : ", " + finishText(g.result.finish)}
+                          </button>
+                        ) : (
+                          <button onClick={() => openGame(g.id)}>Preview</button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <Empty>No games.</Empty>
+            )}
+          </Panel>
+          <Panel title="Coming up">
+            {next.length ? <Plans list={next} dated /> : <Empty>Nothing is planned.</Empty>}
+          </Panel>
+        </div>
       </div>
     </main>
   );

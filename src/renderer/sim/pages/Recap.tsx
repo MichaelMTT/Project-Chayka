@@ -2,10 +2,12 @@ import { useEffect, useRef } from "react";
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { finishText, outcome } from "../franchise/eras.mts";
 import { periodsOf, type Recap as Data, type Stretch } from "../franchise/recap.mts";
-import { clock, recordText, threes } from "../franchise/records.mts";
+import { clock, conferenceOf, recordText, threes } from "../franchise/records.mts";
 import { roundName } from "../franchise/season.mts";
 import type { Game, League } from "../franchise/types.mts";
-import { Person } from "../ui/bits";
+import { ClubCell, Person } from "../ui/bits";
+import { Grid, Panel } from "../ui/Layout";
+import { Badge } from "../ui/PlayerCard";
 import { Crest, Empty } from "../ui/parts";
 import { closeRecap, openGame, showRecaps, useFranchise } from "../ui/store";
 
@@ -18,7 +20,11 @@ const span = (r: Data) =>
       ? shortDate(r.from)
       : `${shortDate(r.from)} to ${shortDate(r.to)}`;
 
-/** What the last simulation brought, on top of the page it was started from */
+/** Whether a recap has anything to show. If not, the page stays as it was. */
+export const hasNews = (r: Data) =>
+  !!(r.champion || r.games.length || r.hurt.length || r.healthy.length || r.recovered.length) ||
+  r.moves.length > 0;
+/** What the last simulation brought, in place of the page it was started from until it is closed */
 export function Recap({ l, r }: { l: League; r: Data }) {
   const recaps = useFranchise((s) => s.recaps);
   const head = useRef<HTMLHeadingElement>(null);
@@ -34,34 +40,32 @@ export function Recap({ l, r }: { l: League; r: Data }) {
           <input type="checkbox" checked={recaps} onChange={(e) => showRecaps(e.target.checked)} />
           Show after simulating
         </label>
-        <button onClick={closeRecap}>Close</button>
+        <button className="primary" onClick={closeRecap}>
+          Close
+        </button>
       </div>
       {r.champion && <p>{clubName(clubOf(l, r.champion))} are champions.</p>}
-      {!r.games.length && !injuries && !r.moves.length ? (
-        <Empty>Your club did not play, and has no injuries or moves to report.</Empty>
-      ) : (
-        <div className="fx-columns">
-          {r.games.length === 1 ? (
-            <OneGame l={l} g={r.games[0]} />
-          ) : r.games.length ? (
-            <Games l={l} r={r} />
-          ) : (
-            <div>
-              <h3>Games</h3>
-              <Empty>Your club did not play.</Empty>
-            </div>
-          )}
-          {(r.best.length > 0 || r.worst.length > 0) && (
-            <div>
-              <Players l={l} title="Best" list={r.best} />
-              <Players l={l} title="Worst" list={r.worst} />
-              <p className="fx-muted">
-                Compared with players of the same position and rating over the same days.
-              </p>
-            </div>
-          )}
-          <div>
-            <h3>Injuries</h3>
+      <div className="fx-grid fx-flowcols">
+        {r.games.length === 1 ? (
+          <OneGame l={l} g={r.games[0]} />
+        ) : r.games.length ? (
+          <Games l={l} r={r} />
+        ) : (
+          <Panel title="Games">
+            <Empty>Your club did not play.</Empty>
+          </Panel>
+        )}
+        {(r.best.length > 0 || r.worst.length > 0) && (
+          <Panel title="Players">
+            <Players l={l} title="Best" list={r.best} />
+            <Players l={l} title="Worst" list={r.worst} />
+            <p className="fx-muted">
+              Compared with players of the same position and rating over the same days.
+            </p>
+          </Panel>
+        )}
+        <Grid rows="minmax(0,1fr) minmax(0,1fr)">
+          <Panel title="Injuries">
             {injuries ? (
               <ul className="fx-list">
                 {r.hurt.map((x) => (
@@ -88,7 +92,8 @@ export function Recap({ l, r }: { l: League; r: Data }) {
             ) : (
               <Empty>No changes.</Empty>
             )}
-            <h3>Moves</h3>
+          </Panel>
+          <Panel title="Moves">
             {r.moves.length ? (
               <ul className="fx-news" tabIndex={0} aria-label="Moves">
                 {r.moves.map((m, i) => (
@@ -101,9 +106,27 @@ export function Recap({ l, r }: { l: League; r: Data }) {
             ) : (
               <Empty>Your club made none.</Empty>
             )}
-          </div>
-        </div>
-      )}
+          </Panel>
+        </Grid>
+        <Panel title={clubOf(l, l.user).conference}>
+          <table className="fx-table fx-spread">
+            <tbody>
+              {conferenceOf(l, clubOf(l, l.user).conference).map((x, i) => (
+                <tr key={x.clubId} data-mine={x.clubId === l.user || undefined}>
+                  <td>{i + 1}</td>
+                  <td data-text>
+                    <ClubCell l={l} id={x.clubId} />
+                  </td>
+                  <td>{recordText(x)}</td>
+                  <td>
+                    <b>{x.pts}</b>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      </div>
     </section>
   );
 }
@@ -115,6 +138,7 @@ function Players({ l, title, list }: { l: League; title: string; list: Stretch[]
       <ul className="fx-list">
         {list.map((x) => (
           <li key={x.id}>
+            {l.players[x.id] && <Badge l={l} p={l.players[x.id]} />}
             <Person l={l} id={x.id} />
             <span>
               {l.players[x.id]?.position === "G"
@@ -132,11 +156,10 @@ function OneGame({ l, g }: { l: League; g: Game }) {
     periods = periodsOf(g);
   return (
     <>
-      <div>
-        <h3>
-          {clubOf(l, g.away).short} {r.score[1]}, {clubOf(l, g.home).short} {r.score[0]}
-          {finishText(r.finish) && ` (${finishText(r.finish)})`}
-        </h3>
+      <Panel
+        title={`${clubOf(l, g.away).short} ${r.score[1]}, ${clubOf(l, g.home).short} ${r.score[0]}${finishText(r.finish) && ` (${finishText(r.finish)})`}`}
+        more={<button onClick={() => openGame(g.id)}>Full report</button>}
+      >
         <table className="fx-table">
           <thead>
             <tr>
@@ -153,7 +176,7 @@ function OneGame({ l, g }: { l: League; g: Game }) {
               <tr key={i}>
                 <td>
                   <span className="fx-club">
-                    <Crest club={clubOf(l, i ? g.away : g.home)} size={20} />
+                    <Crest club={clubOf(l, i ? g.away : g.home)} size={40} />
                     {clubOf(l, i ? g.away : g.home).short}
                   </span>
                 </td>
@@ -173,6 +196,7 @@ function OneGame({ l, g }: { l: League; g: Game }) {
           <ol className="fx-stars">
             {r.stars.map((id) => (
               <li key={id}>
+                {l.players[id] && <Badge l={l} p={l.players[id]} size="big" />}
                 <Person l={l} id={id} />
               </li>
             ))}
@@ -180,12 +204,8 @@ function OneGame({ l, g }: { l: League; g: Game }) {
         ) : (
           <Empty>None were named.</Empty>
         )}
-        <div className="fx-actions">
-          <button onClick={() => openGame(g.id)}>Full report</button>
-        </div>
-      </div>
-      <div>
-        <h3>Goals</h3>
+      </Panel>
+      <Panel title="Goals">
         {r.goals.length ? (
           <ul className="fx-list">
             {r.goals.map((x, i) => (
@@ -193,7 +213,7 @@ function OneGame({ l, g }: { l: League; g: Game }) {
                 <span className="fx-muted">
                   {x.period <= 3 ? "P" + x.period : "OT"} {clock(x.clock)}
                 </span>
-                <b>{clubOf(l, x.clubId).short}</b>
+                <Crest club={clubOf(l, x.clubId)} size={32} />
                 <Person l={l} id={x.player} />
               </li>
             ))}
@@ -201,7 +221,7 @@ function OneGame({ l, g }: { l: League; g: Game }) {
         ) : (
           <Empty>No goals in regulation or overtime.</Empty>
         )}
-      </div>
+      </Panel>
     </>
   );
 }
@@ -209,8 +229,7 @@ function Games({ l, r }: { l: League; r: Data }) {
   const last = r.games.length > 16 ? r.games.slice(-10) : r.games;
   const series = l.series.filter((s) => r.games.some((g) => g.series === s.id));
   return (
-    <div>
-      <h3>{r.games.length} games</h3>
+    <Panel title={`${r.games.length} games`}>
       <dl className="fx-facts">
         {r.regular && (
           <div>
@@ -266,6 +285,7 @@ function Games({ l, r }: { l: League; r: Data }) {
             mark = g.series ? (us > them ? "W" : "L") : outcome(l.config, us, them, x.finish);
           return (
             <button key={g.id} onClick={() => openGame(g.id)}>
+              <Crest club={clubOf(l, home ? g.away : g.home)} size={32} />
               {shortDate(g.date)} {home ? "vs" : "at"} {clubOf(l, home ? g.away : g.home).short}{" "}
               <strong data-outcome={mark}>
                 {mark} {us}–{them}
@@ -274,6 +294,6 @@ function Games({ l, r }: { l: League; r: Data }) {
           );
         })}
       </div>
-    </div>
+    </Panel>
   );
 }

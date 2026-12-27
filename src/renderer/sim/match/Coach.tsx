@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   checkLines,
   defaultTactics,
@@ -73,18 +73,24 @@ export function InstructionTable({
   value,
   onChange,
   ice,
+  onPoint,
+  name,
 }: {
   players: PlayerSheet[];
   value: Record<string, Instruction>;
   /** Ice time instead of the way to play */
   ice?: boolean;
+  /** Tells which player the pointer or the keyboard is on */
+  onPoint?: (id: string) => void;
+  /** The name with a photo, where the page knows the players */
+  name?: (id: string) => ReactNode;
   onChange: (id: string, i: Instruction) => void;
 }) {
   const keys = (Object.keys(instructionChoices) as (keyof Instruction)[]).filter(
     (k) => k in iceNames === !!ice,
   );
   return (
-    <table className="fx-table mx-instructions">
+    <table className="fx-table mx-instructions fx-spread">
       <thead>
         <tr>
           <th>Player</th>
@@ -97,9 +103,9 @@ export function InstructionTable({
         {players
           .filter((p) => p.position !== "G")
           .map((p) => (
-            <tr key={p.id}>
+            <tr key={p.id} onMouseEnter={() => onPoint?.(p.id)} onFocus={() => onPoint?.(p.id)}>
               <td>
-                {p.number} {p.name.split(" ").slice(1).join(" ") || p.name}
+                {name?.(p.id) ?? `${p.number} ${p.name.split(" ").slice(1).join(" ") || p.name}`}
               </td>
               {keys.map((k) => (
                 <td key={k}>
@@ -129,10 +135,12 @@ export function MatchupForm({
   names,
   value,
   onChange,
+  picture,
 }: {
   lines: Lines;
   foe: Lines | null;
   names: (id: string) => string;
+  picture?: (id: string) => ReactNode;
   value: MatchRule[];
   onChange: (r: MatchRule[]) => void;
 }) {
@@ -143,7 +151,7 @@ export function MatchupForm({
     ]);
   const label = (ids: string[]) => ids.map(names).join(", ");
   return (
-    <table className="fx-table">
+    <table className="fx-table fx-spread">
       <thead>
         <tr>
           <th>When they send</th>
@@ -156,7 +164,17 @@ export function MatchupForm({
             <tr key={unit + theirs}>
               <td>
                 {unit === "forwards" ? "Line" : "Pair"} {theirs + 1}
-                {foe && <span className="fx-muted"> {label(foe[unit][theirs])}</span>}
+                {foe && picture && (
+                  <span className="fx-faces">
+                    {foe[unit][theirs].map((id) => (
+                      <span key={id}>
+                        {picture(id)}
+                        {names(id)}
+                      </span>
+                    ))}
+                  </span>
+                )}
+                {foe && !picture && <span className="fx-muted"> {label(foe[unit][theirs])}</span>}
               </td>
               <td>
                 <select

@@ -154,6 +154,9 @@ const tiers: [number, number[]][] = [
 ];
 export const compensation = (l: League, salary: number) =>
   tiers.find(([top]) => salary <= l.config.cap * top)![1];
+/** What a sheet costs by salary: up to `to` a season, these rounds */
+export const sheetCosts = (l: League) =>
+  tiers.map(([top, rounds]) => ({ to: top < 1 ? l.config.cap * top : null, rounds }));
 export const roundsText = (rounds: number[]) =>
   rounds.length
     ? [1, 2, 3]

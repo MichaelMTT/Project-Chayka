@@ -8,8 +8,9 @@ import { feedback, type Note } from "../franchise/feedback.mts";
 import { finishText } from "../franchise/eras.mts";
 import { clock } from "../franchise/records.mts";
 import type { Game, League } from "../franchise/types.mts";
+import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Tabs } from "../ui/parts";
-import { PlayerList } from "../ui/PlayerCard";
+import { Badge, PlayerList } from "../ui/PlayerCard";
 import { Person } from "../ui/bits";
 import { back, go, reopen, replayGame, useFranchise } from "../ui/store";
 
@@ -51,8 +52,7 @@ function Feedback({ match, side }: { match: MatchController; side: "home" | "awa
     [match, side],
   );
   const list = (title: string, notes: Note[], none: string) => (
-    <section>
-      <h2>{title}</h2>
+    <Panel title={title}>
       {notes.length ? (
         <ul className="fx-notes">
           {notes.map((n) => (
@@ -69,13 +69,13 @@ function Feedback({ match, side }: { match: MatchController; side: "home" | "awa
       ) : (
         <Empty>{none}</Empty>
       )}
-    </section>
+    </Panel>
   );
   return (
-    <div className="fx-columns">
+    <Grid rows="minmax(0,1fr) minmax(0,1fr)">
       {list("What worked", good, "Nothing stood out.")}
       {list("What did not", bad, "Nothing stood out.")}
-    </div>
+    </Grid>
   );
 }
 export function GamePage({ l, game }: { l: League; game: Game }) {
@@ -87,81 +87,93 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
   const state = match?.tape.state(match.tape.end);
   return (
     <main className="work fx-page">
-      <div className="fx-actions">
+      <Top
+        title={
+          <span className="fx-final">
+            <Crest club={clubOf(l, game.away)} size={64} />
+            {clubOf(l, game.away).short} {r.score[1]}, {clubOf(l, game.home).short} {r.score[0]}
+            {r.finish !== "REG" && ` (${finishText(r.finish)})`}
+            <Crest club={clubOf(l, game.home)} size={64} />
+          </span>
+        }
+        note={`${longDate(game.date)}. ${r.preview ? `Played on the preview engine (${r.engine}).` : `Engine: ${r.engine}.`}`}
+        tabs={
+          own &&
+          match && (
+            <Tabs
+              label="Game report"
+              list={["Summary", "Moments", "Players", "Analytics"] as const}
+              value={tab}
+              onChange={setTab}
+            />
+          )
+        }
+      >
         <button onClick={back}>Back</button>
         {own && (
           <button className="primary" disabled={!match} onClick={() => void replayGame(game)}>
             Watch the game
           </button>
         )}
-      </div>
-      <h1>
-        {clubOf(l, game.away).short} {r.score[1]}, {clubOf(l, game.home).short} {r.score[0]}
-        {r.finish !== "REG" && ` (${finishText(r.finish)})`}
-      </h1>
-      <p className="fx-muted">
-        {longDate(game.date)}.{" "}
-        {r.preview ? `Played on the preview engine (${r.engine}).` : `Engine: ${r.engine}.`}
-      </p>
-      {own && match && (
-        <Tabs
-          label="Game report"
-          list={["Summary", "Moments", "Players", "Analytics"] as const}
-          value={tab}
-          onChange={setTab}
-        />
-      )}
-      {tab === "Summary" && match && (
-        <Feedback match={match} side={game.home === l.user ? "home" : "away"} />
-      )}
+      </Top>
       {(tab === "Summary" || !match) && (
-        <div className="fx-columns">
-          <section>
-            <h2>Scoring</h2>
-            {r.goals.length ? (
-              <table className="fx-table">
-                <tbody>
-                  {r.goals.map((g, i) => (
-                    <tr key={i}>
-                      <td>
-                        {periodName(g.period, !!game.series)} {clock(g.clock)}
-                      </td>
-                      <td>
-                        <span className="fx-club">
-                          <Crest club={clubOf(l, g.clubId)} size={20} />
-                          {clubOf(l, g.clubId).short}
-                        </span>
-                      </td>
-                      <td data-text>
-                        <Person l={l} id={g.player} />
-                        <span className="fx-muted">
-                          {g.assists.length ? " from " : " unassisted"}
-                          {g.assists.map((a, i) => (
-                            <Fragment key={a}>
-                              {i > 0 && ", "}
-                              <Person l={l} id={a} />
-                            </Fragment>
-                          ))}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <Empty>No goals in regulation or overtime.</Empty>
-            )}
-            <h3>Three stars</h3>
-            {r.stars.map((id) =>
-              l.players[id] ? (
-                <PlayerList key={id} l={l} list={[l.players[id]]} />
+        <Grid
+          cols={
+            match
+              ? "minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,1fr)"
+              : "minmax(0,1.3fr) minmax(0,1fr)"
+          }
+        >
+          <Grid rows="minmax(0,2fr) minmax(0,1fr)">
+            <Panel title="Scoring">
+              {r.goals.length ? (
+                <table className="fx-table fx-spread">
+                  <tbody>
+                    {r.goals.map((g, i) => (
+                      <tr key={i}>
+                        <td>
+                          {periodName(g.period, !!game.series)} {clock(g.clock)}
+                        </td>
+                        <td>
+                          <span className="fx-club">
+                            <Crest club={clubOf(l, g.clubId)} size={20} />
+                            {clubOf(l, g.clubId).short}
+                          </span>
+                        </td>
+                        <td data-text className="fx-scorer">
+                          {l.players[g.player] && (
+                            <Badge l={l} p={l.players[g.player]} size="small" />
+                          )}
+                          <Person l={l} id={g.player} />
+                          <span className="fx-muted">
+                            {g.assists.length ? " from " : " unassisted"}
+                            {g.assists.map((a, i) => (
+                              <Fragment key={a}>
+                                {i > 0 && ", "}
+                                <Person l={l} id={a} />
+                              </Fragment>
+                            ))}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               ) : (
-                <Empty key={id}>Retired player</Empty>
-              ),
-            )}
-          </section>
-          <section>
-            <h2>Team statistics</h2>
+                <Empty>No goals in regulation or overtime.</Empty>
+              )}
+            </Panel>
+            <Panel title="Three stars">
+              {r.stars.map((id) =>
+                l.players[id] ? (
+                  <PlayerList key={id} l={l} list={[l.players[id]]} />
+                ) : (
+                  <Empty key={id}>Retired player</Empty>
+                ),
+              )}
+            </Panel>
+          </Grid>
+          <Panel title="Team statistics">
             {state && match ? (
               <>
                 <ScoreGrid state={state} setup={match.setup} />
@@ -184,18 +196,19 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
                 )}
               </>
             )}
-          </section>
-        </div>
+          </Panel>
+          {match && <Feedback match={match} side={game.home === l.user ? "home" : "away"} />}
+        </Grid>
       )}
       {tab === "Moments" && match && <Moments match={match} user={l.user} />}
       {tab === "Players" && match && state && (
-        <div className="fx-columns">
+        <Grid cols="minmax(0,1fr) minmax(0,1fr)">
           {[1, 0].map((i) => (
-            <section key={i}>
+            <Panel key={i} label={match.setup.teams[i].name}>
               <PlayerLines state={state} setup={match.setup} side={i as 0 | 1} />
-            </section>
+            </Panel>
           ))}
-        </div>
+        </Grid>
       )}
       {tab === "Analytics" && match && (
         <Reports

@@ -2023,10 +2023,6 @@ ol.fx-list li:not(:has(*))::before {
 .fx-page .ax-reports {
   grid-template-columns: minmax(0, 1fr);
 }
-.fx-page .ax-plot,
-.fx-page .ax-chart {
-  max-width: min(100%, calc((100dvh - 19rem) * 2.26));
-}
 .fx-page .ax-split {
   grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
 }
@@ -2191,11 +2187,6 @@ ol.fx-list li:not(:has(*))::before {
   font: 700 1.2rem/1.1 var(--bl-display);
 }
 /* Large monitors: grow the type instead of leaving half the screen empty. */
-@media (min-width: 140rem) and (min-height: 75rem) {
-  html {
-    font-size: 125%;
-  }
-}
 .fx-bracket {
   display: grid;
   grid-auto-flow: column;
@@ -2291,25 +2282,8 @@ form.fx-talks {
 }
 
 /* Player cards, previews and questions on the page */
-.fx-stage {
-  container-type: inline-size;
-}
 .fx-stage > div > div {
   min-width: 0;
-}
-.fx-stage .fx-spot {
-  display: none;
-}
-@container (min-width: 62rem) {
-  .fx-stage > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 23rem;
-    gap: 1.4rem;
-    align-items: start;
-  }
-  .fx-stage .fx-spot {
-    display: grid;
-  }
 }
 .fx-sheet tr[data-opens] {
   cursor: pointer;
@@ -2822,15 +2796,6 @@ form.fx-talks {
 }
 .fx-page .fx-duels span:not(.fx-badge) {
   font-size: 0.88rem;
-}
-/* Sections of uneven length, without holes between them */
-.fx-flow {
-  columns: 21rem;
-  column-gap: clamp(1.2rem, 2.2vw, 3rem);
-}
-.fx-page .fx-flow > section {
-  break-inside: avoid;
-  margin-bottom: 1.6rem;
 }
 .fx-verdict .fx-spot {
   margin-top: 1rem;

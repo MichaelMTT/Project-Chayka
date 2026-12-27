@@ -12,6 +12,7 @@ import "../styles/broadcast.css";
 import "../styles/arena.css";
 import "../styles/rink.css";
 import "./sim.css";
+import "./layout.css";
 import { App } from "./App";
 import { readArt } from "./ui/art";
 import { pooled } from "./engine/pool.mts";

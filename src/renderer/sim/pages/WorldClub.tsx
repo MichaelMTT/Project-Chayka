@@ -3,6 +3,7 @@ import { threes } from "../franchise/records.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { inWorld, leagueOfTeam, teamOf, worldGames, worldTable } from "../franchise/world.mts";
 import { ClubCell, nameCol, Team } from "../ui/bits";
+import { Grid, Panel } from "../ui/Layout";
 import { Empty } from "../ui/parts";
 import { openWorld } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
@@ -66,7 +67,7 @@ export function WorldClub({ l, team }: { l: League; team: string }) {
     },
   ];
   return (
-    <>
+    <div className="fx-fill">
       <h2>{team}</h2>
       <p className="fx-muted">
         <button className="fx-name" onClick={() => openWorld(league.name)}>
@@ -79,65 +80,69 @@ export function WorldClub({ l, team }: { l: League; team: string }) {
         Only draft prospects, unsigned picks and young free agents are listed. The other players
         have no names.
       </p>
-      <Table<R>
-        label="Skaters"
-        rows={own.filter((r) => r.p.position !== "G")}
-        id={(r) => r.p.id}
-        sort={{ key: "pts", dir: -1 }}
-        empty="Nobody the career knows plays here now."
-        cols={skaters}
-      />
-      {own.some((r) => r.p.position === "G") && (
-        <Table<R>
-          label="Goalies"
-          rows={own.filter((r) => r.p.position === "G")}
-          id={(r) => r.p.id}
-          sort={{ key: "gp", dir: -1 }}
-          cols={goalies}
-        />
-      )}
-      <div className="fx-columns">
-        <section>
-          <h2>Next games</h2>
-          {next.length ? (
-            <ul className="fx-list">
-              {next.map((g) => (
-                <li key={g.id}>
-                  <span>{longDate(g.date)}</span>
-                  <span>
-                    {g.home === team ? "Home to " : "At "}
-                    <Team name={g.home === team ? g.away : g.home} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>The season is over.</Empty>
-          )}
-        </section>
-        <section>
-          <h2>Played here before</h2>
-          <Table
-            label="Played here before"
-            rows={left}
+      <Grid cols="minmax(0,1.7fr) minmax(0,1fr)">
+        <Grid
+          rows={own.some((r) => r.p.position === "G") ? "minmax(0,2.4fr) minmax(0,1fr)" : undefined}
+        >
+          <Table<R>
+            label="Skaters"
+            rows={own.filter((r) => r.p.position !== "G")}
             id={(r) => r.p.id}
-            size={10}
-            empty="Nobody has moved on yet."
-            cols={[
-              nameCol(l),
-              { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
-              { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
-              {
-                key: "club",
-                label: "Club",
-                text: true,
-                value: (r) => (r.p.clubId ? clubOf(l, r.p.clubId).short : ""),
-                show: (r) => <ClubCell l={l} id={r.p.clubId} />,
-              },
-            ]}
+            sort={{ key: "pts", dir: -1 }}
+            empty="Nobody the career knows plays here now."
+            cols={skaters}
           />
-        </section>
-      </div>
-    </>
+          {own.some((r) => r.p.position === "G") && (
+            <Table<R>
+              label="Goalies"
+              rows={own.filter((r) => r.p.position === "G")}
+              id={(r) => r.p.id}
+              sort={{ key: "gp", dir: -1 }}
+              cols={goalies}
+            />
+          )}
+        </Grid>
+        <Grid rows="minmax(0,1fr) minmax(0,1.6fr)">
+          <Panel title="Next games">
+            {next.length ? (
+              <ul className="fx-list">
+                {next.map((g) => (
+                  <li key={g.id}>
+                    <span>{longDate(g.date)}</span>
+                    <span>
+                      {g.home === team ? "Home to " : "At "}
+                      <Team name={g.home === team ? g.away : g.home} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>The season is over.</Empty>
+            )}
+          </Panel>
+          <Panel title="Played here before">
+            <Table
+              label="Played here before"
+              rows={left}
+              id={(r) => r.p.id}
+              size={10}
+              empty="Nobody has moved on yet."
+              cols={[
+                nameCol(l),
+                { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+                { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
+                {
+                  key: "club",
+                  label: "Club",
+                  text: true,
+                  value: (r) => (r.p.clubId ? clubOf(l, r.p.clubId).short : ""),
+                  show: (r) => <ClubCell l={l} id={r.p.clubId} />,
+                },
+              ]}
+            />
+          </Panel>
+        </Grid>
+      </Grid>
+    </div>
   );
 }

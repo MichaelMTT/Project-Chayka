@@ -5,6 +5,7 @@ import { percent, points, recordText, threes } from "../franchise/records.mts";
 import { linesNow, stageOf } from "../franchise/season.mts";
 import type { Game, League, Player } from "../franchise/types.mts";
 import { Form, PlayerList, Badge } from "../ui/PlayerCard";
+import { Grid, Panel } from "../ui/Layout";
 import { Crest, Empty, Versus } from "../ui/parts";
 import { back, openClub, openGame, openPlayer } from "../ui/store";
 
@@ -84,23 +85,19 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
         : "On waivers";
   return (
     <main className="work fx-page">
-      <div className="fx-actions">
-        <button onClick={back}>Back</button>
-      </div>
       <h1 className="sr-only">
         {clubName(clubOf(l, g.away))} at {clubName(clubOf(l, g.home))}
       </h1>
       <Matchup l={l} g={g}>
         <strong>{g.date === l.date ? "Tonight" : shortDate(g.date)}</strong>
         <span>{stageOf(l, g)}</span>
+        <button onClick={back}>Back</button>
       </Matchup>
-      <div className="fx-columns">
-        <section>
-          <h2>Who to watch</h2>
+      <Grid cols="minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)">
+        <Panel title="Who to watch">
           <WhoToWatch l={l} away={g.away} home={g.home} />
-        </section>
-        <section>
-          <h2>This season</h2>
+        </Panel>
+        <Panel title="This season">
           <Versus label="Points" a={rows[0].pts} b={rows[1].pts} colors={colors} />
           {(
             [
@@ -131,6 +128,8 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
             <ul className="fx-list">
               {before.map((x) => (
                 <li key={x.id}>
+                  <Crest club={clubOf(l, x.away)} size={28} />
+                  <Crest club={clubOf(l, x.home)} size={28} />
                   <span>
                     {clubOf(l, x.away).short} {x.result!.score[1]}, {clubOf(l, x.home).short}{" "}
                     {x.result!.score[0]}
@@ -142,9 +141,8 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
           ) : (
             <Empty>They have not met yet.</Empty>
           )}
-        </section>
-        <section>
-          <h2>Not playing</h2>
+        </Panel>
+        <Panel title="Not playing">
           {sides.map((id) => {
             const out = roster(l, id).filter((p) => !available(l, p));
             const stats = linesNow(l, id);
@@ -166,8 +164,8 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
           <p className="fx-muted">
             As things are on {longDate(l.date)}. Injuries and lines can change before the game.
           </p>
-        </section>
-      </div>
+        </Panel>
+      </Grid>
     </main>
   );
 }

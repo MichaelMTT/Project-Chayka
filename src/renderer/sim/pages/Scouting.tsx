@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { shortDate } from "../franchise/core.mts";
+import { clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
 import { classText, classView } from "../franchise/draftClass.mts";
 import { entryDeal } from "../franchise/market.mts";
@@ -7,10 +7,19 @@ import { nations } from "../franchise/names.mts";
 import { assignScout, covered, rankListed, shortlist, sortListed } from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { basicCols, nameCol, potentialCol } from "../ui/bits";
-import { Pick, Tabs } from "../ui/parts";
+import { Grid, Panel, Top } from "../ui/Layout";
+import { Crest, Empty, Flag, Pick, Tabs } from "../ui/parts";
 import { act, openPlayer, use, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
-import { aboutCols, button, mineCol, ProspectList, rankCol, useBoard } from "./ProspectBoard";
+import {
+  aboutCols,
+  button,
+  mineCol,
+  ProspectList,
+  rankCol,
+  Suggested,
+  useBoard,
+} from "./ProspectBoard";
 import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
 export { span };
@@ -68,24 +77,26 @@ export function Scouting({ l }: { l: League }) {
     )),
     button("compare", compareButton),
   ];
+  const unsigned = Object.values(l.players).filter(
+    (p) => p.clubId === l.user && p.status === "rights",
+  );
   return (
     <main className="work fx-page">
-      <div className="fx-head">
-        <h1>Scouting</h1>
-        <span className="fx-muted">
-          {l.season + 1} draft, {shortDate(seasonDates(l.season).draft)}
-          {view && ". " + classText(view)}
-        </span>
-      </div>
-      <Tabs
-        label="Scouting"
-        list={tabs}
-        value={tab}
-        onChange={setTab}
-        names={{
-          Shortlist: own.length ? `Shortlist (${own.length})` : undefined,
-          Compare: compared.length ? `Compare (${compared.length})` : undefined,
-        }}
+      <Top
+        title="Scouting"
+        note={`${l.season + 1} draft, ${shortDate(seasonDates(l.season).draft)}${view ? ". " + classText(view) : ""}`}
+        tabs={
+          <Tabs
+            label="Scouting"
+            list={tabs}
+            value={tab}
+            onChange={setTab}
+            names={{
+              Shortlist: own.length ? `Shortlist (${own.length})` : undefined,
+              Compare: compared.length ? `Compare (${compared.length})` : undefined,
+            }}
+          />
+        }
       />
       {tab === "Prospects" && (
         <ProspectList l={l} of={of}>
@@ -95,122 +106,230 @@ export function Scouting({ l }: { l: League }) {
           </span>
         </ProspectList>
       )}
-      {tab === "Shortlist" && (
-        <>
-          <div className="fx-actions">
-            <button disabled={own.length < 2} onClick={() => act(sortListed)}>
-              Use the scouts' order
-            </button>
-            <span className="fx-muted">
-              Your own ranking. The assistant drafts in this order if you let it finish the draft.
-              The list ends with the draft.
-            </span>
+      {tab === "Shortlist" && !own.length && (
+        <Panel
+          title="Nobody is on your shortlist yet. Start with the scouts' highest"
+          className="fx-fill"
+        >
+          <Suggested tiles rows={of.board} l={l} action={listButton} />
+        </Panel>
+      )}
+      {tab === "Shortlist" && own.length > 0 && (
+        <Grid cols="minmax(0,2.4fr) minmax(18rem,1fr)">
+          <div className="fx-fill">
+            <div className="fx-actions">
+              <button disabled={own.length < 2} onClick={() => act(sortListed)}>
+                Use the scouts' order
+              </button>
+              <span className="fx-muted">
+                Your own ranking. The assistant drafts in this order if you let it finish the draft.
+                The list ends with the draft.
+              </span>
+            </div>
+            <Table
+              label="Shortlist"
+              rows={own}
+              id={(r) => r.p.id}
+              sort={{ key: "mine", dir: -1 }}
+              cols={ownCols}
+            />
           </div>
-          <Table
-            label="Shortlist"
-            rows={own}
-            id={(r) => r.p.id}
-            sort={{ key: "mine", dir: -1 }}
-            cols={ownCols}
-            empty="Nobody is on your shortlist. Add prospects from the Prospects tab."
-          />
-        </>
+          <Panel title="The scouts' highest, not on your list">
+            <Suggested rows={of.board.filter((r) => !r.mine)} l={l} action={listButton} />
+          </Panel>
+        </Grid>
       )}
       {tab === "Compare" && (
-        <ProspectCompare
-          l={l}
-          rows={compared}
-          actions={(r) => (
-            <span className="fx-move">
-              {listButton(r)}
-              <button aria-label={`Remove ${r.p.name}`} onClick={() => compare(r.p.id)}>
-                Remove
-              </button>
-            </span>
-          )}
-        />
+        <Grid cols="minmax(0,2.6fr) minmax(18rem,1fr)">
+          <ProspectCompare
+            l={l}
+            // Something to look at until two are chosen: the scouts' first three
+            rows={compared.length > 1 ? compared : of.board.slice(0, 3)}
+            note={
+              compared.length > 1
+                ? undefined
+                : compared.length
+                  ? `${compared[0].p.name} is chosen. Choose one more. Until then these are the scouts' first three.`
+                  : "The scouts' first three. Choose your own from the list, up to 4."
+            }
+            actions={(r) => (
+              <span className="fx-move">
+                {listButton(r)}
+                {compared.includes(r) ? (
+                  <button aria-label={`Remove ${r.p.name}`} onClick={() => compare(r.p.id)}>
+                    Remove
+                  </button>
+                ) : (
+                  compareButton(r)
+                )}
+              </span>
+            )}
+          />
+          <Panel title="Add a prospect">
+            <Suggested
+              rows={[...own, ...of.board.filter((r) => !r.mine)].filter(
+                (r) => !compared.includes(r),
+              )}
+              l={l}
+              action={compareButton}
+            />
+          </Panel>
+        </Grid>
       )}
       {tab === "Scouts" && (
-        <>
-          <p className="fx-muted">
-            Four prospects a day for each scout. The fewer an assignment covers, the sooner ranges
-            narrow. When everyone there is known, the scout helps out everywhere.
-          </p>
-          <Table
-            label="Scouts"
-            rows={l.staff.filter((s) => s.clubId === l.user && s.role === "Scout")}
-            id={(s) => s.id}
-            empty="You have no scouts. Hire one on the Staff page."
-            cols={[
-              { key: "name", label: "Scout", text: true, value: (s) => s.name },
-              { key: "rating", label: "Rating", value: (s) => s.rating },
-              {
-                key: "where",
-                label: "Assignment",
-                text: true,
-                value: (s) => l.scouting.assigned[s.id] ?? "Everywhere",
-                show: (s) => (
-                  <Pick
-                    hide
-                    label={`Assignment for ${s.name}`}
-                    value={l.scouting.assigned[s.id] ?? "Everywhere"}
-                    list={["Everywhere", "Shortlist", ...nations]}
-                    onChange={(w) => use(assignScout(l, s.id, w))}
-                  />
-                ),
-              },
-              {
-                key: "size",
-                label: "Prospects",
-                title: "How many prospects the assignment covers",
-                value: (s) => covered(l, l.scouting.assigned[s.id] ?? "Everywhere").length,
-              },
-              {
-                key: "known",
-                label: "Scouted",
-                title: "Average over the prospects the assignment covers",
-                value: (s) => progress(l, l.scouting.assigned[s.id] ?? "Everywhere"),
-                show: (s) => {
-                  const v = progress(l, l.scouting.assigned[s.id] ?? "Everywhere");
-                  return v === null ? "—" : v + "%";
+        <Grid cols="minmax(0,1.7fr) minmax(0,1fr)">
+          <div className="fx-fill">
+            <p className="fx-muted">
+              Four prospects a day for each scout. The fewer an assignment covers, the sooner ranges
+              narrow. When everyone there is known, the scout helps out everywhere.
+            </p>
+            <Table
+              label="Scouts"
+              rows={l.staff.filter((s) => s.clubId === l.user && s.role === "Scout")}
+              id={(s) => s.id}
+              empty="You have no scouts. Hire one on the Staff page."
+              cols={[
+                { key: "name", label: "Scout", text: true, value: (s) => s.name },
+                { key: "rating", label: "Rating", value: (s) => s.rating },
+                {
+                  key: "where",
+                  label: "Assignment",
+                  text: true,
+                  value: (s) => l.scouting.assigned[s.id] ?? "Everywhere",
+                  show: (s) => (
+                    <Pick
+                      hide
+                      label={`Assignment for ${s.name}`}
+                      value={l.scouting.assigned[s.id] ?? "Everywhere"}
+                      list={["Everywhere", "Shortlist", ...nations]}
+                      onChange={(w) => use(assignScout(l, s.id, w))}
+                    />
+                  ),
                 },
+                {
+                  key: "size",
+                  label: "Prospects",
+                  title: "How many prospects the assignment covers",
+                  value: (s) => covered(l, l.scouting.assigned[s.id] ?? "Everywhere").length,
+                },
+                {
+                  key: "known",
+                  label: "Scouted",
+                  title: "Average over the prospects the assignment covers",
+                  value: (s) => progress(l, l.scouting.assigned[s.id] ?? "Everywhere"),
+                  show: (s) => {
+                    const v = progress(l, l.scouting.assigned[s.id] ?? "Everywhere");
+                    return v === null ? "—" : v + "%";
+                  },
+                },
+              ]}
+            />
+          </div>
+          <Panel title="How much is known">
+            <Coverage l={l} />
+          </Panel>
+        </Grid>
+      )}
+      {tab === "Unsigned picks" && !unsigned.length && (
+        <Panel title="No unsigned picks now. These are the picks you hold" className="fx-fill">
+          <PicksHeld l={l} years />
+        </Panel>
+      )}
+      {tab === "Unsigned picks" && unsigned.length > 0 && (
+        <Grid cols="minmax(0,3fr) minmax(17rem,1fr)">
+          <Table
+            label="Unsigned picks"
+            rows={unsigned.map((p) => ({ p }))}
+            id={(r) => r.p.id}
+            empty="You hold no unsigned rights."
+            cols={[
+              nameCol(l),
+              ...basicCols<{ p: Player }>(l),
+              potentialCol(l),
+              {
+                key: "from",
+                label: "Drafted",
+                text: true,
+                value: (r) =>
+                  r.p.drafted ? `${r.p.drafted.year}, ${r.p.drafted.overall} overall` : "—",
+              },
+              {
+                key: "deal",
+                label: "",
+                value: () => null,
+                show: (r) => (
+                  <button onClick={() => openPlayer(r.p.id)}>
+                    {entryDeal(r.p) ? "Offer entry-level deal" : "Negotiate"}
+                  </button>
+                ),
               },
             ]}
           />
-        </>
-      )}
-      {tab === "Unsigned picks" && (
-        <Table
-          label="Unsigned picks"
-          rows={Object.values(l.players)
-            .filter((p) => p.clubId === l.user && p.status === "rights")
-            .map((p) => ({ p }))}
-          id={(r) => r.p.id}
-          empty="You hold no unsigned rights."
-          cols={[
-            nameCol(l),
-            ...basicCols<{ p: Player }>(l),
-            potentialCol(l),
-            {
-              key: "from",
-              label: "Drafted",
-              text: true,
-              value: (r) =>
-                r.p.drafted ? `${r.p.drafted.year}, ${r.p.drafted.overall} overall` : "—",
-            },
-            {
-              key: "deal",
-              label: "",
-              value: () => null,
-              show: (r) => (
-                <button onClick={() => openPlayer(r.p.id)}>
-                  {entryDeal(r.p) ? "Offer entry-level deal" : "Negotiate"}
-                </button>
-              ),
-            },
-          ]}
-        />
+          <Panel title="Picks you hold">
+            <PicksHeld l={l} />
+          </Panel>
+        </Grid>
       )}
     </main>
+  );
+}
+/** What the scouts know about the prospects of every nation */
+function Coverage({ l }: { l: League }) {
+  const rows = ["Everywhere", ...nations]
+    .map((where) => ({ where, count: covered(l, where).length, known: progress(l, where) }))
+    .filter((r) => r.count);
+  if (!rows.length) return <Empty>The next draft class arrives at training camp.</Empty>;
+  return (
+    <ul className="fx-bars fx-spread">
+      {rows.map((r) => (
+        <li key={r.where}>
+          <span>
+            {r.where !== "Everywhere" && <Flag nation={r.where} size={26} />}
+            {r.where}
+          </span>
+          <i>
+            <i style={{ width: (r.known ?? 0) + "%" }} />
+          </i>
+          <b>{r.known}%</b>
+          <small className="fx-muted">
+            {r.count} prospect{r.count > 1 && "s"}
+          </small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+/** The draft picks the user owns, soonest first */
+export function PicksHeld({ l, years }: { l: League; years?: boolean }) {
+  const picks = l.picks
+    .filter((k) => k.owner === l.user && (!l.draft || k.year > l.season + 1))
+    .sort((a, b) => a.year - b.year || a.round - b.round);
+  if (!picks.length) return <Empty>You hold no picks.</Empty>;
+  if (years)
+    return (
+      <div className="fx-grid fx-flowcols fx-years">
+        {[...new Set(picks.map((k) => k.year))].map((year) => (
+          <section key={year}>
+            <h3>{year}</h3>
+            <PickList l={l} picks={picks.filter((k) => k.year === year)} spread />
+          </section>
+        ))}
+      </div>
+    );
+  return <PickList l={l} picks={picks} />;
+}
+function PickList({ l, picks, spread }: { l: League; picks: League["picks"]; spread?: boolean }) {
+  return (
+    <ul className={spread ? "fx-list fx-spread" : "fx-list"}>
+      {picks.map((k) => (
+        <li key={k.id}>
+          <Crest club={clubOf(l, k.original)} size={34} />
+          <b>{spread ? `Round ${k.round}` : `${k.year}, round ${k.round}`}</b>
+          <span>
+            {k.original === l.user ? "Your own" : `From ${clubName(clubOf(l, k.original))}`}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

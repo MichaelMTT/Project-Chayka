@@ -10,6 +10,7 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
+import { officeOf } from "../franchise/office.mts";
 import {
   conferenceOf,
   points,
@@ -22,6 +23,7 @@ import { blocker, nextUserGame, linesNow, stageOf, userGame } from "../franchise
 import type { Game, League, Player, SeasonLine } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { PlayerList, Portrait } from "../ui/PlayerCard";
+import { Grid, Panel } from "../ui/Layout";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
 import { HomeInbox } from "./Inbox";
@@ -38,8 +40,8 @@ export function Home({ l }: { l: League }) {
   const mine = l.schedule.filter((g) => [g.home, g.away].includes(l.user));
   const at = mine.findIndex((g) => !g.result);
   const strip = mine.slice(
-    Math.max(0, (at < 0 ? mine.length : at) - 5),
-    (at < 0 ? mine.length : at) + 6,
+    Math.max(0, (at < 0 ? mine.length : at) - 4),
+    (at < 0 ? mine.length : at) + 5,
   );
   const own = clubOf(l, l.user);
   const cap = payroll(l, l.user);
@@ -57,7 +59,6 @@ export function Home({ l }: { l: League }) {
     .filter((x) => x.p.position === "G")
     .sort((a, b) => b.s.gp - a.s.gp)
     .slice(0, 2);
-  const star = skaters[0];
   const best = roster(l, l.user)
     .sort((a, b) => overall(b) - overall(a))
     .slice(0, 5);
@@ -80,77 +81,77 @@ export function Home({ l }: { l: League }) {
           ))}
         </div>
       )}
-      {show && (
-        <Matchup l={l} g={show}>
-          <strong>
-            {today
-              ? "Tonight"
-              : show.result
-                ? show.result.score[1] + "–" + show.result.score[0]
-                : shortDate(show.date)}
-          </strong>
-          <span>{stageOf(l, show)}</span>
-          {today ? (
-            <>
-              <button
-                className="primary"
-                disabled={!!busy || !!stop}
-                onClick={() => void watchGame(today)}
-              >
-                Go to the game
-              </button>
-              <button disabled={!!busy || !!stop} onClick={() => void moveOn("day")}>
-                Simulate it
-              </button>
-            </>
-          ) : (
-            game && (
-              <button
-                className="primary"
-                disabled={!!busy || !!stop}
-                onClick={() => void moveOn("game")}
-              >
-                Go to game day
-              </button>
-            )
-          )}
-          {!show.result && <button onClick={() => openGame(show.id)}>Preview</button>}
-        </Matchup>
-      )}
       {stop && (
         <p className="fx-alert" role="alert">
           {stop.text} <button onClick={() => go(stop.page as Page)}>Open {stop.page}</button>
         </p>
       )}
-      <HomeInbox l={l} />
       <ScenarioStatus l={l} />
-      <div className="fx-strip" aria-label="Schedule">
-        {strip.map((g) => {
-          const home = g.home === l.user,
-            foe = home ? g.away : g.home;
-          const r = g.result;
-          const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
-          const mark = r ? outcome(l.config, us, them, r.finish) : "";
-          return (
-            <button key={g.id} onClick={() => openGame(g.id)} data-now={g === today || undefined}>
-              <time>{shortDate(g.date)}</time>
-              <span>
-                <Crest club={clubOf(l, foe)} size={20} /> {home ? "vs" : "at"}{" "}
-                {clubOf(l, foe).short}
-              </span>
-              <strong data-outcome={mark}>
-                {r ? `${mark} ${us}–${them}` : recordText(table.find((x) => x.clubId === foe)!)}
-              </strong>
-            </button>
-          );
-        })}
-      </div>
-      <div className="fx-columns">
-        <section>
-          <h2>
-            {own.conference} <button onClick={() => go("League", "Standings")}>Standings</button>
-          </h2>
-          <table className="fx-table">
+      <Grid className="fx-home-grid" rows="auto auto minmax(0,1fr)">
+        {show && (
+          <Matchup l={l} g={show}>
+            <strong>
+              {today
+                ? "Tonight"
+                : show.result
+                  ? show.result.score[1] + "–" + show.result.score[0]
+                  : shortDate(show.date)}
+            </strong>
+            <span>{stageOf(l, show)}</span>
+            {today ? (
+              <>
+                <button
+                  className="primary"
+                  disabled={!!busy || !!stop}
+                  onClick={() => void watchGame(today)}
+                >
+                  Go to the game
+                </button>
+                <button disabled={!!busy || !!stop} onClick={() => void moveOn("day")}>
+                  Simulate it
+                </button>
+              </>
+            ) : (
+              game && (
+                <button
+                  className="primary"
+                  disabled={!!busy || !!stop}
+                  onClick={() => void moveOn("game")}
+                >
+                  Go to game day
+                </button>
+              )
+            )}
+            {!show.result && !today && <button onClick={() => openGame(show.id)}>Preview</button>}
+          </Matchup>
+        )}
+        <div className="fx-strip" aria-label="Schedule">
+          {strip.map((g) => {
+            const home = g.home === l.user,
+              foe = home ? g.away : g.home;
+            const r = g.result;
+            const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
+            const mark = r ? outcome(l.config, us, them, r.finish) : "";
+            return (
+              <button key={g.id} onClick={() => openGame(g.id)} data-now={g === today || undefined}>
+                <time>{shortDate(g.date)}</time>
+                <span>
+                  <Crest club={clubOf(l, foe)} size={30} /> {home ? "vs" : "at"}{" "}
+                  {clubOf(l, foe).short}
+                </span>
+                <strong data-outcome={mark}>
+                  {r ? `${mark} ${us}–${them}` : recordText(table.find((x) => x.clubId === foe)!)}
+                </strong>
+              </button>
+            );
+          })}
+        </div>
+        <Panel
+          className="fx-home-table"
+          title={own.conference}
+          more={<button onClick={() => go("League", "Standings")}>Standings</button>}
+        >
+          <table className="fx-table fx-spread">
             <thead>
               <tr>
                 <th>Club</th>
@@ -183,40 +184,27 @@ export function Home({ l }: { l: League }) {
               ))}
             </tbody>
           </table>
-        </section>
+        </Panel>
+        <HomeInbox l={l} />
         {game && (
-          <section>
-            <h2>
-              Who to watch <button onClick={() => openGame(game.id)}>Preview</button>
-            </h2>
+          <Panel
+            title="Who to watch"
+            more={<button onClick={() => openGame(game.id)}>Preview</button>}
+          >
             <WhoToWatch l={l} away={game.away} home={game.home} />
-          </section>
+          </Panel>
         )}
-        <section>
-          <h2>
-            Leading {own.city || own.nickname}{" "}
-            <button onClick={() => go("League", "Statistics")}>Statistics</button>
-          </h2>
-          {star ? (
+        <Leaders l={l} stats={stats} own={[...skaters, ...goalies]} best={best} />
+        <Panel
+          className="fx-home-club"
+          title="Club"
+          more={
             <>
-              <Star l={l} p={star.p} s={star.s} />
-              <PlayerList
-                l={l}
-                list={[...skaters.slice(1), ...goalies].map((x) => x.p)}
-                note={(p) =>
-                  p.position === "G" ? threes(savePct(stats[p.id])) : points(stats[p.id])
-                }
-              />
+              <button onClick={() => go("Finances")}>Finances</button>
+              <button onClick={() => go("Owner")}>Owner</button>
             </>
-          ) : (
-            <PlayerList l={l} list={best} />
-          )}
-        </section>
-        <section>
-          <h2>
-            Club <button onClick={() => go("Finances")}>Finances</button>
-            <button onClick={() => go("Owner")}>Owner</button>
-          </h2>
+          }
+        >
           <dl className="fx-facts">
             <div>
               <dt>Cap space</dt>
@@ -236,31 +224,29 @@ export function Home({ l }: { l: League }) {
               <dt>Expiring contracts</dt>
               <dd>{roster(l, l.user).filter((p) => p.contract?.years === 1).length}</dd>
             </div>
+            <div>
+              <dt>Trust of the owner</dt>
+              <dd>{officeOf(l).trust} of 100</dd>
+            </div>
           </dl>
           <h3>Unavailable</h3>
           {mineOut.length ? (
-            <ul className="fx-list">
-              {mineOut.map((p) => (
-                <li key={p.id}>
-                  <button className="fx-name" onClick={() => openPlayer(p.id)}>
-                    {p.name}
-                  </button>
-                  <span>
-                    {p.injury
-                      ? `${p.injury.description}, back ${shortDate(p.injury.until)}`
-                      : p.suspension
-                        ? `Suspended, ${p.suspension.games} left`
-                        : "On waivers"}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <PlayerList
+              l={l}
+              list={mineOut}
+              about={(p) =>
+                p.injury
+                  ? `${p.injury.description}, back ${shortDate(p.injury.until)}`
+                  : p.suspension
+                    ? `Suspended, ${p.suspension.games} left`
+                    : "On waivers"
+              }
+            />
           ) : (
             <Empty>Everyone can play.</Empty>
           )}
-          <Leaders l={l} />
-        </section>
-      </div>
+        </Panel>
+      </Grid>
     </main>
   );
 }
@@ -269,7 +255,7 @@ function Star({ l, p, s }: { l: League; p: Player; s: SeasonLine }) {
   return (
     <button
       className="fx-star"
-      style={{ "--spot": clubOf(l, l.user).field } as CSSProperties}
+      style={{ "--spot": p.clubId ? clubOf(l, p.clubId).field : "#34343a" } as CSSProperties}
       onClick={() => openPlayer(p.id)}
     >
       <Portrait l={l} p={p} size={150} />
@@ -282,35 +268,59 @@ function Star({ l, p, s }: { l: League; p: Player; s: SeasonLine }) {
     </button>
   );
 }
-/** Who leads the league */
-function Leaders({ l }: { l: League }) {
-  const [by, setBy] = useState<"Points" | "Goals" | "Assists">("Points");
-  const value = { Points: points, Goals: (s: SeasonLine) => s.g, Assists: (s: SeasonLine) => s.a }[
-    by
-  ];
-  const all = linesNow(l, l.user);
-  const list = Object.entries(all)
-    .filter(([id, s]) => l.players[id] && s.gp)
-    .sort(([a, x], [b, y]) => value(y) - value(x) || x.gp - y.gp || (a < b ? -1 : 1))
-    .slice(0, 5)
-    .map(([id]) => l.players[id]);
+/** Who leads the club and the league */
+function Leaders({
+  l,
+  stats,
+  own,
+  best,
+}: {
+  l: League;
+  stats: Record<string, SeasonLine>;
+  own: { p: Player; s: SeasonLine }[];
+  best: Player[];
+}) {
+  const [by, setBy] = useState<"Club" | "Points" | "Goals" | "Assists">("Club");
+  const count = { Points: points, Goals: (s: SeasonLine) => s.g, Assists: (s: SeasonLine) => s.a };
+  const value = by === "Club" ? points : count[by];
+  const list =
+    by === "Club"
+      ? own.map((x) => x.p)
+      : Object.entries(stats)
+          .filter(([id, s]) => l.players[id] && s.gp)
+          .sort(([a, x], [b, y]) => value(y) - value(x) || x.gp - y.gp || (a < b ? -1 : 1))
+          .slice(0, 7)
+          .map(([id]) => l.players[id]);
+  const top = list[0];
   return (
-    <div className="fx-leaders">
-      <h2>
-        League leaders <button onClick={() => go("League", "Statistics")}>Statistics</button>
-      </h2>
-      <Tabs
-        label="League leaders"
-        list={["Points", "Goals", "Assists"] as const}
-        value={by}
-        onChange={setBy}
-      />
-      {list.length ? (
-        <PlayerList l={l} list={list} note={(p) => value(all[p.id])} />
-      ) : (
-        <Empty>No games played yet.</Empty>
-      )}
-    </div>
+    <Panel
+      title="Leaders"
+      more={<button onClick={() => go("League", "Statistics")}>Statistics</button>}
+    >
+      <div className="fx-fill fx-leaders">
+        <Tabs
+          label="Leaders"
+          list={["Club", "Points", "Goals", "Assists"] as const}
+          names={{ Club: clubOf(l, l.user).short }}
+          value={by}
+          onChange={setBy}
+        />
+        {top ? (
+          <>
+            <Star l={l} p={top} s={stats[top.id]} />
+            <PlayerList
+              l={l}
+              list={list.slice(1)}
+              note={(p) => (p.position === "G" ? threes(savePct(stats[p.id])) : value(stats[p.id]))}
+            />
+          </>
+        ) : by === "Club" ? (
+          <PlayerList l={l} list={best} />
+        ) : (
+          <Empty>No games played yet.</Empty>
+        )}
+      </div>
+    </Panel>
   );
 }
 function Score({ l, g }: { l: League; g: Game }) {

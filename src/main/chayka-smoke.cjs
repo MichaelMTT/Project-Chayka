@@ -65,6 +65,18 @@ module.exports.play = async (win) => {
      return seen`,
   );
   await step(
+    "every page fits the window",
+    `const seen = [];
+     for (const p of ["Home","Inbox","Calendar","Roster","Contracts","Transactions","Scouting","Draft","League","Analytics","Staff","Finances","Owner","Settings"]) {
+       await press(p); await wait(250);
+       const over = Math.max(...[document.scrollingElement, document.querySelector("main")].map((x) => x.scrollHeight - x.clientHeight));
+       if (over > 2) throw Error(p + " is " + over + " pixels taller than the window");
+       seen.push(p);
+     }
+     await press("Home");
+     return seen.length`,
+  );
+  await step(
     "simulate a week",
     `const s = document.querySelector('[aria-label="Advance the calendar"]'), was = head();
      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "week");

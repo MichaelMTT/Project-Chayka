@@ -10,6 +10,7 @@ import {
 } from "../franchise/subjects.mts";
 import type { Club, League, News, Player } from "../franchise/types.mts";
 import { Badge, ClubSpotlight, PlayerList, Spotlight } from "../ui/PlayerCard";
+import { Panel, Top } from "../ui/Layout";
 import { ClubTag, Empty, Tabs } from "../ui/parts";
 import { Answer } from "./Answer";
 import {
@@ -58,35 +59,38 @@ export function Inbox({ l }: { l: League }) {
   // A message that was just read stays in the list of unread ones until another is chosen.
   const list = l.news.filter((n) => fits(n, kind) || (n === now && kind === "Unread"));
   const shown = now && list.includes(now) ? now : list[0];
-  const choose = (n: News) => {
-    keep(open, String(n.id));
-    if (!n.read) act((x) => read(x, (m) => m.id === n.id));
-  };
+  // A tab without a message would only show an empty page.
+  const shownKinds = kinds.filter(
+    (k) => k === "All" || k === kind || l.news.some((n) => fits(n, k)),
+  );
   return (
     <main className="work fx-page">
-      <div className="fx-head">
-        <h1>Inbox</h1>
-        <span className="fx-muted">{unread ? `${unread} unread` : "Everything is read."}</span>
+      <Top
+        title="Inbox"
+        note={unread ? `${unread} unread` : "Everything is read."}
+        tabs={
+          <Tabs
+            label="Messages"
+            list={shownKinds}
+            value={kind}
+            onChange={setKind}
+            names={unread ? { Unread: `Unread (${unread})` } : undefined}
+          />
+        }
+      >
         {unread > 0 && (
           <button onClick={() => act((x) => read(x, () => true))}>Mark all as read</button>
         )}
-      </div>
-      <Tabs
-        label="Messages"
-        list={kinds}
-        value={kind}
-        onChange={setKind}
-        names={unread ? { Unread: `Unread (${unread})` } : undefined}
-      />
+      </Top>
       {list.length ? (
-        <div className="fx-inbox">
-          <ul className="fx-mail" aria-label="Messages">
+        <div className="fx-grid fx-inbox">
+          <ul className="fx-mail" aria-label="Messages" tabIndex={-1}>
             {list.map((n) => (
               <li key={n.id}>
                 <button
                   aria-current={n === shown || undefined}
                   data-new={!n.read || undefined}
-                  onClick={() => choose(n)}
+                  onClick={() => openMessage(n)}
                 >
                   <Sender l={l} n={n} />
                   <strong>
@@ -129,6 +133,10 @@ const signs = {
   Contract: FileText,
   Scouting: Binoculars,
 };
+const openMessage = (n: News) => {
+  keep(open, String(n.id));
+  if (!n.read) act((x) => read(x, (m) => m.id === n.id));
+};
 function Message({ l, n }: { l: League; n: News }) {
   const about = subjectOf(l, n);
   const asks = questionOf(l, n);
@@ -136,6 +144,9 @@ function Message({ l, n }: { l: League; n: News }) {
     clubs = namedClubs(l, n);
   const main = (n.playerId && l.players[n.playerId]) || players[0];
   const others = players.filter((p) => p !== main);
+  const before = main
+    ? l.news.filter((x) => x !== n && x.playerId === main.id && x.id < n.id).slice(0, 8)
+    : [];
   // Most messages name the user's club, so another one says more.
   const club = main ? undefined : (clubs.find((c) => c.id !== l.user) ?? clubs[0]);
   return (
@@ -179,6 +190,23 @@ function Message({ l, n }: { l: League; n: News }) {
           <>
             <h3>Also in this message</h3>
             <PlayerList l={l} list={others} />
+          </>
+        )}
+        {main && before.length > 0 && (
+          <>
+            <h3>Earlier about {main.name}</h3>
+            <ul className="fx-list">
+              {before.map((x) => (
+                <li key={x.id}>
+                  <time className="fx-muted" dateTime={x.date}>
+                    {shortDate(x.date)}
+                  </time>
+                  <button className="fx-name" onClick={() => openMessage(x)}>
+                    {x.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </div>
@@ -226,11 +254,11 @@ export function HomeInbox({ l }: { l: League }) {
   const unread = l.news.filter((n) => !n.read).length,
     waiting = questions(l);
   return (
-    <section className="fx-homebox" aria-label="Inbox">
-      <h2>
-        Inbox {unread > 0 && <span className="fx-count">{unread}</span>}
-        <button onClick={() => openPage("Inbox")}>All messages</button>
-      </h2>
+    <Panel
+      className="fx-homebox"
+      title={<>Inbox {unread > 0 && <span className="fx-count">{unread}</span>}</>}
+      more={<button onClick={() => openPage("Inbox")}>All messages</button>}
+    >
       {waiting.length > 0 && (
         <div className="fx-answers">
           {waiting.map((q) => (
@@ -238,7 +266,7 @@ export function HomeInbox({ l }: { l: League }) {
           ))}
         </div>
       )}
-      <div className="fx-columns">
+      <div>
         <Latest
           l={l}
           title="Your club"
@@ -252,7 +280,7 @@ export function HomeInbox({ l }: { l: League }) {
           none="No league news yet."
         />
       </div>
-    </section>
+    </Panel>
   );
 }
 function Latest(o: { l: League; title: string; list: News[]; none: string }) {
@@ -261,7 +289,7 @@ function Latest(o: { l: League; title: string; list: News[]; none: string }) {
       <h3>{o.title}</h3>
       {o.list.length ? (
         <ul className="fx-news">
-          {o.list.slice(0, 4).map((n) => (
+          {o.list.slice(0, 12).map((n) => (
             <li key={n.id} data-new={!n.read || undefined}>
               <Sender l={o.l} n={n} />
               <div>
