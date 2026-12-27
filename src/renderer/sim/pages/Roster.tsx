@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { PlayerSheet } from "../engine/contract.mts";
+import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import {
   ageOf,
   clubName,
@@ -13,17 +13,25 @@ import {
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { GOALIE_KNOWN, goalieKind, JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
 import { moraleOf } from "../franchise/morale.mts";
+import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { autoLines, repairLines, setLines } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
 import { RosterPlan } from "./RosterPlan";
 import { coaching, nextUserGame } from "../franchise/season.mts";
-import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
+import {
+  focuses,
+  type Club,
+  type Focus,
+  type League,
+  type Player,
+  type Workload,
+} from "../franchise/types.mts";
 import { InstructionTable, MatchupForm, TacticsForm } from "../match/Coach";
 import { basicCols, dealCols, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Spotlight } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
 import { LineEditor } from "../ui/LineEditor";
-import { Empty, Rating, Tabs } from "../ui/parts";
+import { Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { act, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
@@ -86,6 +94,7 @@ export function Roster({ l }: { l: League }) {
                 Select a spot, then the player who takes it. Every change saves at once.
               </span>
             </div>
+            <Goalies l={l} edit={edit} lines={lines} />
             <div className="fx-stage">
               <div>
                 <LineEditor
@@ -162,6 +171,49 @@ export function Roster({ l }: { l: League }) {
         />
       )}
     </main>
+  );
+}
+/** How much the first goalie plays, and who starts next */
+function Goalies({
+  l,
+  lines,
+  edit,
+}: {
+  l: League;
+  lines: Lines;
+  edit: (f: (c: Club) => void) => void;
+}) {
+  const club = clubOf(l, l.user),
+    game = nextUserGame(l);
+  const start = game && startFor(l, club, game, lines.goalies);
+  const other = start && lines.goalies.find((id) => id !== start.id);
+  const usual = usualWorkload(l, lines.goalies);
+  return (
+    <div className="fx-actions">
+      <Pick
+        label="Games for the first goalie"
+        value={String(club.workload ?? "auto")}
+        list={["auto", ...workloads.map(String), "own"]}
+        names={{ auto: `Assistant decides (${usual})`, own: "Always the first in my lines" }}
+        onChange={(v) =>
+          edit((c) => {
+            if (v === "auto") delete c.workload;
+            else c.workload = v === "own" ? v : (Number(v) as Workload);
+          })
+        }
+      />
+      {start && other && (
+        <>
+          <span>
+            Next game: <b>{l.players[start.id].name}</b> starts.{" "}
+            <span className="fx-muted">{start.why}.</span>
+          </span>
+          <button onClick={() => edit((c) => (c.start = { game: game.id, id: other }))}>
+            Start {l.players[other].name}
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 function Players({ l, list, minors }: { l: League; list: Player[]; minors?: boolean }) {

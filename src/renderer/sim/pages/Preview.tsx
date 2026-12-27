@@ -73,7 +73,7 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
   const sides = [g.away, g.home] as const;
   const rows = sides.map((id) => recordNow(l, id, false));
   const colors = sides.map((id) => clubOf(l, id).field) as [string, string];
-  const goalies = sides.map((id) => likelyGoalie(l, id));
+  const goalies = sides.map((id) => likelyGoalie(l, id, g));
   const before = meetings(l, g);
   const per = (v: number, i: number) => (rows[i].gp ? v / rows[i].gp : null);
   const why = (p: Player) =>

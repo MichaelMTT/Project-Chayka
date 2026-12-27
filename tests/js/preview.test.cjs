@@ -77,7 +77,7 @@ test("cards and previews", async (t) => {
     assert.equal(v.placeOf(l, p), null);
   });
   await t.test("the likely goalie is one who can play, and records start empty", () => {
-    const p = v.likelyGoalie(l, g.home);
+    const p = v.likelyGoalie(l, g.home, g);
     assert.equal(p.position, "G");
     assert.equal(p.clubId, g.home);
     assert.equal(v.recordNow(l, g.home, false).gp, 0);
