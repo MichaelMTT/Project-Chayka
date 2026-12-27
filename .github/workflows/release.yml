@@ -14,6 +14,10 @@ on:
         description: Publish it. Without this it only builds and checks.
         type: boolean
         default: true
+      archive:
+        description: Keep an extra copy in Actions for one day (requires 3.3 GB of free artifact storage).
+        type: boolean
+        default: false
 permissions:
   contents: write
   pull-requests: read
@@ -55,9 +59,19 @@ jobs:
           mkdir "$RUNNER_TEMP/setup" && cp release/Project-Chayka-Setup.exe "$RUNNER_TEMP/setup"
           "$RUNNER_TEMP/setup/Project-Chayka-Setup.exe" --verify
           "$RUNNER_TEMP"/setup/Verification/*/"Project Chayka.exe" --smoke
+      - name: Verify both Windows downloads
+        working-directory: release
+        run: |
+          set -o pipefail
+          test -s Project-Chayka-Setup.exe
+          test -s Project-Chayka-*-portable.zip
+          head -n 2 SHA256SUMS.txt | sha256sum -c --strict -
       - uses: actions/upload-artifact@v4
+        if: inputs.archive
         with:
           name: project-chayka
+          retention-days: 1
+          if-no-files-found: error
           path: |
             release/*.zip
             release/*.exe
