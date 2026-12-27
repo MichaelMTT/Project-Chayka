@@ -2289,3 +2289,14 @@ form.fx-talks {
 .fx-caps [data-bad] {
   color: #ff9a9a;
 }
+.fx-rounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem 2rem;
+}
+.fx-rounds p {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.3rem 0;
+}

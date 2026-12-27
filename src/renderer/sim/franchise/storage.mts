@@ -152,6 +152,8 @@ export function checkLeague(v: unknown): League {
       ![o.past, o.goals, o.reviews, o.home].every(Array.isArray))
   )
     fail("The finances are damaged.");
+  if (l.legacy && (!l.legacy.records || !Array.isArray(l.legacy.numbers)))
+    fail("The records are damaged.");
   if (l.world && (!l.world.stats || !l.world.table || !Number.isInteger(l.world.season)))
     fail("The prospect leagues are damaged.");
   if (l.cup && (!l.cup.teams || !l.cup.stats || !Array.isArray(l.cup.games)))

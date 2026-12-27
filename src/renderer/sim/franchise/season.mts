@@ -78,6 +78,7 @@ import { restrictedDay } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
+import { fileSeason, honour, keepNumbers } from "./legacy.mts";
 import { keepTotals } from "./totals.mts";
 import type { Focus, Game, League, Player, Position, Ratings, Series } from "./types.mts";
 import { rated } from "./scale.mts";
@@ -254,6 +255,7 @@ function nextDay(l: League) {
       // Games missed through injury are nobody's fault.
       markRole(l, p, true);
     }
+  keepNumbers(l);
   openOffice(l);
   payDay(l);
   if (l.waivers.length)
@@ -504,6 +506,7 @@ function closeSeason(l: League, champion: string, final: Series) {
     `${clubName(clubOf(l, champion))} are champions`,
     `They beat ${clubName(clubOf(l, l.history[0].runnerUp))} in the final.`,
   );
+  fileSeason(l);
   // Winning lifts everyone in the room, and an award lifts the player who gets it.
   for (const p of Object.values(l.players)) {
     if (!p.clubId || p.status === "retired") continue;
@@ -548,6 +551,7 @@ function openMarket(l: League) {
     else release(p);
   }
   retirements(l);
+  honour(l);
   newLists(l);
   tell(
     l,

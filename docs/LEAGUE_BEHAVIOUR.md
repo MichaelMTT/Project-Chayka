@@ -187,3 +187,11 @@ The live engine on new leagues: 5.97 goals (NHL 27 6.03) and 66.2 shots (66.5) i
 - `careers-0.4.0.json`: 2,133 games on the real engine with 8 clubs, no failed games and no broken rules.
 - `league-live.json`: 4 full leagues of 32 clubs on the real engine, up to 2 seasons, made before the last camp fix.
 - `engine-0.4.0.json`: 1,968 games. Goals 6.16 (NHL 27 6.03), shots 66.3 (66.5), save percentage .912 (.911), power play 20.0% (18.9%).
+
+## Career history
+Rules are in `legacy.mts`, and the pages are under League, History.
+- Records are kept for each club, for one season and for all seasons together: points, goals, assists and a goalie's wins, three names each. They are counted from the results of the games, so a traded player's season is split between the clubs. Careers begun before this version start from the season lines of active players, which name only the last club of a season.
+- A number is retired for a player who stops after six or more seasons with one club and was rated a star at the peak. **This is our own rule.** Other clubs decide at once. For your club you decide. Whoever arrives with a retired number gets the next free one within a day.
+- A past season shows its series and ten leading scorers. Seasons from before this version have neither.
+- A draft is shown again five seasons later, in the order of each player's best overall.
+- Two clubs that met more than once in the playoffs are rivals. It has no effect on games.
