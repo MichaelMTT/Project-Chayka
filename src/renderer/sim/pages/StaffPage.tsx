@@ -19,6 +19,7 @@ import {
 import type { League, Staff } from "../franchise/types.mts";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Pick, Points, Rating, StaffFace } from "../ui/parts";
+import { Sure } from "../ui/Sure";
 import { act } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
@@ -218,14 +219,13 @@ export function StaffPage({ l }: { l: League }) {
             show: (s) => (
               <>
                 {s.years === 1 && <button onClick={() => setOpen(s.id)}>Extend</button>}
-                <button
-                  onClick={() =>
-                    confirm(`Release ${s.name}?`) &&
-                    act((x) => dismiss(x, s.id), `${s.name} released.`)
-                  }
+                <Sure
+                  ask={`Release ${s.name}?`}
+                  yes="Release"
+                  run={() => act((x) => dismiss(x, s.id), `${s.name} released.`)}
                 >
                   Release
-                </button>
+                </Sure>
               </>
             ),
           },
