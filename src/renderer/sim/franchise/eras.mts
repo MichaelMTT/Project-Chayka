@@ -12,21 +12,21 @@ type Rule = {
   loserPoint: boolean;
 };
 export const overtimes: Record<Overtime, Rule> = {
-  "3v3": { name: "3 on 3, then a shootout", skaters: 3, shootout: true, loserPoint: true },
-  "4v4": { name: "4 on 4, then a shootout", skaters: 4, shootout: true, loserPoint: true },
+  "3v3": { name: "3 on 3, shootout", skaters: 3, shootout: true, loserPoint: true },
+  "4v4": { name: "4 on 4, shootout", skaters: 4, shootout: true, loserPoint: true },
   "4v4-tie": {
-    name: "4 on 4, then a tie. A loss in overtime gives a point",
+    name: "4 on 4, then a tie",
     skaters: 4,
     shootout: false,
     loserPoint: true,
   },
   "5v5-tie": {
-    name: "5 on 5, then a tie. A loss in overtime gives nothing",
+    name: "5 on 5, then a tie",
     skaters: 5,
     shootout: false,
     loserPoint: false,
   },
-  tie: { name: "A tie, without overtime", skaters: 0, shootout: false, loserPoint: false },
+  tie: { name: "Tie, no overtime", skaters: 0, shootout: false, loserPoint: false },
 };
 type Rules = Pick<Config, "overtime">;
 /** A career without the field plays by today's rule. */

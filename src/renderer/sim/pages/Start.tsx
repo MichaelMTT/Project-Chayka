@@ -6,7 +6,7 @@ import { conferences } from "../franchise/names.mts";
 import { checkConfig, createLeague, defaultConfig } from "../franchise/create.mts";
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
-import { overtimes, type Overtime } from "../franchise/eras.mts";
+import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
 import { scenarios } from "../franchise/scenarios.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import type { Config } from "../franchise/types.mts";
@@ -305,6 +305,11 @@ function Create({ onBack }: { onBack: () => void }) {
             names={Object.fromEntries(Object.entries(overtimes).map(([k, o]) => [k, o.name]))}
             onChange={(v) => put({ overtime: v === "3v3" ? undefined : v })}
           />
+          {!!overtimeOf(c).skaters && (
+            <p className="fx-muted">
+              A loss after 60 minutes gives {overtimeOf(c).loserPoint ? "one point" : "no points"}.
+            </p>
+          )}
           {amount("cap", "Salary cap")}
           {amount("floor", "Cap floor")}
           {amount("minimum", "Minimum salary")}

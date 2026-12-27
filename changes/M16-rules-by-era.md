@@ -4,4 +4,4 @@
 - Leagues with ties show them in tables, records and results.
 - Careers you already have, and new ones by today's rule, play exactly as before.
 - The owner no longer grows happier while your club falls. A club out of the playoffs is asked for one place better than last season, and falling three places or more costs 8 trust. This also counts in careers you already have, from the next review.
-- Try it: New career, choose A tie, without overtime, and look at the standings after a month.
+- Try it: New career, choose Tie, no overtime, and look at the standings after a month.
