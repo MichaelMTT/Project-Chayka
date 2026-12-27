@@ -357,13 +357,15 @@ function Create({ onBack }: { onBack: () => void }) {
                   : "Original Project Chayka clubs and players."}
           </p>
           {teams && (
-            <Pick
-              label="Differences from real ratings"
-              value={c.variation ?? "Real"}
-              list={Object.keys(variations) as Variation[]}
-              names={Object.fromEntries(Object.entries(variations).map(([k, v]) => [k, v.name]))}
-              onChange={(variation) => put({ variation })}
-            />
+            <>
+              <Pick
+                label="Differences from real ratings"
+                value={c.variation ?? "Real"}
+                list={Object.keys(variations) as Variation[]}
+                onChange={(variation) => put({ variation })}
+              />
+              <p className="fx-muted">{variations[c.variation ?? "Real"].about}</p>
+            </>
           )}
           <label className="fx-file">
             Use your own roster file (.json or .csv)

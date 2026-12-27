@@ -8,9 +8,17 @@ import type { Config, Ratings } from "./types.mts";
  * not the same. Generated players differ by seed anyway, and roster files are used as written.
  */
 export const variations = {
-  Real: { name: "Real: ratings as they are", skill: 0, ceiling: [0, 0] },
-  Slight: { name: "Slight: small differences", skill: 1, ceiling: [2, 4] },
-  Large: { name: "Large: some stars rise or fall", skill: 3, ceiling: [4, 8] },
+  Real: { about: "Everyone starts with his real ratings.", skill: 0, ceiling: [0, 0] },
+  Slight: {
+    about: "Each skill moves by up to 1 point, and what young players will reach by up to 4.",
+    skill: 1,
+    ceiling: [2, 4],
+  },
+  Large: {
+    about: "Each skill moves by up to 3 points, and what young players will reach by up to 8.",
+    skill: 3,
+    ceiling: [4, 8],
+  },
 } as const;
 export type Variation = keyof typeof variations;
 type Who = { name: string; birth: string };
