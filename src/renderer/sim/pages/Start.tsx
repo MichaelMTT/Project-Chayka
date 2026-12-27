@@ -15,8 +15,9 @@ import { canUseArt, useArt } from "../ui/art";
 import { ArtFolder } from "../ui/ArtFolder";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Crest, Pick, Tabs } from "../ui/parts";
+import { Sure } from "../ui/Sure";
 import { Backups } from "../ui/Backups";
-import { demo, enter, fail, remove, useFranchise } from "../ui/store";
+import { askFirst, demo, enter, fail, remove, useFranchise } from "../ui/store";
 import { ownRules, ScenarioStart, starts } from "./Scenarios";
 import { BetaUpdates } from "../ui/BetaUpdates";
 
@@ -68,11 +69,16 @@ export function Start() {
             try {
               const l = checkLeague(JSON.parse(await f.text()));
               const same = saved?.find((s) => s.id === l.id);
-              if (same) {
-                if (!confirm("You already have this career. Replace it with the file?")) return;
-                if (same.league) await backUp(same.league, "replaced");
-              }
-              enter(l);
+              if (same)
+                askFirst({
+                  text: "You already have this career. Replace it with the file? A copy of yours is kept.",
+                  yes: "Replace it",
+                  run: async () => {
+                    if (same.league) await backUp(same.league, "replaced");
+                    enter(l);
+                  },
+                });
+              else enter(l);
             } catch (x) {
               fail(x);
             }
@@ -110,14 +116,13 @@ export function Start() {
               <button className="primary" onClick={() => loadLeague(l.id).then(enter, fail)}>
                 Continue
               </button>
-              <button
-                onClick={() => {
-                  if (confirm(`Delete the ${clubName(l, l.user)} career? This cannot be undone.`))
-                    void remove(l.id).then(read, fail);
-                }}
+              <Sure
+                ask={`Delete the ${clubName(l, l.user)} career? This cannot be undone.`}
+                yes="Delete"
+                run={() => void remove(l.id).then(read, fail)}
               >
                 Delete
-              </button>
+              </Sure>
             </li>
           ),
         )}

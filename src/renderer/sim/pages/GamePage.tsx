@@ -9,6 +9,7 @@ import { finishText } from "../franchise/eras.mts";
 import { clock } from "../franchise/records.mts";
 import type { Game, League } from "../franchise/types.mts";
 import { Crest, Empty, Tabs } from "../ui/parts";
+import { PlayerList } from "../ui/PlayerCard";
 import { Person } from "../ui/bits";
 import { back, go, reopen, replayGame, useFranchise } from "../ui/store";
 
@@ -151,13 +152,7 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
               <Empty>No goals in regulation or overtime.</Empty>
             )}
             <h3>Three stars</h3>
-            <ol className="fx-list">
-              {r.stars.map((id) => (
-                <li key={id}>
-                  <Person l={l} id={id} />
-                </li>
-              ))}
-            </ol>
+            <PlayerList l={l} list={r.stars.map((id) => l.players[id]).filter(Boolean)} />
           </section>
           <section>
             <h2>Team statistics</h2>

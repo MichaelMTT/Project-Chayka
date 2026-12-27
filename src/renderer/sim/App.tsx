@@ -16,7 +16,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { findPlayers } from "./ui/find";
 import { engine } from "./engine/registry.mts";
 import { clubName, clubOf, longDate } from "./franchise/core.mts";
@@ -34,6 +34,7 @@ import { Home } from "./pages/Home";
 import { Inbox } from "./pages/Inbox";
 import { LeaguePage } from "./pages/League";
 import { Owner } from "./pages/Owner";
+import { PreviewPage } from "./pages/Preview";
 import { Recap } from "./pages/Recap";
 import { PlayerPage } from "./pages/PlayerPage";
 import { Roster } from "./pages/Roster";
@@ -45,8 +46,10 @@ import { Transactions } from "./pages/Transactions";
 import { rowOf } from "./pages/text";
 import { Crest } from "./ui/parts";
 import {
+  askFirst,
   back,
   closeMatch,
+  fail,
   finishGame,
   go,
   halt,
@@ -91,7 +94,7 @@ const views = {
 };
 
 export function App() {
-  const { league: l, page, player, game, error, note, open, busy, trail, recap } = useFranchise();
+  const { league: l, page, player, game, error, note, ask, open, busy, trail, recap } = useFranchise();
   const club = l ? clubOf(l, l.user) : null;
   useEffect(() => {
     const root = document.documentElement.style;
@@ -99,18 +102,36 @@ export function App() {
     root.setProperty("--club-field", club?.field ?? "#38383c");
   }, [club?.trim, club?.field]);
   const View = views[page];
-  const seen = l && game ? l.schedule.find((g) => g.id === game && g.result) : undefined;
+  const seen = l && game ? l.schedule.find((g) => g.id === game) : undefined;
   const watching = open && !open.match.over && !!open.game;
   const exit = () => {
-    if (
-      !watching ||
-      confirm("Leave this match? The result is not recorded, and the game starts again next time.")
-    )
-      closeMatch();
+    if (!watching) closeMatch();
+    else
+      askFirst({
+        text: "Leave this game? The result is not recorded, and the game starts again next time.",
+        yes: "Leave",
+        run: closeMatch,
+      });
   };
   return (
     <>
       <Bar l={l} locked={!!open} onLeave={exit} />
+      {ask && (
+        <div className="fx-message" role="alertdialog" aria-label={ask.text}>
+          <span>{ask.text}</span>
+          <button
+            onClick={() => {
+              useFranchise.setState({ ask: null });
+              void Promise.resolve(ask.run()).catch(fail);
+            }}
+          >
+            {ask.yes}
+          </button>
+          <button autoFocus onClick={() => useFranchise.setState({ ask: null })}>
+            Cancel
+          </button>
+        </div>
+      )}
       {(error || note) && (
         <div
           className="fx-message"
@@ -137,7 +158,12 @@ export function App() {
           {player && l.players[player] ? (
             <PlayerPage key={player} l={l} p={l.players[player]} />
           ) : (
-            seen && <GamePage key={seen.id} l={l} game={seen} />
+            seen &&
+            (seen.result ? (
+              <GamePage key={seen.id} l={l} game={seen} />
+            ) : (
+              <PreviewPage key={seen.id} l={l} game={seen} />
+            ))
           )}
           {/* The page stays open under a player or game, so Back finds its filters and lists. */}
           <div hidden={!!(player && l.players[player]) || !!seen}>

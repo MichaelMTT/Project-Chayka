@@ -1,0 +1,173 @@
+import type { CSSProperties, ReactNode } from "react";
+import { available, clubName, clubOf, longDate, roster, shortDate } from "../franchise/core.mts";
+import { duels, likelyGoalie, meetings, recordNow, type Duel } from "../franchise/preview.mts";
+import { percent, points, recordText, threes } from "../franchise/records.mts";
+import { linesNow, stageOf } from "../franchise/season.mts";
+import type { Game, League, Player } from "../franchise/types.mts";
+import { Form, PlayerList, Badge } from "../ui/PlayerCard";
+import { Crest, Empty, Versus } from "../ui/parts";
+import { back, openClub, openGame, openPlayer } from "../ui/store";
+
+/** Both clubs across the page, with whatever belongs between them */
+export function Matchup({ l, g, children }: { l: League; g: Game; children: ReactNode }) {
+  return (
+    <section
+      className="fx-hero"
+      aria-label={`${clubName(clubOf(l, g.away))} at ${clubName(clubOf(l, g.home))}`}
+      style={
+        {
+          "--away": clubOf(l, g.away).field,
+          "--home": clubOf(l, g.home).field,
+        } as CSSProperties
+      }
+    >
+      {[g.away, g.home].map((id, i) => {
+        const c = clubOf(l, id),
+          r = recordNow(l, id, false);
+        return (
+          <div key={id} className={i ? "home-side" : "away-side"}>
+            <Crest club={c} size={150} />
+            <div>
+              <span>{c.city}</span>
+              <button className="fx-name" onClick={() => openClub(id)}>
+                {c.nickname}
+              </button>
+              <p>
+                <b>{recordText(r)}</b> {r.pts} points
+                <Form list={r.form} />
+              </p>
+            </div>
+          </div>
+        );
+      })}
+      <div className="fx-hero-center">{children}</div>
+    </section>
+  );
+}
+const shown = (d: Duel, value: number) => (d.kind === "rate" ? threes(value) : value);
+/** The leaders of both clubs against each other */
+export function WhoToWatch({ l, away, home }: { l: League; away: string; home: string }) {
+  const list = duels(l, away, home);
+  if (!list.length) return <Empty>Neither club can dress a lineup right now.</Empty>;
+  return (
+    <ul className="fx-duels">
+      {list.map((d) => (
+        <li key={d.label}>
+          {d.sides.map(({ p, value }, i) => (
+            <button key={i} onClick={() => openPlayer(p.id)} data-side={i ? "home" : "away"}>
+              <Badge l={l} p={p} />
+              <span>
+                <b>{shown(d, value)}</b>
+                {p.name}
+              </span>
+            </button>
+          ))}
+          <small>{d.label}</small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+/** A game that has not been played yet */
+export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
+  const sides = [g.away, g.home] as const;
+  const rows = sides.map((id) => recordNow(l, id, false));
+  const colors = sides.map((id) => clubOf(l, id).field) as [string, string];
+  const goalies = sides.map((id) => likelyGoalie(l, id));
+  const before = meetings(l, g);
+  const per = (v: number, i: number) => (rows[i].gp ? v / rows[i].gp : null);
+  const why = (p: Player) =>
+    p.injury
+      ? `Back ${shortDate(p.injury.until)}`
+      : p.suspension
+        ? `Suspended, ${p.suspension.games} left`
+        : "On waivers";
+  return (
+    <main className="work fx-page">
+      <div className="fx-actions">
+        <button onClick={back}>Back</button>
+      </div>
+      <h1 className="sr-only">
+        {clubName(clubOf(l, g.away))} at {clubName(clubOf(l, g.home))}
+      </h1>
+      <Matchup l={l} g={g}>
+        <strong>{g.date === l.date ? "Tonight" : shortDate(g.date)}</strong>
+        <span>{stageOf(l, g)}</span>
+      </Matchup>
+      <div className="fx-columns">
+        <section>
+          <h2>Who to watch</h2>
+          <WhoToWatch l={l} away={g.away} home={g.home} />
+        </section>
+        <section>
+          <h2>This season</h2>
+          <Versus label="Points" a={rows[0].pts} b={rows[1].pts} colors={colors} />
+          {(
+            [
+              ["Goals a game", rows.map((r, i) => per(r.gf, i))],
+              ["Goals against a game", rows.map((r, i) => per(r.ga, i))],
+            ] as const
+          ).map(([label, [a, b]]) => (
+            <Versus
+              key={label}
+              label={label}
+              a={a}
+              b={b}
+              colors={colors}
+              show={(v) => v.toFixed(2)}
+            />
+          ))}
+          <Versus
+            label="Points percentage"
+            a={rows[0].gp ? rows[0].pts / rows[0].gp / 2 : null}
+            b={rows[1].gp ? rows[1].pts / rows[1].gp / 2 : null}
+            colors={colors}
+            show={(v) => percent(v)}
+          />
+          <h3>Expected in goal</h3>
+          <PlayerList l={l} list={goalies.filter((p): p is Player => !!p)} />
+          <h3>Earlier this season</h3>
+          {before.length ? (
+            <ul className="fx-list">
+              {before.map((x) => (
+                <li key={x.id}>
+                  <span>
+                    {clubOf(l, x.away).short} {x.result!.score[1]}, {clubOf(l, x.home).short}{" "}
+                    {x.result!.score[0]}
+                  </span>
+                  <button onClick={() => openGame(x.id)}>{shortDate(x.date)}</button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>They have not met yet.</Empty>
+          )}
+        </section>
+        <section>
+          <h2>Not playing</h2>
+          {sides.map((id) => {
+            const out = roster(l, id).filter((p) => !available(l, p));
+            const stats = linesNow(l, id);
+            out.sort(
+              (a, b) =>
+                (stats[b.id] ? points(stats[b.id]) : 0) - (stats[a.id] ? points(stats[a.id]) : 0),
+            );
+            return (
+              <div key={id}>
+                <h3>{clubName(clubOf(l, id))}</h3>
+                {out.length ? (
+                  <PlayerList l={l} list={out} note={why} />
+                ) : (
+                  <Empty>Everyone can play.</Empty>
+                )}
+              </div>
+            );
+          })}
+          <p className="fx-muted">
+            As things are on {longDate(l.date)}. Injuries and lines can change before the game.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}

@@ -54,12 +54,15 @@ export function LineEditor({
   energy,
   onChange,
   scratches = true,
+  onPoint,
 }: {
   lines: Lines;
   players: PlayerSheet[];
   energy?: Record<string, number> | null;
   onChange: (l: Lines) => void;
   scratches?: boolean;
+  /** Tells which player the pointer or the keyboard is on */
+  onPoint?: (id: string) => void;
 }) {
   const [held, hold] = useState<Spot | null>(null);
   const [view, setView] = useState<View>("Even strength");
@@ -117,6 +120,8 @@ export function LineEditor({
           if (held) press(s);
         }}
         onClick={() => press(s)}
+        onMouseEnter={() => p && onPoint?.(p.id)}
+        onFocus={() => p && onPoint?.(p.id)}
       >
         <small>
           {title}

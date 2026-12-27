@@ -18,6 +18,7 @@ import {
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import type { ClauseKind, League, Player } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol } from "../ui/bits";
+import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Pick, Points, Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
@@ -135,19 +136,13 @@ export function Contracts({ l }: { l: League }) {
                 label: "",
                 value: () => null,
                 show: (r) => (
-                  <button
-                    onClick={() => {
-                      const c = buyoutCost(r.p);
-                      if (
-                        confirm(
-                          `Buy out ${r.p.name}? It costs ${money(c.amount)} of cap space a season for ${c.years} seasons, and they become a free agent.`,
-                        )
-                      )
-                        act((x) => buyout(x, r.p.id), `${r.p.name} bought out.`);
-                    }}
+                  <Sure
+                    ask={`Buy out ${r.p.name}? It costs ${money(buyoutCost(r.p).amount)} of cap space a season for ${buyoutCost(r.p).years} seasons, and they become a free agent.`}
+                    yes="Buy out"
+                    run={() => act((x) => buyout(x, r.p.id), `${r.p.name} bought out.`)}
                   >
                     Buy out
-                  </button>
+                  </Sure>
                 ),
               },
             ]}
