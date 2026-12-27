@@ -3,6 +3,7 @@
 //   release/Project-Chayka-<version>-win-x64/       the app folder, also usable as it is
 //   release/Project-Chayka-<version>-portable.zip
 //   release/Project-Chayka-Setup.exe                per-user installer
+import cleanup from "../src/main/chayka-cleanup.cjs";
 import updates from "../src/main/chayka-files.cjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -51,6 +52,8 @@ for (const f of [
   "chayka-preload.cjs",
   "chayka-update.cjs",
   "chayka-files.cjs",
+  "chayka-github.cjs",
+  "chayka-cleanup.cjs",
 ])
   cpSync(`src/main/${f}`, path.join(app, "src/main", f));
 cpSync("dist/franchise", path.join(app, "dist/franchise"), { recursive: true });
@@ -71,7 +74,7 @@ const home = process.env.USERPROFILE?.replaceAll("\\", "/").toLowerCase();
 for (const f of files) {
   const rel = path.relative(app, f).replaceAll("\\", "/");
   if (
-    !/^(package\.json|src\/main\/chayka(-smoke|-art|-preload|-update|-files)?\.cjs|barlow-condensed-LICENSE\.txt|dist\/franchise\/.+\.(html|js|css|woff2?|svg|png))$/.test(
+    !/^(package\.json|src\/main\/chayka(-smoke|-art|-preload|-update|-files|-github|-cleanup)?\.cjs|barlow-condensed-LICENSE\.txt|dist\/franchise\/.+\.(html|js|css|woff2?|svg|png))$/.test(
       rel,
     )
   )
@@ -84,6 +87,7 @@ for (const f of files) {
     if (text.includes(home)) throw Error("A local path is in the package: " + rel);
   }
 }
+cleanup.record(root);
 const zip = path.join(out, `Project-Chayka-${version}-portable.zip`),
   setup = path.join(out, "Project-Chayka-Setup.exe");
 rmSync(zip, { force: true });
