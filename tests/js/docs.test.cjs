@@ -36,3 +36,20 @@ test("no document holds a personal path", () => {
   for (const f of files)
     assert.doesNotMatch(fs.readFileSync(path.join(root, f), "utf8"), /[A-Z]:\\+Users\\+\w/, f);
 });
+
+test("documents use hockey words, not soccer words", () => {
+  // Quotes of the list itself and of a web address are left out. See docs/HOCKEY_TERMS.md.
+  const soccer =
+    /\b(defenders?|squads?|fixtures?|kick-?offs?|half-?time|goalkeepers?|clean sheets?|matchday|relegat\w+|transfer window|league table|dressing room|midfield\w*|strikers?|first team|youth academy|newgens?)\b/i;
+  const found = [];
+  for (const f of files.filter((f) => !/HOCKEY_TERMS|CHANGELOG|SKILL/.test(f)))
+    fs.readFileSync(path.join(root, f), "utf8")
+      .replace(/```[\s\S]*?```/g, (code) => code.replace(/[^\n]/g, ""))
+      .split("\n")
+      .forEach((line, i) => {
+        const word = line.replace(/`[^`]*`|\]\([^)]*\)/g, "").match(soccer);
+        // The sessions that remove such a word have to name it.
+        if (word && !/J18/.test(line)) found.push(`${f}:${i + 1}: ${word[0]}`);
+      });
+  assert.deepEqual(found, []);
+});

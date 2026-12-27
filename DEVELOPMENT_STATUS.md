@@ -4,7 +4,7 @@ Last updated 2026-12-26. The published baseline is 0.5.4-beta.4. Main has since 
 
 ## Works, and was checked
 
-- The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D match, export and import.
+- The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D game view, export and import.
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
 - BL-003 to BL-015 are fixed. `tests/js/rosterRules.test.cjs` covers the rules, and the main ones were tried in the window.
 - Careers are copied every month and can be restored.
@@ -18,6 +18,7 @@ Last updated 2026-12-26. The published baseline is 0.5.4-beta.4. Main has since 
 | BL-001 ratings too close together | Built in 0.2.0. On new seeds the first line ends at 87.9 instead of 88 and the second at 83.0 instead of 84. Michael decides whether that is enough |
 | Regulars from rounds 2 to 7 | 38% of roster places after 21 seasons, and round 2 lost some. `docs/LEAGUE_BEHAVIOUR.md` |
 | Save size and speed after many seasons | Size more than halved in 0.1.3. Speed not improved |
+| AHL | Affiliates play 36 games with nameless players in the empty spots. M24, M25 |
 | Other professional leagues | No code |
 | Historical scenarios | Six starts with a goal, two of them by the rules of 1972–73 and 1992–93. Real clubs and players of a season, no salary cap and older contracts are not built |
 
@@ -29,7 +30,8 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- J1 is built: the draft assistant follows the shortlist first and the scouts after it runs out. J2 is built: abilities follow position and strengths. J3 is built: forwards grow by type, position, focus and ice time. J4 is built: the same for defenders. J5 is built: late, streaky and steady goalies. J6 is built: ceilings move for a reason, and late rounds hold 27 to 29% of roster places. J7 is built: every staff role has an effect, and the Staff page shows it. J8 is built: better scouting gives better picks. J9 is built: draft classes differ in strength and position, and the game says how. J10 is built: complaints follow what you did lately and say what helps. J11 is built: every junior and college club has a page, Back keeps the tab and filter, and lists show flags. J12 is built: six starts with a goal, two of them by the rules of an era. jsim19 also built M16, rules by era, and changed the owner's goals for issue 64, both in Michael's files.
+- M1 to M8, M16 and J1 to J12 are merged. Next are M17 and M18 for Michael, J13 and J18 for jsim19. Goals and order: `docs/TEAM_PLAN.md`. Causes and numbers: `docs/REALISM_PLAN.md`.
+- M22 changes the scoring target from NHL 27 to the NHL. Numbers: `docs/SIMULATION_REALISM.md`.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 
 `docs/TEAM_PLAN.md` holds the sessions, with an owner for each file. M1 is implemented in localRatings.mts. See docs/validation/M1-attributes.md for the 800-game checks. M1 passed GitHub CI. M2 in create.mts passed 254 tests. All 32 supplied clubs met the cap and floor on seeds 100-104. The Electron smoke test still needs verification. M3a adjusts entries on live 0.8.0 and preserves 0.7.0 replays. See docs/validation/effects-entries-0.8.0.json. M3b found 0.25 fewer own-zone giveaways and 0.70 fewer shots per game against a 2-1-2 on the existing engine. See docs/validation/reverse.md. M4a adds live 0.9.0 with neutral-zone rotations. Checked simulated frame samples, not the Electron viewer. Over 800 games each, supplied lineups scored 6.491 goals per game and generated ones 6.295. Watch the gap and opponent carries in docs/validation/neutral-0.9.0.json. M4b rotates support around the pressure forwards in live 0.10.0. See docs/validation/forecheck-0.10.0.json. The supplied shooting follow-up reduced the scoring gap to 0.127 on 1,600 fresh games per roster. See docs/validation/forward-finishing.md. M5 adds screens, rebound support and chance-dependent shooting on live 0.11.0. In 800 games per roster, generated scoring was 6.116 and supplied scoring 6.119. See docs/validation/attack-0.11.0.json. M6 measured 20.3% conversion in 3,600 games. See docs/validation/power-play.md for the right-side bias of Overload. M7 changes shorthanded rushes on live 0.12.0. See docs/validation/penalty-kill-0.12.0.json. On 1,200 fresh games per roster, generated and supplied teams scored 0.139 and 0.171 shorthanded goals per game against a 0.13 target. Power plays converted at 17.8% and 18.2%. M8, done by jsim19, adds plays after a won draw on live 0.13.0. See docs/validation/faceoffs.md. Next is M9, abilities on the ice.

@@ -8,86 +8,88 @@ The work is cut into **focused sessions**. A session looks at one thing, makes i
 - jsim19's sessions start with **J**: abilities, development, staff and the draft.
 - Sessions have no version number. The next beta number is given when something is published, so being ahead or behind changes nothing.
 
-## Pipeline after beta.4
+## Where we are
 
-Michael has completed M1 through M7. The current release task adds optional GitHub sign-in and checks on startup. Jsim19 completed M8 faceoff plays in [#67](https://github.com/MichaelMTT/Project-Chayka/pull/67). M9 ability measurements are next on live 0.13.0. The ratings issue [BL-001](https://github.com/MichaelMTT/Project-Chayka/issues/1) still needs a fresh comparison.
+Updated 2026-12-26, after 0.5.4-beta.4.
 
-Jsim19 has delivered J1 through J12 and M16. Six historical starts, era rules and the playoff Home correction landed after beta.4. Keep those changes in the next Windows candidate.
+**Merged:** M1 to M8 and M16, J1 to J12, and beta updates that download only changed files. The list with its goals is in the [archive](archive/SESSIONS_BETA_1_TO_4.md).
+
+**Shared files:** J13 and J18 show texts from Michael's files, and M26 changes the lottery in `scouting`. Ask the owner first.
+
+**Next:** the 17 complaints of the first test. [REALISM_PLAN](REALISM_PLAN.md) has the cause and the numbers for each, [PLAYER_FEEDBACK](PLAYER_FEEDBACK.md) what players of other games say, [LEAGUE_RULES](LEAGUE_RULES.md) where our rules differ from the NHL.
 
 Before publishing, run Publish on main with publication off. Both packaged smoke runs must find the GitHub button without credentials. Test a private account on Windows against a newer published version, including disconnect, cancellation, relaunch and an existing career. Publish the indexed SHA256SUMS.txt and matching portable ZIP together. CI requests just four ZIP header bytes from the previous release to detect broken range support. Verify a changed file, an addition and a deletion. Keep the installer for first installs. Beta.4 users need one manual upgrade.
 
-## What the examination of 0.5.4-beta.1 found
-
-Measured on 2026-12-25. These are the reasons for the order below.
-
-| Area | Finding | Session |
-| --- | --- | --- |
-| Real players | Each player's attributes lie close together: 2 points around his average, against 4 to 6 for invented players. Defenders shoot 83, like forwards. Invented ones shoot 73 | M1 |
-| Scoring | 6.54 goals a game with real lineups, 6.11 with invented ones, 400 games each. Two more points for goalies gives 6.10. Attributes shaped by position give 6.28 | M1 |
-| Abilities | They follow the best attribute. Because real players are flat, luck decides: 37 real defenders have Quick release, against 1 invented one | J2 |
-| Real players | Ceilings and contracts of real players are made up | M2 |
-| Development | Forwards and defenders grow and fade in the same way. Aged 18 to 20 they gain about 7 points in five years, spread evenly over all attributes. Only the user's club can choose a training focus | J3, J4 |
-| Goalies | One attribute decides everything | J5 |
-| Tactics | Seven options had no measurable effect in 300 pairs of games: 1-3-1 and Left wing lock in the neutral zone, Overload on offence and on the power play, Umbrella, Diamond, Aggressive penalty kill | M4 to M7 |
-| Tactics | Drop pass costs 5 shots a game. Shoot on sight wins 10 more games of 100, so everybody should use it | M3, M5 |
-| Clubs | Other clubs draw their tactics at random when the league is made and never change them | M10 |
-| Abilities | What they do in a game has no measurement in `scripts/effects.mjs` | M9 |
-
-The numbers for tactics are in `docs/validation/effects-0.7.0.json`. "No measurable" means smaller than the noise of 300 pairs, not proven to be zero.
-
 ## Sessions
 
-Take your own list from top to bottom. A session that turns out too big is split, and the rest becomes a new one.
+Take your own list from top to bottom. A session that turns out too big is split, and the rest becomes a new one. "Now" is measured. A target without a source is our own choice and says so.
 
-### Stage 1: the players are right
+### Pipeline
 
-| Session | One question | Done when |
-| --- | --- | --- |
-| **M1** Attribute calculation | Do a real player's attributes describe the player? | Attributes within a player differ as much as for invented ones, defenders shoot worse than forwards, overall ratings stay, goals are within 0.2 of invented lineups over 800 games |
-| **J1** Shortlist draft | Does the assistant draft who I listed? | Take available prospects in shortlist order, skipping those already picked. Fall back to scouts when the list runs out. Verify manual picks and other clubs still work |
-| **J2** Ability assignment | Does each player have abilities that fit him? | Abilities follow position and strengths for real and invented players, the best have the most, a career still gives and takes them each year |
-| **M2** Ceilings and contracts of real players | Is the first day believable? | Young stars have room to grow, veterans do not, every club is under the cap, and nobody is paid far from his rating |
+| Stage | Michael | jsim19 | Beta is ready when |
+| --- | --- | --- | --- |
+| **A** Trust the game with my club | M17, M18 | J13, J18 | A season can be simulated without losing a regular, and each stop shows a recap |
+| **B** The ice is the NHL | M22, M19, M20 | J14, J17 | League totals are inside the NHL ranges of M22 |
+| **C** Every career is different | M21, M23, M26 | J19 | Two seeds give different stars, caps and records |
+| **D** People with their own will | M11, M12 | J15, J16 | No single offer wins every contract, and stars rarely move |
+| **E** A bigger league | M24, M25, M13 | Full season by hand, issues | 32 named AHL clubs, and a day simulates as fast as before |
+| **F** Later | M9, M10, M14, M15 | – | – |
 
-### Stage 2: how they grow, and how they play
+**Decided by Michael on 2026-12-26:** scoring is tuned to the real NHL, not to NHL 27 (M22). Where the two differ, the NHL number wins.
 
-| Session | One question | Done when |
-| --- | --- | --- |
-| **J3** Development of forwards | Do centres, wingers and types of forward grow differently? | Skill, power and defensive forwards end up different, ice time and focus matter, other clubs choose a focus too, line targets hold for 30 seasons |
-| **J4** Development of defenders | Do defenders take longer, and grow in their own way? | The same for offensive and defensive defenders, with a later peak if measured data supports it |
-| **J5** Development of goalies | Can a goalie be late, streaky or a sure thing? | Starters and backups stay at their level for 30 seasons, and late starters exist |
-| **J6** Ceilings and camp | Do some fail and some surprise, for a reason? | Late rounds give nearer 30% of roster places, the number of stars is level |
-| **M3** Plays out of the own zone | Does every breakout and entry have a use? | Each option helps in one way and costs in another. Drop pass is worth choosing sometimes |
-| **M4** Forecheck and neutral zone | Can I see and measure each system? | Every option changes something measurable, and players stand where the system says |
-| **M5** Plays in the attacking zone | Do cycle, overload, net-front and point play look different? | The same, and no shooting choice is best for everyone |
-| **M6** Power play | Do 1-3-1, Umbrella and Overload differ? | Different shots from different places, success near 19% |
-| **M7** Penalty kill | Do Box, Diamond, Wedge and Aggressive differ? | The same, and shorthanded goals fall towards 0.13 a game |
-| **M8** Faceoff plays | Can a won draw become a play? | Set plays after draws in all three zones, faceoff ratings and Faceoff ace matter. Done by jsim19: [measurements](validation/faceoffs.md) |
-| **M9** Abilities on the ice | Does each of the 16 do what its text says? | A measured effect for each one, none so strong that it decides games |
+Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25 waits for M24. If yours waits, take the next one. M22, M19 and M20 each need a new engine number, one after the other. Everything else is free.
 
-### Stage 3: the people who decide
+### Stage A
 
-| Session | One question | Done when |
-| --- | --- | --- |
-| **J7** Coaches and staff | Is a better coach worth the money? | Each staff role has a measured effect, shown to the user |
-| **J8** Scouting | Do more scouting days give better picks? | Ranges get narrower where scouts work, and true ratings never show |
-| **J9** Draft classes | Do classes differ in strength and position? | Classes differ, and the long-term targets hold |
-| **J10** Morale and form | Do players react to what I do? | Every reason shown can be caused and fixed by the user |
-| **M10** Clubs' coaches | Do other clubs play to their strengths? | Tactics and lines fit the roster, and change after a bad spell or a new coach |
-| **M11** Trades | Would a real manager say yes? | No repeatable way to win trades, clubs get no worse |
-| **M12** Contracts and free agency | Do pay, length and clauses follow the player? | Payroll and buyouts stay in their ranges for 30 seasons |
+| Session | Now | Build | Done when |
+| --- | --- | --- | --- |
+| **M17** Roster assistant | If all 32 clubs used it on opening day, 34 players at 17 clubs would go on waivers, one rated 83 in some seasons | Count forwards together. Show the moves with reasons and let the user approve each. Prefer players who need no waivers. "Never send down" for a player. Simulating to the end of a phase uses the same rules and keeps saved lines | No club loses a better player than one who stays at that position. 20 seeds run a whole phase without a regular on waivers. Saved lines return when a player is healthy |
+| **M18** Goalie plan | User's starter 80 to 82 games in 6 of 7 seasons. Others: median 67 to 70, most 79 | Workload setting: 45, 55 or 62 starts. The backup starts one of two games on consecutive days. Fatigue adds up over 14 days. CPU clubs choose by the gap between their goalies | Median starter 50 to 55 games, four to six goalies with 60 or more, nobody above 66. In 2024–25 [five played 60 and the most was 63](https://www.hockey-reference.com/leagues/NHL_2025_leaders.html) |
+| **J13** Recap and inbox | Nothing opens after a simulation. The inbox is the last section of Home and has no answers | After one game: score by period, goals, three stars, injuries. After more: record, place in the standings, best and worst three, injuries, moves. Inbox first on Home, with answer buttons. Separate league news from club news | Every simulation ends in a recap, and one switch turns it off. Offers are answered without leaving Home |
+| **J18** Hockey wording in the game | 7 texts say "defender" and about 29 say "match". Others say "the market", "title", "crowd" and "level" | Replace shown texts by [HOCKEY_TERMS](HOCKEY_TERMS.md). Keep code names and saved values such as "Full match". Michael agrees to the texts in his files first | A test reads the shown texts and finds none of the words |
 
-### Stage 4: the world, 0.6 and later
+### Stage B
 
-| Session | One question |
-| --- | --- |
-| **M13** Long careers | What slows a 32-club career after 20 seasons? |
-| **M14** Leagues abroad, then **M15** moving abroad | Can players leave and come back? |
-| **J11** Pages for the leagues abroad, photos of coaches, flags in lists | Can everybody be opened, and does Back return? |
-| **M16** Rules by era, then **J12** scenarios | Do today's rules give the same results as before? Both done by jsim19: [scenarios](HISTORICAL_SCENARIOS.md). M16 does not have to be done again |
+| Session | Now | Build | Done when |
+| --- | --- | --- | --- |
+| **M22** NHL scoring levels | The engine was tuned to NHL 27, not the NHL: 70 shots a game and .916. The NHL has 56 and .900 | Use [NHL 2024–25](https://www.hockey-reference.com/leagues/stats.html) as the target wherever it has a number. Fewer shots, better ones. More goals by defensemen | Over 2,400 games: goals 5.9 to 6.2, shots 54 to 58, save percentage .897 to .903, power play 20.5 to 22.5%, goals by defensemen 13 to 16% |
+| **M19** Ice time | Every club uses 29.5, 27, 24 and 19.5% for its lines | Shares for lines and pairs. More, normal or less for a player at even strength, on the power play and on the penalty kill. Show target and actual minutes | Actual minutes are within 1:00 of the target over 10 games. A forward at 24 minutes is measurably slower in the third period |
+| **M20** Injuries | Forwards on 17 minutes or more 6.1 injuries per 1,000 games, under 13 minutes 3.7. The one who hits is never hurt | Risk for hitters and fighters. Less from blocked shots. A hidden durability trait. Return dates that can slip | Per hour, physical fourth-liners are hurt at least 1.3 times as often as skilled first-liners (own choice). Forwards at least as often as defensemen. About 10 injuries per club stay |
+| **J14** Ceilings | Aged 24 to 26, 65% have two points or less to gain. From 27 nobody has any | A ceiling that can be reached and a likely level that growth heads for. Room until 29 for some. The user sees a range | Median room 3 to 4 points at 24 to 26. One in five reaches his ceiling (own choice). Line averages move less than 0.5 in 30 seasons |
+| **J17** Staff negotiations | Anyone within the budget signs at once | Staff weigh pay, years, the standings and their role. They refuse, counter or leave. Extensions. CPU clubs fire and hire | A bottom-five club is refused by most coaches rated 85 or more. A coach can be lost to another club |
+
+### Stage C
+
+| Session | Now | Build | Done when |
+| --- | --- | --- | --- |
+| **M21** World variation | 726 of 726 players equal in two careers | New career offers Real, Slight (standard) and Large. Slight: attributes ±1, ceilings ±2 to 4. Large: ±3 and up to ±8. Editing of players as a commissioner tool | In Slight, 15 of the best 20 are still in the best 20. Real plays as today |
+| **M23** Salary cap | 4% every year | Growth from the seed: 2 to 7% in most years, flat in about one of ten, a fall or a jump rarely. A forecast in January that can be wrong | 30 seasons differ by seed. No CPU club is over the cap on opening night |
+| **M26** NHL league rules | Eleven rules marked "differs" in [LEAGUE_RULES](LEAGUE_RULES.md) | 84 games, 7 and 6-year contracts, division playoffs with wild cards, NHL lottery, waiver exemption by signing age, 50 contracts and the floor for the user, waivers for CPU clubs. For new careers only | Every line in LEAGUE_RULES says "same" or gives the reason. Old careers keep their rules |
+| **J19** Career history | A page with champions and awards | Franchise records, a season page, retired numbers, drafts looked at again after five years, playoff rivalries | After 10 simulated seasons each page has content, and the save grows by less than 5% |
+
+### Stage D
+
+| Session | Now | Build | Done when |
+| --- | --- | --- | --- |
+| **M11** Trades and movement | 22% of players rated 88 or more change club each year. After three years 48% are with their first club. 56 to 83 trades a year | First count real rosters on two opening nights. Trade depth, expiring contracts and picks. A star moves only after a request, in a rebuild or without an extension | Under 10% of stars move a year (own choice until counted). 100 to 150 trades. No trade can be repeated for profit |
+| **M12** Negotiations and free agency | Opens 4 to 12% over the price, signs at 90 to 97% of it. No rival offers | Two or three priorities for each player: money, term, role, winning, home, security. An agent's style. Rival offers with a deadline. A failed negotiation costs something | One player signs for terms at least 10% apart with two clubs. No fixed offer is accepted by more than half of 200 players |
+| **J15** Promises | None | A line, minutes, power play, penalty kill, starts or a playoff push, as a line in the offer. It lowers the price only if the player wants it | The game checks every promise by itself. A broken one costs morale and later negotiations |
+| **J16** Morale | Middle half of players 56 to 67 | Larger effects of role, streaks and promises. Personality. Changes after events, not only on the first of the month | Middle half about 45 to 75. A benched regular complains within 14 days, with the reason |
+
+### Stage E and later
+
+| Session | Now | Build | Done when |
+| --- | --- | --- | --- |
+| **M24** More players | 760 rated players. The asset folder names 749 more in the AHL and 686 in the ECHL | Estimated ratings from league, age and role, marked as estimates. They replace the 12 invented reserves of each club | 32 AHL rosters of real names. League strength within 0.3. Opening a career takes no longer than now |
+| **M25** AHL | 36 games, nameless tryouts, no injuries, no lines | Names, page, lines, leaders and playoffs. [32 clubs and 72 games](https://theahl.com/news/ahl-unveils-2025-26-schedule) | You can set your affiliate's lines and follow it to its playoffs |
+| **M13** Long careers | A season takes 15 s instead of 9 after five seasons with 32 clubs | Find what slows a career. Move old statistics out of the main record | Season 20 takes at most 1.3 times season 1 |
+| **M9** Abilities on the ice | No measurement | Measure all 16 | Each does what its text says, and one player changes a game by less than 0.1 goals |
+| **M10** CPU coaches | Systems are drawn once and never change | Choose systems by roster. Change after a losing streak or a new coach | Clubs with fitted systems gain points against the same clubs without |
+| **M14** Leagues abroad, **M15** moving there | Junior and college only | Pro leagues with players who leave and come back | Decided when Stage E is done |
 
 ### Joint checks
 
-At the end of each stage, each of us plays the newest beta by hand: Michael a whole season with real lineups, jsim19 one with invented players and an older career. Write what you find as issues. A bug found here comes before the next session.
+At the end of each stage, each of us plays the newest beta by hand: Michael a whole season with real lineups, jsim19 one with invented players and an older career. The first test found 17 faults that no measurement had shown. Write what you find as issues. A bug found here comes before the next session.
 
 ## Whose files
 
@@ -96,7 +98,7 @@ Only the owner changes a file. If you need something in a file of the other one,
 | Owner | Files in `src/renderer` |
 | --- | --- |
 | Michael | `engine/`, `sim/engine/`, `sim/match/`, and in `sim/franchise`: `art`, `localRatings`, `create`, `lines`, `clubs`, `market`, `negotiate`, `restricted`, `lift`, `office`, `world` |
-| jsim19 | In `sim/franchise`: `abilities`, `growth`, `form`, `morale`, `condition`, `scouting`, `totals`, `subjects`, `agenda`. The pages Scouting, Draft, Staff, Inbox, Calendar |
+| jsim19 | In `sim/franchise`: `abilities`, `growth`, `form`, `morale`, `condition`, `scouting`, `totals`, `subjects`, `agenda`, `staff`, `draftClass`, `scenarios`, `eras`. The pages Home, Scouting, Draft, Staff, Inbox, Calendar |
 | Both, small changes only | `season`, `scale`, `types`, `core`, `storage`, `upgrade`, `sim.css`. Add lines, do not rearrange |
 
 In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`. Michael owns the rest. The draft class itself is made in `create.mts`. In J6 and J9 jsim19 may change `makeClass` there.
@@ -107,9 +109,9 @@ In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`
 2. **Look.** Before changing anything, measure how it is now and write the numbers in the pull request. If nothing is wrong, say so and close the session.
 3. **Fix that one thing.** Add a test that fails without the change.
 4. **Check what it touches.** See the table below.
-5. **Write it down.** Add one new file to `changes/`, as its [README](../changes/README.md) says. Do not edit `CHANGELOG.md`, the version or this plan.
+5. **Write it down.** Add one new file to `changes/`, as its [README](../changes/README.md) says. Do not edit `CHANGELOG.md` or the version. In this plan change nothing but your own session.
 6. **Check for release.** Commit, then run `node scripts/release-check.mjs`. Fix every FAIL.
-7. **Open the pull request**, titled `J2: Ability assignment`. When its checks are green, merge it yourself. A change to a file of the other one needs their yes first.
+7. **Open the pull request**, titled `J2: Ability assignment`. When its checks are green, whoever is promoting the change merges it. No review by Michael is needed. A change to a file of the other one needs their yes first.
 8. **Publish**: `gh workflow run release.yml -f level=beta`. Then start the next session.
 
 | If you changed | Also check |
@@ -124,7 +126,7 @@ In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`
 
 ## Publishing, and being ahead or behind
 
-Both of us may publish betas. Michael publishes final versions. The job tests `main` as it is at that moment, gives it the next number, builds it, plays the built game and only then publishes. If two are started together, the second waits and then counts and tests again.
+Whoever promotes a change pushes, merges and publishes it, Michael or jsim19. Nobody waits for a review. The checks have to be green. This holds for betas and final versions. Tell the other one before a final version. The job tests `main` as it is at that moment, gives it the next number, builds it, plays the built game and only then publishes. If two are started together, the second waits and then counts and tests again.
 
 `scripts/release-check.mjs` looks at:
 
@@ -168,7 +170,7 @@ If the smoke test cannot start inside the sandbox, run it outside, or leave it
 to the pull request's checks and say so. Do not call it passed.
 
 Run node scripts/release-check.mjs before the pull request. When the checks are
-green, ask Michael before you merge and before you publish the beta.
+green, merge it and publish the beta. No further review is needed.
 Add files to Git by name, never with "git add -A".
 ```
 
@@ -187,7 +189,7 @@ thing only. Measure before and after with the same seeds. Change only
 jsim19's files. Say what you could not test. Never wait for Michael.
 
 Run node scripts/release-check.mjs before the pull request. When the checks are
-green, ask jsim19 before you merge and before you publish the beta.
+green, merge it and publish the beta. No further review is needed.
 Add files to Git by name, never with "git add -A".
 
 If Codex and Claude Code run at the same time, give each its own clone and its

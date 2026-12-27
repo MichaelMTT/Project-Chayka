@@ -22,7 +22,7 @@ The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngin
 
 It only adds optional fields, so contract 1 setups and engines still work. Left out means no effect.
 
-| Field | Neutral | What it does in 0.3.0 |
+| Field | Neutral | What it does, since 0.3.0 |
 | --- | --- | --- |
 | `players[].freshness` | 100 | Upper limit on energy for the night. Energy affects speed and every rating |
 | `players[].abilities` | none | Up to three special abilities, each tier 1 to 3. The tiers stand for 4, 7 or 11 rating points, scaled for each ability and used only in its own situation. Without the field a game plays exactly as before |
@@ -33,7 +33,7 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 | `teams[].chemistry` | 50 | Passing choice, accuracy and reception at five on five |
 | `teams[].tactics.drawAttack`, `drawNeutral`, `drawOwn` | hold the puck | Since 0.13.0: the set play after a clean faceoff win at five against five, by the winner's zone. A `faceoff` event that starts one carries `play`. Without the fields a game plays exactly as on 0.12.0 |
 | `rules.injuries` | on | `false` turns injuries off |
-| `rules.overtime` | 3 on 3 and a shootout | Regular season only. `skaters` a side in five minutes of overtime, 0 for none, and `shootout`. Without a shootout a level game ends with `finish` `TIE`. Added to 0.12.0: without the field a game plays exactly as before |
+| `rules.overtime` | 3 on 3 and a shootout | Regular season only. `skaters` a side in five minutes of overtime, 0 for none, and `shootout`. Without a shootout a tied game ends with `finish` `TIE`. Added to 0.12.0: without the field a game plays exactly as before |
 
 Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and the type `coaching`, sent when a change reaches the ice.
 

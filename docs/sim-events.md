@@ -1,5 +1,7 @@
 # Sim events in NHL 27
 
+> Reference about EA's NHL 27. Chayka reads none of it. Our own calendar is in [LEAGUE_RULES](LEAGUE_RULES.md).
+
 What happens on which day of a franchise year, what it changes in the save and what Blue Line's own engine can take over.
 
 Recorded December 24, 2026 by jsim19. An isolated copy of the game simulated April 10 to November 2, 2027 on a disposable Anaheim career, and the save was compared before and after each event. January to April and September 2026 come from earlier saves. This is one career and one run. Counts will differ in another career. The career had been moved forward by Blue Line between game-run days.

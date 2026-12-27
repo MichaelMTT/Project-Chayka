@@ -46,8 +46,11 @@ npm start
 | [KNOWN_ISSUES](KNOWN_ISSUES.md) | What does not work, or is not verified |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | How the code fits together |
 | [GAME_DESIGN](docs/GAME_DESIGN.md) | What the game is and its rules of design |
+| [REALISM_PLAN](docs/REALISM_PLAN.md) | What is not like the NHL yet, with causes and numbers |
+| [PLAYER_FEEDBACK](docs/PLAYER_FEEDBACK.md) | What players like and dislike in other games |
+| [HOCKEY_TERMS](docs/HOCKEY_TERMS.md) | The words we use |
 | [LEAGUE_RULES](docs/LEAGUE_RULES.md), [CONTRACTS](docs/CONTRACTS.md), [LEAGUE_BEHAVIOUR](docs/LEAGUE_BEHAVIOUR.md) | Rules, contract talks and how other clubs act |
-| [SIMULATION](docs/SIMULATION.md), [SIMULATION_REALISM](docs/SIMULATION_REALISM.md), [ENGINE_API](docs/ENGINE_API.md) | The match engine and how close it is to real hockey |
+| [SIMULATION](docs/SIMULATION.md), [SIMULATION_REALISM](docs/SIMULATION_REALISM.md), [ENGINE_API](docs/ENGINE_API.md) | The live engine and how close it is to real hockey |
 | [PLAYER_VALUATION](docs/PLAYER_VALUATION.md) | Goals and wins above replacement |
 | [TESTING](docs/TESTING.md) | Tests, labs and results |
 | [ASSETS](docs/ASSETS.md) | Where every font, name and picture comes from |

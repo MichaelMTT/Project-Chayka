@@ -1,6 +1,6 @@
 # Architecture
 
-One React page with the whole game in it, shown by Electron. Match simulation runs in web workers. The rules are plain TypeScript modules without React or browser calls, so Node runs them directly in tests and labs.
+One React page with the whole game in it, shown by Electron. Game simulation runs in web workers. The rules are plain TypeScript modules without React or browser calls, so Node runs them directly in tests and labs.
 
 ```
 src/main/chayka.cjs            window, single instance, network blocked
@@ -12,7 +12,7 @@ src/renderer/sim/
   engine/                      engine contract, registry, workers, frozen versions
   match/                       2D viewer and match controls
   analytics/                   charts and the value model
-src/renderer/engine/live.mts   the current match engine
+src/renderer/engine/live.mts   the current live engine
 ```
 
 `src/renderer/styles` holds the stylesheets. `src/renderer/career` with `match.html` is an older match page, kept for its tests and not in the package.
