@@ -152,7 +152,13 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
               <Empty>No goals in regulation or overtime.</Empty>
             )}
             <h3>Three stars</h3>
-            <PlayerList l={l} list={r.stars.map((id) => l.players[id]).filter(Boolean)} />
+            {r.stars.map((id) =>
+              l.players[id] ? (
+                <PlayerList key={id} l={l} list={[l.players[id]]} />
+              ) : (
+                <Empty key={id}>Retired player</Empty>
+              ),
+            )}
           </section>
           <section>
             <h2>Team statistics</h2>
