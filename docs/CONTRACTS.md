@@ -28,14 +28,14 @@ An extension is stored in `contract.next` and starts on July 1 when the running 
 
 An offer can hold one promise. It is a line in the offer, and the game checks it without asking. The sizes are our own design.
 
-| Promise | Off the price, at most | Checked |
-| --- | --- | --- |
-| Top two lines, or the top pair | 7% | In the lineup in 7 of 10 games |
-| 17 minutes a game, 21 for defensemen | 6% | Average of the last 10 games |
-| Power play | 5% | On a unit in 7 of 10 games |
-| Penalty kill | 3% | On a unit in 7 of 10 games |
-| Half of the starts, for goalies | 7% | The last 10 games |
-| The playoffs | 7% | When the regular season ends |
+| Promise                              | Off the price, at most | Checked                        |
+| ------------------------------------ | ---------------------- | ------------------------------ |
+| Top two lines, or the top pair       | 7%                     | In the lineup in 7 of 10 games |
+| 17 minutes a game, 21 for defensemen | 6%                     | Average of the last 10 games   |
+| Power play                           | 5%                     | On a unit in 7 of 10 games     |
+| Penalty kill                         | 3%                     | On a unit in 7 of 10 games     |
+| Half of the starts, for goalies      | 7%                     | The last 10 games              |
+| The playoffs                         | 7%                     | When the regular season ends   |
 
 - Only players who want a big role, or to win, lower their price (`promiseWorth`). It counts half when it would come true anyway.
 - It runs for one season. An extension's promise starts with the new deal.
@@ -47,11 +47,11 @@ An offer can hold one promise. It is a line in the offer, and the game checks it
 
 ## Clauses
 
-| Kind | Trade | Affiliate |
-| --- | --- | --- |
-| Modified no-trade | Blocked to the listed clubs | Allowed |
-| No-trade | Blocked | Allowed |
-| No-movement | Blocked | Blocked |
+| Kind              | Trade                       | Affiliate |
+| ----------------- | --------------------------- | --------- |
+| Modified no-trade | Blocked to the listed clubs | Allowed   |
+| No-trade          | Blocked                     | Allowed   |
+| No-movement       | Blocked                     | Blocked   |
 
 - A clause signed before age 27 starts at 27 (`from`).
 - The list comes from the player's own preferences and is renewed each summer.
@@ -67,10 +67,12 @@ An offer can hold one promise. It is a line in the offer, and the game checks it
 
 `node scripts/talklab.mjs --seed=1 --summers=2` makes 200 players the same offer. Seeds 1 to 3:
 
-| | Before M12 | Now |
-| --- | --- | --- |
-| Sign for 97% of the opening price | 100% | 42 to 45% |
-| Sign for 94% of it | 34 to 37% | 16 to 19% |
-| Would sign for terms 10% or more apart with two clubs | 28 to 39% | 72 to 76% |
+|                                                       | Before M12 | Now       |
+| ----------------------------------------------------- | ---------- | --------- |
+| Sign for 97% of the opening price                     | 100%       | 42 to 45% |
+| Sign for 94% of it                                    | 34 to 37%  | 16 to 19% |
+| Would sign for terms 10% or more apart with two clubs | 28 to 39%  | 72 to 76% |
 
 The opening price itself is always accepted. That is what asking for it means.
+
+A club keeps an unsigned draft pick until the camp at which the player is 22 (`rightsUntil`). `entryDeal` decides who is one: drafted, and never under contract. The yearly growth line says nothing about that, because everyone gets one. A restricted free agent is kept until the next camp. `advance` stops once for every offer sheet or refusable award (`waiting`), and on the day before camp (`lastCall`).

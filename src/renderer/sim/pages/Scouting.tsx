@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
 import { classText, classView } from "../franchise/draftClass.mts";
-import { entryDeal } from "../franchise/market.mts";
+import { entryDeal, rightsUntil } from "../franchise/market.mts";
 import { nations } from "../franchise/names.mts";
 import { assignScout, covered, rankListed, shortlist, sortListed } from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
@@ -252,6 +252,15 @@ export function Scouting({ l }: { l: League }) {
                 text: true,
                 value: (r) =>
                   r.p.drafted ? `${r.p.drafted.year}, ${r.p.drafted.overall} overall` : "—",
+              },
+              {
+                key: "until",
+                label: "Rights until",
+                title: "Sign the player before camp opens on this day, or you lose the rights",
+                text: true,
+                value: (r) => rightsUntil(l, r.p),
+                show: (r) =>
+                  `${shortDate(rightsUntil(l, r.p))}, ${rightsUntil(l, r.p).slice(0, 4)}`,
               },
               {
                 key: "deal",

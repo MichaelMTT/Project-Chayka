@@ -83,7 +83,7 @@ import {
   sign,
 } from "./market.mts";
 import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
-import { restrictedDay } from "./restricted.mts";
+import { lastCall, restrictedDay, waiting } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { divisionPairs, leagueDraft } from "./postseason.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
@@ -200,6 +200,7 @@ export async function advance(
   const end = target === "week" ? addDays(start, 7) : target === "month" ? addDays(start, 30) : "";
   const long = target === "week" || target === "month" || target === "phase",
     helped: Step[] = [];
+  const known = new Set(waiting(n).map((x) => x.id));
   let note = "",
     drawn = performance.now();
   for (let i = 0; i < 400; i++) {
@@ -215,6 +216,10 @@ export async function advance(
     await playGames(n, engine, played);
     nextDay(n);
     progress?.(n);
+    // Nobody should lose a player because the calendar ran past the last day.
+    const asked = waiting(n).filter((x) => !known.has(x.id));
+    note = target === "day" ? "" : [...asked.map((x) => x.text), lastCall(n)].join(" ").trim();
+    if (note) break;
     if (
       target === "day" ||
       (end && n.date >= end) ||

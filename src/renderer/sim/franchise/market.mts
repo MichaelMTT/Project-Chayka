@@ -193,7 +193,7 @@ export const restricted = (l: League, p: Player) => ageOf(l, p) < 27;
 
 /** A drafted player who has never been under contract signs an entry-level deal. */
 export const entryDeal = (p: Player) =>
-  p.status === "rights" && !!p.drafted && !p.growth.length && !p.career.length;
+  p.status === "rights" && !!p.drafted && !p.firstDeal && !p.career.length && !p.minors?.length;
 
 // Contract talks
 export type Ask = {
