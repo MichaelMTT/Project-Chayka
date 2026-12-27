@@ -1,6 +1,6 @@
 # Simulation
 
-The match engine moves twelve players and a puck ten times a second, and decides passes, checks, shots and penalties from ratings, tactics, tiredness and position. Shots are decided by a probability model fed by the tracked situation. [ENGINE_API](ENGINE_API.md) lists what it models, its limits and its versions. [SIMULATION_REALISM](SIMULATION_REALISM.md) compares it with real totals.
+The live engine moves twelve players and a puck ten times a second, and decides passes, checks, shots and penalties from ratings, tactics, tiredness and position. Shots are decided by a probability model fed by the tracked situation. [ENGINE_API](ENGINE_API.md) lists what it models, its limits and its versions. [SIMULATION_REALISM](SIMULATION_REALISM.md) compares it with real totals.
 
 - **Watched or not, the same game.** One seed and the same coaching commands give the same result. Tests compare digests.
 - **Never edit a released engine.** Copy it to `sim/engine/frozen`, add it to `registry.mts`, then raise the version of the live one.

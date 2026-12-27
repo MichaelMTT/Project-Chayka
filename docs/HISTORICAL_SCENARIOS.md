@@ -7,15 +7,15 @@ New career offers three scenarios beside the user's own rules. They play by toda
 | Scenario | How it starts | Goal |
 | --- | --- | --- |
 | From the bottom | The weakest club in the league | Reach the conference finals within three seasons |
-| One last run | The oldest of the eight best clubs. Its first-round picks for three years belong to others | Win the title within two seasons |
-| Eight clubs | A league of 8, 4 in the playoffs, and the third weakest club | Win the title within three seasons |
+| One last run | The oldest of the eight best clubs. Its first-round picks for three years belong to others | Win the championship within two seasons |
+| Eight clubs | A league of 8, 4 in the playoffs, and the third weakest club | Win the championship within three seasons |
 
 - The league is made the usual way, for invented clubs and for those of the art folder. Then the club is chosen by `strength`, and One last run gives the picks away. The same seed gives the same start.
-- The goal is judged after each final until it is met or the time is up, once. The career goes on.
+- The goal is judged after each championship final until it is met or the time is up, once. The career goes on.
 - A career keeps it in the optional field `scenario`. A career without it has no goal, and so has one with a scenario this version does not know.
 - A roster file of the user's cannot be used with a scenario.
 
-### How often a club nobody manages meets the goal
+### How often a club nobody runs meets the goal
 
 The score-only stand-in, without affiliate games. The assistant only filled the roster and drafted. This is what happens if the user does nothing, not how hard a scenario is to play.
 
@@ -41,7 +41,7 @@ You take over the eighth weakest club with 25 trust. The goal is 75 within three
 
 ## Built: rules by era (M16) and two eras (J12)
 
-`Config.overtime` says what happens to a regular-season game that is level after 60 minutes. A career without it plays today's rule. The rules are in `franchise/eras.mts`, and each is a choice under Your own rules.
+`Config.overtime` says what happens to a regular-season game that is tied after 60 minutes. A career without it plays today's rule. The rules are in `franchise/eras.mts`, and each is a choice under Your own rules.
 
 | Rule | A loss in overtime | The NHL played it |
 | --- | --- | --- |
@@ -51,12 +51,12 @@ You take over the eighth weakest club with 25 trust. The goal is 75 within three
 | 5 on 5, then a tie | nothing | from 1983–84 |
 | A tie, without overtime | | from 1942 to 1983 |
 
-A tie is one point for each club. The table then has a column T. The affiliate league follows the rule of the league, the world juniors and the leagues abroad do not. The playoffs always go on until a goal.
+A tie is one point for each club. The standings then have a column T. The affiliate league follows the rule of the league, the world juniors and the leagues abroad do not. The playoffs always go on until a goal.
 
 | Start | From the season | Club and goal |
 | --- | --- | --- |
-| 1972–73 rules | 16 clubs, 78 games, 8 in the playoffs, ties without overtime | The third weakest. The title within three seasons |
-| 1992–93 rules | 24 clubs, 84 games, 16 in the playoffs, 5 on 5 and then a tie | The weakest. The title within three seasons |
+| 1972–73 rules | 16 clubs, 78 games, 8 in the playoffs, ties without overtime | The third weakest. The championship within three seasons |
+| 1992–93 rules | 24 clubs, 84 games, 16 in the playoffs, 5 on 5 and then a tie | The weakest. The championship within three seasons |
 
 Clubs and games: [1972–73](https://en.wikipedia.org/wiki/1972%E2%80%9373_NHL_season), [1992–93](https://en.wikipedia.org/wiki/1992%E2%80%9393_NHL_season). Overtime: [history of the rule](https://en.wikipedia.org/wiki/Overtime_(ice_hockey)).
 
@@ -66,7 +66,7 @@ Clubs and games: [1972–73](https://en.wikipedia.org/wiki/1972%E2%80%9373_NHL_s
 
 Yes. 60 games on the live engine and two careers of 8 and 32 clubs into the summer of 2027 are the same to the last digit before and after the change.
 
-200 games on the live engine, the same seeds for each rule. 34 of them were level after 60 minutes:
+200 games on the live engine, the same seeds for each rule. 34 of them were tied after 60 minutes:
 
 | Rule | Overtime goal | Shootout | Tie | Goals a game |
 | --- | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ Yes. 60 games on the live engine and two careers of 8 and 32 clubs into the summ
 | 5 on 5, then a tie | 11 | | 23 | 5.75 |
 | A tie | | | 34 | 5.70 |
 
-### How often a club nobody manages meets the new goals
+### How often a club nobody runs meets the new goals
 
 Counted as above.
 

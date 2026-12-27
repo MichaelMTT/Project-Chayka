@@ -1,5 +1,7 @@
 # X-Factor and potential legend
 
+> Reference about EA's NHL 27, kept for imports. These are not Chayka's rules. Those are in [LEAGUE_BEHAVIOUR](LEAGUE_BEHAVIOUR.md#abilities).
+
 NHL 27, content 01.003.001. Names, categories and labels come from the game's own data. Effects were read from the in-game X-Factor Glossary on December 24, 2026.
 
 ## X-Factors

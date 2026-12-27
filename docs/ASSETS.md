@@ -20,7 +20,7 @@ The build checks paths and file contents against the shared set before and after
 
 The desktop game looks for `Chayka Assets` beside the executable or in the project root during development. Choosing a different folder or stopping the integration overrides that default across launches. Images stay in the folder. New careers and exports keep the selected names, colours and player data. Existing careers retain their rosters.
 
-A full local lineup for each selected club enables NHL careers and exhibitions. The game matches non-legend NHL rows by team and uses the supplied positions, numbers, names, birth dates and mapped countries. Fully rated teams select the strongest 12 forwards, six defenders and two goalies, then fill extra roster spots by overall. Other teams use file order by position. Overflow stays with the affiliate. Chayka generates missing ratings, contracts and additional depth. Without complete lineups, the folder can still provide club branding.
+A full local lineup for each selected club enables NHL careers and exhibitions. The game matches non-legend NHL rows by team and uses the supplied positions, numbers, names, birth dates and mapped countries. Fully rated teams select the strongest 12 forwards, six defensemen and two goalies, then fill extra roster spots by overall. Other teams use file order by position. Overflow stays with the affiliate. Chayka generates missing ratings, contracts and additional depth. Without complete lineups, the folder can still provide club branding.
 
 Pictures are PNG or JPEG. Six tables in the folder's `data` directory say what they are. Each is optional, and other columns are ignored.
 

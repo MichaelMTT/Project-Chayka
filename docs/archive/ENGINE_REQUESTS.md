@@ -1,6 +1,6 @@
-# Requests for Codex
+# Requests for Codex (engine 0.2.0, closed)
 
-> Engine 0.3.0 and later work: read [archive/JSIM_HANDOFF.md](archive/JSIM_HANDOFF.md) first. The text below predates it.
+> Engine 0.3.0 and later work: read [JSIM_HANDOFF.md](JSIM_HANDOFF.md) first. The text below predates it.
 
 For engine 0.2.0. Figures come from 60 games on generated rosters, both clubs combined. The usual levels are rough reminders, not measured targets.
 

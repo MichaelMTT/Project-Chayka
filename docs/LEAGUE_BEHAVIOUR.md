@@ -8,31 +8,31 @@ Rules live in `sim/franchise/clubs.mts` (clubs run by the computer), `market.mts
 - Unsigned players lower their price every week from July 1. This applies to the user's offers too.
 - Clubs under the salary floor pay 15% more, or take a contract another club wants gone and get a third-round pick with it.
 - Clubs may buy out one badly overpaid veteran each summer. They keep at most 50 contracts.
-- Just before the market opens, clubs sign free agents up to 25 who can still become regulars, for two years with the affiliate. The club with the fewest contracts that can pay comes first, and none goes past 46 this way. They keep their own prospects in the affiliate up to 25 too.
+- Just before free agency opens, clubs sign free agents up to 25 who can still become regulars, for two years with the affiliate. The club with the fewest contracts that can pay comes first, and none goes past 46 this way. They keep their own prospects in the affiliate up to 25 too.
 - At camp the best players get the places. A player up to 25 who is still growing counts one point more, so a close call goes to him.
 
 ## Trades between other clubs
-About 55 to 75 a year: most before the deadline, at the draft and in early July. Near the deadline, clubs low in the table sell expiring contracts for picks and prospects. Trades of players rated 83 or more appear in News.
+About 55 to 75 a year: most before the deadline, at the draft and in early July. Near the deadline, clubs low in the standings sell expiring contracts for picks and prospects. Trades of players rated 83 or more appear in News.
 
 Since 0.2.2 a club judges a player by the goals he adds to its own lineup, see [PLAYER_VALUATION](PLAYER_VALUATION.md#how-clubs-use-it-022). It pays most for a starting goalie and a first line, and little for a fourth.
 
 ## Ratings and growth
 Rules are in `growth.mts`.
 - A new league copies the spread measured on NHL 27 rosters: first-line players and starters differ most, depth players least.
-- Young players close the gap to their potential by 28, most of it by 23. Coaching, ice time, form, morale and each player's own timing change the speed.
+- Young players close the gap to their potential by 28, most of it by 23. Coaching, ice time, recent play, morale and each player's own timing change the speed.
 - Decline starts between 28.6 and 33 (goalies 1.5 years later) at a speed that differs between players. Skating and strength go first, passing and faceoffs last.
 - Forwards are skill, power, defensive or all-round, read from their own ratings each time, so nothing extra is saved. The type and the position (centre or wing) decide which skills grow most. The overall grows as fast for all. Power forwards need longer before 22 and decline a little sooner, defensive ones later. **These rules are our own design**, not measured in NHL 27.
-- Defenders are offensive, defensive or two-way, compared with the other defenders in the league. Supplied and invented lineups place the skills of defenders differently, so a fixed measure called every NHL defender offensive.
-- Defenders come along slower before 22 and are level with forwards by 28. In the supplied NHL lineups 9% of the best quarter of defenders are under 25, against 20% of the forwards, and they are 0.8 ± 0.7 years older. That is weak evidence, so the step is small. Defensive defenders decline latest.
-- A skater's focus gives one skill 2.2 times its share and leaves the overall alone. Other clubs choose one for skaters under 28 at camp, three times in four for the weak side. When they mostly trained strengths, the gap between offensive and defensive skills grew to 10 points for defenders, against 3 to 4 in the NHL lineups. Now it is about 6 after ten years.
-- A skater's ice time counts up to 25. For a forward 20 minutes a night give 25% more growth than 10. A defender needs 4.5 minutes more for the same. Regular games with the affiliate lie in between.
+- Defensemen are offensive, defensive or two-way, compared with the other defensemen in the league. Supplied and invented lineups place the skills of defensemen differently, so a fixed measure called every NHL defenseman offensive.
+- Defensemen come along slower before 22 and are level with forwards by 28. In the supplied NHL lineups 9% of the best quarter of defensemen are under 25, against 20% of the forwards, and they are 0.8 ± 0.7 years older. That is weak evidence, so the step is small. Defensive defensemen decline latest.
+- A skater's focus gives one skill 2.2 times its share and leaves the overall alone. Other clubs choose one for skaters under 28 at camp, three times in four for the weak side. When they mostly trained strengths, the gap between offensive and defensive skills grew to 10 points for defensemen, against 3 to 4 in the NHL lineups. Now it is about 6 after ten years.
+- A skater's ice time counts up to 25. For a forward 20 minutes a night give 25% more growth than 10. A defenseman needs 4.5 minutes more for the same. Regular games with the affiliate lie in between.
 - Goalies have one skill, so they differ in when they arrive and how steady they are. Three in ten are late: well behind at 23 and still improving until 31. Three in ten are streaky: a season can lie up to 3 points of quality above or below the usual level, and the ceiling moves along. The rest are steady. The kind is fixed for each goalie, not saved, and shown on the Development tab from 23 on. On average no kind ends higher. **This is our own design.** The NHL lineups only show that goalies are the oldest group: 10% are under 25, and none is under 21.
 - A young goalie learns by playing. A backup with every seventh game learns less than with the affiliate.
 - The yearly review takes 0.6 off a goalie's ceiling on average, against 0.55 for skaters. Measured over 30 seasons in four leagues, starters then stay at 87.1 in the last ten years and backups at 81.7, against 87.4 and 81.6 in a new league. At 0.8 starters fell to 86.3.
 - Goalies have no focus. Until J4, "Goaltending" doubled the growth of the user's own goalies for nothing.
 - At camp a few players break out or fall back. A good season and quick learning make a breakout more likely. Each year about one in eleven low-potential players aged 19 to 24 turns out to be a late bloomer, up to twice as many among quick learners and hardly any among slow ones.
-- Until 24 every camp also moves the ceiling, by up to 1.5 points of quality for how quickly a player learns, up to 0.8 for form, +0.4 for regular games in the league, -0.8 for hardly playing, and some luck. Learning is fixed for each player, invented and not saved. Within 12 points of the highest ceiling it helps less and less. The Development tab shows where a ceiling is likely to go, and the news at camp gives the reason.
-- "Form" compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
+- Until 24 every camp also moves the ceiling, by up to 1.5 points of quality for how quickly a player learns, up to 0.8 for recent play, +0.4 for regular games in the league, -0.8 for hardly playing, and some luck. Learning is fixed for each player, invented and not saved. Within 12 points of the highest ceiling it helps less and less. The Development tab shows where a ceiling is likely to go, and the news at camp gives the reason.
+- Recent play (`form.mts`) compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
 
 ## Abilities
 Rules are in `abilities.mts`. There are 16, in three tiers, and a player holds at most three.
@@ -60,12 +60,12 @@ Rules are in `staff.mts`. All effects are compared with a rating of 66, which is
 - The goalie coach is still the best value by far. That is set in the engine and by the pay in `create.mts`.
 
 ## Morale and trade requests
-Rules are in `morale.mts`. Morale moves on the first of each month toward a target built from role, results, pay, home, coaching, form and chances to win. The player page shows the reasons, where morale is heading and, for your own players, what helps.
+Rules are in `morale.mts`. Morale moves on the first of each month toward a target built from role, results, pay, home, coaching, recent play and chances to win. The player page shows the reasons, where morale is heading and, for your own players, what helps.
 - A role is judged by the games since the last first of the month, or since the month before when that is under 5 games. Ice time counts by game. Games missed through injury, or before a player joined the club, do not count. Before J10 the whole season counted, so a third of the players said to hardly play had played most of the last month.
 - "Feels underpaid" shows only in the last season of a contract, when talks are open, and ends with a signed extension. "Wants a chance to win" ends once the club is in a playoff place after 20 games.
 - You get a message when a player rated 76 or more falls below 45, with the main reason and what helps.
-- Form compares a player with others of the same position. Before J10, centres and wingers were one group.
-- Morale does not change how a player plays in a match. It changes growth, contract talks and who wants to leave.
+- Recent play compares a player with others of the same position. Before J10, centres and wingers were one group.
+- Morale does not change how a player plays in a game. It changes growth, contract talks and who wants to leave.
 - Under 36, a player rated 76 or more may ask for a trade. That player will not discuss an extension, can be traded despite a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 50 or after a move.
 
 ## What changes the asking price
@@ -74,13 +74,13 @@ The rating sets the price. These are added, and the contract page lists them:
 | Reason | Effect |
 | --- | --- |
 | Special abilities, compared with others of that rating | -12% to +20% |
-| Last season's form | up to 10% either way |
+| Last season's play | up to 10% either way |
 | Awards in the last two seasons | +6% each, at most +15% |
 | Hometown discount | -4% to -12% |
 | Loyal: 4 or more seasons and content | up to -10% |
 | Unhappy with the club | up to +38% |
 | New club | +5% |
-| Aged 31 or more, no title, and the club is contending | -7% |
+| Aged 31 or more, no championship, and the club is contending | -7% |
 | Over 28 and the club is rebuilding | +8% |
 
 NHL 27 pays players with more abilities more at the same rating. The other sizes are design choices. In original leagues one player in eight has a home club. For imported saves it comes from the birth town, only where one club is clearly the nearest.
@@ -96,9 +96,9 @@ A class that is strong at one position is weaker at others. Each number below is
 | In a class of 248 | Before J9 | Now |
 | --- | --- | --- |
 | Potential of 85 or more | 17 to 33 | 15 to 35 |
-| Share of defenders in the best 32 | 22 to 44% | 19 to 50% |
+| Share of defensemen in the best 32 | 22 to 44% | 19 to 50% |
 | Centres with 82 or more | 3 to 10 | 2 to 12 |
-| Defenders with 82 or more | 6 to 15 | 5 to 17 |
+| Defensemen with 82 or more | 6 to 15 | 5 to 17 |
 
 The Scouting page and a message at camp say in words how strong a class is at the top, how deep it is and which positions stand out (`draftClass.mts`). They give no ratings and name nobody. "Strong" and "weak" are each said of an eighth to a fifth of all classes.
 
@@ -123,14 +123,16 @@ Rules are in `scouting.mts`. All sizes are our own design.
 
 ## Tools
 - `scripts/leaguelab.mjs [careers] [seasons]` measures all of this. It uses a score-only stand-in unless `--engine=live` is given, so do not judge games by it.
-- `scripts/tunelab.mjs [games]` sets the match engine beside `docs/validation/nhl27-targets.json`.
+- `scripts/tunelab.mjs [games]` sets the live engine beside `docs/validation/nhl27-targets.json`.
 
 ## Known gaps
 - Rounds 3 to 7 fill 27 to 29% of rosters after 24 seasons or more, 21% before J6. In NHL 27 it is about 30%. Only about 1% of them play four years after the draft.
 - Careers made before abilities existed get them on the next June 20.
-- Clubs have no memory of each other and there are no three-way deals.
+- Clubs trade their best players too often: 22% of those rated 88 or more change club each year. Session M11, see [REALISM_PLAN](REALISM_PLAN.md#player-movement).
+- CPU clubs send players down without waivers. Session M26.
+- Clubs have no memory of each other and there are no three-way trades.
 - The user is not held to the salary floor.
-- The engine has fewer faceoffs than NHL 27 (67 a game, 86 there) and fewer assists. Going all the way on faceoffs would slow a watched game.
+- The engine has fewer faceoffs than NHL 27 (69 a game, 86 there) and fewer assists. Going all the way on faceoffs would slow a watched game.
 
 ## Who fills the rosters, before and after 0.2.3
 
@@ -163,7 +165,7 @@ On the scale used until 0.1.3. For today's, see [SIMULATION_REALISM](SIMULATION_
 | Have an ability | 65% | 68% | 66% | 46% |
 | Trade requests in the season | 2 | 6 | 14 | not measured |
 
-The match engine on new leagues: 5.97 goals (NHL 27 6.03) and 66.2 shots (66.5) in 1,200 games.
+The live engine on new leagues: 5.97 goals (NHL 27 6.03) and 66.2 shots (66.5) in 1,200 games.
 
 ## Trades and contracts, measured before the ratings change
 

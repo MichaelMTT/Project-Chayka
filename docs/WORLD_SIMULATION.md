@@ -4,9 +4,9 @@ The hockey world around the main league. Rules: `src/renderer/sim/franchise/worl
 
 | League | Detail | Since |
 | --- | --- | --- |
-| Main league | Every game on the match engine | 0.1 |
-| Affiliates | Every game on the match engine, no recordings or injuries | 0.1 |
-| World juniors | Every game on the match engine, with recordings, no injuries | 0.5.1 |
+| Main league | Every game on the live engine | 0.1 |
+| Affiliates | Every game on the live engine, no recordings or injuries | 0.1 |
+| World juniors | Every game on the live engine, with recordings, no injuries | 0.5.1 |
 | Prospect leagues | Score, scorers and goalies, worked out from strengths | 0.5.0 |
 
 ## Prospect leagues
@@ -24,7 +24,7 @@ Draft prospects, unsigned picks and undrafted players up to 21 play in one of fo
 - **Points are a clue, not a rating.** Ice time and linemates are drawn once a season. In the test season, quality and points per game of forwards correlated between 0.49 and 0.82 by league.
 - **The main league is not affected.** These games draw from their own seed. Playing in them does not change how a player develops.
 - **Small.** 20 KB for a season with 32 clubs. Season lines stay with a player until he retires.
-- There are no playoffs, transfers or injuries in these leagues yet.
+- There are no playoffs, trades or injuries in these leagues yet.
 
 `node scripts/worldlab.mjs [clubs]` plays one season and prints scoring, leaders, time and size. The levels are design choices. They were not measured on a real league.
 
@@ -33,10 +33,10 @@ Draft prospects, unsigned picks and undrafted players up to 21 play in one of fo
 Rules: `cup.mts`. Six nations play from December 26 to January 5: one group, semifinals, a bronze game and a final.
 
 - Teams are the best prospects under 20. Players under contract stay with their clubs. While they are away, their junior and college clubs play without them.
-- A nation with too few prospects takes camp players, who are as good as a prospect in the lower third. They belong to nobody and keep no statistics.
+- A nation with too few prospects takes invented players, who are as good as a prospect in the lower third. They belong to nobody and keep no statistics.
 - Every game can be watched from League, World juniors. Recordings are kept outside the career file, like those of your own games.
 - In 32 test tournaments with 32 clubs, the gold medals went to the United States 15 times, Canada 10, Sweden 5, Finland 1 and Slovakia 1. Czechia won 6 other medals. Games had 6.4 goals.
 
 ## Planned
 
-Other professional leagues with player movement.
+Real names in the AHL and a full season there (M24, M25). Other professional leagues, and players who move there and back (M14, M15).
