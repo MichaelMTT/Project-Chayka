@@ -77,7 +77,7 @@ export function SettingsPage({ l }: { l: League }) {
                 act((n) => ({ ...n, config: { ...n.config, commissioner: e.target.checked } }))
               }
             />
-            Let me edit ratings and contract clauses on player pages
+            Let me edit contract clauses on player pages
           </label>
           <h2>Simulation engine</h2>
           <dl className="fx-facts">
