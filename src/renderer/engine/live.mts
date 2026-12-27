@@ -67,9 +67,9 @@ export function shotPreference(style: Team["tactics"]["shooting"], value: number
     case "Selective":
       return -0.04 + 0.085 * quality;
     case "Shoot more":
-      return 0.04 * (1 - quality);
+      return 0.03 * (1 - quality);
     case "Shoot on sight":
-      return 0.08 * (1 - quality);
+      return 0.06 * (1 - quality);
     default:
       return 0;
   }
@@ -1743,7 +1743,7 @@ export class LiveMatch {
     const t = this.teams[p.i],
       foe = this.teams[1 - p.i];
     return (
-      (t.count === foe.count ? 0.18 : 0.285) +
+      (t.count === foe.count ? 0.18 : 0.53) +
       (this.upBy(t) > 0 ? 0.02 : t.count < foe.count ? -0.1 : 0) +
       (p.i === 0 ? 0.035 : -0.035) -
       (foe.staff.goalies - 60) * 0.0035
@@ -1762,10 +1762,10 @@ export class LiveMatch {
         : openNet(view) * 0.2
       : goalChance({ ...view, pressure: press });
     let want =
-      0.012 +
-      value * 2.6 +
+      -0.017 +
+      value * 2.1 +
       shotPreference(t.tactics.shooting, value) +
-      (p.orders.shooting === "Shoot more" ? 0.12 : p.orders.shooting === "Shoot less" ? -0.12 : 0) +
+      (p.orders.shooting === "Shoot more" ? 0.05 : p.orders.shooting === "Shoot less" ? -0.07 : 0) +
       (p.r("shooting") - 75) * 0.0025;
     if (t.tactics.offence === "Point shots" && p.back && !t.special) {
       const screened = t.ice.some(
@@ -1775,7 +1775,7 @@ export class LiveMatch {
     }
     if (t.plan === "press") want += 0.05;
     if (t.plan === "protect") want -= 0.05;
-    if (p.back) want += 0.13;
+    if (p.back) want += 0.15;
     // A power play has time to wait for a good look.
     if (t.special === "pp") want += value * 0.8;
     if (t.special === "pk") want *= 0.6;
@@ -1909,7 +1909,7 @@ export class LiveMatch {
         const [far, u] = lane(q, p, goal);
         if (u < 0.06 || u > 0.93 || far > 3.4) continue;
         const brave =
-          0.27 +
+          0.41 +
           (q.r("defence") + q.a("block") * 1.5 - 75) * 0.004 +
           (foe.tactics.coverage === "Collapse" ? 0.07 : 0) +
           (foe.plan === "protect" ? 0.06 : 0);
@@ -1919,7 +1919,7 @@ export class LiveMatch {
         }
       }
     const wide = clamp(
-      0.25 +
+      0.285 +
         view.distance * 0.0022 +
         press * 0.09 -
         (p.r("shooting") - 75) * 0.003 +
@@ -2056,7 +2056,7 @@ export class LiveMatch {
       a.blocker.stat.blocks++;
       foe.t.blocks++;
       this.emit("shot", p, `${this.name(a.blocker)} blocks ${this.name(p)}, ${what}.`, facts);
-      this.maybeHurt(a.blocker, a.type === "Slap shot" ? 0.009 : 0.0022);
+      this.maybeHurt(a.blocker, a.type === "Slap shot" ? 0.0068 : 0.0017);
       this.loose((rng() - 0.5) * 34 - d * 5, (rng() - 0.5) * 34, "loose puck");
       return;
     }

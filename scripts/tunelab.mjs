@@ -42,7 +42,11 @@ async function play({ from, count }) {
   for (let i = from; i < from + count; i++) {
     // A new league every 164 games, so one set of generated players cannot decide the result.
     if (!l || i % 164 === 0) {
-      l = createLeague({ ...defaultConfig(), seed: leagueSeed + Math.floor(i / 164) }, undefined, teams);
+      l = createLeague(
+        { ...defaultConfig(), seed: leagueSeed + Math.floor(i / 164) },
+        undefined,
+        teams,
+      );
       seen.clear();
     }
     const g = l.schedule[i % 164];
@@ -96,6 +100,7 @@ async function play({ from, count }) {
           "g",
           "a",
           "sog",
+          "attempts",
           "hits",
           "blocks",
           "pim",
@@ -155,6 +160,7 @@ else {
     shots: per("shots"),
     save: 1 - t.ga / t.sa,
     shotSpread: Math.sqrt(shots.reduce((a, b) => a + (b - m) ** 2, 0) / shots.length),
+    attempts: per("attempts"),
     faceoffs: per("fow"),
     ppChances: per("ppChances"),
     ppGoals: per("ppGoals"),
@@ -169,6 +175,7 @@ else {
     assistsPerGoal: t.a / t.g,
     defenceGoals: t["d-g"] / t.g,
     defencePoints: (t["d-g"] + t["d-a"]) / (t.g + t.a),
+    defenceAttempts: t["d-attempts"] / t.attempts,
     defenceShots: t["d-sog"] / t.sog,
     defenceHits: t["d-hits"] / t.hits,
     beyondRegulation: per("beyondRegulation"),
