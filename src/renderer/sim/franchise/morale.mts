@@ -14,6 +14,7 @@ import {
 import { worth } from "./create.mts";
 import { form, service, titles, trait } from "./form.mts";
 import { outcome, pointsOf } from "./eras.mts";
+import { letDown, promiseHelp } from "./promises.mts";
 import type { League, Player } from "./types.mts";
 import { rated } from "./scale.mts";
 
@@ -250,6 +251,8 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
           ? "Try other linemates."
           : "Give the player more ice time or better linemates.",
     );
+  if (p.promise?.warned) add("Waits for what you promised", -8, promiseHelp(p.promise));
+  if (letDown(l, p, p.clubId)) add("The club broke a promise", -14);
   const until = l.talks[p.id]?.until ?? "";
   if (until > l.date)
     add("Contract talks broke down", -12, `Talks can start again after ${shortDate(until)}.`);
@@ -329,5 +332,6 @@ export function newStart(p: Player) {
   p.morale = Math.max(62, p.morale ?? 60);
   // What happened elsewhere does not count here.
   p.marks = [];
+  delete p.promise;
   delete p.request;
 }

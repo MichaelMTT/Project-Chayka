@@ -36,6 +36,7 @@ import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCar
 import { Sure } from "../ui/Sure";
 import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
+import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
 import { ceilingOf, likely } from "../franchise/growth.mts";
 import { span } from "../ui/bits";
@@ -150,6 +151,16 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       `${(Math.round(v.war * 10) / 10 || 0).toFixed(1)} wins above replacement, ± ${(v.error / perWin).toFixed(1)}`,
     ]);
   }
+  if (p.promise && mine)
+    facts.splice(1, 0, [
+      "You promised",
+      `${promiseText(p, p.promise.kind)}, ${seasonLabel(p.promise.season)}. ${promiseState(p, p.promise)}`,
+    ]);
+  else if (p.contract?.next?.promise && mine)
+    facts.splice(1, 0, [
+      "You promised",
+      `${promiseText(p, p.contract.next.promise)}, from the next deal`,
+    ]);
   if (p.request)
     facts.unshift(["Trade request", `${p.request.reason}, ${shortDate(p.request.date)}`]);
   if (p.contract?.retained?.length)

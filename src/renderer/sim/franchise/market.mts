@@ -58,10 +58,12 @@ import {
   salaryFor,
   stance,
   type Bounds,
+  type Lean,
   type Terms,
 } from "./negotiate.mts";
 import type { Bid, Deal, League, Pick, Player } from "./types.mts";
-import { appeal, leaning, termShift, wantsOf, weightOf } from "./wants.mts";
+import { letDown, makePromise, promiseKinds } from "./promises.mts";
+import { appeal, leaning, promiseWorth, termShift, wantsOf, weightOf } from "./wants.mts";
 import { rated, wishYears } from "./scale.mts";
 
 /** Every action takes a career and returns a changed copy, or throws the reason it is not allowed. */
@@ -196,8 +198,7 @@ export const entryDeal = (p: Player) =>
 export type Ask = {
   salary: number;
   years: number;
-  /** What a year too many or too few costs with this player, and how much a clause counts */
-  lean?: { term: number; clause: number };
+  lean?: Lean;
   reason: string;
   /** What moves the price away from the rating alone, as shares of it */
   parts: { label: string; by: number }[];
@@ -227,6 +228,7 @@ function priceParts(l: League, p: Player, clubId: string, own: boolean) {
     if (years >= 4 && mood >= 58) add("Loyal to the club", -Math.min(0.07, years * 0.012) * heart);
     if (mood < 48) add("Unhappy with the club", (48 - mood) * 0.008);
   } else add("New club", 0.05);
+  if (letDown(l, p, clubId)) add("You broke a promise", 0.1);
   for (const x of appeal(l, p, clubId)) add(x.label, x.by);
   // Those who put winning first have looked at the standings already.
   if (!weightOf(wantsOf(l, p), "winning")) {
@@ -271,7 +273,11 @@ export function asks(l: League, p: Player, clubId: string): Ask {
   return {
     salary: clamp(Math.round(salary / 25000) * 25000, l.config.minimum, maxSalary(l)),
     years,
-    lean: leaning(l, p),
+    lean: {
+      ...leaning(l, p),
+      // Only the user makes promises.
+      ...(clubId === l.user && { promises: promiseWorth(l, p, clubId) }),
+    },
     reason: own
       ? restricted(l, p)
         ? "Restricted free agent when this deal ends"
@@ -370,6 +376,8 @@ export function offerContract(
   const entry = entryDeal(p),
     extension = p.clubId === clubId && !!p.contract;
   if (entry && offer.clause) throw Error("An entry-level contract has no clauses.");
+  if (offer.promise && (entry || !promiseKinds(p).includes(offer.promise)))
+    throw Error("That cannot be promised to this player.");
   const cap = payroll(l, clubId);
   if (!extension && !entry) {
     if (offer.salary > cap.space)
@@ -414,10 +422,12 @@ export function offerContract(
       },
     };
   // The same value on the player's favourite term, and on the term that was offered.
+  const { promise: vow } = offer;
   const at = (years: number, clause?: Terms["clause"]): Terms => ({
-    salary: Math.max(l.config.minimum, salaryFor(ask, r.talk.at!, years, clause, entry)),
+    salary: Math.max(l.config.minimum, salaryFor(ask, r.talk.at!, years, clause, entry, vow)),
     years,
     ...(clause && { clause }),
+    ...(vow && { promise: vow }),
   });
   const options = [at(ask.years)];
   options[0].salary = Math.min(options[0].salary, maxSalary(l));
@@ -433,7 +443,7 @@ export function offerContract(
       answer: "counter",
       ask,
       options,
-      text: `${r.insult ? `${p.name}'s agent calls the offer an insult. The price stays at` : `${p.name} asks for`} ${options.map(say).join(", or ")}.`,
+      text: `${r.insult ? `${p.name}'s agent calls the offer an insult. The price stays at` : `${p.name} asks for`} ${options.map(say).join(", or ")}${vow ? ", with what you promised" : ""}.`,
     },
   };
 }
@@ -449,13 +459,14 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
     offer.clause &&
     makeClause(l, p, offer.clause, extension ? l.season + p.contract!.years : undefined);
   const deal = { salary: offer.salary, years: offer.years, ...(clause && { clause }) };
-  if (extension) p.contract!.next = deal;
+  if (extension) p.contract!.next = { ...deal, ...(offer.promise && { promise: offer.promise }) };
   else p.contract = { ...deal, entry };
   if (!extension) {
     p.clubId = clubId;
     p.status = entry ? "minors" : "club";
     freshNumber(l, p);
     newStart(p);
+    if (offer.promise) makePromise(l, p, offer.promise);
   }
   delete l.talks[p.id];
   l.hearings = l.hearings.filter((h) => h.playerId !== p.id);
@@ -509,6 +520,7 @@ export function buyout(l: League, playerId: string) {
 }
 export function release(p: Player) {
   Object.assign(p, { clubId: null, status: "free", contract: null });
+  delete p.promise;
 }
 
 // Waivers and the affiliate

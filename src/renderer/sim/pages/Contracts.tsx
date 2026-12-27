@@ -29,7 +29,8 @@ import {
 } from "../franchise/market.mts";
 import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
-import type { ClauseKind, League, Player } from "../franchise/types.mts";
+import { promiseKinds, promiseText } from "../franchise/promises.mts";
+import type { ClauseKind, League, Player, PromiseKind } from "../franchise/types.mts";
 import { agentOf, styles, wantsOf, wantText } from "../franchise/wants.mts";
 import { basicCols, ClubCell, dealCols, nameCol } from "../ui/bits";
 import { Sure } from "../ui/Sure";
@@ -313,9 +314,16 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const [salary, setSalary] = useState(demand.salary);
   const [years, setYears] = useState(ask.years);
   const [clause, setClause] = useState<ClauseKind | "none">("none");
+  const [promise, setPromise] = useState<PromiseKind | "none">("none");
   const [reply, setReply] = useState<Reply | null>(null);
   const stop = canTalk(l, p, l.user);
-  const offer = { salary, years, ...(clause !== "none" && { clause }) };
+  const offer = {
+    salary,
+    years,
+    ...(clause !== "none" && { clause }),
+    ...(promise !== "none" && { promise }),
+  };
+  const worth = promise === "none" ? 0 : (ask.lean?.promises?.[promise] ?? 0);
   const { mood, gap } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
@@ -392,6 +400,18 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               onChange={setClause}
             />
           )}
+          {!entry && (
+            <Pick
+              label="Promise"
+              value={promise}
+              list={["none", ...promiseKinds(p)] as const}
+              names={{
+                none: "No promise",
+                ...Object.fromEntries(promiseKinds(p).map((k) => [k, promiseText(p, k)])),
+              }}
+              onChange={setPromise}
+            />
+          )}
           <div className="fx-interest">
             <i
               style={{ width: Math.min(100, Math.max(4, (1 - gap) * 100)) + "%" }}
@@ -402,6 +422,13 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           <button className="primary" disabled={!!busy}>
             Send offer
           </button>
+          {promise !== "none" && (
+            <p className="fx-muted">
+              {worth >= 0.005
+                ? `Worth ${Math.round(worth * 100)}% of the salary to this player. The game checks it for one season.`
+                : "This player does not care about that, but you would still have to keep it."}
+            </p>
+          )}
           {!entry && (
             <p className="fx-muted">
               {agent} agent. {styles[agent].about}

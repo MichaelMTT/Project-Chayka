@@ -1,0 +1,197 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const f = "../../src/renderer/sim/franchise/";
+const load = async () =>
+  Object.assign(
+    {},
+    ...(await Promise.all([
+      ...[
+        "core",
+        "create",
+        "season",
+        "negotiate",
+        "storage",
+        "wants",
+        "agenda",
+        "morale",
+        "lines",
+        "promises",
+        "market",
+      ].map((n) => import(f + n + ".mts")),
+      import("../../scripts/quick.mjs"),
+    ])),
+  );
+const league = (x, more = {}) =>
+  x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 5, ...more });
+const mine = (x, l) => x.roster(l, l.user);
+/** Plays until the date or the phase, with lines the user chose */
+async function play(x, l, done) {
+  for (let i = 0; i < 300 && !done(l); i++) {
+    l.affiliate.schedule = [];
+    l = (await x.advance(l, x.quickEngine, "day")).league;
+    if (x.blocker(l)) l = x.assistantRoster(l);
+  }
+  return l;
+}
+
+test("a promise lowers the price only for a player who wants it, and less after a broken one", async () => {
+  const x = await load(),
+    l = league(x);
+  const all = Object.values(l.players).filter((p) => p.contract && !p.contract.entry);
+  const has = (p, w) => x.wantsOf(l, p).some((q) => q.want === w);
+  for (const p of all.filter((q) => q.clubId === l.user)) {
+    const { ask, demand } = x.talksWith(l, p);
+    for (const promise of x.promiseKinds(p)) {
+      const wanted = has(p, promise === "playoffs" ? "winning" : "role");
+      const pay = x.salaryFor(ask, 1, ask.years, undefined, false, promise),
+        plain = x.salaryFor(ask, 1, ask.years, undefined, false);
+      assert.ok(wanted ? pay <= plain : pay === plain, `${promise} for ${p.name}`);
+      const gap = (o) => x.talksWith(l, p, { ...demand, ...o }).gap;
+      assert.equal(gap({ promise }) < gap({}) - 1e-9, wanted);
+    }
+  }
+  const p = mine(x, l).find((q) => has(q, "role") && q.position !== "G");
+  const full = x.promiseWorth(l, p, l.user).line;
+  mine(x, l).find((q) => q !== p).letDown = { clubId: l.user, season: l.season };
+  assert.ok(Math.abs(x.promiseWorth(l, p, l.user).line - full / 2) < 1e-9);
+  // Other clubs' prices do not have promises in them at all.
+  assert.equal(x.asks(l, p, l.clubs.find((c) => c.id !== l.user).id).lean.promises, undefined);
+});
+
+test("a goalie is not promised a line, and an entry-level contract has no promise", async () => {
+  const x = await load(),
+    l = league(x);
+  const goalie = mine(x, l).find((p) => p.position === "G");
+  goalie.contract = { salary: 1e6, years: 1, entry: false };
+  assert.throws(
+    () => x.offerContract(l, goalie.id, { salary: 5e6, years: 2, promise: "line" }),
+    /cannot be promised/,
+  );
+});
+
+test("the game keeps count by itself: a kept promise pays off and a broken one costs", async () => {
+  const x = await load();
+  let l = league(x);
+  l = await play(x, l, (n) => n.phase === "Regular season");
+  const club = l.clubs.find((c) => c.id === l.user);
+  club.lines = x.repairLines(l, club).lines;
+  const { forwards, powerPlay } = club.lines;
+  const on = forwards[0][0],
+    off = forwards[3].find((id) => !powerPlay.flat().includes(id));
+  l.config.injuries = false;
+  for (const id of [on, off]) {
+    l.players[id].contract = { salary: 1e6, years: 3, entry: false };
+    x.makePromise(l, l.players[id], "line");
+  }
+  assert.equal(l.players[off].promise.season, l.season);
+  l = await play(x, l, (n) => n.news.some((m) => /reminds you of a promise/.test(m.title)));
+  const vow = l.players[off].promise;
+  assert.ok(vow.warned, "the player on line 4 says something first");
+  assert.equal(l.players[on].promise.warned, undefined);
+  assert.ok(x.moraleReasons(l, l.players[off]).some((r) => /you promised/.test(r.label)));
+  assert.ok(x.agenda(l).some((e) => e.short === "Promise" && e.date === x.lastDay(vow)));
+  assert.ok(x.checkLeague(JSON.parse(JSON.stringify(l))));
+  const { morale } = l.players[off],
+    price = x.asks(l, l.players[off], l.user).salary;
+  l = await play(x, l, (n) => n.phase !== "Regular season");
+  const p = l.players[off];
+  assert.equal(p.promise, undefined);
+  assert.deepEqual(p.letDown, { clubId: l.user, season: l.season });
+  assert.ok(p.morale < morale, `${p.morale} after ${morale}`);
+  assert.ok(x.moraleReasons(l, p).some((r) => r.label === "The club broke a promise"));
+  const parts = x.asks(l, p, l.user).parts;
+  assert.ok(parts.some((q) => q.label === "You broke a promise" && q.by === 0.1));
+  assert.ok(price > 0);
+  assert.equal(l.players[on].promise, undefined);
+  assert.equal(l.players[on].letDown, undefined);
+  assert.ok(l.news.some((m) => m.playerId === on && /You kept your promise/.test(m.title)));
+});
+
+test("putting it right after the warning saves the promise", async () => {
+  const x = await load(),
+    l = league(x);
+  l.phase = "Regular season";
+  const p = mine(x, l).find((q) => q.position === "C");
+  x.makePromise(l, p, "powerPlay");
+  p.promise.log = Array(8).fill(0);
+  x.judgePromises(l);
+  assert.equal(p.promise.warned, l.date);
+  assert.equal(p.promise.log.length, 0);
+  l.date = x.addDays(l.date, 30);
+  p.promise.log = [1, 1, 1, 1, 0];
+  x.judgePromises(l);
+  assert.equal(p.promise.warned, undefined);
+  // Without that, it is broken, but not before the days are over.
+  p.promise.warned = l.date;
+  p.promise.log = [0, 0, 0, 0, 1];
+  x.judgePromises(l);
+  assert.ok(p.promise);
+  l.date = x.addDays(l.date, 21);
+  x.judgePromises(l);
+  assert.equal(p.promise, undefined);
+  assert.ok(x.letDown(l, p, l.user));
+  l.season += 2;
+  assert.ok(!x.letDown(l, p, l.user), "forgotten after next season");
+});
+
+test("games missed through injury do not count, and minutes and starts are read from the game", async () => {
+  const x = await load(),
+    l = league(x);
+  l.phase = "Regular season";
+  const club = l.clubs.find((c) => c.id === l.user);
+  club.lines = x.repairLines(l, club).lines;
+  const [first, second] = club.lines.goalies.map((id) => l.players[id]);
+  const wing = l.players[club.lines.forwards[0][0]];
+  x.makePromise(l, first, "starts");
+  x.makePromise(l, second, "starts");
+  x.makePromise(l, wing, "minutes");
+  const g = { home: l.user, away: "x" };
+  x.watchPromises(l, g, { [wing.id]: { toi: 1080 } });
+  wing.injury = { description: "Knee", until: "2099-01-01" };
+  x.watchPromises(l, g, {});
+  x.watchPromises(l, { ...g, series: "s" }, {});
+  assert.deepEqual(wing.promise.log, [18]);
+  assert.deepEqual(first.promise.log, [1, 1]);
+  assert.deepEqual(second.promise.log, [0, 0]);
+});
+
+test("a playoff promise is settled by the table, and an extension's promise waits for its deal", async () => {
+  const x = await load();
+  for (const inside of [true, false]) {
+    const l = league(x);
+    const p = mine(x, l)[0];
+    x.makePromise(l, p, "playoffs");
+    l.series = inside ? [{ clubs: [l.user, "x"] }] : [];
+    x.settlePromises(l);
+    assert.equal(p.promise, undefined);
+    assert.equal(!!p.letDown, !inside);
+  }
+  let l = league(x);
+  const p = mine(x, l).find((q) => q.position !== "G" && x.quality(q) >= 78);
+  p.contract = { salary: 3e6, years: 1, entry: false };
+  const { demand } = x.talksWith(l, p);
+  l = x.offerContract(l, p.id, { ...demand, promise: "line" }).league;
+  assert.equal(l.players[p.id].contract.next.promise, "line");
+  assert.equal(l.players[p.id].promise, undefined);
+  l = x.assistantRoster(l);
+  for (let i = 0; i < 40 && l.phase !== "Free agency"; i++) {
+    l.affiliate.schedule = [];
+    l = (await x.advance(l, x.quickEngine, "month")).league;
+    if (l.draft) l = (await import(f + "scouting.mts")).runDraft(l, true);
+    else if (x.blocker(l)) l = x.assistantRoster(l);
+  }
+  const q = l.players[p.id];
+  assert.equal(q.promise.kind, "line");
+  assert.equal(q.promise.season, l.season + 1);
+  assert.equal(q.contract.promise, undefined);
+  // A new club starts with a clean slate.
+  x.newStart(q);
+  assert.equal(q.promise, undefined);
+});
+
+test("a damaged promise does not open", async () => {
+  const x = await load(),
+    l = league(x);
+  mine(x, l)[0].promise = { kind: "captain", clubId: l.user, season: 1, log: [] };
+  assert.throws(() => x.checkLeague(JSON.parse(JSON.stringify(l))), /promise to a player/);
+});

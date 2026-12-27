@@ -1,6 +1,7 @@
 import { addDays } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { cupDays } from "./cup.mts";
+import { lastDay } from "./promises.mts";
 import { walkAway } from "./restricted.mts";
 import { growthDays } from "./season.mts";
 import type { Subject } from "./subjects.mts";
@@ -120,6 +121,13 @@ export function agenda(l: League): Entry[] {
         `Answer to your offer sheet for ${nameOf(s.playerId)}.`,
         page("Transactions", "Offer sheets"),
       );
+  for (const p of Object.values(l.players))
+    if (p.promise?.warned && p.clubId === l.user)
+      add(lastDay(p.promise), "Promise", `Keep your promise to ${p.name} before this day.`, {
+        kind: "player",
+        id: p.id,
+        label: p.name,
+      });
   for (const b of l.bids ?? [])
     add(b.until, "Free agent", `${nameOf(b.playerId)} decides on another club's offer.`, {
       kind: "player",
