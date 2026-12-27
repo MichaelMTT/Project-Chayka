@@ -1,6 +1,6 @@
 # Contracts, clauses and the cap
 
-Code: `franchise/market.mts`, `negotiate.mts`, `clauses.mts`, `restricted.mts`, `wants.mts`. Tests: `tests/js/rosterRules.test.cjs`, `negotiations.test.cjs`. The sizes are design choices, not measurements.
+Code: `franchise/market.mts`, `negotiate.mts`, `clauses.mts`, `restricted.mts`, `wants.mts`, `promises.mts`. Tests: `tests/js/rosterRules.test.cjs`, `negotiations.test.cjs`, `promises.test.cjs`. The sizes are design choices, not measurements.
 
 ## Payroll
 
@@ -23,6 +23,26 @@ An offer below the last counteroffer is always answered. The counteroffer comes 
 When you have made a free agent an offer in the last 5 days, another club that wants the player bids (`League.bids`) and does not sign them at once. The player decides 2 to 4 days later. A better bid replaces the first one, with the same deadline. To sign the player you must beat the best bid, seen through what the player wants, so it need not be the most money. A club withdraws if it has no room left on the day. An open bid keeps its cap space and roster spot.
 
 An extension is stored in `contract.next` and starts on July 1 when the running deal ends, so it never changes this season's cap.
+
+## Promises
+
+An offer can hold one promise. It is a line in the offer, and the game checks it without asking. The sizes are our own design.
+
+| Promise | Off the price, at most | Checked |
+| --- | --- | --- |
+| Top two lines, or the top pair | 7% | In the lineup in 7 of 10 games |
+| 17 minutes a game, 21 for defensemen | 6% | Average of the last 10 games |
+| Power play | 5% | On a unit in 7 of 10 games |
+| Penalty kill | 3% | On a unit in 7 of 10 games |
+| Half of the starts, for goalies | 7% | The last 10 games |
+| The playoffs | 7% | When the regular season ends |
+
+- Only players who want a big role, or to win, lower their price (`promiseWorth`). It counts half when it would come true anyway.
+- It runs for one season. An extension's promise starts with the new deal.
+- Games missed through injury or a suspension do not count. A game with the affiliate or in the stands does.
+- After 8 games the player says once if it is not being kept. It is in your inbox and the calendar. After 21 more days, judged on the games since then, it is broken.
+- A broken promise costs 12 morale at once and pulls morale down for as long as it is remembered, which is until the end of next season. That player asks for 10% more, and every other promise you make is worth half. A kept one adds 6 morale.
+- A trade ends a promise. Other clubs make none.
 
 ## Clauses
 

@@ -56,6 +56,7 @@ import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { assistantRoster as arrangeRoster, type Step, stepsText, tend } from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
+import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
 import { setback } from "./injuries.mts";
 import { capForecast, forecastDay, forecastText, moveCap } from "./salaryCap.mts";
 import { repairLines, setupFor } from "./lines.mts";
@@ -135,6 +136,7 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   const { user } = l;
   fileGame(l, game, r, (days) => addDays(l.date, days), setup);
   clubGame(l, game);
+  watchPromises(l, game, r.final.players, setup);
   if (setup) learnTogether(l, setup);
   for (const id of serveSuspensions(l, game, r)) {
     const p = l.players[id],
@@ -312,7 +314,10 @@ function nextDay(l: League) {
   const share = growthDays(l.season)[date];
   if (share) growthDay(l, share);
   if (date.endsWith("-06-20")) reviewAbilities(l);
-  if (new Date(date).getUTCDay() === 1) settleMorale(l);
+  if (new Date(date).getUTCDay() === 1) {
+    if (l.phase === "Regular season") judgePromises(l);
+    settleMorale(l);
+  }
   if (date === forecastDay(l.season)) {
     const cap = l.config.capGrowth ? capForecast(l) : null;
     if (cap) tell(l, "League", "Salary cap forecast", forecastText(l, cap));
@@ -374,6 +379,7 @@ export function openPlayoffs(l: League) {
     else pairUp(l, 1, ranked.slice(0, l.config.playoffClubs / 2), name);
   }
   settleConditions(l, "playoffs");
+  settlePromises(l);
   const mine = l.series.find((s) => s.clubs.includes(l.user));
   tell(
     l,
@@ -612,7 +618,9 @@ function openMarket(l: League) {
     if (!p.contract || --p.contract.years > 0) continue;
     if (p.contract.next) {
       // The extension takes over. Whatever former clubs paid ended with the old deal.
-      p.contract = { ...p.contract.next, entry: false };
+      const { promise: vow, ...deal } = p.contract.next;
+      p.contract = { ...deal, entry: false };
+      if (vow) makePromise(l, p, vow);
       p.contract.salary = Math.max(l.config.minimum, p.contract.salary);
       continue;
     }

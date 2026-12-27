@@ -12,11 +12,11 @@ The work is cut into **focused sessions**. A session looks at one thing, makes i
 
 Updated 2026-12-27, after 0.5.4-beta.18.
 
-**Merged:** M1 to M8, M16 to M23, M26, M27, M29 and M30, J1 to J14 and J16 to J19, and beta updates that download only changed files. The list with its goals is in the [archive](archive/SESSIONS_BETA_1_TO_4.md).
+**Merged:** M1 to M8, M12, M16 to M23, M26, M27, M29 and M30, J1 to J19, and beta updates that download only changed files. The list with its goals is in the [archive](archive/SESSIONS_BETA_1_TO_4.md).
 
 **Shared files:** J13 and J18 show texts from Michael's files, and M26 changes the lottery in `scouting`. Ask the owner first.
 
-**In work:** jsim19 builds **M12**, although it is on Michael's list, and then J15, which waits for it. Michael: leave M12 out and go on with M11, then M24.
+**In work:** nothing. jsim19 built **M12** in Michael's place, and J15. Michael: M12 is done, go on with M11, then M24.
 
 **Next:** the 17 complaints of the first test. [REALISM_PLAN](REALISM_PLAN.md) has the cause and the numbers for each, [PLAYER_FEEDBACK](PLAYER_FEEDBACK.md) what players of other games say, [LEAGUE_RULES](LEAGUE_RULES.md) where our rules differ from the NHL.
 
@@ -76,8 +76,8 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 | --- | --- | --- | --- |
 | **M11** Trades and movement | 22% of players rated 88 or more change club each year. After three years 48% are with their first club. 56 to 83 trades a year | First count real rosters on two opening nights. Trade depth, expiring contracts and picks. A star moves only after a request, in a rebuild or without an extension | Under 10% of stars move a year (own choice until counted). 100 to 150 trades. No trade can be repeated for profit |
 | **M12** Negotiations and free agency (built, by jsim19) | Opens 4 to 12% over the price, signs at 90 to 97% of it. No rival offers. Arbitration can award more than the 20% maximum, and the club then lets a star go for nothing | Two or three priorities for each player: money, term, role, winning, home, security. An agent's style. Rival offers with a deadline. A failed negotiation costs something | **Done**. Of 200 players, 72 to 76% would sign for terms 10% or more apart with two clubs. 97% of the opening price signs 42 to 45%, before 100%. No award goes over 20% of the cap |
-| **J15** Promises | None | A line, minutes, power play, penalty kill, starts or a playoff push, as a line in the offer. It lowers the price only if the player wants it | The game checks every promise by itself. A broken one costs morale and later negotiations |
-| **J16** Morale | Middle half of players 56 to 67 | Larger effects of role, streaks and promises. Personality. Changes after events, not only on the first of the month | **Done**, except promises, which come with J15. Middle half about 45 to 75. A benched regular complains within 14 days, with the reason |
+| **J15** Promises (built) | None | A line, minutes, power play, penalty kill, starts or a playoff push, as a line in the offer. It lowers the price only if the player wants it | **Done**. The game checks every promise in every game. A broken one costs 12 morale, 10% on the next contract, and halves what your other promises are worth |
+| **J16** Morale | Middle half of players 56 to 67 | Larger effects of role, streaks and promises. Personality. Changes after events, not only on the first of the month | **Done**. Promises came with J15. Middle half about 45 to 75. A benched regular complains within 14 days, with the reason |
 
 ### Stage E and later
 

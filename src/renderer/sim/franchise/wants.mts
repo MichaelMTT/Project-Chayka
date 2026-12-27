@@ -2,7 +2,8 @@ import { ageOf, clamp, group, quality } from "./core.mts";
 import { trait } from "./form.mts";
 import { natureOf } from "./morale.mts";
 import { outcome, pointsOf } from "./eras.mts";
-import type { League, Player } from "./types.mts";
+import { promiseKinds, trust } from "./promises.mts";
+import type { League, Player, PromiseKind } from "./types.mts";
 
 /**
  * What a player looks for in a contract, and how the agent negotiates. Both are fixed for each player,
@@ -180,6 +181,33 @@ export function appeal(l: League, p: Player, clubId: string): { label: string; b
     out.push({ label: "Money comes first", by: 0.04 * weightOf(list, "money") });
   if (weightOf(list, "security"))
     out.push({ label: "Takes less for security", by: -0.04 * weightOf(list, "security") });
+  return out;
+}
+/** What a promise is worth to someone who puts that first, as a share of the salary */
+const promiseValue: Record<PromiseKind, number> = {
+  line: 0.07,
+  minutes: 0.06,
+  powerPlay: 0.05,
+  penaltyKill: 0.03,
+  starts: 0.07,
+  playoffs: 0.07,
+};
+/**
+ * How much each promise by this club takes off the price. Only what the player wants counts, half as
+ * much when it would come true anyway, and less from a club that broke promises.
+ */
+export function promiseWorth(l: League, p: Player, clubId: string) {
+  const list = wantsOf(l, p),
+    believed = trust(l, clubId),
+    leads = ahead(l, p, clubId) < top[group(p.position)],
+    wins = placeOf(l, clubId) < 0.3;
+  const out: Partial<Record<PromiseKind, number>> = {};
+  for (const kind of promiseKinds(p)) {
+    const playoffs = kind === "playoffs",
+      weight = weightOf(list, playoffs ? "winning" : "role");
+    if (weight)
+      out[kind] = promiseValue[kind] * weight * believed * ((playoffs ? wins : leads) ? 0.5 : 1);
+  }
   return out;
 }
 /** Years on top of the usual wish. Most of those who care about term want a long contract. */

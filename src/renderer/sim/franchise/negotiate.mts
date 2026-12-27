@@ -1,15 +1,25 @@
 import { clamp } from "./core.mts";
 import { trait } from "./form.mts";
-import type { ClauseKind, League, Player } from "./types.mts";
+import type { ClauseKind, League, Player, PromiseKind } from "./types.mts";
 import { agentOf, styles } from "./wants.mts";
 
 /**
  * How contract talks move. All prices are shares of what the player is worth to the club, so a price
  * agreed today still makes sense when the market moves. See docs/CONTRACTS.md.
  */
-export type Terms = { salary: number; years: number; clause?: ClauseKind };
-/** `lean` is what counts for this player: the cost of a year too many or too few, and clauses. */
-export type Wish = { salary: number; years: number; lean?: { term: number; clause: number } };
+export type Terms = {
+  salary: number;
+  years: number;
+  clause?: ClauseKind;
+  promise?: PromiseKind;
+};
+/** What counts for this player: the cost of a year too many or too few, clauses and promises */
+export type Lean = {
+  term: number;
+  clause: number;
+  promises?: Partial<Record<PromiseKind, number>>;
+};
+export type Wish = { salary: number; years: number; lean?: Lean };
 export type Talk = League["talks"][string];
 
 /** What a clause is worth to a player, as a share of the salary */
@@ -17,22 +27,32 @@ export const clauseValue: Record<ClauseKind, number> = { NMC: 0.05, NTC: 0.035, 
 const termCost = (wish: Wish, entry: boolean) => (entry ? 0.1 : (wish.lean?.term ?? 0.022));
 const clauseWorth = (wish: Wish, clause: ClauseKind | undefined) =>
   clause ? clauseValue[clause] * (wish.lean?.clause ?? 1) : 0;
-/** One number for an offer: the pay, less for a term the player does not want, more for a clause. */
+const promised = (wish: Wish, kind: PromiseKind | undefined) =>
+  (kind && wish.lean?.promises?.[kind]) || 0;
+/**
+ * One number for an offer: the pay, less for a term the player does not want, more for a clause or a
+ * promise the player cares about.
+ */
 export const offerWorth = (wish: Wish, o: Terms, entry: boolean) =>
   o.salary / wish.salary -
   Math.abs(o.years - wish.years) * termCost(wish, entry) +
-  clauseWorth(wish, o.clause);
-/** The salary that makes an offer with this term and clause worth `value` */
+  clauseWorth(wish, o.clause) +
+  promised(wish, o.promise);
+/** The salary that makes an offer with this term, clause and promise worth `value` */
 export const salaryFor = (
   wish: Wish,
   value: number,
   years: number,
   clause: ClauseKind | undefined,
   entry: boolean,
+  promise?: PromiseKind,
 ) =>
   Math.ceil(
     (wish.salary *
-      (value + Math.abs(years - wish.years) * termCost(wish, entry) - clauseWorth(wish, clause))) /
+      (value +
+        Math.abs(years - wish.years) * termCost(wish, entry) -
+        clauseWorth(wish, clause) -
+        promised(wish, promise))) /
       25000 -
       1e-6,
   ) * 25000;

@@ -67,7 +67,7 @@ export type Contract = {
   clause?: Clause;
   entry: boolean;
   /** An extension that is signed and starts when this deal ends */
-  next?: { salary: number; years: number; clause?: Clause };
+  next?: { salary: number; years: number; clause?: Clause; promise?: PromiseKind };
   /** Clubs that traded the player away and still pay part of the salary, for as long as it runs */
   retained?: { clubId: string; amount: number; years: number }[];
 };
@@ -89,6 +89,17 @@ export type Mark = {
   toi: number;
   /** Hardly played before this date */
   sits?: boolean;
+};
+export type PromiseKind = "line" | "minutes" | "powerPlay" | "penaltyKill" | "starts" | "playoffs";
+/** A promise by the user's club, for one season. See promises.mts. */
+export type Vow = {
+  kind: PromiseKind;
+  clubId: string;
+  season: number;
+  /** The last games: minutes played, or 1 where it was kept and 0 where not */
+  log: number[];
+  /** The day the player said it is not being kept */
+  warned?: string;
 };
 export type Player = {
   id: string;
@@ -129,6 +140,9 @@ export type Player = {
   morale?: number;
   /** Games and ice time at the start of the last two months, to judge a role by what happened since */
   marks?: Mark[];
+  promise?: Vow;
+  /** The last promise to this player that was broken */
+  letDown?: { clubId: string; season: number };
   /** The player has asked for a trade */
   request?: { date: string; reason: string };
   /** The club from the area the player grew up in */

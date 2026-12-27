@@ -1,5 +1,6 @@
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
 import { iceProblem } from "./iceTime.mts";
+import { promiseNames } from "./promises.mts";
 import type { Archive, League } from "./types.mts";
 import { SCHEMA, upgrade } from "./upgrade.mts";
 
@@ -163,6 +164,17 @@ export function checkLeague(v: unknown): League {
     fail("The finances are damaged.");
   if (l.legacy && (!l.legacy.records || !Array.isArray(l.legacy.numbers)))
     fail("The records are damaged.");
+  if (
+    Object.values(l.players).some(
+      ({ promise: v }) =>
+        v &&
+        (!promiseNames.includes(v.kind) ||
+          !Number.isInteger(v.season) ||
+          !Array.isArray(v.log) ||
+          !v.log.every(Number.isFinite)),
+    )
+  )
+    fail("A promise to a player is damaged.");
   if (
     l.bids !== undefined &&
     (!Array.isArray(l.bids) ||

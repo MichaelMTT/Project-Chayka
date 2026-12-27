@@ -94,6 +94,7 @@ The rating sets the price. These are added, and the contract page lists them:
 | Loyal: 4 or more seasons and content | up to -10% |
 | Unhappy with the club | up to +38% |
 | New club | +5% |
+| You broke a promise to this player | +10% |
 | Aged 31 or more, no championship, and the club is contending | -7%, not for players who want to win |
 | Over 28 and the club is rebuilding | +8%, not for players who want to win |
 
