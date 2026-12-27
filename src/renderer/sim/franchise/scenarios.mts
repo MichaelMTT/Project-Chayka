@@ -57,7 +57,7 @@ export const scenarios: Scenario[] = [
     id: "1972",
     name: "1972–73 rules",
     start:
-      "16 clubs play 78 games and eight reach the playoffs. A game level after 60 minutes is a tie. You take over the third weakest club.",
+      "16 clubs play 78 games and eight reach the playoffs. A game tied after 60 minutes ends that way. You take over the third weakest club.",
     goal: "title",
     seasons: 3,
     rules: { startYear: 1972, clubs: 16, games: 78, playoffClubs: 8, overtime: "tie" },
@@ -67,7 +67,7 @@ export const scenarios: Scenario[] = [
     id: "1992",
     name: "1992–93 rules",
     start:
-      "24 clubs play 84 games and 16 reach the playoffs. A game level after 60 minutes goes to five minutes of 5 on 5, and then it is a tie. You take over the weakest club.",
+      "24 clubs play 84 games and 16 reach the playoffs. A game tied after 60 minutes goes to five minutes of 5 on 5, and then it is a tie. You take over the weakest club.",
     goal: "title",
     seasons: 3,
     rules: { startYear: 1992, clubs: 24, games: 84, playoffClubs: 16, overtime: "5v5-tie" },
@@ -76,7 +76,7 @@ export const scenarios: Scenario[] = [
 ];
 const goals = {
   semifinal: "Reach the conference finals",
-  title: "Win the title",
+  title: "Win the championship",
   trust: `Raise the owner's trust to ${ownerTrust.goal}`,
 };
 const numbers = ["", "one season", "two seasons", "three seasons"];

@@ -9,7 +9,17 @@ const load = () =>
   );
 const line = (l, id, playoffs, more) => {
   const p = l.players[id];
-  return { season: l.season, playoffs, clubId: p.clubId, gp: 10, g: 0, a: 0, sa: 0, ga: 0, ...more };
+  return {
+    season: l.season,
+    playoffs,
+    clubId: p.clubId,
+    gp: 10,
+    g: 0,
+    a: 0,
+    sa: 0,
+    ga: 0,
+    ...more,
+  };
 };
 
 test("cards and previews", async (t) => {
@@ -18,18 +28,21 @@ test("cards and previews", async (t) => {
   const g = l.schedule.find((x) => !x.result);
   const of = (club, test) => core.roster(l, club).filter(test);
 
-  await t.test("before a game is played the best rated players are compared, away club first", () => {
-    const d = v.duels(l, g.away, g.home);
-    assert.deepEqual(
-      d.map((x) => x.label),
-      ["Best forward", "Best defenseman", "Best goalie"],
-    );
-    for (const x of d) {
-      assert.equal(x.sides[0].p.clubId, g.away);
-      assert.equal(x.sides[1].p.clubId, g.home);
-      assert.equal(x.sides[0].value, core.overall(x.sides[0].p));
-    }
-  });
+  await t.test(
+    "before a game is played the best rated players are compared, away club first",
+    () => {
+      const d = v.duels(l, g.away, g.home);
+      assert.deepEqual(
+        d.map((x) => x.label),
+        ["Best forward", "Best defenseman", "Best goalie"],
+      );
+      for (const x of d) {
+        assert.equal(x.sides[0].p.clubId, g.away);
+        assert.equal(x.sides[1].p.clubId, g.home);
+        assert.equal(x.sides[0].value, core.overall(x.sides[0].p));
+      }
+    },
+  );
   await t.test("later the leaders are, without anyone who cannot play", () => {
     const [a, b] = of(g.away, (p) => p.position === "C"),
       [c] = of(g.home, (p) => p.position === "C");

@@ -207,7 +207,8 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const [find, setFind] = useState(["", ""]);
   /** The player under the pointer, whose card is shown */
   const [seen, setSeen] = useState("");
-  const shown = l.players[seen] ?? l.players[clean.players[1].at(-1) ?? clean.players[0].at(-1) ?? ""];
+  const shown =
+    l.players[seen] ?? l.players[clean.players[1].at(-1) ?? clean.players[0].at(-1) ?? ""];
   const [kind, setKind] = useState<Kind[]>(["Everything", "Everything"]);
   const fix = (f: Fix) => {
     if (f.kind === "move") return onChange({ ...clean, moves: { ...clean.moves, [f.id]: f.to } });
@@ -417,7 +418,9 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
         {shown ? (
           <Spotlight l={l} p={shown} />
         ) : (
-          <Empty>Point at a player to see their card. Tick players and picks to build a trade.</Empty>
+          <Empty>
+            Point at a player to see their card. Tick players and picks to build a trade.
+          </Empty>
         )}
       </section>
     </div>
@@ -689,7 +692,13 @@ function FreeAgents({ l }: { l: League }) {
           label="Position"
           value={kind}
           list={["All", "C", "W", "D", "G"] as const}
-          names={{ All: "All positions", C: "Centres", W: "Wingers", D: "Defenders", G: "Goalies" }}
+          names={{
+            All: "All positions",
+            C: "Centres",
+            W: "Wingers",
+            D: "Defensemen",
+            G: "Goalies",
+          }}
           onChange={setKind}
         />
         <span className="fx-muted">

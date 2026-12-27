@@ -44,9 +44,10 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 | Session | Now | Build | Done when |
 | --- | --- | --- | --- |
 | **M17** Roster assistant (built) | If all 32 clubs used it on opening day, 34 players at 17 clubs would go on waivers, one rated 83 in some seasons | Count forwards together. Show the moves with reasons and let the user approve each. Prefer players who need no waivers. "Never send down" for a player. Simulating to the end of a phase uses the same rules and keeps saved lines | No club loses a better player than one who stays at that position. 20 seeds run a whole phase without a regular on waivers. Saved lines return when a player is healthy |
+| **M27** Player cards and previews (built) | Lists showed only numbers. Messages had no player. Games that were not played could not be opened. Eleven steps asked in a popup. Owner and Settings fell off the menu in a 1,440 to 1,600 wide window | A card beside every list, on trades, lines and messages. A large card on the player page. A preview for every game to come. Every question is asked on the page | Every page opened with pictures and without. A test finds no popup | 
 | **M18** Goalie plan | User's starter 80 to 82 games in 6 of 7 seasons. Others: median 67 to 70, most 79 | Workload setting: 45, 55 or 62 starts. The backup starts one of two games on consecutive days. Fatigue adds up over 14 days. CPU clubs choose by the gap between their goalies | Median starter 50 to 55 games, four to six goalies with 60 or more, nobody above 66. In 2024–25 [five played 60 and the most was 63](https://www.hockey-reference.com/leagues/NHL_2025_leaders.html) |
 | **J13** Recap and inbox | Nothing opens after a simulation. The inbox is the last section of Home and has no answers | After one game: score by period, goals, three stars, injuries. After more: record, place in the standings, best and worst three, injuries, moves. Inbox first on Home, with answer buttons. Separate league news from club news | **Done.** Every simulation ends in a recap, and one switch turns it off. Offers are answered without leaving Home |
-| **J18** Hockey wording in the game | 7 texts say "defender" and about 29 say "match". Others say "the market", "title", "crowd" and "level" | Replace shown texts by [HOCKEY_TERMS](HOCKEY_TERMS.md). Keep code names and saved values such as "Full match". Michael agrees to the texts in his files first | A test reads the shown texts and finds none of the words |
+| **J18** Hockey wording in the game | 7 texts say "defender" and about 29 say "match". Others say "the market", "title", "crowd" and "level" | Replace shown texts by [HOCKEY_TERMS](HOCKEY_TERMS.md). Keep code names and saved values such as "Full match". Michael agrees to the texts in his files first | **Done** outside Michael's files. `tests/js/shownTexts.test.cjs` reads the shown texts and finds none of the words, except the seven of M27 |
 
 ### Stage B
 
@@ -141,6 +142,7 @@ An agent does not stop after one session. When a session is merged and published
 
 | Session | Now | Build | Done when | Found in |
 | --- | --- | --- | --- | --- |
+| **M27** Hockey wording in Michael's files | Seven texts say "match", "level", "defenders" or "title": two in `liveEngine`, one each in `create`, `lines` and `market`, two in `MatchCentre`. The mode list still shows "Full match" | Change the texts, and give "Full match" another name on the page. The saved value stays | The list `waiting` in `tests/js/shownTexts.test.cjs` is empty | J18 |
 
 ## Publishing, and being ahead or behind
 

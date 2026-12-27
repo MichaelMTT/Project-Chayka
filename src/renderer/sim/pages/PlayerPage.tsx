@@ -114,7 +114,8 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       ["Plays for", seen && teamOf(p)],
       [
         "Cap hit",
-        p.contract && `${money(hit(p))}, ${p.contract.years} year${p.contract.years > 1 ? "s" : ""}`,
+        p.contract &&
+          `${money(hit(p))}, ${p.contract.years} year${p.contract.years > 1 ? "s" : ""}`,
       ],
       ["Morale", (p.status === "club" || p.status === "minors") && moodText(moraleOf(p))],
       [
@@ -216,10 +217,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           </Sure>
         )}
       </div>
-      <header
-        className="fx-card"
-        style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}
-      >
+      <header className="fx-card" style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}>
         <div className="fx-card-hero">
           {club && <Crest club={club} size={420} />}
           <div className="fx-card-art">

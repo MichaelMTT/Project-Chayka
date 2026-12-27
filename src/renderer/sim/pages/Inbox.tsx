@@ -1,7 +1,13 @@
 import { ArrowLeftRight, Binoculars, FileText, HeartPulse, Shield, Trophy } from "lucide-react";
 import { clubName, longDate, shortDate } from "../franchise/core.mts";
 import { questionOf, questions } from "../franchise/agenda.mts";
-import { aroundLeague, named, namedClubs, subjectOf, type Subject } from "../franchise/subjects.mts";
+import {
+  aroundLeague,
+  named,
+  namedClubs,
+  subjectOf,
+  type Subject,
+} from "../franchise/subjects.mts";
 import type { Club, League, News, Player } from "../franchise/types.mts";
 import { Badge, ClubSpotlight, PlayerList, Spotlight } from "../ui/PlayerCard";
 import { ClubTag, Empty, Tabs } from "../ui/parts";

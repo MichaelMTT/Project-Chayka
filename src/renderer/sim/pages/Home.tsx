@@ -82,39 +82,39 @@ export function Home({ l }: { l: League }) {
       )}
       {show && (
         <Matchup l={l} g={show}>
-            <strong>
-              {today
-                ? "Tonight"
-                : show.result
-                  ? show.result.score[1] + "–" + show.result.score[0]
-                  : shortDate(show.date)}
-            </strong>
-            <span>{stageOf(l, show)}</span>
-            {today ? (
-              <>
-                <button
-                  className="primary"
-                  disabled={!!busy || !!stop}
-                  onClick={() => void watchGame(today)}
-                >
-                  Go to the game
-                </button>
-                <button disabled={!!busy || !!stop} onClick={() => void moveOn("day")}>
-                  Simulate it
-                </button>
-              </>
-            ) : (
-              game && (
-                <button
-                  className="primary"
-                  disabled={!!busy || !!stop}
-                  onClick={() => void moveOn("game")}
-                >
-                  Go to game day
-                </button>
-              )
-            )}
-            {!show.result && <button onClick={() => openGame(show.id)}>Preview</button>}
+          <strong>
+            {today
+              ? "Tonight"
+              : show.result
+                ? show.result.score[1] + "–" + show.result.score[0]
+                : shortDate(show.date)}
+          </strong>
+          <span>{stageOf(l, show)}</span>
+          {today ? (
+            <>
+              <button
+                className="primary"
+                disabled={!!busy || !!stop}
+                onClick={() => void watchGame(today)}
+              >
+                Go to the game
+              </button>
+              <button disabled={!!busy || !!stop} onClick={() => void moveOn("day")}>
+                Simulate it
+              </button>
+            </>
+          ) : (
+            game && (
+              <button
+                className="primary"
+                disabled={!!busy || !!stop}
+                onClick={() => void moveOn("game")}
+              >
+                Go to game day
+              </button>
+            )
+          )}
+          {!show.result && <button onClick={() => openGame(show.id)}>Preview</button>}
         </Matchup>
       )}
       {stop && (
@@ -132,11 +132,7 @@ export function Home({ l }: { l: League }) {
           const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
           const mark = r ? outcome(l.config, us, them, r.finish) : "";
           return (
-            <button
-              key={g.id}
-              onClick={() => openGame(g.id)}
-              data-now={g === today || undefined}
-            >
+            <button key={g.id} onClick={() => openGame(g.id)} data-now={g === today || undefined}>
               <time>{shortDate(g.date)}</time>
               <span>
                 <Crest club={clubOf(l, foe)} size={20} /> {home ? "vs" : "at"}{" "}
@@ -289,7 +285,9 @@ function Star({ l, p, s }: { l: League; p: Player; s: SeasonLine }) {
 /** Who leads the league */
 function Leaders({ l }: { l: League }) {
   const [by, setBy] = useState<"Points" | "Goals" | "Assists">("Points");
-  const value = { Points: points, Goals: (s: SeasonLine) => s.g, Assists: (s: SeasonLine) => s.a }[by];
+  const value = { Points: points, Goals: (s: SeasonLine) => s.g, Assists: (s: SeasonLine) => s.a }[
+    by
+  ];
   const all = linesNow(l, l.user);
   const list = Object.entries(all)
     .filter(([id, s]) => l.players[id] && s.gp)

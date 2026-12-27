@@ -446,8 +446,8 @@ function closeSeason(l: League, champion: string, final: Series) {
         (v) => v + " goals",
       ),
       ...best(
-        "Top defender",
-        "points by a defender",
+        "Top defenseman",
+        "points by a defenseman",
         skaters.filter((x) => group(x.p.position) === "D"),
         (x) => points(x.s),
         (v) => v + " points",

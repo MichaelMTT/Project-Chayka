@@ -102,7 +102,9 @@ export function likelyGoalie(l: League, clubId: string): Player | null {
 }
 /** Games these two clubs have already played this season, newest first */
 export const meetings = (l: League, g: Game) =>
-  l.schedule.filter((x) => x.result && [x.home, x.away].sort().join() === [g.home, g.away].sort().join()).reverse();
+  l.schedule
+    .filter((x) => x.result && [x.home, x.away].sort().join() === [g.home, g.away].sort().join())
+    .reverse();
 /** A club's record in the playoffs, or in the regular season before them */
 export const recordNow = (l: League, clubId: string, playoffs: boolean) =>
   tabulate(

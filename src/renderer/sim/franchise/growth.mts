@@ -380,10 +380,10 @@ export function outlooks(l: League): (p: Player) => Reason[] {
   };
 }
 /** What the next camp will probably do to a ceiling, with the loss everyone has taken off */
-export function trend(p: Player, reasons: Reason[]): "Rising" | "Level" | "Falling" {
+export function trend(p: Player, reasons: Reason[]): "Rising" | "Steady" | "Falling" {
   const by =
     reasons.reduce((n, r) => n + r.by, 0) - (p.position === "G" ? REVIEW.goalie : REVIEW.skater);
-  return by > 0.35 ? "Rising" : by < -0.95 ? "Falling" : "Level";
+  return by > 0.35 ? "Rising" : by < -0.95 ? "Falling" : "Steady";
 }
 /**
  * At camp ceilings are judged again. Until 24 they move for the reasons above and a little by chance,

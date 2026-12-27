@@ -9,7 +9,13 @@ export type Col<T> = Column<T> & { show?: (row: T) => ReactNode };
 type Subject = { player?: Player; club?: string };
 /** Who a row is about, so that every list of players or clubs shows a card beside it */
 function subject(row: unknown, players: Record<string, Player> | undefined): Subject {
-  const r = row as { p?: Player; playerId?: string; clubId?: unknown; role?: string; c?: { id?: string } };
+  const r = row as {
+    p?: Player;
+    playerId?: string;
+    clubId?: unknown;
+    role?: string;
+    c?: { id?: string };
+  };
   if (r.p?.ratings) return { player: r.p };
   if (r.playerId && players?.[r.playerId]) return { player: players[r.playerId] };
   // Staff have a club too, but its card says nothing about them.

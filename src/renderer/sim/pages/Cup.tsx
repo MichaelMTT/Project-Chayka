@@ -62,7 +62,7 @@ export function Cup({ l }: { l: League }) {
   return (
     <>
       <p className="fx-muted">
-        Six national teams of players under 20 meet from December 26 to January 5, on the match
+        Six national teams of players under 20 meet from December 26 to January 5, on the game
         engine. Teams come from the prospect leagues. Players already under contract stay with their
         clubs.
       </p>

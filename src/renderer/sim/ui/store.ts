@@ -126,6 +126,7 @@ export const go = (page: Page, tab?: string) => {
     error: "",
     note: "",
     recap: null,
+    ask: null,
     tab: { ...s.tab, ...(tab && { [page]: tab }), [teamKey]: "" },
   }));
   window.scrollTo(0, 0);
@@ -356,7 +357,7 @@ let opening = false;
 async function start(make: () => Promise<Open>) {
   if (opening) return;
   opening = true;
-  set({ busy: "Opening the match", error: "" });
+  set({ busy: "Opening the game", error: "" });
   try {
     get().open?.match.close();
     set({ open: await make() });

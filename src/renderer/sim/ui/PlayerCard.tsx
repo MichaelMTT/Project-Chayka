@@ -166,7 +166,9 @@ function tiles(l: League, p: Player): { list: [string, ReactNode][]; about: stri
           ],
       about:
         (now.affiliate ? "With the affiliate" : s.playoffs ? "Playoffs" : "This season") +
-        (place && place <= 100 ? `, ${nth(place)} in ${goalie ? "save percentage" : "points"}` : ""),
+        (place && place <= 100
+          ? `, ${nth(place)} in ${goalie ? "save percentage" : "points"}`
+          : ""),
     };
   }
   const w = p.status === "pool" || p.status === "rights" ? worldLines(l, p)[0] : undefined;
@@ -234,10 +236,7 @@ export function Spotlight({
           ? `${money(hit(p))}, ${p.contract.years} year${p.contract.years > 1 ? "s" : ""}`
           : !seen && p.status !== "retired" && "None",
       ],
-      [
-        "Injury",
-        !healthy(l, p) && `${p.injury!.description}, until ${shortDate(p.injury!.until)}`,
-      ],
+      ["Injury", !healthy(l, p) && `${p.injury!.description}, until ${shortDate(p.injury!.until)}`],
       ["Suspended", p.suspension && `${p.suspension.games} more games`],
       ["Trade request", p.request?.reason],
     ] as [string, ReactNode][]

@@ -94,7 +94,19 @@ const views = {
 };
 
 export function App() {
-  const { league: l, page, player, game, error, note, ask, open, busy, trail, recap } = useFranchise();
+  const {
+    league: l,
+    page,
+    player,
+    game,
+    error,
+    note,
+    ask,
+    open,
+    busy,
+    trail,
+    recap,
+  } = useFranchise();
   const club = l ? clubOf(l, l.user) : null;
   useEffect(() => {
     const root = document.documentElement.style;
@@ -105,13 +117,14 @@ export function App() {
   const seen = l && game ? l.schedule.find((g) => g.id === game) : undefined;
   const watching = open && !open.match.over && !!open.game;
   const exit = () => {
-    if (!watching) closeMatch();
-    else
-      askFirst({
-        text: "Leave this game? The result is not recorded, and the game starts again next time.",
-        yes: "Leave",
-        run: closeMatch,
-      });
+    if (!watching) return closeMatch();
+    // The game waits, so it cannot end behind the question.
+    open.match.play(false);
+    askFirst({
+      text: "Leave this game? The result is not recorded, and it starts again next time.",
+      yes: "Leave",
+      run: closeMatch,
+    });
   };
   return (
     <>
@@ -325,7 +338,7 @@ function Advance({ l }: { l: League }) {
     <div className="fx-advance" title={stop?.text}>
       {today ? (
         <button className="primary" disabled={!!stop} onClick={() => void watchGame(today)}>
-          <CalendarDays size={16} /> Match
+          <CalendarDays size={16} /> Watch game
         </button>
       ) : (
         <button className="primary" disabled={!!stop} onClick={() => void moveOn("game")}>

@@ -33,12 +33,32 @@ function latest(rows, current) {
   }
   return result;
 }
+function meter(total, clock = () => performance.now()) {
+  const start = clock();
+  let bytes = 0;
+  return {
+    add(n) {
+      bytes += n;
+    },
+    snapshot() {
+      const elapsed = (clock() - start) / 1000;
+      const speed = elapsed >= 0.5 ? bytes / elapsed : 0;
+      return {
+        bytes,
+        total,
+        speed,
+        seconds: bytes === total ? 0 : speed ? Math.ceil((total - bytes) / speed) : null,
+      };
+    },
+  };
+}
 function start(win, electron, opts = {}) {
   const { app, ipcMain, dialog, shell } = electron;
   const dir = app.getPath("userData");
   const installed = app.getVersion();
   const client = opts.client || github(electron, dir);
   const { identity, releases } = client;
+  let transfer;
   let login = client.login(),
     busy = false,
     message = "",
@@ -87,7 +107,7 @@ function start(win, electron, opts = {}) {
     const meta = await client.metadata(target);
     const files = manifest(await client.index(meta), version);
     const asset = archive(meta, version);
-    const range = (start, length) => client.range(asset, start, length);
+    const range = (start, length) => client.range(asset, start, length, transfer.add);
     message = "Comparing local game files…";
     const staged = await stageUpdate({
       root: path.dirname(app.getPath("exe")),
@@ -108,13 +128,15 @@ function start(win, electron, opts = {}) {
         )
           return false;
         if ((await identity()) !== login) throw Error("Account changed");
-        message = "Downloading changes…";
+        transfer = meter(total);
+        message = "Downloading changes...";
         return true;
       },
       progress: (n, total) => {
         message = "Verified " + n + " of " + total + " changed files";
       },
     });
+    transfer = undefined;
     if (!staged) {
       showVersion(await releases());
       return;
@@ -135,7 +157,7 @@ function start(win, electron, opts = {}) {
     app.relaunch({ execPath: staged, args: [] });
     app.quit();
   }
-  const state = () => ({ installed, login, busy, message, tag });
+  const state = () => ({ installed, login, busy, message, tag, transfer: transfer?.snapshot() });
   async function action(name) {
     if (name === "status" || busy) return state();
     busy = true;
@@ -169,6 +191,7 @@ function start(win, electron, opts = {}) {
     } finally {
       login = client.login();
       busy = false;
+      transfer = undefined;
     }
     return state();
   }
@@ -189,4 +212,4 @@ function start(win, electron, opts = {}) {
   });
   if (login) void action("check");
 }
-module.exports = { start, latest };
+module.exports = { start, latest, meter };
