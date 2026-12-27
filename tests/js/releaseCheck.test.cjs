@@ -27,3 +27,20 @@ test("release packaging uses the last release and refuses a missing or identical
   for (const value of [undefined, "", "0.5.4-beta.17", "v0.5.4-beta.16", "../invalid"])
     assert.throws(() => previousVersion("0.5.4-beta.17", value), /previous release/);
 });
+
+test("M29: Windows packages are checked and released independently of optional Actions storage", () => {
+  const workflow = require("node:fs").readFileSync(
+    require("node:path").join(__dirname, "../../.github/workflows/release.yml"),
+    "utf8",
+  );
+  assert.match(workflow, /archive:\s+description: [^\n]+\s+type: boolean\s+default: false/);
+  const archive = workflow.indexOf("uses: actions/upload-artifact");
+  const publish = workflow.indexOf("- name: Publish");
+  assert.ok(archive > 0 && publish > archive);
+  assert.ok(workflow.indexOf("sha256sum -c") > 0 && workflow.indexOf("sha256sum -c") < archive);
+  assert.match(workflow.slice(archive, publish), /if: inputs.archive/);
+  assert.match(
+    workflow.slice(publish),
+    /if: inputs.publish\s+run: [\s\S]*gh release create .*release\/\*\.zip release\/Project-Chayka-Setup.exe release\/SHA256SUMS.txt/,
+  );
+});
