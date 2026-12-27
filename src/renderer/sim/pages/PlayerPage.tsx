@@ -47,6 +47,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const pool = p.status === "pool";
   const { seen, now, ceiling } = known(l, p);
   const mine = p.clubId === l.user;
+  const offers = (mine || p.status === "free") && !pool;
   const mood = moraleReasons(l, p);
   const goalie = p.position === "G";
   // Opened from the extension list, the page moves straight on to the next player.
@@ -280,7 +281,15 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           ))}
         </dl>
       </header>
-      <Grid rows={pool ? "minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)"}>
+      <Grid
+        rows={pool ? "minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)"}
+        cols={offers ? "minmax(0,1fr) minmax(17rem,22%)" : undefined}
+      >
+        {offers && (
+          <Panel label="Contract negotiations" className="fx-offerbox">
+            <Talks key={p.id + p.contract?.years} l={l} p={p} />
+          </Panel>
+        )}
         <div className="fx-grid fx-flowcols">
           {(facts.length > 0 || (!pool && p.status !== "retired")) && (
             <Panel title="Details">
@@ -351,11 +360,6 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
             </Panel>
           )}
 
-          {(mine || p.status === "free") && !pool && (
-            <Panel label="Contract talks">
-              <Talks key={p.id + p.contract?.years} l={l} p={p} />
-            </Panel>
-          )}
           {l.config.commissioner && p.contract && (
             <Panel label="Clause">
               <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />

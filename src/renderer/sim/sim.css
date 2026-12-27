@@ -1262,13 +1262,20 @@ ol.fx-list li:not(:has(*))::before {
 .fx-skills i i {
   background: var(--bl-accent);
 }
+.fx-talks > p {
+  margin: 0 0 0.55rem;
+}
 .fx-talks form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.55rem;
+}
+.fx-talks form p {
+  margin: 0;
 }
 .fx-talks label:not(.fx-check) {
   display: grid;
-  grid-template-columns: 1fr 10rem;
+  grid-template-columns: 1fr minmax(0, 10rem);
   align-items: center;
 }
 

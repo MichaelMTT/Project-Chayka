@@ -96,7 +96,7 @@ There are fewer trades than in the NHL, but the wrong players move. `tryTrade` i
 
 ### Contract negotiations
 
-A player opens 4 to 12% above the price and settles at 90 to 97% of it. Whoever knows this offers about 93% and is done. Nobody else bids during negotiations, and waiting only makes a free agent cheaper.
+Fixed in M12. Before it, a player opened 4 to 12% above the price and settled at 90 to 97% of it. An offer of 97% of the opening price signed all of 200 players. Nobody else bid during negotiations. Now 42 to 45% sign for that, and other clubs bid. See [CONTRACTS](CONTRACTS.md#negotiations).
 
 ## Rules that are out of date
 

@@ -71,7 +71,7 @@ export const styles = {
   Impatient: {
     about: "Wants this settled quickly, and ends negotiations early.",
     opens: [0.05, 0.04],
-    gives: 0.4,
+    gives: 0.35,
     rounds: [2, 1],
   },
   Patient: {
@@ -84,11 +84,11 @@ export const styles = {
 export type AgentStyle = keyof typeof styles;
 export const agentOf = (p: Player): AgentStyle => {
   const v = trait(p.id, 44);
-  return v < 0.3
+  return v < 0.36
     ? "Straightforward"
-    : v < 0.55
+    : v < 0.56
       ? "Hard bargainer"
-      : v < 0.75
+      : v < 0.76
         ? "Impatient"
         : "Patient";
 };

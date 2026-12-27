@@ -326,22 +326,15 @@ export function Talks({ l, p }: { l: League; p: Player }) {
     <section className="fx-talks">
       <h2>{extension ? "Extension" : "Contract offer"}</h2>
       {!entry && (
-        <dl className="fx-facts">
-          <div>
-            <dt>Looks for</dt>
-            <dd>
-              {wantsOf(l, p)
-                .map((w, i) => (i ? wantText[w.want].toLowerCase() : wantText[w.want]))
-                .join(", then ")}
-            </dd>
-          </div>
-          <div>
-            <dt>Agent</dt>
-            <dd>
-              {agent}. {styles[agent].about}
-            </dd>
-          </div>
-        </dl>
+        <p>
+          Looks for{" "}
+          <b>
+            {wantsOf(l, p)
+              .map((w) => wantText[w.want].toLowerCase())
+              .join(", then ")}
+          </b>
+          .
+        </p>
       )}
       {rival && (
         <p className="fx-alert">
@@ -374,13 +367,6 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             {ask.reason}.{extension && " The new deal starts when this one ends."}
             {!!l.talks[p.id]?.failed && " Negotiations failed before, so the price is higher."}
           </p>
-          <Points
-            rows={ask.parts.map((x) => [
-              x.label,
-              -x.by,
-              `${x.by > 0 ? "+" : "−"}${Math.abs(x.by * 100).toFixed(0)}%`,
-            ])}
-          />
           <div className="fx-field">
             <span>Salary a season</span>
             <MoneyInput
@@ -416,6 +402,18 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           <button className="primary" disabled={!!busy}>
             Send offer
           </button>
+          {!entry && (
+            <p className="fx-muted">
+              {agent} agent. {styles[agent].about}
+            </p>
+          )}
+          <Points
+            rows={ask.parts.map((x) => [
+              x.label,
+              -x.by,
+              `${x.by > 0 ? "+" : "−"}${Math.abs(x.by * 100).toFixed(0)}%`,
+            ])}
+          />
         </form>
       )}
       {reply && (
