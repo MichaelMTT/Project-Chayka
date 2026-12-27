@@ -672,7 +672,13 @@ function FreeAgents({ l }: { l: League }) {
           label="Position"
           value={kind}
           list={["All", "C", "W", "D", "G"] as const}
-          names={{ All: "All positions", C: "Centres", W: "Wingers", D: "Defenders", G: "Goalies" }}
+          names={{
+            All: "All positions",
+            C: "Centres",
+            W: "Wingers",
+            D: "Defensemen",
+            G: "Goalies",
+          }}
           onChange={setKind}
         />
         <span className="fx-muted">

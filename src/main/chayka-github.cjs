@@ -25,7 +25,15 @@ async function authorize(post, show, sleep = wait) {
   }
   throw Error("Sign-in stopped");
 }
-async function download(request, token, asset, start = 0, length = asset.size, partial = false) {
+async function download(
+  request,
+  token,
+  asset,
+  start = 0,
+  length = asset.size,
+  partial = false,
+  received,
+) {
   if (
     !Number.isSafeInteger(asset.id) ||
     !Number.isSafeInteger(length) ||
@@ -69,6 +77,7 @@ async function download(request, token, asset, start = 0, length = asset.size, p
     if (n + chunk.length > length) throw Error("Oversized response");
     result.set(chunk, n);
     n += chunk.length;
+    received?.(chunk.length);
   }
   if (n !== length) throw Error("Incomplete response");
   return result;
@@ -174,8 +183,8 @@ function github({ safeStorage, shell }, dir, request = fetch) {
       if (!asset || asset.size > 16 * 1024 * 1024) throw Error("Missing update index");
       return (await download(request, await access(), asset)).toString("utf8");
     },
-    async range(asset, start, length) {
-      return download(request, await access(), asset, start, length, true);
+    async range(asset, start, length, received) {
+      return download(request, await access(), asset, start, length, true, received);
     },
   };
 }

@@ -104,7 +104,7 @@ export function App() {
   const exit = () => {
     if (
       !watching ||
-      confirm("Leave this match? The result is not recorded, and the game starts again next time.")
+      confirm("Leave this game? The result is not recorded, and it starts again next time.")
     )
       closeMatch();
   };
@@ -284,7 +284,9 @@ function Finder({ l }: { l: League }) {
 function Advance({ l }: { l: League }) {
   const busy = useFranchise((s) => s.busy);
   const stop = blocker(l),
-    today = userGame(l);
+    today = userGame(l),
+    // Over a week or more the assistant looks after the roster before each game.
+    long = stop && (stop.page !== "Roster" || !!l.assistant?.off);
   if (busy)
     return (
       <div className="fx-advance">
@@ -297,7 +299,7 @@ function Advance({ l }: { l: League }) {
     <div className="fx-advance" title={stop?.text}>
       {today ? (
         <button className="primary" disabled={!!stop} onClick={() => void watchGame(today)}>
-          <CalendarDays size={16} /> Match
+          <CalendarDays size={16} /> Watch game
         </button>
       ) : (
         <button className="primary" disabled={!!stop} onClick={() => void moveOn("game")}>
@@ -308,11 +310,13 @@ function Advance({ l }: { l: League }) {
       <select
         aria-label="Advance the calendar"
         value=""
-        disabled={!!stop}
+        disabled={!!long}
         onChange={(e) => void moveOn(e.target.value as "day")}
       >
         <option value="">Advance</option>
-        <option value="day">{today ? "Simulate today" : "One day"}</option>
+        <option value="day" disabled={!!stop}>
+          {today ? "Simulate today" : "One day"}
+        </option>
         <option value="week">One week</option>
         <option value="month">One month</option>
         <option value="phase">To the end of this phase</option>
