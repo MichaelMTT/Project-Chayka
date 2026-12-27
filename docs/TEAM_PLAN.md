@@ -8,6 +8,14 @@ The work is cut into **focused sessions**. A session looks at one thing, makes i
 - jsim19's sessions start with **J**: abilities, development, staff and the draft.
 - Sessions have no version number. The next beta number is given when something is published, so being ahead or behind changes nothing.
 
+## Pipeline after beta.4
+
+Michael has completed M1 through M7. The current release task adds optional GitHub sign-in and checks on startup. Jsim19 completed M8 faceoff plays in [#67](https://github.com/MichaelMTT/Project-Chayka/pull/67). M9 ability measurements are next on live 0.13.0. The ratings issue [BL-001](https://github.com/MichaelMTT/Project-Chayka/issues/1) still needs a fresh comparison.
+
+Jsim19 has delivered J1 through J12 and M16. Six historical starts, era rules and the playoff Home correction landed after beta.4. Keep those changes in the next Windows candidate.
+
+Before publishing, run Publish on main with publication off. Both packaged smoke runs must find the GitHub button without credentials. Test a private account on Windows against a newer published version, including disconnect, cancellation, relaunch and an existing career. Keep the installer and SHA256SUMS.txt together on each release. Beta.4 users need one manual upgrade.
+
 ## What the examination of 0.5.4-beta.1 found
 
 Measured on 2026-12-25. These are the reasons for the order below.
