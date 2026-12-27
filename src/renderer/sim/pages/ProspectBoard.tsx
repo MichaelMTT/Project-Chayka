@@ -202,7 +202,7 @@ export function ProspectList({
           label="Show"
           value={kind}
           list={kinds}
-          names={{ All: "Everyone", F: "Forwards", D: "Defenders", G: "Goalies" }}
+          names={{ All: "Everyone", F: "Forwards", D: "Defensemen", G: "Goalies" }}
           onChange={setKind}
         />
         {children}
@@ -221,7 +221,7 @@ export function ProspectList({
           button("list", listButton),
           button("compare", compareButton),
         ]}
-        empty={board.length ? "Nobody matches." : "The next draft class arrives at training camp."}
+        empty={board.length ? "No player fits." : "The next draft class arrives at training camp."}
       />
     </>
   );

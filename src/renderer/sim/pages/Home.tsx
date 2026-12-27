@@ -123,7 +123,7 @@ export function Home({ l }: { l: League }) {
                   disabled={!!busy || !!stop}
                   onClick={() => void watchGame(today)}
                 >
-                  Go to the match
+                  Go to the game
                 </button>
                 <button disabled={!!busy || !!stop} onClick={() => void moveOn("day")}>
                   Simulate it

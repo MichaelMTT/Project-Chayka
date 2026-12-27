@@ -82,7 +82,7 @@ export function agenda(l: League): Entry[] {
   add(
     d.market,
     "Free agency",
-    "Contracts end and the market opens.",
+    "Contracts end and free agency opens.",
     page("Transactions", "Free agents"),
   );
   add(d.camp, "Camp", "Training camp opens.", page("Roster", "Players"));

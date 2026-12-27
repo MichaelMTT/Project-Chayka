@@ -104,8 +104,8 @@ export function World({ l }: { l: League }) {
     <>
       <p className="fx-muted">
         Draft prospects and unsigned picks play here until they sign. The games are worked out from
-        strengths, not on the match engine. Points also depend on ice time and linemates, so they
-        are a clue about a player and not a rating.
+        strengths, not on the game engine. Points also depend on ice time and linemates, so they are
+        a clue about a player and not a rating.
       </p>
       <div className="fx-actions">
         <Pick
