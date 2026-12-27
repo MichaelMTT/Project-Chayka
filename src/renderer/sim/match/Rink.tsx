@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { RINK, sideIndex, type MatchEvent, type PlayerSheet } from "../engine/contract.mts";
 import type { MatchController } from "./controller.mts";
 import { iceImage, MARGIN } from "./drawRink";
-import { sample, Tape } from "./playback.mts";
+import { sample, Tape, type Body } from "./playback.mts";
+import { DISC, facing, leaving, mark, presence, turnTo } from "./pose.mts";
 
 export const cameras = ["Full rink", "Broadcast", "Follow puck", "Zone"] as const;
 export type Camera = (typeof cameras)[number];
@@ -69,7 +70,10 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
       g = canvas.getContext("2d")!;
     const [home, away] = match.setup.teams;
     const paint = () =>
-      iceImage({ short: home.short, field: home.colors.field, trim: home.colors.trim });
+      iceImage({ short: home.short, field: home.colors.field, trim: home.colors.trim }, [
+        home.colors,
+        away.colors,
+      ]);
     let ice = paint(),
       live = true;
     // The centre-ice letters need the display font.
@@ -95,6 +99,11 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
     fit();
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cam = { x: 0, y: 0, zoom: 1 };
+    // Bodies turn over a few frames, and the puck moves onto a stick the same way. Going to another
+    // moment starts both afresh.
+    const turned = new Map<string, number>();
+    let shown = -1,
+      held = 0;
     let zone = 0,
       frame = 0,
       before = performance.now();
@@ -107,7 +116,7 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
       const s = match.shot();
       if (!s || !width) return;
       const v = latest.current,
-        { puck } = s,
+        puck = { ...s.puck },
         t = match.time;
       const base = Math.min(
         width / ((RINK.halfLength + MARGIN) * 2),
@@ -192,8 +201,10 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
       if (v.trail) {
         const step = 0.05 * clamp(pace / 2, 1, 6);
         for (let n = 9; n > 0; n--) {
-          const q = sample(frames, t - n * step)?.puck;
-          if (!q || Math.hypot(q.x - puck.x, q.y - puck.y) > 45) continue;
+          const old = sample(frames, t - n * step),
+            q = old?.puck;
+          // On a stick the puck needs no trail.
+          if (!q || old.frame.carrier || Math.hypot(q.x - puck.x, q.y - puck.y) > 45) continue;
           g.beginPath();
           g.arc(q.x, q.y, 0.95 - n * 0.08, 0, Math.PI * 2);
           g.fillStyle = `rgba(16,24,34,${0.34 - n * 0.03})`;
@@ -201,20 +212,42 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
         }
       }
       const energy = v.energy ? match.state()?.energy : null;
-      const r = 2.35;
-      for (const b of s.bodies) {
+      const r = 2.35,
+        size = DISC / (r * 2);
+      const passed = t - shown,
+        jumped = passed < 0 || passed > 0.5 * Math.max(1, pace / 4);
+      shown = t;
+      if (jumped) turned.clear();
+      const gone = leaving(
+        s.frame,
+        (id) => who.get(id)?.side ?? 0,
+        (id) => who.get(id)?.position === "G",
+      );
+      const at = Math.max(0, Tape.at(frames, t)),
+        part = clamp((t - s.frame.t) * 10, 0, 1);
+      const order = (b: Body) => (s.frame.carrier === b.id ? 2 : gone.has(b.id) ? 0 : 1);
+      const labels: { x: number; y: number; name: string }[] = [];
+      let stick: { x: number; y: number } | null = null;
+      for (const b of [...s.bodies].sort((a, c) => order(a) - order(c))) {
         const p = who.get(b.id);
         if (!p) continue;
         const { field, trim } = match.setup.teams[p.side].colors;
         const dark = p.side === 0,
           goalie = p.position === "G";
         const has = s.frame.carrier === b.id;
-        const angle =
-          Math.hypot(b.vx, b.vy) > 2
-            ? Math.atan2(b.vy, b.vx)
-            : Math.atan2(puck.y - b.y, puck.x - b.x);
+        const wants = facing(b, puck, {
+          goalie,
+          has,
+          mine: s.frame.possession === (p.side ? "away" : "home"),
+        });
+        const was = turned.get(b.id);
+        const angle = was === undefined ? wants : turnTo(was, wants, passed * 9);
+        turned.set(b.id, angle);
+        const off = gone.has(b.id);
         g.save();
+        g.globalAlpha = presence(frames, at, b.id, part) * (off ? 0.4 : 1);
         g.translate(b.x, b.y);
+        g.scale(size * (off ? 0.85 : 1), size * (off ? 0.85 : 1));
         g.beginPath();
         g.ellipse(0.25, 0.6, r * 1.02, r * 0.98, 0, 0, Math.PI * 2);
         g.fillStyle = "#0a142033";
@@ -223,6 +256,11 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
         g.rotate(angle);
         // Stick on the player's shooting side
         const hand = p.shoots === "L" ? -1 : 1;
+        if (has)
+          stick = {
+            x: b.x + (Math.cos(angle) * 4.1 - Math.sin(angle) * hand * 0.7) * size,
+            y: b.y + (Math.sin(angle) * 4.1 + Math.cos(angle) * hand * 0.7) * size,
+          };
         g.strokeStyle = "#27323d";
         g.lineCap = "round";
         g.lineWidth = goalie ? 0.55 : 0.38;
@@ -262,23 +300,56 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
             -Math.PI / 2 + (Math.PI * 2 * left) / 100,
           );
         g.fillStyle = dark ? "#fff" : field;
-        g.font = '800 2.9px "Barlow Condensed", sans-serif';
+        g.font = '800 3.4px "Barlow Condensed", sans-serif';
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.fillText(String(p.number), 0, 0.18);
-        if (v.names || has) {
-          const name = p.name.split(" ").slice(1).join(" ") || p.name;
-          g.font = '700 2.3px "Barlow Condensed", sans-serif';
-          const w = g.measureText(name).width + 1.4,
-            at = b.y > 34 ? -r - 2.4 : r + 2.2;
-          g.fillStyle = "#0b0d12d9";
-          g.beginPath();
-          g.roundRect(-w / 2, at - 1.4, w, 2.8, 0.5);
-          g.fill();
-          g.fillStyle = "#fff";
-          g.fillText(name, 0, at + 0.12);
-        }
         g.restore();
+        if ((v.names && !off) || has)
+          labels.push({
+            x: b.x,
+            y: b.y + (b.y > 34 ? -r - 1.8 : r + 1.8),
+            name: p.name.split(" ").slice(1).join(" ") || p.name,
+          });
+      }
+      const tag = (x: number, y: number, text: string, big = false) => {
+        g.font = `700 ${big ? 3 : 2.3}px "Barlow Condensed", sans-serif`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        const h = big ? 3.8 : 2.8,
+          w = g.measureText(text).width + 1.6;
+        const X = clamp(x, w / 2 - RINK.halfLength, RINK.halfLength - w / 2);
+        g.fillStyle = big ? "#ffffffeb" : "#0b0d12d9";
+        g.beginPath();
+        g.roundRect(X - w / 2, y - h / 2, w, h, 0.5);
+        g.fill();
+        g.fillStyle = big ? "#0b0d12" : "#fff";
+        g.fillText(text, X, y + 0.12);
+      };
+      for (const l of labels) tag(l.x, l.y, l.name);
+      // What just happened, for as long as it takes to read at this speed
+      if (v.shots && pace <= 8) {
+        const read = 1.3 * pace;
+        for (let i = Tape.at(events, t); i >= 0 && events[i].t > t - read; i--) {
+          const m = mark(events[i]);
+          if (!m) continue;
+          const age = (t - events[i].t) / read;
+          g.globalAlpha = Math.min(1, (1 - age) * 3);
+          if (events[i].type !== "stoppage")
+            ring(g, m.x, m.y, calm ? 3 : 1.6 + age * 3, "#0b0d12", 0.4);
+          tag(m.x, m.y + (m.y < -34 ? 5.2 : -5.2), m.text, true);
+          g.globalAlpha = 1;
+          break;
+        }
+      }
+      // The engine keeps a carried puck within reach of the skater. It is drawn on the blade, so it
+      // does not cover the number.
+      held = jumped
+        ? Number(!!stick)
+        : clamp(held + (stick ? passed : -passed) * 8, 0, stick ? 1 : 0);
+      if (stick) {
+        puck.x += (stick.x - puck.x) * held;
+        puck.y += (stick.y - puck.y) * held;
       }
       const lift = 1 + puck.z * 0.08;
       g.beginPath();

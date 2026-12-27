@@ -126,7 +126,31 @@ export function drawIce(
   }
   g.restore();
 }
-export function iceImage(club: Parameters<typeof drawIce>[1]) {
+/** The players' benches and the penalty boxes, on the sides the engine uses */
+function drawBenches(g: G, clubs: { field: string; trim: string }[]) {
+  const { halfWidth: W } = RINK;
+  clubs.forEach((c, i) => {
+    const s = i ? 1 : -1;
+    for (const [x, w, y] of [
+      [s > 0 ? 4 : -32, 28, -W - 4.4],
+      [s > 0 ? 3 : -11, 8, W + 1.8],
+    ]) {
+      g.beginPath();
+      g.roundRect(x, y, w, 2.6, 0.6);
+      g.fillStyle = c.field;
+      g.fill();
+      g.strokeStyle = c.trim;
+      g.lineWidth = 0.3;
+      g.stroke();
+    }
+    // The door
+    line(g, s * 14, -W - 0.5, s * 22, -W - 0.5, c.field, 1);
+  });
+}
+export function iceImage(
+  club: Parameters<typeof drawIce>[1],
+  benches: { field: string; trim: string }[] = [],
+) {
   const c = document.createElement("canvas");
   c.width = (RINK.halfLength + MARGIN) * 2 * DETAIL;
   c.height = (RINK.halfWidth + MARGIN) * 2 * DETAIL;
@@ -134,5 +158,6 @@ export function iceImage(club: Parameters<typeof drawIce>[1]) {
   g.scale(DETAIL, DETAIL);
   g.translate(RINK.halfLength + MARGIN, RINK.halfWidth + MARGIN);
   drawIce(g, club);
+  drawBenches(g, benches);
   return c;
 }

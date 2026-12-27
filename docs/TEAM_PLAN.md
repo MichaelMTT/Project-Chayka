@@ -79,6 +79,17 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 | **J15** Promises (built) | None | A line, minutes, power play, penalty kill, starts or a playoff push, as a line in the offer. It lowers the price only if the player wants it | **Done**. The game checks every promise in every game. A broken one costs 12 morale, 10% on the next contract, and halves what your other promises are worth |
 | **J16** Morale | Middle half of players 56 to 67 | Larger effects of role, streaks and promises. Personality. Changes after events, not only on the first of the month | **Done**. Promises came with J15. Middle half about 45 to 75. A benched regular complains within 14 days, with the reason |
 
+### The game view
+
+Michael lets jsim19 change `engine/`, `sim/engine/` and `sim/match/` for these four sessions. They are done in order, and each has its own pull request. J23 may redesign the page, but keeps the controller, the playback and the engine contract.
+
+| Session | Now | Build | Done when |
+| --- | --- | --- | --- |
+| **J20** Drawing the game (built) | Discs of 4.7 feet overlap in 64% of frames. Skaters leaving look like extra players in 18%. Defensemen show their back to the puck | Smaller discs, bodies that face the puck, benches, a word for saves, blocks and whistles. `node scripts/motionlab.mjs` measures movement | **Done.** Discs overlap in 52% of frames, defensemen have their back to the puck in 7%. The rest is the engine's and goes to J22 |
+| **J21** Live changes reach the ice | A change applies where the engine is, up to 60 seconds ahead of the viewer, and in the highlight modes further | A change applies from the moment the user is watching, in every mode and at every speed. Nothing already seen changes | The past is the same after a command in every mode, and the coached game replays to the same digest |
+| **J22** Movement and tactics | Skaters turn back in 12% of two-second windows, and three of a club are within 9 feet in 15% of frames. A 2-1-2 forecheck changes nothing measurable | Positions that hold, room between teammates, and a real effect and cost for every tactic. New engine numbers | Under 8% bunched and under 6% turning back (own choice). League totals stay where M22 put them |
+| **J23** The game screen | The rink shares the page with tables of names | The rink first, quick changes beside it, and what the numbers show since a change | Fits from 1024×768 to 1920×1080 without scrolling the page |
+
 ### Stage E and later
 
 | Session | Now | Build | Done when |
