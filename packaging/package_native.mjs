@@ -43,7 +43,13 @@ writeFileSync(
     main: "src/main/chayka.cjs",
   }),
 );
-for (const f of ["chayka.cjs", "chayka-smoke.cjs", "chayka-art.cjs", "chayka-preload.cjs"])
+for (const f of [
+  "chayka.cjs",
+  "chayka-smoke.cjs",
+  "chayka-art.cjs",
+  "chayka-preload.cjs",
+  "chayka-update.cjs",
+])
   cpSync(`src/main/${f}`, path.join(app, "src/main", f));
 cpSync("dist/franchise", path.join(app, "dist/franchise"), { recursive: true });
 cpSync("public/barlow-condensed-LICENSE.txt", path.join(app, "barlow-condensed-LICENSE.txt"));
@@ -63,7 +69,7 @@ const home = process.env.USERPROFILE?.replaceAll("\\", "/").toLowerCase();
 for (const f of files) {
   const rel = path.relative(app, f).replaceAll("\\", "/");
   if (
-    !/^(package\.json|src\/main\/chayka(-smoke|-art|-preload)?\.cjs|barlow-condensed-LICENSE\.txt|dist\/franchise\/.+\.(html|js|css|woff2?|svg|png))$/.test(
+    !/^(package\.json|src\/main\/chayka(-smoke|-art|-preload|-update)?\.cjs|barlow-condensed-LICENSE\.txt|dist\/franchise\/.+\.(html|js|css|woff2?|svg|png))$/.test(
       rel,
     )
   )

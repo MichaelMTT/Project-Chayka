@@ -53,6 +53,8 @@ else {
     try {
       if (test) require("./chayka-smoke.cjs").makeArt(app.getPath("userData"));
       art.start(win);
+      if (app.isPackaged) require("./chayka-update.cjs").start(win, require("electron"));
+      else require("electron").ipcMain.handle("beta:action", () => null);
       await win.loadFile(page);
       if (test) await require("./chayka-smoke.cjs").play(win);
     } catch (e) {

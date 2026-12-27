@@ -18,6 +18,7 @@ import { Crest, Pick, Tabs } from "../ui/parts";
 import { Backups } from "../ui/Backups";
 import { demo, enter, fail, remove, useFranchise } from "../ui/store";
 import { ownRules, ScenarioStart, starts } from "./Scenarios";
+import { BetaUpdates } from "../ui/BetaUpdates";
 
 export function Start() {
   const art = useArt((s) => s.art);
@@ -78,6 +79,7 @@ export function Start() {
           }}
         />
       </div>
+      <BetaUpdates />
       <h2>Your careers</h2>
       {saved && !saved.length && (
         <p className="fx-empty">No careers yet. Start one, or import a career file.</p>

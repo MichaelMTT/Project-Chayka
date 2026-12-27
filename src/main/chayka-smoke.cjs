@@ -43,6 +43,8 @@ module.exports.play = async (win) => {
     out.steps.push({ name, result: await run(code), ms: Date.now() - at });
   };
   await run(helpers);
+  if (app.isPackaged)
+    await run('await until("offline beta sign-in", () => !!button("Connect GitHub for updates"))');
   await step(
     "art folder",
     `await press("New career"); await until("a logo", () => document.querySelector(".fx-pickclub img")?.naturalWidth);
