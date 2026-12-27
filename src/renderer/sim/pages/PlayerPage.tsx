@@ -24,7 +24,8 @@ import { Crest, Empty, Face, Flag, Points, Rating } from "../ui/parts";
 import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { expiring, Talks } from "./Contracts";
-import { span } from "./Scouting";
+import { ceilingOf, likely } from "../franchise/growth.mts";
+import { POTENTIAL, span } from "../ui/bits";
 import { Outside } from "./World";
 
 const names = {
@@ -139,8 +140,11 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       `${p.suspension.reason}, ${p.suspension.games} game${p.suspension.games > 1 ? "s" : ""} left`,
     ]);
   const chart = [...p.growth, { season: l.season + 0.5, overall: overall(p) }];
+  const level = likely(l, p),
+    top = ceilingOf(l, p),
+    open = top > overall(p);
   const low = Math.min(...chart.map((g) => g.overall)) - 3,
-    high = Math.max(...chart.map((g) => g.overall), ageOf(l, p) < 27 ? p.potential : 0) + 2;
+    high = Math.max(...chart.map((g) => g.overall), open ? top : 0) + 2;
   const x = (i: number) => 20 + (i / Math.max(1, chart.length - 1)) * 260,
     y = (v: number) => 110 - ((v - low) / (high - low)) * 95;
   return (
@@ -222,7 +226,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           </div>
           <div>
             <dt>Potential</dt>
-            <dd>{seen ? span(seen.ceiling) : p.potential}</dd>
+            <dd title={seen ? undefined : POTENTIAL}>{span(seen ? seen.ceiling : [level, top])}</dd>
           </div>
         </dl>
       </header>
@@ -305,18 +309,17 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
               role="img"
               aria-label={"Overall by season: " + chart.map((g) => g.overall).join(", ")}
             >
-              {ageOf(l, p) < 27 && (
+              {open && (
                 <>
-                  <line
-                    x1="20"
-                    x2="280"
-                    y1={y(p.potential)}
-                    y2={y(p.potential)}
-                    stroke="#ffffff55"
-                    strokeDasharray="4 4"
+                  <rect
+                    x="20"
+                    width="260"
+                    y={y(top)}
+                    height={Math.max(1, y(level) - y(top))}
+                    fill="#ffffff1f"
                   />
-                  <text x="280" y={y(p.potential) - 4} textAnchor="end" fontSize="9" fill="#b0b0b4">
-                    Potential {p.potential}
+                  <text x="280" y={y(top) - 4} textAnchor="end" fontSize="9" fill="#b0b0b4">
+                    Potential {span([level, top])}
                   </text>
                 </>
               )}
