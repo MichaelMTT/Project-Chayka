@@ -354,6 +354,31 @@ function clubsSheet(l: League) {
   if (playerValue(l, withDeal(p, t), to.id) > cost(l, picks, to.id))
     openSheet(l, p, to.id, t, picks);
 }
+/** What the user would lose by not answering: offer sheets, and awards that may be refused */
+export const waiting = (l: League) => [
+  ...l.sheets
+    .filter((s) => s.from === l.user)
+    .map((s) => ({ id: s.id, text: `Offer sheet for ${l.players[s.playerId].name}.` })),
+  ...l.hearings
+    .filter((h) => h.clubId === l.user && h.award && h.award.salary >= walkAway(l))
+    .map((h) => ({
+      id: "award-" + h.playerId,
+      text: `${l.players[h.playerId].name} was awarded ${money(h.award!.salary)}. You can walk away.`,
+    })),
+];
+/** On the day before camp: whose rights the user is about to lose */
+export function lastCall(l: League): string {
+  if (l.phase !== "Free agency" || addDays(l.date, 1) !== summerDates(l.season).camp) return "";
+  const names = Object.values(l.players)
+    .filter((p) => p.clubId === l.user && isRestricted(l, p))
+    .sort((a, b) => quality(b) - quality(a))
+    .map((p) => p.name);
+  const shown =
+    names.slice(0, 4).join(", ") + (names.length > 4 ? ` and ${names.length - 4} more` : "");
+  return names.length
+    ? `Camp opens tomorrow. You lose the rights to anyone unsigned: ${shown}.`
+    : "";
+}
 /** Runs once a day during free agency. */
 export function restrictedDay(l: League) {
   const dates = summerDates(l.season);

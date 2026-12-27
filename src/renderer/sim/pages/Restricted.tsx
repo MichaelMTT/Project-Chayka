@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { clubName, clubOf, money, shortDate } from "../franchise/core.mts";
+import {
+  addDays,
+  ageOf,
+  clubName,
+  clubOf,
+  money,
+  overall,
+  quality,
+  shortDate,
+} from "../franchise/core.mts";
 import { asks, payroll, restricted, sheetTerm, talksWith } from "../franchise/market.mts";
 import {
   answerAward,
@@ -31,7 +40,9 @@ const terms = (salary: number, years: number) =>
 
 /** Your own restricted free agents: talks, arbitration and offer sheets from other clubs. */
 export function OwnRestricted({ l }: { l: League }) {
-  const own = Object.values(l.players).filter((p) => p.clubId === l.user && isRestricted(l, p));
+  const own = Object.values(l.players)
+    .filter((p) => p.clubId === l.user && isRestricted(l, p))
+    .sort((a, b) => quality(b) - quality(a));
   const dates = summerDates(l.season);
   if (!own.length)
     return (
@@ -47,8 +58,10 @@ export function OwnRestricted({ l }: { l: League }) {
   return (
     <div className="fx-fill">
       <p className="fx-muted">
-        Players file on {shortDate(dates.file)}. Hearings start on {shortDate(dates.hearings)}. You
-        lose the rights to anyone unsigned at camp on {shortDate(dates.camp)}. Cap space:{" "}
+        {l.date < dates.file && `Players file on ${shortDate(dates.file)}. `}
+        {l.date < dates.hearings &&
+          `You can go to arbitration until ${shortDate(addDays(dates.hearings, -1))}. Hearings start on ${shortDate(dates.hearings)}. `}
+        You lose the rights to anyone unsigned at camp on {shortDate(dates.camp)}. Cap space:{" "}
         {money(payroll(l, l.user).space)}.
       </p>
       <div className="fx-offers">
@@ -162,13 +175,14 @@ function OwnCard({ l, p }: { l: League; p: Player }) {
         </button>
       </h2>
       <span className="fx-muted">
-        {p.position}. Asking {terms(ask.salary, ask.years)}
+        {p.position}, {ageOf(l, p)} years old, {overall(p)} overall. Asking{" "}
+        {terms(ask.salary, ask.years)}
       </span>
       {s && (
         <>
           <p className="fx-alert">
             {clubName(clubOf(l, s.to))} offer {terms(s.salary, s.years)}. Answer by{" "}
-            {shortDate(s.until)}.
+            {shortDate(addDays(s.until, -1))}.
           </p>
           <p>
             If you let the player go you get: {roundsText(compensation(l, s.salary)).toLowerCase()}.
@@ -212,7 +226,12 @@ function OwnCard({ l, p }: { l: League; p: Player }) {
       )}
       {h?.award && (
         <>
-          <p className="fx-alert">Awarded {terms(h.award.salary, h.award.years)}.</p>
+          <p className="fx-alert">
+            Awarded {terms(h.award.salary, h.award.years)}.{" "}
+            {h.award.salary < walkAway(l)
+              ? `Awards under ${money(walkAway(l))} are binding.`
+              : `You can walk away until ${shortDate(addDays(h.date, 1))}.`}
+          </p>
           <div className="fx-actions">
             <button
               className="primary"
@@ -222,11 +241,6 @@ function OwnCard({ l, p }: { l: League; p: Player }) {
             </button>
             <Sure
               disabled={h.award.salary < walkAway(l)}
-              title={
-                h.award.salary < walkAway(l)
-                  ? `Awards under ${money(walkAway(l))} are binding.`
-                  : undefined
-              }
               ask={`Walk away from ${p.name}? They become a free agent.`}
               yes="Walk away"
               run={() => act((x) => answerAward(x, p.id, false))}
@@ -239,12 +253,9 @@ function OwnCard({ l, p }: { l: League; p: Player }) {
       {!s && !h?.award && (
         <div className="fx-actions">
           <button onClick={() => openPlayer(p.id)}>Negotiate</button>
-          {!h && (
-            <button
-              disabled={!!stop}
-              title={stop ?? undefined}
-              onClick={() => act((x) => fileArbitration(x, p.id), "Arbitration filed.")}
-            >
+          {!h && stop && <span className="fx-muted">No arbitration. {stop}</span>}
+          {!h && !stop && (
+            <button onClick={() => act((x) => fileArbitration(x, p.id), "Arbitration filed.")}>
               Go to arbitration
             </button>
           )}
@@ -283,7 +294,7 @@ export function OfferSheets({ l }: { l: League }) {
                 </button>
                 <span>
                   {clubOf(l, s.to).short} offer {terms(s.salary, s.years)}.{" "}
-                  {clubOf(l, s.from).short} can match until {shortDate(s.until)}
+                  {clubOf(l, s.from).short} can match until {shortDate(addDays(s.until, -1))}
                 </span>
               </li>
             ))}
@@ -330,7 +341,7 @@ export function OfferSheets({ l }: { l: League }) {
 function SheetForm({ l, p, onDone }: { l: League; p: Player; onDone: () => void }) {
   const ask = asks(l, p, l.user);
   const [salary, setSalary] = useState(Math.ceil((ask.salary * 1.05) / 25000) * 25000);
-  const [years, setYears] = useState(ask.years);
+  const [years, setYears] = useState(Math.min(ask.years, sheetTerm(l)));
   const busy = useFranchise((s) => s.busy);
   return (
     <form
@@ -362,15 +373,15 @@ function SheetForm({ l, p, onDone }: { l: League; p: Player; onDone: () => void 
           onChange={setSalary}
         />
       </div>
-      <label>
-        Years
-        <input
-          type="number"
-          min={1}
-          max={sheetTerm(l)}
-          value={years}
-          onChange={(e) => setYears(+e.target.value)}
-        />
+      <label className="fx-field">
+        <span>Years</span>
+        <select value={years} onChange={(e) => setYears(+e.target.value)}>
+          {Array.from({ length: sheetTerm(l) }, (_, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1}
+            </option>
+          ))}
+        </select>
       </label>
       <div className="fx-actions">
         <button className="primary" disabled={!!busy}>

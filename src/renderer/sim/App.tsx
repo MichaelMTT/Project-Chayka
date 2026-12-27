@@ -52,6 +52,7 @@ import {
   fail,
   finishGame,
   go,
+  type Page,
   halt,
   moveOn,
   openPlayer,
@@ -339,12 +340,16 @@ function Advance({ l }: { l: League }) {
     );
   return (
     <div className="fx-advance" title={stop?.text}>
-      {today ? (
-        <button className="primary" disabled={!!stop} onClick={() => void watchGame(today)}>
+      {stop ? (
+        <button className="primary" onClick={() => go(stop.page as Page)}>
+          Open {stop.page}
+        </button>
+      ) : today ? (
+        <button className="primary" onClick={() => void watchGame(today)}>
           <CalendarDays size={16} /> Watch game
         </button>
       ) : (
-        <button className="primary" disabled={!!stop} onClick={() => void moveOn("game")}>
+        <button className="primary" onClick={() => void moveOn("game")}>
           <FastForward size={16} />{" "}
           {l.phase === "Regular season" || l.phase === "Playoffs" ? "Next game" : "Continue"}
         </button>

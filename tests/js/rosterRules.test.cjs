@@ -398,6 +398,8 @@ test("BL-009 unsigned rights are traded once, keep their owner's deadline and ar
     l = make(x),
     foe = foeOf(l);
   const p = x.roster(l, foe, "minors").find((q) => q.position !== "G");
+  // Never under contract
+  delete p.firstDeal;
   Object.assign(p, {
     status: "rights",
     contract: null,
@@ -565,6 +567,9 @@ test("buyouts do not feed on themselves over the years", async () => {
     else if (x.blocker(l)) l = x.assistantRoster(l);
   }
   assert.equal(l.season, 2029);
+  // Clubs have until opening night to get under the cap.
+  if (l.phase === "Training camp") l = (await x.advance(l, quickEngine, "phase")).league;
+  assert.equal(l.phase, "Regular season");
   const { dead, space } = x.payroll(l, id);
   assert.ok(dead - before < l.config.cap * 0.15, `${dead - before} more`);
   assert.ok(space >= 0, String(space));

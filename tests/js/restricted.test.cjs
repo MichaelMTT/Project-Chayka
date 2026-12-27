@@ -5,7 +5,9 @@ const load = async () =>
   Object.assign(
     {},
     ...(await Promise.all(
-      ["core", "create", "market", "restricted", "storage"].map((n) => import(f + n + ".mts")),
+      ["core", "create", "market", "restricted", "season", "storage"].map(
+        (n) => import(f + n + ".mts"),
+      ),
     )),
   );
 /** A league on July 1 with one restricted free agent for the user and one for a rival. */
@@ -191,4 +193,71 @@ test("the average overall counts a player on injured reserve once", async () => 
   x.roster(l, l.user)[0].injury = { description: "Knee", until: x.addDays(l.date, 60) };
   assert.equal(x.averageOverall(l, l.user), before);
   assert.ok(before > 50 && before < 99);
+});
+
+test("an unsigned draft pick stays a draft pick after camp, until the age of 22", async () => {
+  const { x, l } = await summer();
+  const p = x.roster(l, l.user, "minors")[0];
+  delete p.firstDeal;
+  delete p.minors;
+  Object.assign(p, {
+    status: "rights",
+    contract: null,
+    career: [],
+    birth: l.season + 1 - 18 + "-03-01",
+    drafted: { year: l.season + 1, round: 2, overall: 40, clubId: l.user },
+    // Camp writes one line a year for everybody, signed or not.
+    growth: [{ season: l.season, overall: 60 }],
+  });
+  assert.ok(x.entryDeal(p));
+  assert.equal(x.isRestricted(l, p), false);
+  assert.equal(x.rightsUntil(l, p), l.season + 5 + "-09-20");
+  assert.match(x.canArbitrate(l, p), /Only restricted/);
+  // Someone whose entry-level deal ran out is a restricted free agent.
+  assert.equal(x.entryDeal({ ...p, firstDeal: { age: 18, season: l.season - 3 } }), false);
+  assert.equal(x.entryDeal({ ...p, minors: [{}] }), false);
+});
+
+const quiet = { info: { id: "none", name: "None" } };
+test("a long simulation stops for an offer sheet, and on the last day before camp", async () => {
+  const { x, l, foe, mine } = await summer();
+  l.affiliate.schedule = [];
+  // Camp looks at last season's table.
+  l.history = [{ year: l.season, awards: [], standings: l.clubs.map((c) => ({ clubId: c.id })) }];
+  // Late in the summer, so that only this sheet can come up
+  l.date = x.addDays(x.summerDates(l.season).camp, -9);
+  const eve = x.addDays(x.summerDates(l.season).camp, -1);
+  const { league: n, note } = await x.advance(l, quiet, "phase");
+  assert.equal(n.date, eve);
+  assert.match(note, /You lose the rights to anyone unsigned/);
+  assert.ok(note.includes(mine.name), note);
+  // The next step goes on.
+  assert.equal((await x.advance(n, quiet, "phase")).league.phase, "Training camp");
+
+  const sheet = {
+    id: "o1",
+    playerId: mine.id,
+    from: l.user,
+    to: foe.id,
+    salary: l.config.cap * 0.05,
+    years: 3,
+    until: x.addDays(l.date, 7),
+    picks: [],
+  };
+  assert.deepEqual(
+    x.waiting({ ...l, sheets: [sheet] }).map((w) => w.id),
+    ["o1"],
+  );
+  assert.deepEqual(x.waiting({ ...l, sheets: [{ ...sheet, from: foe.id }] }), []);
+  // One the user knows about does not stop the calendar every day.
+  l.sheets = [sheet];
+  assert.ok((await x.advance(l, quiet, "week")).league.date > x.addDays(l.date, 5));
+});
+
+test("a number that rounds to zero has no minus sign", async () => {
+  const { num } = await import(f + "records.mts");
+  assert.deepEqual(
+    [num(-0.04, 1), num(-0.4), num(-0.06, 1), num(0, 1)],
+    ["0.0", "0", "-0.1", "0.0"],
+  );
 });

@@ -214,4 +214,4 @@ export const percent = (v: number | null, digits = 1) =>
   v === null ? "—" : (v * 100).toFixed(digits) + "%";
 export const threes = (v: number | null) => (v === null ? "—" : v.toFixed(3).replace(/^0/, ""));
 export const num = (v: number | null | undefined, digits = 0) =>
-  v === null || v === undefined ? "—" : v.toFixed(digits);
+  v === null || v === undefined ? "—" : v.toFixed(digits).replace(/^-(?=[0.]+$)/, "");
