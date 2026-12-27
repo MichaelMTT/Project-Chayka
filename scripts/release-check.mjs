@@ -282,6 +282,8 @@ async function main() {
         "\n\n---\nUnsigned Windows build, so Windows may warn you. The installer and portable ZIP include all 17,861 asset files. " +
         "Keep Chayka Assets beside the game. For a custom folder, use Settings.\n",
     );
+    if (process.env.GITHUB_ENV)
+      writeFileSync(process.env.GITHUB_ENV, `CHAYKA_PREVIOUS=${last.slice(1)}\n`, { flag: "a" });
     if (process.env.GITHUB_OUTPUT)
       writeFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`, { flag: "a" });
   } finally {

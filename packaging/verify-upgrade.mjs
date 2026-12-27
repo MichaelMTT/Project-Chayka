@@ -5,13 +5,13 @@ import { execFileSync } from "node:child_process";
 import updates from "../src/main/chayka-files.cjs";
 
 // Only the test runner needs the old ZIP. The updater reads ranges of the candidate.
-export async function verifyUpgrade(zip, version, index) {
+export async function verifyUpgrade(zip, version, index, previous) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "chayka-upgrade-"));
   const root = path.join(parent, "previous");
-  const old = "Project-Chayka-0.5.4-beta.5-portable.zip";
+  const old = `Project-Chayka-${previous}-portable.zip`;
   try {
     fs.mkdirSync(root);
-    execFileSync("gh", ["release", "download", "v0.5.4-beta.5", "-p", old, "-D", parent], {
+    execFileSync("gh", ["release", "download", "v" + previous, "-p", old, "-D", parent], {
       stdio: "inherit",
     });
     execFileSync("tar", ["-xf", path.join(parent, old), "-C", root], { stdio: "inherit" });
@@ -31,7 +31,7 @@ export async function verifyUpgrade(zip, version, index) {
             throw Error("No incremental reuse");
           expected = total;
           console.log(
-            "Upgrade from beta.5:",
+            "Upgrade from " + previous,
             count,
             "changed or new files of",
             files.length,

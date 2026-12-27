@@ -130,6 +130,9 @@ console.log(files.length + " app files");
 for (const f of [zip, setup])
   console.log(path.basename(f), (statSync(f).size / 1e6).toFixed(1) + " MB");
 
-if (process.env.GITHUB_ACTIONS && version === "0.5.4-beta.6") {
-  await (await import("./verify-upgrade.mjs")).verifyUpgrade(zip, version, sums.at(-1));
+if (process.env.GITHUB_ACTIONS && process.env.CHAYKA_PREVIOUS) {
+  const { verifyUpgrade } = await import("./verify-upgrade.mjs");
+  const sources = new Set([process.env.CHAYKA_PREVIOUS]);
+  if (process.env.CHAYKA_PREVIOUS === "0.5.4-beta.6") sources.add("0.5.4-beta.5");
+  for (const previous of sources) await verifyUpgrade(zip, version, sums.at(-1), previous);
 }
