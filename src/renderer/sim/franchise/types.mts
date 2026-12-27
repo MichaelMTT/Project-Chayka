@@ -371,6 +371,15 @@ export type League = {
   waives: Waive[];
   /** The user's players other clubs know are available */
   block: string[];
+  /** What the user told the assistant who looks after the roster. Careers without it use the usual way. */
+  assistant?: {
+    /** Never sent down by the assistant */
+    keep: string[];
+    /** Players the assistant called up or signed for a while */
+    called: string[];
+    /** The user wants the calendar to stop instead */
+    off?: true;
+  };
   talks: Record<
     string,
     {

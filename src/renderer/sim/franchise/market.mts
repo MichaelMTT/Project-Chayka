@@ -103,6 +103,36 @@ export function payroll(l: League, clubId: string) {
 }
 /** How many players a club needs at each position to dress a team */
 export const dressed = { G: 2, D: 6, C: 4, W: 8 } as const;
+/** Forwards count together, because a centre can play on the wing. Three centres are the least. */
+export type Kind = "G" | "D" | "F" | "C";
+const least = { G: 2, D: 6, F: 12, C: 3 } as const;
+export const kindOf = (p: Player): "G" | "D" | "F" => {
+  const g = group(p.position);
+  return g === "G" || g === "D" ? g : "F";
+};
+const centre = (p: Player) => p.position === "C";
+/** Where these players are too few to dress a team, or null */
+export function shortOf(fit: Player[]): Kind | null {
+  for (const kind of ["G", "D"] as const)
+    if (fit.filter((p) => kindOf(p) === kind).length < least[kind]) return kind;
+  if (fit.filter(centre).length < least.C) return "C";
+  return fit.filter((p) => kindOf(p) === "F").length < least.F ? "F" : null;
+}
+/** Those a club can do without at their position, never the ones it would dress. */
+export function surplus(fit: Player[]): Player[] {
+  const best = [...fit].sort((a, b) => quality(b) - quality(a));
+  const centres = best.filter(centre).slice(0, least.C),
+    stay = new Set([
+      ...(["G", "D"] as const).flatMap((k) =>
+        best.filter((p) => kindOf(p) === k).slice(0, least[k]),
+      ),
+      ...centres,
+      ...best
+        .filter((p) => kindOf(p) === "F" && !centres.includes(p))
+        .slice(0, least.F - centres.length),
+    ]);
+  return best.filter((p) => !stay.has(p));
+}
 /**
  * Players past the roster limit who can be sent down. A club with many short injuries may go over the
  * limit, because everyone who is left has to play.
@@ -110,12 +140,7 @@ export const dressed = { G: 2, D: 6, C: 4, W: 8 } as const;
 export function spare(l: League, clubId: string) {
   const over = payroll(l, clubId).count - l.config.roster;
   if (over <= 0) return 0;
-  const fit = roster(l, clubId).filter((p) => available(l, p));
-  const extra = (Object.keys(dressed) as (keyof typeof dressed)[]).reduce(
-    (n, g) => n + Math.max(0, fit.filter((p) => group(p.position) === g).length - dressed[g]),
-    0,
-  );
-  return Math.min(over, extra);
+  return Math.min(over, surplus(roster(l, clubId).filter((p) => available(l, p))).length);
 }
 /** Salary a club still pays for players it traded away */
 export const keptBy = (l: League, clubId: string) =>
@@ -581,17 +606,10 @@ export type Verdict = {
 const readyGoalies = (l: League, clubId: string) =>
   roster(l, clubId).filter((p) => p.position === "G" && available(l, p));
 /** Players a club could send down without leaving a position short, weakest first */
-const canGoDown = (l: League, clubId: string) => {
-  const fit = roster(l, clubId).filter((p) => available(l, p));
-  return fit
-    .filter(
-      (p) =>
-        !cannotMoveDown(l, p) &&
-        fit.filter((q) => group(q.position) === group(p.position)).length >
-          dressed[group(p.position)],
-    )
-    .sort((a, b) => quality(a) - quality(b));
-};
+const canGoDown = (l: League, clubId: string) =>
+  surplus(roster(l, clubId).filter((p) => available(l, p)))
+    .filter((p) => !cannotMoveDown(l, p))
+    .reverse();
 /**
  * The league as it would be after a trade, with every move that belongs to it. Only the players who
  * move are copied. Clubs run by the computer call up a goalie or send someone down when they have to.
@@ -964,7 +982,8 @@ export function swap(l: League, d: Deal) {
   if (d.clubs.includes(l.user)) tell(l, "Trade", "Trade completed", line + ".");
   for (const id of d.clubs) {
     const club = clubOf(l, id);
-    club.lines = repairLines(l, club).lines;
+    // The user's saved lines stay, so a hurt player comes back to the same spot after a trade.
+    if (id !== l.user || !club.lines) club.lines = repairLines(l, club).lines;
   }
   const moved = new Set(d.players.flat());
   l.waives = l.waives.filter((w) => !moved.has(w.playerId));
