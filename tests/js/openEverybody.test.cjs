@@ -31,6 +31,9 @@ test.before(async () => {
         "pages/World.tsx",
         "pages/WorldClub.tsx",
         "pages/GamePage.tsx",
+        "pages/Inbox.tsx",
+        "pages/Preview.tsx",
+        "pages/PlayerPage.tsx",
         "pages/League.tsx",
       ].map(at),
     )),
@@ -156,8 +159,48 @@ test("a game report opens scorers, helpers and the three stars", () => {
   };
   const html = x.draw(x.GamePage, { l, game });
   const names = buttons(html);
-  for (const p of [a, b, c, d]) assert.ok(names.includes(p.name), p.name);
+  for (const p of [a, b, c]) assert.ok(names.includes(p.name), p.name);
+  // A star is a small card, with the position and club after the name.
+  assert.ok(html.includes(`<strong>${d.name}</strong>`), d.name);
   assert.match(html, /Retired player/);
+});
+test("a message shows the card of its player, and opens everyone it names", () => {
+  const l = league();
+  const [a, b] = x.roster(l, l.clubs[1].id);
+  l.news = [
+    {
+      id: 1,
+      date: l.date,
+      kind: "Trade",
+      title: `${a.name} traded`,
+      body: `${x.clubName(l.clubs[2])} send ${a.name} and ${b.name} to ${x.clubName(l.clubs[1])}.`,
+      playerId: a.id,
+    },
+  ];
+  const html = x.draw(x.Inbox, { l });
+  assert.ok(html.includes(`aria-label="Card of ${a.name}"`));
+  assert.ok(html.includes("Full profile"));
+  for (const name of [a.name, b.name, x.clubName(l.clubs[1]), x.clubName(l.clubs[2])])
+    assert.ok(buttons(html).includes(name), name);
+});
+test("a card never shows the true ratings of a prospect", () => {
+  const l = league();
+  const p = Object.values(l.players).find((q) => q.status === "pool");
+  l.news = [
+    { id: 1, date: l.date, kind: "Scouting", title: p.name, body: "Seen.", playerId: p.id },
+  ];
+  for (const html of [x.draw(x.Inbox, { l }), x.draw(x.PlayerPage, { l, p })]) {
+    assert.ok(!html.includes("fx-skills"));
+    assert.ok(!html.includes("fx-radar"));
+  }
+});
+test("a game to come has a preview with both clubs", () => {
+  const l = league();
+  const game = l.schedule.find((g) => !g.result);
+  const html = x.draw(x.PreviewPage, { l, game });
+  for (const id of [game.home, game.away])
+    assert.ok(buttons(html).includes(l.clubs.find((c) => c.id === id).nickname));
+  assert.match(html, /Best goalie/);
 });
 test("a coach's photo goes to the head coach of that name only", () => {
   const faces = x.coachFaces(

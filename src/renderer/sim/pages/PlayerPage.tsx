@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   ageOf,
   clubName,
@@ -17,32 +17,26 @@ import { awardsOf } from "../franchise/form.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
 import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
-import { isRestricted } from "../franchise/restricted.mts";
 import { moodText, moraleGoal, moraleOf, moraleReasons } from "../franchise/morale.mts";
-import { report } from "../franchise/scouting.mts";
+import { teamOf } from "../franchise/world.mts";
+import { faceOf } from "../franchise/art.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
-import { Crest, Empty, Face, Flag, Points, Rating } from "../ui/parts";
+import { useArt } from "../ui/art";
+import { Jersey } from "../ui/Jersey";
+import { Crest, Empty, Flag, Points } from "../ui/parts";
+import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCard";
+import { Sure } from "../ui/Sure";
 import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { expiring, Talks } from "./Contracts";
 import { ceilingOf, likely } from "../franchise/growth.mts";
-import { POTENTIAL, span } from "../ui/bits";
+import { span } from "../ui/bits";
 import { Outside } from "./World";
 
-const names = {
-  skating: "Skating",
-  shooting: "Shooting",
-  passing: "Passing",
-  puck: "Puck skills",
-  defence: "Defence",
-  physical: "Physical",
-  faceoffs: "Faceoffs",
-  goaltending: "Goaltending",
-} as const;
 export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   const pool = p.status === "pool";
-  const seen = pool ? report(l, p) : null;
+  const { seen, now, ceiling } = known(l, p);
   const mine = p.clubId === l.user;
   const mood = moraleReasons(l, p);
   const goalie = p.position === "G";
@@ -93,28 +87,48 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           clock(s.toi / s.gp),
         ]
     ).map((v, i) => <td key={i}>{v}</td>);
-  const where = {
-    club: "",
-    minors: "Affiliate",
-    rights: isRestricted(l, p) ? "Restricted free agent" : "Unsigned pick",
-    free: "Free agent",
-    pool: `${l.season + 1} draft prospect`,
-    retired: "Retired",
-  }[p.status];
-  const facts: [string, string][] = [
-    ["Age", `${ageOf(l, p)}, born ${shortDate(p.birth)} ${p.birth.slice(0, 4)}`],
-    ["Nation", p.nation || "Unknown"],
+  const where = placeText(l, p);
+  const art = useArt((s) => s.art);
+  const photo = !!art && !!faceOf(art, p);
+  const bio: [string, ReactNode][] = [
+    ["Born", `${shortDate(p.birth)} ${p.birth.slice(0, 4)}, age ${ageOf(l, p)}`],
+    [
+      "Nation",
+      <>
+        <Flag nation={p.nation} size={22} />
+        {p.nation || "Unknown"}
+      </>,
+    ],
     [goalie ? "Catches" : "Shoots", p.shoots === "L" ? "Left" : "Right"],
-    ["Contract", dealText(l, p)],
     [
       "Drafted",
       p.drafted
         ? `${p.drafted.year}, round ${p.drafted.round}, ${p.drafted.overall} overall by ${clubOf(l, p.drafted.clubId).short}`
-        : "Undrafted",
+        : pool
+          ? "Not yet"
+          : "Undrafted",
     ],
   ];
+  const strip = (
+    [
+      ["Potential", ceiling],
+      ["Scouted", seen && `${seen.known}%`],
+      ["Plays for", seen && teamOf(p)],
+      [
+        "Cap hit",
+        p.contract &&
+          `${money(hit(p))}, ${p.contract.years} year${p.contract.years > 1 ? "s" : ""}`,
+      ],
+      ["Morale", (p.status === "club" || p.status === "minors") && moodText(moraleOf(p))],
+      [
+        "Abilities",
+        !pool && !!p.abilities?.length && p.abilities.map((a) => abilities[a.key].name).join(", "),
+      ],
+    ] as [string, ReactNode][]
+  ).filter(([, v]) => v);
+  const facts: [string, string][] = pool ? [] : [["Contract", dealText(l, p)]];
   if (p.home && l.clubs.some((c) => c.id === p.home))
-    facts.splice(2, 0, ["Home club", clubName(clubOf(l, p.home))]);
+    facts.push(["Home club", clubName(clubOf(l, p.home))]);
   const won = pool ? [] : awardsOf(l, p.id, 99);
   if (won.length)
     facts.push(["Awards", won.map((a) => `${a.name} ${seasonLabel(a.year)}`).join(", ")]);
@@ -123,7 +137,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     const { perWin } = leagueValues(l);
     facts.push([
       "Value this season",
-      `${v.war.toFixed(1)} wins above replacement, ± ${(v.error / perWin).toFixed(1)}`,
+      `${(Math.round(v.war * 10) / 10 || 0).toFixed(1)} wins above replacement, ± ${(v.error / perWin).toFixed(1)}`,
     ]);
   }
   if (p.request)
@@ -193,63 +207,84 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           </button>
         )}
         {mine && p.status === "rights" && (
-          <button
-            onClick={() =>
-              confirm(`Give up your rights to ${p.name}?`) &&
+          <Sure
+            ask={`Give up your rights to ${p.name}?`}
+            yes="Give them up"
+            run={() =>
               act((o) => {
                 const n = structuredClone(o);
                 release(n.players[p.id]);
                 return n;
-              })
+              }, `You no longer hold the rights to ${p.name}.`)
             }
           >
             Renounce rights
-          </button>
+          </Sure>
         )}
       </div>
-      <header
-        className="fx-player"
-        style={{ "--field": club?.field ?? "#2b2b30" } as CSSProperties}
-      >
-        {club ? <Crest club={club} size={120} /> : null}
-        <Face p={p} size={230} />
-        <div>
-          <span>
-            <Flag nation={p.nation} size={24} />
-            {club && (
-              <button className="fx-name" onClick={() => openClub(club.id)}>
-                {clubName(club)}
-              </button>
+      <header className="fx-card" style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}>
+        <div className="fx-card-hero">
+          {club && <Crest club={club} size={420} />}
+          <div className="fx-card-art">
+            <Portrait l={l} p={p} size={230} />
+            {photo && (
+              <Jersey
+                name={p.name}
+                number={p.number}
+                field={club?.field ?? "#3a3a40"}
+                trim={club?.trim ?? "#a8a8b0"}
+              />
             )}
-            {club && where && ", "}
-            {where} · {p.position}
-            {club && ` · #${p.number}`}
-          </span>
-          <h1>{p.name}</h1>
+          </div>
+          <div className="fx-card-name">
+            <p>
+              {club && (
+                <button className="fx-name" onClick={() => openClub(club.id)}>
+                  {clubName(club)}
+                </button>
+              )}
+              <span>{p.position}</span>
+              {club && <span>#{p.number}</span>}
+              {where && <span>{where}</span>}
+              {!healthy(l, p) && <em>Injured</em>}
+              {p.suspension && <em>Suspended</em>}
+              {p.request && <em>Wants a trade</em>}
+            </p>
+            <h1>{p.name}</h1>
+            <dl>
+              {bio.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <Ring value={seen ? (seen.now[0] + seen.now[1]) / 2 : overall(p)} text={now} />
         </div>
-        <dl>
-          <div>
-            <dt>Overall</dt>
-            <dd>{seen ? span(seen.now) : overall(p)}</dd>
-          </div>
-          <div>
-            <dt>Potential</dt>
-            <dd title={seen ? undefined : POTENTIAL}>{span(seen ? seen.ceiling : [level, top])}</dd>
-          </div>
+        <dl className="fx-card-facts">
+          {strip.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
         </dl>
       </header>
-      <div className="fx-columns">
-        <section>
-          <h2>Details</h2>
-          <dl className="fx-facts">
-            {facts.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+      <div className="fx-flow">
+        {facts.length > 0 && (
+          <section>
+            <h2>Details</h2>
+            <dl className="fx-facts">
+              {facts.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
         <section>
           <h2>Ratings</h2>
           {seen ? (
@@ -258,18 +293,9 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
               the player is drafted.
             </Empty>
           ) : (
-            <div className="fx-skills">
-              {(Object.keys(names) as (keyof typeof names)[])
-                .filter((k) => (goalie ? k === "goaltending" : k !== "goaltending"))
-                .map((k) => (
-                  <div key={k}>
-                    <span>{names[k]}</span>
-                    <i>
-                      <i style={{ width: p.ratings[k] + "%" }} />
-                    </i>
-                    <Rating v={p.ratings[k]} />
-                  </div>
-                ))}
+            <div className="fx-ratings">
+              {!goalie && <Radar p={p} />}
+              <Skills p={p} />
             </div>
           )}
         </section>
