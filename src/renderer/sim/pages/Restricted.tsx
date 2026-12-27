@@ -41,31 +41,7 @@ export function OwnRestricted({ l }: { l: League }) {
           land here on July 1, unless you extend them first.
         </p>
         <Upcoming l={l} own />
-        <Grid cols="minmax(0,1fr) minmax(0,1fr)">
-          <Panel title="How the summer goes">
-            <ul className="fx-notes">
-              <li>July 1: contracts end. You keep the rights to these players until camp.</li>
-              <li>
-                Until {shortDate(summerDates(l.season).file)}: they can ask for arbitration, which
-                sets a salary by {shortDate(summerDates(l.season).settle)}.
-              </li>
-              <li>Other clubs can sign them to an offer sheet. You match it or take the picks.</li>
-              <li>An extension now avoids all of that. Negotiate opens it.</li>
-            </ul>
-          </Panel>
-          <Panel title="Picks you would get for an offer sheet">
-            <table className="fx-table fx-spread">
-              <tbody>
-                {sheetCosts(l).map(({ to, rounds }, i, all) => (
-                  <tr key={i}>
-                    <td>{to ? `Up to ${money(to)}` : `Above ${money(all[i - 1].to!)}`}</td>
-                    <td data-text>{capital(roundsText(rounds))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Panel>
-        </Grid>
+        <Summer l={l} />
       </div>
     );
   return (
@@ -80,7 +56,38 @@ export function OwnRestricted({ l }: { l: League }) {
           <OwnCard key={p.id} l={l} p={p} />
         ))}
       </div>
+      {own.length < 5 && <Summer l={l} />}
     </div>
+  );
+}
+/** The dates of the summer and what an offer sheet brings */
+function Summer({ l }: { l: League }) {
+  return (
+    <Grid cols="minmax(0,1fr) minmax(0,1fr)">
+      <Panel title="How the summer goes">
+        <ul className="fx-notes">
+          <li>July 1: contracts end. You keep the rights to these players until camp.</li>
+          <li>
+            Until {shortDate(summerDates(l.season).file)}: they can ask for arbitration, which sets
+            a salary by {shortDate(summerDates(l.season).settle)}.
+          </li>
+          <li>Other clubs can sign them to an offer sheet. You match it or take the picks.</li>
+          <li>An extension now avoids all of that. Negotiate opens it.</li>
+        </ul>
+      </Panel>
+      <Panel title="Picks you would get for an offer sheet">
+        <table className="fx-table fx-spread">
+          <tbody>
+            {sheetCosts(l).map(({ to, rounds }, i, all) => (
+              <tr key={i}>
+                <td>{to ? `Up to ${money(to)}` : `Above ${money(all[i - 1].to!)}`}</td>
+                <td data-text>{capital(roundsText(rounds))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+    </Grid>
   );
 }
 /** Who becomes a restricted free agent on July 1 as things are: yours, or the other clubs' */

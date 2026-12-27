@@ -8,7 +8,7 @@ Last updated 2026-12-27. Beta.16 includes M23 and M26. M26 adds league rules to 
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
 - BL-003 to BL-015 are fixed. `tests/js/rosterRules.test.cjs` covers the rules, and the main ones were tried in the window.
 - Roster assistant (M17), goalie plan (M18), and player cards, game previews and questions on the page instead of popups (M27). Every page was looked at in the built app with the art folder, the main ones without it. Not tried: draft day with the cards, the questions for arbitration, restoring a copy and replacing a career, and the installed app.
-- Every page fits the window from 1024×768 to 2560×1440 and only boxes scroll (M30). Looked at in the built app. Not looked at: draft day, free agency in July, offers with content, playoffs under way, arbitration and the installed app.
+- Every page fits the window from 1024×768 to 2560×1440 and only boxes scroll (M30). Looked at in the built app. Playoffs, draft day and July were played through. Not looked at: trade offers with content, arbitration, offer sheets from other clubs and the installed app.
 - First goalies start 54 games in the middle with real lineups, 63 at most. `node scripts/goalielab.mjs 3 --local` measures it on the stand-in engine. The effect on goals is not measured.
 - Careers are copied every month and can be restored.
 - The Windows package starts, plays and saves in an empty data folder.

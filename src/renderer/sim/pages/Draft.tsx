@@ -231,6 +231,35 @@ function Picks({ l }: { l: League }) {
 }
 function Before({ l }: { l: League }) {
   const { own, board, listButton } = useBoard(l);
+  // Between the draft and training camp there is no class yet, so the last one is shown.
+  if (!board.length) {
+    const last = Math.max(0, ...Object.values(l.players).map((p) => p.drafted?.year ?? 0));
+    const made = Object.values(l.players)
+      .filter((p) => last && p.drafted?.year === last)
+      .sort((a, b) => a.drafted!.overall - b.drafted!.overall);
+    return (
+      <Grid cols="minmax(0,1fr) minmax(0,2.6fr)">
+        <Panel title="Your picks">
+          <PicksHeld l={l} />
+        </Panel>
+        <Panel title={made.length ? `The ${last} draft` : "The next draft"}>
+          <p className="fx-muted">The next class arrives at training camp.</p>
+          <ul className="fx-list fx-tilelist">
+            {made.map((p) => (
+              <li key={p.id}>
+                <span>{p.drafted!.overall}</span>
+                <Badge l={l} p={p} />
+                <button className="fx-name" onClick={() => openPlayer(p.id)}>
+                  {p.name}, {p.position}
+                </button>
+                <ClubCell l={l} id={p.drafted!.clubId} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </Grid>
+    );
+  }
   return (
     <Grid
       cols={

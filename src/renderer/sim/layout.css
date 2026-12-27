@@ -1305,3 +1305,27 @@ table.fx-spread {
     grid-column: 2 / -1;
   }
 }
+/* Eight series of two clubs fit the height of the window */
+.fx-page .fx-bracket > section {
+  min-height: max-content;
+  overflow: visible;
+}
+.fx-page .fx-bracket section > div {
+  gap: 0.4rem;
+}
+.fx-page .fx-bracket .fx-series > * {
+  height: clamp(1.5rem, calc((100dvh - 17rem) / 17.5), 3.2rem);
+  min-height: 0;
+  padding-block: 0;
+}
+.fx-page .fx-bracket .fx-series .fx-crest {
+  width: auto;
+  height: clamp(1.2rem, calc((100dvh - 17rem) / 21), 2.4rem);
+}
+/* Without a next opponent the leaders take the place of the players to watch */
+.fx-home-grid:has(> :last-child:nth-child(6)) > :nth-child(5) {
+  grid-column: span 2;
+}
+.fx-page .fx-fill > .fx-offers:has(+ .fx-grid) {
+  flex: none;
+}
