@@ -4,24 +4,30 @@ How close the game is to the NHL and to its older targets, with the file each nu
 
 ## Game totals today, beside the NHL
 
-Live engine 0.13.0, 1,200 games each with invented and real lineups (`docs/validation/engine-0.13.0.json` and `docs/validation/engine-0.13.0-supplied.json`). NHL 2024–25 from [Hockey-Reference](https://www.hockey-reference.com/leagues/stats.html), doubled where the source counts one club.
+Live engine 0.14.0, 4,920 games each with invented and real lineups (`docs/validation/engine-0.14.0.json` and `docs/validation/engine-0.14.0-supplied.json`, league seed 2100, game seed 210001). These games were not used to tune. NHL 2024–25 from [Hockey-Reference](https://www.hockey-reference.com/leagues/stats.html), doubled where the source counts one club.
 
-| | Invented | Real lineups | NHL 27 | NHL 2024–25 | |
-| --- | --- | --- | --- | --- | --- |
-| Goals | 6.11 | 6.07 | 6.03 | 6.02 | close |
-| Shots | 70.3 | 70.2 | 66.5 | 56.2 | **14 too many** |
-| Save percentage | .916 | .917 | .911 | .900 | **too high** |
-| Power plays | 5.8 | 6.0 | 5.4 | 5.4 | a little high |
-| Power-play success | 19.2% | 17.9% | 18.9% | 21.6% | **too low** |
-| Goals by defensemen | 11.5% | 11.9% | 19.6% | about 14.4% | **too few** |
-| Shorthanded goals | 0.17 | 0.15 | 0.13 | no source yet | |
-| Faceoffs | 69 | 69 | 86 | no source yet | |
-| Hits, blocks | 38.9, 20.4 | 39.8, 21.2 | 37.7, 19.9 | no source yet | |
-| Past 60 minutes | 18.3% | 17.3% | 18.1% | no source yet | |
+| | Invented | Real lineups | NHL 2024–25 | Goal of M22 |
+| --- | --- | --- | --- | --- |
+| Goals | 5.92 | 6.03 | 6.02 | 5.9 to 6.2, met |
+| Shots | 57.0 | 56.7 | 56.2 | 54 to 58, met |
+| Save percentage | .899 | .897 | .900 | .897 to .903, met |
+| Power-play success | 21.6% | 21.5% | 21.6% | 20.5 to 22.5%, met |
+| Goals by defensemen | 14.1% | 14.3% | about 14.4% | 13 to 16%, met |
+| Blocks | 27.5 | 28.0 | about 28, from three clubs | none |
+| Shot attempts | 118 | 118 | no source yet | none |
+| Power plays | 5.8 | 5.8 | 5.4 | a little high |
+| Shorthanded goals | 0.18 | 0.16 | no source yet | none |
+| Faceoffs | 63 | 62 | no source yet | none |
+| Hits | 38.9 | 39.8 | no source yet | none |
+| Past 60 minutes | 19.5% | 18.5% | no source yet | none |
 
-- **The target was wrong.** Until now the engine was tuned to games simulated by NHL 27. Goals agree with the NHL, but only because extra shots and extra saves cancel out. Session M22 changes the target.
-- **Goals by defensemen:** [StatMuse](https://www.statmuse.com/nhl/ask/nhl-defensemen-stats-2025) lists 1,138 goals in 15,884 games by defensemen. That is about six for each club and game of one season. Divided by 1,312 games with 6.02 goals it gives 14.4%. Check it against another source first.
-- 1,200 games leave an error of about 0.13 goals.
+- **What changed in 0.14.0.** Until 0.13.0 the engine was tuned to games simulated by NHL 27: 70 shots and .917. Goals agreed with the NHL only because extra shots and extra saves cancelled out. Defenders now block 28 shots instead of 21, a few more miss, and clubs try 118 instead of 126. Each shot is worth more, and distance costs less, so defensemen score more. A power play gets better looks.
+- **Real lineups vary more between leagues.** Four sets of games gave 6.00, 6.00, 6.21 and 6.03 goals. The third was played with a setting 0.01 higher.
+- **Telling everyone to shoot more** was worth 0.56 goals a game while tuning. The instruction now adds less, and gains 0.19 expected goals, as on 0.13.0 (0.22). Selective shooting costs a club about 0.14 expected goals, as before.
+- **Block injuries** are a quarter less likely for each block, because there are a third more blocks.
+- **Blocks** in the NHL: [StatMuse](https://www.statmuse.com/nhl/ask/toronto-allowed-blocks) gives 13.7 a game against Toronto, 14.5 against [Detroit](https://www.statmuse.com/nhl/ask/detroit-allowed-blocks) and 14.7 by [Pittsburgh](https://www.statmuse.com/nhl/ask/penguins-blocks-per-game). That is three clubs, not the league.
+- **Goals by defensemen:** [StatMuse](https://www.statmuse.com/nhl/ask/nhl-defensemen-stats-2025) lists 1,138 goals in 15,884 games by defensemen. That is about six for each club and game of one season. Divided by 1,312 games with 6.02 goals it gives 14.4%. No second source was found.
+- **Goalie rest (M18) is not in these numbers.** The games are played at the start of a season, when nobody is tired.
 
 ## Game totals up to 0.7.0
 

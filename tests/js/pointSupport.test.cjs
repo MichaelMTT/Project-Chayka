@@ -17,7 +17,7 @@ test("selective shooters wait on poor looks but take open chances", async () => 
   const { shotPreference } = await import("../../src/renderer/engine/live.mts");
   const styles = ["Work for the best chance", "Selective", "Balanced", "Shoot more", "Shoot on sight"];
   const low = styles.map((style) => shotPreference(style, 0.02));
-  assert.deepEqual(low, [-0.08, -0.04, 0, 0.04, 0.08]);
+  assert.deepEqual(low, [-0.08, -0.04, 0, 0.03, 0.06]);
   assert.equal(shotPreference("Balanced", 0.15), 0);
   assert.ok(shotPreference(styles[0], 0.15) > shotPreference(styles[1], 0.15));
   assert.ok(shotPreference(styles[1], 0.15) > shotPreference(styles[4], 0.15));

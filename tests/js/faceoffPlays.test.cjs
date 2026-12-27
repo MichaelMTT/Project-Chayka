@@ -88,13 +88,13 @@ test("a better centre wins more cleanly, and a game runs the plays it says", asy
     }
   assert.ok(better > normal * 1.1, normal + " and " + better);
 });
-test("a game without the new choices plays as on 0.12.0", async () => {
+test("on 0.13.0, a game without the new choices plays as on 0.12.0", async () => {
   const x = await load();
   const old = x.engineFor({ id: "blue-line-live", version: "0.12.0" });
   for (const n of [5, 300]) {
     const s = x.labGame("league", n);
     for (const t of s.teams) for (const k of keys) delete t.tactics[k];
-    const [a, b] = [await old.result(s), await x.engine().result(s)];
+    const [a, b] = [await old.result(s), await x.engineFor({ id: "blue-line-live", version: "0.13.0" }).result(s)];
     assert.deepEqual([b.events, b.final], [a.events, a.final]);
   }
 });
