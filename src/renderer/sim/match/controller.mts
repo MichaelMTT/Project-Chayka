@@ -377,7 +377,7 @@ export class MatchController {
       while (this.#busy) await pause(1);
       this.#busy = mine = true;
       while (this.#orders.length) {
-        if (this.#closed) throw Error("The match is closed.");
+        if (this.#closed) throw Error("The game is closed.");
         await this.#rewind();
         // Whatever came in meanwhile belongs to the same moment.
         const orders = this.#orders.splice(0);
@@ -433,7 +433,7 @@ export class MatchController {
       ({ done } = await again.advance(t));
       if (this.#closed) {
         again.close();
-        throw Error("The match is closed.");
+        throw Error("The game is closed.");
       }
       // The screen keeps drawing meanwhile.
       if (performance.now() - drawn > 10) {
