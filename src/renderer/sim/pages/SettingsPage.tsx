@@ -138,6 +138,10 @@ export function SettingsPage({ l }: { l: League }) {
               ["Games", c.games],
               ["Salary cap", money(c.cap)],
               ["Cap floor", money(c.floor)],
+              [
+                "Cap growth",
+                `${c.capGrowth ?? 0}%${c.capPath === "Varied" ? " on average" : " every year"}`,
+              ],
               ["Minimum salary", money(c.minimum)],
               ["Roster", c.roster],
               ["Playoffs", `${c.playoffClubs} clubs, best of ${c.bestOf}`],

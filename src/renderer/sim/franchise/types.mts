@@ -226,6 +226,8 @@ export type Config = {
   startYear: number;
   /** Percent the cap, floor and minimum salary rise after each season. Left out means none. */
   capGrowth?: number;
+  /** Varied: `capGrowth` is the average, and each year differs. Left out means the same every year. */
+  capPath?: "Steady" | "Varied";
   /** Lets the user change contracts directly */
   commissioner?: boolean;
   seed: number;

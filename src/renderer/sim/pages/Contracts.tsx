@@ -15,6 +15,7 @@ import {
   talksWith,
   type Reply,
 } from "../franchise/market.mts";
+import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import type { ClauseKind, League, Player } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol } from "../ui/bits";
@@ -30,6 +31,7 @@ const tabs = ["Payroll", "Extensions", "Restricted", "League caps"] as const;
 export function Contracts({ l }: { l: League }) {
   const [tab, setTab] = useTab("Contracts", tabs);
   const cap = payroll(l, l.user);
+  const next = capForecast(l);
   const years = [0, 1, 2, 3, 4];
   const own = Object.values(l.players).filter((p) => p.clubId === l.user && p.contract);
   const most = Math.max(l.config.cap, ...years.map((y) => committed(l, l.user, y)));
@@ -55,6 +57,15 @@ export function Contracts({ l }: { l: League }) {
           </div>
         ))}
       </dl>
+      {!!l.config.capGrowth && (
+        <p className="fx-muted">
+          {next
+            ? forecastText(l, next)
+            : ["Regular season", "Playoffs"].includes(l.phase)
+              ? `The cap is ${money(l.config.cap)}. The league gives a forecast for next season on January 15.`
+              : `The cap is ${money(l.config.cap)}.`}
+        </p>
+      )}
       {cap.used < l.config.floor && (
         <p className="fx-alert">You are {money(l.config.floor - cap.used)} under the cap floor.</p>
       )}

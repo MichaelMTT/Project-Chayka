@@ -326,7 +326,14 @@ function Create({ onBack }: { onBack: () => void }) {
           {amount("cap", "Salary cap")}
           {amount("floor", "Cap floor")}
           {amount("minimum", "Minimum salary")}
-          {number("capGrowth", "Yearly cap growth (%)")}
+          {number("capGrowth", "Average cap growth (%)")}
+          <Pick
+            label="Cap growth"
+            value={c.capPath ?? "Steady"}
+            list={["Varied", "Steady"] as const}
+            names={{ Varied: "Different every year", Steady: "The same every year" }}
+            onChange={(capPath) => put({ capPath })}
+          />
           {number("roster", "Roster size")}
           {number("draftRounds", "Draft rounds")}
           {number("startYear", "First season")}
