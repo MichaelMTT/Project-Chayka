@@ -29,7 +29,7 @@ test("growth comes on five days, never on a skipped one, and adds up to a year",
 
 test("the cap rises after the playoffs, and old careers without the rule keep theirs", async () => {
   const x = await load();
-  const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, seed: 9 });
+  const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, seed: 9, capPath: "Steady" });
   x.raiseCap(l);
   assert.equal(l.config.cap, 108_200_000);
   assert.equal(l.config.minimum, 885_000);
