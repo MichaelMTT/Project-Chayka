@@ -105,6 +105,13 @@ export const growth = {
   bloomTo: 86,
   /** Points of quality a year that quick or slow learning moves a ceiling until 24, at most, up or down */
   learning: 1.5,
+  /** The ceiling lies `above` to `above + spread` over the likely level at 24, and `unsure` more a year before */
+  above: 0.6,
+  spread: 2.2,
+  unsure: 0.5,
+  /** Chance a year to break out toward the ceiling, at 25 and 26 and for the few who still can at 27 and 28 */
+  breakout: 0.1,
+  lateBreakout: 0.14,
 } as const;
 /** A draft class from first to last, where rank runs from 0 to 1 */
 export const draft = {

@@ -6,7 +6,7 @@ import { entryDeal } from "../franchise/market.mts";
 import { nations } from "../franchise/names.mts";
 import { assignScout, covered, rankListed, shortlist, sortListed } from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
-import { basicCols, nameCol } from "../ui/bits";
+import { basicCols, nameCol, potentialCol } from "../ui/bits";
 import { Pick, Tabs } from "../ui/parts";
 import { act, openPlayer, use, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
@@ -190,7 +190,7 @@ export function Scouting({ l }: { l: League }) {
           cols={[
             nameCol(l),
             ...basicCols<{ p: Player }>(l),
-            { key: "pot", label: "Potential", value: (r) => r.p.potential },
+            potentialCol(l),
             {
               key: "from",
               label: "Drafted",
