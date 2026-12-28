@@ -1701,6 +1701,16 @@ table.fx-spread {
     display: none;
   }
 }
+/* The form for a plan is as high as it needs to be, and the table gets the rest */
+.fx-planform > .fx-panel-body {
+  flex: 0 1 auto;
+}
+:is(.fx-planform, .fx-ownplan) form {
+  margin-top: 0.6rem;
+}
+.fx-ownplan {
+  margin-top: 1.4rem;
+}
 /* A person's strength and weakness, under the role */
 .fx-special > span {
   display: block;

@@ -333,5 +333,6 @@ export function newStart(p: Player) {
   // What happened elsewhere does not count here.
   p.marks = [];
   delete p.promise;
+  delete p.plan;
   delete p.request;
 }

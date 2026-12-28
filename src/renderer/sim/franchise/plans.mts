@@ -1,0 +1,452 @@
+import type { MatchReport, MatchSetup } from "../engine/contract.mts";
+import {
+  ageOf,
+  available,
+  clamp,
+  clubOf,
+  group,
+  healthy,
+  hit,
+  overall,
+  shortDate,
+  tell,
+} from "./core.mts";
+import { recallHelpsDevelopment } from "./advice.mts";
+import { cannotMoveDown } from "./clauses.mts";
+import { seasonDates } from "./create.mts";
+import { usualWorkload } from "./goalies.mts";
+import { affiliateTeaches, JUDGED, minutesTeach, startsTeach } from "./growth.mts";
+import { iceRows } from "./iceTime.mts";
+import { repairLines } from "./lines.mts";
+import { buried, needsWaivers, payroll } from "./market.mts";
+import { moraleOf } from "./morale.mts";
+import { projections } from "./projections.mts";
+import { growthDays } from "./season.mts";
+import {
+  focuses,
+  type Confidence,
+  type Focus,
+  type Game,
+  type League,
+  type Player,
+} from "./types.mts";
+
+const leagues = ["club", "minors"] as const;
+export type PlanLeague = (typeof leagues)[number];
+export const planLeague: Record<PlanLeague, string> = { club: "Main club", minors: "Affiliate" };
+export const planStarts = [0.25, 0.4, 0.5, 0.65] as const;
+export const planMinutes = (p: Player) => [8, group(p.position) === "D" ? 26 : 22] as const;
+export const planGames = 10;
+const verdicts = [
+  "On plan",
+  "In the other league",
+  "Sat out too often",
+  "Short on starts",
+  "Short on minutes",
+] as const;
+type Verdict = (typeof verdicts)[number];
+type Terms = { where: PlanLeague; target?: number };
+type Estimate = [low: number, high: number, confidence: Confidence];
+// For a goalie, null means a healthy scratch and false means dressed as backup.
+type Entry = [league: PlanLeague, minutesOrStart: number | boolean | null];
+type Usage = { there: number; played: number; sat: number; minutes: number };
+type Review = Terms &
+  Usage & {
+    date: string;
+    verdict: Verdict;
+    overall: number;
+    morale: number;
+    nextGrowth: string | null;
+    estimate: Estimate | null;
+    advice: Advice;
+  };
+export type Plan = Terms & {
+  clubId: string;
+  season: number;
+  date: string;
+  overall: number;
+  morale: number;
+  estimate: Estimate | null;
+  log: Entry[];
+  last?: Review;
+};
+
+const atClub = (l: League, p: Player) =>
+  p.clubId === l.user && (p.status === "club" || p.status === "minors");
+export const canPlan = (l: League, p: Player) => atClub(l, p) && ageOf(l, p) <= JUDGED;
+/** A birthday during the season takes effect at camp. Ownership changes take effect on read. */
+export const planOf = (l: League, p: Player) =>
+  atClub(l, p) && p.plan?.clubId === l.user ? p.plan : undefined;
+
+function baseline(l: League, p: Player) {
+  const camp = l.scouting.peaks?.[p.id]?.at(-1);
+  const estimate: Estimate | null =
+    camp?.[0] === l.season ? [camp[1], camp[2], camp[3]] : currentEstimate(l, p);
+  return { season: l.season, date: l.date, overall: overall(p), morale: moraleOf(p), estimate };
+}
+
+function currentEstimate(l: League, p: Player): Estimate | null {
+  // For players without a camp report, freeze the visible staff projection when the plan is set.
+  const { range, confidence } = projections(l)(p);
+  return confidence ? [...range, confidence] : null;
+}
+
+export function tidyPlans(l: League, camp = false) {
+  for (const p of Object.values(l.players)) {
+    if (!p.plan) continue;
+    if (!planOf(l, p) || (camp && !canPlan(l, p))) delete p.plan;
+    else if (camp) Object.assign(p.plan, baseline(l, p), { log: [] });
+  }
+}
+
+const validWhere = (v: unknown): v is PlanLeague => v === "club" || v === "minors";
+const int = (v: unknown, low: number, high: number): v is number =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= low && v <= high;
+const minuteValue = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100;
+function validTarget(p: Player, where: PlanLeague, target: unknown) {
+  if (where === "minors") return target === undefined;
+  return p.position === "G" ? planStarts.some((v) => v === target) : int(target, ...planMinutes(p));
+}
+
+export function savePlan(l: League, id: string, terms: Terms, focus?: Focus): League {
+  const p = l.players[id];
+  const old = p && planOf(l, p);
+  if (!p || (!old && !canPlan(l, p))) throw Error("This player can't have a development plan.");
+  if (!validWhere(terms.where) || !validTarget(p, terms.where, terms.target))
+    throw Error("Choose a league and a target for this player.");
+  if (
+    focus !== undefined &&
+    (p.position === "G" || focus === "Goaltending" || !focuses.includes(focus))
+  )
+    throw Error("Choose a skater skill to focus on.");
+  const plan: Plan =
+    old && old.where === terms.where && old.target === terms.target
+      ? old
+      : {
+          where: terms.where,
+          ...(terms.target === undefined ? {} : { target: terms.target }),
+          clubId: l.user,
+          ...baseline(l, p),
+          log: [],
+          ...(old?.last && { last: old.last }),
+        };
+  return { ...l, players: { ...l.players, [id]: { ...p, focus: focus ?? p.focus, plan } } };
+}
+
+export function endPlan(l: League, id: string): League {
+  const p = l.players[id];
+  if (!p || !planOf(l, p)) return l;
+  const { plan: _plan, ...player } = p;
+  return { ...l, players: { ...l.players, [id]: player } };
+}
+
+// The established club-role comparisons in growth.mts (deployed and outlooks). The tests compare
+// these cutoffs with develop, which also accounts for season totals, health and coaching.
+const minGamesShare = 0.4;
+
+/** The smallest whole-minute plan target that teaches at least as much as the affiliate. */
+function clubMinutes(p: Player) {
+  const [min, max] = planMinutes(p);
+  for (let minutes: number = min; minutes < max; minutes++) {
+    if (minutesTeach(p, minutes) >= affiliateTeaches) return minutes;
+  }
+  return max;
+}
+
+export function suggestPlan(l: League, p: Player): Terms & { focus?: Focus } {
+  if (!canPlan(l, p)) throw Error("This player can't have a development plan.");
+  const where = p.status === "minors" ? "minors" : "club";
+  const focus = p.position === "G" ? undefined : p.focus === "Goaltending" ? "Balanced" : p.focus;
+  if (where === "minors") return { where, focus };
+  return { where, target: suggestedTarget(l, p), focus };
+}
+
+export function suggestedTarget(l: League, p: Player) {
+  const club = clubOf(l, l.user);
+  const { lines } = repairLines(l, club);
+  if (p.position === "G") {
+    if (!lines?.goalies.includes(p.id)) return planStarts[0];
+    const share =
+      club.workload === "own" ? 1 : (club.workload ?? usualWorkload(l, lines.goalies)) / 82;
+    const expected = lines.goalies[0] === p.id ? share : 1 - share;
+    return planStarts.reduce((best, v) =>
+      Math.abs(v - expected) < Math.abs(best - expected) ? v : best,
+    );
+  }
+  const row = lines && iceRows(l, club, lines).find((r) => r.p.id === p.id);
+  const recent = club.recentIce?.[p.id];
+  const fallback = ageOf(l, p) <= 21 ? 8 : clubMinutes(p);
+  const minutes =
+    row?.target ??
+    (recent?.length ? recent.reduce((sum, t) => sum + t, 0) / (60 * recent.length) : fallback);
+  return clamp(Math.round(minutes), ...planMinutes(p));
+}
+
+function usage(entries: Entry[], where: PlanLeague, goalie: boolean): Usage {
+  const there = entries.filter(([league]) => league === where);
+  const played = there.filter(([, value]) =>
+    goalie ? value === true : typeof value === "number" && value > 0,
+  );
+  const sat = entries.filter(([, value]) => (goalie ? value === null : value === 0)).length;
+  const minutes =
+    played.length && !goalie
+      ? played.reduce((sum, [, value]) => sum + Number(value), 0) / played.length
+      : 0;
+  return { there: there.length, played: played.length, sat, minutes };
+}
+
+export function planVerdict(terms: Terms, actual: Usage, goalie: boolean): Verdict {
+  const usageGap =
+    terms.target === undefined
+      ? 0
+      : goalie
+        ? terms.target * planGames - actual.played - 1
+        : actual.played
+          ? terms.target - actual.minutes - 1.5
+          : 0;
+  // Compare how far each measure misses its allowance. Ties go to league, then scratches.
+  const leagueGap = 7 - actual.there,
+    scratchGap = actual.sat - 2;
+  const worst = Math.max(leagueGap, scratchGap, usageGap);
+  if (worst <= 0) return "On plan";
+  if (worst === leagueGap) return "In the other league";
+  if (worst === scratchGap) return "Sat out too often";
+  return goalie ? "Short on starts" : "Short on minutes";
+}
+
+const adviceText = {
+  keepClub:
+    "Leave the player here, where the ice time teaches at least as much as the affiliate would.",
+  keepAffiliate: "Leave the player with the affiliate, where regular games help.",
+  keepWatching: "Give it more games here before changing anything.",
+  minutes: "Give the player more minutes. Right now the affiliate would teach more.",
+  starts: "Give the goalie more starts. Right now the affiliate would teach more.",
+  waivers:
+    "Give the player a bigger role. The affiliate would teach more, but the player would have to clear waivers.",
+  clause:
+    "Give the player a bigger role. The affiliate would teach more, but the contract prevents the move.",
+  sendDown:
+    "Consider sending the player down. The affiliate would teach more month to month, but regular league games do more for potential at camp.",
+  callUp:
+    "Call the player up. There is room for a regular role, and league games help potential at camp.",
+  callUpRoom:
+    "The player is ready for a regular role with the main club, but you need to free a roster spot or cap space first.",
+} as const;
+type Advice = keyof typeof adviceText;
+
+export function planAdvice(l: League, p: Player, plan: Plan): Advice {
+  const goalie = p.position === "G";
+  if (p.status === "minors") {
+    if (p.clubId !== l.user || !recallHelpsDevelopment(l, p)) return "keepAffiliate";
+    const cap = payroll(l, l.user);
+    const salary = hit(p);
+    if (cap.count >= l.config.roster || salary > cap.space + Math.max(0, salary - buried))
+      return "callUpRoom";
+    return "callUp";
+  }
+  const club = usage(plan.log, "club", goalie);
+  if (club.there < 4) return "keepWatching";
+  const attendance = club.played / club.there;
+  const playedEnough = goalie || attendance >= minGamesShare;
+  const learning = goalie ? startsTeach(attendance) : minutesTeach(p, club.minutes);
+  if (playedEnough && learning >= affiliateTeaches) return "keepClub";
+  const target = plan.target ?? 0;
+  const plannedLearning = goalie ? startsTeach(target) : minutesTeach(p, target);
+  if (playedEnough && plan.where === "club" && plannedLearning >= affiliateTeaches)
+    return goalie ? "starts" : "minutes";
+  if (cannotMoveDown(l, p)) return "clause";
+  return needsWaivers(l, p) ? "waivers" : "sendDown";
+}
+
+export function planText(p: Player, terms: Terms) {
+  return terms.target === undefined
+    ? planLeague[terms.where]
+    : p.position === "G"
+      ? `${planLeague[terms.where]}, ${Math.round(terms.target * 100)}% of starts`
+      : `${planLeague[terms.where]}, ${terms.target} min per game`;
+}
+
+export function planProgress(p: Player, plan: Plan) {
+  const goalie = p.position === "G";
+  const a = usage(plan.log, plan.where, goalie);
+  const progress = `${plan.log.length} of ${planGames} games`;
+  if (!plan.log.length) return progress;
+  if (!a.there)
+    return `None with ${plan.where === "club" ? "the main club" : "the affiliate"}, ${progress}`;
+  if (goalie) return `${a.played} start${a.played === 1 ? "" : "s"} in ${progress}`;
+  if (!a.played) return `No games dressed, ${progress}`;
+  if (a.played === plan.log.length) return `${a.minutes.toFixed(1)} min in ${progress}`;
+  return `${a.minutes.toFixed(1)} min in ${a.played} dressed, ${progress}`;
+}
+
+const change = (now: number) => (now ? `${now > 0 ? "up" : "down"} ${Math.abs(now)}` : "unchanged");
+const count = (n: number) => `${n} game${n === 1 ? "" : "s"}`;
+/** The inbox message and the pages both show this. */
+export function reviewText(p: Player, r: Review) {
+  const goalie = p.position === "G",
+    team = r.where === "club" ? "the main club" : "the affiliate";
+  const goal =
+    r.target === undefined
+      ? ""
+      : goalie
+        ? ` and ${Math.round(r.target * 100)}% of the starts`
+        : ` and ${r.target} minutes a game`;
+  const use = goalie
+    ? `, with ${r.played} start${r.played === 1 ? "" : "s"}`
+    : r.played
+      ? `, averaging ${r.minutes.toFixed(1)} minutes`
+      : "";
+  const sat = r.sat ? ` The player was fit but sat out ${count(r.sat)}.` : "";
+  const since = r.nextGrowth
+    ? `Morale is ${change(r.morale)} since the plan began. Ratings are next updated on ${shortDate(r.nextGrowth)}.`
+    : `Since the plan began, overall is ${change(r.overall)} and morale is ${change(r.morale)}.`;
+  const estimate = r.estimate
+    ? `Staff expect the player to reach ${r.estimate[0]} to ${r.estimate[1]}, with ${r.estimate[2].toLowerCase()} confidence.`
+    : "";
+  return [
+    `${r.verdict}. You planned for ${team}${goal}.`,
+    `Of the last ${count(planGames)}, ${r.there || "none"} ${r.there === 1 ? "was" : "were"} with ${team}${use}.${sat}`,
+    since,
+    estimate,
+    adviceText[r.advice],
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+/** Files one regular-season game for the players who belonged to this team that day. */
+export function watchPlans(
+  l: League,
+  where: PlanLeague,
+  game: Pick<Game, "home" | "away">,
+  report: MatchReport,
+  setup?: MatchSetup,
+) {
+  if (l.phase !== "Regular season" || (game.home !== l.user && game.away !== l.user)) return;
+  const goalies = setup?.teams[game.home === l.user ? 0 : 1].lines.goalies;
+  for (const p of Object.values(l.players)) {
+    if (p.status !== where) continue;
+    const plan = planOf(l, p);
+    if (!plan) continue;
+    const unavailable = where === "minors" ? !available(l, p) : !healthy(l, p) || !!p.suspension;
+    if (
+      unavailable ||
+      report.injuries.some((x) => x.player === p.id) ||
+      report.suspensions?.some((x) => x.player === p.id)
+    )
+      continue;
+    const toi = report.final.players[p.id]?.toi ?? 0;
+    const started = (goalies?.[0] ?? report.final.goalies[game.home === l.user ? 0 : 1]) === p.id;
+    const played =
+      p.position === "G"
+        ? started || goalies?.includes(p.id) || toi > 0
+          ? started
+          : null
+        : toi / 60;
+    const entry: Entry = [where, played];
+    const wasFull = plan.log.length === planGames;
+    if (!wasFull) plan.log.push(entry);
+    if (plan.log.length < planGames) continue;
+    const goalie = p.position === "G";
+    const actual = usage(plan.log, plan.where, goalie);
+    const dates = Object.keys(growthDays(plan.season)).filter((date) => date > plan.date);
+    const last: Review = {
+      where: plan.where,
+      ...(plan.target === undefined ? {} : { target: plan.target }),
+      ...actual,
+      date: l.date,
+      verdict: planVerdict(plan, actual, goalie),
+      overall: overall(p) - plan.overall,
+      morale: moraleOf(p) - plan.morale,
+      nextGrowth: dates.some((date) => date <= l.date) ? null : (dates[0] ?? null),
+      estimate: plan.estimate,
+      advice: planAdvice(l, p, plan),
+    };
+    plan.last = last;
+    plan.log = wasFull ? [entry] : [];
+    // Keep reviews between ordinary inbox IDs without advancing the serial used for players,
+    // staff and transactions. tell still supplies the date, kind and player link.
+    const letter = {
+      ...l,
+      serial: Math.max(l.serial, l.news[0]?.id ?? 0) + 1 / 65536 - 1,
+      news: [] as League["news"],
+    };
+    tell(letter, "Club", `${p.name}'s development review`, reviewText(p, last), p.id);
+    l.news.unshift(letter.news[0]);
+    l.news.length = Math.min(l.news.length, 250);
+  }
+}
+
+export function nextPlanReview(l: League, p: Player, plan: Plan) {
+  if (l.phase !== "Regular season" && l.phase !== "Training camp") return undefined;
+  const remaining = Math.max(1, planGames - plan.log.length);
+  const schedule =
+    p.status === "minors"
+      ? l.affiliate.schedule.filter((g) => !g.score)
+      : l.schedule.filter((g) => !g.result && !g.series);
+  return schedule.filter((g) => g.date >= l.date && (g.home === l.user || g.away === l.user))[
+    remaining - 1
+  ]?.date;
+}
+
+/** The save validator supplies its existing checks for records and calendar dates. */
+export function validPlan(
+  l: League,
+  p: Player,
+  record: (v: unknown) => v is Record<string, unknown>,
+  date: (v: unknown) => v is string,
+) {
+  const v: unknown = p.plan;
+  const estimate = (e: unknown) =>
+    e === null ||
+    (Array.isArray(e) &&
+      e.length === 3 &&
+      int(e[0], 0, 99) &&
+      int(e[1], e[0], 99) &&
+      ["Low", "Moderate", "High"].includes(e[2]));
+  const terms = (r: Record<string, unknown>) =>
+    validWhere(r.where) && validTarget(p, r.where, r.target);
+  const throughToday = (d: unknown): d is string => date(d) && d <= l.date;
+  const goalie = p.position === "G";
+  if (
+    !record(v) ||
+    !terms(v) ||
+    !l.clubs.some((c) => c.id === v.clubId) ||
+    !int(v.season, l.config.startYear, l.season) ||
+    !throughToday(v.date) ||
+    v.date < seasonDates(v.season - 1).camp ||
+    v.date > seasonDates(v.season).camp ||
+    !int(v.overall, 0, 99) ||
+    !int(v.morale, 0, 100) ||
+    !estimate(v.estimate) ||
+    !Array.isArray(v.log) ||
+    v.log.length > planGames ||
+    ![...v.log].every(
+      (e) =>
+        Array.isArray(e) &&
+        e.length === 2 &&
+        validWhere(e[0]) &&
+        (goalie ? e[1] === null || typeof e[1] === "boolean" : minuteValue(e[1])),
+    )
+  )
+    return false;
+  const r = v.last;
+  return (
+    r === undefined ||
+    (record(r) &&
+      terms(r) &&
+      throughToday(r.date) &&
+      int(r.there, 0, planGames) &&
+      int(r.played, 0, r.there) &&
+      int(r.sat, 0, planGames - r.played) &&
+      minuteValue(r.minutes) &&
+      (goalie || !r.played ? r.minutes === 0 : r.minutes > 0) &&
+      verdicts.some((x) => x === r.verdict) &&
+      int(r.overall, -99, 99) &&
+      int(r.morale, -100, 100) &&
+      (r.nextGrowth === null || (date(r.nextGrowth) && r.nextGrowth > r.date)) &&
+      estimate(r.estimate) &&
+      typeof r.advice === "string" &&
+      Object.hasOwn(adviceText, r.advice))
+  );
+}

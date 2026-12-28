@@ -4,6 +4,7 @@ import { iceProblem } from "./iceTime.mts";
 import { promiseNames } from "./promises.mts";
 import type { Archive, League } from "./types.mts";
 import { validPeaks } from "./peaks.mts";
+import { validPlan } from "./plans.mts";
 import { SCHEMA, upgrade } from "./upgrade.mts";
 
 /**
@@ -208,6 +209,12 @@ export function checkLeague(v: unknown): League {
     )
   )
     fail("The days a player was hurt are damaged.");
+  if (
+    Object.values(l.players).some(
+      (p) => p?.plan !== undefined && !validPlan(l, p, isRecord, validDate),
+    )
+  )
+    fail("A development plan is damaged.");
   const { views, drafted, peaks } = l.scouting;
   if (
     views !== undefined &&
