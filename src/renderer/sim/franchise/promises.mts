@@ -1,3 +1,4 @@
+import { note } from "./agents.mts";
 import { addDays, daysBetween, group, shortDate, tell } from "./core.mts";
 import type { MatchSetup } from "../engine/contract.mts";
 import type { Game, League, Player, PromiseKind, Vow } from "./types.mts";
@@ -134,6 +135,7 @@ function breakPromise(l: League, p: Player, kind: PromiseKind) {
   p.letDown = { clubId: p.clubId!, season: l.season };
   p.morale = Math.max(5, (p.morale ?? 60) + promiseMorale.broken);
   delete p.promise;
+  note(l, p, "broken");
   tell(
     l,
     "Contract",
@@ -185,6 +187,7 @@ export function settlePromises(l: League) {
     }
     delete p.promise;
     p.morale = Math.min(98, (p.morale ?? 60) + promiseMorale.kept);
+    note(l, p, "kept");
     tell(
       l,
       "Contract",

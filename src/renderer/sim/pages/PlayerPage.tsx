@@ -13,6 +13,7 @@ import {
 } from "../franchise/core.mts";
 import { leagueValues } from "../analytics/value.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
+import { agentFor, viewOf } from "../franchise/agents.mts";
 import { awardsOf } from "../franchise/form.mts";
 import { friendsOf } from "../franchise/friends.mts";
 import { leadership, letterOf } from "../franchise/leaders.mts";
@@ -189,6 +190,13 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       "You promised",
       `${promiseText(p, p.contract.next.promise)}, from the next deal`,
     ]);
+  if (!pool && p.status !== "retired") {
+    const agent = agentFor(l, p);
+    facts.push([
+      "Agent",
+      `${agent.name}, ${agent.style.toLowerCase()}. View of you: ${viewOf(l, agent).word.toLowerCase()}`,
+    ]);
+  }
   const letter = letterOf(l, p);
   if (letter)
     facts.unshift([

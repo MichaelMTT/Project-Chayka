@@ -31,7 +31,8 @@ import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import { promiseKinds, promiseText } from "../franchise/promises.mts";
 import type { ClauseKind, League, Player, PromiseKind } from "../franchise/types.mts";
-import { agentOf, styles, wantsOf, wantText } from "../franchise/wants.mts";
+import { agentFor, viewOf } from "../franchise/agents.mts";
+import { styles, wantsOf, wantText } from "../franchise/wants.mts";
 import { basicCols, ClubCell, dealCols, nameCol, TalkButton } from "../ui/bits";
 import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
@@ -40,10 +41,11 @@ import { Pick, Points, Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
 import { PositionTable } from "../ui/PositionTable";
 import { Table } from "../ui/Table";
+import { Agents } from "./Agents";
 import { OwnRestricted } from "./Restricted";
 
 type Row = { p: Player };
-const tabs = ["Payroll", "Extensions", "Restricted", "League caps"] as const;
+const tabs = ["Payroll", "Extensions", "Restricted", "Agents", "League caps"] as const;
 export function Contracts({ l }: { l: League }) {
   const [tab, setTab] = useTab("Contracts", tabs);
   const cap = payroll(l, l.user);
@@ -253,6 +255,7 @@ export function Contracts({ l }: { l: League }) {
         />
       )}
       {tab === "Restricted" && <OwnRestricted l={l} />}
+      {tab === "Agents" && <Agents l={l} />}
       {tab === "League caps" && (
         <Table
           label="League caps"
@@ -338,7 +341,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const extension = p.clubId === l.user && !!p.contract;
   const entry = entryDeal(p),
     rival = bidFor(l, p.id),
-    agent = agentOf(p);
+    agent = agentFor(l, p);
   return (
     <section className="fx-talks">
       <h2>{extension ? "Extension" : "Contract offer"}</h2>
@@ -462,7 +465,8 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           )}
           {!entry && (
             <p className="fx-muted">
-              {agent} agent. {styles[agent].about}
+              Agent: {agent.name}, {agent.style.toLowerCase()}. {styles[agent.style].about} View of
+              you: {viewOf(l, agent).word.toLowerCase()}.
             </p>
           )}
           <Points

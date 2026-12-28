@@ -504,6 +504,14 @@ export type Mock = {
   /** The first round, first pick first */
   picks: MockPick[];
 };
+/** Something the user's club did that a player's agent remembers. See agents.mts. */
+export type AgentNote = {
+  date: string;
+  kind: "kept" | "deal" | "insult" | "failed" | "broken";
+  playerId: string;
+  /** For when the player is no longer in the career */
+  name: string;
+};
 export type League = {
   schema: 11;
   id: string;
@@ -565,6 +573,8 @@ export type League = {
   >;
   /** Other clubs' offers to free agents the user is negotiating with. Left out means none. */
   bids?: Bid[];
+  /** What the agents remember about the user's club, oldest first */
+  agents?: AgentNote[];
   scouting: {
     knowledge: Record<string, number>;
     assigned: Record<string, string>;

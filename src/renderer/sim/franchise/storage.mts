@@ -1,3 +1,4 @@
+import { validNotes } from "./agents.mts";
 import { economy } from "./office.mts";
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
 import { iceProblem } from "./iceTime.mts";
@@ -379,6 +380,8 @@ export function checkLeague(v: unknown): League {
     fail("The captains are damaged.");
   if (l.clubs.some((c) => c.trades !== undefined && !validTrades(c.trades, l.date)))
     fail("What the teams think of trades is damaged.");
+  if (l.agents !== undefined && !validNotes(l.agents, l.date))
+    fail("What the agents remember is damaged.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))
     fail("A club colour is invalid.");
   for (const [id, p] of Object.entries(l.players))
