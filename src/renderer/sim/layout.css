@@ -616,6 +616,82 @@ table.fx-spread {
   font-weight: 700;
 }
 
+/* The replacement control occupies the same track as the line instructions. */
+.fx-page .le[data-photos] .le-top > p {
+  display: flex;
+  align-items: center;
+  min-height: 3.2rem;
+  margin: 0;
+}
+.le[data-photos]:has(.le-choose) .le-top > p {
+  visibility: hidden;
+}
+.le[data-photos] .le-choose {
+  position: relative;
+  bottom: auto;
+  grid-row: 1;
+  align-self: end;
+  height: 3.2rem;
+  flex-wrap: nowrap;
+  padding: 0.25rem 0.6rem;
+}
+.le[data-photos] .le-top {
+  grid-row: 1;
+}
+.le[data-photos] .le-choose label {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.le[data-photos] .le-choose select {
+  min-width: 0;
+}
+.le[data-photos]:not(:has([data-group="forwards"])) .le-group {
+  grid-column: 1 / -1;
+  min-height: 14rem;
+}
+.fx-page .le[data-photos] .le-spot {
+  grid-template-rows: auto auto;
+  gap: 0 0.35rem;
+  padding: 0.28rem 0.4rem;
+}
+.fx-page .le[data-photos] button.le-spot[aria-pressed="true"] {
+  background: #242428;
+  color: #fff;
+  outline: 0.15rem solid #fff;
+  outline-offset: -0.15rem;
+}
+.fx-page .le[data-photos] .le-spot[aria-pressed="true"] small {
+  color: #fff;
+}
+.le[data-photos] .le-spot small {
+  grid-column: 2;
+  grid-row: 1;
+}
+.le[data-photos] .le-spot .fx-rating {
+  grid-column: 3;
+  grid-row: 1;
+}
+.le[data-photos] .le-spot small + span {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  line-height: 1.35;
+}
+.le[data-photos] + .fx-spot .fx-spot-in {
+  scrollbar-gutter: stable;
+}
+.le[data-photos] + .fx-spot .fx-spot-hero {
+  min-height: 8.4rem;
+}
+.le[data-photos] + .fx-spot .fx-spot-hero h2 {
+  overflow-wrap: anywhere;
+  font-size: 1.45rem;
+}
+
 /* Ice time, tactics and matchups */
 .fx-shares.fx-spread {
   grid-template-columns: 1fr;
