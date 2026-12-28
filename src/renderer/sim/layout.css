@@ -1754,15 +1754,15 @@ table.fx-spread {
 }
 
 /* The draft room: the scouts' boards and what the club needs */
-.fx-verdict {
+.fx-opinion {
   display: inline-flex;
   gap: 0.45rem;
   align-items: baseline;
 }
-.fx-verdict small {
+.fx-opinion small {
   color: var(--bl-muted);
 }
-.fx-verdict small[data-alone] {
+.fx-opinion small[data-alone] {
   color: #fff;
   text-decoration: underline;
 }
@@ -1793,6 +1793,9 @@ table.fx-spread {
 .fx-mocknotes {
   min-height: 0;
   overflow: auto;
+}
+.fx-panel .fx-mocknotes > * + * {
+  margin-top: 0.7rem;
 }
 .fx-went {
   display: inline-flex;

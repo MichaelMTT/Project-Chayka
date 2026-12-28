@@ -123,7 +123,7 @@ export function Boards({
           const v = mine(r),
             alone = at(r)?.alone;
           return v ? (
-            <span className="fx-verdict" title={`Watched ${shortDate(v.watched)}`}>
+            <span className="fx-opinion" title={`Watched ${shortDate(v.watched)}`}>
               {v.rank}
               <small data-alone={alone?.scoutId === s.id || undefined}>{v.peak}</small>
             </span>

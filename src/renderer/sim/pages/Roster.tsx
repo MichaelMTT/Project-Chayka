@@ -19,6 +19,7 @@ import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { bestLines, repairLines, setLines, sittingOut } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
 import { IceTime } from "./IceTime";
+import { Leaders } from "./Leaders";
 import { RecallAdvice, recallKey } from "./RecallAdvice";
 import { RosterPlan } from "./RosterPlan";
 import { coaching, nextUserGame } from "../franchise/season.mts";
@@ -55,6 +56,7 @@ import { Table, type Col } from "../ui/Table";
 
 const tabs = [
   "Players",
+  "Leaders",
   "Lines",
   "Ice time",
   "Tactics",
@@ -101,6 +103,7 @@ export function Roster({ l }: { l: League }) {
       </Top>
       {asking && <RosterPlan l={l} close={() => setAsking(false)} />}
       {tab === "Players" && <Players l={l} list={own} />}
+      {tab === "Leaders" && <Leaders l={l} />}
       {tab === "Affiliate" && <Players l={l} list={roster(l, l.user, "minors")} minors />}
       {tab === "Lines" &&
         (lines ? (
