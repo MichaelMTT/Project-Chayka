@@ -168,8 +168,34 @@ export function checkLeague(v: unknown): League {
   if (l.assistant && (!Array.isArray(l.assistant.keep) || !Array.isArray(l.assistant.called)))
     fail("The assistant's list is damaged.");
   const o = l.office;
-  if (l.config.officeVersion !== undefined && l.config.officeVersion !== 1)
+  if (l.config.officeVersion !== undefined && ![1, 2].includes(l.config.officeVersion))
     fail("Unknown owner rules.");
+  if (o && l.config.officeVersion === 2 && l.config.games > 40) {
+    const a = o.owner,
+      m = o.mandate;
+    if (
+      !a ||
+      ![a.ambition, a.spending, a.involvement, a.patience].every(
+        (v) => Number.isInteger(v) && v >= 1 && v <= 3,
+      ) ||
+      !["Development", "Attendance", "Results"].includes(a.priority) ||
+      !Array.isArray(o.updates) ||
+      o.updates.some(
+        (u) =>
+          !u ||
+          typeof u.text !== "string" ||
+          !Number.isInteger(u.season) ||
+          !["Game 20", "Midseason", "Trade deadline", "Final"].includes(u.stage),
+      ) ||
+      !m ||
+      !Number.isInteger(m.start) ||
+      ![2, 3].includes(m.years) ||
+      !["Open", "Accepted", "Countered"].includes(m.choice) ||
+      !["Contending", "Building", "Rebuilding"].includes(m.plan) ||
+      ![2, 3, 4].includes(m.cost)
+    )
+      fail("The owner agreement is damaged.");
+  }
   if (o && l.config.officeVersion && (!Number.isSafeInteger(o.youthGames) || o.youthGames! < 0))
     fail("The record of games by young players is damaged.");
   if (

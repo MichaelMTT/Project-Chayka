@@ -1,6 +1,9 @@
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import {
+  acceptMandate,
+  canAgree,
+  counterRoom,
   economy,
   fallCost,
   goalNow,
@@ -13,15 +16,30 @@ import type { League } from "../franchise/types.mts";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Ring } from "../ui/PlayerCard";
 import { Empty, Points } from "../ui/parts";
-import { go } from "../ui/store";
+import { act, go } from "../ui/store";
 
 export function Owner({ l }: { l: League }) {
   const o = officeOf(l),
+    a = o.owner,
+    m = o.mandate,
     used = payroll(l, l.user).staff,
     budget = staffBudget(l);
   return (
     <main className="work fx-page">
-      <Top title="Owner" note="Sets goals at training camp and judges them after the final." />
+      <Top
+        title="Owner"
+        note={
+          m
+            ? m.plan +
+              " · Year " +
+              Math.min(m.years, l.season - m.start + 1) +
+              " of " +
+              m.years +
+              " · " +
+              m.choice
+            : "Sets goals at training camp and judges them after the final."
+        }
+      />
       <Grid cols="minmax(16rem,1fr) minmax(0,2.4fr)">
         <Panel title="Trust in you">
           <div className="fx-fill fx-trustbox">
@@ -48,7 +66,7 @@ export function Owner({ l }: { l: League }) {
           </div>
         </Panel>
         <Grid rows="minmax(0,1fr) minmax(0,1fr)">
-          <Panel title="Goals for this season">
+          <Panel title={a ? "Season goals · " + a.priority + " first" : "Goals for this season"}>
             {o.goals.length ? (
               <ul className="fx-goals fx-spread">
                 {o.goals.map((g) => {
@@ -60,7 +78,11 @@ export function Owner({ l }: { l: League }) {
                         <span>{now.text}</span>
                       </div>
                       <b data-good={now.met}>{now.met ? "On course" : "Not yet"}</b>
-                      <small>Trust ±{g.worth}</small>
+                      <small>
+                        {a ? "Up to +" : "Trust ±"}
+                        {g.worth}
+                        {a ? " trust" : ""}
+                      </small>
                     </li>
                   );
                 })}
@@ -70,24 +92,76 @@ export function Owner({ l }: { l: League }) {
             )}
           </Panel>
           <Grid cols="minmax(0,1fr) minmax(0,1fr)">
-            <Panel title="What the owner does">
-              <ul className="fx-notes">
-                <li>Nobody loses the job over low trust.</li>
-                <li>
-                  If the bank is empty after the season, the owner pays the debt, and you lose 8
-                  trust.
-                </li>
-                <li>
-                  Money above {money(l.config.cap * economy.most)} is taken out after the season.
-                </li>
-                <li>Winning the championship adds 20 trust.</li>
-                <li>
-                  Falling three places or more in the league and missing the playoffs costs{" "}
-                  {fallCost} trust.
-                </li>
-              </ul>
-            </Panel>
-            <Panel title="Earlier seasons">
+            {m && a ? (
+              <Panel title="Owner agreement">
+                <p>
+                  {m.plan} for {m.years} seasons. {a.priority} comes first.
+                </p>
+                <p>
+                  Patience {a.patience}/3 · Ambition {a.ambition}/3 · Spending {a.spending}/3 ·
+                  Involvement {a.involvement}/3
+                </p>
+                {canAgree(l) ? (
+                  <>
+                    <p>
+                      The original terms take effect at the first game. Counter for{" "}
+                      {money(counterRoom(l))} more room on each season’s financial target. Costs{" "}
+                      {m.cost} trust now and reduces the staff budget.
+                    </p>
+                    <div className="fx-actions">
+                      <button onClick={() => act((x) => acceptMandate(x, false))}>Agree</button>
+                      <button onClick={() => act((x) => acceptMandate(x, true))}>
+                        Counter (−{m.cost} trust)
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p>
+                    {m.choice === "Countered"
+                      ? "The owner allowed " +
+                        money(counterRoom(l)) +
+                        " more room per season for " +
+                        m.cost +
+                        " trust."
+                      : "The original agreement stands."}
+                  </p>
+                )}
+                <p>
+                  Ambition sets the sporting goal. Patience softens losses. Spending affects the
+                  staff budget and profit target. Involvement sets the cost of a counter.
+                </p>
+                <p>
+                  Close finishes earn partial credit. Debt and a drop in the standings carry no
+                  extra penalty. Winning the championship adds 20 trust. Your job is safe.
+                </p>
+              </Panel>
+            ) : (
+              <Panel title="What the owner does">
+                <ul className="fx-notes">
+                  <li>Nobody loses the job over low trust.</li>
+                  <li>
+                    If the bank is empty after the season, the owner pays the debt, and you lose 8
+                    trust.
+                  </li>
+                  <li>
+                    Money above {money(l.config.cap * economy.most)} is taken out after the season.
+                  </li>
+                  <li>Winning the championship adds 20 trust.</li>
+                  <li>
+                    Falling three places or more in the league and missing the playoffs costs{" "}
+                    {fallCost} trust.
+                  </li>
+                </ul>
+              </Panel>
+            )}
+            <Panel title={a ? "Owner reviews" : "Earlier seasons"}>
+              {o.updates
+                ?.filter((u) => u.season === l.season && u.stage !== "Final")
+                .map((u) => (
+                  <p key={u.stage}>
+                    <strong>{u.stage}</strong> · {u.text}
+                  </p>
+                ))}
               {o.reviews.length ? (
                 <div>
                   {o.reviews.map((r) => (
@@ -99,9 +173,11 @@ export function Owner({ l }: { l: League }) {
                       {r.goals.length ? (
                         <Points
                           rows={r.goals.map((g) => [
-                            goalText(g),
-                            g.met ? 1 : -1,
-                            (g.met ? "+" : "−") + g.worth,
+                            goalText(g) + (g.change !== undefined ? " · " + g.text : ""),
+                            g.change ?? (g.met ? 1 : -1),
+                            g.change !== undefined
+                              ? (g.change > 0 ? "+" : "") + g.change
+                              : (g.met ? "+" : "−") + g.worth,
                           ])}
                         />
                       ) : (
@@ -110,6 +186,11 @@ export function Owner({ l }: { l: League }) {
                     </div>
                   ))}
                 </div>
+              ) : a ? (
+                <p>
+                  Game 20, midseason and the trade deadline are progress reports. Trust changes
+                  after the final.
+                </p>
               ) : (
                 <Empty>Nothing yet. The first review comes after the final.</Empty>
               )}

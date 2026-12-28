@@ -23,7 +23,15 @@ Only your club has books. Other clubs keep to the cap and do not run out of mone
 - **The ticket price** can be 60% to 160% of the usual one. The page shows what a price does before you set it.
 - The forecast keeps today's contracts, price and interest, and leaves out the playoffs.
 
-## Owner
+## Owner agreements
+
+In new careers with more than 40 games, the owner sets a two or three season direction. Rebuilding clubs pursue a league place. Contending clubs aim for the playoffs or a series win. Building clubs work toward a playoff place by the last year. The owner reviews the club's finish when the agreement expires.
+
+Agree before the first game or let the original terms take effect automatically. Counter once to lower the annual financial target by 2% of that season's cap. This costs two to four trust immediately, depending on involvement. Spending affects both the staff budget and financial target. Patience affects the term and the loss for missed goals. Ambition affects sporting targets. The owner's priority affects goal weights. These are simulation choices.
+
+Only available young players in a projected lineup who remain eligible through the regular season inform the development target. Game 20, halfway and the deadline generate reports. Only the final settles performance. Close finishes can earn partial credit and winning the championship adds 20 trust. The owner covers deficits without a second charge. There is no separate penalty for falling in the standings or a dismissal.
+
+## Annual reviews in older careers and schedules of 40 games or fewer
 
 At training camp the owner sets three goals: one for the standings or the playoffs, from the strength of your lineup against the others, one for the result, and one for attendance or for games by players of 22 or younger. After the championship final they are judged.
 
@@ -38,7 +46,7 @@ At training camp the owner sets three goals: one for the standings or the playof
 
 A career from before 0.3.0 opens its books on its next day, with 25% of the cap in the bank. That season is marked with the date the books were opened. Goals start at the next training camp. The career format did not change.
 
-## Trust of a club that falls
+## Trust of a club that falls under annual reviews
 
 Until issue 64 the place asked for followed the club down, so an owner was happier each year. Clubs from the middle of 32 that nobody ran, 4 seasons, stand-in engine, without affiliate games. The seeds differ, so compare the direction, not the decimals.
 
