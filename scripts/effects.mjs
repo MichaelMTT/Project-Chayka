@@ -1,5 +1,8 @@
 // Paired games: the same clubs and seeds with one thing changed for the home club.
-// node scripts/effects.mjs [pairs] [workers<=12] [--only=text] [--out=file] [--pressure] [--from=0] [--version=0.8.0]
+// node scripts/effects.mjs [pairs] [workers<=12] [--only=text] [--out=file] [--pressure] [--from=0] [--version=0.8.0] [--at=20]
+// The unchanged side is played six times with other seeds. All cases are compared with it, so its luck
+// would otherwise show up as the same "effect" in every one of them.
+// --at makes the change during the game, after so many minutes. Up to then both games are the same.
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -17,6 +20,22 @@ const engine = version ? engineFor({ id: current().info.id, version }) : current
 if (!engine) throw Error("Unknown engine " + version);
 const first = Number(process.argv.find((arg) => arg.startsWith("--from="))?.slice(7) ?? 0);
 if (!Number.isSafeInteger(first) || first < 0) throw Error("Invalid first pair");
+const at = Number(process.argv.find((arg) => arg.startsWith("--at="))?.slice(5) ?? 0);
+if (!(at >= 0)) throw Error("Invalid time");
+/** What a bench sends to get from one sheet to the other, or null when no command can do it */
+function orders(was, now) {
+  const list = [];
+  const same = (k) => JSON.stringify(was[k]) === JSON.stringify(now[k]);
+  if (!same("tactics")) list.push({ type: "tactics", tactics: now.tactics });
+  if (!same("lines")) list.push({ type: "lines", lines: now.lines });
+  if (!same("matching")) list.push({ type: "matching", rules: now.matching });
+  for (const [playerId, instruction] of Object.entries(now.instructions))
+    list.push({ type: "instruction", playerId, instruction });
+  return ["staff", "chemistry", "players"].every(same)
+    ? list.map((command) => ({ at: at * 60, side: "home", command }))
+    : null;
+}
+const REPEATS = 6;
 const pressure = process.argv.includes("--pressure");
 const each = (t, f) => t.players.filter((p) => p.position !== "G").forEach(f);
 export const cases = [];
@@ -25,7 +44,7 @@ for (const [k, list] of Object.entries(tacticChoices))
     if (v !== defaultTactics[k]) cases.push([`${k}: ${v}`, (t) => (t.tactics[k] = v)]);
 for (const [k, list] of Object.entries(instructionChoices))
   for (const v of list)
-    if (!/^(Normal|Balanced|Default|Standard)/.test(v))
+    if (v !== "Team default")
       cases.push([
         `everyone, ${k}: ${v}`,
         (t) => each(t, (p) => (t.instructions[p.id] = { ...t.instructions[p.id], [k]: v })),
@@ -46,6 +65,26 @@ cases.push([
 cases.push([
   "first line plays fourth",
   (t) => (t.lines.forwards = [3, 1, 2, 0].map((i) => t.lines.forwards[i])),
+]);
+cases.push([
+  "first line tired",
+  (t) => t.lines.forwards[0].forEach((id) => (t.players.find((p) => p.id === id).freshness = 60)),
+]);
+// A weak and a strong line against their best one
+for (const [name, ours] of [
+  ["fourth", 3],
+  ["first", 0],
+])
+  cases.push([
+    `${name} line against their first line`,
+    (t) => (t.matching = [{ unit: "forwards", ours, theirs: 0 }]),
+  ]);
+cases.push([
+  "a defenseman at center and a center on defense",
+  (t) => {
+    const { forwards, defence } = t.lines;
+    [forwards[0][1], defence[0][0]] = [defence[0][0], forwards[0][1]];
+  },
 ]);
 cases.push(["backup in goal", (t) => t.lines.goalies.reverse()]);
 cases.push([
@@ -69,18 +108,56 @@ function base(n) {
   if (pressure) s.teams[1].tactics.forecheck = "2-1-2";
   return s;
 }
-function read(r) {
+/** Shots with one club a skater short, from the home club's side */
+function special(events) {
+  const n = {
+    ppFar: 0,
+    wonShort: 0,
+    ppShots: 0,
+    ppXg: 0,
+    shotsShort: 0,
+    xgShort: 0,
+    blocksShort: 0,
+  };
+  for (const e of events) {
+    if (e.type === "takeaway" && e.side === "home" && e.strength === "4v5") n.wonShort++;
+    if (e.type !== "shot" && e.type !== "goal") continue;
+    const [h, a] = (e.strength ?? "").split("v").map(Number);
+    if (h === 5 && a === 4 && e.side === "home") {
+      n.ppShots++;
+      n.ppFar += Number(Math.abs(e.x) < 58);
+      n.ppXg += e.xg ?? 0;
+    } else if (h === 4 && a === 5 && e.side === "away") {
+      n.shotsShort++;
+      n.xgShort += e.xg ?? 0;
+      n.blocksShort += Number(e.xg == null);
+    }
+  }
+  return n;
+}
+function read(r, setup) {
+  const line = (i) => r.final.players[setup.teams[i].lines.forwards[0][1]];
   const [h, a] = r.final.teams;
   // Home attacks toward positive x in odd periods. Count losses where the puck changed hands.
   const ownZone = r.events.filter((e) => e.x * (e.period % 2 ? 1 : -1) < -25);
   const pen = r.events.filter((e) => e.type === "penalty" && e.side === "home").length;
   return {
-    ownZoneGiveaways: ownZone.filter(
-      (e) => e.type === "giveaway" && e.side === "home",
+    ownZoneGiveaways: ownZone.filter((e) => e.type === "giveaway" && e.side === "home").length,
+    ownZoneTakeawaysAgainst: ownZone.filter((e) => e.type === "takeaway" && e.side === "away")
+      .length,
+    // Good chances: at least one in five goes in
+    chances: r.events.filter((e) => e.side === "home" && e.xg >= 0.2).length,
+    chancesAgainst: r.events.filter((e) => e.side === "away" && e.xg >= 0.2).length,
+    shotQuality: (100 * h.xg) / Math.max(1, h.shots),
+    ...special(r.events),
+    // Pucks won in the other club's end
+    wonDeep: r.events.filter(
+      (e) => e.type === "takeaway" && e.side === "home" && e.x * (e.period % 2 ? 1 : -1) > 25,
     ).length,
-    ownZoneTakeawaysAgainst: ownZone.filter(
-      (e) => e.type === "takeaway" && e.side === "away",
-    ).length,
+    // While each first line's center is on the ice, for and against that line
+    ourFirstLine: line(0).onXgFor - line(0).onXgAgainst,
+    theirFirstLine: line(1).onXgFor - line(1).onXgAgainst,
+    hitsAgainst: a.hits,
     goals: h.score,
     against: a.score,
     xg: h.xg,
@@ -112,12 +189,26 @@ function read(r) {
 if (!isMainThread && workerData?.effects) {
   parentPort.on("message", async (n) => {
     if (n === null) return parentPort.close();
-    const before = read(await engine.result(base(n)));
+    // A change during the game shares its start with one game only.
+    const plain = [];
+    for (let k = 0; k < (at ? 1 : REPEATS); k++) {
+      const s = base(n);
+      s.seed += k * 100003;
+      plain.push(read(await engine.result(s), s));
+    }
+    const before = Object.fromEntries(
+      Object.keys(plain[0]).map((m) => [m, plain.reduce((a, r) => a + r[m], 0) / plain.length]),
+    );
     const rows = [];
     for (const k of workerData.effects) {
       const s = base(n);
       cases[k][1](s.teams[0]);
-      const after = read(await engine.result(s));
+      const log = at ? orders(base(n).teams[0], s.teams[0]) : [];
+      if (!log) {
+        rows.push({});
+        continue;
+      }
+      const after = read(await engine.result(at ? base(n) : s, log), base(n));
       rows.push(Object.fromEntries(Object.keys(before).map((m) => [m, after[m] - before[m]])));
     }
     parentPort.postMessage(rows);
@@ -144,7 +235,10 @@ if (!isMainThread && workerData?.effects) {
       { length: Math.min(12, workers) },
       () =>
         new Promise((ok, no) => {
-          const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: { effects: picked } });
+          const w = new Worker(new URL(import.meta.url), {
+            argv: process.argv.slice(2),
+            workerData: { effects: picked },
+          });
           const next = () => w.postMessage(sent < pairs ? sent++ : null);
           w.on("message", (rows) => {
             rows.forEach((r, i) => {
@@ -175,6 +269,7 @@ if (!isMainThread && workerData?.effects) {
   });
   const doc = {
     first,
+    ...(at ? { changedAfterMinutes: at } : {}),
     ...(pressure ? { opponentForecheck: "2-1-2" } : {}),
     engine: engine.info.id + " " + engine.info.version,
     pairs,

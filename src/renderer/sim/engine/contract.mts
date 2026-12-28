@@ -157,6 +157,8 @@ export type TeamSheet = {
   tactics: Tactics;
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
+  /** Since 0.17.0. The bench changes its system by itself during the game. Left out, it never does. */
+  adapts?: boolean;
   /** Since 0.15.0. Left out, the bench shares the time as it always did. */
   iceTime?: IceTime;
   staff?: BenchStaff;

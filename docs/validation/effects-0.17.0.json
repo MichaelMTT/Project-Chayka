@@ -1,0 +1,386 @@
+{
+ "first": 0,
+ "engine": "blue-line-live 0.17.0",
+ "pairs": 400,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "forecheck: 2-1-2": {
+   "shotQuality": 0.3,
+   "wonDeep": 0.71,
+   "against": 0.34,
+   "xg": 0.17,
+   "xgPer100Attempts": 0.23,
+   "xgAgainst": 0.21,
+   "shotsAgainst": 1.84,
+   "hits": 3.06,
+   "takeaways": 0.97,
+   "carriedAgainst": 1.05,
+   "dumped": -0.95,
+   "zone": 0.11,
+   "penalties": 0.3,
+   "passPctAgainst": -0.3
+  },
+  "forecheck: 2-3": {
+   "wonShort": 0.11,
+   "shotsShort": 1.06,
+   "xgShort": 0.1,
+   "wonDeep": 0.46,
+   "ourFirstLine": 0.08,
+   "goals": 0.32,
+   "xg": 0.16,
+   "shots": 1.04,
+   "attempts": 1.88,
+   "hits": 4.5,
+   "takeaways": 0.64,
+   "carriedAgainst": -4.07,
+   "dumpedAgainst": -1.99,
+   "neutralTakeaways": 0.33,
+   "zone": 0.19,
+   "penalties": 0.32,
+   "passPct": 0.4,
+   "win": 0.06
+  },
+  "forecheck: 1-1-3": {
+   "blocksShort": -0.19,
+   "wonDeep": -0.6,
+   "xg": -0.15,
+   "xgAgainst": -0.1,
+   "shots": -1,
+   "shotsAgainst": -0.82,
+   "attempts": -2.03,
+   "hits": -1.15,
+   "takeaways": 0.45,
+   "neutralTakeaways": 0.78,
+   "carried": 1.98,
+   "dumped": 1.56,
+   "passPctAgainst": -0.64
+  },
+  "forecheck: 1-3-1": {
+   "wonDeep": -0.27,
+   "goals": -0.27,
+   "xg": -0.15,
+   "xgPer100Attempts": -0.14,
+   "shots": -0.96,
+   "attempts": -1.24,
+   "carriedAgainst": -0.92,
+   "neutralTakeaways": 0.24
+  },
+  "neutralZone: 1-3-1": {
+   "takeaways": 0.89,
+   "neutralTakeaways": 0.61,
+   "passPctAgainst": -0.23
+  },
+  "neutralZone: Left wing lock": {
+   "hits": -0.76,
+   "neutralTakeaways": 0.25,
+   "passPctAgainst": -0.31
+  },
+  "neutralZone: Aggressive gap": {
+   "blocksShort": -0.17,
+   "xgAgainst": 0.13,
+   "shotsAgainst": 0.81,
+   "takeaways": 0.76,
+   "carriedAgainst": 1.61,
+   "dumpedAgainst": -2.9,
+   "neutralTakeaways": 0.3,
+   "passPctAgainst": -0.54
+  },
+  "coverage: Man-to-man": {
+   "ourFirstLine": -0.06,
+   "theirFirstLine": 0.09,
+   "xgAgainst": 0.12,
+   "shotsAgainst": 0.91,
+   "blocks": -1.76,
+   "takeaways": 1.15,
+   "passPctAgainst": -0.8,
+   "win": -0.07
+  },
+  "coverage: Hybrid": {
+   "takeaways": 0.52,
+   "carried": -1.06,
+   "passPctAgainst": -0.57
+  },
+  "coverage: Collapse": {
+   "ourFirstLine": 0.08,
+   "xgAgainst": -0.13,
+   "shotsAgainst": -1.06,
+   "blocks": 1.62,
+   "carried": -1.3,
+   "dumped": -0.73,
+   "zone": -0.11,
+   "passPct": 0.32,
+   "passPctAgainst": 0.37
+  },
+  "offence: Overload": {
+   "xgPer100Attempts": 0.14,
+   "zone": -0.08,
+   "passPct": -0.39
+  },
+  "offence: Behind the net": {
+   "shotQuality": 0.36,
+   "xg": 0.14,
+   "xgPer100Attempts": 0.17,
+   "giveaways": -0.39,
+   "dumpedAgainst": 0.98,
+   "zone": -0.29,
+   "passPct": -0.62
+  },
+  "offence: Net-front": {
+   "ourFirstLine": 0.09,
+   "xg": 0.25,
+   "xgPer100Attempts": 0.22,
+   "shots": 1.64,
+   "attempts": 2.2,
+   "giveaways": -0.4,
+   "carriedAgainst": 1.25,
+   "zone": -0.28,
+   "passPct": -0.54
+  },
+  "offence: Point shots": {
+   "ourFirstLine": 0.06,
+   "xg": 0.2,
+   "shots": 1.35,
+   "attempts": 3.24,
+   "dumped": 0.72,
+   "zone": -0.16
+  },
+  "breakout: Up the boards": {
+   "ownZoneTakeawaysAgainst": -0.39,
+   "xgPer100Attempts": -0.13,
+   "shotsAgainst": -0.88,
+   "dumpedAgainst": -0.75,
+   "carried": 1.94,
+   "passPct": -0.3
+  },
+  "breakout: Stretch pass": {
+   "ownZoneGiveaways": -0.3,
+   "chancesAgainst": -0.12,
+   "theirFirstLine": -0.08,
+   "hitsAgainst": -0.86,
+   "xg": 0.16,
+   "shots": 1.14,
+   "attempts": 1.84,
+   "carriedAgainst": 2.66,
+   "dumpedAgainst": 1.05,
+   "carried": 7.14,
+   "dumped": 1.01,
+   "zone": 0.3,
+   "passPct": -2.61
+  },
+  "breakout: Reverse": {
+   "hitsAgainst": -1.01,
+   "carried": -0.95
+  },
+  "entry: Carry in": {
+   "xgPer100Attempts": -0.12,
+   "shots": 0.91,
+   "shotsAgainst": -0.89,
+   "attempts": 2.04,
+   "hits": -0.64,
+   "giveaways": 0.43,
+   "carried": 7.71,
+   "dumped": -10.26,
+   "zone": 0.24,
+   "passPct": -0.28
+  },
+  "entry: Dump and chase": {
+   "xgPer100Attempts": 0.14,
+   "shots": -1.29,
+   "attempts": -3.04,
+   "carried": -8.16,
+   "dumped": 11.05,
+   "zone": -0.28,
+   "passPct": 0.29
+  },
+  "entry: Drop pass": {
+   "carriedAgainst": -1.84,
+   "dumpedAgainst": -0.88,
+   "carried": 2.82,
+   "dumped": -6.36,
+   "passPct": -0.28,
+   "win": -0.08
+  },
+  "shooting: Work for the best chance": {
+   "shotQuality": 1.58,
+   "ppFar": -0.6,
+   "xgPer100Attempts": 0.84,
+   "shots": -3.33,
+   "attempts": -7.26,
+   "giveaways": 0.6,
+   "dumpedAgainst": -1.04,
+   "zone": 0.23
+  },
+  "shooting: Selective": {
+   "shotQuality": 0.99,
+   "blocksShort": -0.17,
+   "xgPer100Attempts": 0.51,
+   "shots": -2.3,
+   "attempts": -4.89,
+   "blocks": -0.61,
+   "zone": 0.19,
+   "ppAgainst": -0.1
+  },
+  "shooting: Shoot more": {
+   "shotQuality": -0.51,
+   "xgPer100Attempts": -0.38,
+   "shots": 1.72,
+   "attempts": 5.26,
+   "zone": -0.11
+  },
+  "shooting: Shoot on sight": {
+   "shotQuality": -1.04,
+   "ppFar": 0.75,
+   "ppShots": 1.2,
+   "xgPer100Attempts": -0.74,
+   "shots": 3.01,
+   "attempts": 9.41,
+   "dumpedAgainst": 0.79,
+   "zone": -0.31
+  },
+  "powerPlay: Umbrella": {
+   "shotQuality": -0.42,
+   "ppFar": 2.66,
+   "ppShots": 1.16,
+   "ppXg": -0.05,
+   "xgPer100Attempts": -0.17,
+   "shots": 1.03,
+   "attempts": 1.88,
+   "passPct": 0.32
+  },
+  "powerPlay: Overload": {
+   "chances": 0.2,
+   "ppFar": -0.29,
+   "xgPer100Attempts": 0.14
+  },
+  "penaltyKill: Diamond": {
+   "chancesAgainst": 0.13,
+   "blocksShort": 0.48,
+   "blocks": 0.54
+  },
+  "penaltyKill: Wedge": {},
+  "penaltyKill: Aggressive": {
+   "xgShort": 0.06,
+   "zone": -0.17
+  },
+  "everyone, shooting: Shoot less": {
+   "shotQuality": 1.18,
+   "ppFar": -0.7,
+   "ppShots": -0.89,
+   "xg": -0.16,
+   "xgPer100Attempts": 0.8,
+   "shots": -3.99,
+   "attempts": -9.83,
+   "giveaways": 0.4,
+   "takeaways": -0.49,
+   "carriedAgainst": -1.25,
+   "dumpedAgainst": -0.74,
+   "zone": 0.28
+  },
+  "everyone, shooting: Shoot more": {
+   "shotQuality": -0.76,
+   "ppFar": 0.46,
+   "ppShots": 0.81,
+   "xg": 0.11,
+   "xgPer100Attempts": -0.56,
+   "shots": 2.95,
+   "attempts": 8.65,
+   "zone": -0.28,
+   "passPct": 0.37
+  },
+  "everyone, risk: Safe plays": {
+   "ownZoneTakeawaysAgainst": -0.81,
+   "shotQuality": -0.57,
+   "blocksShort": -0.17,
+   "ourFirstLine": -0.06,
+   "xg": -0.12,
+   "xgPer100Attempts": -0.29,
+   "takeaways": -0.47,
+   "carriedAgainst": -0.96,
+   "dumpedAgainst": -1,
+   "carried": -3.15,
+   "dumped": -1.69,
+   "passPct": 0.64
+  },
+  "everyone, risk: Take risks": {
+   "ownZoneGiveaways": -0.19,
+   "ownZoneTakeawaysAgainst": 0.45,
+   "shotQuality": 0.26,
+   "xgPer100Attempts": 0.18,
+   "carriedAgainst": 1.88,
+   "dumpedAgainst": 1.34,
+   "zone": -0.1,
+   "passPct": -0.42
+  },
+  "everyone, physical: Avoid contact": {
+   "wonShort": -0.08,
+   "shotsShort": -1.89,
+   "xgShort": -0.16,
+   "blocksShort": -0.33,
+   "hits": -13.25,
+   "zone": -0.11,
+   "penalties": -0.79,
+   "ppAgainst": -0.18
+  },
+  "everyone, physical: Finish checks": {
+   "shotsShort": 1.73,
+   "xgShort": 0.15,
+   "blocksShort": 0.19,
+   "ourFirstLine": 0.07,
+   "hits": 14.15,
+   "zone": 0.16,
+   "penalties": 0.85,
+   "ppAgainst": 0.2
+  },
+  "everyone, shifts: Short shifts": {
+   "dumped": -0.67,
+   "passPct": -0.45
+  },
+  "everyone, shifts: Long shifts": {
+   "xg": 0.15,
+   "shots": 1.62,
+   "attempts": 2.88,
+   "zone": 0.1,
+   "passPct": 0.9
+  },
+  "first line plays fourth": {
+   "ourFirstLine": -0.06,
+   "theirFirstLine": 0.06,
+   "carried": -1,
+   "zone": -0.08
+  },
+  "first line tired": {
+   "chances": -0.12,
+   "chancesAgainst": 0.14,
+   "ourFirstLine": -0.2,
+   "theirFirstLine": 0.08,
+   "hitsAgainst": -0.65,
+   "goals": -0.31,
+   "against": 0.25,
+   "xg": -0.16,
+   "xgAgainst": 0.19,
+   "shots": -1.24,
+   "shotsAgainst": 1.09,
+   "attempts": -2.47,
+   "carried": -1.6,
+   "zone": -0.21,
+   "win": -0.09
+  },
+  "fourth line against their first line": {
+   "neutralTakeaways": -0.2,
+   "win": -0.07
+  },
+  "first line against their first line": {
+   "ourFirstLine": -0.06
+  },
+  "a defenseman at center and a center on defense": {
+   "ourFirstLine": -0.08,
+   "theirFirstLine": 0.06,
+   "goals": -0.28,
+   "xgAgainst": 0.09,
+   "win": -0.08
+  },
+  "backup in goal": {
+   "against": 0.25
+  }
+ }
+}

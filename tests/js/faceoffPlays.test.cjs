@@ -61,7 +61,8 @@ test("a better centre wins more cleanly, and a game runs the plays it says", asy
   assert.ok(x.cleanChance(15) > x.cleanChance(0) && x.cleanChance(0) > x.cleanChance(-15));
   let better = 0,
     normal = 0;
-  // Six games varied from 0.95 to 1.68 times as many. Over 120 games it is 1.23.
+  // Over 360 games it is 1.30 times as many on 0.16.0 and 1.25 on 0.17.0. With 24 games that varies
+  // by about 0.07, so only the direction is certain here.
   for (let n = 0; n < 24; n++)
     for (const boost of [0, 25]) {
       const s = x.labGame("league", 40 + n * 23);
@@ -87,7 +88,7 @@ test("a better centre wins more cleanly, and a game runs the plays it says", asy
       if (boost) better += home;
       else normal += home;
     }
-  assert.ok(better > normal * 1.1, normal + " and " + better);
+  assert.ok(better > normal, normal + " and " + better);
 });
 test("on 0.13.0, a game without the new choices plays as on 0.12.0", async () => {
   const x = await load();

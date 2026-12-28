@@ -14,13 +14,16 @@ export type Read = {
   /** Puck, in the club's frame */
   px: number;
   py: number;
+  /** The side the play is on, 1 or -1. It changes once the puck is well across. */
+  side: number;
+  /** Where the play is: 1 attacking, 0 neutral and -1 defending. Kept while the puck is on a line. */
+  zone: number;
   tactics: Tactics;
   plan: Plan;
   /** Skaters more than the other club */
   edge: number;
   count: number;
 };
-const side = (y: number) => (y >= 0 ? 1 : -1);
 
 const powerPlays: Record<Tactics["powerPlay"], Spot[]> = {
   // By unit order: point, left flank, bumper, right flank, net front
@@ -53,7 +56,7 @@ const ppOrder = [1, 2, 3, 0, 4, 5];
 
 export function attackSpot(slot: number, r: Read, inZone: boolean): Spot {
   const { px, py, tactics: t } = r,
-    s = side(py);
+    s = r.side;
   const back = slot === 3 || slot === 4,
     lane = [-25, 0, 25, -13, 13, 8][slot];
   if (inZone) {
@@ -96,8 +99,8 @@ export function attackSpot(slot: number, r: Read, inZone: boolean): Spot {
     if (t.offence === "Net-front")
       return (
         [
-          [83, s * 5],
-          [70, s * 10],
+          [79, s * 9],
+          [68, s * 10],
           [82, -s * 4],
         ] as Spot[]
       )[slot === 1 ? 1 : strong ? 0 : 2];
@@ -109,7 +112,7 @@ export function attackSpot(slot: number, r: Read, inZone: boolean): Spot {
       ] as Spot[]
     )[strong ? 0 : slot === 1 ? 1 : 2];
   }
-  if (px < -25) {
+  if (r.zone < 0) {
     // Breakout: wings on the boards, centre low in support, defenders as outlets.
     if (back) return [clamp(px - 4, -84, -30), slot === 3 ? -16 : 16];
     if (t.breakout === "Stretch pass" && slot !== 1)
@@ -128,10 +131,10 @@ export function defendSpot(place: number, r: Read): Spot {
   // An extra attacker defends as a winger.
   const slot = place === 5 ? 2 : place;
   const { px, py, tactics: t } = r,
-    s = side(py);
+    s = r.side;
   const back = slot === 3 || slot === 4,
     wing = slot === 0 || slot === 3 ? -1 : 1;
-  if (px < -25) {
+  if (r.zone < 0) {
     if (r.edge < 0) {
       // Slots 0, 1, 3 and 4 kill a penalty.
       const high = slot < 3;
@@ -162,14 +165,19 @@ export function defendSpot(place: number, r: Read): Spot {
     }
     const tight = t.coverage === "Collapse" || r.plan === "protect" ? 0.62 : 1;
     if (r.count <= 3) return slot === 1 ? [-70, py * 0.3] : back ? [-80, s * 3] : [-60, py * 0.5];
-    if (back)
-      return wing === s
-        ? [clamp(px - 4, -88, -74), clamp(py * 0.75, -26, 26) * tight]
-        : [-82, -s * 4];
-    if (slot === 1) return [-74, s * 7 * tight];
+    // Somebody always has the net front and somebody the slot, whoever went at the puck.
+    const near = s > 0 ? 4 : 3,
+      far = 7 - near,
+      weak = s > 0 ? 0 : 2;
+    const net = r.chaser === far ? (r.second === near ? 1 : near) : far;
+    const middle = net === 1 || r.chaser === 1 || r.second === 1 ? weak : 1;
+    if (slot === net) return [-83, -s * 2];
+    if (slot === middle) return [-71, s * 4 * tight];
+    if (back) return [clamp(px - 4, -88, -74), clamp(py * 0.75, -26, 26) * tight];
+    if (slot === 1) return [-74, s * 9 * tight];
     return tight < 1 ? [-68, wing * 11] : [-58, wing * 15 + s * 5];
   }
-  if (px > 25) {
+  if (r.zone > 0) {
     // Only assign support after the engine has selected the actual pressure forwards.
     if (r.count === 5 && r.edge === 0 && r.chaser !== undefined && r.chaser < 3) {
       const system = r.plan === "press" ? "2-1-2" : t.forecheck;
@@ -177,18 +185,18 @@ export function defendSpot(place: number, r: Read): Spot {
       if (r.second === undefined) {
         if (system === "1-2-2") return back ? [16, wing * 13] : [44, slot === left ? -20 : 20];
         if (system === "1-3-1") {
-          if (back) return slot === 3 ? [28, 0] : [8, 0];
-          return [28, slot === left ? -19 : 19];
+          if (back) return slot === 3 ? [22, 0] : [-6, 0];
+          return [22, slot === left ? -21 : 21];
         }
         if (system === "1-1-3") {
-          if (back) return [24, wing * 18];
+          if (back) return [14, wing * 19];
           // The nearer wing supports the checker, the weak side fills the back line.
           const strong = s < 0 ? left : r.chaser === 2 ? 1 : 2;
-          return slot === strong ? [48, s * 6] : [24, 0];
+          return slot === strong ? [42, s * 8] : [14, 0];
         }
       } else if (r.second < 3) {
-        if (system === "2-1-2") return back ? [16, wing * 13] : [48, -s * 6];
-        if (system === "2-3") return [px > 60 ? 34 : 20, back ? wing * 17 : 0];
+        if (system === "2-1-2") return back ? [32, wing * 15] : [56, -s * 4];
+        if (system === "2-3") return [px > 60 ? 38 : 20, back ? wing * 17 : 0];
       }
     }
     // Loose pucks, special teams and defensive pinches use the slot defaults.
@@ -246,6 +254,8 @@ export function defendSpot(place: number, r: Read): Spot {
   if (t.neutralZone === "Aggressive gap") return [px - 6, [-18, 2, 18, 0, 0, 0][slot] + py * 0.3];
   return [px - (slot === 1 ? 7 : 15), [-17, 0, 17, 0, 0, 0][slot] + py * 0.35];
 }
+/** How closely a defending place may follow a man: hardly at the net, more at the point. */
+export const leash = (spot: Spot) => (spot[0] < -80 ? 0.45 : spot[0] < -66 ? 0.55 : 0.6);
 /** Whom each slot marks in man coverage, as a slot of the other club. */
 export const marks = [4, 1, 3, 2, 0, 1];
 /** Behind and beside a faceoff dot, for everyone but the centre. */
