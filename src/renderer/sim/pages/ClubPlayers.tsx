@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
-import { clubName, clubOf, money, roster } from "../franchise/core.mts";
+import { clubName, clubOf, money, roster, shortDate } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { recordText } from "../franchise/records.mts";
+import { rivalOf, rivalText, tradesWith } from "../franchise/rivals.mts";
 import { playerOf } from "../franchise/secondCareers.mts";
 import type { League } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol, skaterCols } from "../ui/bits";
@@ -15,6 +16,9 @@ export function Players({ l }: { l: League }) {
   const chosen = useFranchise((s) => s.tab[clubKey]);
   const id = (l.clubs.find((c) => c.id === chosen) ?? l.clubs.find((c) => c.id !== l.user)!).id;
   const coach = l.staff.find((s) => s.clubId === id && s.role === "Head coach");
+  const rival = rivalOf(l, id),
+    past = tradesWith(l, id),
+    last = past.at(-1)?.date;
   const club = clubOf(l, id),
     cap = payroll(l, id),
     row = rowOf(l, id);
@@ -34,14 +38,21 @@ export function Players({ l }: { l: League }) {
             onChange={(v) => keep(clubKey, v)}
           />
           <span>
-            {recordText(row)}, {row.pts} points. {club.division}
-          </span>
-          <span className="fx-muted">
-            {club.plan}. {money(cap.space)} cap space
+            {recordText(row)}, {row.pts} points. {club.division}.{" "}
+            <span className="fx-muted">
+              {club.plan}. {money(cap.space)} cap space
+            </span>
           </span>
           {coach && (
             <span>
               Head coach {coach.name}, rated {coach.rating}
+            </span>
+          )}
+          {rival && (
+            <span>
+              {rivalText(rival)}.{" "}
+              {last &&
+                `${past.length} trade${past.length > 1 ? "s" : ""} with you, the last on ${shortDate(last)} ${last.slice(0, 4)}.`}
             </span>
           )}
         </div>

@@ -9,6 +9,7 @@ import {
   noteTrade,
   sideSums,
 } from "../franchise/pastTrades.mts";
+import { rivalOf, rivalText, tradesWith } from "../franchise/rivals.mts";
 import type { League, PastTrade, TradedPick, TradedPlayer } from "../franchise/types.mts";
 import { ClubCell, Person } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
@@ -71,7 +72,9 @@ export function PastTrades({ l }: { l: League }) {
 }
 function Detail({ l, t }: { l: League; t: PastTrade }) {
   const [got, gave] = [sideSums(t.players[1]), sideSums(t.players[0])],
-    ready = judgeDay(t) <= l.date;
+    ready = judgeDay(t) <= l.date,
+    rival = rivalOf(l, t.clubs[1]),
+    times = tradesWith(l, t.clubs[1]).length;
   return (
     <Panel title={`${fullDate(t.date)}, trade with ${clubName(clubOf(l, t.clubs[1]))}`}>
       <div className="fx-mocknotes" tabIndex={0} role="group" aria-label="The trade">
@@ -82,6 +85,11 @@ function Detail({ l, t }: { l: League; t: PastTrade }) {
             ? `Since then, playoffs included, the players you got have ${plural(got.points, "point")} in ${plural(got.gp, "game")}, and those you gave ${plural(gave.points, "point")} in ${plural(gave.gp, "game")}.`
             : `It is too early to judge this trade. Look again from ${fullDate(judgeDay(t))}.`}
         </p>
+        {rival && (
+          <p>
+            {rivalText(rival)}. You have made {plural(times, "trade")} with this club.
+          </p>
+        )}
         <Note l={l} t={t} />
         <Side l={l} title="You got" players={t.players[1]} picks={t.picks[1]} from={t.clubs[1]} />
         <Side l={l} title="You gave" players={t.players[0]} picks={t.picks[0]} from={t.clubs[0]} />

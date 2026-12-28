@@ -15,3 +15,9 @@ Code: `franchise/pastTrades.mts`, page: `pages/PastTrades.tsx` (League, History,
 `settlePicks` runs after the draft. It notes who was drafted with a traded pick and by whom. When a protected pick stays with its club, the pick a year later takes its place.
 
 After 365 days the page compares the two sides. It gives the numbers and no verdict.
+
+## Rival general managers
+
+`rivals.mts` names an invented general manager for every club the user does not run. When the user takes over another club, the old one gets a manager by itself. Names never match an agent's. The style says what `youthBias` already does: above a third the club prefers young players and draft picks, below minus a third proven players, else neither. With club preferences off nobody has one. `tradesWith` lists the user's trades with a club. Nothing is saved.
+
+M41 can build on it. Once managers can change clubs, who runs a club has to be saved.
