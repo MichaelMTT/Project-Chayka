@@ -25,6 +25,7 @@ import {
 import { payroll } from "../franchise/market.mts";
 import { isRestricted } from "../franchise/restricted.mts";
 import { onClock, turns } from "../franchise/scouting.mts";
+import { evenly } from "../franchise/scoutViews.mts";
 import { roundName } from "../franchise/season.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "./bits";
@@ -47,7 +48,7 @@ const Facts = ({ rows }: { rows: [string, ReactNode, boolean?][] }) => (
 const ending = (l: League) =>
   roster(l, l.user)
     .filter((p) => p.contract?.years === 1 && !p.contract.next)
-    .sort((a, b) => overall(b) - overall(a) || (a.id < b.id ? -1 : 1));
+    .sort((a, b) => overall(b) - overall(a) || evenly(a.id, b.id));
 /** Home when the club has no game to look forward to: what is going on, and the next step */
 export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?: () => void }) {
   const { busy } = useFranchise();
@@ -230,7 +231,7 @@ export function StagePanel({
   if (stage === "Free agency") {
     const best = Object.values(l.players)
       .filter((p) => p.status === "free")
-      .sort((a, b) => overall(b) - overall(a) || (a.id < b.id ? -1 : 1))
+      .sort((a, b) => overall(b) - overall(a) || evenly(a.id, b.id))
       .slice(0, 8);
     const rights = Object.values(l.players).filter(
       (p) => p.clubId === l.user && isRestricted(l, p),

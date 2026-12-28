@@ -1,0 +1,171 @@
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { clubName, clubOf } from "../franchise/core.mts";
+import { nameOf, nextTurn, roundBoard } from "../franchise/events.mts";
+import { nextPick, runDraft, type Turn } from "../franchise/scouting.mts";
+import type { League, Player } from "../franchise/types.mts";
+import { Panel } from "../ui/Layout";
+import { Crest, Pick } from "../ui/parts";
+import { Sure } from "../ui/Sure";
+import { act, openPlayer } from "../ui/store";
+import { Suggested, type useBoard } from "./ProspectBoard";
+import type { Row } from "./ProspectCompare";
+
+/** Whose turn it is, when the user picks next, and the ways to move on */
+export function DraftClock({ l, clock }: { l: League; clock: Turn }) {
+  const club = clubOf(l, clock.clubId),
+    mine = clock.clubId === l.user,
+    next = nextTurn(l),
+    last = l.draft!.made.at(-1);
+  return (
+    <section
+      className="fx-event fx-draftclock"
+      aria-label="On the clock"
+      style={{ "--home": club.field } as CSSProperties}
+    >
+      <Crest club={club} size={80} />
+      <div role="status">
+        <h2>
+          Round {clock.round}, pick {clock.overall}
+        </h2>
+        <p>
+          {mine ? "You are on the clock." : `${clubName(club)} are on the clock.`}{" "}
+          {next
+            ? `Your next pick is ${next.turn.overall}${mine ? "" : `, ${next.wait === 1 ? "right after this one" : `after ${next.wait} more picks`}`}.`
+            : mine
+              ? "This is your last pick."
+              : "You have no picks left."}
+          {last && l.players[last.playerId] && (
+            <>
+              {" "}
+              Last pick: {l.players[last.playerId].name}, {l.players[last.playerId].position}, to{" "}
+              {nameOf(l)(last.clubId)}.
+            </>
+          )}
+        </p>
+      </div>
+      <div className="fx-event-do">
+        {!mine && <button onClick={() => act((x) => nextPick(x))}>Next pick</button>}
+        {!mine && next && (
+          <button className="primary" onClick={() => act((x) => runDraft(x))}>
+            Go to my next pick
+          </button>
+        )}
+        <Sure
+          when={mine || !!next}
+          ask="Let the assistant make your remaining picks? Your shortlist comes first, in your order. After that your scouts decide."
+          yes="Finish the draft"
+          run={() => act((x) => runDraft(x, true), "The draft is over.")}
+        >
+          Finish the draft
+        </Sure>
+      </div>
+    </section>
+  );
+}
+/** A name that shrinks to an initial where the board is narrow */
+function Drafted({ p }: { p: Player }) {
+  const [first, ...rest] = p.name.split(" ");
+  return (
+    <button className="fx-name" aria-label={p.name} title={p.name} onClick={() => openPlayer(p.id)}>
+      {rest.length ? (
+        <>
+          {first[0]}
+          <span className="fx-first">{first.slice(1)}</span>
+          <span className="fx-dot">.</span> {rest.join(" ")}
+        </>
+      ) : (
+        p.name
+      )}
+    </button>
+  );
+}
+/** One round at a glance: who was taken, who is on the clock and which picks are the user's */
+export function DraftBoard({ l, start }: { l: League; start: number }) {
+  const [round, setRound] = useState(String(start));
+  const rounds = Array.from({ length: l.config.draftRounds }, (_, i) => String(i + 1));
+  const list = roundBoard(l, Number(round)),
+    name = nameOf(l);
+  const rows = Math.ceil(list.length / (list.length > 16 ? 4 : 2));
+  return (
+    <Panel
+      title="Draft board"
+      className="fx-draftboard"
+      more={
+        <Pick
+          label="Round"
+          value={round}
+          list={rounds}
+          names={Object.fromEntries(rounds.map((r) => [r, "Round " + r]))}
+          onChange={setRound}
+        />
+      }
+    >
+      <ol
+        className="fx-round"
+        aria-label={`Round ${round}`}
+        tabIndex={0}
+        style={{ gridTemplateRows: `repeat(${rows}, minmax(2.5rem, 1fr))` }}
+      >
+        {list.map((t) => (
+          <li
+            key={t.overall}
+            data-state={t.state}
+            data-mine={t.clubId === l.user || undefined}
+            aria-current={t.state === "now" ? "step" : undefined}
+          >
+            <b>{t.overall}</b>
+            <Crest club={clubOf(l, t.clubId)} size={26} />
+            <div>
+              {t.player ? (
+                <Drafted p={t.player} />
+              ) : (
+                <span>{t.state === "now" ? "On the clock" : name(t.clubId)}</span>
+              )}
+              <small>
+                {[
+                  t.player && `${name(t.clubId)}, ${t.player.position}`,
+                  t.state === "now" && name(t.clubId),
+                  t.original !== t.clubId && `from ${name(t.original)}`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </small>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+/** Who is left, as the scouts rank them or in the user's own order */
+export function Available({
+  l,
+  of,
+  action,
+}: {
+  l: League;
+  of: ReturnType<typeof useBoard>;
+  action: (r: Row) => ReactNode;
+}) {
+  const [by, setBy] = useState<"Scouts" | "Shortlist">("Scouts");
+  return (
+    <Panel
+      title="Best available"
+      more={
+        <Pick
+          label="Order"
+          value={by}
+          list={["Scouts", "Shortlist"] as const}
+          names={{ Scouts: "Your scouts", Shortlist: "Your shortlist" }}
+          onChange={setBy}
+        />
+      }
+    >
+      {by === "Shortlist" && !of.own.length ? (
+        <p className="fx-empty">Nobody on your shortlist is left.</p>
+      ) : (
+        <Suggested l={l} rows={by === "Scouts" ? of.board : of.own} action={action} />
+      )}
+    </Panel>
+  );
+}

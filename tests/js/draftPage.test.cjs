@@ -27,13 +27,16 @@ async function load() {
   );
   const { createElement } = await import("react"),
     { renderToStaticMarkup } = await import("react-dom/server");
-  const [{ Draft }, { Scouting }] = await Promise.all([
+  const [{ Draft }, { Scouting }, { useFranchise }] = await Promise.all([
     at("pages/Draft.tsx"),
     at("pages/Scouting.tsx"),
+    at("ui/store.ts"),
   ]);
   const draw = (Page) => (l) =>
     renderToStaticMarkup(createElement(Page, { l })).replaceAll("&#x27;", "'");
-  return { ...x, page: draw(Draft), scouting: draw(Scouting) };
+  // Pages drawn without a browser read the state the store began with.
+  const tab = (name) => void (useFranchise.getInitialState().tab.Draft = name);
+  return { ...x, page: draw(Draft), scouting: draw(Scouting), tab };
 }
 const count = (html, text) => html.split(text).length - 1;
 function league(x) {
@@ -62,6 +65,9 @@ test("a whole draft can be done on the draft page", async () => {
     const clock = x.onClock(l);
     html = x.page(l);
     assert.ok(html.includes(`Round ${clock.round}, pick ${clock.overall}`));
+    assert.match(html, /Draft board/);
+    assert.equal(count(html, "On the clock<"), 1, "one pick of the board is on the clock");
+    assert.equal(count(html, ">Next pick<"), clock.clubId === l.user ? 0 : 1);
     if (clock.clubId !== l.user) {
       assert.equal(count(html, 'aria-label="Draft '), 0, "nobody can be drafted out of turn");
       const left = own.some((t) => t.overall > clock.overall);
@@ -114,6 +120,7 @@ test("the draft page shows what the scouts report, never a prospect's true ratin
     x.watch(l, p, "scout", 65, 100);
     l.scouting.knowledge[p.id] = 100;
   }
+  x.tab("Prospects");
   const html = x.page(l);
   assert.match(html, />Confidence<\/button>/);
   const rows = html.match(/<tr[^>]*>.*?<\/tr>/g).filter((r) => r.includes("fx-name"));

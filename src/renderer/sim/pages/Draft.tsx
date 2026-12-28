@@ -1,20 +1,21 @@
 import { useState } from "react";
 import { clubName, clubOf, longDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
-import { draftPlayer, onClock, runDraft, turns, type Turn } from "../franchise/scouting.mts";
+import { draftPlayer, onClock, turns, type Turn } from "../franchise/scouting.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
-import { Sure } from "../ui/Sure";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Badge } from "../ui/PlayerCard";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { act, openPage, openPlayer, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
+import { Available, DraftBoard, DraftClock } from "./DraftBoard";
 import { ProspectList, Suggested, useBoard } from "./ProspectBoard";
 import { PicksHeld } from "./Scouting";
 import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
-const tabs = ["Prospects", "Compare", "Picks"] as const;
+const tabs = ["Board", "Prospects", "Compare", "Picks"] as const;
+const after = ["Board", "Picks"] as const;
 export function Draft({ l }: { l: League }) {
   const clock = onClock(l);
   return (
@@ -28,7 +29,6 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
   const [tab, setTab] = useTab("Draft", tabs);
   const of = useBoard(l);
   const mine = clock.clubId === l.user;
-  const next = turns(l).find((t) => t.overall > clock.overall && t.clubId === l.user);
   const draftButton = (r: Row) => (
     <button
       className="primary"
@@ -40,30 +40,7 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
   );
   return (
     <>
-      <div className="fx-clock" role="status">
-        <strong>
-          Round {clock.round}, pick {clock.overall}
-        </strong>
-        <span>
-          {mine
-            ? "You are on the clock."
-            : `${clubName(clubOf(l, clock.clubId))} are on the clock.`}{" "}
-          {next ? `Your next pick is ${next.overall}.` : !mine && "You have no picks left."}
-        </span>
-        {!mine && next && (
-          <button className="primary" onClick={() => act((x) => runDraft(x))}>
-            Go to my next pick
-          </button>
-        )}
-        <Sure
-          when={mine || !!next}
-          ask="Let the assistant make your remaining picks? Your shortlist comes first, in your order. After that your scouts decide."
-          yes="Finish the draft"
-          run={() => act((x) => runDraft(x, true), "The draft is over.")}
-        >
-          Finish the draft
-        </Sure>
-      </div>
+      <DraftClock l={l} clock={clock} />
       <Tabs
         label="Draft"
         list={tabs}
@@ -71,6 +48,12 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
         onChange={setTab}
         names={of.compared.length ? { Compare: `Compare (${of.compared.length})` } : undefined}
       />
+      {tab === "Board" && (
+        <Grid cols="minmax(0,2.4fr) minmax(16rem,1fr)">
+          <DraftBoard key={clock.round} l={l} start={clock.round} />
+          <Available l={l} of={of} action={mine ? draftButton : of.listButton} />
+        </Grid>
+      )}
       {tab === "Prospects" && (
         <Grid cols="minmax(0,3.4fr) minmax(18rem,1fr)">
           <ProspectList l={l} of={of} draft={mine ? draftButton : undefined} />
@@ -104,6 +87,7 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
   );
 }
 function Over({ l }: { l: League }) {
+  const [tab, setTab] = useTab("Draft", after);
   const unsigned = l.draft!.made.some(
     (m) => m.clubId === l.user && l.players[m.playerId]?.status === "rights",
   );
@@ -118,7 +102,14 @@ function Over({ l }: { l: League }) {
           </button>
         )}
       </div>
-      <Picks l={l} />
+      <Tabs label="Draft" list={after} value={tab} onChange={setTab} />
+      {tab === "Board" ? (
+        <Grid cols="minmax(0,1fr)">
+          <DraftBoard l={l} start={1} />
+        </Grid>
+      ) : (
+        <Picks l={l} />
+      )}
     </>
   );
 }

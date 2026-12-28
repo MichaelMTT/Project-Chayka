@@ -308,6 +308,15 @@ export function runDraft(l: League, all = false): League {
     take(n, t, t.clubId === n.user ? assistantsChoice(n) : clubsChoice(n, t));
   return n;
 }
+/** One pick of another club */
+export function nextPick(l: League): League {
+  const t = onClock(l);
+  if (!t) throw Error("The draft is not open.");
+  if (t.clubId === l.user) throw Error("You are on the clock.");
+  const n = structuredClone(l);
+  take(n, t, clubsChoice(n, t));
+  return n;
+}
 export function draftPlayer(l: League, playerId: string): League {
   const t = onClock(l);
   if (!t || t.clubId !== l.user) throw Error("You are not on the clock.");
