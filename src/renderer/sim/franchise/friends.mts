@@ -1,6 +1,7 @@
 import { addDays, ageOf, clubOf, quality, roster, tell } from "./core.mts";
 import { service, titles } from "./form.mts";
 import { FADES, leadersOf } from "./leaders.mts";
+import { activeMentor } from "./mentors.mts";
 import { outOfIt } from "./morale.mts";
 import { rated } from "./scale.mts";
 import type { Club, Deal, Feeling, League, Player } from "./types.mts";
@@ -57,15 +58,21 @@ export function friendsOf(l: League, clubId: string): Map<string, Friend[]> {
     };
   };
   return new Map(
-    team.map((p) => [
-      p.id,
-      team
+    team.map((p) => {
+      const mentor = activeMentor(l, p);
+      const close = team
         .filter((q) => q !== p)
         .map((q) => between(p, q))
-        .filter((f) => f.score >= CLOSE)
-        .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
-        .slice(0, CLOSEST),
-    ]),
+        .filter((f) => f.id !== mentor?.id && f.score >= CLOSE)
+        .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+      if (mentor) {
+        const friend = between(p, mentor);
+        friend.score = Math.max(CLOSE, friend.score);
+        friend.why.push("mentor");
+        close.unshift(friend);
+      }
+      return [p.id, close.slice(0, CLOSEST)];
+    }),
   );
 }
 

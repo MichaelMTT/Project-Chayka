@@ -1,5 +1,6 @@
 import { ageOf, bell, clamp, group, overall, roll, tell, promise, quality } from "./core.mts";
 import { form, trait } from "./form.mts";
+import { activeMentor, mentorSkill } from "./mentors.mts";
 import { lessons, skillAt, type Area } from "./specialities.mts";
 import { ceilingFrom, declineWith, teach } from "./staff.mts";
 import type { Focus, League, Player, Ratings } from "./types.mts";
@@ -120,7 +121,12 @@ const FOCUS = 2.2;
  * How a skater's growth is divided. The overall grows as fast with every division, so neither the
  * kind of player nor the focus makes anyone better, only different.
  */
-export function shares(p: Player, type: Kind, age: number): Record<Skill, number> {
+export function shares(
+  p: Player,
+  type: Kind,
+  age: number,
+  mentored?: Skill,
+): Record<Skill, number> {
   const spot = group(p.position) as "C" | "W" | "D",
     use = weights[spot],
     kind = isDefender(p) ? byDefender[type as DefenderKind] : byForward[type as ForwardKind],
@@ -141,6 +147,7 @@ export function shares(p: Player, type: Kind, age: number): Record<Skill, number
       (1 + (byAge[k] ?? 0) * late) *
       (focus.includes(k) ? FOCUS : 1) *
       ahead;
+    if (k === mentored) out[k] *= 1.4;
     sum += out[k] * (use[k] ?? 0);
   }
   for (const k of Object.keys(out) as Skill[]) out[k] /= sum;
@@ -289,6 +296,13 @@ export function develop(l: League, months = 1) {
     l.clubs.map((c) => [c.id, declineWith(skillAt(l, c.id, "Trainer", ["older players"]))]),
   );
   const kindIn = kinds(l);
+  const mentored = new Map<string, Skill>();
+  // Use the mentor's ratings at the start of the update, regardless of player order.
+  for (const p of Object.values(l.players)) {
+    const mentor = activeMentor(l, p);
+    const skill = mentor && mentorSkill(p, mentor);
+    if (skill) mentored.set(p.id, skill);
+  }
   for (const p of Object.values(l.players)) {
     if (p.status === "retired") continue;
     const age = ageOf(l, p),
@@ -323,7 +337,7 @@ export function develop(l: League, months = 1) {
     // A good trainer keeps older players fit for longer.
     const fit = trainers.get(p.clubId!) ?? 1;
     const fade = (Math.min(2.6, past * 0.4) * own.fade * fit * months * step(ovr)) / 12;
-    const share = kind && grow ? shares(p, kind, age) : null;
+    const share = kind && grow ? shares(p, kind, age, mentored.get(p.id)) : null;
     for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
       if (goalie !== (k === "goaltending")) continue;
       const up = grow * (share ? share[k as Skill] : 1);

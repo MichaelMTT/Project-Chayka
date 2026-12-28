@@ -1832,3 +1832,15 @@ table.fx-spread {
 .fx-briefing-answer > .fx-counsel {
   padding-top: 0.2rem;
 }
+.fx-planoption {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: min(26rem, 100%);
+}
+.fx-planoption label,
+.fx-planoption select {
+  min-width: 0;
+  max-width: 100%;
+}
