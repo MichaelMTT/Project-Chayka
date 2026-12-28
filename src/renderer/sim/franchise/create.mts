@@ -47,7 +47,7 @@ export const defaultConfig = (): Config => ({
   games: 84,
   nhlRules: true,
   clubIdentity: true,
-  officeVersion: 1,
+  officeVersion: 2,
   cap: 104_000_000,
   floor: 76_900_000,
   minimum: 850_000,
@@ -358,7 +358,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 8,
+    schema: 9,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },

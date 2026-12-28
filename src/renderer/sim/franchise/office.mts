@@ -1,6 +1,7 @@
 import {
   ageOn,
   ageOf,
+  available,
   clamp,
   clubOf,
   daysBetween,
@@ -139,6 +140,7 @@ export function payDay(l: League) {
     Math.round((sum * day) / days) - Math.round((sum * (day - 1)) / days);
   for (const [k, sum] of Object.entries(wages(l))) o.book.out[k as "players"] += part(sum);
   o.book.in.league += part(leagueShare(l));
+  if (o.owner && l.date === seasonDates(l.season).deadline) ownerUpdate(l, "Trade deadline");
 }
 /** Files the gate of a home game, and what the result does to the interest in the club. */
 export function clubGame(l: League, g: Game, played: Record<string, { toi: number }> = {}) {
@@ -164,6 +166,11 @@ export function clubGame(l: League, g: Game, played: Record<string, { toi: numbe
     });
   }
   const row = standings(l).find((r) => r.clubId === l.user)!;
+  if (o.owner && !g.series) {
+    if (o.mandate?.choice === "Open") o.mandate.choice = "Accepted";
+    if (row.gp === 20) ownerUpdate(l, "Game 20");
+    if (row.gp === Math.ceil(l.config.games / 2)) ownerUpdate(l, "Midseason");
+  }
   // A few games say little, so the club starts from an average record.
   const rate = (row.pts + 11) / (row.gp * 2 + 20);
   const target = clamp(50 + (rate - 0.55) * 160 - (o.price - 1) * 30, 5, 95);
@@ -214,6 +221,122 @@ const lastPlace = (l: League) =>
   (l.history[0]?.standings.findIndex((r) => r.clubId === l.user) ?? -1) + 1;
 /** Trust lost when the club falls three places or more and misses the playoffs */
 export const fallCost = 8;
+type Stage = NonNullable<Office["updates"]>[number]["stage"];
+function prepareMandate(l: League, o: Office) {
+  // Short schedules have no distinct game 20 and midseason reviews.
+  if (l.config.officeVersion !== 2 || l.config.games <= 40) return;
+  const level = (salt: number) => 1 + Math.floor(trait(l.config.seed + "-" + l.user, salt) * 3);
+  const owner = (o.owner ??= {
+    patience: level(81),
+    ambition: level(82),
+    spending: level(83),
+    involvement: level(84),
+    priority: (["Development", "Attendance", "Results"] as const)[level(85) - 1],
+  });
+  o.updates ??= [];
+  const club = clubOf(l, l.user);
+  if (!o.mandate || l.season >= o.mandate.start + o.mandate.years) {
+    const rank = lastPlace(l);
+    if (o.mandate && rank)
+      club.plan =
+        rank <= l.config.playoffClubs
+          ? "Contending"
+          : rank > l.clubs.length * 0.75
+            ? "Rebuilding"
+            : "Building";
+    o.mandate = {
+      start: l.season,
+      years: owner.patience === 3 ? 3 : 2,
+      plan: club.plan,
+      choice: "Open",
+      cost: owner.involvement + 1,
+    };
+  }
+}
+export function canAgree(l: League) {
+  const o = l.office;
+  return !!(
+    o?.mandate?.choice === "Open" &&
+    o.mandate.start === l.season &&
+    o.goals.length &&
+    (l.phase === "Training camp" || l.phase === "Regular season") &&
+    !l.schedule.some((g) => g.result && !g.series && [g.home, g.away].includes(l.user))
+  );
+}
+export const counterRoom = (l: League) => Math.round(l.config.cap * 0.02);
+export function acceptMandate(l: League, counter: boolean) {
+  if (!canAgree(l)) throw Error("The agreement is closed.");
+  const n = structuredClone(l),
+    o = n.office!,
+    m = o.mandate!;
+  m.choice = counter ? "Countered" : "Accepted";
+  if (counter) {
+    o.trust = Math.max(0, o.trust - m.cost);
+    o.goals.find((g) => g.kind === "result")!.target -= counterRoom(n);
+  }
+  tell(
+    n,
+    "Club",
+    "Owner agreement",
+    m.plan +
+      " for " +
+      m.years +
+      " seasons. " +
+      (counter
+        ? "The owner gives you " +
+          money(counterRoom(n)) +
+          " more room on the annual result for " +
+          m.cost +
+          " trust."
+        : "The original targets stand."),
+  );
+  return n;
+}
+export function ownerUpdate(l: League, stage: Stage) {
+  const o = l.office;
+  if (
+    !o?.updates ||
+    !o.mandate ||
+    !o.goals.length ||
+    o.updates.some((r) => r.season === l.season && r.stage === stage)
+  )
+    return;
+  if (o.mandate.choice === "Open") o.mandate.choice = "Accepted";
+  const text = o.goals.map((g) => goalText(g) + " — " + goalNow(l, g).text).join(". ") + ".";
+  o.updates.unshift({ stage, season: l.season, text });
+  if (stage !== "Final")
+    tell(l, "Club", "Owner review · " + stage, text + " Trust is settled after the final.");
+}
+export function reviewChange(l: League, g: Goal) {
+  const o = officeOf(l),
+    now = goalNow(l, g);
+  if (now.met) return g.worth;
+  if (!o.owner) return -g.worth;
+  let credit = 0;
+  switch (g.kind) {
+    case "place":
+      credit = now.value > 0 ? 1 - (now.value - g.target) / Math.max(3, l.clubs.length * 0.25) : 0;
+      break;
+    case "rounds":
+      credit = goalNow(l, { ...g, kind: "playoffs", target: 1 }).met ? 0.5 : 0;
+      break;
+    case "playoffs":
+      credit = 0;
+      break;
+    case "result":
+      credit = 1 - (g.target - now.value) / (0.1 * l.config.cap);
+      break;
+    case "crowd":
+      credit = 1 - (g.target - now.value) / 0.15;
+      break;
+    case "young":
+      credit = now.value / g.target;
+      break;
+  }
+  const loss = g.worth * (1 - (o.owner.patience - 1) * 0.1);
+  return Math.min(g.worth - 1, Math.round((g.worth + loss) * clamp(credit, 0, 1) - loss));
+}
+
 /** Three goals for a season, from what the club looks able to do on the day they are set */
 export function setGoals(l: League) {
   const o = (l.office ??= officeOf(l));
@@ -243,38 +366,95 @@ export function setGoals(l: League) {
   });
   // The third one differs from year to year and does not touch the career's luck.
   const third = trait(l.id + l.season, 73);
-  if (third < 0.5) {
-    const now = crowdFor(l, 1) - 0.02;
-    goals.push({ kind: "crowd", target: Math.round(clamp(now, 0.6, 0.97) * 100) / 100, worth: 6 });
-  } else {
-    // Only those who are good enough to dress count, and nobody is asked to rush a prospect.
-    const own = roster(l, l.user),
-      young = [
-        [["C", "LW", "RW"], 12],
-        [["LD", "RD"], 6],
-        [["G"], 1],
-      ].reduce(
-        (n, [places, size]) =>
-          n +
-          own
-            .filter((p) => (places as string[]).includes(p.position))
-            .sort((a, b) => quality(b) - quality(a))
-            .slice(0, size as number)
-            .filter((p) => ageOf(l, p) <= 22).length,
-        0,
-      );
-    goals.push({
-      kind: "young",
-      target: Math.round((l.config.games * clamp(young * 0.5, 0.15, 2)) / 5) * 5,
-      worth: 6,
-    });
+  prepareMandate(l, o);
+  if (!o.owner) {
+    if (third < 0.5) {
+      const now = crowdFor(l, 1) - 0.02;
+      goals.push({
+        kind: "crowd",
+        target: Math.round(clamp(now, 0.6, 0.97) * 100) / 100,
+        worth: 6,
+      });
+    } else {
+      // Only those who are good enough to dress count, and nobody is asked to rush a prospect.
+      const own = roster(l, l.user),
+        young = [
+          [["C", "LW", "RW"], 12],
+          [["LD", "RD"], 6],
+          [["G"], 1],
+        ].reduce(
+          (n, [places, size]) =>
+            n +
+            own
+              .filter((p) => (places as string[]).includes(p.position))
+              .sort((a, b) => quality(b) - quality(a))
+              .slice(0, size as number)
+              .filter((p) => ageOf(l, p) <= 22).length,
+          0,
+        );
+      goals.push({
+        kind: "young",
+        target: Math.round((l.config.games * clamp(young * 0.5, 0.15, 2)) / 5) * 5,
+        worth: 6,
+      });
+    }
+  } else if (o.mandate) {
+    const a = o.owner,
+      m = o.mandate,
+      year = l.season - m.start;
+    const push =
+      m.plan === "Contending" ||
+      (m.plan === "Building" && (year === m.years - 1 || place <= spots));
+    goals[0] = push
+      ? {
+          kind:
+            m.plan === "Contending" && a.ambition === 3 && place <= spots / 2
+              ? "rounds"
+              : "playoffs",
+          target: 1,
+          worth: a.priority === "Results" ? 18 : 14,
+        }
+      : {
+          kind: "place",
+          target: Math.min(size - 1, Math.max(spots + 1, place + 2 - a.ambition - year)),
+          worth: m.plan === "Rebuilding" ? 8 : 12,
+        };
+    goals[1].target -=
+      (a.spending - 2) * step * 2 + (m.choice === "Countered" ? counterRoom(l) : 0);
+    const end = seasonDates(l.season).playoffs;
+    const active = roster(l, l.user)
+      .filter((p) => available(l, p))
+      .sort((a, b) => quality(b) - quality(a));
+    const youth = [
+      ...active.filter((p) => ["C", "LW", "RW"].includes(p.position)).slice(0, 12),
+      ...active.filter((p) => ["LD", "RD"].includes(p.position)).slice(0, 6),
+      ...active.filter((p) => p.position === "G").slice(0, 1),
+    ].filter((p) => ageOn(p.birth, end) <= 22);
+    const develop =
+      youth.length &&
+      (m.plan === "Rebuilding" ||
+        a.priority === "Development" ||
+        (a.priority !== "Attendance" && third >= 0.5));
+    goals[2] = develop
+      ? {
+          kind: "young",
+          target: Math.max(1, Math.round(l.config.games * Math.min(2, youth.length * 0.4))),
+          worth: a.priority === "Development" ? 12 : 8,
+        }
+      : {
+          kind: "crowd",
+          target: Math.round(clamp(crowdFor(l, 1) - 0.02, 0.6, 0.97) * 100) / 100,
+          worth: a.priority === "Attendance" ? 10 : 6,
+        };
   }
   o.goals = goals;
   tell(
     l,
     "Club",
     "The owner's goals for the season",
-    goals.map((g) => goalText(g)).join(". ") + ".",
+    goals.map((g) => goalText(g)).join(". ") +
+      "." +
+      (canAgree(l) ? " Review the agreement on the Owner page before the first game." : ""),
   );
 }
 const ordinal = (n: number) =>
@@ -360,11 +540,12 @@ export function goalNow(l: League, g: Goal): { value: number; text: string; met:
 export function reviewSeason(l: League, champion: string) {
   const o = (l.office ??= officeOf(l)),
     before = o.trust;
+  ownerUpdate(l, "Final");
   const goals = o.goals.map((g) => {
     const { met, text } = goalNow(l, g);
-    return { ...g, met, text };
+    return { ...g, met, text, ...(o.owner && { change: reviewChange(l, g) }) };
   });
-  let trust = before + goals.reduce((n, g) => n + (g.met ? g.worth : -g.worth), 0);
+  let trust = before + goals.reduce((n, g) => n + (g.change ?? (g.met ? g.worth : -g.worth)), 0);
   if (champion === l.user) trust += 20;
   const { cap } = l.config,
     now = balance(o.book);
@@ -372,13 +553,13 @@ export function reviewSeason(l: League, champion: string) {
   const last = lastPlace(l),
     place = standings(l).findIndex((r) => r.clubId === l.user) + 1;
   const played = l.series.some((s) => s.clubs.includes(l.user));
-  if (last && !played && place - last >= 3) {
+  if (!o.owner && last && !played && place - last >= 3) {
     trust -= fallCost;
     settled = ` The club fell from ${ordinal(last)} to ${ordinal(place)}, which cost ${fallCost} trust.`;
   }
   if (now < 0) {
     o.book.in.owner = -now;
-    trust -= 8;
+    if (!o.owner) trust -= 8;
     settled += ` The owner paid ${money(-now)} to cover the club's debt.`;
   } else if (now > cap * economy.most) {
     o.book.out.payout = Math.round(now - cap * economy.most);
@@ -422,7 +603,11 @@ export function openOffice(l: League) {
 }
 /** What the owner lets the club spend on staff in a season */
 export const staffBudget = (l: League) =>
-  Math.round((l.config.cap * (0.03 + officeOf(l).trust * 0.0005)) / 50_000) * 50_000;
+  Math.round(
+    (l.config.cap *
+      (0.03 + officeOf(l).trust * 0.0005 + ((l.office?.owner?.spending ?? 2) - 2) * 0.005)) /
+      50_000,
+  ) * 50_000;
 export const trustText = (v: number) =>
   v >= 80
     ? "Full support"

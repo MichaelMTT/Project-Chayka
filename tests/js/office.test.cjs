@@ -282,3 +282,88 @@ test("M34: beta.22 keeps existing goals and career scoring, invalid credits fail
   l.office.youthGames = -1;
   assert.throws(() => x.checkLeague(l));
 });
+
+const fullSeason = (x) =>
+  x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 84, seed: 11 });
+test("M35: patient rebuilds, contenders and a camp counter with a real cost", async () => {
+  const x = await load(),
+    l = fullSeason(x),
+    c = x.clubOf(l, l.user);
+  assert.deepEqual(l.office.owner, fullSeason(x).office.owner);
+  assert.ok(l.office.owner);
+  c.plan = "Rebuilding";
+  delete l.office.mandate;
+  for (const p of x.roster(l, l.user)) p.birth = "1997-01-01";
+  x.setGoals(l);
+  assert.equal(l.office.goals[0].kind, "place");
+  assert.ok(l.office.goals[0].target > 4);
+  assert.ok(!l.office.goals.some((g) => g.kind === "young"));
+  const n = x.acceptMandate(l, true);
+  assert.ok(n.office.trust < l.office.trust);
+  assert.ok(n.office.goals[1].target < l.office.goals[1].target);
+  assert.throws(() => x.acceptMandate(n, true));
+  const first = structuredClone(n.office.mandate);
+  n.season++;
+  x.newBooks(n);
+  assert.equal(n.office.mandate.start, first.start);
+  assert.equal(n.office.mandate.choice, "Countered");
+  assert.deepEqual(n.office.owner, l.office.owner);
+  c.plan = "Contending";
+  delete l.office.mandate;
+  x.setGoals(l);
+  assert.ok(["rounds", "playoffs"].includes(l.office.goals[0].kind));
+  assert.equal(x.acceptMandate(l, false).office.trust, l.office.trust);
+});
+test("M35: reviews are unique, give partial credit, never double charge debt and survive a save", async () => {
+  const x = await load(),
+    l = fullSeason(x);
+  const n = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.deepEqual(n.office.owner, l.office.owner);
+  for (const stage of ["Game 20", "Midseason", "Trade deadline"]) {
+    x.ownerUpdate(l, stage);
+    x.ownerUpdate(l, stage);
+  }
+  assert.equal(l.office.updates.length, 3);
+  assert.equal(l.office.trust, 60);
+  assert.throws(() => x.acceptMandate(l, true));
+  l.office.youthGames = 9;
+  l.office.goals = [{ kind: "young", target: 10, worth: 10 }];
+  l.office.book.open = -1e6;
+  x.reviewSeason(l, "elsewhere");
+  assert.ok(l.office.trust > 60 && l.office.trust < 70);
+  assert.equal(l.office.updates.length, 4);
+  assert.equal(l.office.reviews[0].goals[0].change, l.office.trust - 60);
+  const invalid = structuredClone(n);
+  invalid.office.owner.patience = -1;
+  assert.throws(() => x.checkLeague(invalid));
+});
+test("M35: beta.25 keeps annual reviews and prices", async () => {
+  const x = await load(),
+    l = x.createLeague({
+      ...x.defaultConfig(),
+      clubs: 8,
+      playoffClubs: 4,
+      games: 84,
+      officeVersion: 1,
+    });
+  l.schema = 8;
+  const n = x.checkLeague(x.upgrade(l));
+  x.setGoals(n);
+  assert.equal(n.office.owner, undefined);
+  assert.equal(n.config.officeVersion, 1);
+});
+
+test("M35: playing the calendar accepts the default and records the checkpoints", async () => {
+  const x = await load();
+  let l = fullSeason(x);
+  for (let i = 0; i < 9 && l.office.updates.length < 3; i++)
+    l = (await x.advance(l, x.quickEngine, "month")).league;
+  assert.equal(l.office.mandate.choice, "Accepted");
+  assert.deepEqual(
+    l.office.updates
+      .map((u) => u.stage)
+      .reverse()
+      .slice(0, 3),
+    ["Game 20", "Midseason", "Trade deadline"],
+  );
+});

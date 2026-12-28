@@ -248,7 +248,7 @@ export type Config = {
   /** Varied: `capGrowth` is the average, and each year differs. Left out means the same every year. */
   nhlRules?: boolean;
   clubIdentity?: boolean;
-  officeVersion?: 1;
+  officeVersion?: 1 | 2;
   capPath?: "Steady" | "Varied";
   /** Lets the user change contracts directly */
   commissioner?: boolean;
@@ -406,6 +406,25 @@ export type Goal = {
 };
 /** Money and owner of the user's club, from office.mts */
 export type Office = {
+  owner?: {
+    patience: number;
+    ambition: number;
+    spending: number;
+    involvement: number;
+    priority: "Development" | "Attendance" | "Results";
+  };
+  mandate?: {
+    start: number;
+    years: number;
+    plan: Club["plan"];
+    choice: "Open" | "Accepted" | "Countered";
+    cost: number;
+  };
+  updates?: {
+    season: number;
+    stage: "Game 20" | "Midseason" | "Trade deadline" | "Final";
+    text: string;
+  }[];
   youthGames?: number;
   /** Ticket price against the usual one */
   price: number;
@@ -418,7 +437,7 @@ export type Office = {
   goals: Goal[];
   reviews: {
     season: number;
-    goals: (Goal & { met: boolean; text: string })[];
+    goals: (Goal & { met: boolean; text: string; change?: number })[];
     trust: number;
     champion: boolean;
   }[];
@@ -426,7 +445,7 @@ export type Office = {
   home: { id: string; crowd: number; income: number }[];
 };
 export type League = {
-  schema: 8;
+  schema: 9;
   id: string;
   config: Config;
   /** Where the roster came from */
