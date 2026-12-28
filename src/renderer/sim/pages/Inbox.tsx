@@ -1,7 +1,10 @@
 import { ArrowLeftRight, Binoculars, FileText, HeartPulse, Shield, Trophy } from "lucide-react";
+import { useMemo } from "react";
 import { addDays, clubName, longDate, shortDate } from "../franchise/core.mts";
 import { questionOf } from "../franchise/agenda.mts";
 import { briefing, type BriefingItem } from "../franchise/briefing.mts";
+import { counsel, type Opinion } from "../franchise/counsel.mts";
+import { digest, type ClubNews } from "../franchise/digest.mts";
 import {
   aroundLeague,
   named,
@@ -55,7 +58,8 @@ export function Inbox({ l }: { l: League }) {
   const [kind, setKind] = useTab("Inbox", kinds);
   const id = useFranchise((s) => s.tab[open]);
   const unread = l.news.filter((n) => !n.read).length;
-  const week = briefing(l);
+  const week = useMemo(() => briefing(l), [l]);
+  const decisions = useMemo(() => [...week.items, ...week.overflow], [week]);
   // The newest message is open until another is chosen, and stays unread until then.
   const picked = l.news.find((n) => String(n.id) === id);
   const now = picked;
@@ -90,7 +94,7 @@ export function Inbox({ l }: { l: League }) {
       </Top>
       {kind === "Decisions" ? (
         <Panel title="This week" className="fx-fill">
-          <BriefingList l={l} items={[...week.items, ...week.overflow]} next={week.next} />
+          <BriefingList l={l} items={decisions} next={week.next} />
         </Panel>
       ) : list.length ? (
         <div className="fx-grid fx-inbox">
@@ -262,7 +266,8 @@ function Linked(o: { l: League; text: string; players: Player[]; clubs: Club[] }
 /** The top of the home page: this week's decisions, then the newest messages */
 export function HomeInbox({ l }: { l: League }) {
   const unread = l.news.filter((n) => !n.read).length,
-    week = briefing(l);
+    week = useMemo(() => briefing(l), [l]),
+    clubNews = useMemo(() => digest(l), [l]);
   // Calendar can open the trade desk. Other decisions need the controls or links in Inbox.
   const calendar = week.overflow.every((item) => item.id === "deadline");
   return (
@@ -278,7 +283,7 @@ export function HomeInbox({ l }: { l: League }) {
             <span className="fx-count">{week.items.length + week.more}</span>
           )}
         </h3>
-        <BriefingList l={l} items={week.items} next={week.next} />
+        <BriefingList l={l} items={week.items} next={week.next} compact />
         {week.more > 0 && (
           <button
             className="fx-name"
@@ -292,7 +297,7 @@ export function HomeInbox({ l }: { l: League }) {
         <Latest
           l={l}
           title="Your club"
-          list={l.news.filter((n) => !aroundLeague(n))}
+          list={clubNews}
           none="Nothing yet. News about your club arrives here."
         />
         <Latest
@@ -309,11 +314,14 @@ function BriefingList({
   l,
   items,
   next,
+  compact = false,
 }: {
   l: League;
   items: BriefingItem[];
   next: ReturnType<typeof briefing>["next"];
+  compact?: boolean;
 }) {
+  const opinions = useMemo(() => items.map((item) => counsel(l, item)), [l, items]);
   if (!items.length)
     return (
       <p className="fx-muted">
@@ -323,13 +331,16 @@ function BriefingList({
   const tomorrow = addDays(l.date, 1);
   return (
     <div className="fx-answers">
-      {items.map((item) => {
+      {items.map((item, i) => {
         const when = item.until === l.date ? "today" : item.until === tomorrow ? "tomorrow" : "";
         const note = (
-          <p className="fx-muted">
-            Last day <time dateTime={item.until}>{shortDate(item.until)}</time>
-            {when && ` (${when})`}. {item.reason}
-          </p>
+          <>
+            <p className="fx-muted">
+              Last day <time dateTime={item.until}>{shortDate(item.until)}</time>
+              {when && ` (${when})`}. {item.reason}
+            </p>
+            <Opinions list={opinions[i]} compact={compact} />
+          </>
         );
         return "question" in item ? (
           <div className="fx-briefing-answer" key={item.id}>
@@ -349,7 +360,30 @@ function BriefingList({
     </div>
   );
 }
-function Latest(o: { l: League; title: string; list: News[]; none: string }) {
+function Opinions({ list, compact }: { list: Opinion[]; compact: boolean }) {
+  const first = list[0];
+  const other =
+    first?.yes === undefined
+      ? undefined
+      : list.find((a) => a.yes !== undefined && a.yes !== first.yes);
+  return (compact ? list.slice(0, 1) : list).map((a) => (
+    <p className="fx-muted fx-counsel" key={a.role}>
+      {a.staff ? (
+        <>
+          <strong>
+            {a.role}
+            {a.yes === undefined ? "" : a.yes ? " · Yes" : " · No"}.
+          </strong>{" "}
+          {a.text}
+          {compact && other && ` The ${other.role.toLowerCase()} disagrees.`}
+        </>
+      ) : (
+        `You have no ${a.role.toLowerCase()} to ask.${a.text ? ` ${a.text}` : ""}`
+      )}
+    </p>
+  ));
+}
+function Latest(o: { l: League; title: string; list: ClubNews[]; none: string }) {
   return (
     <div>
       <h3>{o.title}</h3>
@@ -362,7 +396,10 @@ function Latest(o: { l: League; title: string; list: News[]; none: string }) {
                 <strong>
                   <button
                     onClick={() => {
-                      if (!n.read) act((x) => read(x, (m) => m.id === n.id));
+                      if (!n.read) {
+                        const ids = new Set(n.messageIds ?? [n.id]);
+                        act((x) => read(x, (m) => ids.has(m.id)));
+                      }
                       openSubject(subjectOf(o.l, n));
                     }}
                   >
