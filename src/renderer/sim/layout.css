@@ -1797,6 +1797,14 @@ table.fx-spread {
 .fx-panel .fx-mocknotes > * + * {
   margin-top: 0.7rem;
 }
+.fx-close {
+  display: grid;
+  gap: 0.4rem;
+}
+.fx-close li {
+  display: grid;
+  gap: 0.1rem;
+}
 .fx-went {
   display: inline-flex;
   gap: 0.4rem;

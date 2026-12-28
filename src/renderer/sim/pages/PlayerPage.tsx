@@ -14,6 +14,7 @@ import {
 import { leagueValues } from "../analytics/value.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { awardsOf } from "../franchise/form.mts";
+import { friendsOf } from "../franchise/friends.mts";
 import { leadership, letterOf } from "../franchise/leaders.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
 import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
@@ -52,7 +53,7 @@ import {
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
-import { span } from "../ui/bits";
+import { Person, span } from "../ui/bits";
 import { Outside } from "./World";
 import { Peers } from "./ProspectBoard";
 import { recallKey } from "./RecallAdvice";
@@ -65,6 +66,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const mine = p.clubId === l.user;
   const offers = (mine || p.status === "free") && !pool;
   const mood = moraleReasons(l, p);
+  const close = p.clubId && p.status === "club" ? friendsOf(l, p.clubId).get(p.id)! : [];
   const goalie = p.position === "G";
   // Opened from the extension list, the page moves straight on to the next player.
   const working = useFranchise((s) => s.page === "Contracts" && s.tab.Contracts === "Extensions");
@@ -411,10 +413,31 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                 {natureOf(p)}: {natures[natureOf(p)]}
               </p>
               <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
+              {mood.map(
+                (r) =>
+                  r.note && (
+                    <p key={r.label} className="fx-muted">
+                      {r.note}
+                    </p>
+                  ),
+              )}
               {mine && mood.some((r) => r.help) && (
                 <p className="fx-muted">
                   What helps: {[...new Set(mood.flatMap((r) => r.help ?? []))].join(" ")}
                 </p>
+              )}
+              {close.length > 0 && (
+                <>
+                  <h3>Closest teammates</h3>
+                  <ul className="fx-close">
+                    {close.map((f) => (
+                      <li key={f.id}>
+                        <Person l={l} id={f.id} />
+                        <span className="fx-muted">{f.why.join(", ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </Panel>
           )}

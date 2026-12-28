@@ -36,6 +36,7 @@ import {
   usualClause,
   willing,
 } from "./clauses.mts";
+import { feelTrade } from "./friends.mts";
 import { awardsOf, form, service, titles, trait } from "./form.mts";
 import { newStart } from "./morale.mts";
 import {
@@ -622,7 +623,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
     );
     if (winner) {
       // The next claim must see this player's full cap hit and roster spot.
-      if (l.config.clubIdentity && l.config.nhlRules) l.waivers = l.waivers.filter(q => q !== w);
+      if (l.config.clubIdentity && l.config.nhlRules) l.waivers = l.waivers.filter((q) => q !== w);
       p.clubId = winner;
       p.status = "club";
       freshNumber(l, p);
@@ -1106,6 +1107,7 @@ export function trade(l: League, d: Deal, byUser = true) {
 }
 export function swap(l: League, d: Deal) {
   const { auto } = project(l, d);
+  feelTrade(l, d);
   const text = [0, 1].map(
     (i) =>
       [

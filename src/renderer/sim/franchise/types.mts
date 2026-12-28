@@ -205,6 +205,8 @@ export type Leaders = {
   /** The last captain who left during a season */
   left?: { id: string; date: string };
 };
+/** Why someone minds or likes a trade, and whose trade it was */
+export type Feeling = { why: "friend" | "selling" | "buying" | "leaders"; id: string };
 export type Club = {
   id: string;
   city: string;
@@ -229,6 +231,8 @@ export type Club = {
   plan: "Contending" | "Building" | "Rebuilding";
   /** Who wears a letter. Left out until the first Monday. See leaders.mts. */
   leaders?: Leaders;
+  /** Trades of the last two months and who minds them, by player id. See friends.mts. */
+  trades?: { date: string; sent: string[]; by: Record<string, Feeling> }[];
   /** Recent games each line and pair has played together, by sorted player ids */
   together: Record<string, number>;
 };
