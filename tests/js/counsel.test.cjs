@@ -266,3 +266,18 @@ test("recall advice keeps the Part 1 results for 36 affiliate players across thr
     assert.equal(createHash("sha256").update(JSON.stringify(views)).digest("hex"), expected);
   }
 });
+
+test("with a goalie hurt, the coach still says where an outgoing player plays", async () => {
+  const x = await load();
+  for (const saved of [true, false]) {
+    const l = league(x);
+    const club = l.clubs.find((c) => c.id === l.user);
+    club.lines = saved ? x.bestLines(l, club) : null;
+    const out = l.players[x.bestLines(l, club).forwards[0][1]];
+    const into = x.roster(l, foe(l)).find((p) => p.position === "C");
+    const goalie = x.roster(l, l.user).find((p) => p.position === "G");
+    goalie.injury = { description: "Lower-body injury", until: x.addDays(l.date, 20) };
+    const view = trade(x, l, deal(l, [into.id], [out.id]));
+    assert.ok(view.text.includes(`${out.name} plays on line 1.`), view.text);
+  }
+});

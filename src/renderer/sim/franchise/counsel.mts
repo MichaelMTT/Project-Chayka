@@ -123,13 +123,17 @@ function trade(l: League, deal: Deal) {
             : moved
               ? "Your lineup is about the same."
               : "This trade does not change your lineup.";
-      const current = outgoing.length ? repairLines(l, clubOf(l, l.user)).lines : null;
+      // When somebody is missing the club has no lines today, so use those it plays when all are fit.
+      const club = clubOf(l, l.user);
+      const current = outgoing.length
+        ? (repairLines(l, club).lines ?? repairLines(fitRoster(l), club).lines)
+        : null;
       return {
         ...(yes !== undefined && { yes }),
         text:
           text +
           (lines ? describe(strongest(l, incoming), lines, true) : "") +
-          describe(strongest(l, outgoing), current, false) +
+          (current ? describe(strongest(l, outgoing), current, false) : "") +
           absences,
       };
     }),
