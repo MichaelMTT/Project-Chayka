@@ -108,10 +108,21 @@ module.exports.play = async (win) => {
     `await press("Roster"); await press("Lines");
      const hero = () => document.querySelector(".fx-spot-hero")?.innerText;
      const hover = el => el.dispatchEvent(new MouseEvent("mouseover", {bubbles:true}));
-     document.querySelector(".le-spot").click(); await wait(180);
+     const slots=()=>[...document.querySelectorAll(".le-spot")];
+     const bounds=()=>slots().map(el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.width,r.height]});
+     const before=bounds();
+     const stable=()=>bounds().every((rect,i)=>rect.every((v,j)=>Math.abs(v-before[i][j])<1));
+     hover(slots()[1]); await wait(140);
+     if(!stable())throw Error("Hover moved the lines");
+     slots()[0].click(); await wait(180);
+     if(!stable())throw Error("Choosing a player resized the lines");
      const held = hero();
      hover(document.querySelectorAll(".le-spot")[3]); await wait(140);
      if (!held || held !== hero()) throw Error("Hover changed the player being moved");
+     if(!stable())throw Error("The selected line moved");
+     await press("Cancel");await press("Power play");
+     if(slots().length!==10||slots().some(el=>{const name=el.querySelector("small + span");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
+     await press("Even strength");
      await press("Transactions");
      for (let side of [0,1]) for (let j of [0,1,2,3,-1,-2,-3,-4]) {
        [...document.querySelectorAll(".fx-assets")[side].querySelectorAll("input")].at(j).click();

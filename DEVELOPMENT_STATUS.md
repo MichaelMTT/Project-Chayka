@@ -4,9 +4,11 @@ Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching
 
 M34 follows beta.22. New careers set owner targets after the market is known, use actual playoff qualification and retain youth games earned on the club. Existing careers keep their prior rules. The shared plan lists the remaining ownership and business work.
 
-M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 delegates ticket pricing and adds a seasonal staff investment request. M49 checks CPU rosters during training camp. M43 is next. Measure movement on the Lines page in Electron and check the layout rules in `sim.css` and `layout.css`.
+M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 delegates ticket pricing and adds a seasonal staff investment request. M49 checks CPU rosters during training camp. M43 stabilizes line selection. M50 is next. Check injury estimates in `lines.mts` and `market.mts` against `medical.mts`.
 
 ## Works, and was checked
+
+- M43 passed typecheck, 597 tests and Electron smoke. All four line views held their position during hover, selection and keyboard focus at four window sizes with and without artwork. Full power play names fit their boxes. Dragging between units was not tested.
 
 - M49 passed typecheck, 562 tests and smoke. The 24th roster spot came from an injured player counting again between camp and opening night. The live career lab ran 8,379 games across four careers of four 84-game seasons. All 112 CPU opening checks passed. Four 32-team starts added 124 clean checks. No manual season playthrough.
 
