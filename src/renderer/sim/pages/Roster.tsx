@@ -19,6 +19,7 @@ import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { bestLines, repairLines, setLines, sittingOut } from "../franchise/lines.mts";
 import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
 import { IceTime } from "./IceTime";
+import { RecallAdvice, recallKey } from "./RecallAdvice";
 import { RosterPlan } from "./RosterPlan";
 import { coaching, nextUserGame } from "../franchise/season.mts";
 import {
@@ -255,7 +256,14 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     value: () => null,
     show: ({ p }) =>
       minors ? (
-        <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled.`)}>Call up</button>
+        <span className="fx-pair">
+          <button aria-label={`Ask staff about ${p.name}`} onClick={() => keep(recallKey, p.id)}>
+            Ask
+          </button>
+          <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled.`)}>
+            Call up
+          </button>
+        </span>
       ) : l.waivers.some((w) => w.playerId === p.id) ? (
         <span className="fx-muted">On waivers</span>
       ) : (
@@ -308,8 +316,10 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
   const shown = rows.filter(
     (r) => atPosition(r.p, pos.value) && (kind !== "Skaters" || r.p.position !== "G"),
   );
+  const asked = useFranchise((s) => (minors ? s.tab[recallKey] : ""));
   return (
     <div className="fx-fill">
+      {list.some((p) => p.id === asked) && <RecallAdvice l={l} id={asked} />}
       <div className="fx-actions">
         <Tabs
           label="Player columns"
