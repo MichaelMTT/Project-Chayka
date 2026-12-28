@@ -44,6 +44,7 @@ import { Grid, Panel, Top } from "../ui/Layout";
 import { Sure } from "../ui/Sure";
 import { Injuries } from "../ui/Medical";
 import { LineEditor } from "../ui/LineEditor";
+import { PeakTable } from "../ui/Peaks";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
 import { atPosition } from "../franchise/positions.mts";
@@ -367,7 +368,9 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     </div>
   );
 }
+const shows = ["This season", "History"] as const;
 function Development({ l }: { l: League }) {
+  const [show, setShow] = useState<(typeof shows)[number]>("This season");
   const list = Object.values(l.players).filter(
     (p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status),
   );
@@ -378,8 +381,25 @@ function Development({ l }: { l: League }) {
       return { learns, peak: middle };
     });
   type Row = { p: Player };
+  const pick = <Pick label="Show" value={show} list={shows} onChange={setShow} />;
+  if (show === "History")
+    return (
+      <>
+        <div className="fx-actions">
+          {pick}
+          <span className="fx-muted">
+            The potential your staff expected at each training camp. It stays as it was written, so
+            you can see how it held up. Point at one for the overall and what they saw the season
+            before, or open the player for the full list.
+            {!l.scouting.peaks && " The first ones come at the next camp."}
+          </span>
+        </div>
+        <PeakTable l={l} list={list} />
+      </>
+    );
   return (
     <>
+      <div className="fx-actions">{pick}</div>
       <p className="fx-muted">
         Players develop five times a year: January 1, March 1, the end of the season, June 20 and
         training camp, which counts most. Skater coaching {Math.round(coaching(l, l.user, false))},

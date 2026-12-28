@@ -3,6 +3,7 @@ import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts
 import { iceProblem } from "./iceTime.mts";
 import { promiseNames } from "./promises.mts";
 import type { Archive, League } from "./types.mts";
+import { validPeaks } from "./peaks.mts";
 import { SCHEMA, upgrade } from "./upgrade.mts";
 
 /**
@@ -201,7 +202,13 @@ export function checkLeague(v: unknown): League {
     !/^\d{4}-\d\d-\d\d$/.test(l.date)
   )
     fail("Data is missing.");
-  const { views, drafted } = l.scouting;
+  if (
+    Object.values(l.players).some(
+      (p) => p?.away !== undefined && (!Number.isSafeInteger(p.away) || p.away < 0 || p.away > 366),
+    )
+  )
+    fail("The days a player was hurt are damaged.");
+  const { views, drafted, peaks } = l.scouting;
   if (
     views !== undefined &&
     (!isRecord(views) ||
@@ -221,6 +228,14 @@ export function checkLeague(v: unknown): League {
       ))
   )
     fail("A draft-day scouting report is damaged.");
+  if (
+    peaks !== undefined &&
+    (!isRecord(peaks) ||
+      Object.entries(peaks).some(
+        ([id, years]) => !Object.hasOwn(l.players, id) || !validPeaks(years, l.season),
+      ))
+  )
+    fail("The development history is damaged.");
   for (const c of l.clubs)
     if (c.workload !== undefined && ![45, 55, 62, "own"].includes(c.workload))
       fail("A goalie workload is damaged.");
