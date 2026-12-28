@@ -61,14 +61,22 @@ export const lowball = 0.18;
 /** What negotiations that end without a deal cost: on the least the player takes, and in morale */
 export const failure = { heat: 0.03, morale: 4 } as const;
 const most = { heat: 0.1 } as const;
-/** The least comes from another club's offer, and the most from the highest salary there is. */
-export type Bounds = { rival?: number; most?: number };
+/**
+ * The least comes from another club's offer, and the most from the highest salary there is. `rounds`
+ * is how many more offers the agent sits through at the start.
+ */
+export type Bounds = { rival?: number; most?: number; rounds?: number };
+/** Offers an agent sits through. Even one who does not like the club hears two. */
+export function patienceOf(p: Player, more = 0) {
+  const { rounds } = styles[agentOf(p)];
+  return Math.max(2, rounds[0] + Math.round(trait(p.id, 43) * rounds[1]) + more);
+}
 /** Where the player stands: what they ask for now, and the least they would take. */
 export function stance(
   p: Player,
   talk: Talk | undefined,
   entry: boolean,
-  { rival = 0, most = Infinity }: Bounds = {},
+  { rival = 0, most = Infinity, rounds = 0 }: Bounds = {},
 ) {
   const heat = talk?.heat ?? 0,
     style = styles[agentOf(p)];
@@ -78,7 +86,7 @@ export function stance(
   return {
     demand: Math.min(most, Math.max(reserve, talk?.at ?? open)),
     reserve,
-    patience: talk?.patience ?? style.rounds[0] + Math.round(trait(p.id, 43) * style.rounds[1]),
+    patience: talk?.patience ?? patienceOf(p, rounds),
   };
 }
 export type Round = { accept: boolean; ended: boolean; insult: boolean; talk: Talk };

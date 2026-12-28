@@ -40,7 +40,22 @@ An agent's view of your club runs from -100 to 100 and follows from what you did
 | Negotiations that failed | -15 |
 | Broke a promise | -40 |
 
-Talks with one player within 60 days leave one mark, the worst. Everything fades over two years. From 8 the view is good and from 40 very good, and the same below zero. `League.agents` keeps the events, nothing else. So far the view is only shown: prices and answers do not depend on it. The sizes are our own design.
+Talks with one player within 60 days leave one mark, the worst. Everything fades over two years. From 8 the view is good and from 40 very good, and the same below zero. `League.agents` keeps the events, nothing else. The sizes are our own design.
+
+The view counts when you negotiate (`swayOn`, used by `talksWith` and `offerContract`):
+
+| View | Price | Offers the agent hears |
+| --- | --- | --- |
+| Very good | -3% | one more |
+| Good | -2% | one more |
+| Poor | +2% | one fewer, at least two |
+| Very poor | +3% | one fewer, at least two |
+
+The page names the reason that weighs most, with its date. Nothing counts twice. A promise broken to this player already raises the price by 10%, and offers that were too low raise it through `heat`. While they do, the agent's view leaves them out for this player and still counts them for the other clients. `asks` does not know the view, so arbitration, qualifying offers, offer sheets and other clubs are not affected. Entry-level contracts are not either.
+
+`League.pastOffers` keeps your last eight offers to a player for two years, with the answer and what was asked in return (`offers.mts`).
+
+Measured on 200 players with a manager who raises an offer step by step from 94% of the price: 184 sign with a neutral agent for 97.3% of the price. With a good view 200 sign for 96.0%, with a poor one 132 for 98.4%, and with a very poor one 120 for 99.1%. Over two or three seasons in three careers, the memory changed what the same manager paid by 0.2 to 0.4% of salaries.
 
 ## Promises
 

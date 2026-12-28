@@ -512,6 +512,18 @@ export type AgentNote = {
   /** For when the player is no longer in the career */
   name: string;
 };
+/** An offer by the user to a player, and the answer. See offers.mts. */
+export type PastOffer = {
+  date: string;
+  salary: number;
+  years: number;
+  clause?: ClauseKind;
+  promise?: PromiseKind;
+  /** "ended": the agent ended negotiations */
+  answer: "accept" | "counter" | "insult" | "ended";
+  /** What the agent asked for in return */
+  want?: { salary: number; years: number };
+};
 export type League = {
   schema: 11;
   id: string;
@@ -575,6 +587,8 @@ export type League = {
   bids?: Bid[];
   /** What the agents remember about the user's club, oldest first */
   agents?: AgentNote[];
+  /** The user's offers by player, oldest first */
+  pastOffers?: Record<string, PastOffer[]>;
   scouting: {
     knowledge: Record<string, number>;
     assigned: Record<string, string>;
