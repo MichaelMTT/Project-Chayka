@@ -1,12 +1,14 @@
 # Development status
 
-Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching, beta.23 J22 movement and tactics (live 0.17.0). J23, the game screen with the ice first, is built. M32 adds the December 27 roster snapshot, team preferences and manual saving. See [M32 validation](docs/validation/M32.md) for sources, model limits and measurements.
+Last updated 2026-12-28. Beta.21 includes J20 game drawing and J21 live coaching, beta.23 J22 movement and tactics (live 0.17.0). J23, the game screen with the ice first, is built. M32 adds the December 27 roster snapshot, team preferences and manual saving. See [M32 validation](docs/validation/M32.md) for sources, model limits and measurements.
 
 M34 follows beta.22. New careers set owner targets after the market is known, use actual playoff qualification and retain youth games earned on the club. Existing careers keep their prior rules. The shared plan lists the remaining ownership and business work.
 
-M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 delegates ticket pricing and adds a seasonal staff investment request. M49 checks CPU rosters during training camp. M43 stabilizes line selection. M50 uses medical estimates in line errors. M44 adds a fourth draft year to standard careers and explains unavailable picks. M45 is next in `match/playback.mts`, `MatchCentre.tsx` and preference storage.
+M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 delegates ticket pricing and adds a seasonal staff investment request. M49 checks CPU rosters during training camp. M43 stabilizes line selection. M50 uses medical estimates in line errors. M44 adds a fourth draft year to standard careers and explains unavailable picks. M45 saves viewer preferences on the device. No career migration.
 
 ## Works, and was checked
+
+- M45 passed typecheck, 611 tests and smoke. Electron restored preferences in a second exhibition and after restart with and without club art. Checked 1× and 16× across four sizes. Did not try an installed upgrade or manually play a full career game.
 
 - M44 passed typecheck, 609 tests, smoke, five draft rollovers and 3,922 games across 20 short seasons. Camp cap checks now catch expiring injury relief. A 32-team start showed 28 picks per club at four window sizes. Real opening pick transfers are unverified. See M51.
 
@@ -60,7 +62,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M11 merged in beta.19. Public Actions runs succeeded. Next are M28, the remaining M24 measurements and M33 for opening payroll differences. See `docs/TEAM_PLAN.md`.
+- M11 merged in beta.19. Public Actions runs succeeded. Next is M46 in `match/MatchCentre.tsx`, `pages/GamePage.tsx` and `ui/store.ts`. Coordinate Home links with jsim19. M33 and M51 follow. See `docs/TEAM_PLAN.md`.
 - Live 0.14.0 (M22) plays at NHL 2024–25 levels: goals, shots, save percentage, power play and goals by defensemen. Numbers: `docs/SIMULATION_REALISM.md`. `tunelab.mjs` still prints the NHL 27 column.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 

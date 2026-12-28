@@ -18,6 +18,7 @@ import {
 } from "../franchise/storage.mts";
 import type { Archive, Deal, Game, League } from "../franchise/types.mts";
 import { MatchController } from "../match/controller.mts";
+import { playbackOptions } from "../match/preferences.mts";
 import type { Mode } from "../match/playback.mts";
 
 export const pages = [
@@ -389,11 +390,11 @@ export function closeMatch() {
 }
 const titleOf = (l: League, g: Game) =>
   (g.series ? "Playoffs" : l.config.name) + ", " + longDate(g.date);
-export const watchGame = (game: Game, mode: Mode = "Full match") =>
+export const watchGame = (game: Game) =>
   start(async () => {
     const l = get().league!;
     const side: Side | null = game.home === l.user ? "home" : game.away === l.user ? "away" : null;
-    const match = await MatchController.open(engine(), setupFor(l, game), { mode });
+    const match = await MatchController.open(engine(), setupFor(l, game), playbackOptions());
     return { match, title: titleOf(l, game), side, game };
   });
 export async function finishGame() {
@@ -420,7 +421,11 @@ export async function reopen(
   const a = await loadGame(l.id, gameId);
   if (!a)
     throw Error("This game has no recording. Only your own games and the world juniors keep one.");
-  return MatchController.open(await verify(a, engineFor), a.setup, { log: a.log, ...options });
+  return MatchController.open(await verify(a, engineFor), a.setup, {
+    log: a.log,
+    ...playbackOptions(),
+    ...options,
+  });
 }
 export const replayGame = (game: Pick<Game, "id" | "date">) =>
   start(async () => ({
@@ -430,7 +435,7 @@ export const replayGame = (game: Pick<Game, "id" | "date">) =>
   }));
 export const demo = (setup: MatchSetup) =>
   start(async () => ({
-    match: await MatchController.open(engine(), setup),
+    match: await MatchController.open(engine(), setup, playbackOptions()),
     title: "Exhibition. Nothing is saved",
     side: "home",
   }));

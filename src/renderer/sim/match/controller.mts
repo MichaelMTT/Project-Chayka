@@ -29,7 +29,13 @@ type Order = {
 /** When a coaching change showed on the ice, or that a newer one took its place first */
 export type Effect = { t: number; period: number; clock: number } | "replaced";
 const pause = (ms = 0) => new Promise((done) => setTimeout(done, ms));
-type Options = { log?: TimedCommand[]; mode?: Mode; speed?: number; autoReplay?: boolean };
+type Options = {
+  log?: TimedCommand[];
+  mode?: Mode;
+  speed?: number;
+  autoReplay?: boolean;
+  whistles?: boolean;
+};
 /**
  * Runs one match for the screen: keeps the engine a little ahead of the viewer, moves the viewing
  * time and passes coaching commands on. It holds no hockey logic.
@@ -92,6 +98,7 @@ export class MatchController {
     this.mode = options.mode ?? "Full match";
     this.speed = options.speed ?? 4;
     this.autoReplay = options.autoReplay ?? true;
+    this.whistles = !this.recorded && (options.whistles ?? false);
   }
   subscribe = (f: () => void) => {
     this.#listeners.add(f);
@@ -265,7 +272,8 @@ export class MatchController {
     this.#tell();
   }
   setSpeed(speed: number) {
-    this.speed = Math.min(speeds.at(-1)!, Math.max(speeds[0], speed));
+    // Automated playback can still run faster than the viewer menu.
+    this.speed = Math.min(120, Math.max(speeds[0], speed));
     void this.#pump();
     this.#tell();
   }

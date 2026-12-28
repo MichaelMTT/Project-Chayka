@@ -17,7 +17,11 @@ export const modeNames: Record<Mode, string> = {
   "Goals only": "Goals only",
   Instant: "Instant simulation",
 };
-export const speeds = [1, 2, 4, 8, 16, 30, 60, 120] as const;
+export const speeds = [0.5, 1, 1.25, 1.5, 1.75, 2, 4, 8, 16] as const;
+export function stepSpeed(speed: number, by: 1 | -1) {
+  const i = speeds.findIndex((s) => s === speed);
+  return speeds[Math.max(0, Math.min(speeds.length - 1, i + by))];
+}
 const least: Record<Mode, number> = {
   "Full match": 0,
   Comprehensive: 1,

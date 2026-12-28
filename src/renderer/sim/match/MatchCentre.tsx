@@ -25,7 +25,8 @@ import { Bench } from "./Bench";
 import { changesOf, say, sheetNow, unitOn } from "./orders.mts";
 import { Coach } from "./Coach";
 import type { MatchController } from "./controller.mts";
-import { modeNames, modes, speeds } from "./playback.mts";
+import { modeNames, modes, speeds, stepSpeed } from "./playback.mts";
+import { rememberPlayback } from "./preferences.mts";
 import { leaving } from "./pose.mts";
 import { cameras, defaultView, Rink, type View } from "./Rink";
 
@@ -69,10 +70,11 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
   const state = match.state()!;
   const shot = match.shot();
   const events = match.events();
-  const faster = (by: number) =>
-    match.setSpeed(
-      speeds[Math.max(0, Math.min(speeds.length - 1, speeds.indexOf(match.speed as 1) + by))],
-    );
+  const setSpeed = (speed: number) => {
+    match.setSpeed(speed);
+    rememberPlayback({ speed });
+  };
+  const faster = (by: 1 | -1) => setSpeed(stepSpeed(match.speed, by));
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -250,14 +252,17 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
               value={String(match.speed)}
               list={speeds.map(String)}
               names={Object.fromEntries(speeds.map((s) => [s, s + "×"]))}
-              onChange={(v) => match.setSpeed(+v)}
+              onChange={(v) => setSpeed(+v)}
             />
             <Pick
               label="Show"
               value={match.mode}
               list={modes}
               names={modeNames}
-              onChange={(v) => match.setMode(v)}
+              onChange={(mode) => {
+                match.setMode(mode);
+                rememberPlayback({ mode });
+              }}
             />
             <Pick
               label="Camera"
@@ -292,6 +297,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
                     checked={match.autoReplay}
                     onChange={(e) => {
                       match.autoReplay = e.target.checked;
+                      rememberPlayback({ autoReplay: match.autoReplay });
                       change({});
                     }}
                   />
