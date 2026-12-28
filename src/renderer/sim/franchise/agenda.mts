@@ -67,8 +67,8 @@ export const questionOf = (l: League, n: News) =>
   n.playerId
     ? questions(l).find((q) => q.players.includes(n.playerId!) && asking[q.kind].test(n.title))
     : undefined;
-/** Everything with a date besides games: the league's year, and what waits for the user. */
-export function agenda(l: League): Entry[] {
+/** The league's season dates, separate from player events. */
+export function seasonEntries(l: League): Entry[] {
   const d = seasonDates(l.season),
     out: Entry[] = [];
   const add = (date: string, short: string, text: string, about?: Subject) =>
@@ -90,6 +90,14 @@ export function agenda(l: League): Entry[] {
   );
   add(d.camp, "Camp", "Training camp opens.", page("Roster", "Players"));
   add(seasonDates(l.season + 1).open, "Opening night", "The next regular season starts.");
+  return out;
+}
+
+/** Everything with a date besides games: the league's year, and what waits for the user. */
+export function agenda(l: League): Entry[] {
+  const out = seasonEntries(l);
+  const add = (date: string, short: string, text: string, about?: Subject) =>
+    void out.push({ date, short, text, ...(about && { about }) });
   for (const date of Object.keys(growthDays(l.season)))
     add(date, "Development", "Ratings of players are updated.", page("Roster", "Development"));
 
