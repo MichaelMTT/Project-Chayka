@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, Fragment } from "react";
-import { ScoreGrid, TeamStats, PlayerLines } from "../match/MatchCentre";
+import { decisionGoal } from "../franchise/decisionGoal.mts";
+import { periodsOf } from "../franchise/recap.mts";
+import { FinalDetails, FinalScore, TeamStats, PlayerLines } from "../match/MatchCentre";
 import type { MatchController } from "../match/controller.mts";
 import { Moments } from "../match/Moments";
 import { Reports, periodName } from "../analytics/charts";
@@ -12,7 +14,7 @@ import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { Badge, PlayerList } from "../ui/PlayerCard";
 import { Person } from "../ui/bits";
-import { back, go, reopen, replayGame, useFranchise } from "../ui/store";
+import { closeRecap, openSeries, back, go, reopen, replayGame } from "../ui/store";
 
 /** Loads a stored game and runs it to the end so every report can read it. */
 export function useFinishedGame(gameId: string | null) {
@@ -78,13 +80,14 @@ function Feedback({ match, side }: { match: MatchController; side: "home" | "awa
     </Grid>
   );
 }
-export function GamePage({ l, game }: { l: League; game: Game }) {
+export function GamePage({ l, game, news }: { l: League; game: Game; news?: () => void }) {
   const r = game.result!;
   const own = [game.home, game.away].includes(l.user);
   const { match, error } = useFinishedGame(own ? game.id : null);
-  const [tab, setTab] = useState<"Summary" | "Moments" | "Players" | "Analytics">("Summary");
+  const winner = match?.report && decisionGoal(match.report);
+  const [tab, setTab] = useState<"Summary" | "Moments" | "Box score" | "Analytics">("Summary");
   // Always the end of the game, wherever a moment on the Moments tab has gone.
-  const state = match?.tape.state(match.tape.end);
+  const state = match?.report?.final;
   return (
     <main className="work fx-page">
       <Top
@@ -102,14 +105,24 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
           match && (
             <Tabs
               label="Game report"
-              list={["Summary", "Moments", "Players", "Analytics"] as const}
+              list={["Summary", "Moments", "Box score", "Analytics"] as const}
               value={tab}
               onChange={setTab}
             />
           )
         }
       >
-        <button onClick={back}>Back</button>
+        {game.series && l.series.some((s) => s.id === game.series) && (
+          <button onClick={() => openSeries(game.series!)}>Series</button>
+        )}
+        {news ? (
+          <>
+            <button onClick={news}>Club news</button>
+            <button onClick={closeRecap}>Close</button>
+          </>
+        ) : (
+          <button onClick={back}>Back</button>
+        )}
         {own && (
           <button className="primary" disabled={!match} onClick={() => void replayGame(game)}>
             Watch the game
@@ -127,7 +140,7 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
           <Grid rows="minmax(0,2fr) minmax(0,1fr)">
             <Panel title="Scoring">
               {r.goals.length ? (
-                <table className="fx-table fx-spread">
+                <table className="fx-table">
                   <tbody>
                     {r.goals.map((g, i) => (
                       <tr key={i}>
@@ -140,13 +153,16 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
                             {clubOf(l, g.clubId).short}
                           </span>
                         </td>
-                        <td data-text className="fx-scorer">
+                        <td data-text className="fx-scorer" style={{ whiteSpace: "normal" }}>
                           {l.players[g.player] && (
                             <Badge l={l} p={l.players[g.player]} size="small" />
                           )}
                           <Person l={l} id={g.player} />
-                          <span className="fx-muted">
-                            {g.assists.length ? " from " : " unassisted"}
+                          {winner && !winner.shootout && winner.index === i && (
+                            <strong> · Game winner</strong>
+                          )}
+                          <span className="fx-muted" style={{ display: "block" }}>
+                            {g.assists.length ? "From " : "Unassisted"}
                             {g.assists.map((a, i) => (
                               <Fragment key={a}>
                                 {i > 0 && ", "}
@@ -174,9 +190,14 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
             </Panel>
           </Grid>
           <Panel title="Team statistics">
+            <FinalScore
+              periods={periodsOf(game)}
+              score={r.score}
+              clubs={[clubOf(l, game.home).short, clubOf(l, game.away).short]}
+            />
             {state && match ? (
               <>
-                <ScoreGrid state={state} setup={match.setup} />
+                <FinalDetails match={match} />
                 <TeamStats state={state} setup={match.setup} />
               </>
             ) : (
@@ -201,7 +222,7 @@ export function GamePage({ l, game }: { l: League; game: Game }) {
         </Grid>
       )}
       {tab === "Moments" && match && <Moments match={match} user={l.user} />}
-      {tab === "Players" && match && state && (
+      {tab === "Box score" && match && state && (
         <Grid cols="minmax(0,1fr) minmax(0,1fr)">
           {[1, 0].map((i) => (
             <Panel key={i} label={match.setup.teams[i].name}>
