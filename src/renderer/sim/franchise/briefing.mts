@@ -2,13 +2,13 @@ import { questions, seasonEntries, type Question } from "./agenda.mts";
 import { addDays, quality } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { canTalk, restricted, rightsUntil } from "./market.mts";
-import { lastDay, promiseHelp } from "./promises.mts";
+import { lastDay } from "./promises.mts";
 import { isRestricted, walkAway } from "./restricted.mts";
 import type { Subject } from "./subjects.mts";
 import type { League, Player } from "./types.mts";
 import { unsignedPicks } from "./unsignedPicks.mts";
 
-export type BriefingItem = { id: string; until: string; reason: string } & (
+export type BriefingItem = { id: string; until: string; reason: string; playerId?: string } & (
   { question: Question } | { name: string; about: Subject; button: string }
 );
 type Ranked = BriefingItem & { lost: boolean; value: number };
@@ -62,7 +62,8 @@ export function briefing(l: League) {
         id: `promise-${p.id}`,
         name: `Promise to ${p.name}`,
         until: addDays(lastDay(vow), -1),
-        reason: promiseHelp(vow),
+        reason: "Breaking the promise hurts trust.",
+        playerId: p.id,
         about: page("Roster", vow.kind === "minutes" ? "Ice time" : "Lines"),
         button: vow.kind === "minutes" ? "Set ice time" : "Set lines",
       },
@@ -81,6 +82,7 @@ export function briefing(l: League) {
         name: `Another offer for ${p.name}`,
         until,
         reason: "Beat the other offer before the player decides.",
+        playerId: p.id,
         about: { kind: "player", id: p.id, label: p.name },
         button: "Open player",
       },
@@ -104,6 +106,7 @@ export function briefing(l: League) {
           name: `${list.length} expiring ${list.length === 1 ? "contract" : "contracts"}`,
           until: extensionDay,
           reason: `Extend ${names(list)} before free agency opens.`,
+          playerId: list[0].id,
           about: page("Contracts", "Extensions"),
           button: "Open extensions",
         },
@@ -122,6 +125,7 @@ export function briefing(l: League) {
         name: `${count} restricted free ${count === 1 ? "agent" : "agents"} to sign`,
         until: addDays(rightsUntil(l, restrictedDue[0]), -1),
         reason: `Sign ${names(restrictedDue)} before camp, or lose their rights.`,
+        playerId: restrictedDue[0].id,
         about: page("Contracts", "Restricted"),
         button: "Open restricted",
       },
@@ -143,6 +147,7 @@ export function briefing(l: League) {
         name: `Rights ending for ${list.length} unsigned ${label}${list.length === 1 ? "" : "s"}`,
         until: due[0].until,
         reason: `Sign ${names(list)} to keep their rights.`,
+        playerId: list[0].id,
         about: page("Scouting", "Unsigned picks"),
         button: "Open unsigned picks",
       },

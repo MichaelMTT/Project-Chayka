@@ -37,7 +37,30 @@ const SOON = 7;
 const FULL = 82;
 const many: Record<Kind, string> = { G: "goalies", D: "defensemen", F: "forwards", C: "centres" };
 
-const dressed = (x: Lines) => [...x.forwards.flat(), ...x.defence.flat(), ...x.goalies];
+export const dressed = (x: Lines) => [...x.forwards.flat(), ...x.defence.flat(), ...x.goalies];
+
+/** The even-strength spot, including the order of the goalies. */
+export function lineupSpot(lines: Lines | null, id: string) {
+  if (!lines) return undefined;
+  for (const unit of ["goalies", "forwards", "defence"] as const) {
+    const rows = unit === "goalies" ? lines.goalies.map((goalie) => [goalie]) : lines[unit];
+    const row = rows.findIndex((players) => players.includes(id));
+    if (row >= 0) return { unit, row, slot: rows[row].indexOf(id) };
+  }
+}
+
+/** Judge the named players as fit while leaving the rest of the roster as it is. */
+export function fitForLineup(l: League, players: Player[]): League {
+  const absent = players.filter((p) => p.injury || p.suspension);
+  if (!absent.length) return l;
+  return {
+    ...l,
+    players: {
+      ...l.players,
+      ...Object.fromEntries(absent.map((p) => [p.id, { ...p, injury: null, suspension: null }])),
+    },
+  };
+}
 const time = (minutes: number) => {
   const s = Math.round(minutes * 60);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -61,8 +84,9 @@ function spotOf(l: League, p: Player) {
   if (!lines || !spot.plays) return spot;
   const stay = new Set(dressed(lines));
   spot.out = l.players[(now ? dressed(now) : []).find((id) => !stay.has(id)) ?? ""];
+  const where = lineupSpot(lines, p.id)!;
   if (p.position === "G") {
-    const first = lines.goalies[0] === p.id,
+    const first = where.row === 0,
       set = club.workload;
     const load =
       set === "own" ? FULL : typeof set === "number" ? set : usualWorkload(after, lines.goalies);
@@ -70,9 +94,7 @@ function spotOf(l: League, p: Player) {
     spot.starts = (first ? load : FULL - load) / FULL;
     return spot;
   }
-  const line = lines.forwards.findIndex((x) => x.includes(p.id)),
-    pair = lines.defence.findIndex((x) => x.includes(p.id));
-  spot.place = line >= 0 ? `play on line ${line + 1}` : `play on pair ${pair + 1}`;
+  spot.place = `play on ${where.unit === "forwards" ? "line" : "pair"} ${where.row + 1}`;
   spot.minutes = minutesOf(iceShares(lines, club.iceTime, club.instructions).get(p.id)!);
   return spot;
 }
