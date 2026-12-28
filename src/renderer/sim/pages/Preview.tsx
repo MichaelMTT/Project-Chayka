@@ -11,7 +11,15 @@ import { Crest, Empty, Versus } from "../ui/parts";
 import { back, openClub, openGame, openPlayer } from "../ui/store";
 
 /** Both clubs across the page, with whatever belongs between them */
-export function Matchup({ l, g, children }: { l: League; g: Game; children: ReactNode }) {
+export function Matchup({
+  l,
+  g,
+  children,
+}: {
+  l: League;
+  g: Pick<Game, "home" | "away">;
+  children: ReactNode;
+}) {
   return (
     <section
       className="fx-hero"

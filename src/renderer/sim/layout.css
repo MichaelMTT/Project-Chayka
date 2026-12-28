@@ -1404,3 +1404,120 @@ table.fx-spread {
 .fx-page .fx-fill > .fx-offers:has(+ .fx-grid) {
   flex: none;
 }
+/* Home between games: what is going on, and the next step */
+.work.fx-page section.fx-event {
+  display: flex;
+  grid-column: 1 / 4;
+  align-items: center;
+  gap: 0.8rem 1.6rem;
+  min-height: clamp(7rem, 17dvh, 9.5rem);
+  padding: 0.8rem 1.4rem;
+  background: var(--home);
+}
+.fx-hero .home-side .fx-name {
+  margin-left: auto;
+}
+.fx-event .fx-crest {
+  flex: none;
+  width: min(7rem, 13vh);
+  height: auto;
+}
+.fx-event > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.fx-event h2 {
+  margin: 0;
+  font: 800 clamp(1.8rem, 2.7vw, 3.2rem)/1 var(--bl-display);
+}
+.fx-page .fx-event p {
+  color: #fff;
+  margin: 0.4rem 0 0;
+}
+.fx-home-table .fx-facts + p {
+  margin: 0.7rem 0;
+}
+.fx-event-do {
+  display: grid;
+  gap: 0.4rem;
+}
+.fx-page .fx-strip button > strong {
+  white-space: nowrap;
+}
+.fx-nowplaying {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.fx-page .fx-nowplaying button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.1rem 0.6rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  background: #ffffff0d;
+  text-align: left;
+}
+.fx-page .fx-nowplaying button[data-mine] {
+  background: #fff;
+  color: #000;
+}
+.fx-page .fx-nowplaying button[data-mine] small {
+  color: #444;
+}
+.fx-nowplaying b {
+  font: 800 1.4rem/1 var(--bl-display);
+}
+.fx-nowplaying .fx-club:nth-child(3) {
+  flex-direction: row-reverse;
+  justify-self: end;
+}
+.fx-nowplaying small {
+  grid-column: 1 / -1;
+  color: var(--bl-muted);
+}
+.fx-page button.fx-series {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+/* The draft lottery */
+.fx-drawn {
+  display: grid;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.fx-drawn .fx-crest {
+  width: min(12rem, 30vh);
+  height: auto;
+}
+.fx-drawn strong {
+  font: 800 clamp(1.8rem, 2.7vw, 3.2rem)/1 var(--bl-display);
+}
+.fx-drawn p {
+  max-width: 26rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fx-drawn .fx-crest {
+    animation: fx-drawn 0.35s ease-out;
+  }
+}
+@keyframes fx-drawn {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+.fx-table th[data-text] {
+  text-align: left;
+}
