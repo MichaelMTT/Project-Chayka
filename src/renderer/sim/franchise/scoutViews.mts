@@ -137,10 +137,15 @@ export function scoutRange(centre: number, half: number): [number, number] {
 
 export const boundEstimate = (value: number) => clamp(value, model.scale.min, model.scale.max);
 
+/** Public opinion of a prospect, now and at the peak. It settles as more people have seen them. */
+export function publicTalk(l: League, p: Player, coverage = 0, looks = 1) {
+  return estimate(l, p, "public", model.baseline.rating, coverage, looks);
+}
+
 /** What everyone says about a prospect none of the club's scouts has watched. It can be wrong. */
 export function baseline(l: League, p: Player) {
-  const { rating, ...half } = model.baseline;
-  const { now, peak } = estimate(l, p, "public", rating, 0, 1);
+  const half = model.baseline;
+  const { now, peak } = publicTalk(l, p);
   return {
     estimate: [now, peak] as [number, number],
     now: scoutRange(now, half.now),

@@ -90,6 +90,7 @@ import { conferenceOf, fileGame, points, savePct, standings } from "./records.mt
 import { lastCall, restrictedDay, waiting } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { divisionPairs, leagueDraft } from "./postseason.mts";
+import { writeMocks } from "./mocks.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
 import { fileSeason, honour, keepNumbers } from "./legacy.mts";
@@ -356,6 +357,13 @@ function nextDay(l: League) {
     if (date >= dates.playoffs && l.schedule.every((g) => g.result)) openPlayoffs(l);
   } else if (l.phase === "Playoffs") scheduleSeries(l);
   if (l.phase === "Draft" && date === dates.draft) (l.config.nhlRules ? leagueDraft : openDraft)(l);
+  if (writeMocks(l))
+    tell(
+      l,
+      "Scouting",
+      "New mock drafts",
+      "Who is expected to go where in the first round. They are on the Scouting page, under Mocks.",
+    );
   if (date === addDays(dates.market, -2) && l.phase === "Draft") {
     keepOwn(l);
     giveChances(l);
@@ -735,6 +743,7 @@ function openCamp(l: League) {
   if (!l.config.draftHorizon) l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
   delete l.scouting.views;
+  delete l.scouting.mocks;
   pruneDraftViews(l);
   makeClass(l, l.season);
   const view = classView(l);

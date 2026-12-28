@@ -33,6 +33,7 @@ const titles: [RegExp, (l: League) => Subject][] = [
   [/^Retire number \d+\?$/, () => page("League", "History")],
   [/^Breakout players$/, () => page("League", "Clubs")],
   [/^Retirements$/, () => page("League", "Statistics")],
+  [/^New mock drafts$/, () => page("Scouting", "Mocks")],
   [/^Draft day$/, (l) => (l.draft ? page("Draft") : page("Scouting", "Unsigned picks"))],
 ];
 /** For a message nobody thought of yet */
