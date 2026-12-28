@@ -4,6 +4,7 @@ import { seasonDates } from "../franchise/create.mts";
 import { classText, classView } from "../franchise/draftClass.mts";
 import { nations } from "../franchise/names.mts";
 import { assignScout, covered, rankListed, shortlist, sortListed } from "../franchise/scouting.mts";
+import { specialOf } from "../franchise/specialities.mts";
 import type { League } from "../franchise/types.mts";
 import { unsignedPicks, type UnsignedPick } from "../franchise/unsignedPicks.mts";
 import { basicCols, nameCol, potentialCol } from "../ui/bits";
@@ -187,6 +188,20 @@ export function Scouting({ l }: { l: League }) {
               cols={[
                 { key: "name", label: "Scout", text: true, value: (s) => s.name },
                 { key: "rating", label: "Rating", value: (s) => s.rating },
+                {
+                  key: "special",
+                  label: "Strong on",
+                  title: "Their reports are more accurate on these prospects",
+                  text: true,
+                  value: (s) => specialOf(l, s).strong,
+                },
+                {
+                  key: "weak",
+                  label: "Weak on",
+                  title: "Their reports are less accurate on these prospects",
+                  text: true,
+                  value: (s) => specialOf(l, s).weak,
+                },
                 {
                   key: "where",
                   label: "Assignment",
