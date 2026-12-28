@@ -1162,7 +1162,8 @@ export class LiveMatch {
     const said = [
       now.forecheck !== was.forecheck && `${now.forecheck} forecheck`,
       now.breakout !== was.breakout && `${now.breakout.toLowerCase()} breakout`,
-      now.shooting !== was.shooting && `shooting: ${now.shooting.toLowerCase()}`,
+      now.shooting !== was.shooting &&
+        now.shooting.toLowerCase() + (/ /.test(now.shooting) ? "" : " shooting"),
     ].filter(Boolean);
     const { name } = this.setup.teams[t.i];
     this.emit("coaching", null, `${name} change their system: ${said.join(", ")}.`, {
