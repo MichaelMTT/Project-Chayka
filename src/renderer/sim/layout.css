@@ -1600,3 +1600,28 @@ table.fx-spread {
   outline: 2px solid var(--club-accent);
   outline-offset: -2px;
 }
+/* What staff expected of a player, year by year */
+.fx-peaks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-peaks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.6rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #ffffff1f;
+}
+.fx-peaks small {
+  grid-column: 1 / -1;
+  color: var(--bl-muted);
+}
+/* The list says the same as the chart, which is too small to read in a narrow window. */
+@media (max-width: 1300px) {
+  .fx-page .fx-grid > .fx-devbox:has(+ .fx-peakbox) {
+    display: none;
+  }
+}

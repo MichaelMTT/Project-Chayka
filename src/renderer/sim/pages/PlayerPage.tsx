@@ -34,6 +34,8 @@ import { Grid, Panel } from "../ui/Layout";
 import { Jersey } from "../ui/Jersey";
 import { Crest, Empty, Flag, Points } from "../ui/parts";
 import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCard";
+import { peakYears } from "../franchise/peaks.mts";
+import { PeakList } from "../ui/Peaks";
 import { Sure } from "../ui/Sure";
 import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
@@ -188,9 +190,15 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     ]);
   const chart = [...p.growth, { season: l.season + 0.5, overall: overall(p) }];
   const [projectedLow, projectedHigh] = peak,
-    open = projectedHigh > overall(p);
+    open = projectedHigh > overall(p),
+    expected = pool ? [] : peakYears(l, p);
   const low = Math.min(...chart.map((g) => g.overall)) - 3,
-    high = Math.max(...chart.map((g) => g.overall), open ? projectedHigh : 0) + 2;
+    high =
+      Math.max(
+        ...chart.map((g) => g.overall),
+        ...expected.map((e) => e.range[1]),
+        open ? projectedHigh : 0,
+      ) + 2;
   const x = (i: number) => 20 + (i / Math.max(1, chart.length - 1)) * 260,
     y = (v: number) => 110 - ((v - low) / (high - low)) * 95;
   return (
@@ -399,11 +407,32 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                   role="img"
                   aria-label={"Overall by season: " + chart.map((g) => g.overall).join(", ")}
                 >
+                  {expected.map((e) => {
+                    const i = chart.findIndex((g) => g.season === e.season);
+                    return (
+                      i >= 0 && (
+                        <rect
+                          key={e.season}
+                          x={x(i) - 6}
+                          width="12"
+                          y={y(e.range[1])}
+                          height={Math.max(1, y(e.range[0]) - y(e.range[1]))}
+                          fill="#ffffff2e"
+                        >
+                          <title>
+                            {[`Expected ${span(e.range)} at camp ${e.season}`, ...e.notes].join(
+                              ", ",
+                            )}
+                          </title>
+                        </rect>
+                      )
+                    );
+                  })}
                   {open && (
                     <>
                       <rect
-                        x="20"
-                        width="260"
+                        x={expected.length ? 274 : 20}
+                        width={expected.length ? 12 : 260}
                         y={y(projectedHigh)}
                         height={Math.max(1, y(projectedLow) - y(projectedHigh))}
                         fill="#ffffff1f"
@@ -444,6 +473,11 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                     </g>
                   ))}
                 </svg>
+              </Panel>
+            )}
+            {(l.scouting.peaks?.[p.id] || drafted) && (
+              <Panel title="Staff estimates" className="fx-peakbox">
+                <PeakList l={l} p={p} />
               </Panel>
             )}
             <Panel title="Statistics" className="fx-double">

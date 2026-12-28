@@ -168,6 +168,14 @@ export type ScoutView = [
   rating: number,
   coverage: number,
 ];
+/** What staff expected of a player at one camp, and what they saw in the season before. See peaks.mts. */
+export type PeakView = [
+  season: number,
+  low: number,
+  high: number,
+  confidence: Confidence,
+  notes: string[],
+];
 export type DraftView = [date: string, low: number, high: number, confidence: Confidence];
 export type Staff = {
   id: string;
@@ -534,6 +542,8 @@ export type League = {
     list: string[];
     views?: Record<string, Record<string, ScoutView>>;
     drafted?: Record<string, DraftView>;
+    /** The user's players only, oldest first. Kept as they were written. */
+    peaks?: Record<string, PeakView[]>;
   };
   draft: {
     order: string[];

@@ -54,6 +54,7 @@ import { judgeScenario } from "./scenarios.mts";
 import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
+import { keepPeaks, seasonNotes } from "./peaks.mts";
 import { assistantRoster as arrangeRoster, type Step, stepsText, tend } from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
@@ -675,6 +676,7 @@ function openMarket(l: League) {
 }
 function openCamp(l: League) {
   // Judged on the season just played, so before its statistics are filed away.
+  const notes = seasonNotes(l);
   reconsider(l);
   for (const p of Object.values(l.players)) delete p.away;
   for (const book of [l.stats, l.playoffStats])
@@ -710,6 +712,7 @@ function openCamp(l: League) {
     // The last season is filed by now, so nothing more is added.
     keepTotals(p);
   }
+  keepPeaks(l, notes);
   l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
   delete l.scouting.views;

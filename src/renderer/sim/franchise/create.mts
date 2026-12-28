@@ -24,6 +24,7 @@ import { trait } from "./form.mts";
 import { autoLines } from "./lines.mts";
 import { clubSeeds, conferences, divisions, person } from "./names.mts";
 import { openOffice } from "./office.mts";
+import { keepPeaks } from "./peaks.mts";
 import { varied, variedCeiling, variations } from "./variation.mts";
 import { overtimes } from "./eras.mts";
 import type {
@@ -704,6 +705,7 @@ export function finishLeague(l: League, supplied = false, current = false) {
   makeClass(l, config.startYear);
   for (const p of Object.values(l.players))
     if (p.status !== "pool") p.growth.push({ season: l.season, overall: overall(p) });
+  keepPeaks(l);
   if (!supplied) openOffice(l);
 }
 export { ageOn };
