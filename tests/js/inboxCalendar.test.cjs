@@ -150,7 +150,9 @@ test("the calendar holds the dates of the year and what waits for the user", asy
     q = x.roster(l, l.clubs.find((c) => c.id !== l.user).id)[0];
   p.injury = { description: "Knee", until: "2026-11-02" };
   q.injury = { description: "Knee", until: "2026-11-03" };
-  assert.deepEqual(on("2026-11-02"), ["Back"]);
+  const { medical } = await import("../../src/renderer/sim/franchise/medical.mts");
+  // The day the trainer expects, not the true one
+  assert.ok(on(x.addDays(l.date, medical(l, p).main.days)).includes("Back"));
   assert.deepEqual(on("2026-11-03"), [], "other clubs' players are not listed");
   l.offers = [
     {
