@@ -11,6 +11,7 @@ import {
   roster,
   shortDate,
 } from "../franchise/core.mts";
+import { letterOf } from "../franchise/leaders.mts";
 import { termChoices, termsText } from "../franchise/conditions.mts";
 import {
   draftInventory,
@@ -436,6 +437,15 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   />
                   <span>{verdict.text}</span>
                 </div>
+                {l.phase === "Regular season" &&
+                  clean.players[0]
+                    .filter((id) => letterOf(l, l.players[id]) === "C")
+                    .map((id) => (
+                      <p key={id}>
+                        {l.players[id].name} is your captain. The rest of the team will be less
+                        happy for about two months.
+                      </p>
+                    ))}
                 {verdict.problems.slice(1).map((p) => (
                   <p key={p} className="fx-muted">
                     {p}

@@ -1,3 +1,4 @@
+import { letterOf } from "../franchise/leaders.mts";
 import { listedPositions } from "../franchise/positions.mts";
 import { backText } from "../franchise/medical.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
@@ -31,6 +32,9 @@ export const Name = ({ l, p }: { l: League; p: Player }) => (
     <Face p={p} size={40} />
     <Flag nation={p.nation} size={18} />
     {p.name}
+    {letterOf(l, p) && (
+      <em title={letterOf(l, p) === "C" ? "Captain" : "Alternate captain"}>{letterOf(l, p)}</em>
+    )}
     {!healthy(l, p) && <em title={`${p.injury!.description}, back ${backText(l, p)}`}>Injured</em>}
     {p.request && <em title={p.request.reason}>Wants a trade</em>}
     {p.suspension && <em title={p.suspension.reason}>Suspended, {p.suspension.games} left</em>}
