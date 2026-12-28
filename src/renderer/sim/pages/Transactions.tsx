@@ -13,7 +13,7 @@ import {
 } from "../franchise/core.mts";
 import { termChoices, termsText } from "../franchise/conditions.mts";
 import {
-  lockedPicks,
+  draftInventory,
   talksWith,
   claim,
   counter,
@@ -279,6 +279,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
         const club = clubOf(l, clean.clubs[i]),
           cap = payroll(l, club.id);
         const category = kind[i];
+        const { rows: pickRows, years } = draftInventory(l, club.id);
         const eligible = (p: Player) =>
           atPosition(p, filters[i].value) &&
           matches(p.name, find[i]) &&
@@ -385,25 +386,29 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   </small>
                 </label>
               ))}
-              {l.picks
+              {category === "Picks" && (
+                <p className="fx-muted">Drafts on file · {years.join(" · ")}</p>
+              )}
+              {pickRows
                 .filter(
-                  (k) =>
-                    k.owner === club.id &&
-                    (!l.draft || k.year > l.season + 1) &&
-                    !lockedPicks(l).has(k.id) &&
-                    (clean.picks[i].includes(k.id) ||
-                      ((kind[i] === "Picks" ||
-                        (kind[i] === "Everything" && filters[i].value === "All")) &&
-                        matches(pickLabel(l, k), find[i]))),
+                  ({ k, label, reason }) =>
+                    clean.picks[i].includes(k.id) ||
+                    ((category === "Picks" ||
+                      (category === "Everything" && !reason && filters[i].value === "All")) &&
+                      matches(label + " " + reason, find[i])),
                 )
-                .map((k) => (
+                .map(({ k, label, reason }) => (
                   <label key={k.id}>
                     <input
                       type="checkbox"
+                      disabled={!!reason && !clean.picks[i].includes(k.id)}
                       checked={clean.picks[i].includes(k.id)}
                       onChange={() => toggle("picks", i, k.id)}
                     />
-                    <span>{pickLabel(l, k)}</span>
+                    <span>
+                      {label}
+                      {reason && <small> · {reason}</small>}
+                    </span>
                   </label>
                 ))}
             </div>

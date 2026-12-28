@@ -270,6 +270,7 @@ export type Config = {
   /** Varied: `capGrowth` is the average, and each year differs. Left out means the same every year. */
   nhlRules?: boolean;
   clubIdentity?: boolean;
+  draftHorizon?: 4;
   officeVersion?: 1 | 2 | 3;
   capPath?: "Steady" | "Varied";
   /** Lets the user change contracts directly */
@@ -476,7 +477,7 @@ export type Office = {
   home: { id: string; crowd: number; income: number }[];
 };
 export type League = {
-  schema: 10;
+  schema: 11;
   id: string;
   config: Config;
   /** Where the roster came from */

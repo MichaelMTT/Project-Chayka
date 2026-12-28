@@ -245,6 +245,27 @@ export function checkLeague(v: unknown): League {
   }
   if (l.assistant && (!Array.isArray(l.assistant.keep) || !Array.isArray(l.assistant.called)))
     fail("The assistant's list is damaged.");
+  if (l.config.draftHorizon !== undefined && l.config.draftHorizon !== 4)
+    fail("The draft horizon is damaged.");
+  if (l.config.draftHorizon) {
+    const ids = new Set<string>(),
+      clubs = new Set(l.clubs.map((c) => c.id));
+    for (const k of l.picks) {
+      if (
+        !k ||
+        !clubs.has(k.owner) ||
+        !clubs.has(k.original) ||
+        ids.has(k.id) ||
+        k.id !== `${k.year}-${k.round}-${k.original}` ||
+        !Number.isInteger(k.year) ||
+        !Number.isInteger(k.round) ||
+        k.round < 1 ||
+        k.round > l.config.draftRounds
+      )
+        fail("A draft pick is damaged or duplicated.");
+      ids.add(k.id);
+    }
+  }
   const o = l.office;
   if (l.config.officeVersion !== undefined && ![1, 2, 3].includes(l.config.officeVersion))
     fail("Unknown owner rules.");

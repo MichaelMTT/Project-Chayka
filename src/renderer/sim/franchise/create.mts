@@ -49,6 +49,7 @@ export const defaultConfig = (): Config => ({
   nhlRules: true,
   clubIdentity: true,
   officeVersion: 3,
+  draftHorizon: 4,
   cap: 104_000_000,
   floor: 76_900_000,
   minimum: 850_000,
@@ -63,6 +64,8 @@ export const defaultConfig = (): Config => ({
   capPath: "Varied",
   seed: (Date.now() ^ (Math.random() * 2 ** 32)) >>> 0,
 });
+/** Preset challenges have three drafts worth of assets at creation. */
+export const challengeConfig = (): Config => ({ ...defaultConfig(), draftHorizon: undefined });
 export function checkConfig(c: Config): string[] {
   const out: string[] = [];
   const whole = (v: number, a: number, b: number, name: string) => {
@@ -359,7 +362,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 10,
+    schema: 11,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -694,7 +697,8 @@ export function finishLeague(l: League, supplied = false, current = false) {
     "Trainer",
   ] as StaffRole[])
     for (let i = 0; i < 3; i++) l.staff.push(makeStaff(l, role, null));
-  for (let y = 1; y <= 3; y++) l.picks.push(...makePicks(l, config.startYear + y));
+  for (let y = 1; y <= (config.draftHorizon ?? 3); y++)
+    l.picks.push(...makePicks(l, config.startYear + y));
   l.schedule = makeSchedule(
     l,
     l.clubs.map((c) => c.id),

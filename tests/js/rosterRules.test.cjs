@@ -530,7 +530,7 @@ test("a career saved with the old no-trade mark opens with a typed clause", asyn
   delete old.block;
   for (const p of Object.values(old.players)) if (p.contract) p.contract.noTrade = p.id === a.id;
   const n = x.checkLeague(old);
-  assert.equal(n.schema, 10);
+  assert.equal(n.schema, 11);
   assert.deepEqual(n.players[a.id].contract.clause, { kind: "NTC" });
   assert.equal(n.players[b.id].contract.clause, undefined);
   assert.ok(Object.values(n.players).every((p) => !p.contract || !("noTrade" in p.contract)));
@@ -627,4 +627,21 @@ test("M50: lineup rejections use the medical estimate while payroll shows curren
     }
     p.injury = null;
   }
+});
+
+test("M44: injury relief expiring during camp triggers the CPU cap check on a day off", async () => {
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  l.phase = "Training camp";
+  l.date = x.seasonDates(l.season).camp;
+  const hurt = x.roster(l, id).sort((a, b) => x.hit(b) - x.hit(a))[0];
+  hurt.injury = { description: "Knee", until: x.addDays(l.date, 25) };
+  l.config.cap = x.payroll(l, id).used + Math.floor(x.hit(hurt) / 2);
+  assert.ok(x.payroll(l, id).space > 0);
+  const n = (await x.advance(l, quickEngine, "day")).league;
+  assert.equal(x.payroll(n, id).relief, 0);
+  assert.ok(x.payroll(n, id).space >= 0);
+  assert.ok(x.repairLines(n, x.clubOf(n, id)).lines);
 });

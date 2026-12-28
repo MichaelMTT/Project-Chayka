@@ -3,7 +3,7 @@ import { clubName, recordText2 } from "./text";
 import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
 import { ratingSummary } from "../franchise/localRatings.mts";
 import { conferences } from "../franchise/names.mts";
-import { checkConfig, createLeague, defaultConfig } from "../franchise/create.mts";
+import { challengeConfig, checkConfig, createLeague, defaultConfig } from "../franchise/create.mts";
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
@@ -248,7 +248,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
   const era = !!scenarios.find((s) => s.name === start)?.era;
   const fixed = useMemo(
     () => ({
-      ...defaultConfig(),
+      ...challengeConfig(),
       ...(!era && { name: c.name }),
       seed: c.seed,
       variation: c.variation,
