@@ -10,12 +10,13 @@ import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
-import { openClub, openPlayer, useFranchise, useTab } from "../ui/store";
+import { openClub, openPlayer, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 import { World } from "./World";
 import { Cup } from "./Cup";
 import { History } from "./History";
+import { SeriesPage } from "./SeriesPage";
 
 const tabs = [
   "Standings",
@@ -36,7 +37,7 @@ export function LeaguePage({ l }: { l: League }) {
         tabs={<Tabs label="League" list={tabs} value={tab} onChange={setTab} />}
       />
       {tab === "Standings" && <Standings l={l} />}
-      {tab === "Playoffs" && <Bracket l={l} />}
+      {tab === "Playoffs" && <Playoffs l={l} />}
       {tab === "Statistics" && <Leaders l={l} />}
       {tab === "Affiliates" && <Affiliates l={l} />}
       {tab === "Prospects" && <World l={l} />}
@@ -147,6 +148,11 @@ function Standings({ l }: { l: League }) {
     </div>
   );
 }
+function Playoffs({ l }: { l: League }) {
+  const id = useFranchise((s) => s.tab[seriesKey]);
+  const s = l.series.find((x) => x.id === id);
+  return s ? <SeriesPage key={s.id} l={l} s={s} /> : <Bracket l={l} />;
+}
 function Bracket({ l }: { l: League }) {
   const rounds = [...new Set(l.series.map((s) => s.round))];
   const cut = l.config.playoffClubs / 2;
@@ -202,26 +208,28 @@ function Bracket({ l }: { l: League }) {
             <div>
               {Array.from({ length: l.config.playoffClubs / 2 ** n }, (_, k) => {
                 const s = list[k];
+                const Box = s ? "button" : "div";
                 return (
-                  <div
+                  <Box
                     key={k}
                     className="fx-series"
                     data-mine={s?.clubs.includes(l.user) || undefined}
+                    onClick={s && (() => openSeries(s.id))}
                   >
                     {[0, 1].map((i) => {
                       const id = s?.clubs[i];
                       return id ? (
-                        <div key={i} data-lost={(s.winner && s.winner !== id) || undefined}>
+                        <span key={i} data-lost={(s.winner && s.winner !== id) || undefined}>
                           <ClubCell l={l} id={id} />
                           <b>{s.wins[i]}</b>
-                        </div>
+                        </span>
                       ) : (
-                        <div key={i} className="fx-muted">
+                        <span key={i} className="fx-muted">
                           To be decided
-                        </div>
+                        </span>
                       );
                     })}
-                  </div>
+                  </Box>
                 );
               })}
             </div>

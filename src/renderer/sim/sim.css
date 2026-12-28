@@ -1165,13 +1165,13 @@ ol.fx-list li:not(:has(*))::before {
   margin-bottom: 0.8rem;
   background: #ffffff0d;
 }
-.fx-series > div {
+.fx-series > * {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0.45rem 0.7rem;
 }
-.fx-series > div + div {
+.fx-series > * + * {
   border-top: 1px solid #000;
 }
 .fx-series b {

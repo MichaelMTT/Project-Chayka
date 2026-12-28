@@ -81,7 +81,7 @@ export function leagueDraft(l: League) {
     "Scouting",
     "Draft day",
     mine.length
-      ? "Your first picks: " + mine.map((t) => t.overall).join(", ") + "."
+      ? "The lottery has been drawn. Home shows the order, and where you pick."
       : "You have no picks this year.",
   );
 }

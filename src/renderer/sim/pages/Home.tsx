@@ -20,11 +20,14 @@ import {
   threes,
 } from "../franchise/records.mts";
 import { blocker, nextUserGame, linesNow, stageOf, userGame } from "../franchise/season.mts";
+import { alive, nameOf, seriesText, stageNow } from "../franchise/events.mts";
 import { backText } from "../franchise/medical.mts";
 import type { Game, League, Player, SeasonLine } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { PlayerList, Portrait } from "../ui/PlayerCard";
 import { Grid, Panel } from "../ui/Layout";
+import { Lottery, useLottery } from "../ui/Lottery";
+import { StageHero, StagePanel, Summer } from "../ui/SeasonStage";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
 import { HomeInbox } from "./Inbox";
@@ -34,6 +37,17 @@ import { finishText, otherColumns, outcome } from "../franchise/eras.mts";
 
 export function Home({ l }: { l: League }) {
   const { busy } = useFranchise();
+  const stage = stageNow(l),
+    { picks, seen, show } = useLottery(l);
+  // The draw stays open after its last pick, until the user continues.
+  const [watching, setWatching] = useState(
+    () => !!picks && seen < picks.length && !l.draft?.made.length,
+  );
+  const [drawn, setDrawn] = useState(l.draft);
+  if (!!drawn !== !!l.draft) {
+    setDrawn(l.draft);
+    setWatching(!!picks && seen < picks.length && !l.draft?.made.length);
+  }
   const table = useMemo(() => standings(l), [l]);
   const game = nextUserGame(l),
     today = userGame(l),
@@ -46,7 +60,13 @@ export function Home({ l }: { l: League }) {
   );
   const own = clubOf(l, l.user);
   const cap = payroll(l, l.user);
-  const show = game ?? mine.at(-1);
+  // Between seasons and after the last game there is no opponent to show.
+  const quiet =
+    stage === "Draft" ||
+    stage === "Free agency" ||
+    (stage === "Playoffs" && !game && (!alive(l, l.user) || !today));
+  const shown = quiet ? undefined : (game ?? mine.at(-1));
+  const series = shown?.series && l.series.find((s) => s.id === shown.series);
   const stats = linesNow(l, l.user);
   const mineOut = roster(l, l.user).filter((p) => !available(l, p));
   const top = Object.entries(stats)
@@ -71,6 +91,9 @@ export function Home({ l }: { l: League }) {
   const latest = l.schedule.filter(
     (g) => g.result && g.date === [...l.schedule].reverse().find((x) => x.result)?.date,
   );
+  if (watching && picks)
+    return <Lottery l={l} picks={picks} seen={seen} show={show} done={() => setWatching(false)} />;
+  const panel = <StagePanel l={l} stage={stage} picks={picks} />;
   return (
     <main className="work fx-page fx-home">
       <h1 className="sr-only">{clubName(own)}</h1>
@@ -82,23 +105,42 @@ export function Home({ l }: { l: League }) {
           ))}
         </div>
       )}
-      {stop && (
+      {stop && stage !== "Draft" && (
         <p className="fx-alert" role="alert">
           {stop.text} <button onClick={() => go(stop.page as Page)}>Open {stop.page}</button>
         </p>
       )}
       <ScenarioStatus l={l} />
       <Grid className="fx-home-grid" rows="auto auto minmax(0,1fr)">
-        {show && (
-          <Matchup l={l} g={show}>
+        {quiet && (
+          <StageHero
+            l={l}
+            stage={stage}
+            again={
+              picks
+                ? () => {
+                    show(0);
+                    setWatching(true);
+                  }
+                : undefined
+            }
+          />
+        )}
+        {shown && (
+          <Matchup l={l} g={shown}>
             <strong>
               {today
                 ? "Tonight"
-                : show.result
-                  ? show.result.score[1] + "–" + show.result.score[0]
-                  : shortDate(show.date)}
+                : shown.result
+                  ? shown.result.score[1] + "–" + shown.result.score[0]
+                  : shortDate(shown.date)}
             </strong>
-            <span>{stageOf(l, show)}</span>
+            <span>
+              {!shown.series && shown === mine[0] ? "Season opener" : stageOf(l, shown)}
+              {series && (series.wins[0] || series.wins[1])
+                ? ", " + seriesText(series, nameOf(l))
+                : ""}
+            </span>
             {today ? (
               <>
                 <button
@@ -123,71 +165,84 @@ export function Home({ l }: { l: League }) {
                 </button>
               )
             )}
-            {!show.result && !today && <button onClick={() => openGame(show.id)}>Preview</button>}
+            {!shown.result && !today && <button onClick={() => openGame(shown.id)}>Preview</button>}
           </Matchup>
         )}
-        <div className="fx-strip" aria-label="Schedule">
-          {strip.map((g) => {
-            const home = g.home === l.user,
-              foe = home ? g.away : g.home;
-            const r = g.result;
-            const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
-            const mark = r ? outcome(l.config, us, them, r.finish) : "";
-            return (
-              <button key={g.id} onClick={() => openGame(g.id)} data-now={g === today || undefined}>
-                <time>{shortDate(g.date)}</time>
-                <span>
-                  <Crest club={clubOf(l, foe)} size={30} /> {home ? "vs" : "at"}{" "}
-                  {clubOf(l, foe).short}
-                </span>
-                <strong data-outcome={mark}>
-                  {r ? `${mark} ${us}–${them}` : recordText(table.find((x) => x.clubId === foe)!)}
-                </strong>
-              </button>
-            );
-          })}
-        </div>
-        <Panel
-          className="fx-home-table"
-          title={own.conference}
-          more={<button onClick={() => go("League", "Standings")}>Standings</button>}
-        >
-          <table className="fx-table fx-spread">
-            <thead>
-              <tr>
-                <th>Club</th>
-                <th>GP</th>
-                <th>W</th>
-                <th>L</th>
-                {otherColumns(l.config).map((c) => (
-                  <th key={c.key}>{c.label}</th>
-                ))}
-                <th>PTS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {conference.slice(place, place + 8).map((r, i) => (
-                <tr key={r.clubId} data-mine={r.clubId === l.user || undefined}>
-                  <td>
-                    <span className="fx-rank">{place + i + 1}</span>
-                    <ClubCell l={l} id={r.clubId} />
-                  </td>
-                  <td>{r.gp}</td>
-                  <td>{r.w}</td>
-                  <td>{r.l}</td>
+        {quiet ? (
+          <Summer l={l} />
+        ) : (
+          <div className="fx-strip" aria-label="Schedule">
+            {strip.map((g) => {
+              const home = g.home === l.user,
+                foe = home ? g.away : g.home;
+              const r = g.result;
+              const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
+              const mark = r ? outcome(l.config, us, them, r.finish) : "";
+              return (
+                <button
+                  key={g.id}
+                  onClick={() => openGame(g.id)}
+                  data-now={g === today || undefined}
+                >
+                  <time>{shortDate(g.date)}</time>
+                  <span>
+                    <Crest club={clubOf(l, foe)} size={30} /> {home ? "vs" : "at"}{" "}
+                    {clubOf(l, foe).short}
+                  </span>
+                  <strong data-outcome={mark}>
+                    {r ? `${mark} ${us}–${them}` : recordText(table.find((x) => x.clubId === foe)!)}
+                  </strong>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {["Camp", "Playoffs", "Draft", "Free agency"].includes(stage) ? (
+          panel
+        ) : (
+          <Panel
+            className="fx-home-table"
+            title={own.conference}
+            more={<button onClick={() => go("League", "Standings")}>Standings</button>}
+          >
+            <table className="fx-table fx-spread">
+              <thead>
+                <tr>
+                  <th>Club</th>
+                  <th>GP</th>
+                  <th>W</th>
+                  <th>L</th>
                   {otherColumns(l.config).map((c) => (
-                    <td key={c.key}>{r[c.key] ?? 0}</td>
+                    <th key={c.key}>{c.label}</th>
                   ))}
-                  <td>
-                    <b>{r.pts}</b>
-                  </td>
+                  <th>PTS</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
+              </thead>
+              <tbody>
+                {conference.slice(place, place + 8).map((r, i) => (
+                  <tr key={r.clubId} data-mine={r.clubId === l.user || undefined}>
+                    <td>
+                      <span className="fx-rank">{place + i + 1}</span>
+                      <ClubCell l={l} id={r.clubId} />
+                    </td>
+                    <td>{r.gp}</td>
+                    <td>{r.w}</td>
+                    <td>{r.l}</td>
+                    {otherColumns(l.config).map((c) => (
+                      <td key={c.key}>{r[c.key] ?? 0}</td>
+                    ))}
+                    <td>
+                      <b>{r.pts}</b>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
+        )}
         <HomeInbox l={l} />
-        {game && (
+        {stage === "Deadline" && panel}
+        {game && !quiet && stage !== "Deadline" && (
           <Panel
             title="Who to watch"
             more={<button onClick={() => openGame(game.id)}>Preview</button>}

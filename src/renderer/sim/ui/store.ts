@@ -102,7 +102,8 @@ export const fail = (e: unknown) => set({ error: message(e) });
 /** What the League page shows: a junior or college club, one of their leagues, a club of the main league */
 export const teamKey = "Prospect club",
   worldKey = "Prospect league",
-  clubKey = "League club";
+  clubKey = "League club",
+  seriesKey = "Playoff series";
 export const closeRecap = () => set({ recap: null });
 export function showRecaps(on: boolean) {
   set({ recaps: on });
@@ -127,7 +128,7 @@ export const go = (page: Page, tab?: string) => {
     note: "",
     recap: null,
     ask: null,
-    tab: { ...s.tab, ...(tab && { [page]: tab }), [teamKey]: "" },
+    tab: { ...s.tab, ...(tab && { [page]: tab }), [teamKey]: "", [seriesKey]: "" },
   }));
   window.scrollTo(0, 0);
 };
@@ -166,6 +167,8 @@ export const openPage = (page: Page, tab?: string) =>
   visit(null, null, page, tab ? { [page]: tab } : {});
 export const openClub = (id: string) =>
   visit(null, null, "League", { League: "Clubs", [clubKey]: id });
+export const openSeries = (id: string) =>
+  visit(null, null, "League", { League: "Playoffs", [seriesKey]: id });
 export const openTeam = (team: string) =>
   visit(null, null, "League", { League: "Prospects", [teamKey]: team });
 export const openWorld = (league: string) =>

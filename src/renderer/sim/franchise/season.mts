@@ -105,8 +105,10 @@ export const nextUserGame = (l: League) =>
 export function blocker(l: League): { text: string; page: string } | null {
   if (l.draft && onClock(l))
     return {
-      text:
-        onClock(l)!.clubId === l.user
+      // Before the first pick this must not give away who won the lottery.
+      text: !l.draft.made.length
+        ? "It is draft day."
+        : onClock(l)!.clubId === l.user
           ? "You are on the clock at the draft."
           : "The draft is under way.",
       page: "Draft",
@@ -414,7 +416,8 @@ export function openPlayoffs(l: League) {
   );
   scheduleSeries(l);
 }
-const homeIce: Record<number, number[]> = {
+/** Which club of a series is at home in each game */
+export const homeIce: Record<number, number[]> = {
   3: [0, 1, 0],
   5: [0, 0, 1, 1, 0],
   7: [0, 0, 1, 1, 0, 1, 0],
