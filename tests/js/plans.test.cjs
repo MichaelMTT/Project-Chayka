@@ -175,6 +175,12 @@ test("plans end on a trade, a claim, a change of club or aging out at camp", asy
   x.swap(traded, { clubs: [l.user, rival], players: [[p.id], []], picks: [[], []] });
   assert.equal(traded.players[p.id].clubId, rival);
   assert.equal(x.planOf(traded, traded.players[p.id]), undefined);
+  const returned = structuredClone(traded);
+  x.swap(returned, { clubs: [l.user, rival], players: [[], [p.id]], picks: [[], []] });
+  assert.equal(returned.date, l.date);
+  assert.equal(returned.players[p.id].clubId, l.user);
+  assert.equal(x.planOf(returned, returned.players[p.id]), undefined);
+  assert.equal(returned.players[p.id].plan, undefined);
   x.tidyPlans(traded);
   assert.equal(traded.players[p.id].plan, undefined);
 
@@ -318,7 +324,7 @@ test("staff advice changes at the same playing-time cutoffs as develop", async (
   }
 });
 
-test("staff check roster room and waivers before suggesting a move", async () => {
+test("staff check waivers and playing time before suggesting an assignment", async () => {
   const x = await load();
   const l = small(x, { nhlRules: false });
   const main = own(x, l),
@@ -340,12 +346,32 @@ test("staff check roster room and waivers before suggesting a move", async () =>
   const outlook = (p) => x.outlooks(l, () => ({ learns: 0, peak: 80 }))(p);
   assert.ok(outlook(main).some((r) => r.text === "played regularly in the league" && r.by > 0));
   assert.ok(!outlook(farm).some((r) => r.text === "played regularly in the league"));
+});
 
+test("recall advice agrees with callUp on roster room and cap space", async () => {
+  const x = await load();
+  const l = small(x);
+  const farm = own(x, l, "minors");
   const plan = { where: "minors", log: Array.from({ length: 10 }, () => ["minors", 20]) };
-  l.config.roster = 0;
+  const ratings = Object.keys(farm.ratings);
+  farm.ratings = Object.fromEntries(ratings.map((k) => [k, 0]));
   assert.equal(x.planAdvice(l, farm, plan), "keepAffiliate");
-  farm.ratings = Object.fromEntries(Object.keys(farm.ratings).map((k) => [k, 99]));
+  farm.ratings = Object.fromEntries(ratings.map((k) => [k, 99]));
+  farm.contract.salary = 2_000_000;
+  const { count, used } = x.payroll(l, l.user);
+  l.config.roster = count + 1;
+  l.config.cap = used + x.buried;
+  assert.equal(x.callUp(l, farm.id).players[farm.id].status, "club");
   assert.equal(x.planAdvice(l, farm, plan), "callUp");
+
+  l.config.roster = count;
+  assert.throws(() => x.callUp(l, farm.id), /Your roster is full/);
+  assert.equal(x.planAdvice(l, farm, plan), "callUpRoom");
+
+  l.config.roster = count + 1;
+  l.config.cap--;
+  assert.throws(() => x.callUp(l, farm.id), /There is not enough cap space/);
+  assert.equal(x.planAdvice(l, farm, plan), "callUpRoom");
 });
 
 test("suggestions and the saved staff review are independent of hidden potential", async () => {
@@ -393,6 +419,41 @@ test("a full season with plans has the same career state through the next camp",
   b.l.news = b.l.news.filter((n) => !reviews.has(n));
   for (const p of Object.values(b.l.players)) delete p.plan;
   assert.deepEqual(b.l, a.l);
+});
+
+test("goalie and skater plans round-trip with overalls and estimates at the rating limits", async () => {
+  const x = await load();
+  for (const [start, finish] of [
+    [0, 99],
+    [1, 1],
+    [99, 0],
+  ]) {
+    let l = small(x);
+    const skater = own(x, l);
+    const [goalie, backup] = x.roster(l, l.user).filter((p) => p.position === "G");
+    goalie.birth = `${l.season - 20}-07-01`;
+    for (const p of [skater, goalie]) {
+      p.ratings = Object.fromEntries(Object.keys(p.ratings).map((k) => [k, start]));
+      p.potential = start;
+      delete l.scouting.peaks[p.id];
+      // Exercise both the live projection and an estimate kept at camp.
+      if (start === 1) l.scouting.peaks[p.id] = [[l.season, 0, 1, "Low", []]];
+      l = x.savePlan(l, p.id, { where: "club", target: p.position === "G" ? 0.5 : 18 });
+      const planned = l.players[p.id];
+      assert.equal(planned.plan.overall, start);
+      assert.equal(planned.plan.estimate[0], start === 1 ? 0 : start);
+      planned.plan.log = Array.from({ length: 9 }, () => ["club", p.position === "G" ? true : 18]);
+      planned.ratings = Object.fromEntries(Object.keys(p.ratings).map((k) => [k, finish]));
+    }
+    await game(x, l, skater, { goalie: [goalie.id, backup.id] });
+    const restored = x.checkLeague(JSON.parse(JSON.stringify(l)));
+    for (const { id } of [skater, goalie]) {
+      const { plan } = restored.players[id];
+      assert.deepEqual(plan, l.players[id].plan);
+      assert.equal(plan.last.overall, finish - start);
+      assert.deepEqual(plan.last.estimate, plan.estimate);
+    }
+  }
 });
 
 test("optional plans round-trip through storage and damaged plans are refused", async (t) => {

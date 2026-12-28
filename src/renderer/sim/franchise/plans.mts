@@ -6,6 +6,7 @@ import {
   clubOf,
   group,
   healthy,
+  hit,
   overall,
   roster,
   shortDate,
@@ -17,9 +18,8 @@ import { usualWorkload } from "./goalies.mts";
 import { JUDGED } from "./growth.mts";
 import { iceRows } from "./iceTime.mts";
 import { autoLines, repairLines } from "./lines.mts";
-import { needsWaivers, payroll } from "./market.mts";
+import { buried, needsWaivers, payroll } from "./market.mts";
 import { moraleOf } from "./morale.mts";
-import { atPosition } from "./positions.mts";
 import { projections } from "./projections.mts";
 import { growthDays } from "./season.mts";
 import {
@@ -225,23 +225,32 @@ const adviceText = {
     "Consider sending the player down. The affiliate would teach more month to month, but regular league games do more for potential at camp.",
   callUp:
     "Call the player up. There is room for a regular role, and league games help potential at camp.",
+  callUpRoom:
+    "The player is ready for a regular role with the main club, but you need to free a roster spot or cap space first.",
 } as const;
 type Advice = keyof typeof adviceText;
 
 export function planAdvice(l: League, p: Player, plan: Plan): Advice {
   const goalie = p.position === "G";
-  const club = usage(plan.log, "club", goalie);
   if (p.status === "minors") {
-    const active = roster(l, l.user);
-    const room =
-      payroll(l, l.user).count < l.config.roster ||
-      active.some((q) => atPosition(q, p.position) && overall(q) < overall(p));
-    if (!room) return "keepAffiliate";
-    const lines = autoLines([...active.filter((q) => available(l, q)), p]);
-    if (goalie) return lines?.goalies[0] === p.id ? "callUp" : "keepAffiliate";
-    const row = lines && iceRows(l, clubOf(l, l.user), lines).find((r) => r.p.id === p.id);
-    return row && row.target >= clubMinutes(p) ? "callUp" : "keepAffiliate";
+    if (p.clubId !== l.user) return "keepAffiliate";
+    const active = roster(l, l.user).filter((q) => available(l, q));
+    const lines = autoLines([...active, p]);
+    const regular =
+      lines &&
+      (goalie
+        ? lines.goalies[0] === p.id
+        : iceRows(l, clubOf(l, l.user), lines).some(
+            (r) => r.p.id === p.id && r.target >= clubMinutes(p),
+          ));
+    if (!regular) return "keepAffiliate";
+    const cap = payroll(l, l.user);
+    const salary = hit(p);
+    if (cap.count >= l.config.roster || salary > cap.space + Math.max(0, salary - buried))
+      return "callUpRoom";
+    return "callUp";
   }
+  const club = usage(plan.log, "club", goalie);
   if (club.there < 4) return "keepWatching";
   const attendance = club.played / club.there;
   if (
@@ -402,7 +411,7 @@ export function validPlan(
     e === null ||
     (Array.isArray(e) &&
       e.length === 3 &&
-      int(e[0], 5, 99) &&
+      int(e[0], 0, 99) &&
       int(e[1], e[0], 99) &&
       ["Low", "Moderate", "High"].includes(e[2]));
   const terms = (r: Record<string, unknown>) =>
@@ -417,7 +426,7 @@ export function validPlan(
     !throughToday(v.date) ||
     v.date < seasonDates(v.season - 1).camp ||
     v.date > seasonDates(v.season).camp ||
-    !int(v.overall, 5, 99) ||
+    !int(v.overall, 0, 99) ||
     !int(v.morale, 0, 100) ||
     !estimate(v.estimate) ||
     !Array.isArray(v.log) ||
@@ -443,7 +452,7 @@ export function validPlan(
       minuteValue(r.minutes) &&
       (goalie || !r.played ? r.minutes === 0 : r.minutes > 0) &&
       verdicts.some((x) => x === r.verdict) &&
-      int(r.overall, -94, 94) &&
+      int(r.overall, -99, 99) &&
       int(r.morale, -100, 100) &&
       (r.nextGrowth === null || (date(r.nextGrowth) && r.nextGrowth > r.date)) &&
       estimate(r.estimate) &&
