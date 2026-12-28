@@ -1,6 +1,7 @@
 import { economy } from "./office.mts";
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
 import { iceProblem } from "./iceTime.mts";
+import { validTrades } from "./friends.mts";
 import { validLeaders } from "./leaders.mts";
 import { promiseNames } from "./promises.mts";
 import type { Archive, League } from "./types.mts";
@@ -376,6 +377,8 @@ export function checkLeague(v: unknown): League {
   if (!clubs.has(l.user)) fail("Your club is missing.");
   if (l.clubs.some((c) => c.leaders !== undefined && !validLeaders(c.leaders, l.date)))
     fail("The captains are damaged.");
+  if (l.clubs.some((c) => c.trades !== undefined && !validTrades(c.trades, l.date)))
+    fail("What the teams think of trades is damaged.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))
     fail("A club colour is invalid.");
   for (const [id, p] of Object.entries(l.players))

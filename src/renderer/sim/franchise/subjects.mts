@@ -34,6 +34,7 @@ const titles: [RegExp, (l: League) => Subject][] = [
   [/^Breakout players$/, () => page("League", "Clubs")],
   [/^Retirements$/, () => page("League", "Statistics")],
   [/^(You have no captain|Your staff named a captain)$/, () => page("Roster", "Leaders")],
+  [/^How the team takes the trade$/, () => page("Roster", "Players")],
   [/^New mock drafts$/, () => page("Scouting", "Mocks")],
   [/^Draft day$/, (l) => (l.draft ? page("Draft") : page("Scouting", "Unsigned picks"))],
 ];

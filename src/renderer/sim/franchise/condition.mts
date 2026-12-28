@@ -1,3 +1,4 @@
+import { markRole } from "./morale.mts";
 import type { BenchStaff, Lines, MatchReport, MatchSetup, TeamSheet } from "../engine/contract.mts";
 import { addDays, clubOf } from "./core.mts";
 import type { Club, Game, League, StaffRole } from "./types.mts";
@@ -66,7 +67,11 @@ export function serveSuspensions(l: League, game: Game, r: MatchReport): string[
   const added: string[] = [];
   for (const p of Object.values(l.players))
     if (p.suspension && p.clubId && [game.home, game.away].includes(p.clubId))
-      if (--p.suspension.games < 1) p.suspension = null;
+      if (--p.suspension.games < 1) {
+        p.suspension = null;
+        // Games missed through a suspension are not the coach's choice.
+        markRole(l, p, true);
+      }
   for (const s of r.suspensions ?? []) {
     const p = l.players[s.player];
     if (!p) continue;
