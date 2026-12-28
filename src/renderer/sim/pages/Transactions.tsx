@@ -28,6 +28,7 @@ import {
   type Fix,
   type Verdict,
 } from "../franchise/market.mts";
+import { rivalOf, rivalText } from "../franchise/rivals.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
 import {
   basicCols,
@@ -279,7 +280,8 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
       {([0, 1] as const).map((i) => {
         const club = clubOf(l, clean.clubs[i]),
           cap = payroll(l, club.id);
-        const category = kind[i];
+        const category = kind[i],
+          rival = rivalOf(l, club.id);
         const { rows: pickRows, years } = draftInventory(l, club.id);
         const eligible = (p: Player) =>
           atPosition(p, filters[i].value) &&
@@ -325,6 +327,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               )}
               <span className="fx-muted">
                 {club.plan}. {money(cap.space)} space, {cap.count} players
+                {rival && `. ${rivalText(rival)}.`}
               </span>
             </header>
             <div className="fx-actions">

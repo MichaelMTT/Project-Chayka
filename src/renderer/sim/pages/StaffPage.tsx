@@ -3,6 +3,7 @@ import { useState } from "react";
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { staffBudget } from "../franchise/office.mts";
+import { playedText, playerOf } from "../franchise/secondCareers.mts";
 import { EDGE, plain, specialOf, specialText, worthOf } from "../franchise/specialities.mts";
 import { AVERAGE, brings, STAND_IN } from "../franchise/staff.mts";
 import {
@@ -25,6 +26,7 @@ import { Empty, Pick, Points, Rating, StaffFace } from "../ui/parts";
 import { Sure } from "../ui/Sure";
 import { act } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
+import { Person } from "../ui/bits";
 
 const text = (list: string[]) => {
   const line = list.join(", ");
@@ -36,6 +38,10 @@ const moods: Record<Answer["kind"], string> = {
   Refuses: "Not interested",
 };
 const years = Array.from({ length: LONGEST }, (_, i) => String(i + 1));
+
+/** A former player opens on their own page, with the career they had */
+const StaffName = ({ l, s }: { l: League; s: Staff }) =>
+  playerOf(l, s) ? <Person l={l} id={s.playerId!} /> : <>{s.name}</>;
 
 /** An offer to one person, with what speaks for and against it */
 function Talks({
@@ -78,6 +84,7 @@ function Talks({
         <div>
           <p className="fx-muted">
             {s.role}, rated {s.rating}. {specialText(l, s)}.{" "}
+            {playerOf(l, s) && `${playedText(playerOf(l, s)!)}. `}
             {own ? "The pay changes now, and the years follow this contract." : ""}
           </p>
           <MoneyInput
@@ -160,8 +167,11 @@ export function StaffPage({ l }: { l: League }) {
       value: (s) => s.name,
       show: (s) => (
         <>
-          <StaffFace s={s} />
-          <span className="fx-wrap">{s.name}</span>
+          <StaffFace s={s} p={playerOf(l, s)} />
+          <span className="fx-wrap">
+            <StaffName l={l} s={s} />
+            {playerOf(l, s) && <small className="fx-muted fx-played">Former player</small>}
+          </span>
         </>
       ),
     },
@@ -237,13 +247,16 @@ export function StaffPage({ l }: { l: League }) {
                 {mine.map((s) => (
                   <li key={s.id}>
                     <span className="fx-badge" data-big>
-                      <StaffFace s={s} size={96} />
+                      <StaffFace s={s} p={playerOf(l, s)} size={96} />
                       <UserRound size={26} aria-hidden="true" />
                     </span>
                     <div>
                       <small>{s.role}</small>
-                      <strong>{s.name}</strong>
+                      <strong>
+                        <StaffName l={l} s={s} />
+                      </strong>
                       <span className="fx-muted">
+                        {playerOf(l, s) && `${playedText(playerOf(l, s)!)}. `}
                         {specialText(l, s)}.{suits(s) && ` Worth ${suits(s)}.`}{" "}
                         {text(brings(s.role, worthOf(l, s)))}. {money(s.salary)}, {s.years} season
                         {s.years > 1 && "s"} left

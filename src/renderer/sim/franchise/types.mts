@@ -191,6 +191,8 @@ export type Staff = {
   talks?: { tries: number; until?: string };
   /** Worked for the user until this summer */
   former?: boolean;
+  /** The retired player they used to be, from secondCareers.mts */
+  playerId?: string;
 };
 /** Starts asked of the first goalie in 82 games. With "own" the user's lines decide every game. */
 export type Workload = 45 | 55 | 62 | "own";

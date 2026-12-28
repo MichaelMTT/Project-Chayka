@@ -30,6 +30,7 @@ import {
 } from "../franchise/morale.mts";
 import { teamOf } from "../franchise/world.mts";
 import { faceOf } from "../franchise/art.mts";
+import { staffJob } from "../franchise/secondCareers.mts";
 import { backText } from "../franchise/medical.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
 import { useArt } from "../ui/art";
@@ -197,6 +198,12 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       `${agent.name}, ${agent.style.toLowerCase()}. View of you: ${viewOf(l, agent).word.toLowerCase()}`,
     ]);
   }
+  const job = p.status === "retired" && staffJob(l, p);
+  if (job)
+    facts.unshift([
+      "Works as",
+      `${job.role}, ${job.clubId ? clubName(clubOf(l, job.clubId)) : "looking for a club"}`,
+    ]);
   const letter = letterOf(l, p);
   if (letter)
     facts.unshift([

@@ -1,6 +1,7 @@
 import { validNotes } from "./agents.mts";
 import { validOffers } from "./offers.mts";
 import { validPastTrades } from "./pastTrades.mts";
+import { validSecondCareers } from "./secondCareers.mts";
 import { economy } from "./office.mts";
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
 import { iceProblem } from "./iceTime.mts";
@@ -386,6 +387,7 @@ export function checkLeague(v: unknown): League {
     fail("What the agents remember is damaged.");
   if (l.pastOffers !== undefined && !validOffers(l.pastOffers, l.date))
     fail("The past contract offers are damaged.");
+  if (!validSecondCareers(l)) fail("A former player on a staff is damaged.");
   if (l.pastTrades !== undefined && !validPastTrades(l.pastTrades, l.date))
     fail("The past trades are damaged.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))
