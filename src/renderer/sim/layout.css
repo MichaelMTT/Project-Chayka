@@ -1748,7 +1748,45 @@ table.fx-spread {
   color: #000;
   background: #fff;
 }
-.fx-pair {
+.fx-recall {
   display: inline-flex;
   gap: 0.3rem;
+}
+
+/* The draft room: the scouts' boards and what the club needs */
+.fx-verdict {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+.fx-verdict small {
+  color: var(--bl-muted);
+}
+.fx-verdict small[data-alone] {
+  color: #fff;
+  text-decoration: underline;
+}
+.fx-need {
+  padding: 0 0.25rem;
+  border: 1px solid currentColor;
+}
+.fx-needs {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+.fx-needs li > div {
+  display: flex;
+  justify-content: space-between;
+}
+.fx-needs li {
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-needs [data-level="Thin"] strong {
+  padding: 0 0.35rem;
+  color: #000;
+  background: #fff;
 }

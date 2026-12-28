@@ -12,6 +12,7 @@ import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Flag, Pick, Tabs } from "../ui/parts";
 import { act, go, openPlayer, use, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
+import { Boards } from "./DraftRoom";
 import {
   aboutCols,
   button,
@@ -25,7 +26,7 @@ import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
 export { span };
 
-const tabs = ["Prospects", "Shortlist", "Compare", "Scouts", "Unsigned picks"] as const;
+const tabs = ["Prospects", "Boards", "Shortlist", "Compare", "Scouts", "Unsigned picks"] as const;
 /** How much is known on average of the prospects an assignment covers */
 const progress = (l: League, where: string) => {
   const list = covered(l, where);
@@ -103,6 +104,7 @@ export function Scouting({ l }: { l: League }) {
           </span>
         </ProspectList>
       )}
+      {tab === "Boards" && <Boards l={l} of={of} />}
       {tab === "Shortlist" && !own.length && (
         <Panel
           title="Nobody is on your shortlist yet. Start with the scouts' highest"
