@@ -3,6 +3,7 @@ import type { MatchSetup, Side } from "../engine/contract.mts";
 import { engine, engineFor } from "../engine/registry.mts";
 import { recapOf, type Recap } from "../franchise/recap.mts";
 import { recordWatched, advance, type Target } from "../franchise/season.mts";
+import { coached } from "../franchise/plans.mts";
 import { longDate } from "../franchise/core.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { archive, verify } from "../franchise/replay.mts";
@@ -404,7 +405,12 @@ export async function finishGame() {
   const { open, league } = get();
   if (!open?.game || !open.match.report || !league) return;
   const { match, game } = open;
-  if (!act((l) => recordWatched(l, game.id, match.report!, match.setup), "Result recorded."))
+  if (
+    !act(
+      (l) => recordWatched(l, game.id, match.report!, coached(match.setup, match.log)),
+      "Result recorded.",
+    )
+  )
     return;
   const { league: next } = get();
   closeMatch();

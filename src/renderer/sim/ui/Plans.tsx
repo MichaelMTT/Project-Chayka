@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { shortDate } from "../franchise/core.mts";
+import { ageOf, shortDate } from "../franchise/core.mts";
+import { leadership } from "../franchise/leaders.mts";
+import { assignedMentor, mentorSkill, mentorSkillNames } from "../franchise/mentors.mts";
 import {
   canPlan,
   endPlan,
+  learningChoices,
+  learningText,
+  mentorChoices,
+  mentorText,
   nextPlanReview,
+  planEdits,
   planLeague,
   planMinutes,
   planOf,
@@ -16,7 +23,14 @@ import {
   suggestPlan,
   type PlanLeague,
 } from "../franchise/plans.mts";
-import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
+import { listedPositions } from "../franchise/positions.mts";
+import {
+  focuses,
+  type Focus,
+  type League,
+  type Player,
+  type Position,
+} from "../franchise/types.mts";
 import { basicCols, nameCol } from "./bits";
 import { Panel } from "./Layout";
 import { Pick } from "./parts";
@@ -32,6 +46,15 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
   const [where, setWhere] = useState(draft.where);
   const [target, setTarget] = useState(() => String(draft.target ?? suggestedTarget(l, p)));
   const [focus, setFocus] = useState<Focus>(p.focus === "Goaltending" ? "Balanced" : p.focus);
+  const [learning, setLearning] = useState<Position | "">();
+  const currentMentor = assignedMentor(l, saved?.mentor);
+  const [mentor, setMentor] = useState<string>();
+  const slots = learningChoices(p);
+  const candidates = mentorChoices(l, p);
+  const held = currentMentor && !candidates.some(({ player }) => player.id === currentMentor.id);
+  const choices = held
+    ? [{ player: currentMentor, leadership: leadership(l, currentMentor) }, ...candidates]
+    : candidates;
   const league = useRef<HTMLSelectElement>(null);
   useEffect(() => league.current?.focus(), []);
   const goalie = p.position === "G";
@@ -45,7 +68,17 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
         const terms = where === "club" ? { where, target: Number(target) } : { where };
         if (
           act(
-            (n) => savePlan(n, p.id, terms, goalie ? undefined : focus),
+            (n) =>
+              savePlan(
+                n,
+                p.id,
+                terms,
+                goalie ? undefined : focus,
+                planEdits(n.players[p.id] ?? p, {
+                  learning: learning === "" ? null : learning,
+                  mentor: mentor === "" ? null : mentor,
+                }),
+              ),
             "Development plan saved.",
           )
         )
@@ -89,6 +122,61 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
           </label>
         ))}
       {!goalie && <Pick label="Skill focus" value={focus} list={skaterFocus} onChange={setFocus} />}
+      {slots.length > 0 && (
+        <div className="fx-planoption">
+          <label className="fx-pick">
+            <span>Second position</span>
+            <select
+              value={learning ?? saved?.learning?.slot ?? ""}
+              onChange={(e) => setLearning(e.target.value as Position | "")}
+            >
+              <option value="">None</option>
+              {slots.map((slot) => (
+                <option key={slot}>{slot}</option>
+              ))}
+            </select>
+          </label>
+          <small className="fx-muted">
+            They learn by playing there at even strength in regular-season games. Affiliate games do
+            not count.
+          </small>
+        </div>
+      )}
+      <div className="fx-planoption">
+        {choices.length > 0 ? (
+          <>
+            <label className="fx-pick">
+              <span>Mentor</span>
+              <select
+                value={mentor ?? currentMentor?.id ?? ""}
+                onChange={(e) => setMentor(e.target.value)}
+              >
+                <option value="">None</option>
+                {choices.map(({ player, leadership: { word } }) => {
+                  const skill = mentorSkill(p, player);
+                  return (
+                    <option key={player.id} value={player.id}>
+                      {player.name} · {ageOf(l, player)} · {listedPositions(player)} · {word}
+                      {skill ? ` · ${mentorSkillNames[skill]}` : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            <small className="fx-muted">
+              {goalie
+                ? "Goalies get a morale lift and a close friend."
+                : "The player leans toward the mentor's best skill. It does not make them better overall."}
+            </small>
+          </>
+        ) : (
+          <small className="fx-muted">
+            {p.status !== "club"
+              ? "Call the player up to choose a mentor."
+              : "No available teammate of the same kind aged 28 or older with Good or Strong leadership."}
+          </small>
+        )}
+      </div>
       <button type="submit" className="primary">
         Save plan
       </button>
@@ -96,14 +184,19 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
         Cancel
       </button>
       {saved && (
-        <button
-          type="button"
-          onClick={() => {
-            if (act((n) => endPlan(n, p.id), "Development plan ended.")) close();
-          }}
-        >
-          End plan
-        </button>
+        <div className="fx-planoption">
+          <button
+            type="button"
+            onClick={() => {
+              if (act((n) => endPlan(n, p.id), "Development plan ended.")) close();
+            }}
+          >
+            End plan
+          </button>
+          {saved.learning && (
+            <small className="fx-muted">Ending the plan ends position learning.</small>
+          )}
+        </div>
       )}
     </form>
   );
@@ -113,12 +206,15 @@ function PlanNotes({ l, p }: { l: League; p: Player }) {
   const plan = planOf(l, p);
   if (!plan) return null;
   const next = nextPlanReview(l, p, plan);
+  const mentoring = mentorText(l, p, plan);
   return (
     <>
       <p>
         {planText(p, plan)}. {planProgress(p, plan)}.{" "}
         {next ? `Next review expected ${shortDate(next)}.` : "No review expected this season."}
       </p>
+      {plan.learning && <p>{learningText(plan.learning)}</p>}
+      {mentoring && <p>{mentoring}</p>}
       {plan.last && (
         <p className="fx-muted">
           <b>{shortDate(plan.last.date)}</b> {reviewText(p, plan.last)}
@@ -167,7 +263,7 @@ export function Plans({ l }: { l: League }) {
     <>
       <p className="fx-muted">
         Set where a young player should play and how much. After every ten games your staff compare
-        the plan with what happened. A plan changes nothing by itself, and the player is not told.
+        the plan with what happened.
       </p>
       {selected && (
         <Panel title={selected.p.name} className="fx-planform">
@@ -214,6 +310,17 @@ export function Plans({ l }: { l: League }) {
             label: "Actual so far",
             text: true,
             value: ({ p, plan }) => (plan ? planProgress(p, plan) : null),
+            show: ({ p, plan }) => {
+              if (!plan) return "—";
+              const mentoring = mentorText(l, p, plan, true);
+              return (
+                <>
+                  {planProgress(p, plan)}
+                  {plan.learning && <div className="fx-muted">{learningText(plan.learning)}</div>}
+                  {mentoring && <div className="fx-muted">{mentoring}</div>}
+                </>
+              );
+            },
           },
           {
             key: "verdict",

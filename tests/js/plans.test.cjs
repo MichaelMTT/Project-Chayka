@@ -9,6 +9,7 @@ const load = async () =>
         "advice",
         "affiliate",
         "agenda",
+        "backups",
         "core",
         "create",
         "growth",
@@ -35,7 +36,7 @@ const ours = (l, g) => g.home === l.user || g.away === l.user;
 const next = (l, schedule = l.schedule) =>
   schedule.find((g) => ours(l, g) && !g.result && !g.score);
 
-async function game(x, l, p, { minutes = 18, hurt, thrown, goalie, playoff } = {}) {
+async function game(x, l, p, { minutes = 18, hurt, thrown, goalie, playoff, slot } = {}) {
   const g = next(l);
   l.date = g.date;
   if (playoff) {
@@ -44,6 +45,17 @@ async function game(x, l, p, { minutes = 18, hurt, thrown, goalie, playoff } = {
   }
   const setup = x.setupFor(l, g);
   const r = await x.quickEngine.result(setup);
+  if (slot) {
+    const lines = setup.teams[g.home === l.user ? 0 : 1].lines;
+    const [units, index] = ["LD", "RD"].includes(slot)
+      ? [lines.defence, ["LD", "RD"].indexOf(slot)]
+      : [lines.forwards, ["LW", "C", "RW"].indexOf(slot)];
+    const row = units.find((unit) => unit.includes(p.id));
+    if (row) {
+      const prior = row.indexOf(p.id);
+      [row[prior], units[0][index]] = [units[0][index], row[prior]];
+    } else units[0][index] = p.id;
+  }
   r.injuries = hurt ? [{ player: p.id, days: 3, description: "Upper body" }] : [];
   if (thrown) r.suspensions = [{ player: p.id, games: 1, reason: "Match penalty" }];
   if (goalie) {
@@ -100,7 +112,10 @@ test("affiliate reports supply game minutes and a plan survives reassignment and
   const x = await load();
   let l = small(x);
   const p = own(x, l, "minors");
-  l = x.savePlan(l, p.id, { where: "minors" });
+  delete p.alternate;
+  const slot = x.learningChoices(p)[0];
+  l = x.savePlan(l, p.id, { where: "minors" }, undefined, { learning: slot });
+  l.players[p.id].plan.learning.games = 9;
   const g = next(l, l.affiliate.schedule);
   l.date = g.date;
   const setup = x.affiliateSetup(l, g);
@@ -118,6 +133,7 @@ test("affiliate reports supply game minutes and a plan survives reassignment and
   await x.playGames(l, engine);
   assert.deepEqual(l.players[p.id].plan.log, [["minors", 12]]);
   assert.equal(l.affiliate.stats[p.id].toi, 5320);
+  assert.equal(l.players[p.id].plan.learning.games, 9);
   const farm = next(l, l.affiliate.schedule);
   l.date = farm.date;
   l.players[p.id].injury = { until: "2099-01-01", description: "Upper body" };
@@ -130,9 +146,10 @@ test("affiliate reports supply game minutes and a plan survives reassignment and
   l.players[p.id].contract.entry = true;
   delete l.players[p.id].firstDeal;
   l = x.callUp(l, p.id);
-  await game(x, l, l.players[p.id]);
+  await game(x, l, l.players[p.id], { slot });
   l = x.sendDown(l, p.id);
   assert.equal(l.players[p.id].status, "minors");
+  assert.equal(l.players[p.id].plan.learning.games, 10);
   assert.deepEqual(x.planOf(l, l.players[p.id]).log, [
     ["minors", 12],
     ["club", 18],
@@ -171,7 +188,10 @@ test("plans end on a trade, a claim, a change of club or aging out at camp", asy
   let l = small(x);
   const p = own(x, l),
     rival = l.clubs.find((c) => c.id !== l.user).id;
-  l = x.savePlan(l, p.id, { where: "club", target: 18 });
+  delete p.alternate;
+  l = x.savePlan(l, p.id, { where: "club", target: 18 }, undefined, {
+    learning: x.learningChoices(p)[0],
+  });
   const traded = structuredClone(l);
   x.swap(traded, { clubs: [l.user, rival], players: [[p.id], []], picks: [[], []] });
   assert.equal(traded.players[p.id].clubId, rival);
@@ -213,7 +233,11 @@ test("plans end on a trade, a claim, a change of club or aging out at camp", asy
   let camp = age;
   for (const [i, q] of two.entries()) {
     q.birth = `${age.season - 24 + i}-06-01`;
-    camp = x.savePlan(camp, q.id, { where: "club", target: 18 });
+    delete q.alternate;
+    camp = x.savePlan(camp, q.id, { where: "club", target: 18 }, undefined, {
+      learning: x.learningChoices(q)[0],
+    });
+    camp.players[q.id].plan.learning.games = 12;
     camp.players[q.id].plan.log.push(["club", 18]);
   }
   const start = x.seasonDates(camp.season).camp;
@@ -228,7 +252,313 @@ test("plans end on a trade, a claim, a change of club or aging out at camp", asy
   assert.equal(stays.plan.season, camp.season);
   assert.equal(stays.plan.overall, x.overall(stays));
   assert.deepEqual(stays.plan.log, []);
+  assert.equal(stays.plan.learning.games, 12);
   assert.equal(news(camp).length, 0);
+});
+
+test("second positions count only games dressed in the learning slot with ice time", async () => {
+  const x = await load();
+  let l = small(x, { games: 56, injuries: true });
+  const { id } = own(x, l, "club", "LW");
+  delete l.players[id].alternate;
+  l = x.savePlan(l, id, { where: "club", target: 18 }, undefined, { learning: "RW" });
+  const p = l.players[id];
+  p.plan.log = Array.from({ length: 9 }, () => ["club", 18]);
+  await game(x, l, p, { slot: "RW", hurt: true });
+  assert.equal(p.plan.log.length, 9);
+  assert.equal(p.plan.learning.games, 1);
+  p.injury = null;
+  await game(x, l, p, { slot: "RW" });
+  assert.match(news(l)[0].body, /Learning RW: 2 of 40 games/);
+  await game(x, l, p, { slot: "LW" });
+  await game(x, l, p, { slot: "RW", minutes: 0 });
+  await game(x, l, p, { slot: "RW", playoff: true });
+  const g = next(l);
+  const setup = x.setupFor(l, g);
+  const side = g.home === l.user ? 0 : 1;
+  const team = setup.teams[side].lines;
+  team.forwards = team.forwards.map((unit) => unit.map((id) => (id === p.id ? "other" : id)));
+  team.powerPlay[0][0] = p.id;
+  const r = { final: { players: { [p.id]: { toi: 90 } }, goalies: [] }, injuries: [] };
+  x.watchPlans(l, "club", g, r, setup);
+  team.forwards[0][2] = p.id;
+  l.phase = "Training camp";
+  x.watchPlans(l, "club", g, r, setup);
+  assert.equal(p.plan.learning.games, 2);
+  l.phase = "Regular season";
+  assert.match(x.learningText(p.plan.learning), /Learning RW: 2 of 40 games/);
+  assert.match(x.reviewText(p, p.plan.last), /Learning RW: 2 of 40 games/);
+
+  for (let n = 3; n <= 39; n++) await game(x, l, p, { slot: "RW" });
+  assert.equal(p.plan.learning.games, 39);
+  assert.equal(p.alternate, undefined);
+  const before = x.fit(p, "RW");
+  await game(x, l, p, { slot: "RW" });
+  assert.equal(p.alternate, "RW");
+  assert.equal(p.plan.learning, undefined);
+  assert.equal(x.fit(p, "RW"), before + 1);
+  await game(x, l, p, { slot: "RW" });
+  const letters = l.news.filter((n) => n.title === `${p.name} can now play RW`);
+  assert.equal(letters.length, 1);
+  assert.equal(letters[0].playerId, id);
+  assert.doesNotThrow(() => x.checkLeague(l));
+});
+
+test("second position choices are limited to skaters of the same kind and plans keep their progress", async () => {
+  const x = await load();
+  let l = small(x);
+  const p = own(x, l, "club", "LW");
+  delete p.alternate;
+  const terms = { where: "club", target: 18 };
+  const save = (learning, plan = terms, focus) => x.savePlan(l, p.id, plan, focus, { learning });
+  assert.deepEqual(x.learningChoices(p), ["C", "RW"]);
+  assert.deepEqual(x.learningChoices({ position: "LD" }), ["RD"]);
+  assert.deepEqual(x.learningChoices({ position: "RD" }), ["LD"]);
+  for (const slot of ["LW", "LD", "RD", "G"]) assert.throws(() => save(slot), /second position/);
+  for (const [position, alternate] of [
+    ["G", undefined],
+    ["LW", "C"],
+  ]) {
+    Object.assign(l.players[p.id], { position, alternate });
+    assert.deepEqual(x.learningChoices(l.players[p.id]), []);
+    assert.throws(
+      () => save("RW", position === "G" ? { where: "minors" } : terms),
+      /second position/,
+    );
+  }
+  Object.assign(l.players[p.id], { position: "LW", alternate: undefined });
+  l = save("C");
+  l.players[p.id].plan.learning.games = 12;
+  l = save(undefined, { where: "club", target: 20 }, "Shooting");
+  l = save("C", { where: "minors" });
+  assert.deepEqual(l.players[p.id].plan.learning, { slot: "C", games: 12 });
+  l = save("RW", { where: "minors" });
+  assert.deepEqual(l.players[p.id].plan.learning, { slot: "RW", games: 0 });
+  l = save(null, { where: "minors" });
+  assert.equal(l.players[p.id].plan.learning, undefined);
+  l = save("C");
+  assert.equal(x.endPlan(l, p.id).players[p.id].plan, undefined);
+});
+
+test("a defenseman learns from the other side of an even-strength pair", async () => {
+  const x = await load();
+  let l = small(x);
+  const p = own(x, l, "club", "LD");
+  delete p.alternate;
+  l = x.savePlan(l, p.id, { where: "club", target: 20 }, undefined, { learning: "RD" });
+  const g = l.schedule.find((g) => g.away === l.user);
+  const setup = x.setupFor(l, g);
+  setup.teams[1].lines.defence = [[p.id, "other"]];
+  const report = { final: { players: { [p.id]: { toi: 120 } }, goalies: [] }, injuries: [] };
+  x.watchPlans(l, "club", g, report, setup);
+  assert.equal(l.players[p.id].plan.learning.games, 0);
+  setup.teams[1].lines.defence = [
+    ["other", p.id],
+    ["duplicate", p.id],
+  ];
+  x.watchPlans(l, "club", g, report, { ...setup, rules: { playoff: true } });
+  assert.equal(l.players[p.id].plan.learning.games, 0);
+  x.watchPlans(l, "club", g, report, setup);
+  assert.equal(l.players[p.id].plan.learning.games, 1);
+});
+
+test("J25.1 counts the time in the recorded even-strength lines", async () => {
+  const x = await load();
+  const base = small(x);
+  const p = own(x, base, "club", "LD");
+  delete p.alternate;
+  const l = x.savePlan(base, p.id, { where: "club", target: 20 }, undefined, { learning: "RD" });
+  const g = l.schedule.find((g) => g.away === l.user);
+  const setup = x.setupFor(l, g);
+  const starting = { ...setup.teams[1].lines, defence: [[p.id, "other"]] };
+  const learning = { ...starting, defence: [["other", p.id]] };
+  const scratched = { ...starting, defence: [["other", "another"]] };
+  const change = (at, lines, side = "away") => ({ at, side, command: { type: "lines", lines } });
+  const opening = { t: 5, period: 1, clock: 1200, type: "faceoff" };
+  const newLines = (t, clock, side = "away") => ({
+    t,
+    period: 2,
+    clock,
+    side,
+    type: "coaching",
+    text: "New lines are out.",
+  });
+  const plan = l.players[p.id].plan;
+  for (const [label, initial, commands, events, games] of [
+    ["exact half", starting, [change(1900, learning)], [newLines(2000, 600)], 1],
+    ["less than half", starting, [change(1900, learning)], [newLines(2000, 599)], 0],
+    ["moved out before halfway", learning, [change(1900, starting)], [newLines(2000, 601)], 0],
+    [
+      "changed twice",
+      learning,
+      [change(1100, starting), change(2200, learning)],
+      [{ ...newLines(1100, 300), period: 1 }, newLines(2200, 300)],
+      1,
+    ],
+    ["last pregame lines win", starting, [change(0, starting), change(4, learning)], [], 1],
+    ["pregame change removes the slot", learning, [change(4, starting)], [], 0],
+    [
+      "opponent's command",
+      starting,
+      [change(1900, learning, "home")],
+      [newLines(2000, 600, "home")],
+      0,
+    ],
+    ["only repaired onto the ice", scratched, [], [newLines(100, 1100)], 0],
+  ]) {
+    plan.learning.games = 0;
+    setup.teams[1].lines = initial;
+    const report = {
+      final: { t: 4200, period: 3, clock: 0, players: { [p.id]: { toi: 120 } }, goalies: [] },
+      events: [opening, ...events],
+      injuries: [],
+    };
+    x.watchPlans(l, "club", g, report, { ...setup, planCommands: commands });
+    assert.equal(plan.learning.games, games, label);
+  }
+});
+
+// Render the editor with persistent hook state and capture the values submitted to savePlan.
+async function planEditor(x) {
+  const { runInThisContext } = require("node:vm");
+  const { rolldown } = await import("rolldown");
+  const bundle = await rolldown({
+    input: require.resolve(sim + "ui/Plans.tsx"),
+    external: [/^\./, /^react/],
+  });
+  const {
+    output: [{ code }],
+  } = await bundle.generate({ format: "cjs" });
+  await bundle.close();
+  const hooks = [];
+  let cursor = 0,
+    submitted;
+  const react = {
+    useState(initial) {
+      const i = cursor++;
+      if (!(i in hooks)) hooks[i] = typeof initial === "function" ? initial() : initial;
+      return [
+        hooks[i],
+        (value) => {
+          hooks[i] = value;
+        },
+      ];
+    },
+    useEffect() {},
+    useRef() {
+      return { current: null };
+    },
+  };
+  const { PlayerPlan } = runInThisContext(`(require, exports) => { ${code}; return exports; }`)(
+    (id) => {
+      if (id === "react") return react;
+      if (id === "./store")
+        return {
+          act(fn) {
+            fn(current);
+            return false;
+          },
+        };
+      if (id.endsWith("/plans.mts"))
+        return {
+          ...x,
+          savePlan: (...args) => {
+            submitted = args[4];
+            return true;
+          },
+        };
+      if (id.startsWith("../")) return require(id.replace("../", sim));
+      return id.startsWith("./") ? {} : require(id);
+    },
+    {},
+  );
+  let current;
+  const find = (node, match) => {
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const found = find(child, match);
+        if (found) return found;
+      }
+    } else if (node?.props) {
+      if (match(node)) return node;
+      return find(node.props.children, match);
+    }
+  };
+  const render = (l, id) => {
+    current = l;
+    cursor = 0;
+    const page = PlayerPlan({ l, p: l.players[id] });
+    const editor = find(
+      page,
+      ({ type }) => typeof type === "function" && type.name === "PlanEditor",
+    );
+    if (!editor) {
+      find(page, ({ type }) => type === "button").props.onClick();
+      return render(l, id);
+    }
+    const form = editor.type(editor.props);
+    return {
+      select: (label) =>
+        find(
+          find(
+            form,
+            ({ type, props }) => type === "label" && props.children[0].props.children === label,
+          ),
+          ({ type }) => type === "select",
+        )?.props,
+      submit: () => {
+        form.props.onSubmit({ preventDefault() {} });
+        return submitted;
+      },
+    };
+  };
+  return render;
+}
+
+test("J25.2 an open editor shows newer saved choices and submits only touched selects", async () => {
+  const x = await load();
+  const base = small(x);
+  const p = own(x, base, "club", "LW");
+  delete p.alternate;
+  const mentor = x.roster(base, base.user).find((q) => q.id !== p.id && q.position === "LW");
+  const l = x.savePlan(base, p.id, { where: "club", target: 18 }, undefined, { learning: "C" });
+  const render = await planEditor(x);
+  render(l, p.id);
+  const newer = structuredClone(l);
+  Object.assign(newer.players[p.id].plan, {
+    learning: { slot: "RW", games: 3 },
+    mentor: mentor.id,
+  });
+  const open = render(newer, p.id);
+  assert.deepEqual(
+    [open.select("Second position").value, open.select("Mentor").value, open.submit()],
+    ["RW", mentor.id, {}],
+  );
+  const edited = render(newer, p.id);
+  edited.select("Second position").onChange({ target: { value: "" } });
+  assert.deepEqual(render(newer, p.id).submit(), { learning: null });
+  render(newer, p.id)
+    .select("Mentor")
+    .onChange({ target: { value: "" } });
+  assert.deepEqual(render(newer, p.id).submit(), { learning: null, mentor: null });
+});
+
+test("J25.3 a choice made before learning finished is left out on save", async () => {
+  const x = await load();
+  const base = small(x);
+  const p = own(x, base, "club", "LW");
+  delete p.alternate;
+  const l = x.savePlan(base, p.id, { where: "club", target: 18 }, undefined, { learning: "C" });
+  const render = await planEditor(x);
+  render(l, p.id)
+    .select("Second position")
+    .onChange({ target: { value: "RW" } });
+  const newer = structuredClone(l);
+  newer.players[p.id].alternate = "C";
+  delete newer.players[p.id].plan.learning;
+  const open = render(newer, p.id);
+  assert.equal(open.select("Second position"), undefined);
+  assert.deepEqual(open.submit(), {});
 });
 
 test("a review gives just the worst verdict, with one start and 1.5 minutes of room", async () => {
@@ -500,14 +830,25 @@ test("optional plans round-trip through storage and damaged plans are refused", 
   const base = small(x);
   assert.equal(x.checkLeague(base), base);
   const p = own(x, base, "club", "LD") ?? own(x, base);
-  const l = x.savePlan(base, p.id, { where: "club", target: 20 });
+  delete p.alternate;
+  const terms = { where: "club", target: 20 };
+  const old = x.savePlan(base, p.id, terms);
+  assert.deepEqual(x.checkLeague(structuredClone(old)), old);
+  const mentor = x.roster(base, base.user).find((q) => q !== p && q.position === p.position);
+  mentor.birth = `${base.season - 35}-01-01`;
+  for (const skill of Object.keys(mentor.ratings)) mentor.ratings[skill] = 99;
+  const slot = x.learningChoices(p)[0];
+  const l = x.savePlan(base, p.id, terms, undefined, { learning: slot, mentor: mentor.id });
   l.players[p.id].plan.log = Array.from({ length: 9 }, () => ["club", 20]);
   await game(x, l, l.players[p.id]);
   await game(x, l, l.players[p.id], { minutes: 14.5 });
   const serialized = JSON.stringify(l);
   const restored = x.checkLeague(JSON.parse(serialized));
   assert.equal(JSON.stringify(restored), serialized);
+  assert.equal(restored.schema, old.schema);
   assert.deepEqual(restored.players[p.id].plan, l.players[p.id].plan);
+  const copy = structuredClone(x.makeBackup(l, "calendar", 1));
+  assert.deepEqual(x.checkLeague(copy.league).players[p.id].plan, l.players[p.id].plan);
 
   // Use the storage transaction entry points without requiring a browser process.
   const careers = new Map();
@@ -587,6 +928,24 @@ test("optional plans round-trip through storage and damaged plans are refused", 
     (p) => {
       p.plan.last.played = 11;
     },
+    (p) => {
+      p.plan.learning = null;
+    },
+    (p) => {
+      p.plan.learning.slot = p.position;
+    },
+    (p) => {
+      p.plan.learning.slot = ["LD", "RD"].includes(p.position) ? "C" : "LD";
+    },
+    ...[-1, 0.5, 40, "12"].map((games) => (p) => {
+      p.plan.learning.games = games;
+    }),
+    (p) => {
+      p.alternate = slot;
+    },
+    ...[null, "missing", "constructor", 1].map((id) => (p) => {
+      p.plan.mentor = id;
+    }),
   ]) {
     const bad = JSON.parse(serialized);
     damage(bad.players[p.id]);

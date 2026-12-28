@@ -16,6 +16,7 @@ import { form, service, titles, trait } from "./form.mts";
 import { outcome, pointsOf } from "./eras.mts";
 import { friendsOf, minds, settleTrades } from "./friends.mts";
 import { costs, leadersOf, leadOf, still, type Letters } from "./leaders.mts";
+import { activeMentor } from "./mentors.mts";
 import { letDown, promiseHelp } from "./promises.mts";
 import type { League, Player } from "./types.mts";
 import { rated } from "./scale.mts";
@@ -249,6 +250,8 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
   );
   if (age <= 22)
     add(a.lead > 0 ? "Learns from the leaders" : "Misses strong leaders", YOUNG * a.lead, listen);
+  const mentor = activeMentor(l, p);
+  if (mentor) out.push({ label: `Learns from ${mentor.name}`, by: 4 });
   if (a.letters.captain === p.id) add("Wears the C", 5, "", "role");
   else if (a.letters.alternates.includes(p.id)) add("Wears an A", 2, "", "role");
   add(
