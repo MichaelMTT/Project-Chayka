@@ -43,7 +43,7 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 
 ### Hockey operations roadmap, agreed December 27
 
-Michael works in this order, one branch and one published beta per session. **M34 → M42 → M35 → M36 → M49 → M43 → M44 → M45 → M46 → M33 → M24 → M37 → M38 → M39 → M25 → M47 → M10 → M40 → M41 → M13**. Measure M13 performance throughout. Resume M28, M9, M14 and M15 after this work, respecting dependencies. After J23, jsim19 takes J31 → J26 → J25 → J27 → J33 → J32 → J34 → J24 → J28 → J29 → J30. M48 awaits a decision. The tester priorities below expand the earlier rows with the same numbers. Each contributor owns their implementation. Agree together before touching the other's files.
+Michael works in this order, one branch and one published beta per session. **M34 → M42 → M35 → M36 → M49 → M43 → M50 → M44 → M45 → M46 → M33 → M24 → M37 → M38 → M39 → M25 → M47 → M10 → M40 → M41 → M13**. Measure M13 performance throughout. Resume M28, M9, M14 and M15 after this work, respecting dependencies. After J23, jsim19 takes J31 → J26 → J25 → J27 → J33 → J32 → J34 → J24 → J28 → J29 → J30. M48 awaits a decision. The tester priorities below expand the earlier rows with the same numbers. Each contributor owns their implementation. Agree together before touching the other's files.
 
 | Michael | Problem and change | Acceptance check |
 | --- | --- | --- |
@@ -211,7 +211,7 @@ An agent does not stop after one session. When a session is merged and published
 
 | Session | Now | Build | Done when | Found in |
 | --- | --- | --- | --- | --- |
-| **M49** CPU roster limit | On beta.25 and M35, `node scripts/careerlab.mjs 1 1 --games=84` reports rid over the roster limit in 2026 | Trace the last addition and the roster cut. Check waiver timing and cap compliance. | All clubs legal at the applicable deadline and opening night for three seeds over three years. Explain summer exceptions in the lab. | M35 |
+| **M49** CPU roster limit (built) | On beta.25 and M35, `node scripts/careerlab.mjs 1 1 --games=84` reports rid over the roster limit in 2026 | Trace the last addition and the roster cut. Check waiver timing and cap compliance. | All clubs legal at the applicable deadline and opening night for three seeds over three years. Explain summer exceptions in the lab. | M35 |
 | **M50** True return days | `lines.mts` names the exact day in "is hurt until", and cap relief in `market.mts` ends on a day that follows from it | Say the window of `backText` instead, and decide what a club may read from its cap relief | No text gives away `p.injury.until` | J34 |
 | **M42** Position filters (built) | Roster sorting forced a manual count. Free agents grouped both wings. | Filter and count by either listed position across rosters and the trade market | Both wings, each wing and either side of defence work separately. Switching filters keeps selected assets. | Michael's play test |
 | **M32** Rosters, trades and saving (built) | Generated affiliates, random opening plans, large trade blocks, changing cards and no manual save | Dated opening rosters, club preferences, shorter blocks, stable selection and Save | [Checks and sources](validation/M32.md). All affiliates can dress a team. A 16-asset proposal fits. Save survives reload | Michael's play test |
