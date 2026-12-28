@@ -600,6 +600,12 @@ function closeSeason(l: League, champion: string, final: Series) {
 }
 
 // Summer
+function pruneDraftViews(l: League) {
+  // A player who retires without a record can leave the career entirely.
+  for (const id of Object.keys(l.scouting.drafted ?? {}))
+    if (!l.players[id]) delete l.scouting.drafted![id];
+}
+
 function openMarket(l: League) {
   // A draft nobody finished is completed by the assistant.
   if (l.draft && onClock(l)) Object.assign(l, runDraft(l, true));
@@ -607,6 +613,7 @@ function openMarket(l: League) {
   for (const p of prospects(l)) {
     p.status = "free";
     delete l.scouting.knowledge[p.id];
+    if (l.scouting.views) delete l.scouting.views[p.id];
   }
   l.draft = null;
   clubsBuyOut(l);
@@ -636,6 +643,9 @@ function openMarket(l: League) {
     else release(p);
   }
   retirements(l);
+  pruneDraftViews(l);
+  for (const id of Object.keys(l.scouting.views ?? {}))
+    if (!l.players[id]) delete l.scouting.views![id];
   honour(l);
   newLists(l);
   tell(
@@ -686,6 +696,8 @@ function openCamp(l: League) {
   }
   l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
+  delete l.scouting.views;
+  pruneDraftViews(l);
   makeClass(l, l.season);
   const view = classView(l);
   if (view) tell(l, "Scouting", `The ${l.season + 1} draft class`, classText(view));

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ageOf, seasonLabel } from "../franchise/core.mts";
+import { ageOf, seasonLabel, shortDate } from "../franchise/core.mts";
 import { pointsOf, savesOf, type Numbers } from "../franchise/prospectNumbers.mts";
 import { threes } from "../franchise/records.mts";
 import { clearlyBest, compareLimit, type Report } from "../franchise/scouting.mts";
@@ -55,7 +55,7 @@ export function ProspectCompare({
           <td key={x.p.id}>
             <b>{span(of(x.r))}</b>
             <Range of={of(x.r)} />
-            {i === best && <span className="fx-ahead">Clearly highest</span>}
+            {i === best && <span className="fx-ahead">Highest range</span>}
           </td>
         ))}
       </tr>
@@ -81,8 +81,7 @@ export function ProspectCompare({
     <section className="fx-panel">
       {note && <p>{note}</p>}
       <p className="fx-muted">
-        Ranges are your scouts' estimates. Where they overlap, your scouts cannot tell yet who is
-        better. Points also depend on ice time and linemates.
+        Scout estimates can miss. Points also depend on ice time and linemates.
       </p>
       <div
         className="fx-panel-body fx-compare"
@@ -109,6 +108,16 @@ export function ProspectCompare({
             {ranged("Overall now", (r) => r.now)}
             {plain("Learns", (x) => x.r.learns ?? "Not known yet")}
             {plain("Scouted", (x) => x.r.known + "%")}
+            {plain("Confidence", (x) => x.r.confidence)}
+            {plain("Last watched", (x) =>
+              x.r.watched ? (
+                <time dateTime={x.r.watched} title={x.r.watched}>
+                  {shortDate(x.r.watched)}
+                </time>
+              ) : (
+                "—"
+              ),
+            )}
             {plain("Scouts' rank", (x) => x.rank)}
             {plain("My rank", (x) => x.mine ?? "—")}
             {plain("Position", (x) => x.p.position)}

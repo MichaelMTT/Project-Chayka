@@ -239,6 +239,7 @@ export function Spotlight({
       ["Potential", ceiling],
       ["Morale", signed && moodText(moraleOf(p))],
       ["Scouted", seen && `${seen.known}%`],
+      ["Confidence", seen && seen.confidence],
       [
         "Contract",
         p.contract

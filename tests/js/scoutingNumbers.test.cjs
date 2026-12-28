@@ -15,8 +15,17 @@ test.before(async () => {
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   });
   const at = (file) => server.ssrLoadModule(sim + file);
-  const rules = ["core", "create", "scouting", "season", "world", "prospectNumbers", "records"];
-  const pages = ["World", "Scouting", "ProspectCompare"];
+  const rules = [
+    "core",
+    "create",
+    "scouting",
+    "scoutViews",
+    "season",
+    "world",
+    "prospectNumbers",
+    "records",
+  ];
+  const pages = ["World", "Scouting", "ProspectCompare", "PlayerPage"];
   x = Object.assign(
     {},
     ...(await Promise.all([
@@ -84,28 +93,29 @@ test("Scouting shows the games and points of the League page", () => {
 
 test("a row in Scouting holds the scouts' ranges and results, and nothing else", () => {
   const l = march();
-  for (const p of x.prospects(l)) l.scouting.knowledge[p.id] = 100;
+  for (const p of x.prospects(l)) {
+    x.watch(l, p, "scout", 65, 100);
+    l.scouting.knowledge[p.id] = 100;
+  }
   const rows = table(x.draw(x.Scouting, { l }), "Prospects");
   assert.equal(rows.length, 50);
   for (const row of rows) {
     const p = x
       .prospects(l)
-      .find(
-        (q) => q.name === row.Player && String(x.span(x.report(l, q).now)) === row["Overall now"],
-      );
+      .find((q) => q.name === row.Player && x.span(x.report(l, q).now) === row.Now);
     const { now, short } = x.numbersOf(l, p),
       goalie = p.position === "G";
-    const { Scouts, Mine, button12, button13, button14, button15, button16, button17, ...shown } =
-      row;
+    const { Scouts, Mine, button16, button17, ...shown } = row;
     assert.deepEqual(shown, {
       Player: p.name,
       Pos: p.position,
       Age: String(x.ageOf(l, p)),
       Nation: p.nation,
-      "Overall now": x.span(x.report(l, p).now),
+      Now: x.span(x.report(l, p).now),
       Potential: x.span(x.report(l, p).ceiling),
       Learns: x.report(l, p).learns,
       Scouted: "100%",
+      Confidence: x.report(l, p).confidence,
       League: short,
       GP: now ? String(now.gp) : "—",
       PTS: now && !goalie ? String(now.g + now.a) : "—",
@@ -125,6 +135,8 @@ test("the comparison shows league, points and save percentage, and leaves rating
     { season: l.season, team: "Canada juniors", gp: 2, g: 0, a: 0, sa: 50, ga: 5, w: 1 },
   ];
   skater.world = [{ ...s, season: l.season - 1, gp: 40, g: 10, a: 21 }];
+  x.watch(l, skater, "scout", 65, 70);
+  l.scouting.knowledge[skater.id] = 70;
   const html = x.draw(x.ProspectCompare, {
     l,
     rows: rowsOf(l, [skater, goalie]),
@@ -141,8 +153,9 @@ test("the comparison shows league, points and save percentage, and leaves rating
   assert.deepEqual(line("Club"), [s.team, g.team]);
   assert.deepEqual(line("Season before"), ["31 points in 40 games", "—"]);
   assert.deepEqual(line("World juniors"), ["—", ".900 in 2 games"]);
-  // Better ratings with the same results change only what the scouts report.
-  const strip = (h) => h.replace(/<tr><th scope="row">(Potential|Overall now)<.*?<\/tr>/g, "");
+  assert.deepEqual(line("Confidence"), [x.report(l, skater).confidence, "Low"]);
+  assert.deepEqual(line("Last watched"), [x.shortDate(l.date), "—"]);
+  // A stored opinion survives a change in the real ratings.
   for (const k of Object.keys(skater.ratings)) skater.ratings[k] += 3;
   skater.potential = 99;
   const after = x.draw(x.ProspectCompare, {
@@ -150,8 +163,31 @@ test("the comparison shows league, points and save percentage, and leaves rating
     rows: rowsOf(l, [skater, goalie]),
     actions: () => null,
   });
-  assert.notEqual(after, html);
-  assert.equal(strip(after), strip(html));
+  assert.equal(after, html);
+});
+
+test("the player's page shows the current prospect report and the saved report after the draft", () => {
+  let l = march();
+  const [p] = x.prospects(l);
+  x.watch(l, p, "scout", 90, 85);
+  l.scouting.knowledge[p.id] = 85;
+  const view = x.report(l, p);
+  const before = x.draw(x.PlayerPage, { l, p });
+  assert.ok(before.includes(x.span(view.ceiling)));
+  assert.match(before, new RegExp(`<dt>Confidence</dt><dd>${view.confidence}</dd>`));
+  l.draft = {
+    order: [l.user, ...l.clubs.map((c) => c.id).filter((id) => id !== l.user)],
+    made: [],
+  };
+  l = x.draftPlayer(l, p.id);
+  delete l.scouting.views;
+  l.players[p.id].potential = 99;
+  const after = x.draw(x.PlayerPage, { l, p: l.players[p.id] });
+  assert.ok(
+    after.includes(
+      `On draft day our scouts saw a peak of ${x.span(view.ceiling)}, ${view.confidence.toLowerCase()} confidence.`,
+    ),
+  );
 });
 
 test("a career without prospect leagues yet shows dashes", () => {

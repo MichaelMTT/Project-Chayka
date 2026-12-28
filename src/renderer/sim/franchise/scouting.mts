@@ -3,6 +3,7 @@ import {
   clamp,
   clubName,
   clubOf,
+  daysBetween,
   logMove,
   overall,
   pick,
@@ -16,7 +17,21 @@ import {
 import { learning } from "./growth.mts";
 import { pickLabel } from "./market.mts";
 import { standings } from "./records.mts";
-import type { League, Player } from "./types.mts";
+import { qualityOf } from "../../engine/curve.mts";
+import {
+  baseline,
+  boundEstimate,
+  combineViews,
+  confidenceWord,
+  cpuScouting,
+  estimate,
+  evenly,
+  learningWord,
+  lookDays,
+  newestView,
+  watch,
+} from "./scoutViews.mts";
+import type { Confidence, League, Player } from "./types.mts";
 
 function noise(id: string, salt: number) {
   let h = 2166136261 ^ salt;
@@ -29,17 +44,20 @@ export type Report = {
   ceiling: [number, number];
   /** How quickly the prospect learns, once the scouts have seen enough to say */
   learns: "Quickly" | "Usual" | "Slowly" | null;
+  confidence: Confidence;
+  watched: string | null;
   rank: number;
 };
-/** How wide the ranges are before anyone has watched the prospect */
-export const unseen = { now: 14, ceiling: 32 };
-/** Share of the scouting at which scouts can tell how quickly a prospect learns */
+/** The starting widths on careers still using the old draft-class rules. */
+const unseen = { now: 14, ceiling: 32 };
+/** Coverage at which scouts give an opinion on how quickly a prospect learns. */
 export const TELLS = 80;
-/** From here on there is next to nothing left to see. */
+/** Coverage at which a prospect can wait for a follow-up visit. */
 export const DONE = 95;
-/** What the user's scouts think. The interface never shows a prospect's true ratings. */
-export function report(l: League, p: Player): Report {
-  const known = l.scouting.knowledge[p.id] ?? 0;
+export const legacyClass = (l: League) =>
+  l.scouting.views === undefined && Object.keys(l.scouting.knowledge).length > 0;
+
+function legacyReport(p: Player, known: number): Report {
   const range = (value: number, wide: number, salt: number): [number, number] => {
     const width = Math.round(wide * (1 - known / 115) + 1);
     // Below 99, so that a range never closes on the true rating.
@@ -48,19 +66,39 @@ export function report(l: League, p: Player): Report {
   };
   const now = range(overall(p), unseen.now, 1),
     ceiling = range(p.potential, unseen.ceiling, 2);
-  const by = learning(p),
-    learns = known < TELLS ? null : by > 0.4 ? "Quickly" : by < -0.4 ? "Slowly" : "Usual";
-  return {
-    known: Math.round(known),
+  const learns = known < TELLS ? null : learningWord(learning(p));
+  return ranked(known, {
     now,
     ceiling,
     learns,
+    confidence: confidenceWord(15 + known * 0.6),
+    watched: null,
+  });
+}
+
+function ranked(known: number, view: Omit<Report, "known" | "rank">): Report {
+  const { now, ceiling, learns } = view;
+  return {
+    ...view,
+    known: Math.round(known),
     // Learning moves a ceiling by several points until 24, up or down.
     rank:
       (now[0] + now[1]) * 0.35 +
       (ceiling[0] + ceiling[1]) * 0.65 +
       (learns === "Quickly" ? 4 : learns === "Slowly" ? -4 : 0),
   };
+}
+
+/** What the user's scouts think, using only saved opinions once a prospect has been watched. */
+export function report(l: League, p: Player): Report {
+  const known = l.scouting.knowledge[p.id] ?? 0;
+  if (legacyClass(l)) return legacyReport(p, known);
+  const views = l.scouting.views?.[p.id];
+  const watched = newestView(views);
+  return ranked(
+    known,
+    watched ? combineViews(l, views!, watched, known, Math.round(known) >= TELLS) : baseline(l, p),
+  );
 }
 export const prospects = (l: League) => Object.values(l.players).filter((p) => p.status === "pool");
 /** The prospects an assignment covers: everyone, the shortlist or one nation */
@@ -72,17 +110,40 @@ export const covered = (l: League, where: string, pool = prospects(l)) =>
       : pool.filter((p) => p.nation === where);
 export function scoutDay(l: League) {
   const pool = prospects(l);
+  if (!pool.length) return;
+  const legacy = legacyClass(l);
+  const open = (p: Player) => (l.scouting.knowledge[p.id] ?? 0) < DONE;
+  const due = (p: Player) => {
+    const last = newestView(l.scouting.views?.[p.id]);
+    return last !== null && daysBetween(last, l.date) >= lookDays;
+  };
+  const visit = (p: Player, scout: string, rating: number) => {
+    const k = l.scouting.knowledge[p.id] ?? 0;
+    const coverage = clamp(k + (rating / 70) * 7 * (1 - k / 130), 0, 100);
+    l.scouting.knowledge[p.id] = coverage;
+    if (!legacy) watch(l, p, scout, rating, coverage);
+  };
   for (const s of l.staff.filter((x) => x.role === "Scout" && x.clubId === l.user)) {
     const where = l.scouting.assigned[s.id] ?? "Everywhere";
-    const open = (p: Player) => (l.scouting.knowledge[p.id] ?? 0) < DONE;
-    // With everyone there known, or nobody to watch, a scout helps out everywhere.
-    let list = covered(l, where, pool).filter(open);
+    const assigned = covered(l, where, pool);
+    let list = assigned.filter(open);
+    // Keep the assignment first. Follow-ups are eligible once its unfinished prospects are covered.
+    let followUp = false;
+    if (!legacy && !list.length) {
+      list = assigned.filter(due);
+      followUp = list.length > 0;
+    }
     if (!list.length) list = pool.filter(open);
-    if (!list.length) continue;
     for (let i = 0; i < 4; i++) {
+      if (!legacy && !list.length) {
+        list = pool.filter(open);
+        followUp = !list.length;
+        if (followUp) list = pool.filter(due);
+      }
+      if (!list.length) break;
       const p = pick(l, list);
-      const k = l.scouting.knowledge[p.id] ?? 0;
-      l.scouting.knowledge[p.id] = clamp(k + (s.rating / 70) * 7 * (1 - k / 130), 0, 100);
+      visit(p, s.id, s.rating);
+      if (followUp) list = list.filter((other) => other !== p);
     }
   }
 }
@@ -112,7 +173,7 @@ export function rankListed(l: League, playerId: string, place: number): League {
 /** Puts the user's list in the order of the scouts. */
 export function sortListed(l: League): League {
   const rank = new Map(listed(l).map((id) => [id, report(l, l.players[id]).rank]));
-  const list = [...rank.keys()].sort((a, b) => rank.get(b)! - rank.get(a)!);
+  const list = [...rank.keys()].sort((a, b) => rank.get(b)! - rank.get(a)! || evenly(a, b));
   return { ...l, scouting: { ...l.scouting, list } };
 }
 export const compareLimit = 4;
@@ -173,6 +234,13 @@ export function turns(l: League): Turn[] {
 }
 export const onClock = (l: League) => (l.draft ? turns(l)[l.draft.made.length] : undefined);
 function take(l: League, turn: Turn, p: Player) {
+  if (turn.clubId === l.user) {
+    const {
+      ceiling: [low, high],
+      confidence,
+    } = report(l, p);
+    (l.scouting.drafted ??= {})[p.id] = [l.date, low, high, confidence];
+  }
   p.clubId = turn.clubId;
   p.status = "rights";
   p.drafted = { year: l.season + 1, round: turn.round, overall: turn.overall, clubId: turn.clubId };
@@ -193,21 +261,32 @@ function take(l: League, turn: Turn, p: Player) {
 function clubsChoice(l: League, turn: Turn) {
   const pool = prospects(l);
   const own = roster(l, turn.clubId);
-  const thin = (p: Player) =>
-    own.filter((q) => group(q.position) === group(p.position)).length <
-    (group(p.position) === "G" ? 2 : 5)
-      ? 1.5
-      : 0;
+  const counts = { C: 0, W: 0, D: 0, G: 0 };
+  for (const p of own) counts[group(p.position)]++;
+  const legacy = legacyClass(l);
+  const scouts = l.staff.filter((s) => s.clubId === turn.clubId && s.role === "Scout");
+  const rating = scouts.length
+    ? scouts.reduce((sum, s) => sum + s.rating, 0) / scouts.length
+    : cpuScouting.fallback;
   let best = pool[0],
     top = -1;
   for (const p of pool) {
     // Every club has its own board.
-    const v =
-      promise(p) * 0.62 +
-      quality(p) * 0.38 +
-      thin(p) +
-      (noise(p.id + turn.clubId, 7) - 0.5) * 8 -
-      (p.position === "G" ? 3 : 0);
+    const g = group(p.position);
+    const thin = counts[g] < (g === "G" ? 2 : 5) ? 1.5 : 0;
+    let peak: number,
+      now: number,
+      extra = 0;
+    if (legacy) {
+      peak = promise(p);
+      now = quality(p);
+      extra = (noise(p.id + turn.clubId, 7) - 0.5) * 8;
+    } else {
+      const view = estimate(l, p, `club:${turn.clubId}`, rating, cpuScouting.coverage, 1);
+      peak = qualityOf(boundEstimate(view.peak));
+      now = qualityOf(boundEstimate(view.now));
+    }
+    const v = peak * 0.62 + now * 0.38 + thin + extra - (g === "G" ? 3 : 0);
     if (v > top) [best, top] = [p, v];
   }
   return best;
@@ -215,9 +294,11 @@ function clubsChoice(l: League, turn: Turn) {
 /** Whom the assistant takes for the user: the first one left on the shortlist, or else the scouts' choice */
 function assistantsChoice(l: League) {
   const [first] = listed(l);
-  return first
-    ? l.players[first]
-    : prospects(l).sort((a, b) => report(l, b).rank - report(l, a).rank)[0];
+  if (first) return l.players[first];
+  const legacy = legacyClass(l);
+  return prospects(l)
+    .map((p) => ({ p, rank: report(l, p).rank }))
+    .sort((a, b) => b.rank - a.rank || (legacy ? 0 : evenly(a.p.id, b.p.id)))[0].p;
 }
 /** Other clubs pick until the user is on the clock or the draft is over. all also picks for the user. */
 export function runDraft(l: League, all = false): League {

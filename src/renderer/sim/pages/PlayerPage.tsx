@@ -47,6 +47,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   const pool = p.status === "pool";
   const { seen, now, ceiling } = known(l, p);
+  const drafted = p.drafted?.clubId === l.user ? l.scouting.drafted?.[p.id] : undefined;
   const mine = p.clubId === l.user;
   const offers = (mine || p.status === "free") && !pool;
   const mood = moraleReasons(l, p);
@@ -124,6 +125,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     [
       ["Potential", ceiling],
       ["Scouted", seen && `${seen.known}%`],
+      ["Confidence", seen && seen.confidence],
       ["Plays for", seen && teamOf(p)],
       [
         "Cap hit",
@@ -301,6 +303,12 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
             </div>
           ))}
         </dl>
+        {drafted && (
+          <p className="fx-muted" title={longDate(drafted[0])}>
+            On draft day our scouts saw a peak of {span([drafted[1], drafted[2]])},{" "}
+            {drafted[3].toLowerCase()} confidence.
+          </p>
+        )}
       </header>
       <Grid
         rows={pool ? "minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)"}
@@ -350,11 +358,6 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           >
             {pool ? (
               <Peers l={l} p={p} />
-            ) : seen ? (
-              <Empty>
-                Your scouts have watched {seen.known}% of what they need. Detailed ratings appear
-                once the player is drafted.
-              </Empty>
             ) : (
               <div className="fx-ratings">
                 {!goalie && <Radar p={p} />}

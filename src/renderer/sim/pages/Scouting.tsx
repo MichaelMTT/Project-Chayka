@@ -98,8 +98,7 @@ export function Scouting({ l }: { l: League }) {
       {tab === "Prospects" && (
         <ProspectList l={l} of={of}>
           <span className="fx-muted">
-            Ranges narrow as your scouts watch more. You never see a prospect's exact rating. Points
-            also depend on ice time and linemates.
+            Scout estimates can miss at any coverage. Older reports become less certain.
           </span>
         </ProspectList>
       )}
@@ -177,8 +176,8 @@ export function Scouting({ l }: { l: League }) {
         <Grid cols="minmax(0,1.7fr) minmax(0,1fr)">
           <div className="fx-fill">
             <p className="fx-muted">
-              Four prospects a day for each scout. The fewer an assignment covers, the sooner ranges
-              narrow. When everyone there is known, the scout helps out everywhere.
+              Scouts make up to four visits a day. They finish an assignment's coverage first, then
+              revisit prospects with older reports. With nobody due, they help out everywhere.
             </p>
             <Table
               label="Scouts"
@@ -222,7 +221,7 @@ export function Scouting({ l }: { l: League }) {
               ]}
             />
           </div>
-          <Panel title="How much is known">
+          <Panel title="Scouting coverage">
             <Coverage l={l} />
           </Panel>
         </Grid>

@@ -284,7 +284,9 @@ function Before({ l }: { l: League }) {
                 <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
                   {r.p.name}, {r.p.position}
                 </button>
-                <span title="Potential, as your scouts see it">{span(r.r.ceiling)}</span>
+                <span title={`Potential estimate, ${r.r.confidence.toLowerCase()} confidence`}>
+                  {span(r.r.ceiling)}
+                </span>
               </li>
             ))}
           </ol>
