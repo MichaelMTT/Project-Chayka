@@ -55,6 +55,7 @@ import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.m
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { keepPeaks, seasonNotes } from "./peaks.mts";
+import { skillAt } from "./specialities.mts";
 import { assistantRoster as arrangeRoster, type Step, stepsText, tend } from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
@@ -134,8 +135,6 @@ export function blocker(l: League): { text: string; page: string } | null {
     return { text: "You need 18 skaters and 2 goalies who can play.", page: "Roster" };
   return null;
 }
-const trainer = (l: League, clubId: string | null) =>
-  l.staff.find((s) => s.clubId === clubId && s.role === "Trainer")?.rating ?? 45;
 export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchSetup) {
   const { user } = l;
   fileGame(l, game, r, (days) => addDays(l.date, days), setup);
@@ -164,7 +163,10 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   for (const x of r.injuries) {
     const p = l.players[x.player];
     if (!l.config.injuries || !p?.injury) continue;
-    const days = Math.max(1, Math.round(x.days * (1.2 - trainer(l, p.clubId) / 250)));
+    const days = Math.max(
+      1,
+      Math.round(x.days * (1.2 - skillAt(l, p.clubId, "Trainer", ["recovery"]) / 250)),
+    );
     p.injury.until = addDays(l.date, days);
     p.injury.days = days;
     if (p.clubId === user)

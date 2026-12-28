@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { healthy, shortDate } from "../franchise/core.mts";
 import { medical, talk, windowText, type Medical, type Opinion } from "../franchise/medical.mts";
+import { specialOf } from "../franchise/specialities.mts";
 import { ratingOf } from "../franchise/staff.mts";
-import type { League, Player } from "../franchise/types.mts";
+import type { League, Player, Staff } from "../franchise/types.mts";
 import { basicCols, clubCol, nameCol } from "./bits";
 import { Grid, Panel } from "./Layout";
 import { Badge } from "./PlayerCard";
@@ -13,6 +14,15 @@ import { Table } from "./Table";
 type Row = { p: Player; m: Medical };
 const about = (o: Opinion) => `about ${o.days} day${o.days > 1 ? "s" : ""}`;
 
+/** Said where it counts: a trainer who judges injuries better or worse than the rating */
+const note = (l: League, s: Staff) => {
+  const { strong, weak } = specialOf(l, s);
+  return strong === "injury estimates"
+    ? ", good at estimates"
+    : weak === "injury estimates"
+      ? ", weak at estimates"
+      : "";
+};
 /** What the staff think of one injured player of the user's club */
 function Report({ l, p, m }: Row & { l: League }) {
   const trainer = l.staff.find((s) => s.clubId === l.user && s.role === "Trainer");
@@ -21,7 +31,7 @@ function Report({ l, p, m }: Row & { l: League }) {
     [m.conditions.length > 1 ? "Injuries" : "Injury", m.conditions.join(", ")],
     [
       trainer
-        ? `Trainer, rated ${trainer.rating}`
+        ? `Trainer, rated ${trainer.rating}${note(l, trainer)}`
         : `No trainer, stand-in ${ratingOf(l, l.user, "Trainer")}`,
       `${windowText(m.main.window)}, ${about(m.main)}`,
     ],

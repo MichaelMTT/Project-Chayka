@@ -1701,3 +1701,16 @@ table.fx-spread {
     display: none;
   }
 }
+/* A person's strength and weakness, under the role */
+.fx-special > span {
+  display: block;
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .fx-page .fx-available :is(th, td) {
+    padding-inline: 0.22rem;
+  }
+  .fx-available .fx-face {
+    display: none;
+  }
+}

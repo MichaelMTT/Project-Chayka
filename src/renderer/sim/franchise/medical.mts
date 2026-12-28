@@ -1,7 +1,7 @@
 import { addDays, clamp, daysBetween, healthy, shortDate } from "./core.mts";
 import { trait } from "./form.mts";
 import { natureOf } from "./morale.mts";
-import { ratingOf } from "./staff.mts";
+import { skillAt } from "./specialities.mts";
 import type { League, Player } from "./types.mts";
 
 /**
@@ -140,7 +140,7 @@ const pause = (guess: number) => clamp(Math.round(guess / 4), 2, 14);
 export function medical(l: League, p: Player): Medical | null {
   if (healthy(l, p)) return null;
   const mine = p.clubId === l.user,
-    rating = mine ? ratingOf(l, l.user, "Trainer") : OUTSIDE;
+    rating = mine ? skillAt(l, l.user, "Trainer", ["injury estimates"]) : OUTSIDE;
   let day = startOf(p),
     check = 0;
   if (day > l.date) day = l.date;

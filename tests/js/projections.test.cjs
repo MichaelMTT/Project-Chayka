@@ -144,14 +144,14 @@ test("camp changes the review and learning estimate while the same blind spot ca
   assert.ok(learning.size > 1);
 });
 
-test("the camp review gives the same players and RNG digest (new rules in J25)", async () => {
+test("the camp review gives the same players and RNG digest (new rules in J27)", async () => {
   const x = await load();
   const l = league(x);
   l.date = `${l.season}-09-10`;
   x.reconsider(l);
   assert.equal(
     digest([l.players, l.rng]),
-    "4bbb5f23da8159aa65f0aa4887450023fe2b6c7991c8c080000690e37dd66cd0",
+    "1bcf4c64a93dddc9052d1c179ecb9197bf3b5b9d236686a0bcbf06ecdf5357c9",
   );
 });
 
