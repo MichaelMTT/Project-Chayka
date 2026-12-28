@@ -90,6 +90,7 @@ import { conferenceOf, fileGame, points, savePct, standings } from "./records.mt
 import { lastCall, restrictedDay, waiting } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { divisionPairs, leagueDraft } from "./postseason.mts";
+import { settleLeaders } from "./leaders.mts";
 import { writeMocks } from "./mocks.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
@@ -342,6 +343,7 @@ function nextDay(l: League) {
   if (date.endsWith("-06-20")) reviewAbilities(l);
   if (new Date(date).getUTCDay() === 1) {
     if (l.phase === "Regular season") judgePromises(l);
+    settleLeaders(l);
     settleMorale(l);
   }
   if (date === forecastDay(l.season)) {

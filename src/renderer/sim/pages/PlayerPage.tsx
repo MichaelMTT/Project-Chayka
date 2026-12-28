@@ -14,6 +14,7 @@ import {
 import { leagueValues } from "../analytics/value.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { awardsOf } from "../franchise/form.mts";
+import { leadership, letterOf } from "../franchise/leaders.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
 import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
@@ -185,6 +186,12 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     facts.splice(1, 0, [
       "You promised",
       `${promiseText(p, p.contract.next.promise)}, from the next deal`,
+    ]);
+  const letter = letterOf(l, p);
+  if (letter)
+    facts.unshift([
+      letter === "C" ? "Captain" : "Alternate captain",
+      `${leadership(l, p).word} leader${letter === "C" && club?.leaders?.since ? `, since ${shortDate(club.leaders.since)} ${club.leaders.since.slice(0, 4)}` : ""}`,
     ]);
   if (p.request)
     facts.unshift(["Trade request", `${p.request.reason}, ${shortDate(p.request.date)}`]);

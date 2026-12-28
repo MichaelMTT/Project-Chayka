@@ -1,0 +1,241 @@
+import { addDays, ageOf, clamp, clubOf, daysBetween, overall, roster, tell } from "./core.mts";
+import { service, trait } from "./form.mts";
+import { natureOf, type Nature } from "./morale.mts";
+import type { Club, League, Player } from "./types.mts";
+
+/**
+ * Captains and the leadership group: who can lead, who wears a letter, and what that does to the
+ * room. Only morale feels it. Leadership follows from facts the user can see and is not saved. The
+ * clubs keep the letters. A user who names nobody gets the choice of the staff. All sizes are our own
+ * design.
+ */
+export const ALTERNATES = 2;
+/** Days until nobody holds a lost captaincy against the club any more */
+export const FADES = 60;
+/** Days the user has to name a new captain during a season, before the staff do */
+const WAIT = 14;
+/** What it costs to lose the C, and what a captain leaving costs everyone else */
+export const costs = { lost: 15, left: 6 } as const;
+
+type Fact = { label: string; by: number };
+export type Leadership = {
+  /** 0 to 100 */
+  score: number;
+  word: "Strong" | "Good" | "Modest";
+  why: Fact[];
+};
+const byNature: Record<Nature, Fact> = {
+  Competitive: { label: "Hates to lose", by: 15 },
+  Loyal: { label: "Loyal to the club", by: 12 },
+  Balanced: { label: "Level-headed", by: 10 },
+  Ambitious: { label: "Thinks of own game first", by: 4 },
+  "Easy-going": { label: "Takes things as they come", by: 4 },
+  "Hot-headed": { label: "Loses temper", by: -6 },
+};
+/** How well a player leads, from what everyone can see. `team` is the player's club, best first. */
+export function leadership(l: League, p: Player, team = ranked(l, p.clubId)): Leadership {
+  const age = ageOf(l, p),
+    years = service(p),
+    at = team.indexOf(p);
+  const why: Fact[] = [
+    { label: `Aged ${age}`, by: clamp((age - 20) * 3, 0, 30) },
+    { label: `${years} full season${years === 1 ? "" : "s"} here`, by: Math.min(years, 6) * 3 },
+    byNature[natureOf(p)],
+    ...(at < 0 || at >= 14
+      ? []
+      : [
+          at < 4
+            ? { label: "One of the best here", by: 20 }
+            : { label: "Plays a big part", by: at < 9 ? 12 : 6 },
+        ]),
+    ...(trait(p.id, 96) > 0.7 ? [{ label: "Speaks up", by: 12 }] : []),
+  ].filter((x) => x.by);
+  const score = clamp(
+    why.reduce((n, x) => n + x.by, 0),
+    0,
+    100,
+  );
+  return { score, word: score >= 65 ? "Strong" : score >= 45 ? "Good" : "Modest", why };
+}
+const ranked = (l: League, clubId: string | null) =>
+  clubId ? roster(l, clubId).sort((a, b) => overall(b) - overall(a)) : [];
+
+/** Goalies may not be captain under the rules of the league. */
+export const canLead = (p: Player | undefined, clubId: string) =>
+  !!p && p.clubId === clubId && p.status === "club" && p.position !== "G";
+
+export type Letters = { captain: string | null; alternates: string[] };
+/** Who wears a letter today. Someone who left or was sent down does not. */
+export function leadersOf(l: League, club: Club): Letters {
+  const on = (id: string) => canLead(l.players[id], club.id);
+  const { captain, alternates = [] } = club.leaders ?? {};
+  return { captain: captain && on(captain) ? captain : null, alternates: alternates.filter(on) };
+}
+export function letterOf(l: League, p: Player): "C" | "A" | null {
+  if (!p.clubId || p.status !== "club") return null;
+  const { leaders } = clubOf(l, p.clubId);
+  return leaders?.captain === p.id ? "C" : leaders?.alternates.includes(p.id) ? "A" : null;
+}
+/** Whom the staff would name, keeping the letters that are worn */
+export function suggested(l: League, clubId: string, keep?: Letters): Letters {
+  const team = ranked(l, clubId);
+  const list = team
+    .filter((p) => canLead(p, clubId))
+    .map((p) => ({ id: p.id, score: leadership(l, p, team).score }))
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+    .map((x) => x.id);
+  const captain = keep?.captain ?? list[0] ?? null;
+  const alternates = (keep?.alternates ?? []).filter((id) => id !== captain);
+  for (const id of list)
+    if (alternates.length < ALTERNATES && id !== captain && !alternates.includes(id))
+      alternates.push(id);
+  return { captain, alternates };
+}
+
+/** What the leaders do for a room, from 0 to 1. The captain counts for as much as both alternates. */
+export function roomOf(l: League, club: Club): number {
+  const { captain, alternates } = leadersOf(l, club);
+  if (!captain && !alternates.length) return 0;
+  const team = ranked(l, club.id);
+  // Below a modest leader nobody notices.
+  const of = (id: string) =>
+    clamp((leadership(l, l.players[id], team).score - 35) / 50, 0, 1) / (2 * ALTERNATES);
+  return (captain ? of(captain) * ALTERNATES : 0) + alternates.reduce((n, id) => n + of(id), 0);
+}
+/** What the leaders of a usual club do for it. Measured over three seasons, see LEAGUE_BEHAVIOUR.md. */
+const USUAL = 0.55;
+/**
+ * How much better or worse than usual a club is led, so that leaders do not lift the whole league.
+ * Nothing before the first letters, and an empty place is not held against a club that just lost its
+ * captain: that already hurts.
+ */
+export function leadOf(l: League, club: Club): number {
+  if (!club.leaders) return 0;
+  const by = roomOf(l, club) - USUAL;
+  return club.leaders.captain === undefined ? Math.max(0, by) : by;
+}
+/** How much of something that happened on a day still counts, from 1 to 0 */
+export const still = (l: League, date: string | undefined) =>
+  date ? clamp(1 - daysBetween(date, l.date) / FADES, 0, 1) : 0;
+
+const own = (l: League) => {
+  const n = structuredClone(l);
+  const club = clubOf(n, n.user);
+  return { n, club, leaders: (club.leaders ??= { alternates: [] }) };
+};
+/** Gives the user's club another captain, or none. Whoever had the C minds, unless it was given today. */
+export function nameCaptain(l: League, id: string | null): League {
+  const { n, club, leaders } = own(l);
+  if (id && !canLead(n.players[id], n.user))
+    throw Error("A captain has to be a skater on your roster.");
+  const { captain: before } = leadersOf(n, club);
+  if (before === id && leaders.captain === id) return l;
+  if (before && leaders.since !== n.date) (leaders.lost ??= {})[before] = n.date;
+  if (id) delete leaders.lost?.[id];
+  leaders.captain = id;
+  leaders.since = n.date;
+  leaders.alternates = leadersOf(n, club).alternates.filter((x) => x !== id);
+  return n;
+}
+export function toggleAlternate(l: League, id: string): League {
+  const { n, club, leaders } = own(l);
+  if (!canLead(n.players[id], n.user))
+    throw Error("An alternate has to be a skater on your roster.");
+  const { captain, alternates } = leadersOf(n, club);
+  if (captain === id) throw Error("The captain cannot be an alternate as well.");
+  if (!alternates.includes(id) && alternates.length >= ALTERNATES)
+    throw Error("You have two alternates. Take one A away first.");
+  leaders.alternates = alternates.includes(id)
+    ? alternates.filter((x) => x !== id)
+    : [...alternates, id];
+  return n;
+}
+/** Gives out the letters nobody wears, as the staff would. */
+export function nameSuggested(l: League): League {
+  const { n, club, leaders } = own(l);
+  const before = leadersOf(n, club).captain;
+  Object.assign(leaders, suggested(n, n.user, leadersOf(n, club)));
+  if (leaders.captain !== before) {
+    leaders.since = n.date;
+    if (leaders.captain) delete leaders.lost?.[leaders.captain];
+  }
+  return n;
+}
+
+/** Every Monday from camp on: letters of players who left go to others. */
+export function settleLeaders(l: League) {
+  if (!["Training camp", "Regular season", "Playoffs"].includes(l.phase)) return;
+  const season = l.phase === "Regular season";
+  for (const club of l.clubs) {
+    const mine = club.id === l.user,
+      fresh = !club.leaders,
+      leaders = (club.leaders ??= { alternates: [] });
+    for (const [id, date] of Object.entries(leaders.lost ?? {}))
+      if (addDays(date, FADES) <= l.date || l.players[id]?.clubId !== club.id)
+        delete leaders.lost![id];
+    if (leaders.lost && !Object.keys(leaders.lost).length) delete leaders.lost;
+    if (leaders.left && addDays(leaders.left.date, FADES) <= l.date) delete leaders.left;
+
+    const gone = leaders.captain,
+      now = leadersOf(l, club);
+    if (gone && !now.captain) {
+      const p = l.players[gone];
+      delete leaders.captain;
+      delete leaders.since;
+      // Sent down is a demotion. Someone who left over the summer is no news by camp.
+      if (p?.clubId === club.id) (leaders.lost ??= {})[gone] = l.date;
+      else if (season) leaders.left = { id: gone, date: l.date };
+      if (mine)
+        tell(
+          l,
+          "Club",
+          "You have no captain",
+          `${p?.name ?? "Your captain"} is no longer on the roster. Name another on the Roster page, under Leaders. ${season ? "In two weeks" : "When the season starts"} your staff do it for you.`,
+        );
+    }
+    const lostA = leaders.alternates.length - now.alternates.length;
+    leaders.alternates = now.alternates;
+    // The user may choose to have no captain, and may take their time.
+    const waits =
+      leaders.captain !== undefined ||
+      (mine &&
+        !fresh &&
+        (!season || (!!leaders.left && addDays(leaders.left.date, WAIT) > l.date)));
+    if (waits && !lostA) continue;
+    const pick = suggested(l, club.id, now);
+    // Only as many as were lost, for a user who wants fewer.
+    leaders.alternates = waits
+      ? pick.alternates.slice(0, now.alternates.length + lostA)
+      : pick.alternates;
+    if (waits) continue;
+    leaders.captain = pick.captain;
+    leaders.since = l.date;
+    if (pick.captain) delete leaders.lost?.[pick.captain];
+    if (mine && pick.captain)
+      tell(
+        l,
+        "Club",
+        "Your staff named a captain",
+        `${l.players[pick.captain].name} wears the C. You can choose someone else on the Roster page, under Leaders.`,
+      );
+  }
+}
+
+/** For checkLeague: whether the letters of a club are sound */
+export function validLeaders(v: unknown, today: string): boolean {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const { captain, alternates, since, lost, left } = v as Record<string, unknown>;
+  const day = (x: unknown) => typeof x === "string" && /^\d{4}-\d\d-\d\d$/.test(x) && x <= today;
+  const record = (x: unknown): x is Record<string, unknown> =>
+    !!x && typeof x === "object" && !Array.isArray(x);
+  return (
+    (captain === undefined || captain === null || typeof captain === "string") &&
+    Array.isArray(alternates) &&
+    alternates.length <= ALTERNATES &&
+    alternates.every((x) => typeof x === "string" && x !== captain) &&
+    new Set(alternates).size === alternates.length &&
+    (since === undefined || day(since)) &&
+    (lost === undefined || (record(lost) && Object.values(lost).every(day))) &&
+    (left === undefined || (record(left) && typeof left.id === "string" && day(left.date)))
+  );
+}

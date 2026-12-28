@@ -194,6 +194,17 @@ export type Staff = {
 };
 /** Starts asked of the first goalie in 82 games. With "own" the user's lines decide every game. */
 export type Workload = 45 | 55 | 62 | "own";
+export type Leaders = {
+  /** Left out while nobody is named. Null when the user wants no captain. */
+  captain?: string | null;
+  alternates: string[];
+  /** The day the captain was named */
+  since?: string;
+  /** Players who had the C taken away, and when */
+  lost?: Record<string, string>;
+  /** The last captain who left during a season */
+  left?: { id: string; date: string };
+};
 export type Club = {
   id: string;
   city: string;
@@ -216,6 +227,8 @@ export type Club = {
   /** The user's choice for one game */
   start?: { game: string; id: string };
   plan: "Contending" | "Building" | "Rebuilding";
+  /** Who wears a letter. Left out until the first Monday. See leaders.mts. */
+  leaders?: Leaders;
   /** Recent games each line and pair has played together, by sorted player ids */
   together: Record<string, number>;
 };

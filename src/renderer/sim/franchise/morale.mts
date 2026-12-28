@@ -14,6 +14,7 @@ import {
 import { worth } from "./create.mts";
 import { form, service, titles, trait } from "./form.mts";
 import { outcome, pointsOf } from "./eras.mts";
+import { costs, leadersOf, leadOf, still, type Letters } from "./leaders.mts";
 import { letDown, promiseHelp } from "./promises.mts";
 import type { League, Player } from "./types.mts";
 import { rated } from "./scale.mts";
@@ -101,6 +102,9 @@ type Around = {
   time: Map<string, number>;
   role: Map<string, ReturnType<typeof lately>>;
   missed: number;
+  letters: Letters;
+  /** How much better or worse than usual the club is led */
+  lead: number;
 };
 function around(l: League, clubId: string): Around {
   const pts = new Map(l.clubs.map((c) => [c.id, 0]));
@@ -158,6 +162,8 @@ function around(l: League, clubId: string): Around {
     time,
     role,
     missed,
+    letters: leadersOf(l, clubOf(l, clubId)),
+    lead: leadOf(l, clubOf(l, clubId)),
   };
 }
 const spots = { C: 4, W: 8, D: 6, G: 2 } as const;
@@ -165,6 +171,9 @@ const top = { C: 2, W: 4, D: 2, G: 1 } as const;
 /** From this many wins or losses in a row on, everyone notices */
 const STREAK = 4;
 const SITS = "Hardly plays";
+/** Share of the gloom about losing that leaders carry, and what they mean to young players */
+const STEADY = 0.5,
+  YOUNG = 10;
 /** Where morale would be without any reason */
 const USUAL = 51;
 /** Under this, a regular may ask for a trade, and from `stays` on the request is dropped */
@@ -195,6 +204,27 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
       "Win the next game.",
       "club",
     );
+  // Good leaders carry part of what losing does to a room. Without them it weighs more.
+  const down = out.reduce((n, r) => n + Math.min(0, r.by), 0);
+  const listen = "Give the letters to stronger leaders.";
+  add(
+    a.lead > 0 ? "The leaders keep the room together" : "Nobody keeps the room together",
+    -down * STEADY * a.lead,
+    listen,
+  );
+  if (age <= 22)
+    add(a.lead > 0 ? "Learns from the leaders" : "Misses strong leaders", YOUNG * a.lead, listen);
+  if (a.letters.captain === p.id) add("Wears the C", 5, "", "role");
+  else if (a.letters.alternates.includes(p.id)) add("Wears an A", 2, "", "role");
+  add(
+    "Lost the captaincy",
+    -costs.lost * still(l, club.leaders?.lost?.[p.id]),
+    "Time heals this.",
+    "role",
+  );
+  const { left } = club.leaders ?? {};
+  if (left && left.id !== p.id)
+    add("The captain is gone", -costs.left * still(l, left.date), "Time heals this.");
   const should = a.order.get(p.id) ?? 0,
     does = a.time.get(p.id) ?? 0,
     role = a.role.get(p.id);
