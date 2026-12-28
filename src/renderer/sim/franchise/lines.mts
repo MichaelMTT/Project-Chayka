@@ -17,10 +17,10 @@ import {
   overall,
   overallAs,
   roster,
-  shortDate,
 } from "./core.mts";
 import { overtimeSetup } from "./eras.mts";
 import { startFor, strain } from "./goalies.mts";
+import { backText } from "./medical.mts";
 import { fragility } from "./injuries.mts";
 import { iceShares, minutesOf } from "../../engine/minutes.mts";
 import { minutesPromised, promisesNow } from "./promises.mts";
@@ -264,7 +264,7 @@ export function lineProblems(l: League, clubId: string, lines: Lines): string[] 
     else if (onWaivers(l, p)) out.push(`${spot}: ${p.name} is on waivers. Choose someone else.`);
     else if (!healthy(l, p))
       out.push(
-        `${spot}: ${p.name} is hurt until ${shortDate(p.injury!.until)}. Choose someone else.`,
+        `${spot}: ${p.name} is hurt until cleared. Expected back ${backText(l, p)}. Choose someone else.`,
       );
     else if (p.suspension)
       out.push(

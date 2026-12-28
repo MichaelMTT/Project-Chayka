@@ -4,6 +4,8 @@ Code: `franchise/market.mts`, `negotiate.mts`, `clauses.mts`, `restricted.mts`, 
 
 ## Payroll
 
+Injury relief is the credit available today. It can change before a player is cleared. Payroll shows the amount only. The medical report supplies the estimated window in player and lineup messages. The simulation still uses the actual injury to enforce the existing cap and roster rules.
+
 `payroll(l, clubId)` is the only calculation. It adds the roster, the part of affiliate salaries above $1.15M, buyouts, salary retained in trades and signed offer sheets, and takes off relief for long injuries. A player on injured reserve or on waivers holds no roster spot.
 
 For careers created with M26, payroll also counts active and affiliate contracts and reserves places for offer sheets and arbitration. The limit is 50. The floor uses payroll before long injury relief. The regular season stops for a user below the floor. See [league rules](LEAGUE_RULES.md) for sources and differences.

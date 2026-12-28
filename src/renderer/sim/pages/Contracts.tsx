@@ -80,7 +80,15 @@ export function Contracts({ l }: { l: League }) {
           ] as const
         ).map(([k, v]) => (
           <div key={k}>
-            <dt>{k}</dt>
+            <dt
+              title={
+                k === "Injury relief"
+                  ? "Today's cap credit can change before a player is cleared. See the medical report for the estimated return."
+                  : undefined
+              }
+            >
+              {k}
+            </dt>
             <dd data-bad={(k === "Cap space" && v < 0) || undefined}>{money(v)}</dd>
           </div>
         ))}

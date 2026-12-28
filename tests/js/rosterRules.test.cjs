@@ -598,3 +598,33 @@ test("M49: a player counts again during camp before his injury clears, even on a
     x.roster(l, l.user).map((p) => p.id),
   );
 });
+
+test("M50: lineup rejections use the medical estimate while payroll shows current relief", async () => {
+  const x = await load(),
+    { backText } = await import(f + "medical.mts"),
+    l = make(x);
+  const lines = x.repairLines(l, x.clubOf(l, l.user)).lines;
+  for (const id of [lines.forwards[0][0], lines.defence[0][0], lines.goalies[0]]) {
+    const p = l.players[id];
+    for (const days of [25, 24, 7]) {
+      p.injury = { description: "Wrist", until: x.addDays(l.date, days), days };
+      const expected = backText(l, p);
+      assert.ok(expected);
+      const issues = x.lineProblems(l, l.user, lines);
+      assert.ok(issues.length > 0);
+      for (const issue of issues) {
+        assert.ok(
+          issue.endsWith(
+            p.name + " is hurt until cleared. Expected back " + expected + ". Choose someone else.",
+          ),
+          issue,
+        );
+        assert.ok(!issue.includes(p.injury.until));
+      }
+      const cap = x.payroll(l, l.user);
+      assert.equal(cap.relief, days === 25 ? x.hit(p) : 0);
+      assert.equal(cap.space, l.config.cap - cap.used);
+    }
+    p.injury = null;
+  }
+});
