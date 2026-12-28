@@ -26,6 +26,22 @@ When you have made a free agent an offer in the last 5 days, another club that w
 
 An extension is stored in `contract.next` and starts on July 1 when the running deal ends, so it never changes this season's cap.
 
+## Agents
+
+Every player has an agent (`agents.mts`, J28). There are 40 in a career, all invented. Who represents whom follows from the player and the seed and is not saved. An agent has the same style as all the clients, so nobody's way of negotiating changed.
+
+An agent's view of your club runs from -100 to 100 and follows from what you did to any client:
+
+| What | Points |
+| --- | --- |
+| Kept a promise | +20 |
+| Signed within three offers, entry-level contracts aside | +8, at most +24 together |
+| An insulting offer | -10 |
+| Negotiations that failed | -15 |
+| Broke a promise | -40 |
+
+Talks with one player within 60 days leave one mark, the worst. Everything fades over two years. From 8 the view is good and from 40 very good, and the same below zero. `League.agents` keeps the events, nothing else. So far the view is only shown: prices and answers do not depend on it. The sizes are our own design.
+
 ## Promises
 
 An offer can hold one promise. It is a line in the offer, and the game checks it without asking. The sizes are our own design.

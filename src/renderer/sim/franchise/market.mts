@@ -26,6 +26,7 @@ import {
   promise,
 } from "./core.mts";
 import { extra } from "./abilities.mts";
+import { noteTalks } from "./agents.mts";
 import {
   activeClause,
   cannotMoveDown,
@@ -407,12 +408,16 @@ export function offerContract(
   );
   if (r.accept)
     return {
-      league: change(l, (n) => sign(n, n.players[playerId], clubId, offer, extension)),
+      league: change(l, (n) => {
+        sign(n, n.players[playerId], clubId, offer, extension);
+        noteTalks(n, n.players[playerId], r, entry);
+      }),
       reply: { answer: "accept", ask, text: `${p.name} accepts.` },
     };
   const league = change(l, (n) => {
     n.talks[playerId] = r.talk;
     r.talk.on = n.date;
+    noteTalks(n, n.players[playerId], r, entry);
     if (r.ended) {
       r.talk.until = addDays(n.date, r.insult ? 14 : 7);
       // The second time, a player who can leave waits to hear from everyone else.
