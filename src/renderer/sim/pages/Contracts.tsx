@@ -38,6 +38,7 @@ import { MoneyInput } from "../ui/MoneyInput";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Pick, Points, Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
+import { PositionTable } from "../ui/PositionTable";
 import { Table } from "../ui/Table";
 import { OwnRestricted } from "./Restricted";
 
@@ -114,7 +115,7 @@ export function Contracts({ l }: { l: League }) {
               </div>
             ))}
           </div>
-          <Table<Row>
+          <PositionTable<Row>
             label="Payroll"
             rows={own.map((p) => ({ p }))}
             id={(r) => r.p.id}
@@ -203,7 +204,7 @@ export function Contracts({ l }: { l: League }) {
         </section>
       )}
       {tab === "Extensions" && (
-        <Table<Row>
+        <PositionTable<Row>
           label="Extensions"
           rows={expiring(l).map((p) => ({ p }))}
           id={(r) => r.p.id}

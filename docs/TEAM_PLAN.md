@@ -187,6 +187,7 @@ An agent does not stop after one session. When a session is merged and published
 
 | Session | Now | Build | Done when | Found in |
 | --- | --- | --- | --- | --- |
+| **M42** Position filters (built) | Roster sorting forced a manual count. Free agents grouped both wings. | Filter and count by either listed position across rosters and the trade market | Both wings, each wing and either side of defence work separately. Switching filters keeps selected assets. | Michael's play test |
 | **M32** Rosters, trades and saving (built) | Generated affiliates, random opening plans, large trade blocks, changing cards and no manual save | Dated opening rosters, club preferences, shorter blocks, stable selection and Save | [Checks and sources](validation/M32.md). All affiliates can dress a team. A 16-asset proposal fits. Save survives reload | Michael's play test |
 | **M33** Opening cap differences | Five clubs need cap adjustments in the December snapshot | Model the opening reserve and retained charges from verified records and compare payroll club by club | Explain every difference without changing a published player cap hit | M32 |
 | **M29** Publish storage (built) | Run 52090136848 stopped after both smoke tests because each run archived 3.3 GB in Actions for 90 days | Verify the installer and ZIP checksums on every run. Keep an extra Actions copy only on request for one day | Dry run and publication succeed without extra Actions storage. All three release files are present | Upgrade check #78 |

@@ -77,6 +77,33 @@ module.exports.play = async (win) => {
      return seen.length`,
   );
   await step(
+    "filter the roster and trade partners",
+    `await press("Roster"); await press("Players");
+     const menu = () => [...document.querySelectorAll("main select")].filter(s=>s.querySelector('option[value="LW"]'));
+     const choose = async (s,v) => {s.value=v;s.dispatchEvent(new Event("change",{bubbles:true}));await wait(65)};
+     const positions=()=>{const t=document.querySelector("main table");if(!t)return [];
+       const index=[...t.querySelectorAll("thead th")].findIndex(h=>h.textContent.includes("Pos"));
+       return [...t.querySelectorAll("tbody tr")].map(tr=>tr.cells[index].textContent.split("/"))};
+     const before=positions();
+     if(!before.length)throw Error("No skaters");
+     for(const [v,allowed] of Object.entries({C:["C"],LW:["LW"],RW:["RW"],W:["LW","RW"],D:["LD","RD"],LD:["LD"],RD:["RD"]})){
+       await choose(menu()[0],v);
+       const matches=row=>row.some(p=>allowed.includes(p));
+       if(positions().length!==before.filter(matches).length || !positions().every(matches))throw Error("Roster filter "+v);
+     }
+     await choose(menu()[0],"G");
+     if(!positions().length||positions().some(row=>row[0]!=="G")) throw Error("Goalies");
+     await choose(menu()[0],"All");
+     if(positions().length!==before.length) throw Error("Reset positions");
+     await press("Transactions"); await press("Trade");
+     const assets=()=>document.querySelectorAll(".fx-assets");
+     assets()[0].querySelector("input").click();await wait(90);
+     await choose(menu()[0],"D");await choose(menu()[1],"G");
+     if(menu()[0].value!=="D"||!assets()[0].querySelector(":checked")||!assets()[1].querySelector("input")||
+       [...assets()[1].querySelectorAll("label")].some(row=>!row.textContent.includes("G, ")))throw Error("Trading filters");
+     await choose(menu()[0],"All");await choose(menu()[1],"All");await press("Clear");await press("Home");return "ok"`,
+  );
+  await step(
     "hold a player and build a large trade",
     `await press("Roster"); await press("Lines");
      const hero = () => document.querySelector(".fx-spot-hero")?.innerText;

@@ -1,3 +1,4 @@
+import { listedPositions } from "../franchise/positions.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import {
   ageOf,
@@ -86,7 +87,7 @@ export const clubCol = <T extends P>(l: League): Col<T> => ({
   show: (r) => <ClubCell l={l} id={r.p.clubId} />,
 });
 export const basicCols = <T extends P>(l: League): Col<T>[] => [
-  { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+  { key: "pos", label: "Pos", text: true, value: (r) => listedPositions(r.p) },
   { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
   {
     key: "ovr",

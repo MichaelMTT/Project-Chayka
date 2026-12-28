@@ -1,3 +1,5 @@
+import { atPosition, listedPositions } from "../franchise/positions.mts";
+import { PositionPick, usePosition } from "../ui/PositionTable";
 import { useEffect, useMemo, useState } from "react";
 import { Reports } from "../analytics/charts";
 import { clubName, clubOf, seasonLabel, shortDate } from "../franchise/core.mts";
@@ -16,6 +18,7 @@ const tabs = ["Games", "Value", "Players", "Goalies", "Clubs"] as const;
 type R = { p: Player; s: SeasonLine };
 export function Analytics({ l }: { l: League }) {
   const [tab, setTab] = useTab("Analytics", tabs);
+  const pos = usePosition("Analytics " + tab);
   const [club, setClub] = useState(l.user);
   // A club has two goalies, so theirs are compared across the league first.
   const [goalieClub, setGoalieClub] = useState("");
@@ -45,6 +48,9 @@ export function Analytics({ l }: { l: League }) {
         names={{ 1: "1 or more", 5: "5 or more", 20: "20 or more", 40: "40 or more" }}
         onChange={setLeast}
       />
+      {tab !== "Goalies" && (
+        <PositionPick {...pos} skaters={tab === "Players"} omitGoalies={tab === "Players"} />
+      )}
       <span className="fx-muted">{seasonLabel(l.season)} regular season</span>
     </div>
   );
@@ -58,7 +64,7 @@ export function Analytics({ l }: { l: League }) {
       {tab === "Value" && (
         <div className="fx-fill">
           {filter}
-          <ValueTable l={l} rows={rows} />
+          <ValueTable l={l} rows={rows.filter((r) => atPosition(r.p, pos.value))} />
         </div>
       )}
       {tab === "Players" && (
@@ -67,14 +73,14 @@ export function Analytics({ l }: { l: League }) {
           <Table<R>
             wide
             label="Advanced player statistics"
-            rows={rows.filter((r) => r.p.position !== "G")}
+            rows={rows.filter((r) => r.p.position !== "G" && atPosition(r.p, pos.value))}
             id={(r) => r.p.id}
             sort={{ key: "p60", dir: -1 }}
             empty="Nobody has played enough games yet."
             cols={[
               nameCol(l),
               clubCol(l),
-              { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+              { key: "pos", label: "Pos", text: true, value: (r) => listedPositions(r.p) },
               ...advancedCols<R>(),
             ]}
           />
@@ -128,7 +134,7 @@ function ValueTable({ l, rows }: { l: League; rows: R[] }) {
         cols={[
           nameCol(l),
           clubCol(l),
-          { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+          { key: "pos", label: "Pos", text: true, value: (r) => listedPositions(r.p) },
           { key: "gp", label: "GP", value: (r) => r.s.gp },
           {
             key: "war",

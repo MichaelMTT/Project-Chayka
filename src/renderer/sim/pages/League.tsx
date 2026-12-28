@@ -1,3 +1,5 @@
+import { atPosition, listedPositions } from "../franchise/positions.mts";
+import { PositionPick, usePosition } from "../ui/PositionTable";
 import { useMemo, useState } from "react";
 import { clubName, clubOf, longDate, seasonLabel } from "../franchise/core.mts";
 import { affiliateTable } from "../franchise/affiliate.mts";
@@ -232,7 +234,8 @@ function Bracket({ l }: { l: League }) {
 function Leaders({ l }: { l: League }) {
   const seasons = [l.season, ...l.history.map((h) => h.year).filter((y) => y !== l.season)];
   const [year, setYear] = useState(String(l.season));
-  const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
+  const pos = usePosition("League stats");
+  const kind = pos.value === "G" ? "Goalies" : "Skaters";
   const [part, setPart] = useState<"Regular season" | "Playoffs">("Regular season");
   const [club, setClub] = useState("");
   type R = { p: Player; s: SeasonLine };
@@ -253,12 +256,7 @@ function Leaders({ l }: { l: League }) {
   return (
     <div className="fx-fill">
       <div className="fx-actions">
-        <Tabs
-          label="Player type"
-          list={["Skaters", "Goalies"] as const}
-          value={kind}
-          onChange={setKind}
-        />
+        <PositionPick {...pos} skaters={kind === "Skaters"} />
         <Pick
           label="Season"
           value={year}
@@ -292,7 +290,7 @@ function Leaders({ l }: { l: League }) {
       <Table<R>
         key={kind}
         label="Statistics"
-        rows={rows}
+        rows={rows.filter((r) => atPosition(r.p, pos.value))}
         id={(r) => r.p.id}
         sort={{ key: kind === "Goalies" ? "gp" : "pts", dir: -1 }}
         selected={(r) => r.p.clubId === l.user && !club}
@@ -300,7 +298,7 @@ function Leaders({ l }: { l: League }) {
         cols={[
           nameCol(l),
           clubCol(l),
-          { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+          { key: "pos", label: "Pos", text: true, value: (r) => listedPositions(r.p) },
           ...(kind === "Goalies" ? goalieCols<R>() : skaterCols<R>()),
         ]}
       />
@@ -308,7 +306,8 @@ function Leaders({ l }: { l: League }) {
   );
 }
 function Affiliates({ l }: { l: League }) {
-  const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
+  const pos = usePosition("Affiliate stats");
+  const kind = pos.value === "G" ? "Goalies" : "Skaters";
   const [all, setAll] = useState(false);
   type R = { p: Player; s: SeasonLine };
   const { schedule } = l.affiliate;
@@ -330,12 +329,7 @@ function Affiliates({ l }: { l: League }) {
         on tryouts, who are not listed here. Nobody gets hurt in these games.
       </p>
       <div className="fx-actions">
-        <Tabs
-          label="Player type"
-          list={["Skaters", "Goalies"] as const}
-          value={kind}
-          onChange={setKind}
-        />
+        <PositionPick {...pos} skaters={kind === "Skaters"} />
         <label className="fx-check">
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Every
           club
@@ -344,14 +338,14 @@ function Affiliates({ l }: { l: League }) {
       <Grid cols="minmax(0,1.5fr) minmax(0,1fr)">
         <Table<R>
           label="Affiliate statistics"
-          rows={rows}
+          rows={rows.filter((r) => atPosition(r.p, pos.value))}
           id={(r) => r.p.id}
           sort={{ key: kind === "Goalies" ? "gp" : "pts", dir: -1 }}
-          empty="No affiliate games yet."
+          empty="No affiliate games in this selection."
           cols={[
             nameCol(l),
             clubCol(l),
-            { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
+            { key: "pos", label: "Pos", text: true, value: (r) => listedPositions(r.p) },
             ...(kind === "Goalies"
               ? goalieCols<R>()
               : skaterCols<R>().filter((c) => !["sp", "xg", "blocks", "drawn"].includes(c.key))),
