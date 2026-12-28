@@ -2,6 +2,7 @@ import { addDays, healthy } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { cupDays } from "./cup.mts";
 import { medical, windowText } from "./medical.mts";
+import { nextPlanReview, planOf } from "./plans.mts";
 import { lastDay } from "./promises.mts";
 import { walkAway } from "./restricted.mts";
 import { growthDays } from "./season.mts";
@@ -91,6 +92,25 @@ export function agenda(l: League): Entry[] {
   add(seasonDates(l.season + 1).open, "Opening night", "The next regular season starts.");
   for (const date of Object.keys(growthDays(l.season)))
     add(date, "Development", "Ratings of players are updated.", page("Roster", "Development"));
+
+  const reviews = new Map<string, { id: string; name: string }[]>();
+  for (const p of Object.values(l.players)) {
+    const plan = planOf(l, p);
+    const date = plan && nextPlanReview(l, p, plan);
+    if (!date) continue;
+    const players = reviews.get(date) ?? [];
+    players.push(p);
+    reviews.set(date, players);
+  }
+  for (const [date, players] of reviews)
+    add(
+      date,
+      players.length === 1 ? "Plan review" : "Plan reviews",
+      `Expected development review for ${players.map((p) => p.name).join(", ")}.`,
+      players.length === 1
+        ? { kind: "player", id: players[0].id, label: players[0].name }
+        : page("Roster", "Development"),
+    );
 
   const nameOf = (id: string) => l.players[id]?.name ?? "A player";
   const restricted = page("Contracts", "Restricted");

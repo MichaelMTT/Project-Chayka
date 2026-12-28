@@ -56,6 +56,7 @@ import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { keepPeaks, seasonNotes } from "./peaks.mts";
 import { skillAt } from "./specialities.mts";
+import { tidyPlans, watchPlans } from "./plans.mts";
 import { assistantRoster as arrangeRoster, type Step, stepsText, tend } from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
@@ -141,6 +142,7 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   clubGame(l, game, r.final.players);
   const thrownOut = new Set(r.suspensions?.map((s) => s.player));
   watchPromises(l, game, r.final.players, setup, thrownOut);
+  if (!game.series) watchPlans(l, "club", game, r, setup);
   if (setup) learnTogether(l, setup);
   for (const id of serveSuspensions(l, game, r)) {
     const p = l.players[id],
@@ -263,15 +265,19 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
     for (const id of [g.home, g.away]) if (id !== l.user) fitCap(l, id, (p) => waive(l, p));
     return setupFor(l, g);
   });
-  const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.score);
+  const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.score),
+    farmSetups = farm.map((g) => affiliateSetup(l, g));
   const cup = cupGames(l),
     cupSetups = cup.map((g) => cupSetup(l, g));
   const [reports, farmReports, cupReports] = await Promise.all([
     Promise.all(setups.map((s) => engine.result(s))),
-    Promise.all(farm.map((g) => engine.result(affiliateSetup(l, g)))),
+    Promise.all(farmSetups.map((s) => engine.result(s))),
     Promise.all(cupSetups.map((s) => engine.result(s))),
   ]);
-  farm.forEach((g, i) => fileAffiliate(l, g, farmReports[i]));
+  farm.forEach((g, i) => {
+    fileAffiliate(l, g, farmReports[i]);
+    watchPlans(l, "minors", g, farmReports[i], farmSetups[i]);
+  });
   cup.forEach((g, i) => {
     fileCup(l, g, cupReports[i]);
     played?.(l, g, cupSetups[i], cupReports[i]);
@@ -384,6 +390,7 @@ function nextDay(l: League) {
   )
     for (const { id } of l.clubs)
       if (id !== l.user && payroll(l, id).space < 0) fitCap(l, id, (p) => waive(l, p));
+  tidyPlans(l, date === dates.camp && l.phase === "Training camp");
 }
 
 // Playoffs

@@ -45,6 +45,7 @@ import { Sure } from "../ui/Sure";
 import { Injuries } from "../ui/Medical";
 import { LineEditor } from "../ui/LineEditor";
 import { PeakTable } from "../ui/Peaks";
+import { Plans } from "../ui/Plans";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
 import { atPosition } from "../franchise/positions.mts";
@@ -368,9 +369,17 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     </div>
   );
 }
-const shows = ["This season", "History"] as const;
+const shows = ["This season", "History", "Plans"] as const;
 function Development({ l }: { l: League }) {
   const [show, setShow] = useState<(typeof shows)[number]>("This season");
+  const pick = <Pick label="Show" value={show} list={shows} onChange={setShow} />;
+  if (show === "Plans")
+    return (
+      <>
+        <div className="fx-actions">{pick}</div>
+        <Plans l={l} />
+      </>
+    );
   const list = Object.values(l.players).filter(
     (p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status),
   );
@@ -381,7 +390,6 @@ function Development({ l }: { l: League }) {
       return { learns, peak: middle };
     });
   type Row = { p: Player };
-  const pick = <Pick label="Show" value={show} list={shows} onChange={setShow} />;
   if (show === "History")
     return (
       <>
