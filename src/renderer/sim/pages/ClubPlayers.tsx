@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { clubName, clubOf, money, roster } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { recordText } from "../franchise/records.mts";
+import { playerOf } from "../franchise/secondCareers.mts";
 import type { League } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol, skaterCols } from "../ui/bits";
 import { Crest, Pick, StaffFace } from "../ui/parts";
@@ -44,7 +45,7 @@ export function Players({ l }: { l: League }) {
             </span>
           )}
         </div>
-        {coach && <StaffFace s={coach} size={110} />}
+        {coach && <StaffFace s={coach} p={playerOf(l, coach)} size={110} />}
       </div>
       <PositionTable<R>
         scope="Club players"

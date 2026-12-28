@@ -1716,6 +1716,9 @@ table.fx-spread {
   display: block;
   white-space: nowrap;
 }
+.fx-played {
+  display: block;
+}
 @media (max-width: 1180px) {
   .fx-page .fx-available :is(th, td) {
     padding-inline: 0.22rem;
