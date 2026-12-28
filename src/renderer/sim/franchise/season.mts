@@ -54,6 +54,7 @@ import { judgeScenario } from "./scenarios.mts";
 import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
+import { followTrades, settlePicks } from "./pastTrades.mts";
 import { keepPeaks, seasonNotes } from "./peaks.mts";
 import { skillAt } from "./specialities.mts";
 import { tidyPlans, watchPlans } from "./plans.mts";
@@ -290,6 +291,7 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
   });
 }
 function nextDay(l: League) {
+  followTrades(l);
   l.date = addDays(l.date, 1);
   const dates = seasonDates(l.season);
   const { date } = l;
@@ -654,6 +656,7 @@ function openMarket(l: League) {
     delete l.scouting.knowledge[p.id];
     if (l.scouting.views) delete l.scouting.views[p.id];
   }
+  settlePicks(l);
   l.draft = null;
   clubsBuyOut(l);
   l.scouting.list = [];

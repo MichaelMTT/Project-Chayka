@@ -1790,6 +1790,20 @@ table.fx-spread {
   color: #000;
   background: #fff;
 }
+.fx-tradenote {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.fx-pasttrade {
+  table-layout: fixed;
+  width: 100%;
+}
+.fx-pasttrade td {
+  white-space: normal;
+  vertical-align: top;
+}
 .fx-mocknotes {
   min-height: 0;
   overflow: auto;
