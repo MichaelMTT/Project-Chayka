@@ -98,6 +98,25 @@ if (!isMainThread) {
         seen = [],
         over = [],
         moves = new Map();
+      let checked = 0;
+      function opening(day) {
+        if (
+          !day.config.nhlRules ||
+          day.phase !== "Regular season" ||
+          day.date !== x.seasonDates(day.season).open
+        )
+          return;
+        for (const c of day.clubs) {
+          if (c.id === day.user) continue;
+          checked++;
+          const cap = x.payroll(day, c.id);
+          if (cap.count > day.config.roster || cap.space < 0 || cap.floorShortfall > 0)
+            bad.push(
+              `${c.id} on opening night ${day.date}: ${cap.count} players, ${cap.space} space, ${cap.floorShortfall} below floor`,
+            );
+        }
+      }
+      opening(l);
       for (let i = 0; i < 400 && l.season === year; i++) {
         // Never step over the first day of the playoffs, when the season's statistics are checked.
         const last = l.schedule.reduce((d, g) => (!g.series && g.date > d ? g.date : d), "");
@@ -107,7 +126,8 @@ if (!isMainThread) {
             : l.phase === "Regular season" && x.addDays(l.date, 30) >= last
               ? "phase"
               : "month";
-        l = (await x.advance(l, pooled, step)).league;
+        l = (await x.advance(l, pooled, step, opening)).league;
+
         if (l.phase === "Regular season" || l.phase === "Playoffs")
           for (const c of l.clubs) {
             const { space } = x.payroll(l, c.id);
@@ -148,6 +168,8 @@ if (!isMainThread) {
           });
         }
       }
+      if (l.config.nhlRules && checked !== l.clubs.length - 1)
+        bad.push("opening roster check missing or repeated");
       if (!seen.length) bad.push("the season's statistics were not checked");
       if (l.season === year)
         bad.push(
@@ -190,6 +212,7 @@ if (!isMainThread) {
         suspensions: n("Suspension"),
         // Clubs over the cap at each month's check during play, in thousands
         overInSeason: over,
+        openingChecks: checked,
         bad,
       });
       console.log(JSON.stringify(rows.at(-1)));
