@@ -47,6 +47,7 @@ export const defaultConfig = (): Config => ({
   games: 84,
   nhlRules: true,
   clubIdentity: true,
+  officeVersion: 1,
   cap: 104_000_000,
   floor: 76_900_000,
   minimum: 850_000,
@@ -357,7 +358,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 7,
+    schema: 8,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -608,6 +609,7 @@ export function createLeague(
         ? "Dec 27, 2026 · NHL and AHL · PuckPedia cap hits and terms, estimates and cap adjustments"
         : ratingSummary(teams) + " and simulated contracts",
     };
+    openOffice(l);
     teams.forEach(({ coach }, i) => {
       const head = l.staff.find((s) => s.clubId === clubs[i].id && s.role === "Head coach");
       if (head && coach) head.name = coach;
@@ -702,6 +704,6 @@ export function finishLeague(l: League, supplied = false, current = false) {
   makeClass(l, config.startYear);
   for (const p of Object.values(l.players))
     if (p.status !== "pool") p.growth.push({ season: l.season, overall: overall(p) });
-  openOffice(l);
+  if (!supplied) openOffice(l);
 }
 export { ageOn };

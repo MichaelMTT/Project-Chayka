@@ -248,6 +248,7 @@ export type Config = {
   /** Varied: `capGrowth` is the average, and each year differs. Left out means the same every year. */
   nhlRules?: boolean;
   clubIdentity?: boolean;
+  officeVersion?: 1;
   capPath?: "Steady" | "Varied";
   /** Lets the user change contracts directly */
   commissioner?: boolean;
@@ -405,6 +406,7 @@ export type Goal = {
 };
 /** Money and owner of the user's club, from office.mts */
 export type Office = {
+  youthGames?: number;
   /** Ticket price against the usual one */
   price: number;
   /** How much the town cares, 0 to 100 */
@@ -424,7 +426,7 @@ export type Office = {
   home: { id: string; crowd: number; income: number }[];
 };
 export type League = {
-  schema: 7;
+  schema: 8;
   id: string;
   config: Config;
   /** Where the roster came from */
