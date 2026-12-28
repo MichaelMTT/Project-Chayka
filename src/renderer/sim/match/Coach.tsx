@@ -13,29 +13,15 @@ import {
   type PlayerSheet,
   type Side,
   type Tactics,
-  type TeamSheet,
 } from "../engine/contract.mts";
 import { clock } from "../franchise/records.mts";
 import { Pick, Tabs } from "../ui/parts";
 import { periodName } from "../analytics/charts";
+import { collect, put, say, tacticNames } from "./orders.mts";
+import { tookEffect, useBench } from "./Bench";
 import type { MatchController } from "./controller.mts";
 import { LineEditor } from "../ui/LineEditor";
 
-export const tacticNames: Record<keyof Tactics, string> = {
-  forecheck: "Forecheck",
-  neutralZone: "Neutral zone",
-  coverage: "Defensive coverage",
-  offence: "Offensive zone",
-  breakout: "Breakout",
-  entry: "Zone entry",
-  shooting: "Shooting",
-  powerPlay: "Power play",
-  penaltyKill: "Penalty kill",
-  emptyNet: "Pulling the goalie",
-  drawAttack: "Faceoff won, attacking zone",
-  drawNeutral: "Faceoff won, neutral zone",
-  drawOwn: "Faceoff won, own zone",
-};
 export function TacticsForm({
   value,
   onChange,
@@ -198,57 +184,7 @@ export function MatchupForm({
   );
 }
 
-const sections = ["Tactics", "Lines", "Players", "Ice time", "Matchups", "Bench"] as const;
-function say(c: Command, names: (id: string) => string) {
-  switch (c.type) {
-    case "tactics":
-      return Object.entries(c.tactics)
-        .map(([k, v]) => `${tacticNames[k as keyof Tactics]}: ${v}`)
-        .join(", ");
-    case "lines":
-      return "New lines";
-    case "matching":
-      return "Line matching";
-    case "instruction":
-      return `Instructions for ${names(c.playerId)}`;
-    case "goalie":
-      return `${names(c.playerId)} in goal`;
-    case "empty-net":
-      return c.pulled ? "Pull the goalie" : "Goalie back in";
-    case "timeout":
-      return "Timeout";
-  }
-}
-/** The sheet as it is once the engine has the command. Net and timeout are not on it. */
-function put(sheet: TeamSheet, c: Command): TeamSheet {
-  switch (c.type) {
-    case "tactics":
-      return { ...sheet, tactics: { ...sheet.tactics, ...c.tactics } };
-    case "lines":
-      return { ...sheet, lines: structuredClone(c.lines) };
-    case "matching":
-      return { ...sheet, matching: c.rules };
-    case "instruction":
-      return {
-        ...sheet,
-        instructions: { ...sheet.instructions, [c.playerId]: c.instruction },
-      };
-    default:
-      return sheet;
-  }
-}
-/** Adds a change to those waiting. A second one for the same thing takes the place of the first. */
-export function collect(list: Command[], c: Command): Command[] {
-  const same = (x: Command) =>
-    x.type === c.type &&
-    (x.type !== "instruction" || (c.type === "instruction" && x.playerId === c.playerId));
-  const old = list.find(same);
-  const next =
-    old?.type === "tactics" && c.type === "tactics"
-      ? { ...c, tactics: { ...old.tactics, ...c.tactics } }
-      : c;
-  return old ? list.map((x) => (x === old ? next : x)) : [...list, next];
-}
+const sections = ["Tactics", "Lines", "Players", "Ice time", "Matchups", "Goalie"] as const;
 /** Every control sends a command to the engine. This panel never works out what the command does. */
 export function Coach({
   match,
@@ -260,15 +196,12 @@ export function Coach({
   state: GameState;
 }) {
   const [tab, setTab] = useState<(typeof sections)[number]>("Tactics");
-  const [sent, setSent] = useState<TeamSheet>(() =>
-    structuredClone(match.setup.teams[sideIndex(side)]),
-  );
+  const { sheet: sent, net, error, deliver } = useBench(match, side, state);
   /** Changes that wait to go together */
   const [together, setTogether] = useState(false);
   const [waiting, setWaiting] = useState<Command[]>([]);
   const sheet = waiting.reduce(put, sent);
   const [draft, setDraft] = useState<Lines>(() => structuredClone(sent.lines));
-  const [error, setError] = useState("");
   const i = sideIndex(side),
     foe = match.setup.teams[1 - i];
   const all = new Map(match.setup.teams.flatMap((t) => t.players.map((p) => [p.id, p] as const)));
@@ -276,17 +209,6 @@ export function Coach({
   const known = new Map(sheet.players.map((p) => [p.id, p]));
   const wrong = checkLines(draft, known);
   const edited = JSON.stringify(draft) !== JSON.stringify(sheet.lines);
-  async function deliver(commands: Command[]) {
-    setError("");
-    try {
-      const out = await match.sendAll(side, commands);
-      const bad = out.find((r) => r.status === "rejected");
-      if (bad) setError(bad.reason ?? "The engine rejected that.");
-      setSent((s) => out.reduce((n, r) => (r.status === "accepted" ? put(n, r.command) : n), s));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  }
   /** Goalie, net and timeout never wait for the others. */
   const send = (c: Command) =>
     together && put(sheet, c) !== sheet
@@ -301,26 +223,8 @@ export function Coach({
     setDraft(structuredClone(sent.lines));
   };
   const live = !match.finished;
-  // While the game is paused its state is from before a change made at this moment.
-  const now = match.receipts.filter(
-    (r) => r.side === side && r.status === "accepted" && r.at >= state.t - 1e-6,
-  );
-  const net = now.map((r) => r.command).find((c) => c.type === "empty-net");
-  const empty = net ? net.pulled : state.netEmpty[i];
-  const timeouts = now.some((r) => r.command.type === "timeout") ? 0 : state.timeouts[i];
-  const swap = now
-    .filter((r) => r.applies === "immediately")
-    .map((r) => r.command)
-    .find((c) => c.type === "goalie");
-  const goalie = swap ? swap.playerId : state.goalies[i];
+  const { empty, goalie, timeouts } = net;
   const recent = match.receipts.filter((r) => r.side === side).slice(0, 4);
-  const took = (r: (typeof recent)[number]) => {
-    const e = match.effect(r);
-    if (e === "replaced") return "Replaced by a newer change";
-    if (e)
-      return `On the ice at ${periodName(e.period, match.setup.rules.playoff)} ${clock(e.clock)}`;
-    return "Applies at the " + r.applies;
-  };
   return (
     <div className="mx-coach">
       <Tabs label="Coaching" list={sections} value={tab} onChange={setTab} />
@@ -351,7 +255,7 @@ export function Coach({
                 Send {waiting.length} {waiting.length === 1 ? "change" : "changes"}
               </button>
               <button onClick={undo}>Undo</button>
-              <span>{waiting.map((c) => say(c, names)).join(". ")}</span>
+              <span>{say(waiting, match.setup)}</span>
             </div>
           )}
           {(match.behind || match.replay) && (
@@ -411,7 +315,7 @@ export function Coach({
             onChange={(rules) => send({ type: "matching", rules })}
           />
         )}
-        {tab === "Bench" && (
+        {tab === "Goalie" && (
           <div className="mx-bench">
             {sheet.players
               .filter((p) => p.position === "G")
@@ -462,14 +366,8 @@ export function Coach({
               <span>
                 {periodName(r.period, match.setup.rules.playoff)} {clock(r.clock)}
               </span>
-              {say(r.command, names)}
-              <small>
-                {r.status === "rejected"
-                  ? "Rejected"
-                  : r.effect === "recorded"
-                    ? `Received, not modelled by ${match.engine.name}`
-                    : took(r)}
-              </small>
+              {say([r.command], match.setup)}
+              <small>{tookEffect(match, r)}</small>
             </p>
           ))
         )}

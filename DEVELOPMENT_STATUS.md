@@ -1,11 +1,12 @@
 # Development status
 
-Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching. M32 adds the December 27 roster snapshot, team preferences and manual saving. See [M32 validation](docs/validation/M32.md) for sources, model limits and measurements.
+Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching, beta.23 J22 movement and tactics (live 0.17.0). J23, the game screen with the ice first, is built. M32 adds the December 27 roster snapshot, team preferences and manual saving. See [M32 validation](docs/validation/M32.md) for sources, model limits and measurements.
 
 ## Works, and was checked
 
 - M32 passed typecheck, 515 tests and the Electron smoke test including a 16-asset proposal and manual save with reload. In six four-season careers, 4,711 games finished without reported problems after correcting same-day waiver claims. Three supplied-roster seasons met CPU payroll limits at both starts. Full keyboard coverage and disk failure recovery remain untested.
 
+- J23: `tests/js/gameScreen.test.cjs` checks the quick changes, the assistant's sentences against the game, the numbers before and since a change, and that a game coached this way replays to the same digest. Looked at in the built app at four window sizes, with and without the art folder, live, in a replay and with a recording from an older engine. Not tried: a screen reader and the installed app.
 - The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D game view, export and import.
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.
 - BL-003 to BL-015 are fixed. `tests/js/rosterRules.test.cjs` covers the rules, and the main ones were tried in the window.

@@ -18,8 +18,6 @@ const waiting = new Set([
   "sim/engine/liveEngine.mts: The match is closed.",
   "sim/franchise/create.mts: Choose what happens when a game is level after 60 minutes.",
   "sim/franchise/lines.mts: … cannot dress 12 forwards, 6 defenders and 2 goalies.",
-  "sim/match/MatchCentre.tsx: Match panels",
-  "sim/match/MatchCentre.tsx: Match timeline",
 ]);
 
 function files(dir) {

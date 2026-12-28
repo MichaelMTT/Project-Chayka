@@ -8,14 +8,25 @@ import {
   StepForward,
 } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import type { GameState, MatchEvent, MatchSetup, Side, StatLine } from "../engine/contract.mts";
+import type {
+  GameState,
+  MatchEvent,
+  MatchSetup,
+  PlayerSheet,
+  Side,
+  StatLine,
+} from "../engine/contract.mts";
 import { ink, periodName, Reports } from "../analytics/charts";
 import { isShot, skaters } from "../analytics/derive.mts";
 import { clock, percent, savePct, share } from "../franchise/records.mts";
-import { Crest, Empty, Energy, Pick, Tabs, Versus } from "../ui/parts";
+import { Crest, Empty, Energy, Face, Pick, Tabs, Versus } from "../ui/parts";
+import { useFranchise } from "../ui/store";
+import { Bench } from "./Bench";
+import { changesOf, say, sheetNow, unitOn } from "./orders.mts";
 import { Coach } from "./Coach";
 import type { MatchController } from "./controller.mts";
 import { modeNames, modes, speeds } from "./playback.mts";
+import { leaving } from "./pose.mts";
 import { cameras, defaultView, Rink, type View } from "./Rink";
 
 const last = (name = "") => name.split(" ").slice(1).join(" ") || name;
@@ -40,9 +51,11 @@ type Props = {
 export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
   useSyncExternalStore(match.subscribe, match.snapshot);
   const [view, setView] = useState(savedView);
-  const [tab, setTab] = useState<"Plays" | "Box score" | "Coach" | "Analytics">(
-    side ? "Coach" : "Plays",
+  const [tab, setTab] = useState<"Bench" | "Plays" | "Box score" | "Coach" | "Analytics">(
+    side ? "Bench" : "Plays",
   );
+  /** The change whose numbers are open. Null is the newest. */
+  const [chosen, setChosen] = useState<number | null>(null);
   const { setup } = match;
   const change = (v: Partial<View>) => {
     const next = { ...view, ...v };
@@ -110,7 +123,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
               <div>
                 <strong>{t.name}</strong>
                 <span>
-                  {state.teams[i].shots} shots
+                  {state.teams[i].shots} {state.teams[i].shots === 1 ? "shot" : "shots"}
                   {state.netEmpty[i] && <em>Empty net</em>}
                   {possession === s && <em>Puck</em>}
                 </span>
@@ -150,6 +163,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
             {match.replay && <div className="mx-tag">Replay</div>}
             {match.waiting && <div className="mx-tag">Simulating</div>}
             {match.goal && !match.replay && <Goal event={match.goal.event} setup={setup} />}
+            {!match.goal && <Called events={events} setup={setup} match={match} />}
             {match.intermission && (
               <Break
                 match={match}
@@ -173,7 +187,14 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
             <Penalties state={state} setup={setup} at={shot} />
             {state.strength === "Shootout" && !final && <Shootout events={events} setup={setup} />}
           </div>
-          <Timeline match={match} />
+          <Timeline
+            match={match}
+            side={side}
+            onChange={(at) => {
+              setChosen(at);
+              setTab("Bench");
+            }}
+          />
           <div className="mx-controls">
             <button onClick={onBack}>
               <ArrowLeft size={16} /> {onFinish && !match.finished ? "Leave" : "Back"}
@@ -218,10 +239,11 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
             </button>
             <button
               title="Next highlight (H)"
+              aria-label="Next highlight"
               disabled={match.over}
               onClick={() => void match.skip()}
             >
-              <SkipForward size={16} /> Next highlight
+              <SkipForward size={16} /> <span>Next highlight</span>
             </button>
             <Pick
               label="Speed"
@@ -284,14 +306,14 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
               The engine stopped: {match.error}
             </p>
           )}
-          <OnIce state={state} setup={setup} onIce={shot?.frame.onIce ?? []} />
+          <OnIce state={state} setup={setup} onIce={shot?.frame.onIce ?? []} match={match} />
         </section>
         <aside className="mx-side">
           <Tabs
-            label="Match panels"
+            label="Game panels"
             list={
               side
-                ? (["Coach", "Plays", "Box score", "Analytics"] as const)
+                ? (["Bench", "Plays", "Box score", "Coach", "Analytics"] as const)
                 : (["Plays", "Box score", "Analytics"] as const)
             }
             value={tab}
@@ -303,6 +325,9 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
               <div hidden={tab !== "Coach"}>
                 <Coach match={match} side={side} state={state} />
               </div>
+            )}
+            {side && tab === "Bench" && (
+              <Bench match={match} side={side} state={state} chosen={chosen} onChoose={setChosen} />
             )}
             {tab === "Plays" && <Plays events={events} setup={setup} onEvent={watch} />}
             {tab === "Box score" && <Box state={state} setup={setup} />}
@@ -316,13 +341,22 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
     </main>
   );
 }
-function Timeline({ match }: { match: MatchController }) {
+function Timeline({
+  match,
+  side,
+  onChange,
+}: {
+  match: MatchController;
+  side: Side | null;
+  /** Opens the numbers around a coaching change */
+  onChange: (at: number) => void;
+}) {
   const end = Math.max(match.over ? match.tape.end : match.seen, 1);
   return (
     <div className="mx-timeline">
       <input
         type="range"
-        aria-label="Match timeline"
+        aria-label="Game timeline"
         min={0}
         max={end}
         step={0.1}
@@ -341,6 +375,28 @@ function Timeline({ match }: { match: MatchController }) {
           onClick={() => match.watch(e)}
         />
       ))}
+      {match.tape.events
+        .filter((e) => e.type === "period-start" && e.period > 1 && e.t <= match.seen)
+        .map((e) => (
+          <i key={e.id} style={{ left: (e.t / end) * 100 + "%" }} />
+        ))}
+      {side &&
+        changesOf(match.receipts, side).map((c) => {
+          const what = say(
+            c.receipts.map((r) => r.command),
+            match.setup,
+          );
+          return (
+            <button
+              key={c.at}
+              data-change
+              style={{ left: (c.at / end) * 100 + "%" }}
+              aria-label={"Your change: " + what}
+              title={what}
+              onClick={() => onChange(c.at)}
+            />
+          );
+        })}
     </div>
   );
 }
@@ -348,8 +404,10 @@ function Goal({ event, setup }: { event: MatchEvent; setup: MatchSetup }) {
   const t = setup.teams[event.side === "home" ? 0 : 1];
   const name = (id: string) => t.players.find((p) => p.id === id);
   const p = name(event.player!);
+  const face = useFace();
   return (
     <div className="mx-goal" style={{ background: t.colors.field, borderColor: t.colors.trim }}>
+      {p && face(p, 64)}
       <strong>Goal</strong>
       <div>
         <b>
@@ -361,9 +419,44 @@ function Goal({ event, setup }: { event: MatchEvent; setup: MatchSetup }) {
             : "Unassisted"}
         </span>
       </div>
-      <em>
-        {setup.teams[1].short} {event.score[1]} · {event.score[0]} {setup.teams[0].short}
-      </em>
+      <em>{skaters(event.strength ?? "")}</em>
+    </div>
+  );
+}
+/** The photo of a player on the ice. An invented player in a lab game has none. */
+function useFace() {
+  const people = useFranchise((s) => s.league?.players);
+  return (p: PlayerSheet, size: number) => {
+    const who = people?.[p.id];
+    return who?.name === p.name ? <Face p={who} size={size} /> : null;
+  };
+}
+/** A penalty, for about three seconds at any speed */
+function Called({
+  events,
+  setup,
+  match,
+}: {
+  events: MatchEvent[];
+  setup: MatchSetup;
+  match: MatchController;
+}) {
+  const from = match.time - 3 * (match.replay?.speed ?? match.speed);
+  const e = events.filter((x) => x.type === "penalty" || x.type === "goal").at(-1);
+  // Play has moved on once a goal came after it.
+  if (!e?.side || e.type !== "penalty" || e.t < from) return null;
+  const t = setup.teams[e.side === "home" ? 0 : 1];
+  return (
+    <div
+      className="mx-called"
+      style={{ background: t.colors.field, borderColor: t.colors.trim }}
+      role="status"
+    >
+      <strong>Penalty</strong>
+      <span>
+        {t.short} {last(t.players.find((p) => p.id === e.player)?.name)}, {e.infraction}
+        {e.minutes ? `, ${e.minutes} minutes` : ""}
+      </span>
     </div>
   );
 }
@@ -418,55 +511,80 @@ function Shootout({ events, setup }: { events: MatchEvent[]; setup: MatchSetup }
     </div>
   );
 }
-function OnIce({ state, setup, onIce }: { state: GameState; setup: MatchSetup; onIce: string[] }) {
+const order = ["LW", "C", "RW", "LD", "RD", "G"];
+/** Who is out for both clubs now. Someone on the way to the bench is not. */
+function OnIce({
+  state,
+  setup,
+  onIce,
+  match,
+}: {
+  state: GameState;
+  setup: MatchSetup;
+  onIce: string[];
+  match: MatchController;
+}) {
+  const face = useFace();
+  const all = new Map(
+    setup.teams.flatMap((t, i) => t.players.map((p) => [p.id, { p, i }] as const)),
+  );
+  const off = leaving(
+    { onIce },
+    (id) => all.get(id)?.i ?? 0,
+    (id) => all.get(id)?.p.position === "G",
+  );
+  const out = onIce.filter((id) => !off.has(id));
   return (
     <div className="mx-onice">
       {[1, 0].map((i) => {
         const t = setup.teams[i],
-          u = state.units[i];
-        const even = !u.special && state.strength !== "Shootout";
-        const skaters = t.players.filter((p) => p.position !== "G" && onIce.includes(p.id));
-        const label = u.special
-          ? `${u.special === "pp" ? "Power play" : "Penalty kill"} ${u.forwards + 1}`
-          : `Line ${u.forwards + 1}, pair ${u.defence + 1}`;
+          u = state.units[i],
+          { lines } = sheetNow(setup, i ? "away" : "home", match.receipts);
+        const unit = u.special
+          ? unitOn(u.special === "pp" ? lines.powerPlay : lines.penaltyKill, out)
+          : -1;
+        const label =
+          state.strength === "Shootout"
+            ? "Shootout"
+            : u.special
+              ? (u.special === "pp" ? "Power play" : "Penalty kill") +
+                (unit < 0 ? "" : ", unit " + (unit + 1))
+              : `Line ${u.forwards + 1}, pair ${u.defence + 1}`;
         return (
-          <section key={t.clubId} style={{ "--stripe": t.colors.trim } as CSSProperties}>
+          <section
+            key={t.clubId}
+            aria-label={t.name + " on the ice"}
+            style={{ "--stripe": t.colors.trim, "--club": t.colors.field } as CSSProperties}
+          >
             <h3>
-              {t.short} <span>{state.strength === "Shootout" ? "Shootout" : label}</span>
+              {t.short} <span>{label}</span>
             </h3>
-            <div>
-              {skaters.slice(0, 7).map((p) => (
-                <span key={p.id}>
-                  <b>{p.number}</b> {last(p.name)}
-                  <Energy value={state.energy?.[p.id]} />
-                </span>
-              ))}
-            </div>
-            <table>
-              <tbody>
-                {t.lines.forwards.map((ids, k) => (
-                  <tr key={k} data-on={(even && u.forwards === k) || undefined}>
-                    <td>{k + 1}</td>
-                    {ids.map((id) => (
-                      <td key={id}>
-                        {last(t.players.find((p) => p.id === id)?.name)}
-                        <Energy value={state.energy?.[id]} />
-                      </td>
-                    ))}
-                    {t.lines.defence[k] ? (
-                      t.lines.defence[k].map((id) => (
-                        <td key={id} data-on={(even && u.defence === k) || undefined}>
-                          {last(t.players.find((p) => p.id === id)?.name)}
-                          <Energy value={state.energy?.[id]} />
-                        </td>
-                      ))
-                    ) : (
-                      <td colSpan={2} />
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul>
+              {out
+                .map((id) => all.get(id)!)
+                .filter((x) => x.i === i)
+                .sort((a, b) => order.indexOf(a.p.position) - order.indexOf(b.p.position))
+                .map(({ p }) => {
+                  const s = state.players[p.id],
+                    goalie = p.position === "G";
+                  return (
+                    <li key={p.id} title={`${p.number} ${p.name}, ${p.position}`}>
+                      <div className="mx-face">
+                        <i>{p.number}</i>
+                        {face(p, 64)}
+                      </div>
+                      <b>{last(p.name)}</b>
+                      <Energy value={state.energy?.[p.id]} />
+                      <small>
+                        <span>{p.position}</span>
+                        <span title={goalie ? "Saves and shots" : "Time on ice"}>
+                          {goalie ? `${s.sa - s.ga}/${s.sa}` : clock(s.toi)}
+                        </span>
+                      </small>
+                    </li>
+                  );
+                })}
+            </ul>
           </section>
         );
       })}
@@ -590,7 +708,16 @@ export function ScoreGrid({ state, setup }: { state: GameState; setup: MatchSetu
     </table>
   );
 }
-export function TeamStats({ state, setup }: { state: GameState; setup: MatchSetup }) {
+export function TeamStats({
+  state,
+  setup,
+  short,
+}: {
+  state: GameState;
+  setup: MatchSetup;
+  /** Only the main numbers. The box score has them all. */
+  short?: boolean;
+}) {
   const [h, a] = state.teams;
   const colors: [string, string] = [ink(setup, 1), ink(setup, 0)];
   const row = (label: string, x: number | null, y: number | null, show?: (v: number) => string) => (
@@ -613,18 +740,22 @@ export function TeamStats({ state, setup }: { state: GameState; setup: MatchSetu
       )}
       {row("Attacking zone", a.zone, h.zone, clock)}
       {row("Faceoffs won", a.fow, h.fow)}
-      {row("Hits", a.hits, h.hits)}
-      {row("Blocked shots", a.blocks, h.blocks)}
-      {row(
-        "Passes completed",
-        share(a.passesCompleted, a.passes - a.passesCompleted),
-        share(h.passesCompleted, h.passes - h.passesCompleted),
-        (v) => percent(v, 0),
+      {!short && (
+        <>
+          {row("Hits", a.hits, h.hits)}
+          {row("Blocked shots", a.blocks, h.blocks)}
+          {row(
+            "Passes completed",
+            share(a.passesCompleted, a.passes - a.passesCompleted),
+            share(h.passesCompleted, h.passes - h.passesCompleted),
+            (v) => percent(v, 0),
+          )}
+          {row("Controlled entries", a.entriesCarried, h.entriesCarried)}
+          {row("Takeaways", a.takeaways, h.takeaways)}
+          {row("Giveaways", a.giveaways, h.giveaways)}
+          {row("Penalty minutes", a.pim, h.pim)}
+        </>
       )}
-      {row("Controlled entries", a.entriesCarried, h.entriesCarried)}
-      {row("Takeaways", a.takeaways, h.takeaways)}
-      {row("Giveaways", a.giveaways, h.giveaways)}
-      {row("Penalty minutes", a.pim, h.pim)}
       <p className="ax-note">
         Power play: {setup.teams[1].short} {a.ppGoals}/{a.ppChances}, {setup.teams[0].short}{" "}
         {h.ppGoals}/{h.ppChances}
@@ -748,7 +879,26 @@ function Break({
   const names = new Map(setup.teams.flatMap((t) => t.players.map((p) => [p.id, p] as const)));
   return (
     <div className="mx-break" role="region" aria-label={title}>
-      <h2>{title.replace(/\.$/, "")}</h2>
+      <header>
+        <h2>{title.replace(/\.$/, "")}</h2>
+        <div className="mx-break-actions">
+          {!ending && (
+            <button className="primary" autoFocus onClick={() => match.play(true)}>
+              Continue
+            </button>
+          )}
+          {ending && onFinish && (
+            <button className="primary" autoFocus onClick={onFinish}>
+              Record result
+            </button>
+          )}
+          {ending && !onFinish && (
+            <button className="primary" autoFocus onClick={onBack}>
+              Done
+            </button>
+          )}
+        </div>
+      </header>
       <div className="mx-break-grid">
         <section>
           <ScoreGrid state={state} setup={setup} />
@@ -793,24 +943,7 @@ function Break({
             </>
           )}
         </section>
-        <TeamStats state={state} setup={setup} />
-      </div>
-      <div className="mx-break-actions">
-        {!ending && (
-          <button className="primary" autoFocus onClick={() => match.play(true)}>
-            Continue
-          </button>
-        )}
-        {ending && onFinish && (
-          <button className="primary" autoFocus onClick={onFinish}>
-            Record result
-          </button>
-        )}
-        {ending && !onFinish && (
-          <button className="primary" autoFocus onClick={onBack}>
-            Done
-          </button>
-        )}
+        <TeamStats state={state} setup={setup} short />
       </div>
     </div>
   );
