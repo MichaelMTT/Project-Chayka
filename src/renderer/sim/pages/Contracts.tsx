@@ -31,7 +31,9 @@ import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import { promiseKinds, promiseText } from "../franchise/promises.mts";
 import type { ClauseKind, League, Player, PromiseKind } from "../franchise/types.mts";
-import { agentFor, viewOf } from "../franchise/agents.mts";
+import { agentFor, swayOn, viewOf } from "../franchise/agents.mts";
+import { patienceOf } from "../franchise/negotiate.mts";
+import { offersTo } from "../franchise/offers.mts";
 import { styles, wantsOf, wantText } from "../franchise/wants.mts";
 import { basicCols, ClubCell, dealCols, nameCol, TalkButton } from "../ui/bits";
 import { Sure } from "../ui/Sure";
@@ -319,6 +321,12 @@ const moods = {
   talks: "Wants more, and will keep talking",
   insult: "Far too low. It hurts the talks",
 };
+const offerAnswers = {
+  accept: "Signed",
+  counter: "Wanted more",
+  insult: "Called an insult",
+  ended: "Ended negotiations",
+};
 /** Talks with one player: extension, free agent or draft pick. */
 export function Talks({ l, p }: { l: League; p: Player }) {
   const first = talksWith(l, p);
@@ -341,7 +349,10 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const extension = p.clubId === l.user && !!p.contract;
   const entry = entryDeal(p),
     rival = bidFor(l, p.id),
-    agent = agentFor(l, p);
+    agent = agentFor(l, p),
+    { by, rounds, why } = swayOn(l, p),
+    patience = patienceOf(p, rounds) - patienceOf(p),
+    past = offersTo(l, p.id);
   return (
     <section className="fx-talks">
       <h2>{extension ? "Extension" : "Contract offer"}</h2>
@@ -469,6 +480,14 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               you: {viewOf(l, agent).word.toLowerCase()}.
             </p>
           )}
+          {!entry && why && (
+            <p>
+              The agent asks {Math.abs(by * 100)}% {by < 0 ? "less" : "more"}
+              {patience > 0 && " and hears one more offer"}
+              {patience < 0 && " and hears one offer fewer"}. {why.label} on {shortDate(why.date)}{" "}
+              {why.date.slice(0, 4)}.
+            </p>
+          )}
           <Points
             rows={ask.parts.map((x) => [
               x.label,
@@ -477,6 +496,24 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             ])}
           />
         </form>
+      )}
+      {past.length > 0 && (
+        <>
+          <h3>Past offers</h3>
+          <ul className="fx-close">
+            {past.map((o, i) => (
+              <li key={i}>
+                {shortDate(o.date)} {o.date.slice(0, 4)}: {money(o.salary)} × {o.years}
+                {o.clause ? `, ${clauseNames[o.clause].toLowerCase()}` : ""}
+                {o.promise ? ", with a promise" : ""}.{" "}
+                <span className="fx-muted">
+                  {offerAnswers[o.answer]}
+                  {o.want ? `, asked for ${money(o.want.salary)} × ${o.want.years}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

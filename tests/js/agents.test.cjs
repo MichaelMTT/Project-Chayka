@@ -1,4 +1,4 @@
-// J28, first part: agents, their clients, and what they remember about the user's club.
+// J28: agents, their clients, and what they remember about the user's club.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const f = "../../src/renderer/sim/franchise/";
@@ -6,9 +6,17 @@ const load = async () =>
   Object.assign(
     {},
     ...(await Promise.all(
-      ["agents", "core", "create", "market", "promises", "storage", "wants"].map(
-        (n) => import(f + n + ".mts"),
-      ),
+      [
+        "agents",
+        "core",
+        "create",
+        "market",
+        "negotiate",
+        "offers",
+        "promises",
+        "storage",
+        "wants",
+      ].map((n) => import(f + n + ".mts")),
     )),
   );
 const league = (x, seed = 12) => x.createLeague({ ...x.defaultConfig(), seed });
@@ -134,5 +142,108 @@ test("careers without it open, a player who is gone is still named, and damage i
   ]) {
     l.agents = bad;
     assert.throws(() => x.checkLeague(structuredClone(l)), /agents remember is damaged/);
+  }
+});
+
+/** A career where the agent of `p` saw this happen to another client, and that client */
+const seen = (x, l, p, kinds) => {
+  const n = structuredClone(l),
+    { id } = x.agentFor(l, p);
+  const mates = Object.values(l.players).filter((q) => q.id !== p.id && x.agentFor(l, q).id === id);
+  n.agents = kinds.map((kind, i) => ({
+    date: l.date,
+    kind,
+    playerId: mates[i].id,
+    name: mates[i].name,
+  }));
+  return n;
+};
+
+test("the agent's view moves price and patience a little, says why, and leaves the rest alone", async () => {
+  const x = await load(),
+    l = league(x),
+    p = open(x, l);
+  const plain = x.talksWith(l, p);
+  for (const [kinds, by, rounds] of [
+    [["deal"], -0.02, 1],
+    [["kept", "kept"], -0.03, 1],
+    [["insult"], 0.02, -1],
+    [["broken"], 0.03, -1],
+  ]) {
+    const n = seen(x, l, p, kinds),
+      q = n.players[p.id],
+      now = x.talksWith(n, q);
+    assert.ok(Math.abs(now.ask.salary / plain.ask.salary - 1 - by) < 0.02, kinds + "");
+    assert.equal(Math.sign(now.ask.salary - plain.ask.salary), Math.sign(by));
+    assert.equal(now.ask.parts.at(-1).by, by);
+    assert.equal(now.patience, Math.max(2, x.patienceOf(q) + rounds));
+    assert.equal(now.patience, x.patienceOf(q, rounds));
+    assert.match(x.swayOn(n, q).why.label, new RegExp(n.agents.at(-1).name));
+    // Arbitration, other clubs and offer sheets use the price without it.
+    for (const c of l.clubs) assert.deepEqual(x.asks(n, q, c.id), x.asks(l, p, c.id));
+  }
+  // With both, the reason named is one that fits the view.
+  const mixed = seen(x, l, p, ["broken", "kept"]);
+  assert.match(x.swayOn(mixed, mixed.players[p.id]).why.label, /broke a promise/);
+  assert.equal(x.swayOn(l, p).why, undefined);
+});
+
+test("nothing counts twice, and the player's own agent still remembers it for others", async () => {
+  const x = await load(),
+    l = league(x),
+    p = open(x, l);
+  const mate = Object.values(l.players).find(
+    (q) => q.id !== p.id && x.agentFor(l, q).id === x.agentFor(l, p).id,
+  );
+  p.letDown = { clubId: l.user, season: l.season };
+  const price = x.talksWith(l, p).ask;
+  x.note(l, p, "broken");
+  assert.deepEqual(x.talksWith(l, p).ask, price);
+  assert.equal(x.swayOn(l, mate).by, 0.03);
+  delete p.letDown;
+  assert.equal(x.swayOn(l, p).by, 0.03);
+  // An insult raises this player's price through the talks themselves.
+  delete l.agents;
+  const { ask } = x.talksWith(l, p);
+  const n = x.offerContract(l, p.id, { salary: l.config.minimum, years: ask.years }).league;
+  assert.equal(n.agents[0].kind, "insult");
+  assert.deepEqual(x.talksWith(n, n.players[p.id]).ask, ask);
+  assert.equal(x.swayOn(n, n.players[mate.id]).by, 0.02);
+});
+
+test("offers and answers stay on record, no more than eight, and for two years", async () => {
+  const x = await load();
+  let l = league(x);
+  const { id } = open(x, l);
+  const { ask, demand } = x.talksWith(l, l.players[id]);
+  const low = { salary: l.config.minimum, years: ask.years };
+  l = x.offerContract(l, id, low).league;
+  const r = x.talksWith(l, l.players[id]).demand;
+  assert.deepEqual(x.offersTo(l, id), [
+    { date: l.date, ...low, answer: "insult", want: { salary: r.salary, years: r.years } },
+  ]);
+  const signed = x.offerContract(l, id, { ...demand, salary: r.salary }).league;
+  assert.deepEqual(
+    x.offersTo(signed, id).map((o) => o.answer),
+    ["accept", "insult"],
+  );
+  assert.ok(x.checkLeague(structuredClone(signed)));
+  for (let i = 0; i < 12; i++) x.recordOffer(l, id, { ...low, answer: "counter" });
+  assert.equal(l.pastOffers[id].length, 8);
+  l.date = x.addDays(l.date, 730);
+  assert.deepEqual(x.offersTo(l, id), []);
+  const other = Object.keys(l.players).find((k) => k !== id);
+  x.recordOffer(l, other, { ...low, answer: "ended" });
+  assert.deepEqual(Object.keys(l.pastOffers), [other]);
+  const good = l.pastOffers[other][0];
+  for (const bad of [
+    [],
+    { a: [null] },
+    { a: [{ ...good, salary: NaN }] },
+    { a: [{ ...good, answer: "x" }] },
+    { a: [{ ...good, want: { salary: -1, years: 2 } }] },
+  ]) {
+    l.pastOffers = bad;
+    assert.throws(() => x.checkLeague(structuredClone(l)), /past contract offers are damaged/);
   }
 });
