@@ -14,6 +14,7 @@ import type {
   TimedCommand,
 } from "../engine/contract.mts";
 import type { Overtime } from "./eras.mts";
+import type { Plan } from "./plans.mts";
 
 export type { Position, Ratings, StatLine };
 export type SeasonLine = StatLine & {
@@ -130,6 +131,7 @@ export type Player = {
   /** Club games still to sit out */
   suspension: { reason: string; games: number } | null;
   focus: Focus;
+  plan?: Plan;
   drafted: { year: number; round: number; overall: number; clubId: string } | null;
   /** Empty for a retired player once the season is filed. See totals.mts. */
   career: SeasonLine[];

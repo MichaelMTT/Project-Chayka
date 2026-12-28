@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from "react";
+import { shortDate } from "../franchise/core.mts";
+import {
+  canPlan,
+  endPlan,
+  nextPlanReview,
+  planLeague,
+  planMinutes,
+  planOf,
+  planProgress,
+  planStarts,
+  planText,
+  reviewText,
+  savePlan,
+  suggestedTarget,
+  suggestPlan,
+  type PlanLeague,
+} from "../franchise/plans.mts";
+import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
+import { basicCols, nameCol } from "./bits";
+import { Panel } from "./Layout";
+import { Pick } from "./parts";
+import { act } from "./store";
+import { Table } from "./Table";
+
+const skaterFocus = focuses.filter((f) => f !== "Goaltending");
+const leagues = ["club", "minors"] as const;
+
+function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }) {
+  const saved = planOf(l, p);
+  const [draft] = useState(() => saved ?? suggestPlan(l, p));
+  const [where, setWhere] = useState(draft.where);
+  const [target, setTarget] = useState(() => String(draft.target ?? suggestedTarget(l, p)));
+  const [focus, setFocus] = useState<Focus>(p.focus === "Goaltending" ? "Balanced" : p.focus);
+  const league = useRef<HTMLSelectElement>(null);
+  useEffect(() => league.current?.focus(), []);
+  const goalie = p.position === "G";
+  const [min, max] = planMinutes(p);
+  return (
+    <form
+      className="fx-actions"
+      aria-label={`Development plan for ${p.name}`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const terms = where === "club" ? { where, target: Number(target) } : { where };
+        if (
+          act(
+            (n) => savePlan(n, p.id, terms, goalie ? undefined : focus),
+            "Development plan saved.",
+          )
+        )
+          close();
+      }}
+    >
+      <label className="fx-pick">
+        <span>League</span>
+        <select ref={league} value={where} onChange={(e) => setWhere(e.target.value as PlanLeague)}>
+          {leagues.map((v) => (
+            <option key={v} value={v}>
+              {planLeague[v]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {where === "club" &&
+        (goalie ? (
+          <label className="fx-pick">
+            <span>Share of starts</span>
+            <select value={target} onChange={(e) => setTarget(e.target.value)}>
+              {planStarts.map((v) => (
+                <option key={v} value={v}>
+                  {Math.round(v * 100)}%
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="fx-pick">
+            <span>Minutes per game</span>
+            <input
+              type="number"
+              value={target}
+              min={min}
+              max={max}
+              step={1}
+              required
+              onChange={(e) => setTarget(e.target.value)}
+            />
+          </label>
+        ))}
+      {!goalie && <Pick label="Skill focus" value={focus} list={skaterFocus} onChange={setFocus} />}
+      <button type="submit" className="primary">
+        Save plan
+      </button>
+      <button type="button" onClick={close}>
+        Cancel
+      </button>
+      {saved && (
+        <button
+          type="button"
+          onClick={() => {
+            if (act((n) => endPlan(n, p.id), "Development plan ended.")) close();
+          }}
+        >
+          End plan
+        </button>
+      )}
+    </form>
+  );
+}
+
+function PlanNotes({ l, p }: { l: League; p: Player }) {
+  const plan = planOf(l, p);
+  if (!plan) return null;
+  const next = nextPlanReview(l, p, plan);
+  return (
+    <>
+      <p>
+        {planText(p, plan)}. {planProgress(p, plan)}.{" "}
+        {next ? `Next review expected ${shortDate(next)}.` : "No review expected this season."}
+      </p>
+      {plan.last && (
+        <p className="fx-muted">
+          <b>{shortDate(plan.last.date)}</b> {reviewText(p, plan.last)}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function PlayerPlan({ l, p }: { l: League; p: Player }) {
+  const [editing, setEditing] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const plan = planOf(l, p);
+  if (!plan && !canPlan(l, p)) return null;
+  return (
+    <section className="fx-ownplan">
+      <h2>Development plan</h2>
+      <PlanNotes l={l} p={p} />
+      <button ref={button} onClick={() => setEditing(true)} aria-expanded={editing}>
+        {plan ? "Change plan" : "Set a plan"}
+      </button>
+      {editing && (
+        <PlanEditor
+          l={l}
+          p={p}
+          close={() => {
+            setEditing(false);
+            button.current?.focus();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+type Row = { p: Player; plan: ReturnType<typeof planOf>; next: string | undefined };
+export function Plans({ l }: { l: League }) {
+  const [editing, setEditing] = useState("");
+  const button = useRef<HTMLButtonElement>(null);
+  const rows: Row[] = Object.values(l.players).flatMap((p) => {
+    const plan = planOf(l, p);
+    return plan || canPlan(l, p) ? [{ p, plan, next: plan && nextPlanReview(l, p, plan) }] : [];
+  });
+  const selected = rows.find((r) => r.p.id === editing);
+  return (
+    <>
+      <p className="fx-muted">
+        Set where a young player should play and how much. After every ten games your staff compare
+        the plan with what happened. A plan changes nothing by itself, and the player is not told.
+      </p>
+      {selected && (
+        <Panel title={selected.p.name} className="fx-planform">
+          <PlanNotes l={l} p={selected.p} />
+          <PlanEditor
+            key={editing}
+            l={l}
+            p={selected.p}
+            close={() => {
+              setEditing("");
+              button.current?.focus();
+            }}
+          />
+        </Panel>
+      )}
+      <Table<Row>
+        wide
+        label="Development plans"
+        empty="No players can have a development plan."
+        rows={rows}
+        id={(r) => r.p.id}
+        selected={(r) => r.p.id === editing}
+        sort={{ key: "name", dir: 1 }}
+        cols={[
+          nameCol(l),
+          ...basicCols<Row>(l).map((c) => ({
+            ...c,
+            label: c.key === "ovr" ? "Overall" : c.key === "pos" ? "Position" : c.label,
+          })),
+          {
+            key: "status",
+            label: "Status",
+            text: true,
+            value: ({ p }) => (p.status === "club" ? "Main club" : "Affiliate"),
+          },
+          {
+            key: "plan",
+            label: "Plan",
+            text: true,
+            value: ({ p, plan }) => (plan ? planText(p, plan).replace(" per game", "") : "No plan"),
+          },
+          {
+            key: "progress",
+            label: "Actual so far",
+            text: true,
+            value: ({ p, plan }) => (plan ? planProgress(p, plan) : null),
+          },
+          {
+            key: "verdict",
+            label: "Last verdict",
+            text: true,
+            value: ({ plan }) => plan?.last?.verdict ?? null,
+          },
+          {
+            key: "next",
+            label: "Next review",
+            text: true,
+            value: ({ next }) => next ?? null,
+            show: ({ next, plan }) => (next ? shortDate(next) : plan ? "None this season" : "—"),
+          },
+          {
+            key: "edit",
+            label: "Action",
+            value: () => null,
+            show: ({ p, plan }) => (
+              <button
+                aria-label={`${plan ? "Change plan" : "Set a plan"} for ${p.name}`}
+                aria-expanded={editing === p.id}
+                onClick={(e) => {
+                  button.current = e.currentTarget;
+                  setEditing(p.id);
+                }}
+              >
+                {plan ? "Change plan" : "Set a plan"}
+              </button>
+            ),
+          },
+        ]}
+      />
+    </>
+  );
+}

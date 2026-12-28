@@ -36,6 +36,7 @@ import { Crest, Empty, Flag, Points } from "../ui/parts";
 import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCard";
 import { peakYears } from "../franchise/peaks.mts";
 import { PeakList } from "../ui/Peaks";
+import { PlayerPlan } from "../ui/Plans";
 import { Sure } from "../ui/Sure";
 import {
   act,
@@ -343,6 +344,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         {offers && (
           <Panel label="Contract negotiations" className="fx-offerbox">
             <Talks key={p.id + p.contract?.years} l={l} p={p} />
+            <PlayerPlan key={p.id} l={l} p={p} />
           </Panel>
         )}
         <div className="fx-grid fx-flowcols">

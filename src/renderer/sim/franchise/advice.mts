@@ -78,6 +78,18 @@ function spotOf(l: League, p: Player) {
 }
 type Spot = ReturnType<typeof spotOf>;
 
+/** Whether the development coach would favor a recall, regardless of who holds the post. */
+export function recallHelpsDevelopment(l: League, p: Player, spot?: Spot): boolean {
+  if (!available(l, p)) return false;
+  if (ageOf(l, p) > LEARNS_BY_PLAYING) return true;
+  const role = spot ?? spotOf(l, p);
+  return (
+    role.plays &&
+    (p.position === "G" ? startsTeach(role.starts) : minutesTeach(p, role.minutes)) >=
+      affiliateTeaches
+  );
+}
+
 /** The date of the user's game that many games from now */
 function gamesOn(l: League, n: number) {
   const left = l.schedule
@@ -127,17 +139,16 @@ function headCoach(l: League, p: Player, spot: Spot): View {
 function teacher(l: League, p: Player, spot: Spot, s: Staff): View {
   const again = gamesOn(l, TEACHER),
     age = ageOf(l, p),
-    goalie = p.position === "G";
+    goalie = p.position === "G",
+    yes = recallHelpsDevelopment(l, p, spot);
   if (age > LEARNS_BY_PLAYING)
     return {
-      yes: true,
+      yes,
       why: `At ${age}, growth no longer depends on where a player plays. A recall holds nothing back.`,
       unsure: "This says nothing about whether it helps you win.",
       again,
     };
-  const worth = !spot.plays ? 0 : goalie ? startsTeach(spot.starts) : minutesTeach(p, spot.minutes);
-  const yes = worth >= affiliateTeaches,
-    farm = l.affiliate.stats[p.id],
+  const farm = l.affiliate.stats[p.id],
     { weak } = specialOf(l, s);
   const here = !spot.plays
     ? "would sit out"
