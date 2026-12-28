@@ -63,7 +63,11 @@ export const balance = (b: Ledger) => b.open + total(b.in) - total(b.out);
 
 /** Clubs of an original league differ a little in the size of their town. Roster files say nothing about it. */
 export const market = (l: League, clubId = l.user) =>
-  l.source.kind === "original" ? 0.92 + trait(clubId, 71) * 0.16 : 1;
+  l.config.officeVersion === 3 && l.config.games > 40
+    ? 0.87 + trait(clubId, 71) * 0.26
+    : l.source.kind === "original"
+      ? 0.92 + trait(clubId, 71) * 0.16
+      : 1;
 /** The usual price of a ticket in this league */
 export const usualPrice = (l: League) =>
   (l.config.cap * economy.tickets) / ((usualGames / 2) * economy.arena * economy.usual);
@@ -85,19 +89,112 @@ export const officeOf = (l: League): Office =>
     home: [],
   };
 
+type Policy = NonNullable<Office["sales"]>["mode"];
+export const policies = ["Delegated", "Access", "Renewals", "Premium"] as const;
+export function policyFor(l: League, mode: Policy) {
+  if (mode !== "Delegated") return mode;
+  const demand = market(l) + (officeOf(l).interest - 50) * 0.003;
+  return demand > 1.055 ? "Premium" : demand < 0.955 ? "Access" : "Renewals";
+}
+const policyPrices = { Access: 0.83, Renewals: 0.98, Premium: 1.17 };
+function priceNext(l: League) {
+  const o = l.office!;
+  if (o.sales) o.price = policyPrices[policyFor(l, o.sales.mode)];
+}
+function openSales(l: League) {
+  if (l.config.officeVersion !== 3 || l.config.games <= 40) return;
+  const o = l.office!,
+    old = o.sales;
+  const demand = market(l);
+  const average = old?.dates ? old.priceSum / old.dates : 1;
+  const renew = clamp(0.86 + (o.interest - 50) * 0.002 - (average - 1) * 0.45, 0.55, 0.98);
+  const base = economy.arena * (0.48 + (demand - 1) * 1.4);
+  const sold = old ? old.sold * renew + base * 0.14 : base;
+  o.sales = {
+    mode: old?.mode ?? "Delegated",
+    sold: Math.round(clamp(sold, 0, economy.arena * 0.8)),
+    memberPrice: Math.round(usualPrice(l) * 0.82),
+    priceSum: 0,
+    dates: 0,
+    approved: 0,
+    protectedStaff: wages(l).staff,
+  };
+  priceNext(l);
+}
+export function setPolicy(l: League, mode: Policy) {
+  if (
+    !l.office?.sales ||
+    !policies.includes(mode) ||
+    !["Regular season", "Training camp"].includes(l.phase)
+  )
+    throw Error("Ticket policies are closed.");
+  const n = structuredClone(l);
+  n.office!.sales!.mode = mode;
+  priceNext(n);
+  return n;
+}
+export function investment(l: League) {
+  const o = officeOf(l),
+    amount = Math.round(l.config.cap * 0.005);
+  const reason =
+    !o.sales || !["Regular season", "Training camp"].includes(l.phase)
+      ? "Requests open at camp."
+      : o.sales.approved
+        ? "This season’s increase is already included."
+        : o.trust < 45
+          ? "The owner requires 45 trust."
+          : balance(o.book) < amount * 4
+            ? "The owner requires " + money(amount * 4) + " in reserve."
+            : "";
+  return { amount, reason };
+}
+export function requestInvestment(l: League) {
+  const { amount, reason } = investment(l);
+  if (reason) throw Error(reason);
+  const n = structuredClone(l);
+  n.office!.sales!.approved = amount;
+  tell(
+    n,
+    "Club",
+    "Staff budget approved",
+    "You can spend another " +
+      money(amount) +
+      " on staff this season. Only signed salaries come out of cash.",
+  );
+  return n;
+}
+
 /** Seats sold for a home game: interest and the size of the town against the price */
 export function crowdFor(l: League, price: number, series = false) {
-  const { interest } = officeOf(l);
+  const { interest, sales } = officeOf(l);
+  if (sales && !series) {
+    const share = sales.sold / economy.arena,
+      marketSize = market(l);
+    const demand =
+      0.8 +
+      (marketSize - 1) * 1.35 +
+      (interest - 50) * 0.006 -
+      (price - 1) * (1.15 - (marketSize - 1) * 3);
+    return share + (1 - share) * clamp(demand, 0, 1);
+  }
   const share =
     economy.usual * market(l) + (interest - 50) * 0.006 + (series ? 0.12 : 0) - (price - 1) * 0.9;
   return clamp(share, 0.2, 1);
 }
 function gateFor(l: League, price: number, series: boolean, luck = 0) {
-  const crowd = Math.round(economy.arena * clamp(crowdFor(l, price, series) + luck, 0.15, 1));
+  const sales = series ? undefined : l.office?.sales;
+  const sold = sales?.sold ?? 0,
+    committed = sold * (sales?.memberPrice ?? 0);
+  const crowd = Math.max(
+    sold,
+    Math.round(economy.arena * clamp(crowdFor(l, price, series) + luck, 0.15, 1)),
+  );
   const base = usualPrice(l);
   return {
     crowd,
-    tickets: Math.round(crowd * base * price * (series ? economy.playoffs : 1)),
+    committed,
+    tickets:
+      committed + Math.round((crowd - sold) * base * price * (series ? economy.playoffs : 1)),
     concessions: Math.round((crowd * base * economy.concessions) / economy.tickets),
   };
 }
@@ -154,6 +251,10 @@ export function clubGame(l: League, g: Game, played: Record<string, { toi: numbe
     }
   if (g.home === l.user) {
     const gate = gateFor(l, o.price, !!g.series, (trait(g.id, 72) - 0.5) * 0.08);
+    if (o.sales && !g.series) {
+      o.sales.priceSum += o.price;
+      o.sales.dates++;
+    }
     o.book.in.tickets += gate.tickets;
     o.book.in.concessions += gate.concessions;
     if (!g.series) o.book.in.sponsors += sponsorsFor(l);
@@ -175,6 +276,7 @@ export function clubGame(l: League, g: Game, played: Record<string, { toi: numbe
   const rate = (row.pts + 11) / (row.gp * 2 + 20);
   const target = clamp(50 + (rate - 0.55) * 160 - (o.price - 1) * 30, 5, 95);
   o.interest = clamp(o.interest + (target - o.interest) * 0.03, 0, 100);
+  if (o.sales && !g.series) priceNext(l);
 }
 /** The season as it would end if nothing changes. Playoff games are not counted. */
 export function forecast(l: League, price = officeOf(l).price): Ledger {
@@ -197,6 +299,7 @@ export function forecast(l: League, price = officeOf(l).price): Ledger {
   return b;
 }
 export function setPrice(l: League, price: number): League {
+  if (l.office?.sales) throw Error("Choose a ticket policy instead.");
   if (!Number.isFinite(price) || price < priceRange.from || price > priceRange.to)
     throw Error("That ticket price is not allowed.");
   const n = structuredClone(l);
@@ -224,7 +327,7 @@ export const fallCost = 8;
 type Stage = NonNullable<Office["updates"]>[number]["stage"];
 function prepareMandate(l: League, o: Office) {
   // Short schedules have no distinct game 20 and midseason reviews.
-  if (l.config.officeVersion !== 2 || l.config.games <= 40) return;
+  if ((l.config.officeVersion ?? 0) < 2 || l.config.games <= 40) return;
   const level = (salt: number) => 1 + Math.floor(trait(l.config.seed + "-" + l.user, salt) * 3);
   const owner = (o.owner ??= {
     patience: level(81),
@@ -590,24 +693,28 @@ export function newBooks(l: League) {
   if (l.config.officeVersion) o.youthGames = 0;
   // Interest fades towards average over the summer.
   o.interest = 50 + (o.interest - 50) * 0.8;
+  openSales(l);
   setGoals(l);
 }
 /** The first day of a career. One that is already under way gets its goals at the next camp. */
 export function openOffice(l: League) {
   if (l.office) return;
   l.office = officeOf(l);
+  openSales(l);
   if (l.phase === "Training camp" || (l.phase === "Regular season" && payDays(l).day <= 1)) {
     delete l.office.book.since;
     setGoals(l);
   }
 }
 /** What the owner lets the club spend on staff in a season */
-export const staffBudget = (l: League) =>
+const baseBudget = (l: League) =>
   Math.round(
     (l.config.cap *
       (0.03 + officeOf(l).trust * 0.0005 + ((l.office?.owner?.spending ?? 2) - 2) * 0.005)) /
       50_000,
   ) * 50_000;
+export const staffBudget = (l: League) =>
+  Math.max(baseBudget(l), l.office?.sales?.protectedStaff ?? 0) + (l.office?.sales?.approved ?? 0);
 export const trustText = (v: number) =>
   v >= 80
     ? "Full support"

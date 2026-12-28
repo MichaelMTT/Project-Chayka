@@ -2,6 +2,12 @@ import { useState } from "react";
 import { clubOf, dollars, longDate, money, shortDate } from "../franchise/core.mts";
 import {
   balance,
+  investment,
+  policies,
+  policyFor,
+  requestInvestment,
+  setPolicy,
+  staffBudget,
   costs,
   crowdFor,
   economy,
@@ -16,6 +22,8 @@ import {
 } from "../franchise/office.mts";
 import type { League, Ledger } from "../franchise/types.mts";
 import { Grid, Panel, Top } from "../ui/Layout";
+import { payroll } from "../franchise/market.mts";
+import { Pick } from "../ui/parts";
 import { ClubCell } from "../ui/bits";
 import { act, openGame } from "../ui/store";
 import { Table } from "../ui/Table";
@@ -126,7 +134,11 @@ export function Finances({ l }: { l: League }) {
             </tbody>
           </table>
         </Panel>
-        <Tickets key={o.price} l={l} running={running} />
+        {o.sales ? (
+          <Business l={l} running={running} />
+        ) : (
+          <Tickets key={o.price} l={l} running={running} />
+        )}
         <Panel title="Home games">
           <Table
             label="Home games"
@@ -205,6 +217,80 @@ export function Finances({ l }: { l: League }) {
         </Panel>
       </Grid>
     </main>
+  );
+}
+function Business({ l, running }: { l: League; running: boolean }) {
+  const o = officeOf(l),
+    s = o.sales!,
+    policy = policyFor(l, s.mode),
+    gate = gateAt(l, o.price),
+    cap = payroll(l, l.user),
+    ask = investment(l);
+  return (
+    <Panel title="Business operations">
+      <div className="fx-actions">
+        {running ? (
+          <Pick
+            label="Ticket policy"
+            list={policies}
+            value={s.mode}
+            onChange={(v) => act((x) => setPolicy(x, v))}
+          />
+        ) : (
+          <span>Season closed</span>
+        )}
+        <strong>{s.mode === "Delegated" ? "Staff chose " + policy : policy}</strong>
+      </div>
+      <p>
+        {policy === "Premium"
+          ? "Higher prices rely on strong demand and risk fewer renewals."
+          : policy === "Access"
+            ? "Lower prices encourage attendance and renewals."
+            : "Steady prices balance income and renewals."}{" "}
+        {s.mode === "Delegated" && "Staff review demand after each game."}
+      </p>
+      <table className="fx-table">
+        <thead>
+          <tr>
+            <th>Regular season</th>
+            <th>Seats</th>
+            <th>Price</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Season tickets · locked</td>
+            <td>{s.sold.toLocaleString("en-US")}</td>
+            <td>{dollars(s.memberPrice)}</td>
+          </tr>
+          <tr>
+            <td>Single game · available</td>
+            <td>{(economy.arena - s.sold).toLocaleString("en-US")}</td>
+            <td>{dollars(usualPrice(l) * o.price)}</td>
+          </tr>
+        </tbody>
+      </table>
+      {running && (
+        <p className="fx-muted">
+          Estimated home date · {gate.crowd.toLocaleString("en-US")} fans · {money(gate.tickets)}{" "}
+          tickets. Demand is simulated.
+        </p>
+      )}
+      <h3>Hockey operations</h3>
+      <p>
+        Staff {money(cap.staff)} of {money(staffBudget(l))} · Player cap space {money(cap.space)}
+      </p>
+      {ask.reason ? (
+        <p className="fx-muted">{ask.reason}</p>
+      ) : (
+        <button
+          onClick={() => act(requestInvestment, "The owner increased this season’s staff budget.")}
+        >
+          Request {money(ask.amount)} for staff
+        </button>
+      )}
+      <p>Staff salaries use cash. A higher hiring limit leaves the player cap unchanged.</p>
+    </Panel>
   );
 }
 function Tickets({ l, running }: { l: League; running: boolean }) {
