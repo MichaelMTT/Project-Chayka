@@ -67,9 +67,10 @@ export const available = (l: League, p: Player) =>
 /** Out for a week or more. The player keeps the salary on the cap and frees a roster spot. */
 export const onReserve = (l: League, p: Player) =>
   !!p.injury && p.injury.until >= addDays(l.date, 7);
+/** Contracts roll forward on July 1. The season counter follows at training camp. */
+export const contractSeason = (l: League) => l.season + Number(l.phase === "Free agency");
 /** The year in which the player's contract ends, on June 30, with a signed extension counted. */
-export const endsIn = (l: League, p: Player) =>
-  l.season + Number(l.phase === "Free agency") + yearsLeft(p);
+export const endsIn = (l: League, p: Player) => contractSeason(l) + yearsLeft(p);
 export const yearsLeft = (p: Player) =>
   p.contract ? p.contract.years + (p.contract.next?.years ?? 0) : 0;
 /** What the player's own club pays, after anything former clubs kept */

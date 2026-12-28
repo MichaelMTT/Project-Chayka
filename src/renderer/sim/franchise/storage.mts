@@ -183,6 +183,11 @@ export function checkLeague(v: unknown): League {
     !l.config ||
     (l.config.nhlRules !== undefined && typeof l.config.nhlRules !== "boolean") ||
     (l.config.clubIdentity !== undefined && typeof l.config.clubIdentity !== "boolean") ||
+    l.clubs.some(
+      (c) =>
+        c?.openingAdjustment !== undefined &&
+        (!Number.isSafeInteger(c.openingAdjustment) || Math.abs(c.openingAdjustment) > 400_000_000),
+    ) ||
     Object.values(l.players).some(
       (p) => p?.estimatedRating !== undefined && typeof p.estimatedRating !== "boolean",
     ) ||

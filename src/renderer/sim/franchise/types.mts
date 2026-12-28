@@ -194,6 +194,8 @@ export type Staff = {
 export type Workload = 45 | 55 | 62 | "own";
 export type Club = {
   id: string;
+  /** Fixed first-season cap difference for the December 2026 start. No cash changes hands. */
+  openingAdjustment?: number;
   city: string;
   nickname: string;
   short: string;
@@ -477,7 +479,7 @@ export type Office = {
   home: { id: string; crowd: number; income: number }[];
 };
 export type League = {
-  schema: 11;
+  schema: 12;
   id: string;
   config: Config;
   /** Where the roster came from */

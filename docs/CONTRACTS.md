@@ -78,3 +78,7 @@ An offer can hold one promise. It is a line in the offer, and the game checks it
 The opening price itself is always accepted. That is what asking for it means.
 
 A club keeps an unsigned draft pick until the camp at which the player is 22 (`rightsUntil`). `entryDeal` decides who is one: drafted, and never under contract. The yearly growth line says nothing about that, because everyone gets one. A restricted free agent is kept until the next camp. `advance` stops once for every offer sheet or refusable award (`waiting`), and on the day before camp (`lastCall`).
+
+## December 2026 opening contracts
+
+Only new supplied starts use the [M33 evidence](validation/M33.md). Club estimates on the cap sheet end at the July 1 contract rollover. They do not reduce wages. Future commitments include the portion of affiliate contracts above the burial allowance. The simplified buyout spreads two thirds of all remaining charges including a signed extension across twice the signed term, rounded to $25,000 per season.

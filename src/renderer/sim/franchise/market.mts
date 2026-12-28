@@ -1,5 +1,6 @@
 import {
   careerGames,
+  contractSeason,
   daysBetween,
   endsIn,
   yearsLeft,
@@ -105,7 +106,9 @@ export function payroll(l: League, clubId: string) {
     } else if (p.status === "club" || p.status === "minors") stash += Math.max(0, hit(p) - buried);
   }
   const dead = l.dead.reduce((n, d) => n + (d.clubId === clubId ? d.amount : 0), 0);
-  const used = base + stash + dead + retained - relief;
+  const openingAdjustment =
+    contractSeason(l) === l.config.startYear ? (clubOf(l, clubId)?.openingAdjustment ?? 0) : 0;
+  const used = base + stash + dead + retained - relief + openingAdjustment;
   return {
     contracts,
     floorShortfall: Math.max(0, l.config.floor - used - (l.config.nhlRules ? relief : 0)),
@@ -114,6 +117,7 @@ export function payroll(l: League, clubId: string) {
     dead,
     retained,
     relief,
+    openingAdjustment,
     used,
     space: l.config.cap - used,
     count,
@@ -179,15 +183,22 @@ const laterHit = (p: Player, ahead: number) => {
     );
   return c.next && c.years + c.next.years > ahead ? c.next.salary : 0;
 };
-/** Committed salary for later seasons, for the cap outlook. */
-export const committed = (l: League, clubId: string, ahead: number) =>
-  Object.values(l.players)
-    .filter((p) => p.clubId === clubId && p.contract && p.status === "club")
-    .reduce((n, p) => n + laterHit(p, ahead), 0) +
-  keptBy(l, clubId)
-    .filter((r) => r.years > ahead)
-    .reduce((n, r) => n + r.amount, 0) +
-  l.dead.filter((d) => d.clubId === clubId && d.years > ahead).reduce((n, d) => n + d.amount, 0);
+/** Today's payroll, then signed commitments assuming the same affiliate assignments. */
+export function committed(l: League, clubId: string, ahead: number) {
+  if (ahead === 0) return payroll(l, clubId).used;
+  return (
+    Object.values(l.players).reduce((n, p) => {
+      if (p.clubId !== clubId || !p.contract) return n;
+      if (p.status === "club") return n + laterHit(p, ahead);
+      if (p.status === "minors") return n + Math.max(0, laterHit(p, ahead) - buried);
+      return n;
+    }, 0) +
+    keptBy(l, clubId)
+      .filter((r) => r.years > ahead)
+      .reduce((n, r) => n + r.amount, 0) +
+    l.dead.filter((d) => d.clubId === clubId && d.years > ahead).reduce((n, d) => n + d.amount, 0)
+  );
+}
 
 export const restricted = (l: League, p: Player) => ageOf(l, p) < 27;
 
@@ -461,14 +472,14 @@ export function offerContract(
 export function sign(l: League, p: Player, clubId: string, offer: Terms, extension = false) {
   const entry = entryDeal(p);
   if (l.config.nhlRules && !p.firstDeal) {
-    const season = l.season + Number(l.phase === "Free agency");
+    const season = contractSeason(l);
     const age = season - Number(p.birth.slice(0, 4));
     p.firstDeal = { season, age: Math.max(age, p.birth.slice(5) > "09-15" ? 19 : 18) };
   }
   // An extension waits until the running deal ends, so this season's cap hit does not change.
   const clause =
     offer.clause &&
-    makeClause(l, p, offer.clause, extension ? l.season + p.contract!.years : undefined);
+    makeClause(l, p, offer.clause, extension ? contractSeason(l) + p.contract!.years : undefined);
   const deal = { salary: offer.salary, years: offer.years, ...(clause && { clause }) };
   if (extension) p.contract!.next = { ...deal, ...(offer.promise && { promise: offer.promise }) };
   else p.contract = { ...deal, entry };
@@ -497,10 +508,13 @@ function freshNumber(l: League, p: Player) {
   // An organisation with more players than numbers shares one.
   for (let i = 0; i < 97 && used.has(p.number); i++) p.number = 2 + (p.number % 97);
 }
-export const buyoutCost = (p: Player) => ({
-  amount: Math.round((hit(p) * 2) / 3 / 2 / 25000) * 25000,
-  years: p.contract!.years * 2,
-});
+export function buyoutCost(p: Player) {
+  // Spread two thirds of all signed charges over twice the remaining term.
+  const years = yearsLeft(p);
+  let total = 0;
+  for (let y = 0; y < years; y++) total += laterHit(p, y);
+  return { amount: Math.round(total / years / 3 / 25000) * 25000, years: years * 2 };
+}
 /** Buys a player out. Clubs that kept part of the salary share the cost in the same way. */
 export function buyOut(l: League, p: Player) {
   l.dead.push({ clubId: p.clubId!, playerId: p.id, ...buyoutCost(p) });

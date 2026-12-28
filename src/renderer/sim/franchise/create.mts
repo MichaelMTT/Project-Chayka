@@ -362,7 +362,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 11,
+    schema: 12,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -486,7 +486,7 @@ export function createLeague(
         identity && known.get(identity),
       );
       if (identity) {
-        const { ratings, depth: tier, salary, years, ...bio } = identity as OpeningPlayer;
+        const { ratings, depth: tier, salary, years, extension, ...bio } = identity as OpeningPlayer;
         Object.assign(p, bio, ratings && { ratings: { ...ratings } });
         if (ratings)
           p.potential = clamp(p.potential + variedCeiling(config, p, l.date), overall(p), 99);
@@ -494,9 +494,13 @@ export function createLeague(
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
       if (current && identity) {
-        const { salary, years } = identity as OpeningPlayer;
-        if (salary && years)
+        const { salary, years, extension } = identity as OpeningPlayer;
+        if (salary && years) {
           p.contract = { salary, years, entry: age <= 23 && salary <= 1_050_000 && years <= 3 };
+          // Only contiguous deals fit contract.next. Never shorten a running deal to fit one.
+          if (extension && extension.startSeason === config.startYear + years)
+            p.contract.next = { salary: extension.capHit, years: extension.years };
+        }
         p.contract!.openingHit = salary;
       }
       l.players[p.id] = p;
@@ -610,7 +614,7 @@ export function createLeague(
     l.source = {
       kind: "import",
       label: current
-        ? "Dec 27, 2026 · NHL and AHL · PuckPedia cap hits and terms, estimates and cap adjustments"
+        ? "Dec 27, 2026 · NHL and AHL · PuckPedia cap hits and terms, estimates and club adjustments"
         : ratingSummary(teams) + " and simulated contracts",
     };
     openOffice(l);
@@ -654,18 +658,25 @@ export function finishLeague(l: League, supplied = false, current = false) {
       "Trainer",
     ] as StaffRole[])
       l.staff.push(makeStaff(l, role, club.id));
-    // Fit under the cap by scaling deals, and keep every club near a normal payroll.
     const own = Object.values(l.players).filter(
       (p) => p.clubId === club.id && p.status === "club" && p.contract,
     );
+    if (current) {
+      // Keep published hits intact. Balance only the unexplained gap at creation,
+      // so later roster changes still cost their full amount.
+      const { used } = payroll(l, club.id);
+      const difference = clamp(used, config.floor, config.cap) - used;
+      if (difference) club.openingAdjustment = difference;
+      club.lines = autoLines(own);
+      continue;
+    }
     if (supplied) {
       // Keep entry deals fixed. Share any cap or floor adjustment across veteran deals.
       const veterans = own.filter((p) => !p.contract!.entry);
-      if (!current) for (const p of veterans) p.contract!.salary = worth(quality(p), config);
+      for (const p of veterans) p.contract!.salary = worth(quality(p), config);
       const { used } = payroll(l, club.id);
       const buffer = Math.min(25000 * veterans.length, (config.cap - config.floor) / 2);
-      const target = current && used >= config.floor && used <= config.cap
-        ? used : clamp(used, config.floor + buffer, config.cap - buffer);
+      const target = clamp(used, config.floor + buffer, config.cap - buffer);
       const protectedPay = target < used ? config.minimum : 0;
       const flexible = veterans.reduce((n, p) => n + p.contract!.salary - protectedPay, 0);
       if (target !== used) {
