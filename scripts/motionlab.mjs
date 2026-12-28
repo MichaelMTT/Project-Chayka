@@ -31,6 +31,7 @@ export function motion(setup, frames, disc = DISC) {
     extraDrawn: 0,
     windows: 0,
     turned: 0,
+    idle: 0,
     defending: 0,
     backTravel: 0,
     backDrawn: 0,
@@ -40,12 +41,13 @@ export function motion(setup, frames, disc = DISC) {
     carried: 0,
   };
   const speeds = new Uint32Array(60);
-  const past = [];
+  const past = [],
+    plays = [];
   let half = 0,
     before = null;
   for (const f of frames) {
     if (!f.running) {
-      past.length = 0;
+      past.length = plays.length = 0;
       before = null;
       half = 0;
       continue;
@@ -110,11 +112,15 @@ export function motion(setup, frames, disc = DISC) {
         n.backDrawn += away(facing(p, f.puck, { goalie: false, has: false, mine }));
       }
     }
+    // Who has the puck, and in which zone it is
+    const play = f.carrier + " " + (Math.abs(f.puck.x) < 25 ? 0 : Math.sign(f.puck.x));
     past.push(at);
+    plays.push(play);
     before = at;
     if (past.length > WINDOW) {
       // A second one way, then a second back: more than a quarter turn, and two feet or more each
-      if (n.frames % 5 === 0)
+      if (n.frames % 5 === 0) {
+        const quiet = plays.every((k) => k === play);
         for (const p of skaters) {
           if (p.gone) continue;
           const a = past.at(-1 - WINDOW).get(p.id),
@@ -127,9 +133,14 @@ export function motion(setup, frames, disc = DISC) {
             Y = p.y - b.y,
             l = Math.hypot(x, y),
             L = Math.hypot(X, Y);
-          if (l > 2 && L > 2 && x * X + y * Y < 0) n.turned++;
+          if (l > 2 && L > 2 && x * X + y * Y < 0) {
+            n.turned++;
+            n.idle += Number(quiet);
+          }
         }
+      }
       past.shift();
+      plays.shift();
     }
   }
   return { n, speeds: [...speeds] };
@@ -155,6 +166,7 @@ export function summary(parts) {
     "frames with more than five of a club, %": pct(n.extra, n.frames),
     "the same without skaters leaving, %": pct(n.extraDrawn, n.frames),
     "two-second windows with a turn back, %": pct(n.turned, n.windows),
+    "the same with one carrier in one zone, %": pct(n.idle, n.windows),
     "defender travels with the back to the puck, %": pct(n.backTravel, n.defending),
     "defender drawn with the back to the puck, %": pct(n.backDrawn, n.defending),
     "puck crosses the middle, per game": Math.round(n.crossings / parts.length),

@@ -22,7 +22,7 @@ import {
 const info: EngineInfo = {
   id: "blue-line-live",
   name: "Blue Line Live",
-  version: "0.16.0",
+  version: "0.17.0",
   contract: CONTRACT_VERSION,
   preview: false,
   models: ["matching", "instruction", "tactics", "lines", "goalie", "empty-net", "timeout"],
@@ -76,6 +76,8 @@ function check(setup: MatchSetup) {
     if (!within(Object.values(t.staff ?? {}), 99)) throw Error("Invalid staff rating.");
     if (t.chemistry && !within([...t.chemistry.forwards, ...t.chemistry.defence], 100))
       throw Error("Invalid chemistry.");
+    if (t.adapts !== undefined && typeof t.adapts !== "boolean")
+      throw Error("Invalid bench setting.");
     if (t.matching.some(badRule)) throw Error("Invalid matching rule.");
     if (badChoice(tacticChoices, t.tactics)) throw Error("Invalid tactic.");
     const issues = checkSheet(t);
