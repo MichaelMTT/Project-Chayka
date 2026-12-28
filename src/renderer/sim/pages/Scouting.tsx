@@ -2,15 +2,15 @@ import { useMemo } from "react";
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
 import { classText, classView } from "../franchise/draftClass.mts";
-import { entryDeal, rightsUntil } from "../franchise/market.mts";
 import { nations } from "../franchise/names.mts";
 import { assignScout, covered, rankListed, shortlist, sortListed } from "../franchise/scouting.mts";
-import type { League, Player } from "../franchise/types.mts";
+import type { League } from "../franchise/types.mts";
+import { unsignedPicks, type UnsignedPick } from "../franchise/unsignedPicks.mts";
 import { basicCols, nameCol, potentialCol } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Flag, Pick, Tabs } from "../ui/parts";
-import { act, openPlayer, use, useTab } from "../ui/store";
-import { Table } from "../ui/Table";
+import { act, go, openPlayer, use, useTab } from "../ui/store";
+import { Table, type Col } from "../ui/Table";
 import {
   aboutCols,
   button,
@@ -77,9 +77,6 @@ export function Scouting({ l }: { l: League }) {
     )),
     button("compare", compareButton),
   ];
-  const unsigned = Object.values(l.players).filter(
-    (p) => p.clubId === l.user && p.status === "rights",
-  );
   return (
     <main className="work fx-page">
       <Top
@@ -230,56 +227,89 @@ export function Scouting({ l }: { l: League }) {
           </Panel>
         </Grid>
       )}
-      {tab === "Unsigned picks" && !unsigned.length && (
-        <Panel title="No unsigned picks now. These are the picks you hold" className="fx-fill">
-          <PicksHeld l={l} years />
-        </Panel>
-      )}
-      {tab === "Unsigned picks" && unsigned.length > 0 && (
-        <Grid cols="minmax(0,3fr) minmax(17rem,1fr)">
-          <Table
-            label="Unsigned picks"
-            rows={unsigned.map((p) => ({ p }))}
-            id={(r) => r.p.id}
-            empty="You hold no unsigned rights."
-            cols={[
-              nameCol(l),
-              ...basicCols<{ p: Player }>(l),
-              potentialCol(l),
-              {
-                key: "from",
-                label: "Drafted",
-                text: true,
-                value: (r) =>
-                  r.p.drafted ? `${r.p.drafted.year}, ${r.p.drafted.overall} overall` : "—",
-              },
-              {
-                key: "until",
-                label: "Rights until",
-                title: "Sign the player before camp opens on this day, or you lose the rights",
-                text: true,
-                value: (r) => rightsUntil(l, r.p),
-                show: (r) =>
-                  `${shortDate(rightsUntil(l, r.p))}, ${rightsUntil(l, r.p).slice(0, 4)}`,
-              },
-              {
-                key: "deal",
-                label: "",
-                value: () => null,
-                show: (r) => (
-                  <button onClick={() => openPlayer(r.p.id)}>
-                    {entryDeal(r.p) ? "Offer entry-level deal" : "Negotiate"}
-                  </button>
-                ),
-              },
-            ]}
-          />
-          <Panel title="Picks you hold">
-            <PicksHeld l={l} />
-          </Panel>
-        </Grid>
-      )}
+      {tab === "Unsigned picks" && <UnsignedPicks l={l} />}
     </main>
+  );
+}
+function UnsignedPicks({ l }: { l: League }) {
+  const { own, acquired, other, hasRestricted } = unsignedPicks(l);
+  const groups = [
+    { title: "Own picks", rows: own },
+    { title: "Acquired rights", rows: acquired },
+    { title: "Other rights", rows: other },
+  ].filter(({ rows }) => rows.length);
+  const restricted = hasRestricted && (
+    <button onClick={() => go("Contracts", "Restricted")}>Restricted free agents</button>
+  );
+  if (!groups.length)
+    return (
+      <Panel title="No unsigned picks now. These are the picks you hold" className="fx-fill">
+        {restricted}
+        <PicksHeld l={l} years />
+      </Panel>
+    );
+
+  const cols = (mine: boolean): Col<UnsignedPick>[] => [
+    nameCol(l),
+    ...basicCols<UnsignedPick>(l),
+    potentialCol(l),
+    ...(mine
+      ? []
+      : [
+          {
+            key: "origin",
+            label: "Drafted by",
+            text: true,
+            value: (r: UnsignedPick) => (r.draftClub ? clubName(r.draftClub) : "Unavailable"),
+            show: (r: UnsignedPick) =>
+              r.draftClub ? (
+                <span title={clubName(r.draftClub)}>{r.draftClub.nickname}</span>
+              ) : (
+                "Unavailable"
+              ),
+          },
+        ]),
+    {
+      key: "drafted",
+      label: "Drafted",
+      text: true,
+      value: (r) => (r.year ?? 0) * 1000 + (r.overall ?? 0),
+      show: (r) =>
+        r.year && r.overall ? `${r.year}, ${r.overall} overall` : (r.year ?? "Unavailable"),
+    },
+    {
+      key: "until",
+      label: "Rights until",
+      title: "Sign the player before camp opens on this day, or you lose the rights",
+      text: true,
+      value: (r) => r.deadline,
+      show: (r) => `${shortDate(r.deadline)}, ${r.deadline.slice(0, 4)}`,
+    },
+    {
+      key: "deal",
+      label: "",
+      value: () => null,
+      show: (r) => (
+        <button onClick={() => openPlayer(r.p.id)}>
+          {r.entry ? "Offer entry-level deal" : "Negotiate"}
+        </button>
+      ),
+    },
+  ];
+  return (
+    <Grid cols="minmax(0,3fr) minmax(17rem,1fr)">
+      <Grid rows={groups.map(({ rows }) => `minmax(9rem,${rows.length + 2}fr)`).join(" ")}>
+        {groups.map(({ title, rows }) => (
+          <Panel key={title} title={title}>
+            <Table wide label={title} rows={rows} id={(r) => r.p.id} cols={cols(rows === own)} />
+          </Panel>
+        ))}
+      </Grid>
+      <Panel title="Picks you hold">
+        {restricted}
+        <PicksHeld l={l} />
+      </Panel>
+    </Grid>
   );
 }
 /** What the scouts know about the prospects of every nation */
