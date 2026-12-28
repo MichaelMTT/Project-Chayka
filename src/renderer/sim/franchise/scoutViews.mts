@@ -57,9 +57,10 @@ export function scoutNormal(...fields: (string | number)[]) {
 export const evenly = (a: string, b: string) =>
   hash([a, "tie"]) - hash([b, "tie"]) || a.localeCompare(b);
 
-const quality = (rating: number) => clamp((rating - model.quality.from) / model.quality.span, 0, 1);
-const bestAfter = ([base, drop]: readonly [number, number], q: number) => base - drop * q;
-const career = (l: League) => [l.id, l.config.seed];
+export const quality = (rating: number) =>
+  clamp((rating - model.quality.from) / model.quality.span, 0, 1);
+export const bestAfter = ([base, drop]: readonly [number, number], q: number) => base - drop * q;
+export const career = (l: League) => [l.id, l.config.seed];
 
 export function estimate(
   l: League,

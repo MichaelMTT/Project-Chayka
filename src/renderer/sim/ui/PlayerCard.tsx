@@ -12,7 +12,7 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { faceOf } from "../franchise/art.mts";
-import { ceilingOf, likely } from "../franchise/growth.mts";
+import { projections } from "../franchise/projections.mts";
 import { payroll } from "../franchise/market.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import { placeOf, seasonOf } from "../franchise/preview.mts";
@@ -60,10 +60,14 @@ export function Portrait({ l, p, size }: { l: League; p: Player; size: number })
 /** Overall and potential as the user may know them. A prospect only has what the scouts think. */
 export function known(l: League, p: Player) {
   const seen = p.status === "pool" ? report(l, p) : null;
+  const view = seen ?? projections(l)(p);
+  const peak = "range" in view ? view.range : view.ceiling;
   return {
     seen,
     now: seen ? range(seen.now) : String(overall(p)),
-    ceiling: range(seen ? seen.ceiling : [likely(l, p), ceilingOf(l, p)]),
+    ceiling: range(peak),
+    peak,
+    confidence: view.confidence,
   };
 }
 export function Radar({ p }: { p: Player }) {
@@ -229,7 +233,7 @@ export function Spotlight({
   children?: ReactNode;
 }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
-  const { seen, now, ceiling } = known(l, p);
+  const { seen, now, ceiling, confidence } = known(l, p);
   const t = tiles(l, p);
   const signed = p.status === "club" || p.status === "minors";
   const facts = (
@@ -239,7 +243,7 @@ export function Spotlight({
       ["Potential", ceiling],
       ["Morale", signed && moodText(moraleOf(p))],
       ["Scouted", seen && `${seen.known}%`],
-      ["Confidence", seen && seen.confidence],
+      ["Confidence", confidence],
       [
         "Contract",
         p.contract

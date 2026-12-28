@@ -244,7 +244,7 @@ const GROWN = 28.5;
 const raised = (rating: number, by: number, most: number = scale.most) =>
   ratingFor(Math.min(most, qualityOf(rating) + by));
 /** From this age a player is what he is. Late goalies improve for longer. */
-const settled = (p: Player) => (p.position === "G" && goalieKind(p) === "Late" ? 32 : 29);
+export const settled = (p: Player) => (p.position === "G" && goalieKind(p) === "Late" ? 32 : 29);
 /** Half of the players still have room above their likely level at 27 and 28 */
 const lateRoom = (p: Player) => trait(p.id, 91) >= 0.5;
 /** Points of quality between the likely level and the ceiling. The younger, the less is certain. */
@@ -368,7 +368,13 @@ export type Reason = { text: string; by: number };
  * Why a young player's ceiling will move at the next camp, in points of quality, the strongest reason
  * first. The yearly loss that everyone has is not a reason.
  */
-export function outlooks(l: League): (p: Player) => Reason[] {
+export function outlooks(
+  l: League,
+  opinion: (p: Player) => { learns: number; peak: number } = (p) => ({
+    learns: learning(p),
+    peak: p.potential,
+  }),
+): (p: Player) => Reason[] {
   const most = (book: League["stats"]) =>
     Object.values(book).reduce((n, s) => Math.max(n, s.gp), 0);
   const club = most(l.stats),
@@ -381,8 +387,9 @@ export function outlooks(l: League): (p: Player) => Reason[] {
         if (Math.abs(by) >= 0.05) out.push({ text: by > 0 ? up : down, by });
       };
     // The last points below the top are the hardest, even for the quickest learner.
-    const room = learning(p) > 0 ? clamp((scale.most - p.potential) / 12, 0, 1) : 1;
-    add(learning(p) * room * scale.learning, "learns quickly", "learns slowly");
+    const { learns, peak } = opinion(p);
+    const room = learns > 0 ? clamp((scale.most - peak) / 12, 0, 1) : 1;
+    add(learns * room * scale.learning, "learns quickly", "learns slowly");
     add(form(l, p) * 0.4, "had a strong season", "had a weak season");
     if (p.position !== "G" && (p.status === "club" || p.status === "minors"))
       add(coach.get(p.clubId!) ?? 0, "has a good head coach", "has a weak head coach");

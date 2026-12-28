@@ -11,15 +11,8 @@ import {
   shortDate,
 } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
-import {
-  ceilingOf,
-  GOALIE_KNOWN,
-  goalieKind,
-  JUDGED,
-  kinds,
-  outlooks,
-  trend,
-} from "../franchise/growth.mts";
+import { GOALIE_KNOWN, goalieKind, JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
+import { projections } from "../franchise/projections.mts";
 import { moraleOf } from "../franchise/morale.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
@@ -404,7 +397,11 @@ function Development({ l }: { l: League }) {
     (p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status),
   );
   const kindIn = kinds(l),
-    why = outlooks(l);
+    project = projections(l),
+    why = outlooks(l, (p) => {
+      const { learns, middle } = project(p);
+      return { learns, peak: middle };
+    });
   type Row = { p: Player };
   return (
     <>
@@ -412,8 +409,8 @@ function Development({ l }: { l: League }) {
         Players develop five times a year: January 1, March 1, the end of the season, June 20 and
         training camp, which counts most. Skater coaching {Math.round(coaching(l, l.user, false))},
         goalie coaching {Math.round(coaching(l, l.user, true))}. Focus moves a skater's growth
-        toward one skill. Until {JUDGED}, potential changes at camp. Point at the Camp column to see
-        why.
+        toward one skill. Staff review their projections at camp. Through age {JUDGED}, point at the
+        Camp column to see what may move a player's potential.
       </p>
       <PositionTable<Row>
         label="Development"
@@ -425,15 +422,15 @@ function Development({ l }: { l: League }) {
           ...basicCols<Row>(l),
           potentialCol(l),
           {
-            key: "room",
-            label: "Room",
-            title: "What is left to gain at best",
-            value: (r) => ceilingOf(l, r.p) - overall(r.p),
+            key: "gain",
+            label: "Gain",
+            title: "How far the middle of the projection is above the overall now",
+            value: (r) => Math.round(Math.max(0, project(r.p).middle - overall(r.p))),
           },
           {
             key: "camp",
             label: "Camp",
-            title: `Where potential is likely to go at the next camp, until ${JUDGED}. Luck plays a part.`,
+            title: `Where your staff expect potential to go at the next camp, through age ${JUDGED}.`,
             text: true,
             value: (r) => (ageOf(l, r.p) > JUDGED ? "—" : trend(r.p, why(r.p))),
             show: (r) => {

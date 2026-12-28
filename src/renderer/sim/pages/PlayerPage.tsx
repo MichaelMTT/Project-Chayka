@@ -38,7 +38,6 @@ import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
-import { ceilingOf, likely } from "../franchise/growth.mts";
 import { span } from "../ui/bits";
 import { Outside } from "./World";
 import { Peers } from "./ProspectBoard";
@@ -46,7 +45,7 @@ import { Peers } from "./ProspectBoard";
 export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   const pool = p.status === "pool";
-  const { seen, now, ceiling } = known(l, p);
+  const { seen, now, ceiling, peak, confidence } = known(l, p);
   const drafted = p.drafted?.clubId === l.user ? l.scouting.drafted?.[p.id] : undefined;
   const mine = p.clubId === l.user;
   const offers = (mine || p.status === "free") && !pool;
@@ -125,7 +124,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     [
       ["Potential", ceiling],
       ["Scouted", seen && `${seen.known}%`],
-      ["Confidence", seen && seen.confidence],
+      ["Confidence", confidence],
       ["Plays for", seen && teamOf(p)],
       [
         "Cap hit",
@@ -188,11 +187,10 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       `${p.suspension.reason}, ${p.suspension.games} game${p.suspension.games > 1 ? "s" : ""} left`,
     ]);
   const chart = [...p.growth, { season: l.season + 0.5, overall: overall(p) }];
-  const level = likely(l, p),
-    top = ceilingOf(l, p),
-    open = top > overall(p);
+  const [projectedLow, projectedHigh] = peak,
+    open = projectedHigh > overall(p);
   const low = Math.min(...chart.map((g) => g.overall)) - 3,
-    high = Math.max(...chart.map((g) => g.overall), open ? top : 0) + 2;
+    high = Math.max(...chart.map((g) => g.overall), open ? projectedHigh : 0) + 2;
   const x = (i: number) => 20 + (i / Math.max(1, chart.length - 1)) * 260,
     y = (v: number) => 110 - ((v - low) / (high - low)) * 95;
   return (
@@ -406,12 +404,18 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                       <rect
                         x="20"
                         width="260"
-                        y={y(top)}
-                        height={Math.max(1, y(level) - y(top))}
+                        y={y(projectedHigh)}
+                        height={Math.max(1, y(projectedLow) - y(projectedHigh))}
                         fill="#ffffff1f"
                       />
-                      <text x="280" y={y(top) - 4} textAnchor="end" fontSize="9" fill="#b0b0b4">
-                        Potential {span([level, top])}
+                      <text
+                        x="280"
+                        y={y(projectedHigh) - 4}
+                        textAnchor="end"
+                        fontSize="9"
+                        fill="#b0b0b4"
+                      >
+                        Projected peak {ceiling}
                       </text>
                     </>
                   )}
