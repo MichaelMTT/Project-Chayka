@@ -1,3 +1,4 @@
+import { economy } from "./office.mts";
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
 import { iceProblem } from "./iceTime.mts";
 import { promiseNames } from "./promises.mts";
@@ -168,9 +169,9 @@ export function checkLeague(v: unknown): League {
   if (l.assistant && (!Array.isArray(l.assistant.keep) || !Array.isArray(l.assistant.called)))
     fail("The assistant's list is damaged.");
   const o = l.office;
-  if (l.config.officeVersion !== undefined && ![1, 2].includes(l.config.officeVersion))
+  if (l.config.officeVersion !== undefined && ![1, 2, 3].includes(l.config.officeVersion))
     fail("Unknown owner rules.");
-  if (o && l.config.officeVersion === 2 && l.config.games > 40) {
+  if (o && (l.config.officeVersion ?? 0) >= 2 && l.config.games > 40) {
     const a = o.owner,
       m = o.mandate;
     if (
@@ -195,6 +196,27 @@ export function checkLeague(v: unknown): League {
       ![2, 3, 4].includes(m.cost)
     )
       fail("The owner agreement is damaged.");
+  }
+  if (o && l.config.officeVersion === 3 && l.config.games > 40) {
+    const s = o.sales;
+    if (
+      !s ||
+      !["Delegated", "Access", "Renewals", "Premium"].includes(s.mode) ||
+      !Number.isInteger(s.sold) ||
+      s.sold < 0 ||
+      s.sold > economy.arena ||
+      !Number.isInteger(s.dates) ||
+      s.dates < 0 ||
+      s.dates > l.config.games ||
+      ![s.memberPrice, s.priceSum, s.approved, s.protectedStaff].every(
+        (n) => Number.isFinite(n) && n >= 0,
+      ) ||
+      s.memberPrice === 0 ||
+      s.priceSum > s.dates * 2 ||
+      s.approved > l.config.cap ||
+      s.protectedStaff > l.config.cap
+    )
+      fail("The business office record is damaged.");
   }
   if (o && l.config.officeVersion && (!Number.isSafeInteger(o.youthGames) || o.youthGames! < 0))
     fail("The record of games by young players is damaged.");

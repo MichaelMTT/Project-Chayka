@@ -106,7 +106,7 @@ for (const schema of [3, 4])
     const before = structuredClone(l);
     const next = x.checkLeague(l);
     assert.deepEqual(l, before);
-    assert.equal(next.schema, 9);
+    assert.equal(next.schema, 10);
     assert.equal(next.players[p.id].totals.regular.g, 14);
     assert.deepEqual(next.players[p.id].career, []);
     // Ratings move to the scale of format 5, which has its own tests, and a message says so.

@@ -4,9 +4,11 @@ Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching
 
 M34 follows beta.22. New careers set owner targets after the market is known, use actual playoff qualification and retain youth games earned on the club. Existing careers keep their prior rules. The shared plan lists the remaining ownership and business work.
 
-M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 is next in `franchise/office.mts` and the Finances page. `node scripts/ownerlab.mjs` shows one optimal price and four starts over the staff budget.
+M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 delegates ticket pricing and adds a seasonal staff investment request. M49 is next. Trace the roster limit reported in `scripts/careerlab.mjs` through `franchise/season.mts` and `franchise/clubs.mts`.
 
 ## Works, and was checked
+
+- M36 passed typecheck, 547 tests and smoke. Finances fit at four window sizes with and without pictures. Checked the policy and investment controls. On 128 supplied starts, staff chose Access 60 times, Renewals 32 and Premium 36. Four staff budget shortfalls fell to zero. Markets are simulated and have not been calibrated against club financial records.
 
 - M35 passed typecheck, 544 tests, smoke and the Owner page at four sizes with and without pictures. The 128-start audit went from 12 direction conflicts and six youth goals without eligible active players to zero of each. Three seeds finished three 84-game seasons each. Seed 1 reports rid above the roster limit at rollover, also reproduced on beta.25. See M49. No full season played by hand.
 
