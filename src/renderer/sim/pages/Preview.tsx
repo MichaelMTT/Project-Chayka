@@ -3,6 +3,7 @@ import { available, clubName, clubOf, longDate, roster, shortDate } from "../fra
 import { duels, likelyGoalie, meetings, recordNow, type Duel } from "../franchise/preview.mts";
 import { percent, points, recordText, threes } from "../franchise/records.mts";
 import { linesNow, stageOf } from "../franchise/season.mts";
+import { backText } from "../franchise/medical.mts";
 import type { Game, League, Player } from "../franchise/types.mts";
 import { Form, PlayerList, Badge } from "../ui/PlayerCard";
 import { Grid, Panel } from "../ui/Layout";
@@ -79,7 +80,7 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
   const per = (v: number, i: number) => (rows[i].gp ? v / rows[i].gp : null);
   const why = (p: Player) =>
     p.injury
-      ? `Back ${shortDate(p.injury.until)}`
+      ? `Back ${backText(l, p)}`
       : p.suspension
         ? `Suspended, ${p.suspension.games} left`
         : "On waivers";

@@ -1,6 +1,7 @@
-import { addDays } from "./core.mts";
+import { addDays, healthy } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { cupDays } from "./cup.mts";
+import { medical, windowText } from "./medical.mts";
 import { lastDay } from "./promises.mts";
 import { walkAway } from "./restricted.mts";
 import { growthDays } from "./season.mts";
@@ -142,11 +143,17 @@ export function agenda(l: League): Entry[] {
       page("Transactions", "Offers"),
     );
   for (const p of Object.values(l.players))
-    if (p.clubId === l.user && p.injury)
-      add(p.injury.until, "Back", `${p.name} is expected back.`, {
-        kind: "player",
-        id: p.id,
-        label: p.name,
-      });
+    if (p.clubId === l.user && !healthy(l, p)) {
+      const m = medical(l, p)!,
+        about = { kind: "player", id: p.id, label: p.name } as const;
+      add(
+        addDays(l.date, m.main.days),
+        "Back",
+        `${p.name} may be back. The trainer says ${windowText(m.main.window)}.`,
+        about,
+      );
+      if (m.term !== "Day-to-day")
+        add(m.next, "Medical check", `The medical staff look at ${p.name} again.`, about);
+    }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }

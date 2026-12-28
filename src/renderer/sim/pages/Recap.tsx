@@ -4,6 +4,7 @@ import { finishText, outcome } from "../franchise/eras.mts";
 import { periodsOf, type Recap as Data, type Stretch } from "../franchise/recap.mts";
 import { clock, conferenceOf, recordText, threes } from "../franchise/records.mts";
 import { roundName } from "../franchise/season.mts";
+import { backText } from "../franchise/medical.mts";
 import type { Game, League } from "../franchise/types.mts";
 import { ClubCell, Person } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
@@ -72,7 +73,8 @@ export function Recap({ l, r }: { l: League; r: Data }) {
                   <li key={x.id}>
                     <Person l={l} id={x.id} />
                     <span>
-                      {x.description}, back {shortDate(x.until)}
+                      {x.description}
+                      {backText(l, l.players[x.id]) && `, back ${backText(l, l.players[x.id])}`}
                     </span>
                   </li>
                 ))}

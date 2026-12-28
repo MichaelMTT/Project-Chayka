@@ -21,6 +21,7 @@ import { isRestricted } from "../franchise/restricted.mts";
 import { bands } from "../franchise/scale.mts";
 import { report } from "../franchise/scouting.mts";
 import { teamOf, worldLines } from "../franchise/world.mts";
+import { backText } from "../franchise/medical.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { useArt } from "./art";
 import { Jersey } from "./Jersey";
@@ -245,7 +246,7 @@ export function Spotlight({
           ? `${money(hit(p))}, ${p.contract.years} year${p.contract.years > 1 ? "s" : ""}`
           : !seen && p.status !== "retired" && "None",
       ],
-      ["Injury", !healthy(l, p) && `${p.injury!.description}, until ${shortDate(p.injury!.until)}`],
+      ["Injury", !healthy(l, p) && `${p.injury!.description}, back ${backText(l, p)}`],
       ["Suspended", p.suspension && `${p.suspension.games} more games`],
       ["Trade request", p.request?.reason],
     ] as [string, ReactNode][]

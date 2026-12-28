@@ -27,6 +27,7 @@ import {
 } from "../franchise/morale.mts";
 import { teamOf } from "../franchise/world.mts";
 import { faceOf } from "../franchise/art.mts";
+import { backText } from "../franchise/medical.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
 import { useArt } from "../ui/art";
 import { Grid, Panel } from "../ui/Layout";
@@ -178,8 +179,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       "Cap hit",
       `${money(hit(p))}. ${p.contract.retained.map((r) => `${clubOf(l, r.clubId).short} pay ${money(r.amount)}`).join(", ")}`,
     ]);
-  if (!healthy(l, p))
-    facts.unshift(["Injury", `${p.injury!.description}, back ${longDate(p.injury!.until)}`]);
+  if (!healthy(l, p)) facts.unshift(["Injury", `${p.injury!.description}, back ${backText(l, p)}`]);
   if (p.suspension)
     facts.unshift([
       "Suspension",
