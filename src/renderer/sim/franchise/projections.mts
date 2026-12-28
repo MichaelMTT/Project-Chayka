@@ -1,5 +1,5 @@
 import { ageOf, clamp, overall } from "./core.mts";
-import { learning, likely, settled } from "./growth.mts";
+import { learnsIn, likely, settled } from "./growth.mts";
 import {
   bestAfter,
   career,
@@ -69,7 +69,8 @@ export function projections(l: League): (p: Player) => Projection {
           (own ? confidence.own : 0),
       ),
       learns: clamp(
-        learning(p) + bestAfter(learns.error, q) * by * scoutNormal(...key, "learns", l.season),
+        learnsIn(p, l.season) +
+          bestAfter(learns.error, q) * by * scoutNormal(...key, "learns", l.season),
         learns.min,
         learns.max,
       ),

@@ -560,7 +560,7 @@ test("buyouts do not feed on themselves over the years", async () => {
   const id = foeOf(l),
     before = l.config.cap * 0.6;
   l.dead.push({ clubId: id, playerId: x.roster(l, id)[0].id, amount: before, years: 20 });
-  for (let i = 0; i < 60 && l.season < 2029; i++) {
+  for (let i = 0; i < 80 && l.season < 2029; i++) {
     l.affiliate.schedule = [];
     l = (await x.advance(l, quickEngine, l.phase === "Free agency" ? "week" : "month")).league;
     if (l.draft && onClock(l)) l = runDraft(l, true);
