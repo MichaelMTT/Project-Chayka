@@ -27,15 +27,24 @@ export type Question = { id: string; players: string[]; until: string } & (
   | { kind: "sheet"; sheet: Sheet }
   | { kind: "award"; hearing: Hearing }
 );
+function offerLastDay(l: League, deal: Deal) {
+  const expires = addDays(deal.date, 6);
+  const { deadline } = seasonDates(l.season);
+  return l.config.tradeDeadline && l.phase === "Regular season" && deadline < expires
+    ? deadline
+    : expires;
+}
 export function questions(l: League): Question[] {
   const list: Question[] = [
-    ...l.offers.map((deal) => ({
-      kind: "offer" as const,
-      id: deal.id,
-      players: deal.players[1],
-      until: addDays(deal.date, 6),
-      deal,
-    })),
+    ...l.offers
+      .map((deal) => ({
+        kind: "offer" as const,
+        id: deal.id,
+        players: deal.players[1],
+        until: offerLastDay(l, deal),
+        deal,
+      }))
+      .filter((q) => q.until >= l.date),
     ...l.sheets
       .filter((s) => s.from === l.user)
       .map((sheet) => ({
@@ -165,7 +174,7 @@ export function agenda(l: League): Entry[] {
     });
   for (const o of l.offers)
     add(
-      addDays(o.date, 6),
+      offerLastDay(l, o),
       "Trade offer",
       `Last day of the trade offer for ${o.players[1].map(nameOf).join(", ") || "your picks"}.`,
       page("Transactions", "Offers"),

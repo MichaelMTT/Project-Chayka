@@ -1,9 +1,9 @@
 import { questions, seasonEntries, type Question } from "./agenda.mts";
 import { addDays, quality } from "./core.mts";
 import { seasonDates } from "./create.mts";
-import { restricted } from "./market.mts";
+import { canTalk, restricted, rightsUntil } from "./market.mts";
 import { lastDay, promiseHelp } from "./promises.mts";
-import { walkAway } from "./restricted.mts";
+import { isRestricted, walkAway } from "./restricted.mts";
 import type { Subject } from "./subjects.mts";
 import type { League, Player } from "./types.mts";
 import { unsignedPicks } from "./unsignedPicks.mts";
@@ -20,7 +20,7 @@ const names = (players: Player[]) =>
   players
     .slice(0, 2)
     .map((p) => p.name)
-    .join(", ");
+    .join(", ") + (players.length > 2 ? ` and ${players.length - 2} more` : "");
 
 export function briefing(l: League) {
   const end = addDays(l.date, 7);
@@ -33,7 +33,9 @@ export function briefing(l: League) {
     if (inWeek(item.until)) ranked.push({ ...item, lost, value });
   };
 
+  const pendingRights = new Set<string>();
   for (const q of questions(l)) {
+    if (q.kind !== "offer") for (const id of q.players) pendingRights.add(id);
     const canWalk = q.kind === "award" && q.hearing.award!.salary >= walkAway(l);
     const reason =
       q.kind === "sheet"
@@ -59,7 +61,7 @@ export function briefing(l: League) {
       {
         id: `promise-${p.id}`,
         name: `Promise to ${p.name}`,
-        until: lastDay(vow),
+        until: addDays(lastDay(vow), -1),
         reason: promiseHelp(vow),
         about: page("Roster", vow.kind === "minutes" ? "Ice time" : "Lines"),
         button: vow.kind === "minutes" ? "Set ice time" : "Set lines",
@@ -90,7 +92,10 @@ export function briefing(l: League) {
   // Free agency and camp take effect as the career moves to that day.
   const extensionDay = addDays(dates.market, -1);
   if (inWeek(extensionDay)) {
-    const list = own.filter((p) => p.contract?.years === 1 && !p.contract.next).sort(byStrength);
+    const closing = { ...l, date: extensionDay };
+    const list = own
+      .filter((p) => p.contract?.years === 1 && !canTalk(closing, p, l.user))
+      .sort(byStrength);
     const opening = { ...l, date: dates.market };
     if (list.length)
       add(
@@ -106,17 +111,36 @@ export function briefing(l: League) {
         strength(list[0]),
       );
   }
+  const restrictedDue = own
+    .filter((p) => isRestricted(l, p) && !pendingRights.has(p.id))
+    .sort(byStrength);
+  if (restrictedDue.length) {
+    const count = restrictedDue.length;
+    add(
+      {
+        id: "restricted",
+        name: `${count} restricted free ${count === 1 ? "agent" : "agents"} to sign`,
+        until: addDays(rightsUntil(l, restrictedDue[0]), -1),
+        reason: `Sign ${names(restrictedDue)} before camp, or lose their rights.`,
+        about: page("Contracts", "Restricted"),
+        button: "Open restricted",
+      },
+      true,
+      strength(restrictedDue[0]),
+    );
+  }
   const picks = unsignedPicks(l);
   const due = [...picks.own, ...picks.acquired, ...picks.other]
     .map(({ p, deadline }) => ({ p, until: addDays(deadline, -1) }))
-    .filter(({ p, until }) => p.drafted && inWeek(until))
+    .filter(({ p, until }) => !pendingRights.has(p.id) && inWeek(until))
     .sort((a, b) => a.until.localeCompare(b.until));
   if (due.length) {
     const list = due.map(({ p }) => p).sort(byStrength);
+    const label = list.every((p) => p.drafted) ? "pick" : "player";
     add(
       {
         id: "rights",
-        name: `Rights ending for ${list.length} unsigned ${list.length === 1 ? "pick" : "picks"}`,
+        name: `Rights ending for ${list.length} unsigned ${label}${list.length === 1 ? "" : "s"}`,
         until: due[0].until,
         reason: `Sign ${names(list)} to keep their rights.`,
         about: page("Scouting", "Unsigned picks"),
