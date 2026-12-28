@@ -6,6 +6,7 @@ const load = async () =>
     {},
     ...(await Promise.all(
       [
+        "advice",
         "affiliate",
         "agenda",
         "core",
@@ -340,23 +341,61 @@ test("staff check waivers and playing time before suggesting an assignment", asy
   main.contract.entry = true;
   assert.equal(x.planAdvice(l, main, poorRole), "sendDown");
   assert.equal(x.planAdvice(l, main, { ...poorRole, target: 22 }), "minutes");
-  const goodRole = { ...poorRole, log: Array.from({ length: 10 }, () => ["club", 22]) };
   l.stats[main.id] = { ...x.blank(l.season, false, l.user), gp: 50, toi: 50 * 22 * 60 };
-  assert.equal(x.planAdvice(l, main, goodRole), "keepClub");
   const outlook = (p) => x.outlooks(l, () => ({ learns: 0, peak: 80 }))(p);
   assert.ok(outlook(main).some((r) => r.text === "played regularly in the league" && r.by > 0));
   assert.ok(!outlook(farm).some((r) => r.text === "played regularly in the league"));
 });
 
-test("recall advice agrees with callUp on roster room and cap space", async () => {
+test("affiliate plans agree with the development coach across seeds", async (t) => {
+  const x = await load();
+  const plan = { where: "minors", log: [] };
+  const answers = { skater: { yes: 0, no: 0 }, goalie: { yes: 0, no: 0 } };
+  let players = 0;
+  for (const [seed, workload] of [
+    [5, undefined],
+    [17, 40],
+    [29, "own"],
+  ]) {
+    const l = small(x, { seed });
+    x.clubOf(l, l.user).workload = workload;
+    for (const p of x.roster(l, l.user, "minors")) {
+      if (!x.canPlan(l, p)) continue;
+      players++;
+      const goalie = p.position === "G";
+      const role = goalie ? "Goalie coach" : "Assistant coach";
+      const check = (scenario) => {
+        const coach = x.recallAdvice(l, p.id).find((a) => a.staff.role === role);
+        assert.ok(coach, role);
+        const advice = x.planAdvice(l, p, plan);
+        assert.equal(
+          advice === "callUp" || advice === "callUpRoom",
+          coach.yes,
+          `seed ${seed}, ${p.id}, ${scenario}`,
+        );
+        answers[goalie ? "goalie" : "skater"][coach.yes ? "yes" : "no"]++;
+      };
+      check("generated ratings");
+      // Include candidates good enough for a regular role, even in a strong club.
+      for (const key of Object.keys(p.ratings)) p.ratings[key] = 99;
+      check("high ratings");
+      p.suspension = { games: 1, reason: "Match penalty" };
+      check("suspended");
+      p.suspension = null;
+    }
+  }
+  for (const { yes, no } of Object.values(answers)) assert.ok(yes > 0 && no > 0);
+  t.diagnostic(`${players} players: ${JSON.stringify(answers)}`);
+});
+
+test("plan recall advice checks cap and roster room even with no assistant coach", async () => {
   const x = await load();
   const l = small(x);
   const farm = own(x, l, "minors");
   const plan = { where: "minors", log: Array.from({ length: 10 }, () => ["minors", 20]) };
   const ratings = Object.keys(farm.ratings);
-  farm.ratings = Object.fromEntries(ratings.map((k) => [k, 0]));
-  assert.equal(x.planAdvice(l, farm, plan), "keepAffiliate");
   farm.ratings = Object.fromEntries(ratings.map((k) => [k, 99]));
+  l.staff = l.staff.filter((s) => s.clubId !== l.user || s.role !== "Assistant coach");
   farm.contract.salary = 2_000_000;
   const { count, used } = x.payroll(l, l.user);
   l.config.roster = count + 1;

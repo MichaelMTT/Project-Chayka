@@ -340,9 +340,16 @@ const SEASON = 190;
 const hurtShare = (p: Player) => clamp((p.away ?? 0) / SEASON, 0, 1);
 /** A whole season out costs a young player this share of a year's growth. */
 const LOST = 0.25;
+/** Last age at which it matters for growth where and how much somebody plays */
+export const LEARNS_BY_PLAYING = 25;
+/** What playing is worth to a young player: with the affiliate, by minutes a night, by share of starts */
+export const affiliateTeaches = 1.08;
+export const minutesTeach = (p: Player, minutes: number) =>
+  clamp(1.06 + (minutes - usualMinutes(p)) * 0.024, 0.92, 1.18);
+export const startsTeach = (share: number) => clamp(0.88 + share * 0.45, 0.88, 1.15);
 /** Regular games help a young player, with the club or its affiliate. Watching from the stands does not. */
 function playing(l: League, p: Player, age: number) {
-  if (age > 25) return 1;
+  if (age > LEARNS_BY_PLAYING) return 1;
   const out = hurtShare(p);
   return deployed(l, p, 1 - out) * (1 - out * LOST);
 }
@@ -350,7 +357,7 @@ function playing(l: League, p: Player, age: number) {
 function deployed(l: League, p: Player, fit: number) {
   const games = l.stats[p.id]?.gp ?? 0,
     farm = l.affiliate.stats[p.id]?.gp ?? 0;
-  if (p.status === "minors") return farm >= 5 ? 1.08 : 1;
+  if (p.status === "minors") return farm >= 5 ? affiliateTeaches : 1;
   if (p.status !== "club") return 1;
   const most = Math.max(
     1,
@@ -360,15 +367,12 @@ function deployed(l: League, p: Player, fit: number) {
   );
   if (most < 15) return 1;
   // A young goalie learns by playing. A backup who sees every fifth game would learn more on the farm.
-  if (p.position === "G")
-    return clamp(0.88 + ((games + farm) / (most * Math.max(fit, 0.25))) * 0.45, 0.88, 1.15);
+  if (p.position === "G") return startsTeach((games + farm) / (most * Math.max(fit, 0.25)));
   if (fit < 0.25) return 1;
   if (games + farm < most * fit * 0.4) return 0.82;
   // Ten minutes a night on a fourth line, or fifteen on a third pair, teach less than the affiliate
   // does, and a first line or pair much more.
-  if (games >= 10) {
-    return clamp(1.06 + (l.stats[p.id].toi / games / 60 - usualMinutes(p)) * 0.024, 0.92, 1.18);
-  }
+  if (games >= 10) return minutesTeach(p, l.stats[p.id].toi / games / 60);
   return 1.06;
 }
 

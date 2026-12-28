@@ -1724,3 +1724,31 @@ table.fx-spread {
     display: none;
   }
 }
+
+/* What the staff think of a recall */
+.fx-advice h2,
+.fx-advice p {
+  margin: 0;
+}
+.fx-advice ul {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.6rem 1.4rem;
+}
+.fx-advice li p + p {
+  margin-top: 0.25rem;
+}
+.fx-advice [data-yes] {
+  display: inline-block;
+  min-width: 2.2rem;
+  padding: 0 0.35rem;
+  text-align: center;
+  border: 1px solid currentColor;
+}
+.fx-advice [data-yes="true"] {
+  color: #000;
+  background: #fff;
+}
+.fx-pair {
+  display: inline-flex;
+  gap: 0.3rem;
+}

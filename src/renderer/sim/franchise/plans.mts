@@ -8,16 +8,16 @@ import {
   healthy,
   hit,
   overall,
-  roster,
   shortDate,
   tell,
 } from "./core.mts";
+import { recallHelpsDevelopment } from "./advice.mts";
 import { cannotMoveDown } from "./clauses.mts";
 import { seasonDates } from "./create.mts";
 import { usualWorkload } from "./goalies.mts";
-import { JUDGED } from "./growth.mts";
+import { affiliateTeaches, JUDGED, minutesTeach, startsTeach } from "./growth.mts";
 import { iceRows } from "./iceTime.mts";
-import { autoLines, repairLines } from "./lines.mts";
+import { repairLines } from "./lines.mts";
 import { buried, needsWaivers, payroll } from "./market.mts";
 import { moraleOf } from "./morale.mts";
 import { projections } from "./projections.mts";
@@ -143,11 +143,16 @@ export function endPlan(l: League, id: string): League {
 
 // The established club-role comparisons in growth.mts (deployed and outlooks). The tests compare
 // these cutoffs with develop, which also accounts for season totals, health and coaching.
-const affiliateLearning = 1.08;
 const minGamesShare = 0.4;
-const clubMinutes = (p: Player) =>
-  (group(p.position) === "D" ? 19.5 : 15) + (affiliateLearning - 1.06) / 0.024;
-const goalieStarts = (affiliateLearning - 0.88) / 0.45;
+
+/** The smallest whole-minute plan target that teaches at least as much as the affiliate. */
+function clubMinutes(p: Player) {
+  const [min, max] = planMinutes(p);
+  for (let minutes: number = min; minutes < max; minutes++) {
+    if (minutesTeach(p, minutes) >= affiliateTeaches) return minutes;
+  }
+  return max;
+}
 
 export function suggestPlan(l: League, p: Player): Terms & { focus?: Focus } {
   if (!canPlan(l, p)) throw Error("This player can't have a development plan.");
@@ -233,17 +238,7 @@ type Advice = keyof typeof adviceText;
 export function planAdvice(l: League, p: Player, plan: Plan): Advice {
   const goalie = p.position === "G";
   if (p.status === "minors") {
-    if (p.clubId !== l.user) return "keepAffiliate";
-    const active = roster(l, l.user).filter((q) => available(l, q));
-    const lines = autoLines([...active, p]);
-    const regular =
-      lines &&
-      (goalie
-        ? lines.goalies[0] === p.id
-        : iceRows(l, clubOf(l, l.user), lines).some(
-            (r) => r.p.id === p.id && r.target >= clubMinutes(p),
-          ));
-    if (!regular) return "keepAffiliate";
+    if (p.clubId !== l.user || !recallHelpsDevelopment(l, p)) return "keepAffiliate";
     const cap = payroll(l, l.user);
     const salary = hit(p);
     if (cap.count >= l.config.roster || salary > cap.space + Math.max(0, salary - buried))
@@ -253,17 +248,12 @@ export function planAdvice(l: League, p: Player, plan: Plan): Advice {
   const club = usage(plan.log, "club", goalie);
   if (club.there < 4) return "keepWatching";
   const attendance = club.played / club.there;
-  if (
-    goalie
-      ? attendance >= goalieStarts
-      : attendance >= minGamesShare && club.minutes >= clubMinutes(p)
-  )
-    return "keepClub";
-  if (
-    goalie
-      ? plan.where === "club" && (plan.target ?? 0) >= goalieStarts
-      : attendance >= minGamesShare && plan.where === "club" && (plan.target ?? 0) >= clubMinutes(p)
-  )
+  const playedEnough = goalie || attendance >= minGamesShare;
+  const learning = goalie ? startsTeach(attendance) : minutesTeach(p, club.minutes);
+  if (playedEnough && learning >= affiliateTeaches) return "keepClub";
+  const target = plan.target ?? 0;
+  const plannedLearning = goalie ? startsTeach(target) : minutesTeach(p, target);
+  if (playedEnough && plan.where === "club" && plannedLearning >= affiliateTeaches)
     return goalie ? "starts" : "minutes";
   if (cannotMoveDown(l, p)) return "clause";
   return needsWaivers(l, p) ? "waivers" : "sendDown";

@@ -38,13 +38,23 @@ import { peakYears } from "../franchise/peaks.mts";
 import { PeakList } from "../ui/Peaks";
 import { PlayerPlan } from "../ui/Plans";
 import { Sure } from "../ui/Sure";
-import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/store";
+import {
+  act,
+  back,
+  keep,
+  openClub,
+  openPage,
+  propose,
+  switchPlayer,
+  useFranchise,
+} from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
 import { span } from "../ui/bits";
 import { Outside } from "./World";
 import { Peers } from "./ProspectBoard";
+import { recallKey } from "./RecallAdvice";
 
 export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
@@ -232,9 +242,19 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           </button>
         )}
         {mine && p.status === "minors" && (
-          <button onClick={() => act((n) => callUp(n, p.id), `${p.name} recalled.`)}>
-            Call up
-          </button>
+          <>
+            <button onClick={() => act((n) => callUp(n, p.id), `${p.name} recalled.`)}>
+              Call up
+            </button>
+            <button
+              onClick={() => {
+                openPage("Roster", "Affiliate");
+                keep(recallKey, p.id);
+              }}
+            >
+              Ask staff about a recall
+            </button>
+          </>
         )}
         {mine && p.status === "club" && healthy(l, p) && (
           <button onClick={() => act((n) => sendDown(n, p.id))}>Send down</button>
