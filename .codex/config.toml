@@ -1,0 +1,4 @@
+# Project-scoped Codex settings; the main controller chooses model and effort per spawn.
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3
