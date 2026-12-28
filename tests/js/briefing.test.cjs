@@ -86,7 +86,7 @@ test("briefing orders by day, loss, rating and id, with both edges and no career
     entries(week).map((item) => item.until),
     [date(0), date(0), date(1), date(1), date(1), date(7), date(7)],
   );
-  assert.equal(week.items[1].reason, x.promiseHelp(top.promise));
+  assert.equal(week.items[1].reason, "Breaking the promise hurts trust.");
   entries(week).forEach((item) => checkLink(l, item));
   assert.deepEqual(l, before);
   assert.equal(l.rng, before.rng);
@@ -358,6 +358,58 @@ test("a warned promise still stands on the briefing day and breaks next morning"
   assert.equal(l.date, x.addDays(item.until, 1));
   assert.equal(l.players[p.id].promise, undefined);
   assert.deepEqual(l.players[p.id].letDown, { clubId: l.user, season: l.season });
+});
+
+test("J29.6 Home and Inbox show how to keep a promise when its coach post is empty", async () => {
+  const { createServer } = await import("vite");
+  const { createElement } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const server = await createServer({
+    root: path.join(__dirname, "../.."),
+    configFile: false,
+    logLevel: "error",
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  });
+  try {
+    const [{ HomeInbox, Inbox }, { useFranchise }, x] = await Promise.all([
+      server.ssrLoadModule("/src/renderer/sim/pages/Inbox.tsx"),
+      server.ssrLoadModule("/src/renderer/sim/ui/store.ts"),
+      load(),
+    ]);
+    const tab = useFranchise.getInitialState().tab;
+    const previous = tab.Inbox;
+    tab.Inbox = "Decisions";
+    try {
+      const l = small(x);
+      l.news = [];
+      const [skater] = x.roster(l, l.user);
+      const goalie = x.roster(l, l.user).find((p) => p.position === "G");
+      l.staff = l.staff.filter(
+        (s) => s.clubId !== l.user || !["Assistant coach", "Goalie coach"].includes(s.role),
+      );
+      for (const [p, kind, role] of [
+        [skater, "minutes", "assistant coach"],
+        [goalie, "starts", "goalie coach"],
+      ]) {
+        p.promise = {
+          kind,
+          clubId: l.user,
+          season: l.season,
+          warned: x.addDays(l.date, -20),
+          log: [],
+        };
+        const expected = `<p class="fx-muted fx-counsel">You have no ${role} to ask. ${x.promiseHelp(p.promise)}</p>`;
+        for (const Page of [HomeInbox, Inbox])
+          assert.ok(renderToStaticMarkup(createElement(Page, { l })).includes(expected), expected);
+      }
+    } finally {
+      tab.Inbox = previous;
+    }
+  } finally {
+    await server.close();
+  }
 });
 
 test("briefing only counts extensions that can be discussed before the market opens", async () => {
