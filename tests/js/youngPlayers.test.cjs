@@ -107,13 +107,13 @@ test("about one in eleven young players with a low ceiling blooms late each year
     before = new Map(all.map((p) => [p.id, x.promise(p)]));
   for (const p of all) Object.assign(p, { status: "minors", clubId: other.id });
   x.reconsider(l);
-  // A breakout adds four at most, and the yearly review rarely two more.
+  // A breakout adds four at most. Since J25 a very good year can add three more, but seldom does.
   const rose = (low, high) => {
     const some = all.filter((p) => before.get(p.id) >= low && before.get(p.id) < high);
     return some.filter((p) => x.promise(p) - before.get(p.id) >= 7).length / some.length;
   };
   assert.ok(rose(60, 68) > 0.06 && rose(60, 68) < 0.11, `${rose(60, 68)} below 68`);
-  assert.ok(rose(73, 84) < 0.01, `${rose(73, 84)} above 73`);
+  assert.ok(rose(73, 84) < 0.03, `${rose(73, 84)} above 73`);
 });
 
 test("the summer calendar gives those chances before the market opens", async () => {

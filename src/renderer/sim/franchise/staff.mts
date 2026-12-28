@@ -9,11 +9,16 @@ export const ratingOf = (l: League, clubId: string | null, role: StaffRole) =>
 
 /** How much of a skater's coaching comes from each of the two */
 export const teach = { head: 0.4, assistant: 0.6, span: 240 } as const;
-/** Points of quality a year that a head coach moves a young skater's ceiling, for one rating point */
-const CEILING = 0.012;
+/** Points of quality a year that each coach moves a young player's ceiling, for one rating point */
+const CEILING = { head: 0.012, assistant: 0.01, goalie: 0.012 } as const;
 /** Share by which a trainer slows the decline of older players, for one rating point */
 const DECLINE = 0.004;
-export const ceilingFrom = (coach: number) => (coach - AVERAGE) * CEILING;
+/** What a club's coaches do to the ceilings of its young skaters or goalies in a year */
+export const ceilingFrom = (l: League, clubId: string | null, goalie: boolean) =>
+  goalie
+    ? (ratingOf(l, clubId, "Goalie coach") - AVERAGE) * CEILING.goalie
+    : (ratingOf(l, clubId, "Head coach") - AVERAGE) * CEILING.head +
+      (ratingOf(l, clubId, "Assistant coach") - AVERAGE) * CEILING.assistant;
 export const declineWith = (trainer: number) => 1 - (trainer - AVERAGE) * DECLINE;
 /**
  * Goals against a game for one rating point of the goalie coach. Measured, not a rule: 400 pairs of games
@@ -40,12 +45,15 @@ export function brings(role: StaffRole, rating: number, against = AVERAGE): stri
   // Growth is 0.75 + rating / span, about 1.025 with average coaching.
   const growth = (share: number) => ((by * share) / teach.span / 1.025) * 100;
   if (role === "Head coach") {
-    say(signed(by * CEILING, 1), " potential a year");
+    say(signed(by * CEILING.head, 1), " potential a year");
     say(signed(growth(teach.head)), "% growth");
     say(signed(by * 0.3), " morale");
-  } else if (role === "Assistant coach") say(signed(growth(teach.assistant)), "% growth");
-  else if (role === "Goalie coach") {
+  } else if (role === "Assistant coach") {
+    say(signed(by * CEILING.assistant, 1), " potential a year");
+    say(signed(growth(teach.assistant)), "% growth");
+  } else if (role === "Goalie coach") {
     say(signed(-by * GOALS, 2), " goals against");
+    say(signed(by * CEILING.goalie, 1), " potential a year");
     say(signed(growth(1)), "% growth");
   } else if (role === "Trainer") {
     percent(by / 250 / (1.2 - AVERAGE / 250), "injuries", "shorter", "longer");

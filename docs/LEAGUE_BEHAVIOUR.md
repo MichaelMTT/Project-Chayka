@@ -28,11 +28,12 @@ Rules are in `growth.mts`.
 - A skater's ice time counts up to 25. For a forward 20 minutes a night give 25% more growth than 10. A defenseman needs 4.5 minutes more for the same. Regular games with the affiliate lie in between.
 - Goalies have one skill, so they differ in when they arrive and how steady they are. Three in ten are late: well behind at 23 and still improving until 31. Three in ten are streaky: a season can lie up to 3 points of quality above or below the usual level, and the ceiling moves along. The rest are steady. The kind is fixed for each goalie, not saved, and shown on the Development tab from 23 on. On average no kind ends higher. **This is our own design.** The NHL lineups only show that goalies are the oldest group: 10% are under 25, and none is under 21.
 - A young goalie learns by playing. A backup with every seventh game learns less than with the affiliate.
-- The yearly review takes 0.5 off a goalie's ceiling on average, against 0.55 for skaters. It was 0.6 until J14, which stopped older goalies from breaking out without a limit. Measured over 30 seasons in six leagues (seeds 101 to 106, 24 games a season, stand-in), starters average 86.9 and backups 82.1, against 87.2 and 82.4 before J14. With J14 and 0.6 they were 86.7 and 81.8.
+- The yearly review takes 0.68 off a goalie's ceiling on average, against 0.6 for skaters. Until J25 it was 0.5 and 0.55. Measured over 21 seasons in four leagues (seeds 101 to 104, 24 games a season, stand-in), averages of the last ten years before and after J25: all players 82.6 and 82.7, first line 88.7 and 88.9, fourth line 79.4 and 79.5, first pair 87.2 and 87.3, third pair 79.6 and 79.3, starters 87.7 and 87.7, backups 82.7 and 82.8, players rated 90 or more 69 and 74, roster places from rounds 3 to 7 27.4% and 26.8%. The goalie number was 0.6 until J14, which stopped older goalies from breaking out without a limit. Measured over 30 seasons in six leagues (seeds 101 to 106, 24 games a season, stand-in), starters average 86.9 and backups 82.1, against 87.2 and 82.4 before J14. With J14 and 0.6 they were 86.7 and 81.8.
 - Goalies have no focus. Until J4, "Goaltending" doubled the growth of the user's own goalies for nothing.
 - At camp a few players break out or fall back. A good season and quick learning make a breakout more likely. Each year about one in eleven low-potential players aged 19 to 24 turns out to be a late bloomer, up to twice as many among quick learners and hardly any among slow ones.
 - A potential has two numbers: the level a player will probably reach, which growth heads for, and a ceiling. At 24 the ceiling lies 0.6 to 2.8 points of quality above that level, and half a point more for each year before. At 25 and 26, and at 27 and 28 for half of the players, a breakout at camp moves the likely level toward the ceiling (10% a year, then 14%), never past it. From 29 there is no room left, for late goalies from 32. About one in five ends at the ceiling of 24. **This is our own design.** The save only holds a ceiling between such a breakout and 29. Contracts, trades and the draft go by the likely level.
-- Until 24 every camp also moves the likely level, and the ceiling with it, by up to 1.5 points of quality for how quickly a player learns, up to 0.8 for recent play, +0.4 for regular games in the league, -0.8 for hardly playing, and some luck. Learning is fixed for each player, invented and not saved. Within 12 points of the highest ceiling it helps less and less. The Development tab shows where a ceiling is likely to go, and the news at camp gives the reason.
+- Until 24 every camp also moves the likely level, and the ceiling with it, by up to 1.5 points of quality for how quickly a player learned that season, up to 0.8 for recent play, +0.4 for regular games in the league, -0.3 to +0.4 for ice time there, -0.8 for hardly playing, up to -0.6 for time lost to injury, the club's coaches, and luck. Half of a season's learning is a tendency that is fixed for each player, and the rest is new every year (J25). Both are invented and not saved. Before J25 learning was the same every year, and it alone explained much of where a player ended. Within 12 points of the highest ceiling it helps less and less. The Development tab shows where a ceiling is likely to go, and the news at camp gives the reason.
+- Games missed through injury are not held against a young player (J25). A whole season out costs a quarter of that year's growth. The days out are counted in `away` on the player until the next camp. **This is our own design.**
 - Recent play (`form.mts`) compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
 
 ## Abilities
@@ -54,14 +55,14 @@ Rules are in `staff.mts`. All effects are compared with a rating of 66, which is
 | Role | Effect of 20 points above average | Pay at 86 |
 | --- | --- | --- |
 | Head coach | +0.24 potential a year for skaters until 24, +3% skater growth, +6 morale | $3.2M |
-| Assistant coach | +5% skater growth | $0.9M |
-| Goalie coach | 0.20 fewer goals against a game, +8% goalie growth | $0.9M |
+| Assistant coach | +0.2 potential a year for skaters until 24, +5% skater growth | $0.9M |
+| Goalie coach | 0.20 fewer goals against a game, +0.24 potential a year for goalies until 24, +8% goalie growth | $0.9M |
 | Trainer | Injuries 9% shorter, older players decline 8% slower | $0.9M |
 | Scout | Scouts 30% faster | $0.9M |
 
 - **The sizes are our own design**, except goals against, which was measured: 0.35 ± 0.06 fewer with 95 instead of 60, in 400 pairs of games on live 0.10.0. The page assumes a straight line between.
 - The engine also uses the head coach, the assistants and the trainer, but 1,200 pairs of games for each showed no clear effect on goals. The page does not claim one.
-- With a whole staff at 90 instead of 60, prospects are 1.9 points better at 27. It was 0.4 before J7.
+- With coaches at 85 instead of 50, drafted skaters with a potential of 80 or more peak 2.9 points higher, and 57% instead of 39% of them reach 85. Before J25 it was 2.1 points, and 55% instead of 44% (four seeds, no games played).
 - The goalie coach is still the best value by far. That is set in the engine and by the pay in `create.mts`.
 
 ## Morale and trade requests
@@ -104,7 +105,7 @@ NHL 27 pays players with more abilities more at the same rating. The other sizes
 Decided when a contract ends, from age 33. Older and weaker players stop sooner. Nobody retires during a contract. Unsigned players may also stop at camp.
 
 ## Draft classes
-Each class has its own strength and depth, and since J9 its own positions. About 25 of 248 start with a ceiling of 85 or more. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through. Followed without clubs, about 79% of the first round and 17% of rounds 3 to 7 reach 78 or more. Before J6 it was 86% and 14%.
+Each class has its own strength and depth, and since J9 its own positions. About 25 of 248 start with a ceiling of 85 or more. Ceilings then move once a year until 24, so some first-rounders fail and a few late picks break through. Followed without clubs, about 81% of the first round and 18% of rounds 3 to 7 reach 78 or more with average coaches. Before J25 it was 80% and 18%, before J6 86% and 14%.
 
 A class that is strong at one position is weaker at others. Each number below is the range that eight in ten of 600 classes fall into.
 

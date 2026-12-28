@@ -81,11 +81,11 @@ function ranked(known: number, view: Omit<Report, "known" | "rank">): Report {
   return {
     ...view,
     known: Math.round(known),
-    // Learning moves a ceiling by several points until 24, up or down.
+    // A quick learner gains a few points until 24, a slow one loses them. No year is certain.
     rank:
       (now[0] + now[1]) * 0.35 +
       (ceiling[0] + ceiling[1]) * 0.65 +
-      (learns === "Quickly" ? 4 : learns === "Slowly" ? -4 : 0),
+      (learns === "Quickly" ? 2 : learns === "Slowly" ? -2 : 0),
   };
 }
 

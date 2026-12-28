@@ -37,7 +37,8 @@ test("quick learners raise their ceiling over the years, others lose it", async 
   const of = (some) => mean(some.map(x.promise));
   const fast = of(list.filter((p) => x.learning(p) > 0.5)),
     rest = of(list.filter((p) => x.learning(p) < -0.5));
-  assert.ok(fast - rest > 6, `${fast} against ${rest}`);
+  // It was more than 6 while learning was the same every year. See J25.
+  assert.ok(fast - rest > 3 && fast - rest < 6, `${fast} against ${rest}`);
   assert.ok(Math.abs(mean(list.map(x.learning))) < 0.07, "it favours nobody on average");
 });
 test("a young player who hardly plays has a reason to fall, a regular has one to rise", async () => {
@@ -72,8 +73,8 @@ test("the news at camp says why a player surprised", async () => {
   l.date = `${l.season}-09-10`;
   x.reconsider(l);
   const note = l.news.find((m) => m.title === "Surprises at camp");
-  assert.match(note.body, /Took a big step: .*learns quickly/);
-  assert.match(note.body, /Behind where you hoped: .*learns slowly/);
+  assert.match(note.body, /Took a big step: .*learned quickly/);
+  assert.match(note.body, /Behind where you hoped: .*learned slowly/);
 });
 test("late rounds bring regulars, and first-rounders can fail", async () => {
   const x = await load(),
