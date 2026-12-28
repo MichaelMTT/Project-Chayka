@@ -3106,3 +3106,11 @@ form.fx-talks {
   background: #ffffff1a;
   box-shadow: inset 3px 0 #fff;
 }
+
+.fx-final-details {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}

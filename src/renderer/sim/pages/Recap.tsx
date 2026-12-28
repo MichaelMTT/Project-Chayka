@@ -1,11 +1,12 @@
-import { useEffect, useRef } from "react";
+import { GamePage } from "./GamePage";
+import { useState, useEffect, useRef } from "react";
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
-import { finishText, outcome } from "../franchise/eras.mts";
-import { periodsOf, type Recap as Data, type Stretch } from "../franchise/recap.mts";
-import { clock, conferenceOf, recordText, threes } from "../franchise/records.mts";
+import { outcome } from "../franchise/eras.mts";
+import { type Recap as Data, type Stretch } from "../franchise/recap.mts";
+import { conferenceOf, recordText, threes } from "../franchise/records.mts";
 import { roundName } from "../franchise/season.mts";
 import { backText } from "../franchise/medical.mts";
-import type { Game, League } from "../franchise/types.mts";
+import type { League } from "../franchise/types.mts";
 import { ClubCell, Person } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
 import { Badge } from "../ui/PlayerCard";
@@ -27,29 +28,31 @@ export const hasNews = (r: Data) =>
   r.moves.length > 0;
 /** What the last simulation brought, in place of the page it was started from until it is closed */
 export function Recap({ l, r }: { l: League; r: Data }) {
+  const [news, setNews] = useState(false);
+  const single = r.games.length === 1;
   const recaps = useFranchise((s) => s.recaps);
   const head = useRef<HTMLHeadingElement>(null);
   const injuries = r.hurt.length + r.healthy.length + r.recovered.length;
-  useEffect(() => head.current?.focus({ preventScroll: true }), [r]);
+  useEffect(() => head.current?.focus({ preventScroll: true }), [r, news]);
+  if (single && !news) return <GamePage l={l} game={r.games[0]} news={() => setNews(true)} />;
   return (
     <section className="work fx-page fx-recap" aria-label="Recap">
       <div className="fx-head">
         <h2 ref={head} tabIndex={-1}>
-          Recap, {span(r)}
+          {single ? "Club news" : "Recap"}, {span(r)}
         </h2>
         <label className="fx-check">
           <input type="checkbox" checked={recaps} onChange={(e) => showRecaps(e.target.checked)} />
           Show after simulating
         </label>
+        {single && <button onClick={() => setNews(false)}>Summary</button>}
         <button className="primary" onClick={closeRecap}>
           Close
         </button>
       </div>
       {r.champion && <p>{clubName(clubOf(l, r.champion))} are champions.</p>}
       <div className="fx-grid fx-flowcols">
-        {r.games.length === 1 ? (
-          <OneGame l={l} g={r.games[0]} />
-        ) : r.games.length ? (
+        {r.games.length ? (
           <Games l={l} r={r} />
         ) : (
           <Panel title="Games">
@@ -153,85 +156,11 @@ function Players({ l, title, list }: { l: League; title: string; list: Stretch[]
     </>
   );
 }
-function OneGame({ l, g }: { l: League; g: Game }) {
-  const r = g.result!,
-    periods = periodsOf(g);
-  return (
-    <>
-      <Panel
-        title={`${clubOf(l, g.away).short} ${r.score[1]}, ${clubOf(l, g.home).short} ${r.score[0]}${finishText(r.finish) && ` (${finishText(r.finish)})`}`}
-        more={<button onClick={() => openGame(g.id)}>Full report</button>}
-      >
-        <table className="fx-table">
-          <thead>
-            <tr>
-              <th>Club</th>
-              {periods?.names.map((n) => (
-                <th key={n}>{n}</th>
-              ))}
-              <th>Total</th>
-              <th>Shots</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[1, 0].map((i) => (
-              <tr key={i}>
-                <td>
-                  <span className="fx-club">
-                    <Crest club={clubOf(l, i ? g.away : g.home)} size={40} />
-                    {clubOf(l, i ? g.away : g.home).short}
-                  </span>
-                </td>
-                {periods?.goals[i].map((n, k) => (
-                  <td key={k}>{n}</td>
-                ))}
-                <td>
-                  <b>{r.score[i]}</b>
-                </td>
-                <td>{r.shots[i]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <h3>Three stars</h3>
-        {r.stars.length ? (
-          <ol className="fx-stars">
-            {r.stars.map((id) => (
-              <li key={id}>
-                {l.players[id] && <Badge l={l} p={l.players[id]} size="big" />}
-                <Person l={l} id={id} />
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Empty>None were named.</Empty>
-        )}
-      </Panel>
-      <Panel title="Goals">
-        {r.goals.length ? (
-          <ul className="fx-list">
-            {r.goals.map((x, i) => (
-              <li key={i}>
-                <span className="fx-muted">
-                  {x.period <= 3 ? "P" + x.period : "OT"} {clock(x.clock)}
-                </span>
-                <Crest club={clubOf(l, x.clubId)} size={32} />
-                <Person l={l} id={x.player} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty>No goals in regulation or overtime.</Empty>
-        )}
-      </Panel>
-    </>
-  );
-}
 function Games({ l, r }: { l: League; r: Data }) {
   const last = r.games.length > 16 ? r.games.slice(-10) : r.games;
   const series = l.series.filter((s) => r.games.some((g) => g.series === s.id));
   return (
-    <Panel title={`${r.games.length} games`}>
+    <Panel title={r.games.length === 1 ? "Result" : `${r.games.length} games`}>
       <dl className="fx-facts">
         {r.regular && (
           <div>

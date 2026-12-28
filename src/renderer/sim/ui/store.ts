@@ -360,8 +360,11 @@ export async function moveOn(target: Target) {
     );
     use(r.league);
     set({ note: r.note });
-    recapped(league, r.league);
-    for (const a of kept) await saveGame(a);
+    try {
+      for (const a of kept) await saveGame(a);
+    } finally {
+      recapped(league, r.league);
+    }
   } catch (e) {
     fail(e);
   } finally {
@@ -405,11 +408,12 @@ export async function finishGame() {
     return;
   const { league: next } = get();
   closeMatch();
-  recapped(league, next!);
   try {
     await saveGame(archive(next!, game, match.setup, match.log, match.report!));
   } catch (e) {
     set({ error: "The result is saved, but not the replay. " + message(e) });
+  } finally {
+    if (get().league === next) recapped(league, next!);
   }
 }
 /** Runs a stored game again, and refuses to show it unless it is the same game. */

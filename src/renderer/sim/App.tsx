@@ -189,7 +189,7 @@ export function App() {
               </div>
             )}
             {/* Kept under a player or page opened from it, so Back finds it. */}
-            {recapped && <Recap l={l} r={recap} />}
+            {recapped && <Recap key={recap.games[0]?.id ?? recap.to} l={l} r={recap} />}
             <div className="fx-under" hidden={recapped}>
               <View l={l} />
             </div>

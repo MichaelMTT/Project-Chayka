@@ -8,6 +8,8 @@ M42 adds position filters and counts. M35 adds multi-year agreements for new sch
 
 ## Works, and was checked
 
+- M46 shares Summary after one game. Typecheck, 613 tests and smoke passed. In 48 live games, period totals matched all 40 regulation, 5 overtime and 3 shootout scores. Replayed one of each. Electron checked simulation, recording, replay and four sizes. Playoff navigation and missing recordings were not exercised manually.
+
 - M45 passed typecheck, 611 tests and smoke. Electron restored preferences in a second exhibition and after restart with and without club art. Checked 1× and 16× across four sizes. Did not try an installed upgrade or manually play a full career game.
 
 - M44 passed typecheck, 609 tests, smoke, five draft rollovers and 3,922 games across 20 short seasons. Camp cap checks now catch expiring injury relief. A 32-team start showed 28 picks per club at four window sizes. Real opening pick transfers are unverified. See M51.
@@ -62,7 +64,7 @@ A folder on the user's computer gives logos, photos and flags, and also lineups,
 
 ## Next
 
-- M11 merged in beta.19. Public Actions runs succeeded. Next is M46 in `match/MatchCentre.tsx`, `pages/GamePage.tsx` and `ui/store.ts`. Coordinate Home links with jsim19. M33 and M51 follow. See `docs/TEAM_PLAN.md`.
+- M11 merged in beta.19. Public Actions runs succeeded. Next is M33. Start in `docs/validation/M32.md`, `docs/CONTRACTS.md` and `src/renderer/sim/franchise/localRatings.mts`. M51 follows. See `docs/TEAM_PLAN.md`.
 - Live 0.14.0 (M22) plays at NHL 2024–25 levels: goals, shots, save percentage, power play and goals by defensemen. Numbers: `docs/SIMULATION_REALISM.md`. `tunelab.mjs` still prints the NHL 27 column.
 - Check a fresh install, the folder picker, both corrected displays and a full season with the supplied lineups. Verify that the career reopens.
 

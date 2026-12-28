@@ -183,12 +183,17 @@ export function recapOf(before: League, after: League): Recap {
 }
 /** Goals by period for one game, home first. The shootout is what the score has beyond the goals. */
 export function periodsOf(g: Game): { names: string[]; goals: [number[], number[]] } | null {
-  const r = g.result!;
+  return finalPeriods(g.result!, !!g.series);
+}
+export function finalPeriods(
+  r: Pick<NonNullable<Game["result"]>, "byPeriod" | "finish" | "score">,
+  playoff: boolean,
+) {
   if (!r.byPeriod?.[0]?.length) return null;
   const so = r.finish === "SO",
     n = so ? 4 : Math.max(3, r.byPeriod[0].length, r.byPeriod[1].length);
   const names = Array.from({ length: n }, (_, i) =>
-    i < 3 ? String(i + 1) : g.series && i > 3 ? `${i - 2}OT` : "OT",
+    i < 3 ? String(i + 1) : playoff && i > 3 ? `${i - 2}OT` : "OT",
   );
   const goals = [0, 1].map((i) => Array.from({ length: n }, (_, k) => r.byPeriod[i][k] ?? 0)) as [
     number[],

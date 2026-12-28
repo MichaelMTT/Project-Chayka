@@ -18,6 +18,8 @@ import type {
 } from "../engine/contract.mts";
 import { ink, periodName, Reports } from "../analytics/charts";
 import { isShot, skaters } from "../analytics/derive.mts";
+import { finalPeriods } from "../franchise/recap.mts";
+import { decisionGoal } from "../franchise/decisionGoal.mts";
 import { clock, percent, savePct, share } from "../franchise/records.mts";
 import { Crest, Empty, Energy, Face, Pick, Tabs, Versus } from "../ui/parts";
 import { useFranchise } from "../ui/store";
@@ -681,6 +683,43 @@ function Plays({
     </>
   );
 }
+export function FinalScore({
+  periods,
+  clubs,
+  score,
+}: {
+  periods: ReturnType<typeof finalPeriods>;
+  clubs: string[];
+  score: number[];
+}) {
+  if (!periods) return null;
+  return (
+    <table className="fx-table" aria-label="Goals by period">
+      <thead>
+        <tr>
+          <th>Club</th>
+          {periods.names.map((n) => (
+            <th key={n}>{n}</th>
+          ))}
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {[1, 0].map((i) => (
+          <tr key={i}>
+            <td>{clubs[i]}</td>
+            {periods.goals[i].map((g, p) => (
+              <td key={p}>{g}</td>
+            ))}
+            <td>
+              <b>{score[i]}</b>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 export function ScoreGrid({ state, setup }: { state: GameState; setup: MatchSetup }) {
   const n = Math.max(3, state.byPeriod[0].length);
   return (
@@ -735,6 +774,10 @@ export function TeamStats({
         <b>{setup.teams[1].short}</b>
         <b>{setup.teams[0].short}</b>
       </div>
+      <p className="ax-note">
+        Power play: {setup.teams[1].short} {a.ppGoals}/{a.ppChances}, {setup.teams[0].short}{" "}
+        {h.ppGoals}/{h.ppChances}
+      </p>
       {row("Shots on goal", a.shots, h.shots)}
       {row("Shot attempts", a.attempts, h.attempts)}
       {row("Expected goals", a.xg, h.xg, (v) => v.toFixed(2))}
@@ -762,10 +805,6 @@ export function TeamStats({
           {row("Penalty minutes", a.pim, h.pim)}
         </>
       )}
-      <p className="ax-note">
-        Power play: {setup.teams[1].short} {a.ppGoals}/{a.ppChances}, {setup.teams[0].short}{" "}
-        {h.ppGoals}/{h.ppChances}
-      </p>
     </div>
   );
 }
@@ -866,6 +905,40 @@ function Box({ state, setup }: { state: GameState; setup: MatchSetup }) {
     </>
   );
 }
+export function FinalDetails({ match }: { match: MatchController }) {
+  const report = match.report!;
+  const teams = match.setup.teams;
+  const winner = decisionGoal(report);
+  const name = (id?: string) =>
+    teams.flatMap((t) => t.players).find((p) => p.id === id)?.name ?? "Unknown player";
+  return (
+    <div className="fx-final-details">
+      {winner?.shootout && <strong>Shootout winner · {name(winner.event.player)}</strong>}
+      {teams
+        .slice()
+        .reverse()
+        .map((team) =>
+          team.players.map((p) => {
+            const line = report.final.players[p.id];
+            return p.position === "G" && line && (line.toi || line.sa) ? (
+              <div key={p.id}>
+                <b>{team.short}</b> {p.name} · {line.sa - line.ga} saves on {line.sa} shots
+              </div>
+            ) : null;
+          }),
+        )}
+      {report.injuries.length ? (
+        report.injuries.map((injury, i) => (
+          <div key={i}>
+            <b>Injury</b> {name(injury.player)} · {injury.description}
+          </div>
+        ))
+      ) : (
+        <div className="fx-muted">No injuries reported.</div>
+      )}
+    </div>
+  );
+}
 function Break({
   match,
   state,
@@ -882,6 +955,7 @@ function Break({
   const { setup } = match;
   const goals = match.events().filter((e) => e.type === "goal");
   const ending = !!onBack;
+  const winner = ending && match.report ? decisionGoal(match.report) : undefined;
   const names = new Map(setup.teams.flatMap((t) => t.players.map((p) => [p.id, p] as const)));
   return (
     <div className="mx-break" role="region" aria-label={title}>
@@ -907,7 +981,21 @@ function Break({
       </header>
       <div className="mx-break-grid">
         <section>
-          <ScoreGrid state={state} setup={setup} />
+          {ending && match.report ? (
+            <>
+              <FinalScore
+                periods={finalPeriods(
+                  { ...match.report, byPeriod: match.report.final.byPeriod },
+                  setup.rules.playoff,
+                )}
+                score={match.report.score}
+                clubs={setup.teams.map((t) => t.short)}
+              />
+              <FinalDetails match={match} />
+            </>
+          ) : (
+            <ScoreGrid state={state} setup={setup} />
+          )}
           <h3>Goals</h3>
           {goals.length ? (
             <ul>
@@ -918,16 +1006,24 @@ function Break({
                       {periodName(e.period, setup.rules.playoff)} {clock(e.clock)}
                     </span>
                     <b>{setup.teams[e.side === "home" ? 0 : 1].short}</b>{" "}
-                    {names.get(e.player!)?.name}
-                    {e.assists?.length ? (
-                      <small> ({e.assists.map((a) => last(names.get(a)?.name)).join(", ")})</small>
-                    ) : null}
+                    <div>
+                      {names.get(e.player!)?.name}
+                      {winner?.event.id === e.id && <strong> · Game winner</strong>}
+                      {e.assists?.length ? (
+                        <small>
+                          {" "}
+                          ({e.assists.map((a) => last(names.get(a)?.name)).join(", ")})
+                        </small>
+                      ) : null}
+                    </div>
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="fx-muted">No goals yet.</p>
+            <p className="fx-muted">
+              {ending ? "No goals in regulation or overtime." : "No goals yet."}
+            </p>
           )}
           {ending && match.report && (
             <>
