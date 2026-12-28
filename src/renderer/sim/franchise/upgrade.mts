@@ -3,7 +3,7 @@ import type { Clause, Club, League, Player } from "./types.mts";
 import { overall, tell } from "./core.mts";
 import { converted, ratingFor } from "../../engine/curve.mts";
 
-export const SCHEMA = 7;
+export const SCHEMA = 8;
 /** A damaged player is left as he is. checkLeague refuses the career afterwards. */
 function spread(l: League) {
   if (!l.players || typeof l.players !== "object") return;
@@ -33,6 +33,7 @@ function spread(l: League) {
  */
 export function upgrade(v: unknown): unknown {
   const l = v as Omit<League, "schema"> & { schema: number };
+  if (l?.schema === 7) return { ...l, schema: SCHEMA };
   if (l?.schema === 6)
     return { ...l, schema: SCHEMA, config: l.config && { ...l.config, clubIdentity: false } };
   // Schema 6 opts in at creation only. Never spread schema 5 ratings twice.

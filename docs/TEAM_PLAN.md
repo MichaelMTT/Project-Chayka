@@ -10,13 +10,13 @@ The work is cut into **focused sessions**. A session looks at one thing, makes i
 
 ## Where we are
 
-Updated 2026-12-27, after 0.5.4-beta.18.
+Updated 2026-12-27, after 0.5.4-beta.22.
 
-**Merged:** M1 to M8, M12, M16 to M23, M26, M27, M29 and M30, J1 to J19, and beta updates that download only changed files. The list with its goals is in the [archive](archive/SESSIONS_BETA_1_TO_4.md).
+**Merged:** M1 to M8, M11, M12, M16 to M23, M26, M27, M29, M30 and M32, J1 to J21, and beta updates that download only changed files. The list with its goals is in the [archive](archive/SESSIONS_BETA_1_TO_4.md).
 
 **Shared files:** J13 and J18 show texts from Michael's files, and M26 changes the lottery in `scouting`. Ask the owner first.
 
-**In work:** M11 and jsim19's J20 and J21 are merged. M32 covers the roster, trade and save feedback. M24 still needs the strength and startup comparisons for the expanded roster.
+**Current priorities:** See the hockey operations roadmap below. The contributor tracks are independent.
 
 **Next:** the 17 complaints of the first test. [REALISM_PLAN](REALISM_PLAN.md) has the cause and the numbers for each, [PLAYER_FEEDBACK](PLAYER_FEEDBACK.md) what players of other games say, [LEAGUE_RULES](LEAGUE_RULES.md) where our rules differ from the NHL.
 
@@ -40,6 +40,38 @@ Take your own list from top to bottom. A session that turns out too big is split
 **Decided by Michael on 2026-12-26:** scoring is tuned to the real NHL, not to NHL 27 (M22). Where the two differ, the NHL number wins.
 
 Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25 waits for M24. If yours waits, take the next one. M22, M19 and M20 each need a new engine number, one after the other. Everything else is free.
+
+### Hockey operations roadmap, agreed December 27
+
+Michael works in this order, one branch and one published beta per session. **M34 → M35 → M36 → M33 → M24 → M37 → M38 → M39 → M25 → M10 → M40 → M41 → M13**. Measure M13 performance throughout. Resume M28, M9, M14 and M15 after this work, respecting dependencies. jsim19 finishes J22 and J23 before J24–J30. Each contributor owns their implementation. Agree together before touching the other's files.
+
+| Michael | Problem and change | Acceptance check |
+| --- | --- | --- |
+| **M34** Owner review (built) | Initialize the actual market first. Use division qualifiers and wild cards. Count youth appearances for the team and age on game day. | All 128 starts recalculate consistently. A birthday or trade cannot erase earned games. The review matches the actual bracket. |
+| **M35** Ownership and mandates | Give owners persistent priorities, patience, ambition, spending and involvement. Agree a multi-year direction at camp with a counterproposal and cost. Review at game 20, midseason, deadline and year-end. | Rebuilds can succeed without a playoff berth. Contenders pursue the playoffs. Show partial credit, resources and reasons. No duplicate penalties or dismissal before M41. |
+| **M36** Business operations | Delegate prices by default. Optional executive policies weigh access, renewals and premium demand. Separate committed seats and flexible inventory. Explain cash, cap and operations. | Different markets choose different policies. Sold tickets keep their price. A GM can advance without touching prices. Investment requests change available staff resources. |
+| **M33** Opening payroll | Resolve the five clubs in the December snapshot using verified reserve, retention and cash information. Mark missing evidence. | Reconcile all 89 adjusted hits, including cash and two-way assumptions. Preserve the published player charges. |
+| **M24** Roster validation | Complete the remaining checks on M32's expanded roster. | Measure creation time, league strength, positional depth and eligibility on all 32 clubs. See Stage E. |
+| **M37** Roster planner | Extend Payroll into three to five years of lines, goalies, prospects, projected growth, rights, qualifying offers, waivers, extensions, buyouts, retention, picks and vacancies. | Preview a recall, trade and unsigned extension under low, base and high cap paths. Same result as the real move under fixed assumptions. No save or RNG changes. |
+| **M38** Organizational identity | Separate owner, GM and coach preferences for risk, youth, loyalty, systems, physical play and term. Track needs, time horizon, private availability and rejected offers. | A buyer and seller price a rental differently. No unchanged repeated offer. Turnover can change direction. CPU clubs observe the same budget and mandate constraints. |
+| **M39** Pro scouting | Search by role, shot, minutes, cost and control. Request reports with acquisition cost, fit, comparable alternatives, recency and confidence. Coordinate with J26. | Find a right-shot penalty killer under $4M. Further viewing can change the recommendation without revealing hidden potential. |
+| **M25** Affiliate management | Add usage agreements and AHL team management to Stage E. Coordinate player plans with J25. | Compare fourth-line NHL use with first-line AHL minutes. Follow ten games, recall, reassignment, injuries and playoffs. |
+| **M10** Adaptive coaches | Pick systems to fit the roster, revise with evidence and show the costs. Wait for J22. | Compare fitted and unchanged systems with paired seeds, preserving prior replays and NHL ranges. |
+| **M40** Delegation | Let staff recommend, act within limits or ask first on lines, starts, recalls, scouting and talks. | Log rationale and reversibility. No unauthorized waiver, promised-role change or missed deadline. GM-only seasons remain playable. |
+| **M41** GM careers | Contracts, interviews, reputation, extensions, offers, dismissal, unemployment and rival executives. | Recover from dismissal by accepting a job at another club. Keep prior decisions and achievements. Dismissal stays optional. |
+| **M13** Performance and durability | Profile archive growth with expanded rosters and long careers. Check save status, failed writes, restore, offline updates, sorted-list context and keyboard flow. | Season 20 within 1.3 times season one on the same machine. Report save size and stalls. Restore an old backup and finish an offseason by keyboard. |
+
+| jsim19 only | Problem and change | Acceptance check |
+| --- | --- | --- |
+| **J24** Leadership and relationships | Add captain influence, leadership groups, friendships, veteran reactions to a rebuild, personality differences and coach disagreements. | A trade or healthy scratch has explainable consequences. Injury absence is treated differently. No repeated penalty for one incident. |
+| **J25** Development plans | Set individual skills, positions, mentorship, minutes and review dates. Compare NHL, AHL and junior options with M25. | A ten-game review compares promised and actual deployment, development and confidence. Plans survive recall and reassignment. |
+| **J26** Scouting uncertainty | Add independent staff assessments, recency and disagreement. Connect draft reports to M39 and development. | Old reports retain what was known then. A second look changes confidence. Show alternatives without exposing the true ceiling. |
+| **J27** Staff personalities | Build staff specialities, differing recommendations and explanations connected to M40. | Two staff can disagree about a recall. Show evidence, limitations and the next review date. |
+| **J28** Agents and negotiations | Remember clients, past promises, counteroffers and trust. Coordinate the interface to Michael's negotiation rules before integration. | A broken commitment or good relationship changes the next conversation and explains why. |
+| **J29** League stories and decisions | Separate supporter opinion from owner trust. Add a weekly briefing with at most three priorities, deadlines, staff advice and links to act. Digest routine stories. | Play 30 days with a delegate and miss no required decision. New evidence can reopen a question without duplicate warnings. |
+| **J30** Historical legacy | Preserve original reports and rationale, track picks to players, former players becoming staff, records and rival executives. | Review a deadline deal a year later using only information available then alongside actual results. Keep career history across GM moves. |
+
+**Joint milestone.** Play the same deadline from each side. Three points out, a top-four defenseman is injured. Compare a rental, an AHL recall and a player under control. Show ice time, the veteran who sits, waiver and cap costs, the protected first and the owner's response. Revisit the choice in June and July. Ask five testers to explain priorities and two viable moves before advancing. Aim for four who can predict the review unaided. Track interruptions. Defer construction, concession menus, press events and additional leagues until these decisions carry forward.
 
 ### Stage A
 
@@ -197,7 +229,7 @@ You are working with Michael on Project Chayka, a hockey management game.
 Do one focused session.
 
 Read AGENTS.md, CLAUDE.md, DEVELOPMENT_STATUS.md and docs/TEAM_PLAN.md on the
-newest main. Take the first M session that has no pull request yet. Read the
+newest main. Take the first unbuilt Michael session in the hockey operations roadmap without a pull request. Read the
 skill in .claude/skills for its area.
 
 Follow "How a session works" in docs/TEAM_PLAN.md, step by step. Look at one

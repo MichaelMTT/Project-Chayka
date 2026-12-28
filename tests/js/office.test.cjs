@@ -194,3 +194,91 @@ test("every goal can be read, and the same career gets the same ones", async () 
     }
   }
 });
+
+test("M34: the supplied club's goals use the same market as the first forecast", async () => {
+  const x = await load(),
+    sample = league(x);
+  const teams = sample.clubs.map(({ city, nickname, field, trim, short, division, id }) => ({
+    look: { city, nickname, field, trim, short, division },
+    players: x
+      .roster(sample, id)
+      .map(({ name, number, birth, position, nation, ratings }) => ({
+        name,
+        number,
+        birth,
+        position,
+        nation,
+        ratings,
+      })),
+  }));
+  for (const c of sample.clubs) {
+    const l = x.createLeague(sample.config, c.id, teams);
+    const goals = structuredClone(l.office.goals);
+    x.setGoals(l);
+    assert.deepEqual(goals, l.office.goals);
+  }
+});
+
+test("M34: owner's verdict agrees with wild cards and the actual bracket", async () => {
+  const x = await load(),
+    l = x.createLeague({ ...x.defaultConfig(), seed: 1 });
+  const g = { kind: "playoffs", target: 1, worth: 15 };
+  assert.equal(x.goalNow(l, g).met, false);
+  const east = l.clubs.filter((c) => c.conference === l.clubs[0].conference);
+  const ranked = [...east.slice(0, 6), ...east.slice(8), ...east.slice(6, 8)];
+  l.schedule = ranked.flatMap((c, i) =>
+    ranked
+      .slice(i + 1)
+      .map((d) => ({ home: c.id, away: d.id, result: { score: [4, 1], finish: "REG" } })),
+  );
+  l.user = ranked[5].id;
+  assert.equal(x.goalNow(l, g).met, false);
+  l.user = ranked[8].id;
+  assert.equal(x.goalNow(l, g).met, true);
+  l.series = [{ round: 1, clubs: [ranked[0].id, ranked[2].id] }];
+  assert.equal(x.goalNow(l, g).met, false);
+});
+
+test("M34: youth credit survives birthdays, trades and reload, then resets at camp", async () => {
+  const x = await load(),
+    l = league(x),
+    p = x.roster(l, l.user)[0],
+    q = x.roster(l, l.user)[1];
+  p.birth = q.birth = "2003-12-01";
+  const game = {
+    home: l.user,
+    away: l.clubs[1].id,
+    date: "2026-11-01",
+    id: "first",
+    result: { score: [2, 0] },
+  };
+  const played = { [p.id]: { toi: 20 }, [q.id]: { toi: 0 } };
+  x.clubGame(l, game, played);
+  assert.equal(x.youngGames(l), 1);
+  l.date = "2026-12-02";
+  x.clubGame(l, { ...game, date: l.date }, played);
+  x.clubGame(l, { ...game, series: "s" }, played);
+  p.clubId = game.away;
+  assert.equal(x.youngGames(x.checkLeague(JSON.parse(JSON.stringify(l)))), 1);
+  l.season++;
+  x.newBooks(l);
+  assert.equal(x.youngGames(l), 0);
+});
+
+test("M34: beta.22 keeps existing goals and career scoring, invalid credits fail validation", async () => {
+  const x = await load(),
+    l = league(x),
+    p = x.roster(l, l.user)[0];
+  const old = structuredClone(l);
+  old.schema = 7;
+  delete old.config.officeVersion;
+  delete old.office.youthGames;
+  old.players[p.id].birth = "2005-01-01";
+  old.stats[p.id] = { gp: 14 };
+  const n = x.upgrade(old);
+  assert.deepEqual(x.upgrade(n), n);
+  assert.deepEqual(n.office.goals, l.office.goals);
+  assert.equal(x.youngGames(n), 14);
+  l.office.youthGames = -1;
+  assert.throws(() => x.checkLeague(l));
+});
