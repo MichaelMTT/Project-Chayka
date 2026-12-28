@@ -6,13 +6,13 @@ The Windows beta includes club logos, flags, portraits and lineups. You can also
 
 ## Play
 
-For the private beta, open [Releases](https://github.com/MichaelMTT/Project-Chayka/releases) and choose the installer or portable ZIP for the latest beta. Keep the Chayka Assets folder beside the game. For development on Windows, sign in to GitHub CLI with repository access and run `npm run assets` after `npm ci`. See [asset setup](docs/ASSETS.md#your-own-pictures).
+For the Windows beta, open [Releases](https://github.com/MichaelMTT/Project-Chayka/releases) and choose the installer or portable ZIP for the latest beta. Keep the Chayka Assets folder beside the game. For development on Windows, sign in to GitHub CLI with repository access and run `npm run assets` after `npm ci`. See [asset setup](docs/ASSETS.md#your-own-pictures).
 
 Unpack `Project-Chayka-<version>-portable.zip` and run `Project Chayka.exe`, or run `Project-Chayka-Setup.exe` to install for your Windows account. Builds are unsigned, so Windows may warn you.
 
 Careers save on your computer after every change, with earlier copies made each month. See [saving](docs/ARCHITECTURE.md#saving).
 
-### Private beta updates
+### Beta updates
 
 Install beta.5 manually once. Choose **Connect GitHub for updates** on the Franchise screen and enter the displayed code at github.com/login/device in your browser. Authorize Project Chayka Beta Updates with an account that can read this repository. Windows protects the saved session. No GitHub CLI installation is needed to play or update.
 
@@ -42,7 +42,7 @@ npm start
 | | |
 | --- | --- |
 | [DEVELOPMENT_STATUS](DEVELOPMENT_STATUS.md) | Where the work stands and what comes next. **Start here** |
-| [ROADMAP](ROADMAP.md) | Versions and what is planned |
+| [ROADMAP](ROADMAP.md) | Work queue and earlier milestones |
 | [KNOWN_ISSUES](KNOWN_ISSUES.md) | What does not work, or is not verified |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | How the code fits together |
 | [GAME_DESIGN](docs/GAME_DESIGN.md) | What the game is and its rules of design |

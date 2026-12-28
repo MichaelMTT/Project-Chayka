@@ -17,18 +17,8 @@ _SaveData/
 .pytest_cache/
 .DS_Store
 
-/Chayka Assets/**
-!/Chayka Assets/**/
-!/Chayka Assets/data/*.csv
-!/Chayka Assets/flags/**/*.png
-!/Chayka Assets/flags/**/*.jpg
-!/Chayka Assets/flags/**/*.jpeg
-!/Chayka Assets/logos/**/*.png
-!/Chayka Assets/logos/**/*.jpg
-!/Chayka Assets/logos/**/*.jpeg
-!/Chayka Assets/portraits/**/*.png
-!/Chayka Assets/portraits/**/*.jpg
-!/Chayka Assets/portraits/**/*.jpeg
+# Local data and artwork stay outside source control.
+/Chayka Assets/
 
 # Temporary copies made by scripts/release-check.mjs
 /.release-check/

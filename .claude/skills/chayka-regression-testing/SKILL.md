@@ -7,7 +7,7 @@ description: Use before every commit, and when deciding which tests a change nee
 
 | Change | Run |
 | --- | --- |
-| Anything | `npm run typecheck` and `npm run test:js` |
+| Anything | `npm run check` and `npm run test:js` |
 | Pages, storage, start-up | also `npm run smoke` |
 | Rules | also `node scripts/careerlab.mjs 6 4` (1 minute) |
 | Engine | also the simulation-calibration skill |

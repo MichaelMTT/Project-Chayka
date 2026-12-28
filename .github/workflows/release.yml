@@ -43,6 +43,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run format:check && node scripts/sync-skills.mjs --check
       - run: npx install-electron
       - name: Check
         id: check
@@ -52,7 +53,9 @@ jobs:
       - name: Show the check
         if: always()
         run: (echo '```'; cat check.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"
-      - run: npm run package
+      # The full check already typechecked, built and smoke-tested dist/franchise.
+      - name: Package the tested renderer
+        run: node packaging/package_native.mjs
       - name: Play the packaged app and the unpacked installer
         run: |
           release/Project-Chayka-*-win-x64/"Project Chayka.exe" --smoke
