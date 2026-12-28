@@ -62,6 +62,8 @@ export type Clause = {
 };
 export type Contract = {
   salary: number;
+  /** Published opening cap hit before simulation adjustments. Zero marks a simulated deal. */
+  openingHit?: number;
   /** Seasons left, counting this one */
   years: number;
   clause?: Clause;
@@ -106,6 +108,8 @@ export type Player = {
   name: string;
   number: number;
   position: Position;
+  alternate?: Position;
+  estimatedRating?: boolean;
   shoots: "L" | "R";
   birth: string;
   firstDeal?: { age: number; season: number; eleven?: number };
@@ -243,6 +247,7 @@ export type Config = {
   capGrowth?: number;
   /** Varied: `capGrowth` is the average, and each year differs. Left out means the same every year. */
   nhlRules?: boolean;
+  clubIdentity?: boolean;
   capPath?: "Steady" | "Varied";
   /** Lets the user change contracts directly */
   commissioner?: boolean;
@@ -419,7 +424,7 @@ export type Office = {
   home: { id: string; crowd: number; income: number }[];
 };
 export type League = {
-  schema: 6;
+  schema: 7;
   id: string;
   config: Config;
   /** Where the roster came from */

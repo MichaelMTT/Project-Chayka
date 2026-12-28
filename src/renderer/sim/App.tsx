@@ -57,6 +57,7 @@ import {
   moveOn,
   openPlayer,
   pages,
+  saveNow,
   useFranchise,
   watchGame,
 } from "./ui/store";
@@ -249,6 +250,9 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
             {info.preview && <Preview />}
           </div>
           <Finder l={l} />
+          <button disabled={!!busy} onClick={saveNow} title="Save this career">
+            Save
+          </button>
           <Advance l={l} />
         </div>
       )}

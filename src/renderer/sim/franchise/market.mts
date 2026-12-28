@@ -616,6 +616,8 @@ export function settleWaivers(l: League, worstFirst: string[]) {
         payroll(l, id).space >= hit(p),
     );
     if (winner) {
+      // The next claim must see this player's full cap hit and roster spot.
+      if (l.config.clubIdentity && l.config.nhlRules) l.waivers = l.waivers.filter(q => q !== w);
       p.clubId = winner;
       p.status = "club";
       freshNumber(l, p);
@@ -646,9 +648,22 @@ export function settleWaivers(l: League, worstFirst: string[]) {
 
 // Trades
 export const isStar = (p: Player) => overall(p) >= 88;
+/** A stable front-office preference, independent of this season's standings.
+ * Positive clubs favour development, negative clubs favour established players. */
+export function youthBias(l: League, id: string) {
+  return l.config.nhlRules && l.config.clubIdentity
+    ? trait(l.config.seed + ":" + id, 983) * 2 - 1
+    : 0;
+}
 export function availableForTrade(l: League, p: Player) {
-  if (!l.config.nhlRules || !isStar(p) || p.clubId === l.user || p.request || !p.clubId)
-    return true;
+  if (!l.config.nhlRules || p.clubId === l.user || p.request || !p.clubId) return true;
+  if (l.config.clubIdentity) {
+    const age = ageOf(l, p);
+    if (age <= 24 && (overall(p) >= 84 || p.potential >= 87 - 2 * youthBias(l, p.clubId)))
+      return false;
+    if (age < 30 && isStar(p) && yearsLeft(p) > 1) return false;
+  }
+  if (!isStar(p)) return true;
   return clubOf(l, p.clubId).plan === "Rebuilding" || (yearsLeft(p) === 1 && !restricted(l, p));
 }
 
@@ -669,6 +684,15 @@ export function playerValue(l: League, p: Player, forClub: string | null, cost =
   }
   if (!healthy(l, p)) value *= 0.75;
   // Everyone knows the club has to move a player who asked to leave.
+  if (forClub !== null && l.config.clubIdentity && l.config.nhlRules) {
+    const preference = youthBias(l, forClub);
+    const fit = age <= 24 ? 1 : age >= 27 && age <= 33 && ovr >= rated.regular ? -0.7 : 0;
+    value *= 1 + preference * fit * 0.2;
+    if (p.clubId === forClub && !p.request) {
+      if (age <= 24 && p.potential >= 83) value *= 1.28;
+      else if (ovr >= rated.leading && yearsLeft(p) > 1) value *= 1.16;
+    }
+  }
   if (forClub !== null && p.request) value *= 0.85;
   return Math.max(0, value);
 }
@@ -681,6 +705,7 @@ export function pickValue(l: League, k: Pick, forClub: string | null, table = st
     ([0, 11, 4.4, 2.4, 1.5, 1, 0.7, 0.5][k.round] ?? 0.5) *
     early *
     wait *
+    (forClub ? 1 + youthBias(l, forClub) * 0.15 : 1) *
     (plan === "Rebuilding" ? 1.2 : plan === "Contending" ? 0.85 : 1)
   );
 }
@@ -1336,6 +1361,73 @@ export function clubsShop(l: League, tries: number, only?: string) {
 /** Players other clubs would listen to offers for, and why */
 export function tradeBlock(l: League): { p: Player; reason: string }[] {
   if (l.phase === "Playoffs") return [];
+  if (l.config.nhlRules && l.config.clubIdentity) {
+    return l.clubs
+      .filter((c) => c.id !== l.user)
+      .flatMap((c) => {
+        const own = roster(l, c.id).sort((a, b) => quality(b) - quality(a));
+        const cap = payroll(l, c.id);
+        const candidates = own.flatMap((p) => {
+          if (!p.contract || !availableForTrade(l, p)) return [];
+          if (p.request) return [{ p, reason: "Asked for a trade", priority: 10 }];
+          if (
+            isStar(p) ||
+            ageOf(l, p) < 25 ||
+            p.contract.next ||
+            !healthy(l, p) ||
+            clauseStops(l, p, l.user) ||
+            quality(p) < rated.replacement
+          )
+            return [];
+          const age = ageOf(l, p);
+          const unit = (q: Player) =>
+            q.position === "G" ? "G" : q.position.endsWith("D") ? "D" : "F";
+          const rank = own.filter((q) => unit(q) === unit(p)).indexOf(p);
+          const surplus = rank >= { G: 2, D: 6, F: 12 }[unit(p)];
+          const rental = yearsLeft(p) === 1 && !restricted(l, p);
+          const costly =
+            cap.space < l.config.cap * 0.035 &&
+            hit(p) > l.config.cap * 0.025 &&
+            quality(p) < rated.leading &&
+            hit(p) > worth(quality(p), l.config) * 1.2;
+          const priority =
+            rental && c.plan === "Rebuilding"
+              ? 4
+              : costly
+                ? 3
+                : surplus
+                  ? 2
+                  : rental && age >= 29 && c.plan === "Building" && quality(p) < rated.good
+                    ? 1
+                    : 0;
+          if (!priority) return [];
+          return [
+            {
+              p,
+              reason: [
+                "",
+                "Expiring contract",
+                "Outside the regular lineup",
+                "Needs cap space",
+                "Rebuilding with a pending free agent",
+              ][priority],
+              priority,
+            },
+          ];
+        });
+        const limit = c.plan === "Rebuilding" ? 3 : c.plan === "Building" ? 2 : 1;
+        return candidates
+          .sort(
+            (a, b) =>
+              b.priority - a.priority ||
+              youthBias(l, c.id) * (ageOf(l, b.p) - ageOf(l, a.p)) ||
+              a.p.id.localeCompare(b.p.id),
+          )
+          .filter((v, i) => i < limit || !!v.p.request)
+          .map(({ p, reason }) => ({ p, reason }));
+      })
+      .sort((a, b) => quality(b.p) - quality(a.p));
+  }
   return Object.values(l.players)
     .filter(
       (p) =>

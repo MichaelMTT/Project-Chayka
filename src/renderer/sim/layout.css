@@ -676,11 +676,44 @@ table.fx-spread {
   grid-column: auto;
 }
 .fx-trade .fx-verdict-box {
-  flex: 0 1 auto;
-  max-height: 60%;
+  flex: 0 0 62%;
+  min-height: 0;
 }
-.fx-verdict-box > .fx-panel-body {
-  flex: 0 1 auto;
+.fx-trade .fx-verdict {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.fx-verdict > *,
+.fx-trade-actions {
+  flex: none;
+}
+.fx-trade-actions {
+  padding: 0.45rem;
+  border-top: 1px solid var(--bl-line);
+  flex-wrap: wrap;
+}
+.fx-trade .fx-terms {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.fx-verdict .fx-term > *,
+.fx-verdict .fx-terms > div {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fx-trade .fx-assets label {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+.fx-trade .fx-assets label small {
+  grid-column: 2 / -1;
+  text-align: left;
+}
+.fx-trade .fx-assets label > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .fx-trade > .fx-fill > .fx-spot {
   display: block;

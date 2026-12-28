@@ -244,7 +244,11 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   /** The player under the pointer, whose card is shown */
   const [seen, setSeen] = useState("");
   const shown =
-    l.players[seen] ?? l.players[clean.players[1].at(-1) ?? clean.players[0].at(-1) ?? ""];
+    l.players[
+      clean.players.flat().includes(seen)
+        ? seen
+        : (clean.players[1].at(-1) ?? clean.players[0].at(-1) ?? seen)
+    ];
   /** Before a player is chosen, the best one they have */
   const best = roster(l, clean.clubs[1]).sort((a, b) => overall(b) - overall(a))[0];
   const [kind, setKind] = useState<Kind[]>(["Everything", "Everything"]);
@@ -263,6 +267,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     next[kind][i] = next[kind][i].includes(id)
       ? next[kind][i].filter((x) => x !== id)
       : [...next[kind][i], id];
+    if (kind === "players") setSeen(id);
     setTip("");
     onChange(next);
   };
@@ -295,14 +300,16 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   value={club.id}
                   list={l.clubs.filter((c) => c.id !== l.user).map((c) => c.id)}
                   names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
-                  onChange={(id) =>
+                  onChange={(id) => {
+                    setSeen("");
+                    setTip("");
                     onChange({
                       ...clean,
                       clubs: [l.user, id],
                       players: [clean.players[0], []],
                       picks: [clean.picks[0], []],
-                    })
-                  }
+                    });
+                  }}
                 />
               ) : (
                 <h2>{clubName(club)}</h2>
@@ -337,7 +344,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                 <label
                   key={p.id}
                   title={dealText(l, p)}
-                  onMouseEnter={() => setSeen(p.id)}
+                  onMouseEnter={() => !clean.players.flat().length && setSeen(p.id)}
                   onFocus={() => setSeen(p.id)}
                 >
                   <input
@@ -426,38 +433,38 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                 <Caps l={l} d={clean} caps={verdict.caps} />
               </>
             )}
-            <div className="fx-actions">
-              <button
-                className="primary"
-                disabled={!verdict.ok}
-                onClick={() => {
-                  if (act((x) => trade(x, clean), "Trade completed."))
-                    onChange(freshDeal(l, clean.clubs[1]));
-                }}
-              >
-                Complete trade
-              </button>
-              <button
-                disabled={!some || verdict.ok || verdict.problems.length > 0}
-                onClick={() => {
-                  const c = counter(l, clean);
-                  if (!c) return setTip("No single change on your side would make this work.");
-                  const next = structuredClone(clean);
-                  if (c.kind === "retain") next.retain = { ...next.retain, [c.id]: c.share! };
-                  else next[c.kind === "player" ? "players" : "picks"][0].push(c.id);
-                  setTip(
-                    `They would accept if you ${c.kind === "retain" ? "keep" : "add"} ${c.label}. It is in the proposal now.`,
-                  );
-                  onChange(next);
-                }}
-              >
-                Ask what they want
-              </button>
-              <button disabled={!some} onClick={() => onChange(freshDeal(l, clean.clubs[1]))}>
-                Clear
-              </button>
-            </div>
             {tip && <p role="status">{tip}</p>}
+          </div>
+          <div className="fx-actions fx-trade-actions">
+            <button
+              className="primary"
+              disabled={!verdict.ok}
+              onClick={() => {
+                if (act((x) => trade(x, clean), "Trade completed."))
+                  onChange(freshDeal(l, clean.clubs[1]));
+              }}
+            >
+              Complete trade
+            </button>
+            <button
+              disabled={!some || verdict.ok || verdict.problems.length > 0}
+              onClick={() => {
+                const c = counter(l, clean);
+                if (!c) return setTip("No single change on your side would make this work.");
+                const next = structuredClone(clean);
+                if (c.kind === "retain") next.retain = { ...next.retain, [c.id]: c.share! };
+                else next[c.kind === "player" ? "players" : "picks"][0].push(c.id);
+                setTip(
+                  `They would accept if you ${c.kind === "retain" ? "keep" : "add"} ${c.label}. It is in the proposal now.`,
+                );
+                onChange(next);
+              }}
+            >
+              Ask what they want
+            </button>
+            <button disabled={!some} onClick={() => onChange(freshDeal(l, clean.clubs[1]))}>
+              Clear
+            </button>
           </div>
         </section>
         {(shown ?? best) && <Spotlight l={l} p={shown ?? best} />}
@@ -771,7 +778,13 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
 function FreeAgents({ l }: { l: League }) {
   const [kind, setKind] = useState<"All" | "C" | "W" | "D" | "G">("All");
   const rows = Object.values(l.players)
-    .filter((p) => p.status === "free" && (kind === "All" || group(p.position) === kind))
+    .filter(
+      (p) =>
+        p.status === "free" &&
+        (kind === "All" ||
+          group(p.position) === kind ||
+          (p.alternate && group(p.alternate) === kind)),
+    )
     .map((p) => ({ p, ask: talksWith(l, p).demand }));
   type R = (typeof rows)[number];
   return (

@@ -284,6 +284,7 @@ function tryTrade(l: League) {
       .filter(
         (p) =>
           p.clubId === buyer.id &&
+          availableForTrade(l, p) &&
           (!l.config.nhlRules || !isStar(p) || p.request) &&
           ["club", "minors", "rights"].includes(p.status) &&
           !clauseStops(l, p, seller.id) &&
@@ -298,6 +299,7 @@ function tryTrade(l: League) {
       .filter(
         (p) =>
           p.position !== "G" &&
+          availableForTrade(l, p) &&
           (!l.config.nhlRules || !isStar(p) || p.request) &&
           !clauseStops(l, p, seller.id) &&
           available(l, p) &&
