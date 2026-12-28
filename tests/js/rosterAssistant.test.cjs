@@ -27,7 +27,7 @@ const own = (x, l, test) =>
 const forward = (p) => ["C", "LW", "RW"].includes(p.position);
 const veteran = (l, p) => {
   p.birth = `${l.season - 28}-01-01`;
-  p.firstDeal = {age:20,season:l.season-8};
+  p.firstDeal = { age: 20, season: l.season - 8 };
   delete p.contract.entry;
 };
 
@@ -65,7 +65,7 @@ test("a player who needs no waivers goes first, and refusing or keeping one chan
   l.clubs.find((c) => c.id === l.user).lines = null;
   for (const p of all) veteran(l, p);
   const young = x.surplus(all)[0];
-  young.firstDeal = {age:19,season:l.season};
+  young.firstDeal = { age: 19, season: l.season };
   young.contract.entry = true;
   const before = JSON.stringify(l),
     plan = x.rosterPlan(l);

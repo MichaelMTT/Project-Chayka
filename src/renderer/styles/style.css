@@ -763,7 +763,8 @@ th {
     padding: 8px 12px;
     margin-bottom: 20px;
   }
-  .management nav button span,.club {
+  .management nav button span,
+  .club {
     display: none;
   }
   .toolbar time {

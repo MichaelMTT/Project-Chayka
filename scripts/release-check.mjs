@@ -221,7 +221,8 @@ async function main() {
           options,
         ),
       );
-      if (release.draft || release.tag_name !== last) throw Error("Expected a published release for " + last);
+      if (release.draft || release.tag_name !== last)
+        throw Error("Expected a published release for " + last);
       const asset = updater.archive(release, last.slice(1));
       const bytes = await nativeUpdates.download(fetch, process.env.GH_TOKEN, asset, 0, 4, true);
       if (bytes.length !== 4 || bytes.readUInt32LE() !== 0x04034b50)

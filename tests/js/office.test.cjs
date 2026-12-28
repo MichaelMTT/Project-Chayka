@@ -200,16 +200,14 @@ test("M34: the supplied club's goals use the same market as the first forecast",
     sample = league(x);
   const teams = sample.clubs.map(({ city, nickname, field, trim, short, division, id }) => ({
     look: { city, nickname, field, trim, short, division },
-    players: x
-      .roster(sample, id)
-      .map(({ name, number, birth, position, nation, ratings }) => ({
-        name,
-        number,
-        birth,
-        position,
-        nation,
-        ratings,
-      })),
+    players: x.roster(sample, id).map(({ name, number, birth, position, nation, ratings }) => ({
+      name,
+      number,
+      birth,
+      position,
+      nation,
+      ratings,
+    })),
   }));
   for (const c of sample.clubs) {
     const l = x.createLeague(sample.config, c.id, teams);

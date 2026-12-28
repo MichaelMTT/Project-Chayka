@@ -8,7 +8,15 @@ test("point shots put a screen and rebound support in front without moving the p
       [0, 1, 2, 3, 4].map((slot) =>
         attackSpot(
           slot,
-          { px: 41, py, side: Math.sign(py), zone: 1, tactics: { ...defaultTactics, offence }, count: 5, edge },
+          {
+            px: 41,
+            py,
+            side: Math.sign(py),
+            zone: 1,
+            tactics: { ...defaultTactics, offence },
+            count: 5,
+            edge,
+          },
           true,
         ),
       );

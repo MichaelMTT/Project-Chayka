@@ -632,9 +632,9 @@ export function finishLeague(l: League, supplied = false, current = false) {
   for (const p of Object.values(l.players)) {
     // Starting rosters lack first-contract dates. Estimate from remaining entry years.
     if (config.nhlRules && p.contract && !p.firstDeal) {
-      const age = l.season - Number(p.birth.slice(0,4));
-      const elapsed = p.contract.entry ? Math.max(0,3-p.contract.years) : Math.max(3,age-20);
-      p.firstDeal = {age:Math.max(18,age-elapsed),season:l.season-elapsed};
+      const age = l.season - Number(p.birth.slice(0, 4));
+      const elapsed = p.contract.entry ? Math.max(0, 3 - p.contract.years) : Math.max(3, age - 20);
+      p.firstDeal = { age: Math.max(18, age - elapsed), season: l.season - elapsed };
     }
     p.home ??= hometown(l, p);
     p.abilities ??= starting(p);
@@ -664,15 +664,21 @@ export function finishLeague(l: League, supplied = false, current = false) {
       if (!current) for (const p of veterans) p.contract!.salary = worth(quality(p), config);
       const { used } = payroll(l, club.id);
       const buffer = Math.min(25000 * veterans.length, (config.cap - config.floor) / 2);
-      const target = current && used >= config.floor && used <= config.cap
-        ? used : clamp(used, config.floor + buffer, config.cap - buffer);
+      const target =
+        current && used >= config.floor && used <= config.cap
+          ? used
+          : clamp(used, config.floor + buffer, config.cap - buffer);
       const protectedPay = target < used ? config.minimum : 0;
       const flexible = veterans.reduce((n, p) => n + p.contract!.salary - protectedPay, 0);
       if (target !== used) {
         for (const p of veterans) {
-          const share = flexible ? (p.contract!.salary - protectedPay) / flexible : 1 / veterans.length;
-          p.contract!.salary = Math.max(config.minimum,
-            Math.round((p.contract!.salary + share * (target - used)) / 25000) * 25000);
+          const share = flexible
+            ? (p.contract!.salary - protectedPay) / flexible
+            : 1 / veterans.length;
+          p.contract!.salary = Math.max(
+            config.minimum,
+            Math.round((p.contract!.salary + share * (target - used)) / 25000) * 25000,
+          );
         }
       }
       club.lines = autoLines(own);

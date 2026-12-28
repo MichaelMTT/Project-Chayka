@@ -41,28 +41,42 @@ body:has(.management) {
 .management nav .club {
   display: flex;
   align-items: center;
-  gap: .6rem;
+  gap: 0.6rem;
   flex: none;
-  margin: 0 .7rem 0 0;
-  padding: 0 .85rem;
+  margin: 0 0.7rem 0 0;
+  padding: 0 0.85rem;
   background: transparent;
   border: 0;
   border-inline: 1px solid var(--workspace-divider);
 }
-.management nav .club small {display:none}
-.management nav .club strong {margin: 0; font-size: .83rem; white-space:nowrap}
-.management nav .club .crest {width:1.85rem;height:1.85rem;margin:0;object-fit:contain}
-.management nav button,.management nav button.nav-subitem {
-  width: auto;
-  flex: none;
-  gap: .4rem;
-  min-height: 2rem;
-  padding: .55rem clamp(.55rem, .8vw, 1.15rem);
-  border-radius: 0;
-  font-size: .84rem;
+.management nav .club small {
+  display: none;
+}
+.management nav .club strong {
+  margin: 0;
+  font-size: 0.83rem;
   white-space: nowrap;
 }
-.management nav button span {display:inline}
+.management nav .club .crest {
+  width: 1.85rem;
+  height: 1.85rem;
+  margin: 0;
+  object-fit: contain;
+}
+.management nav button,
+.management nav button.nav-subitem {
+  width: auto;
+  flex: none;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding: 0.55rem clamp(0.55rem, 0.8vw, 1.15rem);
+  border-radius: 0;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+.management nav button span {
+  display: inline;
+}
 .management nav button[aria-current] {
   color: var(--workspace-ink);
   background: #e4f1ff0a;
@@ -71,101 +85,317 @@ body:has(.management) {
 .management .toolbar {
   min-height: 2.8rem;
   height: auto;
-  gap: .65rem;
-  padding: .3rem var(--workspace-gutter);
+  gap: 0.65rem;
+  padding: 0.3rem var(--workspace-gutter);
   background: var(--workspace-base);
 }
-.management .toolbar button {min-height: 2rem;font-size:.78rem;gap:.4rem}
-.workspace-file-actions {display:flex;align-items:center;gap:.35rem}
-.workspace-file-actions button {
-  padding:.2rem .45rem;
-  background:transparent!important;
-  border-color:transparent!important;
-  white-space:nowrap;
+.management .toolbar button {
+  min-height: 2rem;
+  font-size: 0.78rem;
+  gap: 0.4rem;
 }
-.management .quick {background:#171717;border-color:var(--workspace-divider)}
-.management .quick input {min-height:2rem}
-.management button:focus-visible,.work :is(button,input,select):focus-visible,.dashboard button:focus-visible {
+.workspace-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.workspace-file-actions button {
+  padding: 0.2rem 0.45rem;
+  background: transparent !important;
+  border-color: transparent !important;
+  white-space: nowrap;
+}
+.management .quick {
+  background: #171717;
+  border-color: var(--workspace-divider);
+}
+.management .quick input {
+  min-height: 2rem;
+}
+.management button:focus-visible,
+.work :is(button, input, select):focus-visible,
+.dashboard button:focus-visible {
   outline: 2px solid var(--club-accent, #bebebe);
   outline-offset: 2px;
 }
-.management nav button,.studio-destinations button {
-  transition: background-color 150ms ease-out,color 150ms ease-out;
+.management nav button,
+.studio-destinations button {
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
 }
-.work h1,.dashboard h1,.team-hub h2 {text-wrap:balance}
-.work p,.dashboard p {text-wrap:pretty}
-.work td,.dashboard td,.stat-snapshot strong {font-variant-numeric:tabular-nums}
-.rotation-slide {animation-duration: 220ms;animation-timing-function:cubic-bezier(.2,.65,.35,1)}
+.work h1,
+.dashboard h1,
+.team-hub h2 {
+  text-wrap: balance;
+}
+.work p,
+.dashboard p {
+  text-wrap: pretty;
+}
+.work td,
+.dashboard td,
+.stat-snapshot strong {
+  font-variant-numeric: tabular-nums;
+}
+.rotation-slide {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.65, 0.35, 1);
+}
 .viewport-overview .clubHeader {
-  background:linear-gradient(100deg,color-mix(in srgb,var(--club-accent) 17%,#171717),#101010 70%);
-  border:0;border-bottom:1px solid var(--workspace-divider);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--club-accent) 17%, #171717),
+    #101010 70%
+  );
+  border: 0;
+  border-bottom: 1px solid var(--workspace-divider);
 }
-.viewport-overview .clubHeader small,.work > small {color:var(--workspace-muted)}
-.matchup-leader-row button:focus-visible {position:relative;z-index:1}
-.overview-watch h2 {font-size:var(--feature-size,1.25rem)}
-.overview-leader-list {margin:0;padding:0;list-style:none}
+.viewport-overview .clubHeader small,
+.work > small {
+  color: var(--workspace-muted);
+}
+.matchup-leader-row button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+.overview-watch h2 {
+  font-size: var(--feature-size, 1.25rem);
+}
+.overview-leader-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .overview-leader-list button {
-  display:grid;grid-template-columns:1.05rem clamp(1.65rem,3.5dvh,3rem) minmax(0,1fr) auto;
-  align-items:center;gap:.45rem;width:100%;min-height:clamp(2.4rem,5dvh,4.6rem);
-  background:transparent;border:0;border-bottom:1px solid var(--workspace-divider);
-  border-radius:0;padding:.25rem .15rem;text-align:left;
+  display: grid;
+  grid-template-columns: 1.05rem clamp(1.65rem, 3.5dvh, 3rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: clamp(2.4rem, 5dvh, 4.6rem);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--workspace-divider);
+  border-radius: 0;
+  padding: 0.25rem 0.15rem;
+  text-align: left;
 }
-.overview-leader-list button:hover {background:#ffffff0a}
-.overview-leader-list button > span:nth-child(3) {display:grid;min-width:0}
-.overview-leader-list :is(strong,small) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.overview-leader-list small {color:var(--workspace-muted);letter-spacing:0;font-size:.7rem}
-.overview-leader-list b {font-size:clamp(.95rem,1.5dvh,1.35rem);text-align:right}
-.overview-leader-list .avatar {width:100%;height:auto;aspect-ratio:1}
-@media(max-width:70rem) {
-  .management nav .club strong,.workspace-file-actions button span {display:none}
+.overview-leader-list button:hover {
+  background: #ffffff0a;
 }
-@media(max-width:43rem) {
-  .management .toolbar {flex-wrap:wrap}
-  .management .toolbar .crumb {flex-basis:100%}
-  .management .toolbar .quick {flex:1;min-width:8rem}
-  .management .toolbar .quick input {min-width:0;width:100%}
+.overview-leader-list button > span:nth-child(3) {
+  display: grid;
+  min-width: 0;
 }
-@media(prefers-reduced-motion:reduce) {
-  .management nav button,.studio-destinations button {transition:none}
-  .rotation-slide {animation:none}
+.overview-leader-list :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-leader-list small {
+  color: var(--workspace-muted);
+  letter-spacing: 0;
+  font-size: 0.7rem;
+}
+.overview-leader-list b {
+  font-size: clamp(0.95rem, 1.5dvh, 1.35rem);
+  text-align: right;
+}
+.overview-leader-list .avatar {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+@media (max-width: 70rem) {
+  .management nav .club strong,
+  .workspace-file-actions button span {
+    display: none;
+  }
+}
+@media (max-width: 43rem) {
+  .management .toolbar {
+    flex-wrap: wrap;
+  }
+  .management .toolbar .crumb {
+    flex-basis: 100%;
+  }
+  .management .toolbar .quick {
+    flex: 1;
+    min-width: 8rem;
+  }
+  .management .toolbar .quick input {
+    min-width: 0;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .management nav button,
+  .studio-destinations button {
+    transition: none;
+  }
+  .rotation-slide {
+    animation: none;
+  }
 }
 
 /* Consistent content rails for wide workspaces. */
-.viewport-workspace,.roster-screen {padding-top:clamp(.6rem,1.2dvh,1.15rem)}
-.data-split {grid-template-columns:minmax(0,3fr) minmax(14rem,1fr)}
+.viewport-workspace,
+.roster-screen {
+  padding-top: clamp(0.6rem, 1.2dvh, 1.15rem);
+}
+.data-split {
+  grid-template-columns: minmax(0, 3fr) minmax(14rem, 1fr);
+}
 .data-preview {
-  padding:clamp(.7rem,1.45vw,1.8rem);
-  border:0;border-top:2px solid var(--club-accent);
-  background:linear-gradient(140deg,color-mix(in srgb,var(--club-accent) 22%,#1a1a1a),#111111 78%);
+  padding: clamp(0.7rem, 1.45vw, 1.8rem);
+  border: 0;
+  border-top: 2px solid var(--club-accent);
+  background: linear-gradient(
+    140deg,
+    color-mix(in srgb, var(--club-accent) 22%, #1a1a1a),
+    #111111 78%
+  );
 }
-.data-preview h2 {margin:.22em 0;font-size:clamp(1.25rem,2vw,2.5rem);line-height:1.06}
-.data-preview-identity {display:grid;grid-template-columns:minmax(3rem,1fr) minmax(0,1.35fr);align-items:end;gap:.7rem}
-.data-preview-identity .avatar {width:100%;height:auto;aspect-ratio:1;border-radius:0}
-.data-preview-identity .avatar img {width:100%;height:100%;object-fit:cover}
-.data-preview-identity h2 {overflow-wrap:anywhere}
-.data-preview-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin:1rem 0}
-.data-preview-metrics > div {border-top:1px solid var(--workspace-divider);padding-top:.4rem;min-width:0}
-.data-preview-metrics dt {color:var(--workspace-muted);font-size:.75rem}
-.data-preview-metrics dd {margin:0;font-size:clamp(.95rem,1.35vw,1.6rem);font-weight:800;overflow-wrap:anywhere}
-.result-preview-teams {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:.8rem 0}
-.result-preview-teams > div {display:grid;justify-items:center;align-content:start;text-align:center;gap:.35rem;min-width:0}
-.result-preview-teams .crest {width:clamp(2.8rem,6.8dvh,6rem);height:clamp(2.8rem,6.8dvh,6rem);object-fit:contain}
-.result-preview-teams strong {font-size:clamp(1.4rem,3.5dvh,3.4rem);line-height:1}
-.viewport-sheet :is(th,td),.roster-main .sheet :is(th,td) {vertical-align:middle}
-.viewport-sheet :is(th,td):first-child,.roster-main .sheet :is(th,td):first-child {text-align:left}
-.viewport-sheet td:first-child button,.roster-main .sheet td:first-child button {text-align:left}
-.roster-pages {min-height:2.45rem;font-variant-numeric:tabular-nums}
+.data-preview h2 {
+  margin: 0.22em 0;
+  font-size: clamp(1.25rem, 2vw, 2.5rem);
+  line-height: 1.06;
+}
+.data-preview-identity {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) minmax(0, 1.35fr);
+  align-items: end;
+  gap: 0.7rem;
+}
+.data-preview-identity .avatar {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+.data-preview-identity .avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.data-preview-identity h2 {
+  overflow-wrap: anywhere;
+}
+.data-preview-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.data-preview-metrics > div {
+  border-top: 1px solid var(--workspace-divider);
+  padding-top: 0.4rem;
+  min-width: 0;
+}
+.data-preview-metrics dt {
+  color: var(--workspace-muted);
+  font-size: 0.75rem;
+}
+.data-preview-metrics dd {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.35vw, 1.6rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.result-preview-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0.8rem 0;
+}
+.result-preview-teams > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.result-preview-teams .crest {
+  width: clamp(2.8rem, 6.8dvh, 6rem);
+  height: clamp(2.8rem, 6.8dvh, 6rem);
+  object-fit: contain;
+}
+.result-preview-teams strong {
+  font-size: clamp(1.4rem, 3.5dvh, 3.4rem);
+  line-height: 1;
+}
+.viewport-sheet :is(th, td),
+.roster-main .sheet :is(th, td) {
+  vertical-align: middle;
+}
+.viewport-sheet :is(th, td):first-child,
+.roster-main .sheet :is(th, td):first-child {
+  text-align: left;
+}
+.viewport-sheet td:first-child button,
+.roster-main .sheet td:first-child button {
+  text-align: left;
+}
+.roster-pages {
+  min-height: 2.45rem;
+  font-variant-numeric: tabular-nums;
+}
 .studio-page .studio-destinations button {
-  position:relative;display:grid;align-content:center;justify-items:start;gap:.55rem;
-  min-height:clamp(10rem,32dvh,27rem);
-  background:linear-gradient(145deg,color-mix(in srgb,var(--club-accent) 18%,#181818),#101010 80%);
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 0.55rem;
+  min-height: clamp(10rem, 32dvh, 27rem);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--club-accent) 18%, #181818),
+    #101010 80%
+  );
 }
-.studio-page .studio-destinations button:hover {background:color-mix(in srgb,var(--club-accent) 18%,#1b1b1b)}
-.studio-destination-icon {width:clamp(1.6rem,4dvh,4rem);height:auto;color:var(--club-accent)}
-.studio-destinations .studio-destination-description {font-size:clamp(.8rem,1.4dvh,1.15rem);color:var(--workspace-muted);line-height:1.35}
-.studio-destination-arrow {position:absolute;top:1rem;right:1rem;color:var(--club-accent)}
-.settings-layout,.online-layout {border-top:1px solid var(--workspace-divider);margin-top:var(--workspace-space,1rem)}
-.settings-layout .settings-group,.online-layout > section {padding-inline:clamp(.55rem,1vw,1.25rem)}
-.settings-layout .settings-group:first-child,.online-connect {background:linear-gradient(130deg,color-mix(in srgb,var(--club-accent) 12%,#171717),transparent 76%)}
-.roster-screen .line-preview-player[draggable="true"]:hover {background:color-mix(in srgb,var(--club-accent) 11%,#161616)}
-@media(max-width:62rem) {.data-split {grid-template-columns:minmax(0,1fr)}}
+.studio-page .studio-destinations button:hover {
+  background: color-mix(in srgb, var(--club-accent) 18%, #1b1b1b);
+}
+.studio-destination-icon {
+  width: clamp(1.6rem, 4dvh, 4rem);
+  height: auto;
+  color: var(--club-accent);
+}
+.studio-destinations .studio-destination-description {
+  font-size: clamp(0.8rem, 1.4dvh, 1.15rem);
+  color: var(--workspace-muted);
+  line-height: 1.35;
+}
+.studio-destination-arrow {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  color: var(--club-accent);
+}
+.settings-layout,
+.online-layout {
+  border-top: 1px solid var(--workspace-divider);
+  margin-top: var(--workspace-space, 1rem);
+}
+.settings-layout .settings-group,
+.online-layout > section {
+  padding-inline: clamp(0.55rem, 1vw, 1.25rem);
+}
+.settings-layout .settings-group:first-child,
+.online-connect {
+  background: linear-gradient(
+    130deg,
+    color-mix(in srgb, var(--club-accent) 12%, #171717),
+    transparent 76%
+  );
+}
+.roster-screen .line-preview-player[draggable="true"]:hover {
+  background: color-mix(in srgb, var(--club-accent) 11%, #161616);
+}
+@media (max-width: 62rem) {
+  .data-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

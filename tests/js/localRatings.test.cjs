@@ -38,7 +38,14 @@ test("local ratings use the displayed scale once and retain draw skill", async (
     assert.ok(ratings.skating > ratings.shooting);
   }
   // A flat source winger should not receive a shooting bonus over puck control.
-  const flat = { ...row, overall: "82", Speed: "82", Acceleration: "82", Agility: "82", Passing: "82" };
+  const flat = {
+    ...row,
+    overall: "82",
+    Speed: "82",
+    Acceleration: "82",
+    Agility: "82",
+    Passing: "82",
+  };
   const base = localRatings(flat, "RW").ratings;
   const sniper = localRatings({ ...flat, "Wrist shot accuracy": "98" }, "RW").ratings;
   assert.equal(base.shooting, base.puck);
@@ -82,7 +89,18 @@ test("a rated reserve earns a place before ability assignment and survives a sav
           j,
         ].join(),
       );
-      ratings.push([id, j === 3 ? "2006-01-01" : "2000-01-01", id, j === 3 ? 94 : 78, "Right", 82, 81, 80].join());
+      ratings.push(
+        [
+          id,
+          j === 3 ? "2006-01-01" : "2000-01-01",
+          id,
+          j === 3 ? 94 : 78,
+          "Right",
+          82,
+          81,
+          80,
+        ].join(),
+      );
     }
   }
   const art = artFrom({
@@ -119,7 +137,7 @@ test("a rated reserve earns a place before ability assignment and survives a sav
   const star = Object.values(l.players).find((p) => p.name === "Test 3");
   assert.equal(star.status, "club");
   assert.ok(star.contract.entry);
-  assert.equal(star.contract.salary, Math.round(l.config.cap * 0.0095 / 25000) * 25000);
+  assert.equal(star.contract.salary, Math.round((l.config.cap * 0.0095) / 25000) * 25000);
   const { payroll } = await import(f + "market.mts");
   for (const club of l.clubs) {
     const { used } = payroll(l, club.id);
@@ -134,8 +152,16 @@ test("a rated reserve earns a place before ability assignment and survives a sav
 
 test("rated young stars have room while veterans keep their current ceiling", async () => {
   const { makePlayer } = await import(f + "create.mts");
-  const ratings = { skating: 94, shooting: 94, passing: 94, puck: 94, defence: 94,
-    physical: 94, faceoffs: 94, goaltending: 12 };
+  const ratings = {
+    skating: 94,
+    shooting: 94,
+    passing: 94,
+    puck: 94,
+    defence: 94,
+    physical: 94,
+    faceoffs: 94,
+    goaltending: 12,
+  };
   for (let rng = 1; rng <= 20; rng++) {
     const at = (age) => makePlayer({ rng, serial: 0 }, "C", 94, age, "2026-09-15", ratings);
     assert.ok(at(22).potential > 94);
