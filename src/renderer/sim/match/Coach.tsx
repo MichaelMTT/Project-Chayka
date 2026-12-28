@@ -1,3 +1,4 @@
+import { rememberPlayback } from "./preferences.mts";
 import { useState, type ReactNode } from "react";
 import {
   checkLines,
@@ -245,7 +246,10 @@ export function Coach({
             <input
               type="checkbox"
               checked={match.whistles}
-              onChange={(e) => match.setWhistles(e.target.checked)}
+              onChange={(e) => {
+                match.setWhistles(e.target.checked);
+                rememberPlayback({ whistles: e.target.checked });
+              }}
             />
             Pause at whistles
           </label>
