@@ -68,6 +68,7 @@ function legacyReport(p: Player, known: number): Report {
     ceiling = range(p.potential, unseen.ceiling, 2);
   const learns = known < TELLS ? null : learningWord(learning(p));
   return ranked(known, {
+    estimate: [(now[0] + now[1]) / 2, (ceiling[0] + ceiling[1]) / 2],
     now,
     ceiling,
     learns,
@@ -76,15 +77,22 @@ function legacyReport(p: Player, known: number): Report {
   });
 }
 
-function ranked(known: number, view: Omit<Report, "known" | "rank">): Report {
-  const { now, ceiling, learns } = view;
+/**
+ * Ranks on what the scouts think, now and at the peak. The ranges cannot: near 99 they are pushed
+ * back onto the scale, so the best prospects would all rank alike.
+ */
+function ranked(
+  known: number,
+  { estimate, ...view }: Omit<Report, "known" | "rank"> & { estimate: [number, number] },
+): Report {
+  const { learns } = view;
   return {
     ...view,
     known: Math.round(known),
     // Learning moves a ceiling by several points until 24, up or down.
     rank:
-      (now[0] + now[1]) * 0.35 +
-      (ceiling[0] + ceiling[1]) * 0.65 +
+      estimate[0] * 0.7 +
+      estimate[1] * 1.3 +
       (learns === "Quickly" ? 4 : learns === "Slowly" ? -4 : 0),
   };
 }

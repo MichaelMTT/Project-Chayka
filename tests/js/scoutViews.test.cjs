@@ -329,3 +329,26 @@ test("learning shows as soon as the page says enough is scouted", async () => {
   assert.equal(r.known, x.TELLS);
   assert.notEqual(r.learns, null);
 });
+
+test("the ranking tells the best prospects apart where their ranges end at 99", async () => {
+  const x = await load(),
+    l = league(x);
+  const [a, b] = x.prospects(l);
+  const today = l.date;
+  const see = (p, peak) => {
+    (l.scouting.views ??= {})[p.id] = { scout: [today, today, 65, peak, 0, 1, 65, 70] };
+    l.scouting.knowledge[p.id] = 70;
+    return x.report(l, p);
+  };
+  const good = see(a, 95),
+    best = see(b, 99);
+  assert.deepEqual(best.ceiling, good.ceiling);
+  assert.equal(best.ceiling[1], 99);
+  assert.ok(best.rank > good.rank);
+  assert.ok(!("estimate" in best), "the page gets the range, not the number behind it");
+  // Away from the ends of the scale the ranking follows the middle of the ranges, as before.
+  const plain = see(a, 75);
+  const middle =
+    (plain.now[0] + plain.now[1]) * 0.35 + (plain.ceiling[0] + plain.ceiling[1]) * 0.65;
+  assert.ok(Math.abs(plain.rank - middle) <= 1.1, `${plain.rank} against ${middle}`);
+});

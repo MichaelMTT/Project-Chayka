@@ -142,6 +142,7 @@ export function baseline(l: League, p: Player) {
   const { rating, ...half } = model.baseline;
   const { now, peak } = estimate(l, p, "public", rating, 0, 1);
   return {
+    estimate: [now, peak] as [number, number],
     now: scoutRange(now, half.now),
     ceiling: scoutRange(peak, half.peak),
     learns: null,
@@ -209,11 +210,10 @@ export function combineViews(
     c.min,
     c.max,
   );
+  const now = mean((v) => v.now);
   return {
-    now: scoutRange(
-      mean((v) => v.now),
-      model.now * half,
-    ),
+    estimate: [now, peak] as [number, number],
+    now: scoutRange(now, model.now * half),
     ceiling: scoutRange(peak, half),
     learns: tells ? learningWord(mean((v) => v.learns) / model.learns.precision) : null,
     confidence: confidenceWord(score),
