@@ -260,7 +260,7 @@ export type Config = {
   /** Varied: `capGrowth` is the average, and each year differs. Left out means the same every year. */
   nhlRules?: boolean;
   clubIdentity?: boolean;
-  officeVersion?: 1 | 2;
+  officeVersion?: 1 | 2 | 3;
   capPath?: "Steady" | "Varied";
   /** Lets the user change contracts directly */
   commissioner?: boolean;
@@ -437,6 +437,15 @@ export type Office = {
     stage: "Game 20" | "Midseason" | "Trade deadline" | "Final";
     text: string;
   }[];
+  sales?: {
+    mode: "Delegated" | "Access" | "Renewals" | "Premium";
+    sold: number;
+    memberPrice: number;
+    priceSum: number;
+    dates: number;
+    approved: number;
+    protectedStaff: number;
+  };
   youthGames?: number;
   /** Ticket price against the usual one */
   price: number;
@@ -457,7 +466,7 @@ export type Office = {
   home: { id: string; crowd: number; income: number }[];
 };
 export type League = {
-  schema: 9;
+  schema: 10;
   id: string;
   config: Config;
   /** Where the roster came from */

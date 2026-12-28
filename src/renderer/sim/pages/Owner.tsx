@@ -106,7 +106,7 @@ export function Owner({ l }: { l: League }) {
                     <p>
                       The original terms take effect at the first game. Counter for{" "}
                       {money(counterRoom(l))} more room on each season’s financial target. Costs{" "}
-                      {m.cost} trust now and reduces the staff budget.
+                      {m.cost} trust now and can reduce the staff budget.
                     </p>
                     <div className="fx-actions">
                       <button onClick={() => act((x) => acceptMandate(x, false))}>Agree</button>

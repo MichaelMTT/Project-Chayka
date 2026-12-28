@@ -42,6 +42,7 @@ import {
 import { Badge, Spotlight } from "../ui/PlayerCard";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Sure } from "../ui/Sure";
+import { Injuries } from "../ui/Medical";
 import { LineEditor } from "../ui/LineEditor";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
@@ -192,33 +193,7 @@ export function Roster({ l }: { l: League }) {
         </Grid>
       )}
       {tab === "Development" && <Development l={l} />}
-      {tab === "Injuries" && (
-        <Table
-          label="Injuries"
-          // Your club first, then everyone else, because an opponent's injuries matter too.
-          rows={Object.values(l.players)
-            .filter((p) => p.clubId && !healthy(l, p))
-            .sort((a, b) => Number(b.clubId === l.user) - Number(a.clubId === l.user))
-            .map((p) => ({ p }))}
-          id={(r: { p: Player }) => r.p.id}
-          selected={(r) => r.p.clubId === l.user}
-          empty="Everyone in the league is healthy."
-          cols={[
-            nameCol(l),
-            clubCol(l),
-            ...basicCols<{ p: Player }>(l),
-            { key: "what", label: "Injury", text: true, value: (r) => r.p.injury!.description },
-            {
-              key: "back",
-              label: "Expected back",
-              value: (r) => r.p.injury!.until,
-              show: (r) =>
-                shortDate(r.p.injury!.until) +
-                (r.p.injury!.slipped ? ", later than first said" : ""),
-            },
-          ]}
-        />
-      )}
+      {tab === "Injuries" && <Injuries l={l} />}
     </main>
   );
 }

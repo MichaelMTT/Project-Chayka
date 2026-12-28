@@ -6,6 +6,14 @@ Only your club has books. Other clubs keep to the cap and do not run out of mone
 
 **The numbers are design choices**, not measurements. They are shares of the salary cap, so they grow with the league. They were set so that an average club at the usual ticket price ends a season a little above zero.
 
+## Business operations
+
+New careers with more than 40 games delegate ticket policy by default. Staff choose Access, Renewals or Premium from estimated market demand and interest. The GM can select a policy directly or hand it back. Market estimates vary by club and are simulated. They are not published attendance or ticket data.
+
+Season tickets are locked at camp. Each home date recognizes that share at its original price. Single-game sales use the current policy. Changing the policy cannot revise previous gates. Average regular-season prices and interest affect renewals at the next camp. Playoff dates are sold separately.
+
+The staff budget protects opening commitments. During camp or the regular season the owner can authorize another 0.5% of the cap for staff once per season, with trust of 45 or more and four times the request in cash. Only actual salaries use money. The league's player salary cap is independent.
+
 ## Money
 
 | Share of the cap in a season | |

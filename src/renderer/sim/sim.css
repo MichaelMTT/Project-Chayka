@@ -3101,3 +3101,8 @@ form.fx-talks {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* The injured player whose report is shown */
+.fx-minis button[aria-current] {
+  background: #ffffff1a;
+  box-shadow: inset 3px 0 #fff;
+}

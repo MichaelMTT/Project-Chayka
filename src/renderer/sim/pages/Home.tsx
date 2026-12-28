@@ -20,6 +20,7 @@ import {
   threes,
 } from "../franchise/records.mts";
 import { blocker, nextUserGame, linesNow, stageOf, userGame } from "../franchise/season.mts";
+import { backText } from "../franchise/medical.mts";
 import type { Game, League, Player, SeasonLine } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { PlayerList, Portrait } from "../ui/PlayerCard";
@@ -236,7 +237,7 @@ export function Home({ l }: { l: League }) {
               list={mineOut}
               about={(p) =>
                 p.injury
-                  ? `${p.injury.description}, back ${shortDate(p.injury.until)}`
+                  ? `${p.injury.description}, back ${backText(l, p)}`
                   : p.suspension
                     ? `Suspended, ${p.suspension.games} left`
                     : "On waivers"

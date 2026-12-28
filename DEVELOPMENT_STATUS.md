@@ -4,9 +4,11 @@ Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching
 
 M34 follows beta.22. New careers set owner targets after the market is known, use actual playoff qualification and retain youth games earned on the club. Existing careers keep their prior rules. The shared plan lists the remaining ownership and business work.
 
-M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 is next in `franchise/office.mts` and the Finances page. `node scripts/ownerlab.mjs` shows one optimal price and four starts over the staff budget.
+M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 delegates ticket pricing and adds a seasonal staff investment request. M49 is next. Trace the roster limit reported in `scripts/careerlab.mjs` through `franchise/season.mts` and `franchise/clubs.mts`.
 
 ## Works, and was checked
+
+- M36 passed typecheck, 547 tests and smoke. Finances fit at four window sizes with and without pictures. Checked the policy and investment controls. On 128 supplied starts, staff chose Access 60 times, Renewals 32 and Premium 36. Four staff budget shortfalls fell to zero. Markets are simulated and have not been calibrated against club financial records.
 
 - M35 passed typecheck, 544 tests, smoke and the Owner page at four sizes with and without pictures. The 128-start audit went from 12 direction conflicts and six youth goals without eligible active players to zero of each. Three seeds finished three 84-game seasons each. Seed 1 reports rid above the roster limit at rollover, also reproduced on beta.25. See M49. No full season played by hand.
 
@@ -16,6 +18,7 @@ M42 adds position filters and counts. M35 adds multi-year agreements for new sch
 
 - M32 passed typecheck, 515 tests and the Electron smoke test including a 16-asset proposal and manual save with reload. In six four-season careers, 4,711 games finished without reported problems after correcting same-day waiver claims. Three supplied-roster seasons met CPU payroll limits at both starts. Full keyboard coverage and disk failure recovery remain untested.
 
+- J34, medical reports: `tests/js/medical.test.cjs` checks how often a window holds the day by trainer, that estimates only change at a check, and who may never be cleared early. A simulated season has the same digest as before, apart from the texts of the messages. Looked at in the built app at four window sizes, in a new career and one from an older version. Not tried: a screen reader, the installed app and a full season by hand.
 - J23: `tests/js/gameScreen.test.cjs` checks the quick changes, the assistant's sentences against the game, the numbers before and since a change, and that a game coached this way replays to the same digest. Looked at in the built app at four window sizes, with and without the art folder, live, in a replay and with a recording from an older engine. Not tried: a screen reader and the installed app.
 - The game runs alone: career, roster, lines, trades, contracts, draft, free agency, playoffs, affiliate, analytics, 2D game view, export and import.
 - Since 0.1.0: the new rating scale, clubs that judge by lineup, finances, owner goals, inbox, calendar, draft page, extra attacker, moments, notes after a game, prospect leagues and the world juniors. What was tried for each is in its pull request, linked in `docs/archive/TEAM_PLAN_TO_0.5.4.md`.

@@ -58,6 +58,7 @@ import { assistantRoster as arrangeRoster, type Step, stepsText, tend } from "./
 import { markRole, settleMorale } from "./morale.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
 import { setback } from "./injuries.mts";
+import { backText } from "./medical.mts";
 import { capForecast, forecastDay, forecastText, moveCap } from "./salaryCap.mts";
 import { repairLines, setupFor } from "./lines.mts";
 import {
@@ -164,7 +165,13 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
     p.injury.until = addDays(l.date, days);
     p.injury.days = days;
     if (p.clubId === user)
-      tell(l, "Injury", `${p.name} is hurt`, `${x.description}. Out about ${days} days.`, p.id);
+      tell(
+        l,
+        "Injury",
+        `${p.name} is hurt`,
+        `${x.description}. Expected back ${backText(l, p)}.`,
+        p.id,
+      );
   }
   if (game.series) settleSeries(l, game);
   l.engine = r.engine.id;
@@ -283,7 +290,7 @@ function nextDay(l: League) {
           l,
           "Injury",
           `${p.name} needs more time`,
-          `${p.injury!.description}. Out about ${more} days longer, until ${shortDate(p.injury!.until)}.`,
+          `${p.injury!.description}. Now expected back ${backText(l, p)}.`,
           p.id,
         );
     }
