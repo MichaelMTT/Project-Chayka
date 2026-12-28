@@ -1,6 +1,7 @@
 import { ArrowLeftRight, Binoculars, FileText, HeartPulse, Shield, Trophy } from "lucide-react";
-import { clubName, longDate, shortDate } from "../franchise/core.mts";
-import { questionOf, questions } from "../franchise/agenda.mts";
+import { addDays, clubName, longDate, shortDate } from "../franchise/core.mts";
+import { questionOf } from "../franchise/agenda.mts";
+import { briefing, type BriefingItem } from "../franchise/briefing.mts";
 import {
   aroundLeague,
   named,
@@ -27,6 +28,7 @@ import {
 
 const kinds = [
   "All",
+  "Decisions",
   "Unread",
   "Club",
   "League",
@@ -53,6 +55,7 @@ export function Inbox({ l }: { l: League }) {
   const [kind, setKind] = useTab("Inbox", kinds);
   const id = useFranchise((s) => s.tab[open]);
   const unread = l.news.filter((n) => !n.read).length;
+  const week = briefing(l);
   // The newest message is open until another is chosen, and stays unread until then.
   const picked = l.news.find((n) => String(n.id) === id);
   const now = picked;
@@ -61,7 +64,10 @@ export function Inbox({ l }: { l: League }) {
   const shown = now && list.includes(now) ? now : list[0];
   // A tab without a message would only show an empty page.
   const shownKinds = kinds.filter(
-    (k) => k === "All" || k === kind || l.news.some((n) => fits(n, k)),
+    (k) =>
+      k === "All" ||
+      k === kind ||
+      (k === "Decisions" ? week.items.length > 0 : l.news.some((n) => fits(n, k))),
   );
   return (
     <main className="work fx-page">
@@ -70,7 +76,7 @@ export function Inbox({ l }: { l: League }) {
         note={unread ? `${unread} unread` : "Everything is read."}
         tabs={
           <Tabs
-            label="Messages"
+            label="Inbox"
             list={shownKinds}
             value={kind}
             onChange={setKind}
@@ -82,7 +88,11 @@ export function Inbox({ l }: { l: League }) {
           <button onClick={() => act((x) => read(x, () => true))}>Mark all as read</button>
         )}
       </Top>
-      {list.length ? (
+      {kind === "Decisions" ? (
+        <Panel title="This week" className="fx-fill">
+          <BriefingList l={l} items={[...week.items, ...week.overflow]} next={week.next} />
+        </Panel>
+      ) : list.length ? (
         <div className="fx-grid fx-inbox">
           <ul className="fx-mail" aria-label="Messages" tabIndex={-1}>
             {list.map((n) => (
@@ -249,23 +259,35 @@ function Linked(o: { l: League; text: string; players: Player[]; clubs: Club[] }
     ),
   );
 }
-/** The top of the home page: what waits for an answer, then the newest messages */
+/** The top of the home page: this week's decisions, then the newest messages */
 export function HomeInbox({ l }: { l: League }) {
   const unread = l.news.filter((n) => !n.read).length,
-    waiting = questions(l);
+    week = briefing(l);
+  // Calendar can open the trade desk. Other decisions need the controls or links in Inbox.
+  const calendar = week.overflow.every((item) => item.id === "deadline");
   return (
     <Panel
       className="fx-homebox"
       title={<>Inbox {unread > 0 && <span className="fx-count">{unread}</span>}</>}
-      more={<button onClick={() => openPage("Inbox")}>All messages</button>}
+      more={<button onClick={() => openPage("Inbox", "All")}>All messages</button>}
     >
-      {waiting.length > 0 && (
-        <div className="fx-answers">
-          {waiting.map((q) => (
-            <Answer key={q.id} l={l} q={q} />
-          ))}
-        </div>
-      )}
+      <section aria-labelledby="home-briefing">
+        <h3 id="home-briefing">
+          This week{" "}
+          {week.items.length > 1 && (
+            <span className="fx-count">{week.items.length + week.more}</span>
+          )}
+        </h3>
+        <BriefingList l={l} items={week.items} next={week.next} />
+        {week.more > 0 && (
+          <button
+            className="fx-name"
+            onClick={() => (calendar ? openPage("Calendar") : openPage("Inbox", "Decisions"))}
+          >
+            {week.more} more in {calendar ? "Calendar" : "Inbox"}
+          </button>
+        )}
+      </section>
       <div>
         <Latest
           l={l}
@@ -281,6 +303,50 @@ export function HomeInbox({ l }: { l: League }) {
         />
       </div>
     </Panel>
+  );
+}
+function BriefingList({
+  l,
+  items,
+  next,
+}: {
+  l: League;
+  items: BriefingItem[];
+  next: ReturnType<typeof briefing>["next"];
+}) {
+  if (!items.length)
+    return (
+      <p className="fx-muted">
+        Nothing to decide this week.{next && ` Next: ${next.short}, ${shortDate(next.date)}.`}
+      </p>
+    );
+  const tomorrow = addDays(l.date, 1);
+  return (
+    <div className="fx-answers">
+      {items.map((item) => {
+        const when = item.until === l.date ? "today" : item.until === tomorrow ? "tomorrow" : "";
+        const note = (
+          <p className="fx-muted">
+            Last day <time dateTime={item.until}>{shortDate(item.until)}</time>
+            {when && ` (${when})`}. {item.reason}
+          </p>
+        );
+        return "question" in item ? (
+          <div className="fx-briefing-answer" key={item.id}>
+            {note}
+            <Answer l={l} q={item.question} />
+          </div>
+        ) : (
+          <article className="fx-answer" key={item.id}>
+            <h3>{item.name}</h3>
+            {note}
+            <div className="fx-actions">
+              <button onClick={() => openSubject(item.about)}>{item.button}</button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
   );
 }
 function Latest(o: { l: League; title: string; list: News[]; none: string }) {
