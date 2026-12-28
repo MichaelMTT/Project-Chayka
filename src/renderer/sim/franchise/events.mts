@@ -2,9 +2,10 @@ import { clubOf, daysBetween } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { combinations } from "./postseason.mts";
 import { standings } from "./records.mts";
-import { turns } from "./scouting.mts";
+import { onClock, turns, type Turn } from "./scouting.mts";
+import { evenly } from "./scoutViews.mts";
 import { homeIce } from "./season.mts";
-import type { Game, League, Series } from "./types.mts";
+import type { Game, League, Player, Series } from "./types.mts";
 
 /*
  * What the season is about right now, for Home. Everything here is read from the career.
@@ -112,7 +113,7 @@ export function seriesView(l: League, s: Series) {
     }
   }
   const scorers = [...book.values()].sort(
-    (a, b) => b.g + b.a - a.g - a.a || b.g - a.g || (a.id < b.id ? -1 : 1),
+    (a, b) => b.g + b.a - a.g - a.a || b.g - a.g || evenly(a.id, b.id),
   );
   return { games, goals, shots, overtime: extra, scorers, next: known.find((g) => !g.result) };
 }
@@ -165,6 +166,25 @@ export const movedText = (x: LotteryPick) => {
   const by = x.before - x.place;
   return by > 0 ? `Up ${by}` : by < 0 ? `Down ${-by}` : "Same place";
 };
+// Draft board
+export type BoardPick = Turn & { state: "made" | "now" | "later"; player?: Player };
+/** Every pick of a round, with who was taken */
+export function roundBoard(l: League, round: number): BoardPick[] {
+  const made = l.draft?.made ?? [];
+  return turns(l)
+    .filter((t) => t.round === round)
+    .map((t) => ({
+      ...t,
+      state: t.overall <= made.length ? "made" : t.overall === made.length + 1 ? "now" : "later",
+      player: l.players[made[t.overall - 1]?.playerId],
+    }));
+}
+/** The user's next pick after the one on the clock, and how many picks other clubs make first */
+export function nextTurn(l: League) {
+  const clock = onClock(l);
+  const turn = clock && turns(l).find((t) => t.overall > clock.overall && t.clubId === l.user);
+  return turn && { turn, wait: turn.overall - clock.overall };
+}
 /** The club's own picks in the draft of this summer */
 export const picksNow = (l: League, clubId: string) =>
   l.picks.filter((k) => k.year === l.season + 1 && k.owner === clubId);

@@ -131,3 +131,32 @@ test("Home follows the season", async () => {
   const states = x.summer({ ...l, phase: "Draft" }).map((m) => m.state);
   assert.deepEqual(states, ["done", "now", "next", "later", "later"]);
 });
+
+test("the board shows a round pick by pick", async () => {
+  const x = await load();
+  const l = small(x);
+  const picks = small(x);
+  x.openDraft(picks);
+  picks.user = x.turns(picks)[3].clubId;
+  let n = picks;
+  const states = () => x.roundBoard(n, 1).map((t) => t.state);
+  assert.deepEqual(states().slice(0, 2), ["now", "later"]);
+  assert.equal(x.nextTurn(n).wait, 3);
+  for (let i = 1; i <= 3; i++) {
+    n = x.nextPick(n);
+    assert.equal(n.draft.made.length, i, "one pick at a time");
+  }
+  assert.deepEqual(states().slice(0, 5), ["made", "made", "made", "now", "later"]);
+  assert.throws(() => x.nextPick(n), /on the clock/);
+  // One at a time gives the same draft as all at once
+  assert.deepEqual(n.draft.made, x.runDraft(picks).draft.made);
+  assert.deepEqual(
+    x
+      .roundBoard(n, 1)
+      .slice(0, 3)
+      .map((t) => t.player.id),
+    n.draft.made.map((m) => m.playerId),
+  );
+  assert.equal(x.roundBoard(l, 1).length, 0, "no board before the draft");
+  assert.equal(x.nextTurn(x.runDraft(picks, true)), undefined);
+});

@@ -1521,3 +1521,82 @@ table.fx-spread {
 .fx-table th[data-text] {
   text-align: left;
 }
+/* The draft board */
+.work.fx-page section.fx-event.fx-draftclock {
+  min-height: 5.2rem;
+  padding-block: 0.5rem;
+}
+.fx-draftclock .fx-crest {
+  width: min(4.4rem, 9vh);
+}
+.fx-draftclock .fx-event-do {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.fx-round {
+  display: grid;
+  height: 100%;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.fx-round li {
+  display: grid;
+  grid-template-columns: 1.6rem auto minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+  max-height: 5.2rem;
+  padding: 0.15rem 0.5rem;
+  background: #ffffff0d;
+}
+.fx-round li > b {
+  color: var(--bl-muted);
+  font: 800 1.2rem/1 var(--bl-display);
+}
+.fx-round li > div {
+  display: grid;
+  min-width: 0;
+}
+.fx-round li > div > * {
+  display: block;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-round .fx-dot {
+  display: none;
+}
+@media (max-width: 1180px) {
+  .fx-round .fx-first {
+    display: none;
+  }
+  .fx-round .fx-dot {
+    display: inline;
+  }
+  .fx-round li {
+    grid-template-columns: 1.3rem auto minmax(0, 1fr);
+    gap: 0.35rem;
+    padding-inline: 0.35rem;
+  }
+}
+.fx-round small {
+  color: var(--bl-muted);
+}
+.fx-round li[data-mine] {
+  background: #f3f3f4;
+  color: #000;
+}
+.fx-round li[data-mine] :is(b, small) {
+  color: #444;
+}
+.fx-round li[data-state="now"] {
+  outline: 2px solid var(--club-accent);
+  outline-offset: -2px;
+}
