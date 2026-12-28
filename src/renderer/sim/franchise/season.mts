@@ -368,6 +368,11 @@ function nextDay(l: League) {
     l.phase = "Regular season";
     tell(l, "League", "Opening night", `The ${l.season} season starts today.`);
   }
+  // A returning player counts again in the last week of an injury. Camp has no
+  // games to trigger the usual roster check between cuts and opening night.
+  if (l.phase === "Training camp" && l.config.nhlRules)
+    for (const { id } of l.clubs)
+      if (id !== l.user && spare(l, id)) upkeep(l, id);
   // Relief for a long injury ends before the player is back, often on a day the club does not play.
   if (l.phase === "Regular season" || l.phase === "Playoffs")
     for (const { id } of l.clubs)

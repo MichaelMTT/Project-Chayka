@@ -574,3 +574,27 @@ test("buyouts do not feed on themselves over the years", async () => {
   assert.ok(dead - before < l.config.cap * 0.15, `${dead - before} more`);
   assert.ok(space >= 0, String(space));
 });
+
+test("M49: a player counts again during camp before his injury clears, even on a day off", async () => {
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  l.phase = "Training camp";
+  l.date = x.seasonDates(l.season).camp;
+  const hurt = x.roster(l, id).find((p) => p.position !== "G");
+  hurt.injury = { description: "Wrist", until: x.addDays(l.date, 7) };
+  const extras = x.roster(l, id, "minors").filter((p) => ["LW", "RW", "C"].includes(p.position));
+  while (x.payroll(l, id).count < l.config.roster) extras.pop().status = "club";
+  assert.equal(x.payroll(l, id).count, l.config.roster);
+  const n = (await x.advance(l, quickEngine, "day")).league;
+  assert.equal(n.date, x.addDays(l.date, 1));
+  assert.equal(n.players[hurt.id].status, "club");
+  assert.ok(n.players[hurt.id].injury);
+  assert.equal(x.payroll(n, id).count, n.config.roster);
+  assert.ok(x.repairLines(n, x.clubOf(n, id)).lines);
+  assert.deepEqual(
+    x.roster(n, n.user).map((p) => p.id),
+    x.roster(l, l.user).map((p) => p.id),
+  );
+});
