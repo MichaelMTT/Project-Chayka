@@ -367,3 +367,60 @@ test("M35: playing the calendar accepts the default and records the checkpoints"
     ["Game 20", "Midseason", "Trade deadline"],
   );
 });
+
+test("M36: staff choose different policies, sold seats stay fixed, and the GM can leave prices alone", async () => {
+  const x = await load(),
+    l = fullSeason(x);
+  assert.equal(l.office.sales.mode, "Delegated");
+  assert.ok(new Set(l.clubs.map((c) => x.market(l, c.id))).size > 1);
+  const low = x.setPolicy(l, "Access"),
+    high = x.setPolicy(l, "Premium");
+  assert.ok(low.office.price < high.office.price);
+  const gate = x.gateAt(low, low.office.price),
+    expensive = x.gateAt(high, high.office.price);
+  assert.equal(gate.committed, expensive.committed);
+  assert.ok(gate.committed > 0);
+  assert.ok(gate.crowd >= expensive.crowd);
+  const n = (await x.advance(l, x.quickEngine, "month")).league;
+  assert.ok(n.office.home.length);
+  assert.equal(n.office.sales.mode, "Delegated");
+  assert.equal(x.checkLeague(JSON.parse(JSON.stringify(n))).office.sales.sold, l.office.sales.sold);
+  const changed = x.setPolicy(n, "Renewals");
+  assert.deepEqual(changed.office.home, n.office.home);
+  assert.deepEqual(changed.office.book, n.office.book);
+  assert.throws(() => x.setPrice(l, 1.1));
+  const invalid = structuredClone(n);
+  invalid.office.sales.sold = 99999;
+  assert.throws(() => x.checkLeague(invalid));
+});
+test("M36: renewal history changes membership and staff investment is bounded by cash", async () => {
+  const x = await load(),
+    l = fullSeason(x);
+  const cheap = (await x.advance(x.setPolicy(l, "Access"), x.quickEngine, "month")).league,
+    high = (await x.advance(x.setPolicy(l, "Premium"), x.quickEngine, "month")).league;
+  for (const n of [cheap, high]) {
+    assert.ok(n.office.sales.dates > 0);
+    n.season++;
+    x.newBooks(n);
+  }
+  assert.ok(cheap.office.sales.sold > high.office.sales.sold);
+  const before = x.staffBudget(l),
+    cash = x.balance(l.office.book);
+  const agreed = x.requestInvestment(l);
+  assert.ok(x.staffBudget(agreed) > before);
+  assert.equal(agreed.config.cap, l.config.cap);
+  assert.equal(x.balance(agreed.office.book), cash);
+  assert.throws(() => x.requestInvestment(agreed));
+  l.office.book.open = 0;
+  assert.throws(() => x.requestInvestment(l));
+});
+test("M36: beta.27 retains the price slider and the earlier budget", async () => {
+  const x = await load(),
+    l = fullSeason(x);
+  l.schema = 9;
+  l.config.officeVersion = 2;
+  delete l.office.sales;
+  const n = x.checkLeague(x.upgrade(l));
+  assert.equal(n.office.sales, undefined);
+  assert.equal(x.setPrice(n, 0.8).office.price, 0.8);
+});

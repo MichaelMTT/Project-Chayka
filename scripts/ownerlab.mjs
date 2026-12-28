@@ -61,6 +61,7 @@ for (const seed of [1, 2, 3, 4]) {
       usual: x.usualPrice(l),
       fans: at.crowd,
       forecast: at.value,
+      policy: o.sales ? x.policyFor(l, o.sales.mode) : undefined,
       optimal: best.price,
       best: best.value,
       gain: best.value - at.value,
@@ -88,6 +89,9 @@ console.log({
       (a.plan === "Rebuilding" && a.primary !== "place"),
   ).length,
   blockedYouth: results.filter((a) => a.third === "young" && !a.under23).length,
+  delegated: Object.fromEntries(
+    ["Access", "Renewals", "Premium"].map((p) => [p, results.filter((r) => r.policy === p).length]),
+  ),
   prices: new Set(results.map((r) => r.optimal)).size,
   overBudget: results.filter((r) => r.staff > r.budget).length,
 });
