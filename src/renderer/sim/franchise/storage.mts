@@ -168,6 +168,10 @@ export function checkLeague(v: unknown): League {
   if (l.assistant && (!Array.isArray(l.assistant.keep) || !Array.isArray(l.assistant.called)))
     fail("The assistant's list is damaged.");
   const o = l.office;
+  if (l.config.officeVersion !== undefined && l.config.officeVersion !== 1)
+    fail("Unknown owner rules.");
+  if (o && l.config.officeVersion && (!Number.isSafeInteger(o.youthGames) || o.youthGames! < 0))
+    fail("The record of games by young players is damaged.");
   if (
     o &&
     (!o.book?.in ||

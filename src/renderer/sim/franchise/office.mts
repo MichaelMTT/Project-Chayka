@@ -1,6 +1,18 @@
-import { ageOf, clamp, clubOf, daysBetween, hit, money, quality, roster, tell } from "./core.mts";
+import {
+  ageOn,
+  ageOf,
+  clamp,
+  clubOf,
+  daysBetween,
+  hit,
+  money,
+  quality,
+  roster,
+  tell,
+} from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { trait } from "./form.mts";
+import { divisionPairs } from "./postseason.mts";
 import { strength } from "./lift.mts";
 import { standings } from "./records.mts";
 import type { Game, Goal, League, Office, Ledger } from "./types.mts";
@@ -58,6 +70,7 @@ export const usualPrice = (l: League) =>
 /** The books of a career. One from before 0.3.0 opens them on the day it is looked at. */
 export const officeOf = (l: League): Office =>
   l.office ?? {
+    ...(l.config.officeVersion && { youthGames: 0 }),
     price: 1,
     interest: 50,
     trust: 60,
@@ -128,9 +141,15 @@ export function payDay(l: League) {
   o.book.in.league += part(leagueShare(l));
 }
 /** Files the gate of a home game, and what the result does to the interest in the club. */
-export function clubGame(l: League, g: Game) {
+export function clubGame(l: League, g: Game, played: Record<string, { toi: number }> = {}) {
   if (![g.home, g.away].includes(l.user) || !g.result) return;
   const o = (l.office ??= officeOf(l));
+  if (l.config.officeVersion && !g.series)
+    for (const [id, line] of Object.entries(played)) {
+      const p = l.players[id];
+      if (line.toi > 0 && p?.clubId === l.user && ageOn(p.birth, g.date) <= 22)
+        o.youthGames = (o.youthGames ?? 0) + 1;
+    }
   if (g.home === l.user) {
     const gate = gateFor(l, o.price, !!g.series, (trait(g.id, 72) - 0.5) * 0.08);
     o.book.in.tickets += gate.tickets;
@@ -184,10 +203,12 @@ export const gateAt = (l: League, price: number) => gateFor(l, price, false);
 // The owner
 /** Games by the user's players who are 22 or younger */
 export const youngGames = (l: League) =>
-  Object.entries(l.stats).reduce((n, [id, s]) => {
-    const p = l.players[id];
-    return n + (p?.clubId === l.user && ageOf(l, p) <= 22 ? s.gp : 0);
-  }, 0);
+  l.config.officeVersion
+    ? (officeOf(l).youthGames ?? 0)
+    : Object.entries(l.stats).reduce((n, [id, s]) => {
+        const p = l.players[id];
+        return n + (p?.clubId === l.user && ageOf(l, p) <= 22 ? s.gp : 0);
+      }, 0);
 /** Where the user's club finished last season, or 0 in the first one */
 const lastPlace = (l: League) =>
   (l.history[0]?.standings.findIndex((r) => r.clubId === l.user) ?? -1) + 1;
@@ -282,6 +303,13 @@ export function goalNow(l: League, g: Goal): { value: number; text: string; met:
     rows = standings(l),
     place = rows.findIndex((r) => r.clubId === l.user) + 1;
   const make = (value: number, text: string) => ({ value, text, met: value >= g.target });
+  if (
+    l.config.officeVersion &&
+    ["rounds", "place", "playoffs"].includes(g.kind) &&
+    !l.series.length &&
+    !rows.find((r) => r.clubId === l.user)?.gp
+  )
+    return { value: 0, text: "Season has not started", met: false };
   switch (g.kind) {
     case "rounds": {
       const won = l.series.filter((s) => s.winner === l.user).length;
@@ -290,6 +318,18 @@ export function goalNow(l: League, g: Goal): { value: number; text: string; met:
     case "playoffs": {
       const per = l.config.playoffClubs / 2,
         { conference } = clubOf(l, l.user);
+      if (l.config.officeVersion) {
+        if (l.series.length) {
+          const qualified = l.series.some((s) => s.round === 1 && s.clubs.includes(l.user));
+          return make(Number(qualified), qualified ? "Qualified" : "Missed the playoffs");
+        }
+        const ranked = rows
+          .filter((r) => clubOf(l, r.clubId).conference === conference)
+          .map((r) => r.clubId);
+        const field = divisionPairs(l, ranked)?.flat() ?? ranked.slice(0, per);
+        const inside = field.includes(l.user);
+        return make(Number(inside), inside ? "In a playoff spot" : "Outside the playoff spots");
+      }
       const at =
         rows
           .filter((r) => clubOf(l, r.clubId).conference === conference)
@@ -366,6 +406,7 @@ export function newBooks(l: League) {
     o.book = blankLedger(l.season, balance(o.book));
   }
   o.home = [];
+  if (l.config.officeVersion) o.youthGames = 0;
   // Interest fades towards average over the summer.
   o.interest = 50 + (o.interest - 50) * 0.8;
   setGoals(l);

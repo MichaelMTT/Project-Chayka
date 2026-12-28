@@ -2,7 +2,11 @@
 
 Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching, beta.23 J22 movement and tactics (live 0.17.0). J23, the game screen with the ice first, is built. M32 adds the December 27 roster snapshot, team preferences and manual saving. See [M32 validation](docs/validation/M32.md) for sources, model limits and measurements.
 
+M34 follows beta.22. New careers set owner targets after the market is known, use actual playoff qualification and retain youth games earned on the club. Existing careers keep their prior rules. The shared plan lists the remaining ownership and business work.
+
 ## Works, and was checked
+
+- M34 passed typecheck, 519 tests and Electron smoke. Across 128 supplied starts, recalculating the opening books changed 0 financial targets (previously 118). Six four-season trials completed 4,711 games without a reported failure. The audit still found 12 conflicts with club direction and six youth objectives without an eligible active player. See M35.
 
 - M32 passed typecheck, 515 tests and the Electron smoke test including a 16-asset proposal and manual save with reload. In six four-season careers, 4,711 games finished without reported problems after correcting same-day waiver claims. Three supplied-roster seasons met CPU payroll limits at both starts. Full keyboard coverage and disk failure recovery remain untested.
 
