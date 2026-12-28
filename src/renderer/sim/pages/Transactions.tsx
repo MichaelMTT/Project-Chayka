@@ -11,7 +11,6 @@ import {
   roster,
   shortDate,
 } from "../franchise/core.mts";
-import { letterOf } from "../franchise/leaders.mts";
 import { termChoices, termsText } from "../franchise/conditions.mts";
 import {
   draftInventory,
@@ -40,6 +39,7 @@ import {
   TalkButton,
 } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
+import { Room } from "../ui/Room";
 import { Crest, Empty, Face, Pick, Rating, Tabs } from "../ui/parts";
 import { Badge, PlayerList, Spotlight } from "../ui/PlayerCard";
 import {
@@ -437,15 +437,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   />
                   <span>{verdict.text}</span>
                 </div>
-                {l.phase === "Regular season" &&
-                  clean.players[0]
-                    .filter((id) => letterOf(l, l.players[id]) === "C")
-                    .map((id) => (
-                      <p key={id}>
-                        {l.players[id].name} is your captain. The rest of the team will be less
-                        happy for about two months.
-                      </p>
-                    ))}
+                <Room l={l} d={clean} />
                 {verdict.problems.slice(1).map((p) => (
                   <p key={p} className="fx-muted">
                     {p}
@@ -780,6 +772,7 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
               </h2>
               <span className="fx-muted">Received {shortDate(d.date)}</span>
               <Terms l={l} d={d} />
+              <Room l={l} d={d} />
               {v.problems.map((x) => (
                 <p key={x} className="fx-alert">
                   {x}

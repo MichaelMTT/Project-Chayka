@@ -69,9 +69,9 @@ test("moving up settles the wish for a bigger role, whatever the season's ice ti
   month(x, l, "2026-11-01", low);
   month(x, l, "2026-12-01", low);
   month(x, l, "2027-01-01", low);
-  assert.ok(says(x, l, star, "Wants a bigger role"));
+  assert.ok(says(x, l, star, "Disagrees with the coach about ice time"));
   month(x, l, "2027-02-01", minutes(list));
-  assert.ok(!says(x, l, star, "Wants a bigger role"));
+  assert.ok(!says(x, l, star, "Disagrees with the coach about ice time"));
   assert.ok(says(x, l, star, "Has a big role"));
 });
 test("games missed through injury or before a trade are not held against the club", async () => {
