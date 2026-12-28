@@ -10,6 +10,7 @@ import {
   shortlist,
   TELLS,
 } from "../franchise/scouting.mts";
+import { evenly } from "../franchise/scoutViews.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Badge } from "../ui/PlayerCard";
 import { Empty, Face, Flag, Pick } from "../ui/parts";
@@ -62,7 +63,8 @@ const numberCols = (rows: Row[]): Col<Row>[] => {
             key: "ppg",
             label: "PTS/G",
             title: "Points per game",
-            value: (r) => (r.n.now && !goalie(r) ? pointsOf(r.n.now) / r.n.now.gp : null),
+            value: (r) =>
+              r.n.now && !goalie(r) ? Number((pointsOf(r.n.now) / r.n.now.gp).toFixed(2)) : null,
             show: (r) =>
               r.n.now && !goalie(r) ? (pointsOf(r.n.now) / r.n.now.gp).toFixed(2) : "—",
           },
@@ -74,7 +76,7 @@ const numberCols = (rows: Row[]): Col<Row>[] => {
             key: "sv",
             label: "SV%",
             title: "Save percentage",
-            value: saves,
+            value: (r) => (saves(r) === null ? null : Number(threes(saves(r)))),
             show: (r) => threes(saves(r)),
           },
         ] satisfies Col<Row>[])
@@ -101,7 +103,8 @@ export const aboutCols = (l: League, rows: Row[]): Col<Row>[] => [
   { key: "nat", label: "Nation", text: true, value: (r) => r.p.nation },
   {
     key: "now",
-    label: "Overall now",
+    label: "Now",
+    title: "Estimated overall now",
     value: (r) => r.r.now[0] + r.r.now[1],
     show: (r) => span(r.r.now),
   },
@@ -114,11 +117,17 @@ export const aboutCols = (l: League, rows: Row[]): Col<Row>[] => [
   {
     key: "learns",
     label: "Learns",
-    title: `How quickly potential tends to rise until 24. Known from ${TELLS}% scouted.`,
+    title: `How quickly scouts think potential will rise until 24. Shown from ${TELLS}% scouted.`,
     value: (r) => (r.r.learns ? { Quickly: 3, Usual: 2, Slowly: 1 }[r.r.learns] : null),
     show: (r) => r.r.learns ?? "—",
   },
   { key: "known", label: "Scouted", value: (r) => r.r.known, show: (r) => r.r.known + "%" },
+  {
+    key: "confidence",
+    label: "Confidence",
+    value: (r) => ({ Low: 1, Moderate: 2, High: 3 })[r.r.confidence],
+    show: (r) => r.r.confidence,
+  },
   ...numberCols(rows),
 ];
 
@@ -128,7 +137,7 @@ export function useBoard(l: League) {
     const own = new Map(listed(l).map((id, i) => [id, i + 1]));
     return prospects(l)
       .map((p) => ({ p, r: report(l, p) }))
-      .sort((a, b) => b.r.rank - a.r.rank)
+      .sort((a, b) => b.r.rank - a.r.rank || evenly(a.p.id, b.p.id))
       .map((x, i): Row => ({
         ...x,
         n: numbersOf(l, x.p),
@@ -215,7 +224,8 @@ export function Suggested({
               {r.p.name}
             </button>
             <small className="fx-muted">
-              {r.rank}. {r.p.position}, {r.n.short}, potential {span(r.r.ceiling)}
+              {r.rank}. {r.p.position}, {r.n.short}, potential {span(r.r.ceiling)},{" "}
+              {r.r.confidence.toLowerCase()} confidence
             </small>
           </div>
           {action(r)}
@@ -237,14 +247,18 @@ export function ProspectList({
   children?: ReactNode;
 }) {
   const [kind, setKind] = useState<(typeof kinds)[number]>("All");
-  const rows = board.filter(({ p, mine }) =>
-    kind === "All"
-      ? true
-      : kind === "Shortlist"
-        ? !!mine
-        : kind === "F"
-          ? "CW".includes(group(p.position))
-          : group(p.position) === kind,
+  const rows = useMemo(
+    () =>
+      board.filter(({ p, mine }) =>
+        kind === "All"
+          ? true
+          : kind === "Shortlist"
+            ? !!mine
+            : kind === "F"
+              ? "CW".includes(group(p.position))
+              : group(p.position) === kind,
+      ),
+    [board, kind],
   );
   const about = aboutCols(l, rows);
   // Beside the name, where a narrow window cannot hide it.

@@ -75,6 +75,8 @@ test("unsigned rights expire when camp opens at age 22", async () => {
   l.affiliate.schedule = [];
   l.history = [{ year: l.season, awards: [], standings: l.clubs.map((c) => ({ clubId: c.id })) }];
   own.birth = `${l.season - 21}-09-20`;
+  // Keep the prospect above the retirement cutoff so the test observes the release itself.
+  own.potential = 85;
   assert.equal(x.unsignedPicks(l).own.find((r) => r.p.id === own.id).deadline, camp);
   const { league: n } = await x.advance(l, quiet, "day");
   assert.equal(n.date, camp);

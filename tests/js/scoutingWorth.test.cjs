@@ -1,4 +1,4 @@
-// J8: more scouting gives narrower ranges and better picks, and never the true ratings.
+// More scouting gives narrower ranges and better picks, with room for mistakes.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const f = "../../src/renderer/sim/franchise/";
@@ -6,7 +6,7 @@ const load = async () =>
   Object.assign(
     {},
     ...(await Promise.all(
-      ["core", "create", "growth", "scouting"].map((n) => import(f + n + ".mts")),
+      ["core", "create", "growth", "scouting", "scoutViews"].map((n) => import(f + n + ".mts")),
     )),
   );
 const mean = (a) => a.reduce((n, v) => n + v, 0) / a.length;
@@ -36,20 +36,36 @@ test("ranges narrow where scouts work, and faster with fewer prospects to watch"
   assert.ok(width(x, l, here) < before[0] - 6, `${before[0]} to ${width(x, l, here)}`);
   assert.equal(width(x, l, rest), before[1]);
 });
-test("a range holds the true rating but never closes on it, however long scouts work", async () => {
-  const x = await load(),
-    l = league(x);
-  days(x, l, 900);
-  for (const p of x.prospects(l)) {
-    const r = x.report(l, p);
-    for (const [[low, high], v] of [
-      [r.now, x.overall(p)],
-      [r.ceiling, p.potential],
-    ]) {
-      assert.ok(low <= v && v <= high, `${p.id}: ${v} in ${low} to ${high}`);
-      assert.ok(high > low);
-    }
+test("weaker scouts miss more and estimates become more accurate as coverage grows", async () => {
+  const x = await load();
+  const coverage = [0, 30, 60, 100];
+  const stats = new Map(
+    [40, 65, 90].map((rating) => [rating, coverage.map(() => ({ miss: 0, error: 0, width: 0 }))]),
+  );
+  for (let seed = 1; seed <= 12; seed++) {
+    const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed });
+    for (const [rating, stages] of stats)
+      for (const [i, seen] of coverage.entries())
+        for (const p of x.prospects(l)) {
+          const { peak } = x.estimate(l, p, "scout", rating, seen, 1);
+          x.watch(l, p, "scout", rating, seen);
+          const { now, ceiling } = x.report(l, p);
+          const [low, high] = ceiling;
+          for (const [from, to] of [now, ceiling]) assert.ok(from >= 30 && to <= 99 && from < to);
+          stages[i].miss += Number(p.potential < low || p.potential > high);
+          stages[i].error += Math.abs(p.potential - peak);
+          stages[i].width += high - low;
+        }
   }
+  for (const [rating, stages] of stats)
+    for (let i = 1; i < stages.length; i++) {
+      assert.ok(
+        stages[i].error <= stages[i - 1].error,
+        `centre error, rating ${rating}: ${JSON.stringify(stages)}`,
+      );
+      assert.ok(stages[i].width <= stages[i - 1].width);
+    }
+  for (const [i] of coverage.entries()) assert.ok(stats.get(40)[i].miss > stats.get(90)[i].miss);
 });
 test("when everyone on the shortlist is known, a scout helps out everywhere", async () => {
   const x = await load(),
@@ -62,17 +78,27 @@ test("when everyone on the shortlist is known, a scout helps out everywhere", as
   const others = Object.keys(l.scouting.knowledge).filter((id) => id !== one.id);
   assert.ok(others.length > 50, `${others.length} others`);
 });
-test("how quickly a prospect learns shows only after thorough scouting, and is right", async () => {
+test("scouts give a noisy opinion about learning from TELLS coverage onward", async () => {
   const x = await load(),
     l = league(x);
   const list = x.prospects(l);
   assert.ok(list.every((p) => x.report(l, p).learns === null));
-  for (const p of list) l.scouting.knowledge[p.id] = x.TELLS;
-  const by = (word) => list.filter((p) => x.report(l, p).learns === word).map((p) => x.learning(p));
-  assert.ok(Math.min(...by("Quickly")) > 0.4 && Math.max(...by("Slowly")) < -0.4);
-  assert.ok(by("Usual").length > 40);
+  for (const p of list) {
+    x.watch(l, p, "scout", 65, x.TELLS - 1);
+    l.scouting.knowledge[p.id] = x.TELLS - 1;
+    assert.equal(x.report(l, p).learns, null);
+    x.watch(l, p, "scout", 65, x.TELLS);
+    l.scouting.knowledge[p.id] = x.TELLS;
+  }
+  const words = list.map((p) => x.report(l, p).learns);
+  assert.ok(words.every(Boolean));
+  assert.ok(words.some((word, i) => word !== x.learningWord(x.learning(list[i]))));
+  assert.ok(
+    words.filter((word, i) => word === x.learningWord(x.learning(list[i]))).length >
+      list.length / 2,
+  );
 });
-test("better scouting drafts better players", async () => {
+test("better scouting drafts better players", async (t) => {
   const x = await load();
   // What a pick will be worth: the ceiling, and how far learning is likely to move it
   const worth = (rating, where) => {
@@ -108,6 +134,9 @@ test("better scouting drafts better players", async () => {
   const none = worth(0),
     usual = worth(66),
     best = worth(90, "Shortlist");
+  t.diagnostic(
+    `Draft value: no scouts ${none.toFixed(2)}, usual ${usual.toFixed(2)}, best ${best.toFixed(2)}`,
+  );
   assert.ok(usual > none + 0.3, `${usual} with scouts, ${none} without`);
   assert.ok(best > usual + 0.5, `${best} with the best, ${usual} usually`);
 });

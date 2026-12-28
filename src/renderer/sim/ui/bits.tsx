@@ -21,7 +21,7 @@ import {
   savePct,
   threes,
 } from "../franchise/records.mts";
-import { ceilingOf, likely } from "../franchise/growth.mts";
+import { projections } from "../franchise/projections.mts";
 import { Crest, Face, Flag, Rating } from "./parts";
 import { openPlayer, openTeam } from "./store";
 import type { Col } from "./Table";
@@ -62,15 +62,19 @@ export const ClubCell = ({ l, id, full }: { l: League; id: string | null; full?:
   );
 export const span = ([a, b]: [number, number]) => (a === b ? String(a) : a + "–" + b);
 type P = { p: Player };
-/** What the two numbers of a potential mean */
-export const POTENTIAL = "The level the player will probably reach, and the best possible one";
-export const potentialCol = <T extends P>(l: League): Col<T> => ({
-  key: "pot",
-  label: "Potential",
-  title: POTENTIAL,
-  value: (r) => likely(l, r.p) + ceilingOf(l, r.p) / 1000,
-  show: (r) => span([likely(l, r.p), ceilingOf(l, r.p)]),
-});
+export const potentialCol = <T extends P>(l: League): Col<T> => {
+  const project = projections(l);
+  return {
+    key: "pot",
+    label: "Potential",
+    title: "Where your staff expect the player to peak. They can be wrong.",
+    value: (r) => {
+      const [low, high] = project(r.p).range;
+      return low + high;
+    },
+    show: (r) => span(project(r.p).range),
+  };
+};
 export const nameCol = <T extends P>(l: League): Col<T> => ({
   key: "name",
   label: "Player",

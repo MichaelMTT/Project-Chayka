@@ -16,7 +16,7 @@ const withList = (x, l, n) =>
     .slice(0, n)
     .reduce((a, p) => x.shortlist(a, p.id), l);
 
-test("a scout's range always holds the true rating and never gives it away", async () => {
+test("legacy ranges still hold the true rating and never give it away", async () => {
   const x = await load(),
     l = small(x);
   const pool = x.prospects(l);

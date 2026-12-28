@@ -21,7 +21,9 @@ async function load() {
   const at = (file) => server.ssrLoadModule(sim + file);
   const x = Object.assign(
     {},
-    ...(await Promise.all(["create", "season", "scouting"].map((n) => at(`franchise/${n}.mts`)))),
+    ...(await Promise.all(
+      ["create", "season", "scouting", "scoutViews"].map((n) => at(`franchise/${n}.mts`)),
+    )),
   );
   const { createElement } = await import("react"),
     { renderToStaticMarkup } = await import("react-dom/server");
@@ -108,8 +110,12 @@ test("the draft page shows what the scouts report, never a prospect's true ratin
   const x = await load();
   const l = league(x);
   x.openDraft(l);
-  for (const p of x.prospects(l)) l.scouting.knowledge[p.id] = 100;
+  for (const p of x.prospects(l)) {
+    x.watch(l, p, "scout", 65, 100);
+    l.scouting.knowledge[p.id] = 100;
+  }
   const html = x.page(l);
+  assert.match(html, />Confidence<\/button>/);
   const rows = html.match(/<tr[^>]*>.*?<\/tr>/g).filter((r) => r.includes("fx-name"));
   assert.ok(rows.length >= 20);
   for (const r of rows) assert.match(r, /\d+–\d+.*\d+–\d+/, "ranges, also when fully scouted");

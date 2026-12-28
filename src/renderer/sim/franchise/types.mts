@@ -155,6 +155,18 @@ export type Player = {
   growth: { season: number; overall: number }[];
 };
 export type StaffRole = "Head coach" | "Assistant coach" | "Goalie coach" | "Scout" | "Trainer";
+export type Confidence = "Low" | "Moderate" | "High";
+export type ScoutView = [
+  watched: string,
+  counted: string,
+  now: number,
+  peak: number,
+  learns: number,
+  looks: number,
+  rating: number,
+  coverage: number,
+];
+export type DraftView = [date: string, low: number, high: number, confidence: Confidence];
 export type Staff = {
   id: string;
   name: string;
@@ -514,7 +526,13 @@ export type League = {
   >;
   /** Other clubs' offers to free agents the user is negotiating with. Left out means none. */
   bids?: Bid[];
-  scouting: { knowledge: Record<string, number>; assigned: Record<string, string>; list: string[] };
+  scouting: {
+    knowledge: Record<string, number>;
+    assigned: Record<string, string>;
+    list: string[];
+    views?: Record<string, Record<string, ScoutView>>;
+    drafted?: Record<string, DraftView>;
+  };
   draft: {
     order: string[];
     made: { overall: number; pickId: string; clubId: string; playerId: string }[];

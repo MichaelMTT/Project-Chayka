@@ -107,6 +107,48 @@ export async function restore(key: string): Promise<League> {
   return league;
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  v !== null &&
+  typeof v === "object" &&
+  [Object.prototype, null].includes(Object.getPrototypeOf(v));
+const validDate = (v: unknown): v is string => {
+  if (typeof v !== "string" || !/^\d{4}-\d\d-\d\d$/.test(v)) return false;
+  const time = Date.parse(v);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === v;
+};
+const validView = (v: unknown, today: string) => {
+  if (!Array.isArray(v) || v.length !== 8) return false;
+  const [watched, counted, now, peak, learns, looks, rating, coverage] = v;
+  return (
+    validDate(watched) &&
+    validDate(counted) &&
+    counted <= watched &&
+    watched <= today &&
+    [now, peak, learns, looks].every(Number.isSafeInteger) &&
+    Math.abs(learns) <= 100 &&
+    looks >= 1 &&
+    Number.isFinite(rating) &&
+    rating >= 0 &&
+    rating <= 100 &&
+    Number.isFinite(coverage) &&
+    coverage >= 0 &&
+    coverage <= 100
+  );
+};
+const validDraftView = (v: unknown, today: string) => {
+  if (!Array.isArray(v) || v.length !== 4) return false;
+  const [date, low, high, confidence] = v;
+  return (
+    validDate(date) &&
+    date <= today &&
+    [low, high].every(Number.isSafeInteger) &&
+    low >= 30 &&
+    high <= 99 &&
+    high > low &&
+    ["Low", "Moderate", "High"].includes(confidence)
+  );
+};
+
 /** Refuses anything that is not a complete career, so a bad file never replaces a good one. */
 export function checkLeague(v: unknown): League {
   const l = upgrade(v) as League;
@@ -159,6 +201,26 @@ export function checkLeague(v: unknown): League {
     !/^\d{4}-\d\d-\d\d$/.test(l.date)
   )
     fail("Data is missing.");
+  const { views, drafted } = l.scouting;
+  if (
+    views !== undefined &&
+    (!isRecord(views) ||
+      Object.entries(views).some(
+        ([id, scouts]) =>
+          !Object.hasOwn(l.players, id) ||
+          !isRecord(scouts) ||
+          Object.values(scouts).some((view) => !validView(view, l.date)),
+      ))
+  )
+    fail("A scouting report is damaged.");
+  if (
+    drafted !== undefined &&
+    (!isRecord(drafted) ||
+      Object.entries(drafted).some(
+        ([id, view]) => !Object.hasOwn(l.players, id) || !validDraftView(view, l.date),
+      ))
+  )
+    fail("A draft-day scouting report is damaged.");
   for (const c of l.clubs)
     if (c.workload !== undefined && ![45, 55, 62, "own"].includes(c.workload))
       fail("A goalie workload is damaged.");
