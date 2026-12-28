@@ -478,6 +478,15 @@ export type Office = {
   /** This season's home games, newest first */
   home: { id: string; crowd: number; income: number }[];
 };
+/** The club the pick was issued to, who owned it then, the prospect, and 1 at a thin position */
+export type MockPick = [original: string, owner: string, playerId: string, fits: 0 | 1];
+export type Mock = {
+  by: "Media" | "Staff";
+  stage: "Midseason" | "Deadline" | "Draft";
+  date: string;
+  /** The first round, first pick first */
+  picks: MockPick[];
+};
 export type League = {
   schema: 11;
   id: string;
@@ -547,6 +556,8 @@ export type League = {
     drafted?: Record<string, DraftView>;
     /** The user's players only, oldest first. Kept as they were written. */
     peaks?: Record<string, PeakView[]>;
+    /** Mock drafts of the present class, oldest first. Kept as they were written. */
+    mocks?: Mock[];
   };
   draft: {
     order: string[];

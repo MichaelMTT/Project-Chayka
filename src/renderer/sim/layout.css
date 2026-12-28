@@ -1790,3 +1790,15 @@ table.fx-spread {
   color: #000;
   background: #fff;
 }
+.fx-mocknotes {
+  min-height: 0;
+  overflow: auto;
+}
+.fx-went {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.fx-went[data-right] {
+  text-decoration: underline;
+}

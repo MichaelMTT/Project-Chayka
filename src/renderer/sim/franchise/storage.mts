@@ -3,6 +3,7 @@ import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts
 import { iceProblem } from "./iceTime.mts";
 import { promiseNames } from "./promises.mts";
 import type { Archive, League } from "./types.mts";
+import { validMocks } from "./mocks.mts";
 import { validPeaks } from "./peaks.mts";
 import { validPlan } from "./plans.mts";
 import { SCHEMA, upgrade } from "./upgrade.mts";
@@ -215,7 +216,8 @@ export function checkLeague(v: unknown): League {
     )
   )
     fail("A development plan is damaged.");
-  const { views, drafted, peaks } = l.scouting;
+  const { views, drafted, peaks, mocks } = l.scouting;
+  if (mocks !== undefined && !validMocks(mocks, l)) fail("A mock draft is damaged.");
   if (
     views !== undefined &&
     (!isRecord(views) ||
