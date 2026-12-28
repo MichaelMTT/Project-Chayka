@@ -1,29 +1,25 @@
 # Team plan
 
-This is the authoritative work queue. Read [current status](../DEVELOPMENT_STATUS.md) and look up only your ID in [acceptance criteria](SESSION_CRITERIA.md). Check open PRs before starting. Preserve work already in progress.
+**jsim19 owns every remaining session and the release pipeline. Michael handles spot bug fixes only.** M and J are permanent issue identifiers. Either prefix can appear on a jsim19 branch. No file is reserved for Michael. This applies to the engine, franchise rules, UI, saves, tooling and releases. Released engines remain frozen.
+
+Read [current status](../DEVELOPMENT_STATUS.md), check open branches and PRs, then look up the assigned ID in [acceptance criteria](SESSION_CRITERIA.md). The [handoff audit](validation/2026-12-28-handoff.md) has evidence and reproduction steps. Start with one unblocked item. Preserve the other person's active changes.
 
 ## Sessions
 
-Pause new features for repository cleanup. M31 covers Actions usage. Compare actual runner time at the next planned tester release. Keep releases manual.
+| Order | jsim19 work | Exit or dependency |
+| --- | --- | --- |
+| 1 | M31 cleanup integration, then M33 contract audit | Reuse the two existing branches. Resolve the Home count and retain the evidence gaps. Measure CI cost on the next planned run. |
+| 2 | J27 staff, M51 pick ownership, M24 roster validation | J27 can proceed while external roster evidence is pending. Verify M51 conditions before enabling affected picks. |
+| 3 | M37 planner → M38 club identity → M39 pro scouting → J32 draft room | Use J26 confidence and audit for hidden ratings. J32 needs the planning and team needs inputs. |
+| 4 | M25 affiliates → M47 playing hurt → J24 relationships → J28 agents | M25 needs M24 and J25. M47 starts with J34 clearance. J28 builds on promises and talks. |
+| 5 | M10 adaptive coaches → M40 delegation → J29 stories → M41 GM careers → J30 legacy | Use J22 tactics and J27 authority. Preserve decisions and history across jobs. |
+| 6 | M13 durability → M28 wording → M9 abilities → M14 leagues → M15 movement | Track M13 throughout. M28 may ship early as a small fix. Complete roster and affiliate work before foreign leagues. |
+| Held | M48 alternate timelines | Needs a design decision. Preserve deterministic copies and replays. |
 
-- Michael next resumes M33 on the existing contract audit branch. Then M51 → M24 → M37 → M38 → M39 → M25 → M47 → M10 → M40 → M41 → M13. Measure performance throughout. Follow with M28, M9, M14 and M15. M48 needs a decision.
-- jsim19 has J31 → J26 → J27 → J32 → J24 → J28 → J29 → J30. J25, J33 and J34 are built. Confirm individual status against merged work before picking a task.
-- M25 depends on M24. M47 uses J34. M28 follows J18. M14 precedes M15. Tune scoring against the NHL. See [realism evidence](REALISM_PLAN.md).
+J31, J26, J25, J33 and J34 are already implemented. Carry their remaining verification into the dependent work. Avoid duplicate implementations. Use the NHL scoring target in [realism evidence](REALISM_PLAN.md).
 
-Fix regressions in the session that caused them. Prioritize crashes, lost saves and wrong rules. For a new issue, check main and open PRs for the next free owner ID, add reproduction and acceptance details to SESSION_CRITERIA.md and place the ID here.
+## Spot fixes and releases
 
-## Whose files
+Michael can take a specific reported defect on a short michael/fix-topic branch. Record reproduction, build, seed, regression coverage and affected files. Check for overlap first. jsim19 keeps the roadmap moving and integrates fixes. Prioritize crashes, damaged careers, update failures and wrong rules. Give new sessions an unused ID after checking main and PRs.
 
-Only the owner changes a file. If you need something in a file of the other one, leave it out of the session and write it down as a session for them.
-
-| Owner | Files in `src/renderer` |
-| --- | --- |
-| Michael | `engine/`, `sim/engine/`, `sim/match/`, and in `sim/franchise`: `art`, `localRatings`, `create`, `lines`, `clubs`, `market`, `negotiate`, `restricted`, `lift`, `office`, `world` |
-| jsim19 | In `sim/franchise`: `abilities`, `growth`, `form`, `morale`, `condition`, `scouting`, `totals`, `subjects`, `agenda`, `staff`, `draftClass`, `scenarios`, `eras`. The pages Home, Scouting, Draft, Staff, Inbox, Calendar |
-| Both, small changes only | `season`, `scale`, `types`, `core`, `storage`, `upgrade`, `sim.css`. Add lines, do not rearrange |
-
-In `scale.mts` jsim19 owns `growth`, `draft`, `classMix`, `prospect` and `gifts`. Michael owns the rest. The draft class itself is made in `create.mts`. In J6 and J9 jsim19 may change `makeClass` there.
-
-## Publishing, and being ahead or behind
-
-One focused branch and PR per change. Follow [Contributing](../CONTRIBUTING.md). Merge after green checks. Batch related merged changes into a tester beta when there is a specific scenario to test. A critical fix can ship separately. Coordinate final releases with the other contributor. Release instructions live in the chayka-release-management skill.
+Use one focused PR per change and [the local checks](../CONTRIBUTING.md). Batch related green merges into a tester beta. Give testers a scenario and record results. Ship urgent fixes separately when needed. Follow the release management skill and coordinate final versions. Assignment does not itself trigger publication.

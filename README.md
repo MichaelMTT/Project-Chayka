@@ -4,6 +4,8 @@ An independent hockey management game for Windows. Run a club for as many season
 
 The Windows beta includes club logos, flags, portraits and lineups. You can also use original clubs and players or load a roster file.
 
+Contributors can start with the [work queue](docs/TEAM_PLAN.md) and [game and update audit](docs/validation/2026-12-28-handoff.md).
+
 ## Play
 
 For the Windows beta, open [Releases](https://github.com/MichaelMTT/Project-Chayka/releases) and choose the installer or portable ZIP for the latest beta. Keep the Chayka Assets folder beside the game. For development on Windows, sign in to GitHub CLI with repository access and run `npm run assets` after `npm ci`. See [asset setup](docs/ASSETS.md#your-own-pictures).

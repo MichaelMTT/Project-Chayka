@@ -1,15 +1,15 @@
 # Development status
 
-December 28, 2026. Latest published version observed locally was 0.5.4-beta.34. Main includes M46 and the optional Codex roles. [Team plan](docs/TEAM_PLAN.md) owns priorities and file assignments.
+December 28, 2026. **jsim19 owns the remaining sessions and releases. Michael is available for spot fixes.** Start with the [queue](docs/TEAM_PLAN.md). Use the [audit](docs/validation/2026-12-28-handoff.md) for reproduction, branch integration and update checks.
 
-## Repository cleanup
+## Next for jsim19
 
-Branch michael/repository-cleanup starts at d82ba06. The cleanup covers contributor guidance, CI, formatting and draft pick availability. The installer remains unsigned. Artwork and data still need [provenance review](docs/ASSETS.md). No hosted build or release during cleanup.
+1. Integrate michael/repository-cleanup through a PR. Main was d82ba06 at audit time. The latest published Windows build was beta.34 on c383d55.
+2. Integrate michael/M33-contract-audit at 1b917f8 separately. Keep this handoff when resolving status. The other trial conflict was in finishLeague in create.mts. Preserve the M33 early exit and the buffered clamp for generated starts.
+3. Fix Home's expiring count before promoting M33. On supplied seed 26 the trial merge counted 33 signed extensions across 22 clubs as expiring. The contract evidence still has five estimated balances and 263 active deals to cross-check. J27 is next if external evidence blocks progress.
 
-## Work in progress
+## Checked
 
-M33 is on michael/M33-contract-audit at 1b917f8. Keep its save changes and updated roster skill on that branch until integration. The audit restored 89 charges and added 40 extensions. Five club balances are estimates and 263 active deals need source checks. Reconcile formatting in create.mts and market.mts when integrating. Run npm run check and the supplied audit there.
+Cleanup passed typecheck, formatting, all 18 skill pairs, 614 tests and Electron smoke. The quick release check advanced careers from betas 32–34. A full-size live career passed 31 CPU opening checks. The beta.33 to beta.34 update index and all five changed files verified. See the audit for limits.
 
-[Previous validation and outstanding measurements](https://github.com/MichaelMTT/Project-Chayka/blob/d82ba06/DEVELOPMENT_STATUS.md) include ratings, draft depth, historical starts and long careers. See [validation reports](docs/validation/) for measurements.
-
-Local checks passed on the cleanup branch. TypeScript, formatting, 18 skill pairs, 614 JS tests and Electron smoke passed. The seven formatted stylesheets produced the same minified CSS after normalizing spaces around commas and arithmetic. The live and frozen engines are unchanged. Verify runner time and both packaged builds on the next authorized release.
+No hosted run of the revised workflow or new publication. The installer remains unsigned. [Artwork and data provenance](docs/ASSETS.md) still need review.
