@@ -273,8 +273,11 @@ export function StaffPage({ l }: { l: League }) {
           </Panel>
           <Panel title="What each post does">
             <ul className="fx-notes">
-              <li>The head coach works with skaters and moves their potential until 24.</li>
-              <li>The assistant coach helps skaters grow, the goalie coach goalies.</li>
+              <li>
+                The head coach and the assistant coach help skaters grow and move their potential
+                until 24.
+              </li>
+              <li>The goalie coach does the same for goalies.</li>
               <li>Scouts watch prospects. You can employ three.</li>
               <li>
                 Your list compares each person with an average club, a rating of {AVERAGE}. Goals

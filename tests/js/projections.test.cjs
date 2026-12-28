@@ -135,7 +135,7 @@ test("camp changes the review and learning estimate while the same blind spot ca
     assert.deepEqual(r.range, [low, high]);
     assert.equal(
       r.learns,
-      x.clamp(x.learning(p) + 0.55 * x.scoutNormal(...key, "learns", l.season), -1, 1),
+      x.clamp(x.learnsIn(p, l.season) + 0.55 * x.scoutNormal(...key, "learns", l.season), -1, 1),
     );
     ranges.add(span(r.range));
     learning.add(r.learns);
@@ -144,14 +144,14 @@ test("camp changes the review and learning estimate while the same blind spot ca
   assert.ok(learning.size > 1);
 });
 
-test("reconsider preserves the camp player and RNG digest from before projections", async () => {
+test("the camp review gives the same players and RNG digest (new rules in J25)", async () => {
   const x = await load();
   const l = league(x);
   l.date = `${l.season}-09-10`;
   x.reconsider(l);
   assert.equal(
     digest([l.players, l.rng]),
-    "4e0c86dafd7bd8854dc087bd528f52e4b2f79756cdb8818d88358f1e76007e2f",
+    "4bbb5f23da8159aa65f0aa4887450023fe2b6c7991c8c080000690e37dd66cd0",
   );
 });
 

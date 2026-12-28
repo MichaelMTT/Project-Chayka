@@ -58,7 +58,7 @@ test("a head coach is a reason at camp only for skaters who play for the club", 
   const says = (l, p) =>
     x
       .outlooks(l)(p)
-      .some((r) => r.text === "has a good head coach");
+      .some((r) => r.text === "has good coaches");
   const { l, list } = club(x, { "Head coach": 90 });
   assert.ok(says(l, list[0]));
   list[0].status = "rights";

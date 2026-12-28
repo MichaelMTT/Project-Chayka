@@ -125,6 +125,8 @@ export type Player = {
   contract: Contract | null;
   /** `days` is what was expected at first. `slipped` is set when the date has moved once. */
   injury: { description: string; until: string; days?: number; slipped?: boolean } | null;
+  /** Days of this regular season lost to injury, until the next camp */
+  away?: number;
   /** Club games still to sit out */
   suspension: { reason: string; games: number } | null;
   focus: Focus;

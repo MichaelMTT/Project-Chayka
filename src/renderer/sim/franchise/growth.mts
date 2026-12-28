@@ -322,9 +322,22 @@ export function develop(l: League, months = 1) {
     }
   }
 }
+/** Average minutes a night. More teaches a young skater faster, less slower. */
+const usualMinutes = (p: Player) => (isDefender(p) ? 19.5 : 15);
+/** Days of a regular season */
+const SEASON = 190;
+/** Share of the season a player was hurt. Those games are not held against him. */
+const hurtShare = (p: Player) => clamp((p.away ?? 0) / SEASON, 0, 1);
+/** A whole season out costs a young player this share of a year's growth. */
+const LOST = 0.25;
 /** Regular games help a young player, with the club or its affiliate. Watching from the stands does not. */
 function playing(l: League, p: Player, age: number) {
   if (age > 25) return 1;
+  const out = hurtShare(p);
+  return deployed(l, p, 1 - out) * (1 - out * LOST);
+}
+/** `fit` is the share of the season the player could play. */
+function deployed(l: League, p: Player, fit: number) {
   const games = l.stats[p.id]?.gp ?? 0,
     farm = l.affiliate.stats[p.id]?.gp ?? 0;
   if (p.status === "minors") return farm >= 5 ? 1.08 : 1;
@@ -337,13 +350,14 @@ function playing(l: League, p: Player, age: number) {
   );
   if (most < 15) return 1;
   // A young goalie learns by playing. A backup who sees every fifth game would learn more on the farm.
-  if (p.position === "G") return clamp(0.88 + ((games + farm) / most) * 0.45, 0.88, 1.15);
-  if (games + farm < most * 0.4) return 0.82;
+  if (p.position === "G")
+    return clamp(0.88 + ((games + farm) / (most * Math.max(fit, 0.25))) * 0.45, 0.88, 1.15);
+  if (fit < 0.25) return 1;
+  if (games + farm < most * fit * 0.4) return 0.82;
   // Ten minutes a night on a fourth line, or fifteen on a third pair, teach less than the affiliate
   // does, and a first line or pair much more.
   if (games >= 10) {
-    const usual = isDefender(p) ? 19.5 : 15;
-    return clamp(1.06 + (l.stats[p.id].toi / games / 60 - usual) * 0.024, 0.92, 1.18);
+    return clamp(1.06 + (l.stats[p.id].toi / games / 60 - usualMinutes(p)) * 0.024, 0.92, 1.18);
   }
   return 1.06;
 }
@@ -356,13 +370,25 @@ const blooms = 0.09;
 /**
  * What a yearly review takes off a ceiling on average. The step for goalies keeps starters and backups
  * at their level for 30 seasons. At 0.8 starters fell by a point,
- * and at 0.6 by half a point once ceilings held older goalies back.
+ * and at 0.6 by half a point once ceilings held older goalies back. J25 moved both, from 0.55 and 0.5,
+ * so that its rules leave the league as strong as before.
  */
-const REVIEW = { skater: 0.55, goalie: 0.5 } as const;
+const REVIEW = { skater: 0.6, goalie: 0.68 } as const;
+/**
+ * Points of quality a ceiling moves by chance at a yearly review. It was 1.9 while learning was fixed
+ * for life. More luck keeps as many surprises now that learning evens out over the years.
+ */
+const LUCK = 3.2;
 /** Last age at which a ceiling is judged every year */
 export const JUDGED = 24;
-/** How quickly a player learns, from -1 to 1. Fixed for each player and shown once the player is in a club. */
+/** How quickly a player tends to learn, from -1 to 1. Fixed for each player. Scouts can tell. */
 export const learning = (p: Player) => trait(p.id, 81) * 2 - 1;
+/**
+ * How quickly a player learns in one season. The tendency is half of it and the rest is new each year,
+ * so nobody's path is settled at 18. It follows from the player and the season and is not saved.
+ */
+export const learnsIn = (p: Player, season: number) =>
+  clamp(learning(p) * 0.5 + (trait(p.id, 5000 + season) * 2 - 1) * 0.85, -1, 1);
 export type Reason = { text: string; by: number };
 /**
  * Why a young player's ceiling will move at the next camp, in points of quality, the strongest reason
@@ -371,7 +397,7 @@ export type Reason = { text: string; by: number };
 export function outlooks(
   l: League,
   opinion: (p: Player) => { learns: number; peak: number } = (p) => ({
-    learns: learning(p),
+    learns: learnsIn(p, l.season),
     peak: p.potential,
   }),
 ): (p: Player) => Reason[] {
@@ -379,7 +405,12 @@ export function outlooks(
     Object.values(book).reduce((n, s) => Math.max(n, s.gp), 0);
   const club = most(l.stats),
     farm = most(l.affiliate.stats),
-    coach = new Map(l.clubs.map((c) => [c.id, ceilingFrom(ratingOf(l, c.id, "Head coach"))]));
+    coach = new Map(
+      l.clubs.map((c) => [
+        c.id,
+        { skaters: ceilingFrom(l, c.id, false), goalies: ceilingFrom(l, c.id, true) },
+      ]),
+    );
   return (p) => {
     if (ageOf(l, p) > JUDGED) return [];
     const out: Reason[] = [],
@@ -389,19 +420,33 @@ export function outlooks(
     // The last points below the top are the hardest, even for the quickest learner.
     const { learns, peak } = opinion(p);
     const room = learns > 0 ? clamp((scale.most - peak) / 12, 0, 1) : 1;
-    add(learns * room * scale.learning, "learns quickly", "learns slowly");
+    add(learns * room * scale.learning, "learned quickly", "learned slowly");
     add(form(l, p) * 0.4, "had a strong season", "had a weak season");
-    if (p.position !== "G" && (p.status === "club" || p.status === "minors"))
-      add(coach.get(p.clubId!) ?? 0, "has a good head coach", "has a weak head coach");
-    // Shares of a season, so a call-up from the affiliate counts for both.
-    const above = club >= 20 ? (l.stats[p.id]?.gp ?? 0) / club : 0,
-      below = farm >= 20 ? (l.affiliate.stats[p.id]?.gp ?? 0) / farm : 0;
+    if (p.status === "club" || p.status === "minors") {
+      const by = coach.get(p.clubId!);
+      if (p.position === "G")
+        add(by?.goalies ?? 0, "has a good goalie coach", "has a weak goalie coach");
+      else add(by?.skaters ?? 0, "has good coaches", "has weak coaches");
+    }
+    const hurt = hurtShare(p),
+      fit = Math.max(0.25, 1 - hurt);
+    if (hurt >= 0.2) add(-0.6 * hurt, "", "lost time to injury");
+    // Shares of the games a player was fit for, so a call-up from the affiliate counts for both.
+    const line = l.stats[p.id],
+      above = club >= 20 ? (line?.gp ?? 0) / (club * fit) : 0,
+      below = farm >= 20 ? (l.affiliate.stats[p.id]?.gp ?? 0) / (farm * fit) : 0;
     const known = p.status === "club" ? club >= 20 : p.status === "minors" && farm >= 20;
     // Goalies share the net, so half as many games are a full season for them.
     const full = p.position === "G" ? 0.5 : 1;
     if (known) {
       if (above >= 0.6 * full) add(0.4, "played regularly in the league", "");
-      else if (above + below < 0.3 * full) add(-0.8, "", "hardly played");
+      else if (above + below < 0.3 * full && hurt < 0.75) add(-0.8, "", "hardly played");
+      if (p.position !== "G" && line?.toi && line.gp >= 20)
+        add(
+          clamp((line.toi / line.gp / 60 - usualMinutes(p)) * 0.06, -0.3, 0.4),
+          "had a big role",
+          "had a small role",
+        );
     }
     return out.sort((a, b) => Math.abs(b.by) - Math.abs(a.by));
   };
@@ -428,7 +473,7 @@ export function reconsider(l: League) {
       ovr = overall(p),
       shape = form(l, p),
       reasons = why(p),
-      quick = age <= JUDGED ? learning(p) : 0;
+      quick = age <= JUDGED ? learnsIn(p, l.season) : 0;
     const say = (by: 1 | -1) => {
       const r = reasons.find((x) => x.by * by >= 0.3);
       if (r) said.set(p.id, r.text);
@@ -448,7 +493,7 @@ export function reconsider(l: League) {
           ovr,
           raised(
             p.potential,
-            bell(l) * 1.9 -
+            bell(l) * LUCK -
               (p.position === "G" ? REVIEW.goalie : REVIEW.skater) +
               reasons.reduce((n, r) => n + r.by, 0),
           ),

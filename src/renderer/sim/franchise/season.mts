@@ -283,6 +283,7 @@ function nextDay(l: League) {
   const dates = seasonDates(l.season);
   const { date } = l;
   for (const p of Object.values(l.players)) {
+    if (p.injury && l.phase === "Regular season") p.away = (p.away ?? 0) + 1;
     const more = setback(l, p);
     if (more) {
       p.injury!.until = addDays(p.injury!.until, more);
@@ -371,8 +372,7 @@ function nextDay(l: League) {
   // A returning player counts again in the last week of an injury. Camp has no
   // games to trigger the usual roster check between cuts and opening night.
   if (l.phase === "Training camp" && l.config.nhlRules)
-    for (const { id } of l.clubs)
-      if (id !== l.user && spare(l, id)) upkeep(l, id);
+    for (const { id } of l.clubs) if (id !== l.user && spare(l, id)) upkeep(l, id);
   // Relief for a long injury ends before the player is back, often on a day the club does not play.
   if (l.phase === "Regular season" || l.phase === "Playoffs")
     for (const { id } of l.clubs)
@@ -676,6 +676,7 @@ function openMarket(l: League) {
 function openCamp(l: League) {
   // Judged on the season just played, so before its statistics are filed away.
   reconsider(l);
+  for (const p of Object.values(l.players)) delete p.away;
   for (const book of [l.stats, l.playoffStats])
     for (const [id, line] of Object.entries(book)) l.players[id]?.career.push(line);
   for (const [id, line] of Object.entries(l.affiliate.stats))

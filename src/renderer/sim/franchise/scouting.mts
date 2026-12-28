@@ -89,11 +89,11 @@ function ranked(
   return {
     ...view,
     known: Math.round(known),
-    // Learning moves a ceiling by several points until 24, up or down.
+    // A quick learner gains a few points until 24, a slow one loses them. No year is certain.
     rank:
       estimate[0] * 0.7 +
       estimate[1] * 1.3 +
-      (learns === "Quickly" ? 4 : learns === "Slowly" ? -4 : 0),
+      (learns === "Quickly" ? 2 : learns === "Slowly" ? -2 : 0),
   };
 }
 
