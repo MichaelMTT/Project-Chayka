@@ -6,7 +6,7 @@ import type { League } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol, skaterCols } from "../ui/bits";
 import { Crest, Pick, StaffFace } from "../ui/parts";
 import { clubKey, keep, useFranchise } from "../ui/store";
-import { Table } from "../ui/Table";
+import { PositionTable } from "../ui/PositionTable";
 import { rowOf } from "./text";
 
 /** Any club's roster, for scouting opponents and trades. */
@@ -46,7 +46,8 @@ export function Players({ l }: { l: League }) {
         </div>
         {coach && <StaffFace s={coach} size={110} />}
       </div>
-      <Table<R>
+      <PositionTable<R>
+        scope="Club players"
         label={clubName(club)}
         rows={rows}
         id={(r) => r.p.id}

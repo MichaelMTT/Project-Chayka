@@ -51,7 +51,9 @@ import { Grid, Panel, Top } from "../ui/Layout";
 import { Sure } from "../ui/Sure";
 import { LineEditor } from "../ui/LineEditor";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
-import { act, useTab } from "../ui/store";
+import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
+import { atPosition } from "../franchise/positions.mts";
+import { act, keep, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
 const tabs = [
@@ -271,7 +273,11 @@ function Goalies({
   );
 }
 function Players({ l, list, minors }: { l: League; list: Player[]; minors?: boolean }) {
-  const [kind, setKind] = useState<"Skaters" | "Goalies" | "Ratings">("Skaters");
+  const scope = minors ? "Affiliate" : "Roster";
+  const pos = usePosition(scope);
+  const view = "Ratings:" + scope;
+  const ratingsView = useFranchise((s) => s.tab[view] === "yes");
+  const kind = ratingsView ? "Ratings" : pos.value === "G" ? "Goalies" : "Skaters";
   type Row = { p: Player; s: League["stats"][string] | undefined };
   const rows: Row[] = list.map((p) => ({ p, s: l.stats[p.id] }));
   const move: Col<Row> = {
@@ -330,21 +336,32 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     value: (r) => r.p.ratings[k],
     show: (r) => <Rating v={r.p.ratings[k]} />,
   }));
-  const shown = rows.filter((r) =>
-    kind === "Ratings" ? true : (r.p.position === "G") === (kind === "Goalies"),
+  const shown = rows.filter(
+    (r) => atPosition(r.p, pos.value) && (kind !== "Skaters" || r.p.position !== "G"),
   );
   return (
     <div className="fx-fill">
-      <Tabs
-        label="Player columns"
-        list={["Skaters", "Goalies", "Ratings"] as const}
-        value={kind}
-        onChange={setKind}
-      />
+      <div className="fx-actions">
+        <Tabs
+          label="Player columns"
+          list={["Skaters", "Goalies", "Ratings"] as const}
+          value={kind}
+          onChange={(next) => {
+            keep(view, next === "Ratings" ? "yes" : "no");
+            if (next === "Goalies") pos.onChange("G");
+            if (next === "Skaters" && pos.value === "G") pos.onChange("All");
+          }}
+        />
+        <PositionPick {...pos} skaters={kind === "Skaters"} />
+        <span aria-live="polite">
+          {shown.length} {shown.length === 1 ? "player" : "players"}
+        </span>
+      </div>
       <Table<Row>
         key={kind}
         label="Players"
         rows={shown}
+        empty="No players at this position."
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
         cols={[
@@ -398,7 +415,7 @@ function Development({ l }: { l: League }) {
         toward one skill. Until {JUDGED}, potential changes at camp. Point at the Camp column to see
         why.
       </p>
-      <Table<Row>
+      <PositionTable<Row>
         label="Development"
         rows={list.map((p) => ({ p }))}
         id={(r) => r.p.id}

@@ -4,7 +4,11 @@ Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching
 
 M34 follows beta.22. New careers set owner targets after the market is known, use actual playoff qualification and retain youth games earned on the club. Existing careers keep their prior rules. The shared plan lists the remaining ownership and business work.
 
+M42 adds position filters and counts. M35 is next in `franchise/office.mts` and the Owner page. Use `node scripts/ownerlab.mjs` for the baseline.
+
 ## Works, and was checked
+
+- M42 passed typecheck, 532 tests, Electron smoke including independent trade filters, and layout checks at four window sizes with and without art. Opening-day statistics were empty in the layout trial. No manual full-season playthrough.
 
 - M34 passed typecheck, 519 tests and Electron smoke. Across 128 supplied starts, recalculating the opening books changed 0 financial targets (previously 118). Six four-season trials completed 4,711 games without a reported failure. The audit still found 12 conflicts with club direction and six youth objectives without an eligible active player. See M35.
 
