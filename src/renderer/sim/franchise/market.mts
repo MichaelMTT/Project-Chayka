@@ -28,6 +28,7 @@ import {
 import { extra } from "./abilities.mts";
 import { noteTalks, swayOn } from "./agents.mts";
 import { recordOffer } from "./offers.mts";
+import { recordTrade } from "./pastTrades.mts";
 import {
   activeClause,
   cannotMoveDown,
@@ -1145,6 +1146,7 @@ export function trade(l: League, d: Deal, byUser = true) {
 export function swap(l: League, d: Deal) {
   const { auto } = project(l, d);
   feelTrade(l, d);
+  recordTrade(l, d);
   const text = [0, 1].map(
     (i) =>
       [

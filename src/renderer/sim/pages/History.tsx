@@ -20,8 +20,16 @@ import { Badge } from "../ui/PlayerCard";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
 import { act } from "../ui/store";
 import { Table } from "../ui/Table";
+import { PastTrades } from "./PastTrades";
 
-const views = ["Seasons", "Records", "Retired numbers", "Old drafts", "Rivalries"] as const;
+const views = [
+  "Seasons",
+  "Trades",
+  "Records",
+  "Retired numbers",
+  "Old drafts",
+  "Rivalries",
+] as const;
 export function History({ l }: { l: League }) {
   const [view, setView] = useState<(typeof views)[number]>(
     l.legacy?.numbers.some((n) => n.open) ? "Retired numbers" : "Seasons",
@@ -30,6 +38,7 @@ export function History({ l }: { l: League }) {
     <div className="fx-fill">
       <Tabs label="History" list={views} value={view} onChange={setView} />
       {view === "Seasons" && <Seasons l={l} />}
+      {view === "Trades" && <PastTrades l={l} />}
       {view === "Records" && <Records l={l} />}
       {view === "Retired numbers" && <Numbers l={l} />}
       {view === "Old drafts" && <Drafts l={l} />}

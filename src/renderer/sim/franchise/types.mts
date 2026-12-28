@@ -524,6 +524,49 @@ export type PastOffer = {
   /** What the agent asked for in return */
   want?: { salary: number; years: number };
 };
+/** Regular season or playoffs with one club: games, goals, assists and goalie wins */
+export type TradeSums = { gp: number; g: number; a: number; w: number };
+export type TradedPlayer = {
+  id: string;
+  name: string;
+  position: Position;
+  /** What was known on the day. Never changed. */
+  age: number;
+  overall: number;
+  salary?: number;
+  years?: number;
+  /** Share of the salary the old club keeps paying */
+  kept?: number;
+  /** The peak the user's staff expected, for players who were still growing */
+  range?: [number, number];
+  /** For the new club, regular season and playoffs */
+  since: [TradeSums, TradeSums];
+  /** The statistics at the last look, while the player is with the new club */
+  seen?: { season: number; games: [TradeSums, TradeSums] };
+  /** When the player left the new club */
+  left?: string;
+};
+export type TradedPick = {
+  id: string;
+  label: string;
+  terms?: string;
+  /** The pick that moves instead when a protected one stays */
+  instead?: { id: string; label: string };
+  /** Who was drafted with it, and by whom */
+  taken?: { id: string; name: string; overall: number; clubId: string };
+};
+/** A trade by the user, from pastTrades.mts. The user's club at the time and what it gave come first. */
+export type PastTrade = {
+  id: string;
+  date: string;
+  clubs: [string, string];
+  /** Place of the user's club in the league that day */
+  place?: number;
+  players: [TradedPlayer[], TradedPlayer[]];
+  picks: [TradedPick[], TradedPick[]];
+  /** Why, in the user's words */
+  note?: string;
+};
 export type League = {
   schema: 11;
   id: string;
@@ -589,6 +632,8 @@ export type League = {
   agents?: AgentNote[];
   /** The user's offers by player, oldest first */
   pastOffers?: Record<string, PastOffer[]>;
+  /** The user's trades, oldest first */
+  pastTrades?: PastTrade[];
   scouting: {
     knowledge: Record<string, number>;
     assigned: Record<string, string>;
