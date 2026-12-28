@@ -129,6 +129,8 @@ Measured over 30 seasons in four leagues, averages of the last ten years, agains
 ## Scouting
 Rules are in `scouting.mts`. All sizes are our own design.
 - Your scouts report a range for the overall and the potential. It always holds the true rating and never closes on it. The potential of an unseen prospect has a range of about 32 points, and of a fully scouted one about 5.
+- Boards (`draftRoom.mts`, J32) show each scout's own ranking of the prospects they watched, from their saved opinions, beside the ranking of all together. Scouts disagree from 12 points between the highest and lowest potential: with a class well scouted that is a fifth to a third of the prospects. Other clubs do not use the boards.
+- Needs compare what every club has at centre (4), wing (8), defense (6) and in goal (2) three years ahead, by the projections of the user's staff. From 31 a player counts a point lower a year and from 38 not at all, and someone who can sign anywhere this summer counts for half. The lowest quarter of the clubs is thin at a position, the highest quarter deep. Over six leagues with the same players grown for three years, thin positions averaged 81.6, fine ones 83.7 and deep ones 85.6. M37 and M38 can replace this.
 - Each scout watches four prospects a day in the assignment. With everyone there at 95% or more, the scout helps out everywhere.
 - From 80% on, scouts can tell whether a prospect learns quickly or slowly, and rank accordingly. See Ratings and growth for what learning does.
 - Other clubs do not scout. Each has its own opinion of every prospect, up to 4 points off, and does not know how a prospect learns.

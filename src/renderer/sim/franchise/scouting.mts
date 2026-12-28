@@ -78,6 +78,10 @@ function legacyReport(p: Player, known: number): Report {
   });
 }
 
+/** What a prospect is worth on a board, from a rating now and at the peak */
+export const boardScore = (now: number, peak: number, learns: Report["learns"]) =>
+  // A quick learner gains a few points until 24, a slow one loses them. No year is certain.
+  now * 0.7 + peak * 1.3 + (learns === "Quickly" ? 2 : learns === "Slowly" ? -2 : 0);
 /**
  * Ranks on what the scouts think, now and at the peak. The ranges cannot: near 99 they are pushed
  * back onto the scale, so the best prospects would all rank alike.
@@ -86,16 +90,7 @@ function ranked(
   known: number,
   { estimate, ...view }: Omit<Report, "known" | "rank"> & { estimate: [number, number] },
 ): Report {
-  const { learns } = view;
-  return {
-    ...view,
-    known: Math.round(known),
-    // A quick learner gains a few points until 24, a slow one loses them. No year is certain.
-    rank:
-      estimate[0] * 0.7 +
-      estimate[1] * 1.3 +
-      (learns === "Quickly" ? 2 : learns === "Slowly" ? -2 : 0),
-  };
+  return { ...view, known: Math.round(known), rank: boardScore(...estimate, view.learns) };
 }
 
 /** What the user's scouts think, using only saved opinions once a prospect has been watched. */

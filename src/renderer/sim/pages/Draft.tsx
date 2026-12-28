@@ -10,11 +10,12 @@ import { Empty, Pick, Tabs } from "../ui/parts";
 import { act, openPage, openPlayer, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
 import { Available, DraftBoard, DraftClock } from "./DraftBoard";
+import { Boards } from "./DraftRoom";
 import { ProspectList, Suggested, useBoard } from "./ProspectBoard";
 import { PicksHeld } from "./Scouting";
 import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
-const tabs = ["Board", "Prospects", "Compare", "Picks"] as const;
+const tabs = ["Board", "Prospects", "Scouts", "Compare", "Picks"] as const;
 const after = ["Board", "Picks"] as const;
 export function Draft({ l }: { l: League }) {
   const clock = onClock(l);
@@ -46,7 +47,10 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
         list={tabs}
         value={tab}
         onChange={setTab}
-        names={of.compared.length ? { Compare: `Compare (${of.compared.length})` } : undefined}
+        names={{
+          Scouts: "Scouts' boards",
+          Compare: of.compared.length ? `Compare (${of.compared.length})` : undefined,
+        }}
       />
       {tab === "Board" && (
         <Grid cols="minmax(0,2.4fr) minmax(16rem,1fr)">
@@ -67,6 +71,7 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
           </Grid>
         </Grid>
       )}
+      {tab === "Scouts" && <Boards l={l} of={of} draft={mine ? draftButton : undefined} />}
       {tab === "Compare" && (
         <ProspectCompare
           l={l}

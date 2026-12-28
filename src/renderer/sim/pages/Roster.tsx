@@ -256,7 +256,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     value: () => null,
     show: ({ p }) =>
       minors ? (
-        <span className="fx-pair">
+        <span className="fx-recall">
           <button aria-label={`Ask staff about ${p.name}`} onClick={() => keep(recallKey, p.id)}>
             Ask
           </button>
