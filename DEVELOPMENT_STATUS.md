@@ -4,9 +4,11 @@ Last updated 2026-12-27. Beta.21 includes J20 game drawing and J21 live coaching
 
 M34 follows beta.22. New careers set owner targets after the market is known, use actual playoff qualification and retain youth games earned on the club. Existing careers keep their prior rules. The shared plan lists the remaining ownership and business work.
 
-M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 delegates ticket pricing and adds a seasonal staff investment request. M49 checks CPU rosters during training camp. M43 stabilizes line selection. M50 uses medical estimates in line errors. M44 is next. Follow draft picks through `create.mts`, `season.mts` and the trade desk.
+M42 adds position filters and counts. M35 adds multi-year agreements for new schedules over 40 games. M36 delegates ticket pricing and adds a seasonal staff investment request. M49 checks CPU rosters during training camp. M43 stabilizes line selection. M50 uses medical estimates in line errors. M44 adds a fourth draft year to standard careers and explains unavailable picks. M45 is next in `match/playback.mts`, `MatchCentre.tsx` and preference storage.
 
 ## Works, and was checked
+
+- M44 passed typecheck, 609 tests, smoke, five draft rollovers and 3,922 games across 20 short seasons. Camp cap checks now catch expiring injury relief. A 32-team start showed 28 picks per club at four window sizes. Real opening pick transfers are unverified. See M51.
 
 - M50 passed typecheck, 598 tests and smoke. Checked medical wording for skaters and goalies and current relief at 25, 24 and seven days remaining. The Contracts page fit four window sizes with and without artwork. Current payroll remains visible, so users may infer changes in eligibility.
 

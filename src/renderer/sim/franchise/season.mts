@@ -375,7 +375,11 @@ function nextDay(l: League) {
   if (l.phase === "Training camp" && l.config.nhlRules)
     for (const { id } of l.clubs) if (id !== l.user && spare(l, id)) upkeep(l, id);
   // Relief for a long injury ends before the player is back, often on a day the club does not play.
-  if (l.phase === "Regular season" || l.phase === "Playoffs")
+  if (
+    l.phase === "Regular season" ||
+    l.phase === "Playoffs" ||
+    (l.phase === "Training camp" && l.config.nhlRules)
+  )
     for (const { id } of l.clubs)
       if (id !== l.user && payroll(l, id).space < 0) fitCap(l, id, (p) => waive(l, p));
 }
@@ -635,6 +639,12 @@ function openMarket(l: League) {
   clubsBuyOut(l);
   l.scouting.list = [];
   l.picks = l.picks.filter((k) => k.year > l.season + 1);
+  // Issue the next class when the draft closes, before summer offers use those assets.
+  if (l.config.draftHorizon) {
+    const held = new Set(l.picks.map((k) => k.id));
+    for (const k of makePicks(l, l.season + 1 + l.config.draftHorizon))
+      if (!held.has(k.id)) l.picks.push(k);
+  }
   l.dead.forEach((d) => d.years--);
   l.dead = l.dead.filter((d) => d.years > 0);
   const left: string[] = [];
@@ -713,7 +723,7 @@ function openCamp(l: League) {
     keepTotals(p);
   }
   keepPeaks(l, notes);
-  l.picks.push(...makePicks(l, l.season + 3));
+  if (!l.config.draftHorizon) l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
   delete l.scouting.views;
   pruneDraftViews(l);
