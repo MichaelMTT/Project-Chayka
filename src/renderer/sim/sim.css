@@ -1548,6 +1548,12 @@ ol.fx-list li:not(:has(*))::before {
 }
 .mx-title {
   margin-left: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--bl-muted);
   font-size: 0.86rem;
 }
