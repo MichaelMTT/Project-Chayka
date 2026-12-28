@@ -6,7 +6,7 @@ test("neutral-zone coverage accounts for the forward already chasing", async () 
   const { defaultTactics } = await import("../../src/renderer/sim/engine/contract.mts");
   const spots = (neutralZone, chaser, py) => [0, 1, 2, 3, 4]
     .filter((i) => i !== chaser)
-    .map((i) => defendSpot(i, { px: 6, py, chaser, count: 5, edge: 0,
+    .map((i) => defendSpot(i, { px: 6, py, side: Math.sign(py) || 1, zone: 0, chaser, count: 5, edge: 0,
       plan: "normal", tactics: { ...defaultTactics, neutralZone } }));
   for (const side of [-12, 12]) {
     for (const first of [0, 1, 2]) {

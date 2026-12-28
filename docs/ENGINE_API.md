@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.16.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.17.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -36,6 +36,7 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 | `teams[].players[].fragility` | 1 | Since 0.16.0: times the usual risk of an injury, 0 to 5 |
 | `teams[].iceTime` | the usual split | Since 0.15.0: shares in percent for four lines, three pairs and the first power-play unit. `src/renderer/engine/minutes.mts` turns them into targets, and the bench steers by the minutes everyone really played |
 | `teams[].instructions[].evenStrength`, `powerPlay`, `penaltyKill` | `Team default` | Since 0.15.0: More or Less time for one skater. Without these fields a game plays exactly as on 0.14.0 |
+| `teams[].adapts` | off | Since 0.17.0: `true` lets the bench change its own system during the game, from the score, the clock and the pucks it lost in its own zone. It uses only tactics every coach can choose, and each change is a `coaching` event. The game sets it for every club but the user's |
 | `rules.injuries` | on | `false` turns injuries off |
 | `rules.overtime` | 3 on 3 and a shootout | Regular season only. `skaters` a side in five minutes of overtime, 0 for none, and `shootout`. Without a shootout a tied game ends with `finish` `TIE`. Added to 0.12.0: without the field a game plays exactly as before |
 
@@ -48,6 +49,7 @@ Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joi
 ## What it models
 
 - Movement, checking, passes, interceptions, loose pucks, board play, entries, forechecks and coverage for every tactic in the contract.
+- Where a club wants its skaters is in `shape.mts`. What a system gives and costs beside that is in `systems.mts`: every entry has a price. A skater out of position at even strength loses 2 to 8% of their ratings.
 - One event for each shot attempt, with outcome, shot type and one expected goals value. A goal is a `goal` event and not also a `shot`.
 - Hits only for body contact, one for each collision. Takeaways and giveaways only when a player takes or gives away a controlled puck.
 - Up to two assists for the last two teammates who touched the puck in the same possession. If the other club has it for less than a second, the possession goes on.
@@ -70,8 +72,8 @@ Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joi
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.16.0 | `sim/engine/liveEngine.mts` | 2 |
-| 0.7.0 to 0.15.0 | `sim/engine/frozen/live-<version>` | 2 |
+| 0.17.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.7.0 to 0.16.0 | `sim/engine/frozen/live-<version>` | 2 |
 | 0.6.0 | `sim/engine/frozen/live-0.6.0` | 2 |
 | 0.5.0 | `sim/engine/frozen/live-0.5.0` | 2 |
 | 0.4.0 | `sim/engine/frozen/live-0.4.0` | 2 |

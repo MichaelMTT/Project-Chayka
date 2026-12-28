@@ -36,6 +36,55 @@ The other totals come from opening games, 2,460 for each kind of lineup (`docs/v
 - **Blocks** in the NHL: [StatMuse](https://www.statmuse.com/nhl/ask/toronto-allowed-blocks) gives 13.7 a game against Toronto, 14.5 against [Detroit](https://www.statmuse.com/nhl/ask/detroit-allowed-blocks) and 14.7 by [Pittsburgh](https://www.statmuse.com/nhl/ask/penguins-blocks-per-game). That is three clubs, not the league.
 - **Goals by defensemen:** [StatMuse](https://www.statmuse.com/nhl/ask/nhl-defensemen-stats-2025) lists 1,138 goals in 15,884 games by defensemen. That is about six for each club and game of one season. Divided by 1,312 games with 6.02 goals it gives 14.4%. No second source was found.
 
+## Movement and tactics since 0.17.0 (J22)
+
+**Totals did not move.** Sixteen seasons each, seeds not used to tune (`node scripts/seasonlab.mjs 16 --times=1 --from=600`, also with `--local`):
+
+| | Invented, 3,458 games | Real lineups, 3,443 games | Goal |
+| --- | --- | --- | --- |
+| Goals | 5.98 | 6.05 | 5.9 to 6.2 |
+| Shots | 56.7 | 57.0 | 54 to 58 |
+| Save percentage | .8975 | .8969 | .897 to .903 |
+| Power-play success | 21.3% | 21.9% | 20.5 to 22.5% |
+| Goals by defensemen | 13.8% | 14.5% | 13 to 16% |
+
+After these runs only the Wedge penalty kill was made stronger.
+
+**Movement**, 30 games (`scripts/motionlab.mjs 30`) and 40 games (`scripts/shapelab.mjs 40`):
+
+| | 0.16.0 | 0.17.0 |
+| --- | --- | --- |
+| Frames with a skater and two teammates within 9 feet | 14.7% | 7.8% |
+| Frames where the drawn discs overlap | 52.1% | 29.2% |
+| Two-second windows with a turn back | 12.6% | 12.2% |
+| The same with one carrier in one zone | 1.2% | 1.4% |
+| Own zone: someone in the slot | 65.3% | 70.1% |
+| Own zone: someone at the net front | 64.2% | 61.7% |
+| Own zone: an opponent free in the slot | 10.0% | 13.3% |
+| Entry from behind: a skater already in the zone | 6.5% | 9.8% |
+
+- **Turning back stays near 12%.** The goal of 6% was our own. Almost every turn follows a new carrier, a new zone or a lost puck. In 48 settings none went below 11%, and the lowest ones left the net front and the slot open. The better measure is a turn without such a reason, and that stays under 2%.
+- **What got a little worse:** the last three rows. Skaters who keep their distance and turn less abruptly arrive a moment later.
+- A game takes about 20% longer to play, 85 ms instead of 70 on the same computer.
+
+**Tactics.** `docs/validation/effects-0.17.0.json` has every choice, 400 pairs of games each. `effects-0.17.0-at-20.json` and `effects-0.17.0-at-40.json` have a change made after one or two periods, 500 pairs each. Per game for the club that changes, against the default:
+
+| Choice | Gives | Costs |
+| --- | --- | --- |
+| 2-1-2 | 3 hits, 0.7 pucks won deep, 1 takeaway | 1.8 more shots against, 0.2 more expected goals against |
+| 1-1-3 | 0.8 fewer shots against, 0.8 takeaways in the neutral zone | 1 shot, 0.15 expected goals |
+| Aggressive gap | 0.8 takeaways, 3 fewer dump-ins against | 1.6 more carried entries against |
+| Man-to-man | 1.2 takeaways | 1.8 blocks, 0.9 more shots against |
+| Collapse | 1.6 blocks, 1 shot fewer against | 2 entries |
+| Shoot on sight | 3 shots | Each worth less, 0.3 minutes in the zone |
+| Umbrella | 2.7 more shots from far out on the power play | Quality |
+| Overload power play | 0.2 good chances | Passes easier to read |
+| Wedge penalty kill | 0.5 fewer shots against while short (900 pairs, too small to show in 400) | Shots from the point are easier to get |
+
+- **The unchanged side is played six times.** Before, every case was compared with the same games, so their luck appeared in all of them.
+- **Lines:** a tired first line costs about 0.16 expected goals and allows 0.19 more. A defenseman at center and a center on defense cost about a shot each way. A fourth line sent against their first line gives that line 0.06 expected goals, and a first line takes 0.05 away (900 pairs).
+- The other bench reacts by itself (`adapts`), with choices every coach has and no bonus.
+
 ## Game totals up to 0.7.0
 
 The older record, against NHL 27 only.

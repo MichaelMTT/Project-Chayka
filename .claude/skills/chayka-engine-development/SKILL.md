@@ -11,4 +11,5 @@ Read `docs/ENGINE_API.md` first.
 2. New fields in `src/renderer/sim/engine/contract.mts` are optional, and leaving one out plays exactly as before.
 3. Randomness comes only from the match seed. No `Math.random`, no clock.
 4. Run `node --test tests/js/liveEngine.test.cjs tests/js/recordings.test.cjs tests/js/frontendEngine.test.cjs`.
-5. Then use the simulation-calibration skill. A change that is right for one play can still move league totals.
+5. Positions are in `shape.mts`, the gains and costs of systems in `systems.mts`. After a change there run `scripts/motionlab.mjs`, `scripts/shapelab.mjs` and `scripts/effects.mjs`. Fewer turns or overlaps can mean worse positions, so read all three.
+6. Then use the simulation-calibration skill. A change that is right for one play can still move league totals.

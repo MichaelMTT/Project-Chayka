@@ -1,0 +1,75 @@
+{
+ "first": 300,
+ "changedAfterMinutes": 40,
+ "engine": "blue-line-live 0.17.0",
+ "pairs": 500,
+ "note": "Change per game for the home club. Only differences larger than 2.5 standard errors are listed.",
+ "effects": {
+  "forecheck: 2-1-2": {
+   "wonDeep": 0.17,
+   "xgAgainst": 0.09,
+   "shotsAgainst": 0.66,
+   "hits": 0.9,
+   "takeaways": 0.3
+  },
+  "forecheck: 2-3": {
+   "hits": 1.74,
+   "takeaways": 0.44,
+   "carriedAgainst": -1.5,
+   "zone": 0.06
+  },
+  "forecheck: 1-1-3": {
+   "wonDeep": -0.18,
+   "takeaways": 0.34,
+   "neutralTakeaways": 0.29
+  },
+  "forecheck: 1-3-1": {
+   "shots": -0.61
+  },
+  "coverage: Collapse": {
+   "ownZoneGiveaways": 0.14,
+   "blocks": 0.6,
+   "passPct": 0.17
+  },
+  "entry: Dump and chase": {
+   "ppFar": -0.22,
+   "ppShots": -0.47,
+   "shots": -0.8,
+   "attempts": -1.54,
+   "carried": -3.75,
+   "dumped": 4.37,
+   "zone": -0.13
+  },
+  "entry: Drop pass": {
+   "carried": 1.33,
+   "dumped": -2.6
+  },
+  "shooting: Work for the best chance": {
+   "shotQuality": 0.72,
+   "ppFar": -0.18,
+   "xgPer100Attempts": 0.33,
+   "shots": -1.83,
+   "attempts": -3.78,
+   "zone": 0.07
+  },
+  "shooting: Selective": {
+   "shotQuality": 0.45,
+   "xgPer100Attempts": 0.21,
+   "shots": -1.38,
+   "attempts": -2.84,
+   "zone": 0.07
+  },
+  "shooting: Shoot more": {
+   "xgPer100Attempts": -0.17,
+   "attempts": 1.28,
+   "zone": -0.08
+  },
+  "shooting: Shoot on sight": {
+   "shotQuality": -0.34,
+   "xgPer100Attempts": -0.32,
+   "shots": 0.91,
+   "attempts": 3.39,
+   "zone": -0.11
+  }
+ }
+}

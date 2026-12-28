@@ -91,7 +91,8 @@ test("a game the engine had already finished goes on differently", async () => {
       speed: 8,
     });
     c.play(true);
-    await until(c, () => c.report);
+    // The report comes a moment after the last play, and by then the viewer can be at the end too.
+    await until(c, () => c.tape.done);
     if (c.over || c.finished) {
       c.close();
       continue;
