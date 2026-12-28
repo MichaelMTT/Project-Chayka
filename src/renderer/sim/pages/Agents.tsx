@@ -104,7 +104,8 @@ export function Agents({ l }: { l: League }) {
           )}
           <p className="fx-muted">
             Agents remember kept and broken promises, insulting offers, failed negotiations and
-            contracts agreed within three offers. It fades over two years.
+            contracts agreed within three offers. It fades over two years. A good view lowers what
+            their players ask you for by 2%, a very good one by 3%. A poor view raises it as much.
           </p>
         </div>
       </Panel>

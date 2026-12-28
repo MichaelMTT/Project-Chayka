@@ -1,6 +1,7 @@
 import { addDays, clamp, daysBetween } from "./core.mts";
 import { trait } from "./form.mts";
 import { person } from "./names.mts";
+import { letDown } from "./promises.mts";
 import type { AgentNote, League, Player } from "./types.mts";
 import { agentOf, type AgentStyle } from "./wants.mts";
 
@@ -73,8 +74,14 @@ export type View = {
   why: { label: string; date: string; by: number }[];
 };
 /** What an agent thinks of the user's club, and why */
-export function viewOf(l: League, agent: Agent): View {
-  const notes = (l.agents ?? []).filter((n) => agentFor(l, { id: n.playerId }).id === agent.id);
+export function viewOf(
+  l: League,
+  agent: Agent,
+  counts: (n: AgentNote) => boolean = () => true,
+): View {
+  const notes = (l.agents ?? []).filter(
+    (n) => agentFor(l, { id: n.playerId }).id === agent.id && counts(n),
+  );
   const why = notes
     .map((n) => ({
       label: noteText[n.kind](l.players[n.playerId]?.name ?? n.name),
@@ -101,6 +108,39 @@ export function viewOf(l: League, agent: Agent): View {
               : "Very poor",
     why: why.map(({ label, date, by }) => ({ label, date, by })),
   };
+}
+
+/** What an agent's view does to negotiations: a share of the price, and offers more or fewer */
+export const sway = {
+  "Very good": { by: -0.03, rounds: 1 },
+  Good: { by: -0.02, rounds: 1 },
+  Neutral: { by: 0, rounds: 0 },
+  Poor: { by: 0.02, rounds: -1 },
+  "Very poor": { by: 0.03, rounds: -1 },
+} as const satisfies Record<View["word"], { by: number; rounds: number }>;
+/**
+ * How the agent's view changes negotiations over one player, and the reason that weighs most. Nothing
+ * counts twice: a promise broken to this player and offers that were too low already raise the price.
+ */
+export function swayOn(l: League, p: Player) {
+  const angry = !!p.letDown && letDown(l, p, l.user),
+    heated = !!l.talks[p.id]?.heat;
+  const view = viewOf(
+    l,
+    agentFor(l, p),
+    (n) =>
+      n.playerId !== p.id ||
+      (n.kind === "broken" ? !angry : n.kind === "insult" || n.kind === "failed" ? !heated : true),
+  );
+  const { by, rounds } = sway[view.word];
+  // Newest first, so of two that weigh the same the newer one is named.
+  const why = view.why
+    .filter((w) => w.by * view.score > 0)
+    .reduce<View["why"][number] | undefined>(
+      (a, b) => (a && Math.abs(a.by) >= Math.abs(b.by) ? a : b),
+      undefined,
+    );
+  return { word: view.word, by, rounds, ...(by && why && { why }) };
 }
 
 /** Remembers what the user's club did to a player. Talks with one player leave one mark, the worst. */
