@@ -10,9 +10,9 @@ The work is cut into **focused sessions**. A session looks at one thing, makes i
 
 ## Where we are
 
-Updated 2026-12-27, after 0.5.4-beta.22.
+Updated 2026-12-28, after 0.5.4-beta.34.
 
-**Merged:** M1 to M8, M11, M12, M16 to M23, M26, M27, M29, M30 and M32, J1 to J21, and beta updates that download only changed files. The list with its goals is in the [archive](archive/SESSIONS_BETA_1_TO_4.md).
+**Merged:** M1 to M8, M11, M12, M16 to M23, M26, M27, M29, M30 and M32, M34 to M36, M42 to M46, M49 and M50, J1 to J34, and beta updates that download only changed files. The list with its goals is in the [archive](archive/SESSIONS_BETA_1_TO_4.md).
 
 **Shared files:** J13 and J18 show texts from Michael's files, and M26 changes the lottery in `scouting`. Ask the owner first.
 
@@ -43,7 +43,7 @@ Some sessions wait for others: M21 waits for J14. J15 waits for M12 and M19. M25
 
 ### Hockey operations roadmap, agreed December 27
 
-Michael works in this order, one branch and one published beta per session. **M34 → M42 → M35 → M36 → M49 → M43 → M50 → M44 → M45 → M46 → M33 → M51 → M24 → M37 → M38 → M39 → M25 → M47 → M10 → M40 → M41 → M13**. Measure M13 performance throughout. Resume M28, M9, M14 and M15 after this work, respecting dependencies. After J23, jsim19 takes J31 → J26 → J25 → J27 → J33 → J32 → J34 → J24 → J28 → J29 → J30. M48 awaits a decision. The tester priorities below expand the earlier rows with the same numbers. Each contributor owns their implementation. Agree together before touching the other's files.
+Michael works in this order, one branch and one published beta per session. **M34 → M42 → M35 → M36 → M49 → M43 → M50 → M44 → M45 → M46 → M33 → M51 → M24 → M37 → M38 → M39 → M25 → M47 → M10 → M40 → M41 → M13**. Measure M13 performance throughout. Resume M28, M9, M14 and M15 after this work, respecting dependencies. After J23, jsim19 takes J31 → J26 → J25 → J27 → J33 → J32 → J34 → J24 → J28 → J29 → J30. All of these are built. What is left of each is under Open for jsim19 below. M48 awaits a decision. The tester priorities below expand the earlier rows with the same numbers. Each contributor owns their implementation. Agree together before touching the other's files.
 
 | Michael | Problem and change | Acceptance check |
 | --- | --- | --- |
@@ -65,10 +65,10 @@ Michael works in this order, one branch and one published beta per session. **M3
 | --- | --- | --- |
 | **J24** Leadership and relationships (built) | Add captain influence, leadership groups, friendships, veteran reactions to a rebuild, personality differences and coach disagreements. | A trade or healthy scratch has explainable consequences. Injury absence is treated differently. No repeated penalty for one incident. |
 | **J25** Development plans (built) | Set skill focus, playing league and main-club ice-time or starts targets. Add a second position or a mentor. Affiliate lines await M25. | Staff review actual use every ten eligible games. Count 40 main-club games in the new position and check that mentoring rests when either player is sent down. |
-| **J26** Scouting uncertainty | Add independent staff assessments, recency and disagreement. Connect draft reports to M39 and development. | Old reports retain what was known then. A second look changes confidence. Show alternatives without exposing the true ceiling. |
-| **J27** Staff personalities | Build staff specialities, differing recommendations and explanations connected to M40. | Two staff can disagree about a recall. Show evidence, limitations and the next review date. |
+| **J26** Scouting uncertainty (built; the connection to M39 is open) | Add independent staff assessments, recency and disagreement. Connect draft reports to M39 and development. | Old reports retain what was known then. A second look changes confidence. Show alternatives without exposing the true ceiling. |
+| **J27** Staff personalities (built; the connection to M40 is open) | Build staff specialities, differing recommendations and explanations connected to M40. | Two staff can disagree about a recall. Show evidence, limitations and the next review date. |
 | **J28** Agents and negotiations (built) | Remember clients, past promises, counteroffers and trust. Coordinate the interface to Michael's negotiation rules before integration. | A broken commitment or good relationship changes the next conversation and explains why. |
-| **J29** League stories and decisions (parts 1 and 2 built) | Home shows a weekly briefing with deadlines, ways to act and staff opinions, plus a weekly medical report. Inbox shows all opinions in Decisions. Supporter opinion apart from owner trust and questions that return with new evidence remain open. | Check that every open question is shown or counted in 30 days of play. Check staff opinions and medical reports. Delegate coverage remains open. |
+| **J29** League stories and decisions (built in two parts) | Home shows a weekly briefing with deadlines, ways to act and staff opinions, plus a weekly medical report. Inbox shows all opinions in Decisions. Supporter opinion apart from owner trust and questions that return with new evidence remain open. | Check that every open question is shown or counted in 30 days of play. Check staff opinions and medical reports. Delegate coverage remains open. |
 | **J30** Historical legacy (built: trades, former players on staff, rival GMs) | Preserve original reports and rationale, track picks to players, former players becoming staff, records and rival executives. | Review a deadline deal a year later using only information available then alongside actual results. Keep career history across GM moves. |
 
 **Joint milestone.** Play the same deadline from each side. Three points out, a top-four defenseman is injured. Compare a rental, an AHL recall and a player under control. Show ice time, the veteran who sits, waiver and cap costs, the protected first and the owner's response. Revisit the choice in June and July. Ask five testers to explain priorities and two viable moves before advancing. Aim for four who can predict the review unaided. Track interruptions. Defer construction, concession menus, press events and additional leagues until these decisions carry forward.
@@ -89,13 +89,22 @@ These are test cases and assignments. Reproduce reported bugs on the latest beta
 
 | jsim19 | Work and evidence | Acceptance |
 | --- | --- | --- |
-| **J31** Unsigned picks | Scouting currently lists every owned player with rights status. Trace reported unexpected names back to signing, import, trade, draft and expiry with M44. | Signed and expired players leave immediately. Separate acquired unsigned rights from own picks and show origin, draft year and deadline. Reload and repeat. |
-| **J26** Uncertain projections | Knowledge currently reaches 100 and estimates are centred around hidden potential. Separate coverage from confidence. Allow stale, biased or wrong staff ranges at every age. | A weak scout can project 92–99 for a player who peaks at 75. No guaranteed potential, even at full coverage. Check interval accuracy by scout quality. Audit cards, compare screens, sorting, exports and CPU decisions for leaks with M39. |
+| **J31** Unsigned picks (built) | Scouting currently lists every owned player with rights status. Trace reported unexpected names back to signing, import, trade, draft and expiry with M44. | Signed and expired players leave immediately. Separate acquired unsigned rights from own picks and show origin, draft year and deadline. Reload and repeat. |
+| **J26** Uncertain projections (built: prospects, then drafted and signed players) | Knowledge currently reaches 100 and estimates are centred around hidden potential. Separate coverage from confidence. Allow stale, biased or wrong staff ranges at every age. | A weak scout can project 92–99 for a player who peaks at 75. No guaranteed potential, even at full coverage. Check interval accuracy by scout quality. Audit cards, compare screens, sorting, exports and CPU decisions for leaks with M39. |
 | **J25** Evolving development (built, in two parts: the rules, then the yearly history) | Replace a fixed destination with development paths affected by opportunity, health, coaching, learning and seeded surprises. Preserve historical estimates. | Compare paired cohorts and late bloomers over ten seasons. Better staff materially change the odds without guaranteeing outcomes or inflating league talent. |
 | **J27** Consequential staff (built: specialities and advice on recalls; acting for the user is M40) | Connect evaluation, development, recovery and retention to staff quality, specialities, fit and budget. Coordinate authority and recommendations with M40. | Compare strong and weak groups on the same players and seeds. Measure scouting misses, progression, availability and roster continuity. Explain tradeoffs and dissent. |
 | **J32** Draft room after J26 (built: boards, needs and mock drafts) | Maintain a board per scout, a consensus board, and separate simulated media and staff mock drafts. Review positional needs with staff throughout the season using M37 and M38. | Scouts can disagree on upside, fit and need. A trade can change priorities. A mock predicts other clubs, while a board ranks targets. Preserve dated versions without future knowledge. |
 | **J33** Season events (built) | Make Home follow training camp, opening night, deadline, playoffs, lottery, draft and free agency. Start with the playoff series, a skippable lottery reveal and a direct draft board with the clock and next pick. | Play through each transition, including a non-qualifier. Resume mid-event, support keyboard and reduced motion, never reroll the lottery. Link to Summary and the next decision without popups. **Done:** Home by stage, the page of a playoff series, the lottery and the draft board with the clock and next pick, all read from the career by `events.mts` without a new saved field. M46 connects Summary through the existing game links. The board per scout, consensus, mock drafts and needs belong to J32. |
 | **J34** Medical reports (built) | Classify playable and unavailable injuries, multiple conditions, uncertain recovery windows and staff confidence. Define the handoff to M47 before implementation. | Medical estimates can disagree. A weaker staff gives less precise forecasts. Show player preference and professional pushback, with review dates. Verify safe exclusions and restored health. **Done.** Handoff to M47: `conditionsOf` in `medical.mts` gives every condition with its place, the true day it is healed and `clearedFrom`, the first day a player could play with it. Head injuries and torn ligaments are never cleared early. `medical` is what the user may see, and `talk` has the player's wish and the staff's answer. Lasting effects, recurrence and playing hurt are M47. |
+
+**Open for jsim19.** Most of it waits for a session of Michael's.
+
+- J25: lines of the affiliate wait for M25. The match engine does not know second positions, so a winger who learned centre still loses a little there in a game. Michael decides.
+- J26: asking prices, trade values, signings of other clubs, the roster export and the draft class text still use the true potential. Michael decides who changes that. The user's scouts pick about 2 points better in the top five than other clubs.
+- J27: staff who act for the user are M40.
+- J29: supporter opinion apart from owner trust, and questions that return with new evidence.
+- J30: a career history across clubs needs M41. General managers who change clubs do too.
+- J34: playing hurt is M47.
 
 ### Stage A
 
