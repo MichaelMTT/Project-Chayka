@@ -1,5 +1,5 @@
 import { UserRound } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { staffBudget } from "../franchise/office.mts";
@@ -78,7 +78,11 @@ function Talks({
     <Panel
       className="fx-stafftalks"
       title={`${own ? "Extend" : "Talk to"} ${s.name}`}
-      more={<button onClick={() => close()}>Close</button>}
+      more={
+        <button autoFocus onClick={() => close()}>
+          Close
+        </button>
+      }
     >
       <div>
         <div>
@@ -135,7 +139,16 @@ function Talks({
 export function StaffPage({ l }: { l: League }) {
   const [open, show] = useState<string | null>(null),
     [signed, setSigned] = useState("");
+  // Extend is remounted when the staff list replaces the negotiation panel.
+  const returnTo = useRef<string | null>(null);
+  const restore = (id: string) => (button: HTMLButtonElement | null) => {
+    if (button && returnTo.current === id) {
+      returnTo.current = null;
+      button.focus();
+    }
+  };
   const setOpen = (id: string | null, said = "") => {
+    returnTo.current = !id && !said ? open : null;
     show(id);
     setSigned(said);
   };
@@ -264,7 +277,11 @@ export function StaffPage({ l }: { l: League }) {
                     </div>
                     <div className="fx-staff-do">
                       <Rating v={s.rating} />
-                      {s.years === 1 && <button onClick={() => setOpen(s.id)}>Extend</button>}
+                      {s.years === 1 && (
+                        <button ref={restore(s.id)} onClick={() => setOpen(s.id)}>
+                          Extend
+                        </button>
+                      )}
                       <Sure
                         ask={`Release ${s.name}?`}
                         yes="Release"
@@ -309,7 +326,11 @@ export function StaffPage({ l }: { l: League }) {
                   key: "x",
                   label: "",
                   value: () => null,
-                  show: (s) => <button onClick={() => setOpen(s.id)}>Talk</button>,
+                  show: (s) => (
+                    <button ref={restore(s.id)} onClick={() => setOpen(s.id)}>
+                      Talk
+                    </button>
+                  ),
                 },
               ]}
             />
