@@ -47,7 +47,8 @@ async function run<T>(
     const r = work(t.objectStore(store));
     // Wait for the transaction, not the request, so a full disk is reported.
     t.oncomplete = () => done(r.result);
-    t.onerror = t.onabort = () => fail(t.error ?? r.error);
+    t.onerror = t.onabort = () =>
+      fail(t.error ?? r.error ?? new Error("The storage transaction was interrupted."));
   });
 }
 export const saveLeague = (l: League) => run("careers", "readwrite", (s) => s.put(l));
@@ -107,10 +108,21 @@ export async function restore(key: string): Promise<League> {
   if (!b) throw Error("That backup no longer exists.");
   const league = checkLeague(b.league);
   const now = await run<unknown>("careers", "readonly", (s) => s.get(b.id));
+  let current: League | undefined;
   try {
-    if (now) await backUp(checkLeague(now), "restored");
+    if (now) current = checkLeague(now);
   } catch {
     // The stored career is damaged, which is why it is being replaced.
+  }
+  if (current) {
+    try {
+      await backUp(current, "restored");
+    } catch (e) {
+      throw new Error(
+        "Restore stopped. The current career could not be backed up. " +
+          (e instanceof Error ? e.message : String(e)),
+      );
+    }
   }
   await saveLeague(league);
   return league;
