@@ -215,7 +215,7 @@ export function Suggested({
 }) {
   if (!rows.length) return <Empty>The next draft class arrives at training camp.</Empty>;
   return (
-    <ul className={`fx-list fx-block${tiles ? " fx-tilelist" : ""}`}>
+    <ul className={`fx-list fx-block fx-suggestions${tiles ? " fx-tilelist" : ""}`}>
       {rows.slice(0, tiles ? 60 : 30).map((r) => (
         <li key={r.p.id}>
           <Badge l={l} p={r.p} />
