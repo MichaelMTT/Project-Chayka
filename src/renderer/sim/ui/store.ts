@@ -43,6 +43,7 @@ export type Page = (typeof pages)[number];
 /** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
 type Stop = {
   origin?: WeakRef<Element>;
+  originId?: string;
   page: Page;
   player: string | null;
   game: string | null;
@@ -160,6 +161,7 @@ const visit = (
         player: s.player,
         game: s.game,
         y: window.scrollY,
+        originId: window.document?.activeElement?.id,
         origin: window.document?.activeElement
           ? new WeakRef(window.document.activeElement)
           : undefined,
@@ -209,7 +211,10 @@ export const back = () => {
   });
   requestAnimationFrame(() => {
     window.scrollTo(0, last?.y ?? 0);
-    const origin = last?.origin?.deref();
+    let origin = last?.origin?.deref();
+    // Opening the viewer unmounts Home. Find the same score again after replay.
+    if (!origin?.isConnected && last?.originId)
+      origin = document.getElementById(last.originId) ?? undefined;
     if (origin?.isConnected && "focus" in origin && typeof origin.focus === "function")
       origin.focus({ preventScroll: true });
   });

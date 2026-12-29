@@ -37,5 +37,37 @@ All six controls matched before and after restart. Speed was 1.75×, Show
 was Key, camera was Follow puck, Player names and Pause at whistles were
 on and Replay goals was off. No renderer errors. Both preference unit
 tests passed. This covers a normal quit on Linux. Crash recovery and
-Windows restarts remain unchecked. The issue remains open for overtime,
-shootouts and live coaching feedback.
+Windows restarts remain unchecked. See below for overtime,
+shootouts and remaining work.
+
+## #169 • Overtime and shootout reports
+
+Reproduced on d8c56b5, Linux Electron 45.8.2 at 1024×768 without art.
+Run `npm run build:game` then `npx --no-install electron tests/electron/extraTime.cjs --ozone-platform=headless --disable-gpu`.
+The seed 31 league uses two existing Blue Line Live 0.16.0 setups in separate
+disposable profiles. No seed search or changes to stored fixtures.
+
+- Overtime seed 2641904204. GRA 2, RID 3. One OT goal for RID and one Game winner label.
+- Shootout seed 177956207. LAK 1, HAR 0. Scoreless through OT, one SO goal for LAK and one Shootout winner label.
+
+Focus the Home score and press Space. Check period totals and the winner.
+Open Moments, Box score and Summary. Start the replay, return at 20:00,
+then go Back to Home. The summary stayed consistent. Before the fix,
+the original score button had been unmounted and focus fell to BODY in
+both cases. Back now finds the replacement by game ID. The new assertion
+failed before the fix and both fixtures passed afterward without renderer
+errors. Six targeted Node checks passed for the four 0.16.0 and 0.17.0
+recordings, goals by period and Back navigation.
+
+### Separate runtime discrepancy, unresolved
+
+For the 0.17.0 overtime and shootout JSON fixtures, call
+`engineFor(engine).result(setup, log)` from the engine registry with the
+unchanged fixture inputs. Node 24.24.0 returned the expected 2–1 OT
+(seed 3691604741) and 3–2 SO (419479348). Electron 45.8.2 main returned
+3–0 REG and 8–2 REG respectively. With the Node results and archives
+loaded into the built renderer, the summary retained the original scores
+and the replay guard correctly refused both mismatches. Cause unknown.
+No evidence here of a failure between two normal saves on the same runtime.
+Keep #169 open for this discrepancy, live coaching feedback and further
+Windows checks. Full replay playback to the end was outside this pass.

@@ -384,7 +384,7 @@ function Leaders({
 function Score({ l, g }: { l: League; g: Game }) {
   const r = g.result!;
   return (
-    <button onClick={() => openGame(g.id)}>
+    <button id={"home-score-" + g.id} onClick={() => openGame(g.id)}>
       {[1, 0].map((i) => (
         <span key={i} data-lost={r.score[i] < r.score[1 - i] || undefined}>
           {clubOf(l, i ? g.away : g.home).short} <b>{r.score[i]}</b>
