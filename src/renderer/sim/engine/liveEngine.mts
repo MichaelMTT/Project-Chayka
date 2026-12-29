@@ -42,7 +42,7 @@ function check(setup: MatchSetup) {
     setup.teams[0].clubId === setup.teams[1].clubId ||
     !Number.isInteger(setup.seed)
   )
-    throw Error("Invalid match identity.");
+    throw Error("Invalid game identity.");
   const { overtime } = setup.rules;
   if (
     overtime &&
@@ -181,7 +181,7 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
       return send(side, command);
     },
     async advance(t) {
-      if (closed) throw Error("The match is closed.");
+      if (closed) throw Error("The game is closed.");
       if (Number.isNaN(t) || t < 0) throw Error("Invalid time.");
       // Always reaches t, so a caller that waits for it never waits forever.
       let until = t === Infinity ? Infinity : Math.ceil(t * TICKS - 1e-6);

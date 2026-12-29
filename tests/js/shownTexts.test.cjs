@@ -12,14 +12,6 @@ const sheet =
   /^Match$|offer sheet|week to match|can match until|Match it by|cap space to match| match for /;
 /** Saved in settings, so the value stays. The page may show another name for it. */
 const saved = "Full match";
-/** Texts in Michael's files that wait for their yes. Take a line out when it is changed, add none. */
-const waiting = new Set([
-  "sim/engine/liveEngine.mts: Invalid match identity.",
-  "sim/engine/liveEngine.mts: The match is closed.",
-  "sim/franchise/create.mts: Choose what happens when a game is level after 60 minutes.",
-  "sim/franchise/lines.mts: … cannot dress 12 forwards, 6 defenders and 2 goalies.",
-]);
-
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const at = path.join(dir, e.name);
@@ -57,9 +49,15 @@ test("the game says hockey words, not soccer words", async () => {
       for (const t of texts(program)) {
         read++;
         const at = `${name}: ${t}`;
-        if (t !== saved && wrong.test(t) && !sheet.test(t) && !waiting.has(at)) found.push(at);
+        if (t !== saved && wrong.test(t) && !sheet.test(t)) found.push(at);
       }
     }
   assert.ok(read > 2000, "the texts were read");
   assert.deepEqual([...new Set(found)], []);
+});
+
+test("the full-game label keeps the saved playback mode (M28)", async () => {
+  const { modeNames, modes } = await import("../../src/renderer/sim/match/playback.mts");
+  assert.ok(modes.includes(saved));
+  assert.equal(modeNames[saved], "Full game");
 });

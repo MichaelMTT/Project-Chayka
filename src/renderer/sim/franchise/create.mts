@@ -90,7 +90,7 @@ export function checkConfig(c: Config): string[] {
   if (c.variation !== undefined && !Object.hasOwn(variations, c.variation))
     out.push("Choose how much the players differ from their real ratings.");
   if (c.overtime !== undefined && !Object.hasOwn(overtimes, c.overtime))
-    out.push("Choose what happens when a game is level after 60 minutes.");
+    out.push("Choose what happens when a game is tied after 60 minutes.");
   return out;
 }
 export const seasonDates = (year: number) => ({
