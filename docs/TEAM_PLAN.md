@@ -8,7 +8,7 @@ Read [current status](../DEVELOPMENT_STATUS.md), check open branches and PRs, th
 
 | Order | jsim19 work | Exit or dependency |
 | --- | --- | --- |
-| 1 | M31 cleanup on main. M33 integration in PR #188. | Measure CI cost on the next planned run. Finish the M33 supplied-roster checks and reconcile PR #173 saves under #141 before combining the changes. |
+| 1 | M31 cleanup on main. M33 integration in PR #188. | Measure CI cost on the next planned run. PR #194 reconciles both schema 12 save formats under #141. Finish the M33 supplied-roster checks before including M33 in a tester beta. |
 | 2 | M53 staff budget, M54 rapid retrades, M51 pick ownership, M24 roster validation | M53 and M54 can proceed while external roster evidence is pending. Verify M51 conditions before enabling affected picks. |
 | 3 | M37 planner → M38 club identity → M39 pro scouting → J32 needs integration | Use J26 confidence and audit for hidden ratings. J32 needs the planning and team needs inputs. |
 | 4 | M25 affiliates → M47 playing hurt | M25 needs M24 and J25. M47 starts with J34 clearance. J28 builds on promises and talks. |
