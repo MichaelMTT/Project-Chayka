@@ -1,3 +1,4 @@
+import { SeriesResult } from "../ui/SeriesResult";
 import { type CSSProperties, useMemo, useState } from "react";
 import {
   clubName,
@@ -110,6 +111,7 @@ export function Home({ l }: { l: League }) {
           {stop.text} <button onClick={() => go(stop.page as Page)}>Open {stop.page}</button>
         </p>
       )}
+      <SeriesResult l={l} />
       <ScenarioStatus l={l} />
       <Grid className="fx-home-grid" rows="auto auto minmax(0,1fr)">
         {quiet && (

@@ -193,3 +193,32 @@ export const daysText = (l: League, date: string) => {
   return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days`;
 };
 export const nameOf = (l: League) => (id: string) => clubOf(l, id).short;
+
+/** Last completed user series. The saved schedule also works without a replay archive. */
+export function seriesOutcome(l: League) {
+  const s = l.series.filter((s) => s.winner && s.clubs.includes(l.user)).at(-1);
+  if (!s) return;
+  const game = l.schedule.filter((g) => g.series === s.id && g.result).at(-1);
+  if (!game?.result) return;
+  const us = s.clubs.indexOf(l.user);
+  const won = s.winner === l.user;
+  const final = s.round === Math.log2(l.config.playoffClubs);
+  const next = l.series.find((t) => t.round === s.round + 1 && t.clubs.includes(l.user));
+  return {
+    game,
+    round: s.round,
+    opponent: s.clubs[1 - us],
+    tally: [s.wins[us], s.wins[1 - us]],
+    score: game.home === l.user ? game.result.score : [...game.result.score].reverse(),
+    eliminated: !won && !final,
+    title: final ? (won ? "Champions" : "Lost the final") : won ? "Advanced" : "Eliminated",
+    pending: won && !final && !next,
+    next: next?.clubs.find((c) => c !== l.user),
+  };
+}
+export function newSeriesOutcome(before: League, after: League) {
+  const result = seriesOutcome(after);
+  return result && !before.schedule.some((g) => g.id === result.game.id && g.result)
+    ? result
+    : undefined;
+}

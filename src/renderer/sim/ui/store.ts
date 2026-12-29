@@ -1,3 +1,4 @@
+import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
 import { engine, engineFor } from "../engine/registry.mts";
@@ -116,7 +117,11 @@ export function showRecaps(on: boolean) {
   }
 }
 function recapped(before: League, after: League) {
-  if (!get().recaps) return;
+  if (get().league !== after) return;
+  if (!get().recaps) {
+    if (newSeriesOutcome(before, after)) set({ page: "Home", player: null, game: null, trail: [] });
+    return;
+  }
   set({ recap: recapOf(before, after) });
   window.scrollTo(0, 0);
 }
@@ -419,7 +424,7 @@ export async function finishGame() {
   } catch (e) {
     set({ error: "The result is saved, but not the replay. " + message(e) });
   } finally {
-    if (get().league === next) recapped(league, next!);
+    recapped(league, next!);
   }
 }
 /** Runs a stored game again, and refuses to show it unless it is the same game. */

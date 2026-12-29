@@ -4,6 +4,8 @@ See the [handoff audit](docs/validation/2026-12-28-handoff.md) for the tested bu
 
 ## Reproduced or still open
 
+- #176. Reproduced a missing series outcome on 5539ee2. A blank window remains unconfirmed. See the [seeded regression](tests/electron/series.cjs).
+
 - **M33 integration branch.** Home counts signed extensions as expiring. Supplied seed 26 shows nine in Boston where seven deals actually end. Check yearsLeft in core.mts and the tile in Home.tsx. This was measured on the trial merge.
 - **Opening payroll and picks.** Five clubs still use estimated balances on M33. M51 must verify traded and conditional picks at the roster cutoff.
 - **Updates.** Connection errors still mention private repository access. Verify device login, interrupted updates and recovery on an installed Windows build. Signing and asset clearance remain open.

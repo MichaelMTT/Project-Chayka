@@ -1,3 +1,5 @@
+import { seriesOutcome } from "../franchise/events.mts";
+import { SeriesResult } from "../ui/SeriesResult";
 import { GamePage } from "./GamePage";
 import { useState, useEffect, useRef } from "react";
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
@@ -34,7 +36,16 @@ export function Recap({ l, r }: { l: League; r: Data }) {
   const head = useRef<HTMLHeadingElement>(null);
   const injuries = r.hurt.length + r.healthy.length + r.recovered.length;
   useEffect(() => head.current?.focus({ preventScroll: true }), [r, news]);
-  if (single && !news) return <GamePage l={l} game={r.games[0]} news={() => setNews(true)} />;
+  const result = seriesOutcome(l);
+  const banner =
+    result && r.games.some((g) => g.id === result.game.id) ? <SeriesResult l={l} /> : null;
+  if (single && !news)
+    return (
+      <>
+        {banner}
+        <GamePage l={l} game={r.games[0]} news={() => setNews(true)} />
+      </>
+    );
   return (
     <section className="work fx-page fx-recap" aria-label="Recap">
       <div className="fx-head">
@@ -50,7 +61,8 @@ export function Recap({ l, r }: { l: League; r: Data }) {
           Close
         </button>
       </div>
-      {r.champion && <p>{clubName(clubOf(l, r.champion))} are champions.</p>}
+      {banner}
+      {!banner && r.champion && <p>{clubName(clubOf(l, r.champion))} are champions.</p>}
       <div className="fx-grid fx-flowcols">
         {r.games.length ? (
           <Games l={l} r={r} />
