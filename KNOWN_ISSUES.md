@@ -4,6 +4,8 @@ See the [handoff audit](docs/validation/2026-12-28-handoff.md) for the tested bu
 
 ## Reproduced or still open
 
+- **Toronto playoff shots.** The reported 52–13 shot split in a 2033 Toronto loss to Chicago remains unverified without the original career and game seed. See the [simulated matchup samples](docs/validation/toronto-playoff-shots.json).
+
 - **M33 supplied roster check.** The integration includes the Home expiration fix from PR #175. The supplied seed 26 check still needs to confirm seven expiring deals in Boston and 33 exclusions across 22 clubs.
 - **Opening payroll and picks.** Five clubs use estimated opening balances. Independent verification of 263 active deals is still pending. M51 must verify traded and conditional picks at the roster cutoff.
 - **Updates.** Connection errors still mention private repository access. Verify device login, interrupted updates and recovery on an installed Windows build. Signing and asset clearance remain open.

@@ -15,6 +15,8 @@ import {
 import { clauseNames, clauseText } from "../franchise/clauses.mts";
 import {
   asks,
+  affiliateSalary,
+  twoWayEligible,
   bidFor,
   buyout,
   buyoutCost,
@@ -340,6 +342,8 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const first = talksWith(l, p);
   const { ask, demand } = first;
   const [salary, setSalary] = useState(demand.salary);
+  const [affiliate, setAffiliate] = useState(false);
+  const twoWay = affiliate && twoWayEligible(l, p);
   const [years, setYears] = useState(ask.years);
   const [clause, setClause] = useState<ClauseKind | "none">("none");
   const [promise, setPromise] = useState<PromiseKind | "none">("none");
@@ -348,6 +352,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const offer = {
     salary,
     years,
+    ...(twoWay && { twoWay: true }),
     ...(clause !== "none" && { clause }),
     ...(promise !== "none" && { promise }),
   };
@@ -441,7 +446,27 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             list={Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))}
             onChange={(v) => setYears(+v)}
           />
-          {!entry && (
+          {twoWayEligible(l, p) && (
+            <>
+              <Pick
+                label="Assignment"
+                value={twoWay ? "Two-way" : "One-way"}
+                list={["One-way", "Two-way"] as const}
+                onChange={(v) => {
+                  setAffiliate(v === "Two-way");
+                  setClause("none");
+                  setPromise("none");
+                }}
+              />
+              {twoWay && (
+                <p>
+                  Affiliate pay {money(affiliateSalary(salary))} a season. Normal waiver rules apply
+                  before assignment. The NHL rate applies on recall.
+                </p>
+              )}
+            </>
+          )}
+          {!entry && !twoWay && (
             <Pick
               label="Clause"
               value={clause}
@@ -450,7 +475,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               onChange={setClause}
             />
           )}
-          {!entry && (
+          {!entry && !twoWay && (
             <Pick
               label="Promise"
               value={promise}

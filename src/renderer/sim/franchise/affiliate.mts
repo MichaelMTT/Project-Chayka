@@ -1,4 +1,6 @@
 import {
+  checkLines,
+  type Lines,
   defaultTactics,
   type MatchReport,
   type MatchSetup,
@@ -68,12 +70,51 @@ export function tryouts(l: League, clubId: string): Player[] {
     id: `x-${clubId}-${i + 1}`,
   }));
 }
+/** Missing players are normal after a call-up. Validate the saved shape separately. */
+export function validAffiliateLines(lines: Lines) {
+  const ids = (a: string[]) =>
+    Array.isArray(a) && a.every((id) => typeof id === "string" && id.length > 0);
+  if (
+    !lines ||
+    !ids(lines.goalies) ||
+    lines.goalies.length !== 2 ||
+    ![lines.forwards, lines.defence, lines.powerPlay, lines.penaltyKill].every(
+      (a) => Array.isArray(a) && a.every(ids),
+    ) ||
+    (lines.extra !== undefined && !ids(lines.extra))
+  )
+    return false;
+  const known = new Map<string, { position: Position }>();
+  for (const id of [...lines.forwards.flat(), ...lines.defence.flat()])
+    known.set(id, { position: "C" });
+  for (const id of lines.goalies) known.set(id, { position: "G" });
+  return !checkLines(lines, known).length;
+}
+
+export function affiliateLineup(l: League, id: string) {
+  const players = [...roster(l, id, "minors").filter((p) => available(l, p)), ...tryouts(l, id)];
+  const saved = id === l.user ? l.affiliate.lines : undefined;
+  const missing = !!saved && !!checkLines(saved, new Map(players.map((p) => [p.id, p]))).length;
+  return { players, lines: saved && !missing ? saved : autoLines(players)!, missing };
+}
+
+export function setAffiliateLines(l: League, lines?: Lines): League {
+  if (lines) {
+    const { players } = affiliateLineup(l, l.user);
+    if (
+      !validAffiliateLines(lines) ||
+      checkLines(lines, new Map(players.map((p) => [p.id, p]))).length
+    )
+      throw Error("Choose eligible affiliate players and dress every special teams skater.");
+  }
+  const n = structuredClone(l);
+  if (lines) n.affiliate.lines = structuredClone(lines);
+  else delete n.affiliate.lines;
+  return n;
+}
+
 function sheet(l: League, club: Club): MatchSetup["teams"][number] {
-  const players = [
-    ...roster(l, club.id, "minors").filter((p) => available(l, p)),
-    ...tryouts(l, club.id),
-  ];
-  const lines = autoLines(players)!;
+  const { players, lines } = affiliateLineup(l, club.id);
   const ids = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
   return {
     clubId: club.id,
@@ -90,7 +131,7 @@ function sheet(l: League, club: Club): MatchSetup["teams"][number] {
         shoots,
         ratings: { ...ratings },
       })),
-    lines,
+    lines: structuredClone(lines),
     tactics: { ...defaultTactics },
     matching: [],
     instructions: {},

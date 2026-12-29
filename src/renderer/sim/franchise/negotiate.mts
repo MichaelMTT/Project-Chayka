@@ -8,6 +8,7 @@ import { agentOf, styles } from "./wants.mts";
  * agreed today still makes sense when the market moves. See docs/CONTRACTS.md.
  */
 export type Terms = {
+  twoWay?: boolean;
   salary: number;
   years: number;
   clause?: ClauseKind;

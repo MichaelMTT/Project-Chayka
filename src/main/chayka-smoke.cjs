@@ -104,6 +104,12 @@ module.exports.play = async (win) => {
      await choose(menu()[0],"All");await choose(menu()[1],"All");await press("Clear");await press("Home");return "ok"`,
   );
   await step(
+    "affiliate roster and lines",
+    `await press("Roster");await press("Affiliate");await press("Edit affiliate lines");
+     if(document.querySelectorAll(".le-spot").length<20)throw Error("Missing affiliate slots");
+     await press("Best lines");await press("Affiliate roster");await press("Home");return "ok"`,
+  );
+  await step(
     "hold a player and build a large trade",
     `await press("Roster"); await press("Lines");
      const hero = () => document.querySelector(".fx-spot-hero")?.innerText;
