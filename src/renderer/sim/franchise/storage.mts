@@ -47,7 +47,8 @@ async function run<T>(
     const r = work(t.objectStore(store));
     // Wait for the transaction, not the request, so a full disk is reported.
     t.oncomplete = () => done(r.result);
-    t.onerror = t.onabort = () => fail(t.error ?? r.error);
+    t.onerror = t.onabort = () =>
+      fail(t.error ?? r.error ?? new Error("The storage transaction was interrupted."));
   });
 }
 export const saveLeague = (l: League) => run("careers", "readwrite", (s) => s.put(l));
