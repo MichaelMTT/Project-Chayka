@@ -174,6 +174,18 @@ const visit = (
 export const openPlayer = (id: string) => {
   if (id !== get().player) visit(id, null);
 };
+export const openPlayerFromButton = (id: string, detail: number) => {
+  if (id === get().player) return;
+  const origin = window.document?.activeElement;
+  // Keyboard activation produces a click with zero detail, even after a mouse click.
+  visit(id, null);
+  if (detail === 0)
+    window.requestAnimationFrame(() => {
+      if (get().player !== id) return;
+      if (document.activeElement !== document.body && document.activeElement !== origin) return;
+      document.querySelector<HTMLButtonElement>(".fx-playerpage [data-player-back]")?.focus();
+    });
+};
 export const openGame = (id: string) => visit(null, id);
 /** Opens a page from another one, such as the inbox. Back returns to where the user was. */
 export const openPage = (page: Page, tab?: string) =>

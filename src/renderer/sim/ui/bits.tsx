@@ -24,11 +24,11 @@ import {
 } from "../franchise/records.mts";
 import { projections } from "../franchise/projections.mts";
 import { Crest, Face, Flag, Rating } from "./parts";
-import { openPlayer, openTeam } from "./store";
+import { openPlayerFromButton, openTeam } from "./store";
 import type { Col } from "./Table";
 
 export const Name = ({ l, p }: { l: League; p: Player }) => (
-  <button className="fx-name" onClick={() => openPlayer(p.id)}>
+  <button className="fx-name" onClick={(e) => openPlayerFromButton(p.id, e.detail)}>
     <Face p={p} size={40} />
     <Flag nation={p.nation} size={18} />
     {p.name}
@@ -43,7 +43,7 @@ export const Name = ({ l, p }: { l: League; p: Player }) => (
 /** A name in a sentence. Someone the career no longer knows cannot be opened. */
 export const Person = ({ l, id, name }: { l: League; id: string; name?: string }) =>
   l.players[id] ? (
-    <button className="fx-name" onClick={() => openPlayer(id)}>
+    <button className="fx-name" onClick={(e) => openPlayerFromButton(id, e.detail)}>
       {l.players[id].name}
     </button>
   ) : (
@@ -287,7 +287,7 @@ export const goalieCols = <T extends S>(): Col<T>[] => [
 export function TalkButton({ l, p }: { l: League; p: Player }) {
   const until = l.talks[p.id]?.until ?? "";
   return (
-    <button onClick={() => openPlayer(p.id)}>
+    <button onClick={(e) => openPlayerFromButton(p.id, e.detail)}>
       {until > l.date ? `No talks until ${shortDate(until)}` : "Negotiate"}
     </button>
   );
