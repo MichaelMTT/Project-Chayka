@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { github } = require("./chayka-github.cjs");
 const { afterLaunch } = require("./chayka-cleanup.cjs");
-const { manifest, stageUpdate, archive } = require("./chayka-files.cjs");
+const { manifest, stageUpdate, verifyFiles, archive } = require("./chayka-files.cjs");
 
 const repo = "MichaelMTT/Project-Chayka";
 
@@ -100,6 +100,34 @@ function start(win, electron, opts = {}) {
     tag = latest(rows, installed);
     message = tag ? "Update available · " + tag : "Up to date";
   }
+  async function verify() {
+    const target = "v" + installed;
+    if (!version(installed)) throw Error("Unknown installed version");
+    if (
+      !(await ask(
+        "Verify " + target + "?",
+        "Compare installed game files with the release index from GitHub. This may take a few minutes. Extra files, careers and custom folders are excluded. Nothing will be replaced.",
+        "Verify files",
+      ))
+    ) {
+      message = "Verification cancelled.";
+      return;
+    }
+    message = "Reading the installed version’s release index…";
+    const meta = await client.metadata(target);
+    if (meta.draft !== false || meta.tag_name !== target) throw Error("Wrong release");
+    const files = manifest(await client.index(meta), installed);
+    message = "Verifying " + files.length + " game files…";
+    const count = await verifyFiles(path.dirname(app.getPath("exe")), files);
+    message = count
+      ? count +
+        " of " +
+        files.length +
+        " files missing or different for " +
+        target +
+        ". Open Releases and extract the matching portable ZIP into a new folder. Keep your current folder."
+      : "All " + files.length + " listed files match " + target + ". Extra files were not checked.";
+  }
   async function update() {
     const target = tag;
     const version = target.slice(1);
@@ -188,12 +216,13 @@ function start(win, electron, opts = {}) {
       else if (name === "connect" && !login) {
         message = "";
         await connect();
-      } else if (login && (name === "check" || name === "update")) {
+      } else if (login && (name === "check" || name === "update" || name === "verify")) {
         message = "Checking GitHub…";
         if ((await identity()) !== login) {
           tag = null;
           message = "GitHub account changed. Disconnect and reconnect.";
         } else if (name === "check") showVersion(await releases());
+        else if (name === "verify") await verify();
         else {
           showVersion(await releases());
           if (tag) await update();
@@ -202,9 +231,11 @@ function start(win, electron, opts = {}) {
     } catch {
       tag = null;
       message =
-        name === "update"
-          ? "Update stopped. Your current version is unchanged. Check access, disk space and connection, then retry."
-          : "Check your connection and private repository access. Reconnect GitHub if needed.";
+        name === "verify"
+          ? "Could not verify files. Check your connection, release access and local file permissions. No files changed."
+          : name === "update"
+            ? "Update stopped. Your current version is unchanged. Check access, disk space and connection, then retry."
+            : "Check your connection and private repository access. Reconnect GitHub if needed.";
     } finally {
       login = client.login();
       busy = false;
