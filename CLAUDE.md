@@ -1,5 +1,7 @@
 # Project Chayka
 
+For ongoing development use docs/QUEUE.md and the batch loop in CONTRIBUTING.md. Commit each verified issue locally, then continue within the authorized scope. Push once per related batch.
+
 An independent hockey management game. Electron, React and TypeScript, no server.
 
 - Read `DEVELOPMENT_STATUS.md` once. Use `docs/TEAM_PLAN.md` for priorities and ownership. Read only the assigned criteria and relevant skills in `.claude/skills`.

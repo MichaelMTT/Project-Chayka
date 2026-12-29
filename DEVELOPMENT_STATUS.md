@@ -1,6 +1,6 @@
 # Development status
 
-December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is available for spot fixes.** Start with the [queue](docs/TEAM_PLAN.md). Use the [audit](docs/validation/2026-12-28-handoff.md) for reproduction, branch integration and update checks.
+December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is available for spot fixes.** Start with the [issue queue](docs/QUEUE.md) and [batch loop](CONTRIBUTING.md#batch-loop-for-collaborators-and-their-ai). Cleanup merged in #140. The tester branch updates the older integration notes below. Use the [audit](docs/validation/2026-12-28-handoff.md) for reproduction, branch integration and update checks.
 
 ## Next for jsim19
 

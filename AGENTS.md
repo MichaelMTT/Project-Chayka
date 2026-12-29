@@ -1,5 +1,7 @@
 # Instructions for agents
 
+For ongoing development use docs/QUEUE.md and the batch loop in CONTRIBUTING.md. Commit each verified issue locally, then continue within the authorized scope. Push once per related batch.
+
 Read `CLAUDE.md`. It applies to every agent. Skills are in `.claude/skills`, and `.agents/skills` points to them. After changing a skill run `node scripts/sync-skills.mjs`.
 
 Follow docs/TEAM_PLAN.md for ownership. jsim19 leads all remaining M and J sessions and releases. Michael is handling spot bug fixes only.
