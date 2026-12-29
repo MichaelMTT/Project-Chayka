@@ -46,5 +46,26 @@ test deliberately crashes its disposable renderer.
 
 Both Electron checks, both backup policy tests and TypeScript passed.
 The main process stayed running. This does not establish behavior under
-a whole-app crash, power loss or actual disk exhaustion. Windows, the
-keyboard-only offseason and sorted list context remain unchecked.
+a whole-app crash, power loss or actual disk exhaustion.
+
+## Sorted list after reopening a career
+
+On a31d34e, build the game and run
+`node node_modules/electron/cli.js tests/electron/sortedBack.cjs --ozone-platform=headless --disable-gpu`.
+Linux Electron 45.8.2 at 1024×768, temporary profile, seed 5 with 16
+clubs, eight playoff places and 60 games. Advance ten days with the
+quick engine to October 17, 2026. Save, reload and Continue.
+
+In League → Statistics filter to Wings, sort Player ascending and
+go to page 2 of 3 (128 rows total). Open row 35, Mason Sinclair,
+and go Back. All 50 rows on that page retained their order and
+contents. The filter, page, sort direction, highlighted row and
+686-pixel vertical scroll offset matched. The original button had
+focus, passed a center-point hit test and reopened the same player
+on Space without refocusing. No renderer console errors.
+
+The test sets the filter and initial focus programmatically. It uses
+Space for sorting, paging, opening the player and going Back. This
+checks navigation within a reopened career. It does not require
+transient list settings to survive an app restart. The keyboard-only
+offseason and Windows checks remain open under #165.
