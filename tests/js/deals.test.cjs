@@ -186,3 +186,13 @@ test("a protected first moves outside the top places, or else a year later", asy
   gone.picks.find((q) => q.id === later.id).owner = foe;
   assert.match(x.judge(gone, d).problems.join(), /year later/);
 });
+
+test("Home counts only roster deals ending without an extension (#142)", async () => {
+  const x = await load();
+  const l = small(x, { seed: 26 });
+  const players = x.roster(l, l.user);
+  for (const p of players) p.contract = { years: 2, salary: 2 };
+  for (const p of players.slice(0, 9)) p.contract.years = 1;
+  for (const p of players.slice(0, 2)) p.contract.next = { years: 3, salary: 4 };
+  assert.equal(x.expiringContracts(l, l.user), 7);
+});

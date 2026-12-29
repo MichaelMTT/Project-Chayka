@@ -4,11 +4,13 @@ December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is
 
 ## Next for jsim19
 
-1. Integrate michael/repository-cleanup through a PR. Reconciled with beta.36 on 90bfa1b. See [jsim19’s playtest and checks](https://github.com/MichaelMTT/Project-Chayka/blob/90bfa1b/DEVELOPMENT_STATUS.md).
-2. Integrate michael/M33-contract-audit at 1b917f8 separately. Keep this handoff when resolving status. The other trial conflict was in finishLeague in create.mts. Preserve the M33 early exit and the buffered clamp for generated starts.
-3. Fix Home's expiring count before promoting M33. On supplied seed 26 the trial merge counted 33 signed extensions across 22 clubs as expiring. The contract evidence still has five estimated balances and 263 active deals to cross-check. M53 and M54 are next if external evidence blocks progress.
+1. Run the M33 supplied-data checks before including it in a tester beta. Five estimated opening balances and 263 active deals still need independent evidence.
+2. Reconcile save format 12 with PR #173 under #141 before combining those changes.
+3. Continue with the next unblocked item in the team plan.
 
 ## Checked
+
+M33 (#188) integrates the opening contract audit and the Home expiration fix from PR #175. All 749 JavaScript tests, Electron smoke and save compatibility checks for betas 35–37 passed. The career lab completed 4,710 games with no reported problems. See the [M33 validation](docs/validation/M33.md) for the supplied-data checks still pending.
 
 Season reports (#143 and #144) passed npm run check and all 742 JavaScript tests. The friends.test.cjs regression checks the 60-day window used by clubs.mts. Follow up with a full season of CPU trades and check the owner review link in game.
 

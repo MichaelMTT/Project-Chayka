@@ -7,6 +7,7 @@ import {
   money,
   averageOverall,
   overall,
+  expiringContracts,
   roster,
   shortDate,
 } from "../franchise/core.mts";
@@ -280,7 +281,7 @@ export function Home({ l }: { l: League }) {
             </div>
             <div>
               <dt>Expiring contracts</dt>
-              <dd>{roster(l, l.user).filter((p) => p.contract?.years === 1).length}</dd>
+              <dd>{expiringContracts(l, l.user)}</dd>
             </div>
             <div>
               <dt>Trust of the owner</dt>

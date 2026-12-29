@@ -32,24 +32,24 @@ Every player has an agent (`agents.mts`, J28). There are 40 in a career, all inv
 
 An agent's view of your club runs from -100 to 100 and follows from what you did to any client:
 
-| What | Points |
-| --- | --- |
-| Kept a promise | +20 |
+| What                                                    | Points                   |
+| ------------------------------------------------------- | ------------------------ |
+| Kept a promise                                          | +20                      |
 | Signed within three offers, entry-level contracts aside | +8, at most +24 together |
-| An insulting offer | -10 |
-| Negotiations that failed | -15 |
-| Broke a promise | -40 |
+| An insulting offer                                      | -10                      |
+| Negotiations that failed                                | -15                      |
+| Broke a promise                                         | -40                      |
 
 Talks with one player within 60 days leave one mark, the worst. Everything fades over two years. From 8 the view is good and from 40 very good, and the same below zero. `League.agents` keeps the events, nothing else. The sizes are our own design.
 
 The view counts when you negotiate (`swayOn`, used by `talksWith` and `offerContract`):
 
-| View | Price | Offers the agent hears |
-| --- | --- | --- |
-| Very good | -3% | one more |
-| Good | -2% | one more |
-| Poor | +2% | one fewer, at least two |
-| Very poor | +3% | one fewer, at least two |
+| View      | Price | Offers the agent hears  |
+| --------- | ----- | ----------------------- |
+| Very good | -3%   | one more                |
+| Good      | -2%   | one more                |
+| Poor      | +2%   | one fewer, at least two |
+| Very poor | +3%   | one fewer, at least two |
 
 The page names the reason that weighs most, with its date. Nothing counts twice. A promise broken to this player already raises the price by 10%, and offers that were too low raise it through `heat`. While they do, the agent's view leaves them out for this player and still counts them for the other clients. `asks` does not know the view, so arbitration, qualifying offers, offer sheets and other clubs are not affected. Entry-level contracts are not either.
 
@@ -109,3 +109,7 @@ An offer can hold one promise. It is a line in the offer, and the game checks it
 The opening price itself is always accepted. That is what asking for it means.
 
 A club keeps an unsigned draft pick until the camp at which the player is 22 (`rightsUntil`). `entryDeal` decides who is one: drafted, and never under contract. The yearly growth line says nothing about that, because everyone gets one. A restricted free agent is kept until the next camp. `advance` stops once for every offer sheet or refusable award (`waiting`), and on the day before camp (`lastCall`).
+
+## December 2026 opening contracts
+
+Only new supplied starts use the [M33 evidence](validation/M33.md). Club estimates on the cap sheet end at the July 1 contract rollover. They do not reduce wages. Future commitments include the portion of affiliate contracts above the burial allowance. The simplified buyout spreads two thirds of all remaining charges including a signed extension across twice the signed term, rounded to $25,000 per season.

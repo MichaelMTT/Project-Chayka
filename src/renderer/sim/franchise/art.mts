@@ -1,4 +1,5 @@
 import { additions, birthdays, opening } from "./opening2026.mts";
+import { openingExtensions } from "./openingExtensions2026.mts";
 import { localRatings, type LocalRatings } from "./localRatings.mts";
 import { clubName } from "./core.mts";
 import { parseCsv } from "./importer.mts";
@@ -23,6 +24,7 @@ export type Look = {
 export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
   Partial<LocalRatings>;
 export type OpeningPlayer = Identity & {
+  extension?: { startSeason: number; capHit: number; years: number };
   alternate?: Position;
   depth: number;
   salary: number;
@@ -104,6 +106,7 @@ export function artFrom(t: Tables): Art {
     [r.game_id, r.birth_date, r.portrait_id].join("|");
   const profiles = new Map(rows(t.ratings).map((r) => [profileKey(r), r]));
   const current = new Map(art.clubs.map((c) => [c.short, [] as OpeningPlayer[]]));
+  const extensions = new Map(openingExtensions.map((row) => [row.id + "-" + row.birth, row]));
   const matched = new Set<string>();
   const collect = (id: string, bio: Identity) => {
     const key = id + "-" + bio.birth;
@@ -115,7 +118,8 @@ export function artFrom(t: Tables): Art {
     const birth = birthdays[id] ?? bio.birth;
     const face = faceOf(art, bio);
     if (face && birth !== bio.birth) art.faces.set(plain(bio.name) + birth, face);
-    dest.push({ ...bio, ...facts, birth });
+    const extension = extensions.get(key);
+    dest.push({ ...bio, ...facts, birth, ...(extension?.club === club && { extension }) });
     matched.add(key);
   };
   const seen = new Set<string>();

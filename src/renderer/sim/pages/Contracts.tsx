@@ -4,6 +4,7 @@ import {
   ageOf,
   clubName,
   clubOf,
+  contractSeason,
   endsIn,
   money,
   overall,
@@ -53,8 +54,10 @@ export function Contracts({ l }: { l: League }) {
   const cap = payroll(l, l.user);
   const next = capForecast(l);
   const years = [0, 1, 2, 3, 4];
+  const firstYear = contractSeason(l);
+  const outlook = years.map((ahead) => committed(l, l.user, ahead));
   const own = Object.values(l.players).filter((p) => p.clubId === l.user && p.contract);
-  const most = Math.max(l.config.cap, ...years.map((y) => committed(l, l.user, y)));
+  const most = Math.max(l.config.cap, ...outlook);
   return (
     <main className="work fx-page">
       <Top
@@ -80,6 +83,9 @@ export function Contracts({ l }: { l: League }) {
             ["Buyouts", cap.dead],
             ["Kept in trades", cap.retained],
             ["Injury relief", -cap.relief],
+            ...(cap.openingAdjustment
+              ? [["Opening estimate", cap.openingAdjustment] as const]
+              : []),
             ["Staff, not on the cap", cap.staff],
           ] as const
         ).map(([k, v]) => (
@@ -88,7 +94,9 @@ export function Contracts({ l }: { l: League }) {
               title={
                 k === "Injury relief"
                   ? "Today's cap credit can change before a player is cleared. See the medical report for the estimated return."
-                  : undefined
+                  : k === "Opening estimate"
+                    ? "This estimate affects only the cap and ends on July 1."
+                    : undefined
               }
             >
               {k}
@@ -114,15 +122,15 @@ export function Contracts({ l }: { l: League }) {
             className="fx-outlook"
             role="img"
             aria-label={years
-              .map((y) => `${seasonLabel(l.season + y)} ${money(committed(l, l.user, y))}`)
+              .map((y) => `${seasonLabel(firstYear + y)} ${money(outlook[y])}`)
               .join(", ")}
           >
             {years.map((y) => (
               <div key={y}>
-                <span>{seasonLabel(l.season + y)}</span>
-                <b>{money(committed(l, l.user, y))}</b>
+                <span>{seasonLabel(firstYear + y)}</span>
+                <b>{money(outlook[y])}</b>
                 <i>
-                  <i style={{ width: (committed(l, l.user, y) / most) * 100 + "%" }} />
+                  <i style={{ width: (outlook[y] / most) * 100 + "%" }} />
                 </i>
               </div>
             ))}

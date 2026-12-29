@@ -24,6 +24,7 @@ import {
   availableForTrade,
   isStar,
   buyOut,
+  committed,
   buried,
   clubsShop,
   dressed,
@@ -90,11 +91,7 @@ export function keepOwn(l: League) {
     const next = own.filter(
       (p) => p.contract && (p.contract.years > 1 || p.contract.next) && p.status === "club",
     );
-    let pay = next.reduce(
-        (n, p) => n + (p.contract!.years > 1 ? hit(p) : p.contract!.next!.salary),
-        // Buyouts still count next year. A club that forgets them signs its way into the next one.
-        l.dead.reduce((n, d) => n + (d.clubId === club.id && d.years > 1 ? d.amount : 0), 0),
-      ),
+    let pay = committed(l, club.id, 1),
       count = next.length;
     // What the lineup would miss without each of them. A starting goalie comes before a winger.
     const now = own.filter((p) => p.status === "club");
@@ -192,7 +189,7 @@ export function clubsBuyOut(l: League) {
     const bad = roster(l, club.id)
       .filter(
         (p) =>
-          p.contract!.years <= 3 &&
+          yearsLeft(p) <= 3 &&
           ageOf(l, p) >= 29 &&
           hit(p) > l.config.cap * 0.03 &&
           hit(p) > worth(quality(p), l.config) * 2.2,

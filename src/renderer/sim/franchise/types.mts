@@ -213,6 +213,8 @@ export type Leaders = {
 export type Feeling = { why: "friend" | "selling" | "buying" | "leaders"; id: string };
 export type Club = {
   id: string;
+  /** Fixed first-season cap difference for the December 2026 start. No cash changes hands. */
+  openingAdjustment?: number;
   city: string;
   nickname: string;
   short: string;
@@ -572,7 +574,7 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
-  schema: 11;
+  schema: 12;
   id: string;
   config: Config;
   /** Where the roster came from */
