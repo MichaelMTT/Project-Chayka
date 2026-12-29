@@ -1,3 +1,4 @@
+import { recentlyTraded } from "./friends.mts";
 import {
   addDays,
   ageOf,
@@ -220,6 +221,7 @@ const lastDressed = (l: League, clubId: string) => {
   );
 };
 function tryTrade(l: League) {
+  const recent = recentlyTraded(l);
   const table = standing(l),
     place = (id: string) => table.indexOf(id) / table.length;
   const played = l.schedule.some((g) => g.result),
@@ -236,6 +238,7 @@ function tryTrade(l: League) {
   const level = lastDressed(l, buyer.id);
   const choices = roster(l, seller.id).filter(
     (p) =>
+      !recent.has(p.id) &&
       availableForTrade(l, p) &&
       (!l.config.nhlRules ||
         !isStar(p) ||
@@ -284,6 +287,7 @@ function tryTrade(l: League) {
       .filter(
         (p) =>
           p.clubId === buyer.id &&
+          !recent.has(p.id) &&
           availableForTrade(l, p) &&
           (!l.config.nhlRules || !isStar(p) || p.request) &&
           ["club", "minors", "rights"].includes(p.status) &&
@@ -299,6 +303,7 @@ function tryTrade(l: League) {
       .filter(
         (p) =>
           p.position !== "G" &&
+          !recent.has(p.id) &&
           availableForTrade(l, p) &&
           (!l.config.nhlRules || !isStar(p) || p.request) &&
           !clauseStops(l, p, seller.id) &&
@@ -449,12 +454,14 @@ export function floorSignings(l: League, id: string) {
   }
 }
 function takeContract(l: League, to: string, short: number) {
+  const recent = recentlyTraded(l);
   const locked = lockedPicks(l);
   const list = others(l)
     .filter((c) => c.id !== to && payroll(l, c.id).used > l.config.cap * 0.88)
     .flatMap((c) => roster(l, c.id))
     .filter(
       (p) =>
+        !recent.has(p.id) &&
         availableForTrade(l, p) &&
         !clauseStops(l, p, to) &&
         p.position !== "G" &&
@@ -469,6 +476,7 @@ function takeContract(l: League, to: string, short: number) {
       .filter(
         (q) =>
           group(q.position) === group(p.position) &&
+          !recent.has(q.id) &&
           availableForTrade(l, q) &&
           !clauseStops(l, q, p.clubId!),
       )

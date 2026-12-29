@@ -204,3 +204,28 @@ test("careers without it open, and damaged trades are refused", async () => {
     assert.throws(() => x.checkLeague(structuredClone(ok)), /trades is damaged/);
   }
 });
+
+test("December 19 acquisitions stay out of January 10 CPU trades (#144)", async () => {
+  const x = await load();
+  const l = started(x);
+  const [a, b] = l.clubs.filter((c) => c.id !== l.user);
+  const players = [a, b].map((c) => x.roster(l, c.id).find((p) => x.availableForTrade(l, p)));
+  l.date = "2026-12-19";
+  x.swap(l, {
+    clubs: [a.id, b.id],
+    players: players.map((p) => [p.id]),
+    picks: [[], []],
+  });
+  for (const c of [a, b]) for (const t of c.trades ?? []) t.by = {};
+  l.date = "2027-01-10";
+  x.settleTrades(l);
+  for (const p of players) {
+    assert.ok(x.availableForTrade(l, p), "human negotiations unchanged");
+    assert.ok(l.clubs.some((c) => c.trades?.some((t) => t.sent.includes(p.id))));
+    assert.ok(x.recentlyTraded(l).has(p.id));
+  }
+  l.date = x.addDays("2026-12-19", 59);
+  assert.equal(x.recentlyTraded(l).size, 2);
+  l.date = x.addDays(l.date, 1);
+  assert.equal(x.recentlyTraded(l).size, 0);
+});
