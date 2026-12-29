@@ -15,5 +15,27 @@ on April 22, 2027
 
 All five tests in tests/js/replay.test.cjs also passed. No production changes.
 This checks a missing archive only. Damaged recordings, live coaching, overtime,
-shootouts, persisted viewer preferences, recovery from failed writes, backup
+shootouts, recovery from failed writes, backup
 restoration and a keyboard-only offseason remain outside this check.
+
+## #169 • Viewer preferences across process restarts
+
+On 4531ab4 (renderer unchanged from dfd0c87), Linux Electron 45.8.2,
+1024×768 without art, run after building the game
+
+```sh
+node tests/electron/viewerRestart.cjs --ozone-platform=headless --disable-gpu
+node --test tests/js/viewerPreferences.test.cjs
+```
+
+Advance the seed 5 short bracket by one day. Continue and open Watch game
+on April 19, 2027. Change the viewer controls, including Layers and Coach,
+then quit Electron. A second process opens the same disposable profile
+and enters the game again without writing any settings.
+
+All six controls matched before and after restart. Speed was 1.75×, Show
+was Key, camera was Follow puck, Player names and Pause at whistles were
+on and Replay goals was off. No renderer errors. Both preference unit
+tests passed. This covers a normal quit on Linux. Crash recovery and
+Windows restarts remain unchecked. The issue remains open for overtime,
+shootouts and live coaching feedback.
