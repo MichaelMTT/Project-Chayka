@@ -426,7 +426,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                     ? teams.length === 32 &&
                       teams.every((t) => t.current) &&
                       config.startYear === 2026
-                      ? "NHL and AHL · Dec 27, 2026. PuckPedia cap hits and terms where available. Payroll adjusted to league limits. Missing deals, clauses and unrated players are simulated."
+                      ? "NHL and AHL · Dec 27, 2026. PuckPedia cap hits and verified extensions where available. Opening cap gaps are club estimates. Missing deals, clauses and unrated players are simulated."
                       : `NHL, ${teams.length} teams, ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
                     : own && looks
                       ? "Folder clubs with generated players."

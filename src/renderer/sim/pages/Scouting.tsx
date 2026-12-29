@@ -47,7 +47,8 @@ export function Scouting({ l }: { l: League }) {
   const [tab, setTab] = useTab("Scouting", tabs);
   const of = useBoard(l);
   const { own, compared, compare, listButton, compareButton } = of;
-  const view = useMemo(() => classView(l), [l]);
+  // Unsigned picks remain after the prospect pool closes in July.
+  const view = useMemo(() => (of.board.length ? classView(l) : null), [l, of.board.length]);
   const place = (r: Row, to: number) => act((x) => rankListed(x, r.p.id, to));
   const ownCols = [
     mineCol,
@@ -92,7 +93,10 @@ export function Scouting({ l }: { l: League }) {
     <main className="work fx-page">
       <Top
         title="Scouting"
-        note={`${l.season + 1} draft, ${shortDate(seasonDates(l.season).draft)}${view ? ". " + classText(view) : ""}`}
+        note={
+          view &&
+          `${l.season + 1} draft, ${shortDate(seasonDates(l.season).draft)}. ${classText(view)}`
+        }
         tabs={
           <Tabs
             label="Scouting"

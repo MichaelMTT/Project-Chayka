@@ -120,8 +120,11 @@ test("develop without mentors preserves the entire career and RNG from main", as
   l.staff = [];
   for (const months of [2, 3, 4]) x.develop(l, months);
   assert.equal(l.rng, 4038735949);
+  // Compare the career with the original schema 11 fixture.
   assert.equal(
-    createHash("sha256").update(JSON.stringify(l)).digest("hex"),
+    createHash("sha256")
+      .update(JSON.stringify({ ...l, schema: 11 }))
+      .digest("hex"),
     "ced201da0385e45e05c74a6d969b5fbf3cb93f6aa5cd10c3e90e0227e35b7251",
   );
 });
