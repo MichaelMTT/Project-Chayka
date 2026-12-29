@@ -422,3 +422,14 @@ test("M36: beta.27 retains the price slider and the earlier budget", async () =>
   assert.equal(n.office.sales, undefined);
   assert.equal(x.setPrice(n, 0.8).office.price, 0.8);
 });
+
+test("the owner review leaves the next staff budget to Owner after a cap change (#143)", async () => {
+  const x = await load();
+  const l = league(x, 26);
+  x.reviewSeason(l, "nobody");
+  const before = x.staffBudget(l);
+  l.config.cap += 15000000;
+  assert.notEqual(x.staffBudget(l), before);
+  assert.match(l.news[0].body, /Trust went from/);
+  assert.match(l.news[0].body, /See Owner for the current staff budget/);
+});

@@ -10,6 +10,8 @@ December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is
 
 ## Checked
 
+Season reports (#143 and #144) passed npm run check and all 742 JavaScript tests. The friends.test.cjs regression checks the 60-day window used by clubs.mts. Follow up with a full season of CPU trades and check the owner review link in game.
+
 Cleanup passed typecheck, formatting, all 18 skill pairs, 614 tests and Electron smoke. The quick release check advanced careers from betas 32–34. A full-size live career passed 31 CPU opening checks. The beta.33 to beta.34 update index and all five changed files verified. See the audit for limits.
 
 No hosted run of the revised workflow or new publication. The installer remains unsigned. [Artwork and data provenance](docs/ASSETS.md) still need review.

@@ -147,19 +147,27 @@ export function feelTrade(l: League, d: Deal) {
       { by, lines } = rooms[i];
     // Whoever leaves takes no old grudges along, and brings none back.
     for (const t of club.trades ?? []) for (const gone of d.players[i]) delete t.by[gone];
-    if (Object.keys(by).length)
+    if (d.players[i].length || Object.keys(by).length)
       (club.trades ??= []).push({ date: l.date, sent: [...d.players[i]], by });
     if (id === l.user && lines.length)
       tell(l, "Club", "How the team takes the trade", lines.join(" "));
   });
 }
+
+/** Keep recent acquisitions out of automated deals, even when nobody minded the trade. */
+export function recentlyTraded(l: League) {
+  const ids = new Set<string>();
+  for (const c of l.clubs)
+    for (const t of c.trades ?? [])
+      if (addDays(t.date, FADES) > l.date) for (const id of t.sent) ids.add(id);
+  return ids;
+}
+
 /** Every Monday: what is long ago is forgotten. */
 export function settleTrades(l: League) {
   for (const c of l.clubs) {
     if (!c.trades) continue;
-    c.trades = c.trades.filter(
-      (t) => addDays(t.date, FADES) > l.date && Object.keys(t.by).length > 0,
-    );
+    c.trades = c.trades.filter((t) => addDays(t.date, FADES) > l.date);
     if (!c.trades.length) delete c.trades;
   }
 }

@@ -679,7 +679,7 @@ export function reviewSeason(l: League, champion: string) {
     "Club",
     "The owner looks back on the season",
     (goals.length ? `${met} of ${goals.length} goals met.` : "No goals were set for this season.") +
-      ` The season ended with ${money(result(o.book))}.${settled} Trust went from ${before} to ${o.trust}, and the staff budget is now ${money(staffBudget(l))}.`,
+      ` The season ended with ${money(result(o.book))}.${settled} Trust went from ${before} to ${o.trust}. See Owner for the current staff budget.`,
   );
 }
 /** Training camp closes the old books and opens new ones with the money that is left. */
