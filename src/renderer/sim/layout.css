@@ -208,6 +208,9 @@ table.fx-spread {
 .fx-sheet :is(td, th) {
   padding-inline: 0.5rem;
 }
+.fx-page .fx-sheet[data-tight] :is(td, th) {
+  padding-inline: 0.28rem;
+}
 .fx-sheet .fx-name .fx-face {
   width: min(calc(var(--row, 2.1rem) - 0.35rem), 2.9rem);
   height: min(calc(var(--row, 2.1rem) - 0.35rem), 2.9rem);

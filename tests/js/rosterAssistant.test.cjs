@@ -138,3 +138,85 @@ test("what the assistant was told is saved, optional, and refused when damaged",
   assert.equal(x.letAssistantRun(kept, true).assistant.off, undefined);
   assert.throws(() => x.checkLeague({ ...structuredClone(l), assistant: { keep: 1 } }), /damaged/);
 });
+
+/** Forwards the affiliate can send up, all free of waivers, with the best one planned to stay down */
+const planned = async (x, l) => {
+  const { savePlan } = await import(f + "plans.mts");
+  const farm = own2(x, l);
+  for (const p of farm) {
+    p.position = "LW";
+    p.birth = `${l.season - 20}-01-01`;
+    p.firstDeal = { age: 19, season: l.season };
+    p.contract.entry = true;
+  }
+  return { n: savePlan(l, farm[0].id, { where: "minors" }, "Balanced"), id: farm[0].id };
+};
+const own2 = (x, l) =>
+  x
+    .roster(l, l.user, "minors")
+    .filter(forward)
+    .sort((a, b) => x.quality(b) - x.quality(a));
+const hurt = (x, l, n) => {
+  const out = own(x, l, (p) => ["LW", "RW"].includes(p.position)).slice(0, n);
+  for (const p of out) p.injury = { description: "Knee", until: x.addDays(l.date, 30) };
+  return out;
+};
+
+test("a player planned for the affiliate comes up last and goes back first", async () => {
+  const x = await load();
+  const { n, id } = await planned(x, make(x));
+  hurt(x, n, 5);
+  assert.ok(x.shortText(n).includes("forwards who can play"));
+  const others = structuredClone(n),
+    steps = x.tend(others);
+  assert.ok(steps.some((s) => s.kind === "recall"));
+  assert.ok(!steps.some((s) => s.playerId === id), "called up against the plan");
+  assert.equal(x.shortText(others), "");
+
+  // Nobody else is left, so the player comes up, and goes back when the others are healthy.
+  const alone = structuredClone(n);
+  for (const p of own2(x, alone))
+    if (p.id !== id) p.injury = { description: "Knee", until: x.addDays(n.date, 30) };
+  assert.ok(x.tend(alone).some((s) => s.kind === "recall" && s.playerId === id));
+  for (const p of x.roster(alone, alone.user)) p.injury = null;
+  const back = x.tend(alone);
+  assert.ok(back.some((s) => s.kind === "down" && s.playerId === id && /plan/.test(s.reason)));
+  assert.equal(alone.players[id].status, "minors");
+  assert.deepEqual(x.tend(alone), [], "it moves the player back and forth");
+});
+
+test("the calendar says who is missing, and a long run ends with a roster that can play", async () => {
+  const x = await load(),
+    l = make(x);
+  const first = l.schedule.find((g) => [g.home, g.away].includes(l.user));
+  l.date = first.date;
+  for (const p of own(x, l, (p) => p.position === "G").slice(1))
+    p.injury = { description: "Knee", until: x.addDays(l.date, 30) };
+  assert.match(x.blocker(l).text, /^You are short of goalies who can play\./);
+  for (const seed of [4, 5]) {
+    let n = make(x, seed);
+    for (let i = 0; i < 4; i++) {
+      n = (await x.advance(n, x.quick, "week")).league;
+      assert.equal(x.shortText(n) && x.userGame(n) ? x.shortText(n) : "", "");
+    }
+  }
+});
+
+test("a trade request ends with the contract", async () => {
+  const x = await load(),
+    l = make(x);
+  l.phase = "Draft";
+  l.date = x.addDays(`${l.season + 1}-07-01`, -1);
+  const all = Object.values(l.players).filter((p) => p.contract);
+  for (const p of all) {
+    p.birth = `${l.season - 30}-01-01`;
+    p.contract.years = 1;
+    delete p.contract.next;
+    p.request = { date: l.date, reason: "The club is losing" };
+  }
+  const { league: n } = await x.advance(l, x.quick, "day");
+  assert.equal(n.phase, "Free agency");
+  const free = all.map((p) => n.players[p.id]).filter((p) => p?.status === "free");
+  assert.ok(free.length > 20);
+  assert.ok(free.every((p) => !p.request));
+});

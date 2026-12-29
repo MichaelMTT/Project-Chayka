@@ -647,6 +647,7 @@ function Block({ l }: { l: League }) {
   return (
     <PositionTable<R>
       label="Players clubs would trade"
+      tight
       rows={rows}
       id={(r) => r.p.id}
       sort={{ key: "ovr", dir: -1 }}

@@ -16,8 +16,9 @@ import { projections } from "../franchise/projections.mts";
 import { moraleOf } from "../franchise/morale.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
+import { shortText } from "../franchise/assistant.mts";
 import { bestLines, repairLines, setLines, sittingOut } from "../franchise/lines.mts";
-import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
+import { callUp, needsWaivers, payroll, sendDown } from "../franchise/market.mts";
 import { IceTime } from "./IceTime";
 import { Leaders } from "./Leaders";
 import { RecallAdvice, recallKey } from "./RecallAdvice";
@@ -88,6 +89,9 @@ export function Roster({ l }: { l: League }) {
     });
   const { lines } = repairLines(l, club);
   const fit = own.filter((p) => available(l, p));
+  // Players out for a week or more do not count against the limit. Home leaves them out too.
+  const { count } = payroll(l, l.user);
+  const short = shortText(l) || "You need 18 skaters and 2 goalies who can play.";
   const names = (id: string) => l.players[id]?.name.split(" ").slice(1).join(" ") ?? "";
   const next = nextUserGame(l);
   const foe = next && clubOf(l, next.home === l.user ? next.away : next.home);
@@ -95,7 +99,7 @@ export function Roster({ l }: { l: League }) {
     <main className="work fx-page">
       <Top
         title="Roster"
-        note={`${own.length} of ${l.config.roster} players`}
+        note={`${count} of ${l.config.roster} players${own.length > count ? `, ${own.length - count} more hurt or on waivers` : ""}`}
         tabs={<Tabs label="Roster" list={tabs} value={tab} onChange={setTab} />}
       >
         <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
@@ -133,7 +137,7 @@ export function Roster({ l }: { l: League }) {
             </Grid>
           </>
         ) : (
-          <Empty>You need 18 skaters and 2 goalies who can play to set lines.</Empty>
+          <Empty>{short} Call someone up to set lines, or ask the assistant.</Empty>
         ))}
       {tab === "Ice time" &&
         (lines ? (
@@ -142,7 +146,7 @@ export function Roster({ l }: { l: League }) {
             <IceTime l={l} lines={lines} edit={edit} />
           </>
         ) : (
-          <Empty>You need 18 skaters and 2 goalies who can play to share the ice time.</Empty>
+          <Empty>{short} Call someone up to share the ice time, or ask the assistant.</Empty>
         ))}
       {tab === "Tactics" && (
         <Grid cols="minmax(0,1fr) minmax(0,1.25fr)">
@@ -361,6 +365,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
       <Table<Row>
         key={kind}
         label="Players"
+        tight
         rows={shown}
         empty="No players at this position."
         id={(r) => r.p.id}
@@ -392,7 +397,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
                 },
                 // Contracts and Analytics have the rest, so a row fits beside the card.
                 ...(kind === "Goalies"
-                  ? goalieCols<Row>()
+                  ? goalieCols<Row>().filter((c) => !["sa", "ga", "hd"].includes(c.key))
                   : skaterCols<Row>().filter((c) => !["sp", "xg", "drawn", "pim"].includes(c.key))),
               ]),
           move,

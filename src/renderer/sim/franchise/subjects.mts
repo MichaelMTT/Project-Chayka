@@ -12,7 +12,7 @@ const page = (name: string, tab?: string): Subject => ({
 });
 /** Titles of messages without a player, or with something to decide. The first match counts. */
 const titles: [RegExp, (l: League) => Subject][] = [
-  [/^The owner/, () => page("Owner")],
+  [/^(The owner|Owner agreement|Owner review)/, () => page("Owner")],
   [
     /('s contract is over| joins .+|^Staff contracts run out|^Former players look for staff jobs)$/,
     () => page("Staff"),

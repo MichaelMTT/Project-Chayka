@@ -138,7 +138,10 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         ? `${p.drafted.year}, round ${p.drafted.round}, ${p.drafted.overall} overall by ${clubOf(l, p.drafted.clubId).short}`
         : pool
           ? "Not yet"
-          : "Undrafted",
+          : // Real players come without their draft, and nobody should read that as a fact.
+            l.source.kind !== "original" && p.growth[0]?.season === l.config.startYear
+            ? "Unknown"
+            : "Undrafted",
     ],
   ];
   const strip = (
