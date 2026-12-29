@@ -2,6 +2,10 @@
 
 Rules live in `sim/franchise/clubs.mts` (clubs run by the computer), `market.mts`, `season.mts` and `create.mts`. They are our own design. NHL 27 was only measured from outside, in one season of test saves.
 
+## Player size
+
+Player profiles, cards, prospect comparisons and the roster and affiliate tables show height and weight. Each measurement comes from the roster file when supplied, then the December 28, 2026 NHL snapshot matched by name and birth date. Missing measurements are generated from name, birth date and position. A generated measurement for a player who may be real is marked estimated. Size is for display and roster exports and has no effect on the simulation.
+
 ## Contracts
 - Clubs settle expiring deals best player first, with room kept for the rest of the roster. Good and restricted players mostly stay. Rebuilding clubs let older ones go.
 - Good players ask for 5 to 8 years, few deals run past age 37, and long deals cost a little more because the cap rises.

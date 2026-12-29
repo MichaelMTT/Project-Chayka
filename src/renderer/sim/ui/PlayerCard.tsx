@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { abilities, tierNames } from "../franchise/abilities.mts";
+import { sizeOf, sizeText } from "../franchise/size.mts";
 import {
   ageOf,
   clubName,
@@ -241,6 +242,7 @@ export function Spotlight({
     [
       ["Age", ageOf(l, p)],
       [p.position === "G" ? "Catches" : "Shoots", p.shoots === "L" ? "Left" : "Right"],
+      ["Size", sizeText(sizeOf(l, p))],
       ["Potential", ceiling],
       ["Morale", signed && moodText(moraleOf(p))],
       ["Scouted", seen && `${seen.known}%`],
