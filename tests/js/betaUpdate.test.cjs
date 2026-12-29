@@ -18,7 +18,7 @@ test("beta order is numeric and finals supersede betas without downgrades", () =
   assert.equal(latest([...rows, { tagName: "v0.5.4" }], "0.5.4-beta.10"), "v0.5.4");
   assert.equal(latest(rows, "0.5.4-beta.10"), null);
 });
-function harness(t) {
+function harness(t, installed = "0.5.4-beta.4") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "beta-test-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const root = path.join(dir, "old");
@@ -63,7 +63,7 @@ function harness(t) {
     app: {
       getPath: (key) => (key === "exe" ? path.join(root, "Project Chayka.exe") : dir),
       relaunch: ({ execPath }) => h.launch.push(execPath),
-      getVersion: () => "0.5.4-beta.4",
+      getVersion: () => installed,
       quit: () => (h.quit = true),
     },
     dialog: { showMessageBox: async () => ({ response: h.answers.shift() ?? 0 }) },
@@ -100,11 +100,17 @@ function harness(t) {
       h.requests.push("list");
       return rows;
     },
-    metadata: async () => ({
-      assets: [
-        { id: 10, size: 5000, name: "Project-Chayka-" + tagName.slice(1) + "-portable.zip" },
-      ],
-    }),
+    metadata: async (target) => {
+      h.target = target;
+      if (h.offline) throw Error("offline");
+      return {
+        draft: false,
+        tag_name: h.releaseTag ?? target,
+        assets: [
+          { id: 10, size: 5000, name: "Project-Chayka-" + tagName.slice(1) + "-portable.zip" },
+        ],
+      };
+    },
     index: async () =>
       "# chayka-files-v1 " +
       require("node:zlib")
@@ -260,4 +266,66 @@ test("unreadable inventory falls back to verified staging", async (t) => {
     h.ranges,
     h.files.slice(1).map((e) => e.offset),
   );
+});
+
+test("verify the installed release without staging, replacing files or switching builds", async (t) => {
+  const h = harness(t, tagName.slice(1));
+  await h.action("connect");
+  const pkg = path.join(h.root, "resources", "app", "package.json");
+  fs.mkdirSync(path.dirname(pkg), { recursive: true });
+  fs.writeFileSync(pkg, JSON.stringify({ version: tagName.slice(1) }));
+  const changed = path.join(h.root, "change.js"),
+    added = path.join(h.root, "added.js");
+  fs.writeFileSync(changed, "new");
+  fs.writeFileSync(added, "added");
+  require("../../src/main/chayka-cleanup.cjs").record(h.root);
+  const previous = path.join(h.dir, "Programs", "Project Chayka", "build-abc123");
+  fs.mkdirSync(previous, { recursive: true });
+  fs.writeFileSync(path.join(previous, "previous"), "working");
+  assert.equal((await h.action("check")).tag, null);
+  assert.match((await h.action("verify")).message, /All 4 listed files match/);
+  assert.equal(h.target, tagName);
+  fs.writeFileSync(changed, "bad");
+  fs.unlinkSync(added);
+  assert.match((await h.action("verify")).message, /2 of 4 files missing or different.*Releases/);
+  assert.equal(fs.readFileSync(changed, "utf8"), "bad");
+  assert.equal(fs.existsSync(added), false);
+  assert.equal(fs.readFileSync(path.join(h.root, "obsolete.js"), "utf8"), "old");
+  assert.deepEqual(fs.readdirSync(path.dirname(previous)), [path.basename(previous)]);
+  assert.equal(fs.readFileSync(path.join(previous, "previous"), "utf8"), "working");
+  assert.deepEqual(h.ranges, []);
+  assert.equal(h.shortcut, undefined);
+  assert.equal(h.quit, false);
+});
+test("verification can be declined and never falls forward to a newer release", async (t) => {
+  const h = harness(t);
+  await h.action("connect");
+  h.answers = [1];
+  const cancelled = await h.action("verify");
+  assert.equal(cancelled.tag, tagName);
+  assert.match(cancelled.message, /cancelled/);
+  assert.equal(h.target, undefined);
+  h.offline = true;
+  assert.match((await h.action("verify")).message, /Could not verify/);
+  assert.equal(h.target, "v0.5.4-beta.4");
+  h.offline = false;
+  h.releaseTag = tagName;
+  assert.match((await h.action("verify")).message, /Could not verify/);
+  h.releaseTag = undefined;
+  assert.match((await h.action("verify")).message, /Could not verify/);
+  assert.deepEqual(h.ranges, []);
+  assert.equal(fs.existsSync(path.join(h.dir, "Programs")), false);
+  assert.equal(h.quit, false);
+});
+test("verification rejects a linked parent even when the external bytes match", async (t) => {
+  const h = harness(t, tagName.slice(1));
+  await h.action("connect");
+  const external = path.join(h.dir, "outside");
+  fs.mkdirSync(path.join(external, "app"), { recursive: true });
+  fs.writeFileSync(
+    path.join(external, "app", "package.json"),
+    JSON.stringify({ version: tagName.slice(1) }),
+  );
+  fs.symlinkSync(external, path.join(h.root, "resources"), "junction");
+  assert.match((await h.action("verify")).message, /3 of 4 files missing or different/);
 });

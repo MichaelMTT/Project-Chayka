@@ -150,6 +150,28 @@ function matches(file, entry, buf) {
     fs.closeSync(fd);
   }
 }
+// Check the release paths only. Never follow a linked asset directory outside the build.
+function differences(root, files) {
+  const buf = Buffer.allocUnsafe(256 * 1024);
+  const dirs = new Map([[root, true]]);
+  function directory(dir) {
+    if (!dirs.has(dir)) {
+      dirs.set(
+        dir,
+        directory(path.dirname(dir)) &&
+          !!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory(),
+      );
+    }
+    return dirs.get(dir);
+  }
+  let count = 0;
+  for (const e of files) {
+    const file = path.join(root, safe(e.name));
+    const info = directory(path.dirname(file)) && fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!info || !info.isFile() || info.size !== e.size || !matches(file, e, buf)) count++;
+  }
+  return count;
+}
 // Stage beside the other installed builds. Never alter the running game or career data.
 function reuse(root, stage, files) {
   const buf = Buffer.allocUnsafe(256 * 1024),
@@ -177,13 +199,20 @@ function reuse(root, stage, files) {
 }
 if (!isMainThread && workerData?.chaykaScan)
   parentPort.postMessage(
-    workerData.stage === null
-      ? estimate(workerData.root, workerData.files)
-      : reuse(workerData.root, workerData.stage, workerData.files),
+    workerData.verifyOnly
+      ? differences(workerData.root, workerData.files)
+      : workerData.stage === null
+        ? estimate(workerData.root, workerData.files)
+        : reuse(workerData.root, workerData.stage, workerData.files),
   );
-function scan(root, stage, files) {
+function verifyFiles(root, files) {
+  return scan(path.resolve(root), null, files, true);
+}
+function scan(root, stage, files, verifyOnly = false) {
   return new Promise((resolve, reject) => {
-    const w = new Worker(__filename, { workerData: { chaykaScan: true, root, stage, files } });
+    const w = new Worker(__filename, {
+      workerData: { chaykaScan: true, root, stage, files, verifyOnly },
+    });
     w.once("message", resolve);
     w.once("error", reject);
     w.once("exit", () => reject(Error("Scan stopped")));
@@ -237,4 +266,4 @@ function rangeArgs(asset, start, length) {
     "Range: bytes=" + start + "-" + (start + length - 1),
   ];
 }
-module.exports = { indexZip, manifest, stageUpdate, archive, rangeArgs };
+module.exports = { indexZip, manifest, stageUpdate, verifyFiles, archive, rangeArgs };

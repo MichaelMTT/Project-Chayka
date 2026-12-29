@@ -64,6 +64,9 @@ export function BetaUpdates() {
             <button disabled={busy} onClick={() => run("check")}>
               Check for updates
             </button>
+            <button disabled={busy} onClick={() => run("verify")}>
+              Verify files
+            </button>
             <button disabled={busy} onClick={() => run("disconnect")}>
               Disconnect
             </button>
