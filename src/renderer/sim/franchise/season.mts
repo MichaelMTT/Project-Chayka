@@ -58,7 +58,13 @@ import { followTrades, settlePicks } from "./pastTrades.mts";
 import { keepPeaks, seasonNotes } from "./peaks.mts";
 import { skillAt } from "./specialities.mts";
 import { tidyPlans, watchPlans } from "./plans.mts";
-import { assistantRoster as arrangeRoster, type Step, stepsText, tend } from "./assistant.mts";
+import {
+  assistantRoster as arrangeRoster,
+  shortText,
+  type Step,
+  stepsText,
+  tend,
+} from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
 import { setback } from "./injuries.mts";
@@ -131,12 +137,15 @@ export function blocker(l: League): { text: string; page: string } | null {
   if (!userGame(l)) return null;
   if (spare(l, l.user))
     return {
-      text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}.`,
+      text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}. Send someone down, or ask the assistant.`,
       page: "Roster",
     };
   if (cap.space < 0) return { text: "You are over the salary cap.", page: "Contracts" };
   if (!repairLines(l, clubOf(l, l.user)).lines)
-    return { text: "You need 18 skaters and 2 goalies who can play.", page: "Roster" };
+    return {
+      text: `${shortText(l) || "You need 18 skaters and 2 goalies who can play."} Call someone up, or ask the assistant.`,
+      page: "Roster",
+    };
   return null;
 }
 export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchSetup) {
@@ -252,6 +261,8 @@ export async function advance(
       drawn = performance.now();
     }
   }
+  // The last day can be a game day, and the user should find a roster that can play it.
+  if (long && userGame(n)) helped.push(...tend(n));
   return { league: n, note: [stepsText(n, helped), note].filter(Boolean).join(" ") };
 }
 /** Called for the user's games and the world juniors, so the interface can keep what a replay needs. */
@@ -647,6 +658,11 @@ function pruneDraftViews(l: League) {
     if (!l.players[id]) delete l.scouting.drafted![id];
 }
 
+/** The contract is over, and with it a wish to be traded. */
+function setFree(p: Player) {
+  release(p);
+  delete p.request;
+}
 function openMarket(l: League) {
   // A draft nobody finished is completed by the assistant.
   if (l.draft && onClock(l)) Object.assign(l, runDraft(l, true));
@@ -688,7 +704,7 @@ function openMarket(l: League) {
     if (p.clubId === l.user) left.push(p.name);
     if (restricted(l, p) && (p.clubId === l.user || quality(p) >= rated.replacement))
       Object.assign(p, { status: "rights", contract: null });
-    else release(p);
+    else setFree(p);
   }
   retirements(l);
   pruneDraftViews(l);
@@ -726,8 +742,8 @@ function openCamp(l: League) {
   for (const p of Object.values(l.players)) {
     const age = ageOf(l, p),
       ovr = quality(p);
-    if (p.status === "rights" && !entryDeal(p)) release(p);
-    if (p.status === "rights" && age >= 22) release(p);
+    if (p.status === "rights" && !entryDeal(p)) setFree(p);
+    if (p.status === "rights" && age >= 22) setFree(p);
     // Nobody signed them over the summer, so older players and those short of the level stop.
     const done =
       p.status === "free" &&

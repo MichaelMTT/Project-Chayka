@@ -1,6 +1,7 @@
 import { cannotMoveDown } from "./clauses.mts";
 import { available, clubOf, hit, logMove, overall, quality, roster } from "./core.mts";
 import { bestLines } from "./lines.mts";
+import { planOf } from "./plans.mts";
 import {
   buried,
   type Kind,
@@ -32,6 +33,13 @@ export type Plan = {
   after: League;
 };
 const word: Record<Kind, string> = { G: "goalies", D: "defensemen", F: "forwards", C: "centres" };
+/** Which players the user is short of to dress a team, or an empty text */
+export function shortText(l: League) {
+  const kind = shortOf(roster(l, l.user).filter((p) => available(l, p)));
+  return kind ? `You are short of ${word[kind]} who can play.` : "";
+}
+/** The user plans for this player to spend the season with the affiliate. */
+const staysDown = (l: League, p: Player) => planOf(l, p)?.where === "minors";
 /** Two points of quality are not worth the risk of losing somebody on the way back. */
 const close = 2;
 
@@ -47,9 +55,12 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
     if (!kind) break;
     const reason = `You are short of ${word[kind]} who can play.`;
     const { space } = payroll(l, l.user);
-    const farm = roster(l, l.user, "minors")
+    const all = roster(l, l.user, "minors")
       .filter((p) => available(l, p) && !refused.has(p.id) && surplusKind(p, kind))
       .sort((a, b) => quality(b) - quality(a));
+    // A player whose plan is the affiliate only comes up when nobody else can.
+    const others = all.filter((p) => !staysDown(l, p)),
+      farm = others.length ? others : all;
     // Somebody has to play, so an emergency goes before the cap. The page then says what is over.
     const fits = farm.filter((p) => Math.min(hit(p), buried) <= space);
     const list = fits.length ? fits : farm;
@@ -74,6 +85,17 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
   const dressed = new Set(
     lineup ? [...lineup.forwards.flat(), ...lineup.defence.flat(), ...lineup.goalies] : [],
   );
+  // Whoever came up against the plan goes back as soon as the club can do without.
+  for (const p of surplus(ready()))
+    if (called.has(p.id) && staysDown(l, p) && !needsWaivers(l, p) && !keep.has(p.id)) {
+      toMinors(l, p);
+      called.delete(p.id);
+      steps.push({
+        kind: "down",
+        playerId: p.id,
+        reason: "The plan is the affiliate, and enough others can play.",
+      });
+    }
   while (spare(l, l.user)) {
     const free = surplus(ready()).filter((p) => !cannotMoveDown(l, p) && !keep.has(p.id));
     // Weakest first, and someone who only sits out before someone in the saved lines.
@@ -121,7 +143,10 @@ export const assistantRoster = (l: League): League => rosterPlan(l).after;
 /** The assistant's daily look while the calendar runs on its own. Changes the league it is given. */
 export function tend(l: League): Step[] {
   if (l.assistant?.off) return [];
-  if (!spare(l, l.user) && !shortOf(roster(l, l.user).filter((p) => available(l, p)))) return [];
+  const back = l.assistant?.called.some(
+    (id) => l.players[id]?.status === "club" && staysDown(l, l.players[id]),
+  );
+  if (!back && !spare(l, l.user) && !shortText(l)) return [];
   return work(l, new Set(), true).steps;
 }
 /** The moves as one sentence, for the note after the calendar stops */
