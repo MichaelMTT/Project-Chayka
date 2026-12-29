@@ -115,5 +115,30 @@ Focus was set programmatically before keyboard activation. This did not
 test screen reader speech or full Tab order. The targeted goalie test in
 `tests/js/liveCoaching.test.cjs` also passed, including supersession of
 two different line orders at controller level. The UI scenario repeated
-one goalie order. Distinct line edits in the UI, native Windows and the
-cross-runtime decision remain open under #169.
+one goalie order.
+
+### Distinct line edits during live play
+
+On 2c2b411, after `npm run build:game`, run
+`node node_modules/electron/cli.js tests/electron/liveLines.cjs`.
+On headless Linux append `--ozone-platform=headless --disable-gpu`.
+This standalone test uses the same short bracket, a temporary profile
+and a verified 1024×768 viewport. It sets focus and sends Space for
+each swap, Send lines and resume. It scrolls the receipts into view
+and checks each status at its center point.
+
+In Electron 45.8.2, both edits went through at P1 19:49 while paused.
+The first swapped left wings on lines 1 and 2 (Strand and Gagne).
+The second swapped lines 1 and 3 (Gagne and Hietala). The latest
+receipt showed “Applies at the next change” and the earlier one
+showed “Replaced by a newer change”. At the first whistle (19:38)
+Strand remained on line 1 and the change was still pending. At the
+next pause (19:12) the receipt read “On the ice at P1 19:23” and
+the on-ice panel showed Mason Gagne at left wing on line 3, as
+specified only by the second edit. The older receipt still showed
+replacement. No renderer console errors.
+
+Line edits apply at the next line change, which can fall between
+whistles. The targeted controller test also passed. Windows CI does
+not invoke this standalone check. Native Windows validation and the
+cross-runtime engine decision remain open under #169.
