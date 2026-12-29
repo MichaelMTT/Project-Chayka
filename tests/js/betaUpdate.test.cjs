@@ -213,3 +213,51 @@ test("only request the selected bytes from the pinned release archive", () => {
   assert.throws(() => rangeArgs(a, 495, 12));
   assert.throws(() => archive({ assets: [] }, "1.0.0"));
 });
+test("inventory preview cancels before staging and a matching plan needs no extra approval", async (t) => {
+  const h = harness(t);
+  require("../../src/main/chayka-cleanup.cjs").record(h.root);
+  await h.action("connect");
+  h.answers = [1];
+  await h.action("update");
+  assert.equal(fs.existsSync(path.join(h.dir, "Programs")), false);
+  assert.deepEqual(h.ranges, []);
+  h.answers = [0, 1];
+  await h.action("update");
+  assert.deepEqual(
+    h.ranges,
+    h.files.slice(1).map((e) => e.offset),
+  );
+  assert.equal(h.quit, false);
+});
+for (const damage of ["modified", "missing"])
+  test("reconfirm and repair " + damage + " local file despite matching receipt", async (t) => {
+    const h = harness(t);
+    require("../../src/main/chayka-cleanup.cjs").record(h.root);
+    const exe = path.join(h.root, h.files[0].name);
+    if (damage === "modified") fs.writeFileSync(exe, "fake");
+    else fs.unlinkSync(exe);
+    await h.action("connect");
+    h.answers = [0, 1];
+    await h.action("update");
+    assert.deepEqual(h.ranges, []);
+    assert.deepEqual(fs.readdirSync(path.join(h.dir, "Programs", "Project Chayka")), []);
+    await h.action("update");
+    assert.deepEqual(
+      h.ranges,
+      h.files.map((e) => e.offset),
+    );
+    assert.equal(fs.readFileSync(h.shortcut, "utf8"), "same");
+    if (damage === "modified") assert.equal(fs.readFileSync(exe, "utf8"), "fake");
+    else assert.equal(fs.existsSync(exe), false);
+  });
+test("unreadable inventory falls back to verified staging", async (t) => {
+  const h = harness(t);
+  fs.writeFileSync(path.join(h.root, ".chayka-inventory.gz"), "broken");
+  await h.action("connect");
+  await h.action("update");
+  assert.equal(h.quit, true);
+  assert.deepEqual(
+    h.ranges,
+    h.files.slice(1).map((e) => e.offset),
+  );
+});

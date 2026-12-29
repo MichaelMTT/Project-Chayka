@@ -115,8 +115,25 @@ function start(win, electron, opts = {}) {
       version,
       files,
       range,
-      approve: async (count, total) => {
+      preview: async (count, total) => {
         if (
+          !(await ask(
+            "Update to " + target + "?",
+            "Estimated download: " +
+              count +
+              " files (" +
+              (total / 1e6).toFixed(2) +
+              " MB). The game will verify and copy local files first. Allow space for a second copy. If the download changes, you’ll be asked again.",
+            "Verify and download",
+          ))
+        )
+          return false;
+        message = "Verifying and copying local game files…";
+        return true;
+      },
+      approve: async (count, total, confirmed) => {
+        if (
+          !confirmed &&
           !(await ask(
             "Update to " + target + "?",
             count +
