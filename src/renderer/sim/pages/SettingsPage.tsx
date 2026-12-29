@@ -37,7 +37,9 @@ export function SettingsPage({ l }: { l: League }) {
           </Panel>
           <Panel title="Roster file">
             <p>
-              Export this league's clubs and players, edit the file, and use it for a new career.
+              Roster JSON starts a new career. It includes current trade and movement clauses.
+              Modified clauses keep the list size only. Future clauses, extensions and retained
+              salary are omitted. CSV has no clauses.
             </p>
             <div className="fx-actions">
               <button
@@ -59,6 +61,10 @@ export function SettingsPage({ l }: { l: League }) {
                 CSV template
               </button>
             </div>
+            <p className="fx-muted">
+              Moving a Blue Line career? Export it in Blue Line Settings, then choose Import a
+              career on the Project Chayka start screen.
+            </p>
           </Panel>
         </Grid>
         <Grid rows="minmax(0,1fr) minmax(0,1.6fr)">
