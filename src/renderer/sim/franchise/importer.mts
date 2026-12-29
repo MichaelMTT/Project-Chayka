@@ -1,5 +1,6 @@
 import { abilityList, type Ability } from "../engine/contract.mts";
 import type { Position } from "../engine/contract.mts";
+import { activeClause } from "./clauses.mts";
 import { ageOf, ageOn, clamp, group, overallAs } from "./core.mts";
 import {
   emptyLeague,
@@ -47,7 +48,7 @@ export type RosterFile = {
     salary?: number;
     years?: number;
     minors?: boolean;
-    /** Clause this season. A modified clause has a size but no list, because saves do not store one. */
+    /** Clause this season. Roster files carry the list size, not the club identities. */
     clause?: { kind: ClauseKind; size?: number; noMove?: boolean };
     /** Club id of the area the player comes from */
     home?: string;
@@ -253,6 +254,10 @@ export function readRosterFile(raw: string, filename: string): Checked {
     if (!birth) noBirth++;
     const salary = range(p?.salary, 0, 100_000_000, "salary"),
       years = range(p?.years, 1, 15, "years");
+    const supported = p?.clause && ["NMC", "NTC", "M-NTC"].includes(p.clause.kind);
+    if (p?.clause && !supported) notes.push(`Row ${i + 1}, ${at}: unsupported clause omitted.`);
+    if (p?.club && !p.rights && years && years > 8)
+      notes.push(`Row ${i + 1}, ${at}: the contract will be limited to eight years.`);
     if (p?.club && !p.rights && (salary === undefined || years === undefined)) noDeal++;
     return {
       name,
@@ -271,7 +276,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
       years,
       minors: !!p?.minors,
       clause:
-        p?.clause && ["NMC", "NTC", "M-NTC"].includes(p.clause.kind)
+        supported && p.clause
           ? {
               kind: p.clause.kind,
               ...(p.clause.kind === "M-NTC" && {
@@ -464,6 +469,7 @@ export function rosterFileFrom(l: League): RosterFile {
       .filter((p) => ["club", "minors", "free"].includes(p.status))
       .map((p) => {
         const { height, weight, estimated } = sizeOf(l, p);
+        const clause = activeClause(l, p);
         return {
           name: p.name,
           club: p.clubId ?? undefined,
@@ -478,6 +484,15 @@ export function rosterFileFrom(l: League): RosterFile {
           ratings: p.ratings,
           salary: p.contract?.salary,
           years: p.contract?.years,
+          clause: clause
+            ? {
+                kind: clause.kind,
+                ...(clause.kind === "M-NTC" && {
+                  size: clause.clubs?.length ?? clause.size,
+                  ...(clause.noMove && { noMove: true }),
+                }),
+              }
+            : undefined,
           minors: p.status === "minors",
           home: p.home,
           abilities: p.abilities,
