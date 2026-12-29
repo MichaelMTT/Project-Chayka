@@ -67,7 +67,53 @@ unchanged fixture inputs. Node 24.24.0 returned the expected 2–1 OT
 (seed 3691604741) and 3–2 SO (419479348). Electron 45.8.2 main returned
 3–0 REG and 8–2 REG respectively. With the Node results and archives
 loaded into the built renderer, the summary retained the original scores
-and the replay guard correctly refused both mismatches. Cause unknown.
-No evidence here of a failure between two normal saves on the same runtime.
-Keep #169 open for this discrepancy, live coaching feedback and further
-Windows checks. Full replay playback to the end was outside this pass.
+and the replay guard correctly refused both mismatches.
+
+On f1fa76c, the Linux build reproduced this through Continue → Home score
+→ Space. The summary showed the saved OT or SO result, explained the
+different game and withheld Watch the game. Both runtimes reported Node
+24.24.0, with V8 13.6.233.17-node.66 in standalone Node and
+15.6.75.113-electron.c7ba4130c1049e77 in Electron.
+
+A temporary probe traced math calls during simulation. The first observed
+difference for OT was `Math.sin(54.704)`, −0.9627310422683448 in Node
+and −0.9627310422683447 in Electron. For SO it was `Math.sin(23.069)`,
+−0.880943087540218 and −0.8809430875402181 respectively. In Electron
+running as Node, substituting Node's recorded values by argument for
+both sine and cosine restored both scores and finishes. Substituting
+either function alone failed. Each report still differed in 38 values,
+including small expected-goals differences.
+
+This isolates a source of divergence for these two fixtures only. It
+does not establish failure between normal saves on one runtime or prove
+full report parity. Cross-runtime reproducibility needs a decision on
+versioned engine math and compatibility with existing recordings. The
+probe changed no game code, fixture or saved score.
+
+### Live coaching feedback on f1fa76c
+
+Built with `npm run build:game` on Linux. In headless Electron 45.8.2
+with GPU disabled, explicitly set the content size after load and verified
+a 1024×768 DOM viewport. Use the seed 5 short bracket from
+`tests/fixtures/shortBracket.cjs`, advance one day with the quick engine,
+save the career in a temporary profile and reload.
+
+1. Continue → Watch game → Coach → Goalie. Enable Pause at whistles,
+   play until about P1 19:47 and pause during live play.
+2. Focus Aiden Chartrand's Put in goal button and press Space. Miika
+   Jokela remained in goal. The receipt read “Applies at the next whistle”.
+   Focus stayed on the button and playback stayed paused.
+3. Press Space again on that same button. The older request showed
+   “Replaced by a newer change”. The newer one remained pending.
+4. Focus Play and press Space. At the automatic pause Chartrand was in
+   goal, Jokela was the backup and the latest receipt read “On the ice
+   at P1 19:38”. The older receipt still showed replacement.
+
+The receipt region used polite live announcements. Each status passed
+a center-point hit test without scrolling. No renderer console errors.
+Focus was set programmatically before keyboard activation. This did not
+test screen reader speech or full Tab order. The targeted goalie test in
+`tests/js/liveCoaching.test.cjs` also passed, including supersession of
+two different line orders at controller level. The UI scenario repeated
+one goalie order. Distinct line edits in the UI, native Windows and the
+cross-runtime decision remain open under #169.
