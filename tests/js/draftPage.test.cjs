@@ -134,3 +134,23 @@ test("a waiting draft sends the user to the draft page", async () => {
   x.openDraft(l);
   assert.equal(x.blocker(l).page, "Draft");
 });
+
+test("Scouting does not grade remaining unsigned rights as a summer draft class", async () => {
+  const x = await load();
+  let l = league(x);
+  l.phase = "Draft";
+  l.date = x.seasonDates(l.season).draft;
+  x.openDraft(l);
+  assert.match(x.scouting(l), /2027 draft, Jun 26/);
+  l = x.runDraft(l, true);
+  const quiet = { info: { id: "none", name: "None" } };
+  l = (await x.advance(l, quiet, "phase")).league;
+  assert.equal(l.phase, "Free agency");
+  assert.equal(x.prospects(l).length, 0);
+  assert.ok(
+    Object.values(l.players).some((p) => p.status === "rights" && p.drafted?.year === 2027),
+  );
+  const html = x.scouting(l);
+  assert.match(html, /The next draft class arrives at training camp/);
+  assert.doesNotMatch(html, /2027 draft, Jun 26/);
+});
