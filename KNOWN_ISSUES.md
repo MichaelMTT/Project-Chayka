@@ -4,7 +4,7 @@ See the [handoff audit](docs/validation/2026-12-28-handoff.md) for the tested bu
 
 ## Reproduced or still open
 
-- **M33 integration branch.** Home counts signed extensions as expiring. Supplied seed 26 shows nine in Boston where seven deals actually end. Check yearsLeft in core.mts and the tile in Home.tsx. This was measured on the trial merge.
+- **M33 verification (#142).** After integration, confirm Boston shows seven expiring deals on supplied seed 26. The trial merge showed nine. The Home fix passed a generated regression with two extensions.
 - **Opening payroll and picks.** Five clubs still use estimated balances on M33. M51 must verify traded and conditional picks at the roster cutoff.
 - **Updates.** Connection errors still mention private repository access. Verify device login, interrupted updates and recovery on an installed Windows build. Signing and asset clearance remain open.
 - **[BL-001](https://github.com/MichaelMTT/Project-Chayka/issues/1).** Opening line averages are near target. Long-run talent supply and trade balance still require validation.

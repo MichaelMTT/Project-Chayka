@@ -1,5 +1,7 @@
 # Changelog
 
+Unreleased (#142) — Home excludes signed extensions from expiring contracts.
+
 Notes of betas are on their GitHub releases, made from [changes](changes/README.md). Michael sums them up here with each final version.
 
 Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).

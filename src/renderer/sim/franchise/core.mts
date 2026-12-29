@@ -51,6 +51,8 @@ export const clubName = (c: Club) => (c.city + " " + c.nickname).trim();
 export const clubOf = (l: League, id: string | null) => l.clubs.find((c) => c.id === id)!;
 export const roster = (l: League, clubId: string, status: Player["status"] = "club") =>
   Object.values(l.players).filter((p) => p.clubId === clubId && p.status === status);
+export const expiringContracts = (l: League, clubId: string) =>
+  roster(l, clubId).filter((p) => yearsLeft(p) === 1).length;
 /** Everyone on the roster counts, also a player on injured reserve. */
 export const averageOverall = (l: League, clubId: string) => {
   const all = roster(l, clubId);
