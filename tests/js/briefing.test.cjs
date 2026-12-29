@@ -1,0 +1,440 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const sim = "../../src/renderer/sim/";
+const load = async () =>
+  Object.assign(
+    {},
+    ...(await Promise.all(
+      ["agenda", "briefing", "core", "create", "market", "promises", "season"].map(
+        (n) => import(`${sim}franchise/${n}.mts`),
+      ),
+    )),
+  );
+const small = (x) =>
+  x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 5 });
+const entries = ({ items, overflow }) => [...items, ...overflow];
+const source = (file) => fs.readFileSync(path.join(__dirname, sim, file), "utf8");
+const strings = (file, name) =>
+  [
+    ...source(file)
+      .match(new RegExp(`${name} = \\[([^\\]]+)\\]`))[1]
+      .matchAll(/"([^"]+)"/g),
+  ].map((m) => m[1]);
+function checkLink(l, item) {
+  if ("question" in item) {
+    assert.match(source("pages/Inbox.tsx"), /<Answer l=\{l\} q=\{item.question\}/);
+    return;
+  }
+  const s = item.about;
+  if (s.kind === "player") {
+    assert.ok(l.players[s.id]);
+    assert.match(source("pages/PlayerPage.tsx"), /<Talks /);
+    return;
+  }
+  assert.ok(strings("ui/store.ts", "pages").includes(s.page));
+  assert.ok(strings(`pages/${s.page}.tsx`, "tabs").includes(s.tab));
+}
+const offer = (l, player, id, date) => ({
+  id,
+  date,
+  clubs: [l.clubs.find((c) => c.id !== l.user).id, l.user],
+  players: [[], [player.id]],
+  picks: [[], []],
+});
+
+test("briefing orders by day, loss, rating and id, with both edges and no career changes", async () => {
+  const x = await load(),
+    l = small(x);
+  const dates = x.seasonDates(l.season);
+  l.date = x.addDays(dates.deadline, -7);
+  const own = x
+    .roster(l, l.user)
+    .sort((a, b) => x.quality(b) - x.quality(a) || a.id.localeCompare(b.id));
+  const top = own[0],
+    low = own.at(-1);
+  assert.ok(x.quality(top) > x.quality(low));
+  const date = (n) => x.addDays(l.date, n);
+  l.offers = [
+    offer(l, low, "past", date(-7)),
+    offer(l, top, "cheap", date(2)),
+    offer(l, low, "today", date(-6)),
+    offer(l, low, "lower", date(-5)),
+    offer(l, top, "b", date(-5)),
+    offer(l, top, "a", date(-5)),
+  ];
+  top.promise = { kind: "minutes", clubId: l.user, season: l.season, warned: date(-20), log: [] };
+  const before = structuredClone(l);
+  const week = x.briefing(l);
+  assert.equal(week.items.length, 3);
+  assert.equal(week.more, 4);
+  assert.deepEqual(
+    entries(week).map((item) => item.id),
+    [
+      "offer-today",
+      `promise-${top.id}`,
+      "offer-a",
+      "offer-b",
+      "offer-lower",
+      "offer-cheap",
+      "deadline",
+    ],
+  );
+  assert.deepEqual(
+    entries(week).map((item) => item.until),
+    [date(0), date(0), date(1), date(1), date(1), date(7), date(7)],
+  );
+  assert.equal(week.items[1].reason, "Breaking the promise hurts trust.");
+  entries(week).forEach((item) => checkLink(l, item));
+  assert.deepEqual(l, before);
+  assert.equal(l.rng, before.rng);
+  assert.deepEqual(x.briefing(l), week);
+  l.config.tradeDeadline = false;
+  assert.ok(!entries(x.briefing(l)).some((item) => item.id === "deadline"));
+  l.offers = [];
+  delete top.promise;
+  const quiet = x.briefing(l);
+  assert.equal(quiet.more, 0);
+  assert.deepEqual(quiet.items, []);
+  assert.equal(quiet.next.date, dates.close);
+});
+
+test("briefing groups contracts and draft rights and only lists bids with a user offer", async () => {
+  const x = await load(),
+    l = small(x);
+  const dates = x.seasonDates(l.season);
+  const foe = l.clubs.find((c) => c.id !== l.user).id;
+  const own = x
+    .roster(l, l.user)
+    .sort((a, b) => x.quality(b) - x.quality(a) || a.id.localeCompare(b.id));
+  const [a, b, c, extended] = own;
+  for (const p of Object.values(l.players))
+    if (p.clubId === l.user && p.contract) p.contract.years = 2;
+  for (const p of [a, b, c, extended]) p.contract.years = 1;
+  extended.contract.next = { salary: extended.contract.salary, years: 2 };
+  l.phase = "Draft";
+  l.date = x.addDays(dates.market, -2);
+  const [contracts] = x.briefing(l).items;
+  assert.equal(contracts.name, "3 expiring contracts");
+  assert.equal(contracts.until, x.addDays(dates.market, -1));
+  assert.equal(
+    contracts.reason,
+    `Extend ${a.name}, ${b.name} and 1 more before free agency opens.`,
+  );
+  checkLink(l, contracts);
+
+  l.phase = "Free agency";
+  l.date = x.addDays(dates.camp, -2);
+  for (const p of x.roster(l, l.user, "rights")) p.clubId = foe;
+  for (const p of [a, b, c])
+    Object.assign(p, {
+      status: "rights",
+      contract: null,
+      birth: `${l.season - 22}-01-01`,
+      drafted: { clubId: p === b ? foe : l.user },
+      firstDeal: false,
+      career: [],
+      minors: [],
+    });
+  c.birth = `${l.season - 19}-01-01`;
+  const free = x.roster(l, null, "free").slice(0, 2);
+  assert.equal(free.length, 2);
+  l.bids = free.map((p) => ({
+    playerId: p.id,
+    clubId: foe,
+    until: dates.camp,
+    salary: 1e6,
+    years: 1,
+  }));
+  l.talks[free[0].id] = { on: l.date, until: l.date, rounds: 1 };
+  const list = entries(x.briefing(l));
+  assert.deepEqual(list.map((item) => item.id).sort(), [`bid-${free[0].id}`, "rights"]);
+  const rights = list.find((item) => item.id === "rights");
+  assert.equal(rights.name, "Rights ending for 2 unsigned picks");
+  assert.equal(rights.until, x.addDays(dates.camp, -1));
+  assert.equal(rights.reason, `Sign ${a.name}, ${b.name} to keep their rights.`);
+  list.forEach((item) => checkLink(l, item));
+});
+
+test("every question in 30 days of a small career is shown or counted before it expires", async (t) => {
+  const x = await load(),
+    { quickEngine } = await import("../../scripts/quick.mjs");
+  let l = small(x);
+  l.phase = "Free agency";
+  l.schedule = [];
+  l.date = x.seasonDates(l.season).market;
+  const start = l.date;
+  const [a, b, c] = x.roster(l, l.user);
+  const foe = l.clubs.find((club) => club.id !== l.user).id;
+  for (const p of [a, b]) Object.assign(p, { status: "rights", contract: null, firstDeal: true });
+  l.sheets = [
+    {
+      id: "s",
+      playerId: a.id,
+      from: l.user,
+      to: foe,
+      until: x.addDays(start, 7),
+      salary: 3e6,
+      years: 2,
+      picks: [],
+    },
+  ];
+  l.hearings = [
+    {
+      playerId: b.id,
+      clubId: l.user,
+      date: start,
+      club: 1e6,
+      player: 3e6,
+      award: { salary: 2e6, years: 2 },
+    },
+  ];
+  l.offers = ["a", "b", "c"].map((id) => offer(l, c, id, start));
+  const initial = x.briefing(l);
+  assert.equal(initial.more, 2);
+  assert.equal(x.questions(l).length, 5);
+  const seen = new Map();
+  for (let day = 0; day <= 30; day++) {
+    assert.equal(l.date, x.addDays(start, day));
+    const week = x.briefing(l);
+    assert.equal(week.more, week.overflow.length);
+    const shown = entries(week).flatMap((item) => ("question" in item ? [item.question] : []));
+    const key = (q) => `${q.kind}-${q.id}`;
+    const open = x.questions(l);
+    assert.deepEqual(shown.map(key).sort(), open.map(key).sort());
+    shown.forEach((q) => seen.set(key(q), q.kind));
+    if (day < 30) l = (await x.advance(l, quickEngine, "day")).league;
+  }
+  assert.deepEqual([...new Set(seen.values())].sort(), ["award", "offer", "sheet"]);
+  t.diagnostic(`${seen.size} distinct questions shown or counted in 30 days`);
+  assert.ok(!x.questions(l).some((q) => q.id === "s" || q.id === `award-${b.id}`));
+  assert.ok(l.offers.every((d) => d.date > start));
+});
+
+test("briefing covers everyone released from the user's rights at camp", async () => {
+  const x = await load(),
+    { quickEngine } = await import("../../scripts/quick.mjs");
+  let l = small(x);
+  const { camp } = x.seasonDates(l.season);
+  const last = x.addDays(camp, -1);
+  const foe = l.clubs.find((c) => c.id !== l.user).id;
+  l.phase = "Free agency";
+  l.date = x.addDays(camp, -7);
+  l.schedule = [];
+  l.affiliate.schedule = [];
+  l.history = [
+    { year: l.season, awards: [], standings: l.clubs.map(({ id }) => ({ clubId: id })) },
+  ];
+  for (const p of x.roster(l, l.user, "rights")) p.clubId = foe;
+  const [a, b, pick, undrafted, young] = x
+    .roster(l, l.user)
+    .sort((p, q) => x.quality(q) - x.quality(p) || p.id.localeCompare(q.id));
+  for (const p of [a, b, pick, undrafted, young]) {
+    Object.assign(p, {
+      status: "rights",
+      contract: null,
+      birth:
+        p === undrafted
+          ? `${l.season - 26}-01-01`
+          : `${l.season + 1 - (p === young ? 21 : 22)}-09-20`,
+      drafted: p === undrafted ? undefined : { clubId: l.user },
+      firstDeal: p === a || p === b ? { age: 19, season: l.season - 2 } : undefined,
+      career: [],
+      minors: [],
+    });
+  }
+  const pending = structuredClone(l);
+  const first = entries(x.briefing(l));
+  const seen = new Set();
+  while (l.date < camp) {
+    for (const item of entries(x.briefing(l)).filter((item) => item.until === last))
+      for (const p of x.roster(l, l.user, "rights"))
+        if (item.reason.includes(p.name)) seen.add(p.id);
+    const ownRights = x.roster(l, l.user, "rights");
+    const tomorrow = x.addDays(l.date, 1);
+    l = (await x.advance(l, quickEngine, "day")).league;
+    assert.equal(l.date, tomorrow);
+    if (tomorrow === camp) {
+      const released = ownRights.filter((p) => l.players[p.id].clubId !== l.user);
+      assert.deepEqual(
+        released.map((p) => p.id).sort(),
+        [a, b, pick, undrafted].map((p) => p.id).sort(),
+      );
+      assert.deepEqual([...seen].sort(), released.map((p) => p.id).sort());
+    }
+  }
+  assert.equal(l.phase, "Training camp");
+  const restricted = first.find((item) => item.button === "Open restricted");
+  assert.equal(restricted.name, "2 restricted free agents to sign");
+  assert.equal(restricted.reason, `Sign ${a.name}, ${b.name} before camp, or lose their rights.`);
+  checkLink(l, restricted);
+  const rights = first.find((item) => item.id === "rights");
+  assert.equal(rights.name, "Rights ending for 2 unsigned players");
+  assert.equal(rights.reason, `Sign ${pick.name}, ${undrafted.name} to keep their rights.`);
+  checkLink(l, rights);
+
+  pending.date = last;
+  pending.sheets = [
+    {
+      id: "sheet",
+      playerId: a.id,
+      from: l.user,
+      to: foe,
+      until: camp,
+      salary: 3e6,
+      years: 2,
+      picks: [],
+    },
+  ];
+  pending.hearings = [
+    { playerId: b.id, clubId: l.user, date: x.addDays(last, -1), award: { salary: 2e6, years: 1 } },
+  ];
+  const items = entries(x.briefing(pending));
+  assert.deepEqual(items.flatMap((item) => item.question?.kind ?? []).sort(), ["award", "sheet"]);
+  assert.ok(!items.some((item) => item.button === "Open restricted"));
+});
+
+test("trade offer questions and Calendar follow the trade deadline", async () => {
+  const x = await load(),
+    l = small(x);
+  const { deadline, market } = x.seasonDates(l.season);
+  const player = x.roster(l, l.user)[0];
+  const deal = offer(l, player, "deadline-offer", x.addDays(deadline, -2));
+  const expires = x.addDays(deal.date, 6);
+  l.offers = [deal];
+  const calendarDay = () => x.agenda(l).find((e) => e.short === "Trade offer").date;
+  const deadlinePassed = (d) => x.judge(l, d).problems.includes("The trade deadline has passed.");
+  for (const enabled of [true, false]) {
+    l.config.tradeDeadline = enabled;
+    const last = enabled ? deadline : expires;
+    for (let offset = -2; offset <= 4; offset++) {
+      l.date = x.addDays(deadline, offset);
+      assert.equal(deadlinePassed(deal), enabled && offset > 0);
+      assert.deepEqual(
+        x.questions(l).map((q) => q.until),
+        deadlinePassed(deal) ? [] : [last],
+      );
+      assert.equal(calendarDay(), last);
+    }
+    l.date = x.addDays(expires, 1);
+    assert.deepEqual(x.questions(l), []);
+    assert.deepEqual(l.offers, [deal]);
+  }
+  l.config.tradeDeadline = true;
+  l.date = x.addDays(deadline, -1);
+  deal.date = x.addDays(deadline, -7);
+  assert.equal(x.questions(l)[0].until, l.date);
+  assert.equal(calendarDay(), l.date);
+
+  l.phase = "Free agency";
+  l.date = market;
+  deal.date = market;
+  assert.ok(!deadlinePassed(deal));
+  assert.equal(x.questions(l)[0].until, x.addDays(market, 6));
+  assert.equal(calendarDay(), x.addDays(market, 6));
+});
+
+test("a warned promise still stands on the briefing day and breaks next morning", async () => {
+  const x = await load(),
+    { quickEngine } = await import("../../scripts/quick.mjs");
+  let l = small(x);
+  l.schedule = [];
+  l.affiliate.schedule = [];
+  let warned = `${l.season + 1}-02-01`;
+  while (new Date(warned).getUTCDay() !== 1) warned = x.addDays(warned, 1);
+  const p = x.roster(l, l.user).find((p) => p.position !== "G");
+  p.promise = { kind: "minutes", clubId: l.user, season: l.season, warned, log: Array(5).fill(0) };
+  const monday = x.lastDay(p.promise);
+  l.date = x.addDays(monday, -2);
+  const item = entries(x.briefing(l)).find((item) => item.id === `promise-${p.id}`);
+  assert.equal(x.agenda(l).find((e) => e.short === "Promise").date, monday);
+  l = (await x.advance(l, quickEngine, "day")).league;
+  assert.ok(l.players[p.id].promise);
+  assert.equal(l.players[p.id].letDown, undefined);
+  assert.equal(l.date, item.until);
+  l = (await x.advance(l, quickEngine, "day")).league;
+  assert.equal(l.date, x.addDays(item.until, 1));
+  assert.equal(l.players[p.id].promise, undefined);
+  assert.deepEqual(l.players[p.id].letDown, { clubId: l.user, season: l.season });
+});
+
+test("J29.6 Home and Inbox show how to keep a promise when its coach post is empty", async () => {
+  const { createServer } = await import("vite");
+  const { createElement } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const server = await createServer({
+    root: path.join(__dirname, "../.."),
+    configFile: false,
+    logLevel: "error",
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  });
+  try {
+    const [{ HomeInbox, Inbox }, { useFranchise }, x] = await Promise.all([
+      server.ssrLoadModule("/src/renderer/sim/pages/Inbox.tsx"),
+      server.ssrLoadModule("/src/renderer/sim/ui/store.ts"),
+      load(),
+    ]);
+    const tab = useFranchise.getInitialState().tab;
+    const previous = tab.Inbox;
+    tab.Inbox = "Decisions";
+    try {
+      const l = small(x);
+      l.news = [];
+      const [skater] = x.roster(l, l.user);
+      const goalie = x.roster(l, l.user).find((p) => p.position === "G");
+      l.staff = l.staff.filter(
+        (s) => s.clubId !== l.user || !["Assistant coach", "Goalie coach"].includes(s.role),
+      );
+      for (const [p, kind, role] of [
+        [skater, "minutes", "assistant coach"],
+        [goalie, "starts", "goalie coach"],
+      ]) {
+        p.promise = {
+          kind,
+          clubId: l.user,
+          season: l.season,
+          warned: x.addDays(l.date, -20),
+          log: [],
+        };
+        const expected = `<p class="fx-muted fx-counsel">You have no ${role} to ask. ${x.promiseHelp(p.promise)}</p>`;
+        for (const Page of [HomeInbox, Inbox])
+          assert.ok(renderToStaticMarkup(createElement(Page, { l })).includes(expected), expected);
+      }
+    } finally {
+      tab.Inbox = previous;
+    }
+  } finally {
+    await server.close();
+  }
+});
+
+test("briefing only counts extensions that can be discussed before the market opens", async () => {
+  const x = await load(),
+    l = small(x);
+  const { market } = x.seasonDates(l.season);
+  const last = x.addDays(market, -1);
+  l.phase = "Draft";
+  l.date = x.addDays(market, -5);
+  const own = Object.values(l.players).filter((p) => p.clubId === l.user && p.contract);
+  const [request, blocked, reopens] = own;
+  for (const p of own) p.contract.years = 2;
+  for (const p of [request, blocked, reopens]) p.contract.years = 1;
+  request.request = { date: l.date, reason: "Wants a trade" };
+  l.talks[blocked.id] = { until: market, rounds: 1 };
+  l.talks[reopens.id] = { until: last, rounds: 1 };
+  assert.match(x.canTalk(l, reopens, l.user), /^Talks are off/);
+  const closing = { ...l, date: last };
+  assert.match(x.canTalk(closing, request, l.user), /asked for a trade/);
+  assert.match(x.canTalk(closing, blocked, l.user), /^Talks are off/);
+  assert.equal(x.canTalk(closing, reopens, l.user), null);
+  const contracts = () => entries(x.briefing(l)).find((item) => item.id === "contracts");
+  assert.equal(contracts().name, "1 expiring contract");
+  assert.equal(contracts().until, last);
+  assert.equal(contracts().reason, `Extend ${reopens.name} before free agency opens.`);
+  l.talks[reopens.id].until = x.addDays(market, 1);
+  assert.equal(contracts(), undefined);
+});

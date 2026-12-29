@@ -11,6 +11,7 @@ import {
 } from "../franchise/restricted.mts";
 import type { Deal, League } from "../franchise/types.mts";
 import { Person } from "../ui/bits";
+import { Room } from "../ui/Room";
 import { Sure } from "../ui/Sure";
 import { Crest } from "../ui/parts";
 import { act, openPage, setDraft } from "../ui/store";
@@ -62,6 +63,7 @@ function Offer({ l, d, until }: { l: League; d: Deal; until: string }) {
           </div>
         ))}
       </dl>
+      <Room l={l} d={d} />
       {problems.map((x) => (
         <p key={x} className="fx-alert">
           {x}

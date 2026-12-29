@@ -13,7 +13,10 @@ import {
 } from "../franchise/core.mts";
 import { leagueValues } from "../analytics/value.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
+import { agentFor, viewOf } from "../franchise/agents.mts";
 import { awardsOf } from "../franchise/form.mts";
+import { friendsOf } from "../franchise/friends.mts";
+import { leadership, letterOf } from "../franchise/leaders.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
 import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
@@ -27,6 +30,8 @@ import {
 } from "../franchise/morale.mts";
 import { teamOf } from "../franchise/world.mts";
 import { faceOf } from "../franchise/art.mts";
+import { sizeOf, sizeText } from "../franchise/size.mts";
+import { staffJob } from "../franchise/secondCareers.mts";
 import { backText } from "../franchise/medical.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
 import { useArt } from "../ui/art";
@@ -36,14 +41,25 @@ import { Crest, Empty, Flag, Points } from "../ui/parts";
 import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCard";
 import { peakYears } from "../franchise/peaks.mts";
 import { PeakList } from "../ui/Peaks";
+import { PlayerPlan } from "../ui/Plans";
 import { Sure } from "../ui/Sure";
-import { act, back, propose, switchPlayer, useFranchise, openClub } from "../ui/store";
+import {
+  act,
+  back,
+  keep,
+  openClub,
+  openPage,
+  propose,
+  switchPlayer,
+  useFranchise,
+} from "../ui/store";
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
-import { span } from "../ui/bits";
+import { Person, span } from "../ui/bits";
 import { Outside } from "./World";
 import { Peers } from "./ProspectBoard";
+import { recallKey } from "./RecallAdvice";
 
 export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
@@ -53,6 +69,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const mine = p.clubId === l.user;
   const offers = (mine || p.status === "free") && !pool;
   const mood = moraleReasons(l, p);
+  const close = p.clubId && p.status === "club" ? friendsOf(l, p.clubId).get(p.id)! : [];
   const goalie = p.position === "G";
   // Opened from the extension list, the page moves straight on to the next player.
   const working = useFranchise((s) => s.page === "Contracts" && s.tab.Contracts === "Extensions");
@@ -114,13 +131,17 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       </>,
     ],
     [goalie ? "Catches" : "Shoots", p.shoots === "L" ? "Left" : "Right"],
+    ["Size", sizeText(sizeOf(l, p), true)],
     [
       "Drafted",
       p.drafted
         ? `${p.drafted.year}, round ${p.drafted.round}, ${p.drafted.overall} overall by ${clubOf(l, p.drafted.clubId).short}`
         : pool
           ? "Not yet"
-          : "Undrafted",
+          : // Real players come without their draft, and nobody should read that as a fact.
+            l.source.kind !== "original" && p.growth[0]?.season === l.config.startYear
+            ? "Unknown"
+            : "Undrafted",
     ],
   ];
   const strip = (
@@ -174,6 +195,25 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     facts.splice(1, 0, [
       "You promised",
       `${promiseText(p, p.contract.next.promise)}, from the next deal`,
+    ]);
+  if (!pool && p.status !== "retired") {
+    const agent = agentFor(l, p);
+    facts.push([
+      "Agent",
+      `${agent.name}, ${agent.style.toLowerCase()}. View of you: ${viewOf(l, agent).word.toLowerCase()}`,
+    ]);
+  }
+  const job = p.status === "retired" && staffJob(l, p);
+  if (job)
+    facts.unshift([
+      "Works as",
+      `${job.role}, ${job.clubId ? clubName(clubOf(l, job.clubId)) : "looking for a club"}`,
+    ]);
+  const letter = letterOf(l, p);
+  if (letter)
+    facts.unshift([
+      letter === "C" ? "Captain" : "Alternate captain",
+      `${leadership(l, p).word} leader${letter === "C" && club?.leaders?.since ? `, since ${shortDate(club.leaders.since)} ${club.leaders.since.slice(0, 4)}` : ""}`,
     ]);
   if (p.request)
     facts.unshift(["Trade request", `${p.request.reason}, ${shortDate(p.request.date)}`]);
@@ -231,9 +271,19 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           </button>
         )}
         {mine && p.status === "minors" && (
-          <button onClick={() => act((n) => callUp(n, p.id), `${p.name} recalled.`)}>
-            Call up
-          </button>
+          <>
+            <button onClick={() => act((n) => callUp(n, p.id), `${p.name} recalled.`)}>
+              Call up
+            </button>
+            <button
+              onClick={() => {
+                openPage("Roster", "Affiliate");
+                keep(recallKey, p.id);
+              }}
+            >
+              Ask staff about a recall
+            </button>
+          </>
         )}
         {mine && p.status === "club" && healthy(l, p) && (
           <button onClick={() => act((n) => sendDown(n, p.id))}>Send down</button>
@@ -323,6 +373,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         {offers && (
           <Panel label="Contract negotiations" className="fx-offerbox">
             <Talks key={p.id + p.contract?.years} l={l} p={p} />
+            <PlayerPlan key={p.id} l={l} p={p} />
           </Panel>
         )}
         <div className="fx-grid fx-flowcols">
@@ -382,10 +433,31 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                 {natureOf(p)}: {natures[natureOf(p)]}
               </p>
               <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
+              {mood.map(
+                (r) =>
+                  r.note && (
+                    <p key={r.label} className="fx-muted">
+                      {r.note}
+                    </p>
+                  ),
+              )}
               {mine && mood.some((r) => r.help) && (
                 <p className="fx-muted">
                   What helps: {[...new Set(mood.flatMap((r) => r.help ?? []))].join(" ")}
                 </p>
+              )}
+              {close.length > 0 && (
+                <>
+                  <h3>Closest teammates</h3>
+                  <ul className="fx-close">
+                    {close.map((f) => (
+                      <li key={f.id}>
+                        <Person l={l} id={f.id} />
+                        <span className="fx-muted">{f.why.join(", ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </Panel>
           )}

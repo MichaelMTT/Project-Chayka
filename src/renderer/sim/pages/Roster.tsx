@@ -16,9 +16,12 @@ import { projections } from "../franchise/projections.mts";
 import { moraleOf } from "../franchise/morale.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
+import { shortText } from "../franchise/assistant.mts";
 import { bestLines, repairLines, setLines, sittingOut } from "../franchise/lines.mts";
-import { callUp, needsWaivers, sendDown } from "../franchise/market.mts";
+import { callUp, needsWaivers, payroll, sendDown } from "../franchise/market.mts";
 import { IceTime } from "./IceTime";
+import { Leaders } from "./Leaders";
+import { RecallAdvice, recallKey } from "./RecallAdvice";
 import { RosterPlan } from "./RosterPlan";
 import { coaching, nextUserGame } from "../franchise/season.mts";
 import {
@@ -45,14 +48,17 @@ import { Sure } from "../ui/Sure";
 import { Injuries } from "../ui/Medical";
 import { LineEditor } from "../ui/LineEditor";
 import { PeakTable } from "../ui/Peaks";
+import { Plans } from "../ui/Plans";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
 import { atPosition } from "../franchise/positions.mts";
+import { heightText, sizeOf } from "../franchise/size.mts";
 import { act, keep, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
 const tabs = [
   "Players",
+  "Leaders",
   "Lines",
   "Ice time",
   "Tactics",
@@ -83,6 +89,9 @@ export function Roster({ l }: { l: League }) {
     });
   const { lines } = repairLines(l, club);
   const fit = own.filter((p) => available(l, p));
+  // Players out for a week or more do not count against the limit. Home leaves them out too.
+  const { count } = payroll(l, l.user);
+  const short = shortText(l) || "You need 18 skaters and 2 goalies who can play.";
   const names = (id: string) => l.players[id]?.name.split(" ").slice(1).join(" ") ?? "";
   const next = nextUserGame(l);
   const foe = next && clubOf(l, next.home === l.user ? next.away : next.home);
@@ -90,7 +99,7 @@ export function Roster({ l }: { l: League }) {
     <main className="work fx-page">
       <Top
         title="Roster"
-        note={`${own.length} of ${l.config.roster} players`}
+        note={`${count} of ${l.config.roster} players${own.length > count ? `, ${own.length - count} more hurt or on waivers` : ""}`}
         tabs={<Tabs label="Roster" list={tabs} value={tab} onChange={setTab} />}
       >
         <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
@@ -99,6 +108,7 @@ export function Roster({ l }: { l: League }) {
       </Top>
       {asking && <RosterPlan l={l} close={() => setAsking(false)} />}
       {tab === "Players" && <Players l={l} list={own} />}
+      {tab === "Leaders" && <Leaders l={l} />}
       {tab === "Affiliate" && <Players l={l} list={roster(l, l.user, "minors")} minors />}
       {tab === "Lines" &&
         (lines ? (
@@ -127,7 +137,7 @@ export function Roster({ l }: { l: League }) {
             </Grid>
           </>
         ) : (
-          <Empty>You need 18 skaters and 2 goalies who can play to set lines.</Empty>
+          <Empty>{short} Call someone up to set lines, or ask the assistant.</Empty>
         ))}
       {tab === "Ice time" &&
         (lines ? (
@@ -136,7 +146,7 @@ export function Roster({ l }: { l: League }) {
             <IceTime l={l} lines={lines} edit={edit} />
           </>
         ) : (
-          <Empty>You need 18 skaters and 2 goalies who can play to share the ice time.</Empty>
+          <Empty>{short} Call someone up to share the ice time, or ask the assistant.</Empty>
         ))}
       {tab === "Tactics" && (
         <Grid cols="minmax(0,1fr) minmax(0,1.25fr)">
@@ -255,7 +265,14 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     value: () => null,
     show: ({ p }) =>
       minors ? (
-        <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled.`)}>Call up</button>
+        <span className="fx-recall">
+          <button aria-label={`Ask staff about ${p.name}`} onClick={() => keep(recallKey, p.id)}>
+            Ask
+          </button>
+          <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled.`)}>
+            Call up
+          </button>
+        </span>
       ) : l.waivers.some((w) => w.playerId === p.id) ? (
         <span className="fx-muted">On waivers</span>
       ) : (
@@ -305,11 +322,30 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     value: (r) => r.p.ratings[k],
     show: (r) => <Rating v={r.p.ratings[k]} />,
   }));
+  const about = (p: Player) => (sizeOf(l, p).estimated ? "~" : "");
+  const size: Col<Row>[] = [
+    {
+      key: "height",
+      label: "HT",
+      title: "Height. ~ means estimated",
+      value: (r) => sizeOf(l, r.p).height,
+      show: (r) => about(r.p) + heightText(sizeOf(l, r.p).height),
+    },
+    {
+      key: "weight",
+      label: "WT",
+      title: "Weight in pounds. ~ means estimated",
+      value: (r) => sizeOf(l, r.p).weight,
+      show: (r) => about(r.p) + sizeOf(l, r.p).weight,
+    },
+  ];
   const shown = rows.filter(
     (r) => atPosition(r.p, pos.value) && (kind !== "Skaters" || r.p.position !== "G"),
   );
+  const asked = useFranchise((s) => (minors ? s.tab[recallKey] : ""));
   return (
     <div className="fx-fill">
+      {list.some((p) => p.id === asked) && <RecallAdvice l={l} id={asked} />}
       <div className="fx-actions">
         <Tabs
           label="Player columns"
@@ -329,6 +365,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
       <Table<Row>
         key={kind}
         label="Players"
+        tight
         rows={shown}
         empty="No players at this position."
         id={(r) => r.p.id}
@@ -351,6 +388,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
                 },
               ]
             : [
+                ...size,
                 {
                   key: "mood",
                   label: "Morale",
@@ -359,7 +397,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
                 },
                 // Contracts and Analytics have the rest, so a row fits beside the card.
                 ...(kind === "Goalies"
-                  ? goalieCols<Row>()
+                  ? goalieCols<Row>().filter((c) => !["sa", "ga", "hd"].includes(c.key))
                   : skaterCols<Row>().filter((c) => !["sp", "xg", "drawn", "pim"].includes(c.key))),
               ]),
           move,
@@ -368,9 +406,17 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     </div>
   );
 }
-const shows = ["This season", "History"] as const;
+const shows = ["This season", "History", "Plans"] as const;
 function Development({ l }: { l: League }) {
   const [show, setShow] = useState<(typeof shows)[number]>("This season");
+  const pick = <Pick label="Show" value={show} list={shows} onChange={setShow} />;
+  if (show === "Plans")
+    return (
+      <>
+        <div className="fx-actions">{pick}</div>
+        <Plans l={l} />
+      </>
+    );
   const list = Object.values(l.players).filter(
     (p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status),
   );
@@ -381,7 +427,6 @@ function Development({ l }: { l: League }) {
       return { learns, peak: middle };
     });
   type Row = { p: Player };
-  const pick = <Pick label="Show" value={show} list={shows} onChange={setShow} />;
   if (show === "History")
     return (
       <>

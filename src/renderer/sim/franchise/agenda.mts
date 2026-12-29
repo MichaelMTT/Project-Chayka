@@ -2,6 +2,7 @@ import { addDays, healthy } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { cupDays } from "./cup.mts";
 import { medical, windowText } from "./medical.mts";
+import { nextPlanReview, planOf } from "./plans.mts";
 import { lastDay } from "./promises.mts";
 import { walkAway } from "./restricted.mts";
 import { growthDays } from "./season.mts";
@@ -26,15 +27,24 @@ export type Question = { id: string; players: string[]; until: string } & (
   | { kind: "sheet"; sheet: Sheet }
   | { kind: "award"; hearing: Hearing }
 );
+function offerLastDay(l: League, deal: Deal) {
+  const expires = addDays(deal.date, 6);
+  const { deadline } = seasonDates(l.season);
+  return l.config.tradeDeadline && l.phase === "Regular season" && deadline < expires
+    ? deadline
+    : expires;
+}
 export function questions(l: League): Question[] {
   const list: Question[] = [
-    ...l.offers.map((deal) => ({
-      kind: "offer" as const,
-      id: deal.id,
-      players: deal.players[1],
-      until: addDays(deal.date, 6),
-      deal,
-    })),
+    ...l.offers
+      .map((deal) => ({
+        kind: "offer" as const,
+        id: deal.id,
+        players: deal.players[1],
+        until: offerLastDay(l, deal),
+        deal,
+      }))
+      .filter((q) => q.until >= l.date),
     ...l.sheets
       .filter((s) => s.from === l.user)
       .map((sheet) => ({
@@ -66,8 +76,8 @@ export const questionOf = (l: League, n: News) =>
   n.playerId
     ? questions(l).find((q) => q.players.includes(n.playerId!) && asking[q.kind].test(n.title))
     : undefined;
-/** Everything with a date besides games: the league's year, and what waits for the user. */
-export function agenda(l: League): Entry[] {
+/** The league's season dates, separate from player events. */
+export function seasonEntries(l: League): Entry[] {
   const d = seasonDates(l.season),
     out: Entry[] = [];
   const add = (date: string, short: string, text: string, about?: Subject) =>
@@ -89,8 +99,35 @@ export function agenda(l: League): Entry[] {
   );
   add(d.camp, "Camp", "Training camp opens.", page("Roster", "Players"));
   add(seasonDates(l.season + 1).open, "Opening night", "The next regular season starts.");
+  return out;
+}
+
+/** Everything with a date besides games: the league's year, and what waits for the user. */
+export function agenda(l: League): Entry[] {
+  const out = seasonEntries(l);
+  const add = (date: string, short: string, text: string, about?: Subject) =>
+    void out.push({ date, short, text, ...(about && { about }) });
   for (const date of Object.keys(growthDays(l.season)))
     add(date, "Development", "Ratings of players are updated.", page("Roster", "Development"));
+
+  const reviews = new Map<string, { id: string; name: string }[]>();
+  for (const p of Object.values(l.players)) {
+    const plan = planOf(l, p);
+    const date = plan && nextPlanReview(l, p, plan);
+    if (!date) continue;
+    const players = reviews.get(date) ?? [];
+    players.push(p);
+    reviews.set(date, players);
+  }
+  for (const [date, players] of reviews)
+    add(
+      date,
+      players.length === 1 ? "Plan review" : "Plan reviews",
+      `Expected development review for ${players.map((p) => p.name).join(", ")}.`,
+      players.length === 1
+        ? { kind: "player", id: players[0].id, label: players[0].name }
+        : page("Roster", "Development"),
+    );
 
   const nameOf = (id: string) => l.players[id]?.name ?? "A player";
   const restricted = page("Contracts", "Restricted");
@@ -137,7 +174,7 @@ export function agenda(l: League): Entry[] {
     });
   for (const o of l.offers)
     add(
-      addDays(o.date, 6),
+      offerLastDay(l, o),
       "Trade offer",
       `Last day of the trade offer for ${o.players[1].map(nameOf).join(", ") || "your picks"}.`,
       page("Transactions", "Offers"),

@@ -14,12 +14,15 @@ import {
 import { worth } from "./create.mts";
 import { form, service, titles, trait } from "./form.mts";
 import { outcome, pointsOf } from "./eras.mts";
+import { friendsOf, minds, settleTrades } from "./friends.mts";
+import { costs, leadersOf, leadOf, still, type Letters } from "./leaders.mts";
+import { activeMentor } from "./mentors.mts";
 import { letDown, promiseHelp } from "./promises.mts";
 import type { League, Player } from "./types.mts";
 import { rated } from "./scale.mts";
 
-/** `help` says what the club can do about a complaint. */
-export type Reason = { label: string; by: number; help?: string };
+/** `help` says what the club can do about a complaint, `note` what it is based on. */
+export type Reason = { label: string; by: number; help?: string; note?: string };
 export const moraleOf = (p: Player) => Math.round(p.morale ?? 60);
 export const moodText = (v: number) =>
   v >= 75 ? "Very happy" : v >= 60 ? "Happy" : v >= 45 ? "Content" : v >= 33 ? "Unhappy" : "Angry";
@@ -101,6 +104,11 @@ type Around = {
   time: Map<string, number>;
   role: Map<string, ReturnType<typeof lately>>;
   missed: number;
+  letters: Letters;
+  /** How much better or worse than usual the club is led */
+  lead: number;
+  /** For close teammates of a leader who sits out while healthy: that leader */
+  benched: Map<string, Player>;
 };
 function around(l: League, clubId: string): Around {
   const pts = new Map(l.clubs.map((c) => [c.id, 0]));
@@ -148,6 +156,16 @@ function around(l: League, clubId: string): Around {
     if (at < l.config.playoffClubs) break;
     missed++;
   }
+  const letters = leadersOf(l, clubOf(l, clubId)),
+    benched = new Map<string, Player>();
+  const out = [letters.captain, ...letters.alternates]
+    .map((id) => l.players[id ?? ""])
+    .filter((p) => p && sitsOut(p, order.get(p.id) ?? 0, role.get(p.id) ?? null));
+  if (out.length)
+    for (const [id, close] of friendsOf(l, clubId)) {
+      const leader = out.find((p) => close.some((f) => f.id === p.id));
+      if (leader) benched.set(id, leader);
+    }
   return {
     place: ahead / Math.max(1, l.clubs.length - 1),
     inside: dates.length >= 20 && ahead < l.config.playoffClubs,
@@ -158,13 +176,34 @@ function around(l: League, clubId: string): Around {
     time,
     role,
     missed,
+    letters,
+    benched,
+    lead: leadOf(l, clubOf(l, clubId)),
   };
 }
+/** Whether a club has been out of the playoffs for years and is not heading there now */
+const noHope = (a: Around) => a.missed >= 2 && !a.inside;
+export const outOfIt = (l: League, clubId: string) => noHope(around(l, clubId));
 const spots = { C: 4, W: 8, D: 6, G: 2 } as const;
 const top = { C: 2, W: 4, D: 2, G: 1 } as const;
 /** From this many wins or losses in a row on, everyone notices */
 const STREAK = 4;
 const SITS = "Hardly plays";
+/** Good enough for the lineup and healthy, but left out of most games. Goalies share theirs. */
+const sitsOut = (p: Player, should: number, role: ReturnType<typeof lately>) =>
+  !!role &&
+  !p.injury &&
+  !p.suspension &&
+  p.status === "club" &&
+  p.position !== "G" &&
+  should < spots[group(p.position)] &&
+  role.gp / role.club < 0.5;
+const nth = (n: number) =>
+  n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
+const plural = { C: "centres", W: "wingers", D: "defensemen", G: "goalies" } as const;
+/** Share of the gloom about losing that leaders carry, and what they mean to young players */
+const STEADY = 0.5,
+  YOUNG = 10;
 /** Where morale would be without any reason */
 const USUAL = 51;
 /** Under this, a regular may ask for a trade, and from `stays` on the request is dropped */
@@ -173,9 +212,15 @@ const limits = { asks: 16, stays: 42 } as const;
 export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.clubId) : null) {
   const out: Reason[] = [];
   const nature = natureOf(p);
-  const add = (label: string, points: number, help?: string, about: About = "other") => {
+  const add = (
+    label: string,
+    points: number,
+    help?: string,
+    about: About = "other",
+    note?: string,
+  ) => {
     const by = Math.round(points * weight(nature, about, points));
-    if (by) out.push({ label, by, ...(by < 0 && help && { help }) });
+    if (by) out.push({ label, by, ...(by < 0 && help && { help }), ...(note && { note }) });
   };
   if (!a || !p.clubId) return out;
   const kind = group(p.position),
@@ -195,6 +240,60 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
       "Win the next game.",
       "club",
     );
+  // Good leaders carry part of what losing does to a room. Without them it weighs more.
+  const down = out.reduce((n, r) => n + Math.min(0, r.by), 0);
+  const listen = "Give the letters to stronger leaders.";
+  add(
+    a.lead > 0 ? "The leaders keep the room together" : "Nobody keeps the room together",
+    -down * STEADY * a.lead,
+    listen,
+  );
+  if (age <= 22)
+    add(a.lead > 0 ? "Learns from the leaders" : "Misses strong leaders", YOUNG * a.lead, listen);
+  const mentor = activeMentor(l, p);
+  if (mentor) out.push({ label: `Learns from ${mentor.name}`, by: 4 });
+  if (a.letters.captain === p.id) add("Wears the C", 5, "", "role");
+  else if (a.letters.alternates.includes(p.id)) add("Wears an A", 2, "", "role");
+  add(
+    "Lost the captaincy",
+    -costs.lost * still(l, club.leaders?.lost?.[p.id]),
+    "Time heals this.",
+    "role",
+  );
+  // Each trade counts once for a player, so whoever minds it already does not miss the captain too.
+  const { left } = club.leaders ?? {},
+    felt = new Map<string, number>(),
+    // Selling is the same complaint again for a veteran who already sees no chance to win here.
+    hopeless = age >= 30 && noHope(a) && !titles(l, p);
+  let counted = false;
+  for (const t of club.trades ?? []) {
+    const f = t.by[p.id];
+    // A friend who came back is not missed.
+    if (!f || (f.why !== "buying" && l.players[f.id]?.clubId === club.id)) continue;
+    const name = l.players[f.id]?.name ?? "a friend",
+      label =
+        f.why === "friend"
+          ? `Misses ${name}`
+          : f.why === "selling"
+            ? "Thinks the club is selling"
+            : f.why === "buying"
+              ? "Likes that the club is buying"
+              : `Questions the trade of ${name}`;
+    if (left && f.why !== "buying" && t.sent.includes(left.id)) counted = true;
+    if (f.why === "selling" && hopeless) continue;
+    felt.set(label, clamp((felt.get(label) ?? 0) + minds[f.why] * still(l, t.date), -12, 12));
+  }
+  for (const [label, points] of felt)
+    add(
+      label,
+      -points,
+      "Time heals this.",
+      label.startsWith("Misses") ? "home" : label.startsWith("Questions") ? "other" : "club",
+    );
+  const leader = a.benched.get(p.id);
+  if (leader) add(`Wants ${leader.name} back in the lineup`, -4, `Play ${leader.name}.`);
+  if (left && left.id !== p.id && !counted)
+    add("The captain is gone", -costs.left * still(l, left.date), "Time heals this.");
   const should = a.order.get(p.id) ?? 0,
     does = a.time.get(p.id) ?? 0,
     role = a.role.get(p.id);
@@ -202,15 +301,20 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
     if (should < spots[kind])
       add("Belongs in the NHL lineup, not with the affiliate", -32, "Call the player up.", "role");
     else if (age >= 26) add("Stuck with the affiliate", -12, "Call the player up.", "role");
-  } else if (role && !p.injury) {
-    if (should < spots[kind] && role.gp / role.club < 0.5 && kind !== "G")
-      add(SITS, -30, "Put the player in the lineup.", "role");
+  } else if (role && !p.injury && !p.suspension) {
+    if (sitsOut(p, should, role)) add(SITS, -30, "Put the player in the lineup.", "role");
     else if (should < top[kind] && does >= top[kind] * 2)
       add(
-        "Wants a bigger role",
+        kind === "G"
+          ? "Disagrees with the coach about starts"
+          : "Disagrees with the coach about ice time",
         -20,
         kind === "G" ? "Give the goalie more starts." : "Move the player to a higher line or pair.",
         "role",
+        (kind === "G"
+          ? `Played ${role.gp} of the last ${role.club} games.`
+          : `${Math.round(role.toi / 60 / Math.max(1, role.gp))} minutes a game lately, ${nth(does + 1)} among the club's ${plural[kind]}.`) +
+          ` Rated ${should ? nth(should + 1) + " best" : "the best"}.`,
       );
     else if (does < top[kind]) add("Has a big role", 12, "", "role");
     else if (does < should - 1) add("Plays more than expected", 9, "", "role");
@@ -224,16 +328,15 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
   }
   if (p.home === p.clubId) add("Plays for his home club", 9, "", "home");
   if (service(p) >= 5) add("Settled with the club", 6, "", "home");
-  if (age >= 30 && !titles(l, p)) {
-    if (a.missed >= 2) {
-      if (!a.inside)
-        add(
-          "Wants a chance to win",
-          -9 - Math.min(3, a.missed) * 3,
-          "Get into a playoff place.",
-          "club",
-        );
-    } else if (club.plan === "Contending") add("Has a chance to win", 8, "", "club");
+  if (hopeless)
+    add(
+      "Wants a chance to win",
+      -9 - Math.min(3, a.missed) * 3,
+      "Get into a playoff place.",
+      "club",
+    );
+  else if (age >= 30 && a.missed < 2 && !titles(l, p)) {
+    if (club.plan === "Contending") add("Has a chance to win", 8, "", "club");
   }
   add(
     a.coach >= 60 ? "Likes the coaching" : "Doubts the coaching",
@@ -266,10 +369,14 @@ function complaint(reasons: Reason[]) {
   const worst = [...reasons].sort((a, b) => a.by - b.by)[0];
   if (!worst || worst.by >= 0)
     return { why: "Unhappy with the club", text: "Unhappy with the club." };
-  return { why: worst.label, text: `${worst.label}. ${worst.help ?? ""}`.trim() };
+  return {
+    why: worst.label,
+    text: [worst.label + ".", worst.note, worst.help].filter(Boolean).join(" "),
+  };
 }
 /** Runs every Monday. In a month, morale moves about two thirds of the way to where the reasons point. */
 export function settleMorale(l: League) {
+  settleTrades(l);
   const clubs = new Map(l.clubs.map((c) => [c.id, around(l, c.id)]));
   for (const p of Object.values(l.players)) {
     if (p.status !== "club" && p.status !== "minors") {
@@ -333,5 +440,6 @@ export function newStart(p: Player) {
   // What happened elsewhere does not count here.
   p.marks = [];
   delete p.promise;
+  delete p.plan;
   delete p.request;
 }

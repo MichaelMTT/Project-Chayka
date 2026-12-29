@@ -41,6 +41,7 @@ export function Table<T>({
   empty = "Nothing here.",
   label,
   wide,
+  tight,
 }: {
   rows: T[];
   cols: Col<T>[];
@@ -52,6 +53,8 @@ export function Table<T>({
   label: string;
   /** Many columns: the card only shows in a very wide window */
   wide?: boolean;
+  /** Many short columns: less room between them, so a row fits beside the card */
+  tight?: boolean;
 }) {
   const t = useSort(rows, cols, sort);
   const l = useFranchise((s) => s.league);
@@ -89,6 +92,7 @@ export function Table<T>({
       className="sheet fx-sheet"
       role="region"
       aria-label={label}
+      data-tight={tight || undefined}
       tabIndex={0}
       // The rows grow until they fill the box.
       style={{ "--rows": shown.length } as CSSProperties}

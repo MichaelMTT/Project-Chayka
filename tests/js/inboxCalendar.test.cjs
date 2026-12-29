@@ -66,6 +66,8 @@ test("messages without a player open their own place, not only a page for their 
   for (const [title, kind, to] of [
     ["The owner's goals for the season", "Club", "Owner"],
     ["The owner looks back on the season", "Club", "Owner"],
+    ["Owner agreement", "Club", "Owner"],
+    ["Owner review · Midseason", "Club", "Owner"],
     ["Pat Doe's contract is over", "Club", "Staff"],
     ["Player development", "Club", "Roster/Development"],
     ["Trade completed", "Trade", "Transactions/Log"],

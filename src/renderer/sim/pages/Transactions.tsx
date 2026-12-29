@@ -28,6 +28,7 @@ import {
   type Fix,
   type Verdict,
 } from "../franchise/market.mts";
+import { rivalOf, rivalText } from "../franchise/rivals.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
 import {
   basicCols,
@@ -39,6 +40,7 @@ import {
   TalkButton,
 } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
+import { Room } from "../ui/Room";
 import { Crest, Empty, Face, Pick, Rating, Tabs } from "../ui/parts";
 import { Badge, PlayerList, Spotlight } from "../ui/PlayerCard";
 import {
@@ -278,7 +280,8 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
       {([0, 1] as const).map((i) => {
         const club = clubOf(l, clean.clubs[i]),
           cap = payroll(l, club.id);
-        const category = kind[i];
+        const category = kind[i],
+          rival = rivalOf(l, club.id);
         const { rows: pickRows, years } = draftInventory(l, club.id);
         const eligible = (p: Player) =>
           atPosition(p, filters[i].value) &&
@@ -324,6 +327,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               )}
               <span className="fx-muted">
                 {club.plan}. {money(cap.space)} space, {cap.count} players
+                {rival && `. ${rivalText(rival)}.`}
               </span>
             </header>
             <div className="fx-actions">
@@ -436,6 +440,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   />
                   <span>{verdict.text}</span>
                 </div>
+                <Room l={l} d={clean} />
                 {verdict.problems.slice(1).map((p) => (
                   <p key={p} className="fx-muted">
                     {p}
@@ -642,6 +647,7 @@ function Block({ l }: { l: League }) {
   return (
     <PositionTable<R>
       label="Players clubs would trade"
+      tight
       rows={rows}
       id={(r) => r.p.id}
       sort={{ key: "ovr", dir: -1 }}
@@ -770,6 +776,7 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
               </h2>
               <span className="fx-muted">Received {shortDate(d.date)}</span>
               <Terms l={l} d={d} />
+              <Room l={l} d={d} />
               {v.problems.map((x) => (
                 <p key={x} className="fx-alert">
                   {x}

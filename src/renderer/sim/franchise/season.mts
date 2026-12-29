@@ -54,8 +54,17 @@ import { judgeScenario } from "./scenarios.mts";
 import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
+import { followTrades, settlePicks } from "./pastTrades.mts";
 import { keepPeaks, seasonNotes } from "./peaks.mts";
-import { assistantRoster as arrangeRoster, type Step, stepsText, tend } from "./assistant.mts";
+import { skillAt } from "./specialities.mts";
+import { tidyPlans, watchPlans } from "./plans.mts";
+import {
+  assistantRoster as arrangeRoster,
+  shortText,
+  type Step,
+  stepsText,
+  tend,
+} from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
 import { setback } from "./injuries.mts";
@@ -88,6 +97,8 @@ import { conferenceOf, fileGame, points, savePct, standings } from "./records.mt
 import { lastCall, restrictedDay, waiting } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { divisionPairs, leagueDraft } from "./postseason.mts";
+import { settleLeaders } from "./leaders.mts";
+import { writeMocks } from "./mocks.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
 import { fileSeason, honour, keepNumbers } from "./legacy.mts";
@@ -126,22 +137,24 @@ export function blocker(l: League): { text: string; page: string } | null {
   if (!userGame(l)) return null;
   if (spare(l, l.user))
     return {
-      text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}.`,
+      text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}. Send someone down, or ask the assistant.`,
       page: "Roster",
     };
   if (cap.space < 0) return { text: "You are over the salary cap.", page: "Contracts" };
   if (!repairLines(l, clubOf(l, l.user)).lines)
-    return { text: "You need 18 skaters and 2 goalies who can play.", page: "Roster" };
+    return {
+      text: `${shortText(l) || "You need 18 skaters and 2 goalies who can play."} Call someone up, or ask the assistant.`,
+      page: "Roster",
+    };
   return null;
 }
-const trainer = (l: League, clubId: string | null) =>
-  l.staff.find((s) => s.clubId === clubId && s.role === "Trainer")?.rating ?? 45;
 export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchSetup) {
   const { user } = l;
   fileGame(l, game, r, (days) => addDays(l.date, days), setup);
   clubGame(l, game, r.final.players);
   const thrownOut = new Set(r.suspensions?.map((s) => s.player));
   watchPromises(l, game, r.final.players, setup, thrownOut);
+  if (!game.series) watchPlans(l, "club", game, r, setup);
   if (setup) learnTogether(l, setup);
   for (const id of serveSuspensions(l, game, r)) {
     const p = l.players[id],
@@ -164,7 +177,10 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   for (const x of r.injuries) {
     const p = l.players[x.player];
     if (!l.config.injuries || !p?.injury) continue;
-    const days = Math.max(1, Math.round(x.days * (1.2 - trainer(l, p.clubId) / 250)));
+    const days = Math.max(
+      1,
+      Math.round(x.days * (1.2 - skillAt(l, p.clubId, "Trainer", ["recovery"]) / 250)),
+    );
     p.injury.until = addDays(l.date, days);
     p.injury.days = days;
     if (p.clubId === user)
@@ -245,6 +261,8 @@ export async function advance(
       drawn = performance.now();
     }
   }
+  // The last day can be a game day, and the user should find a roster that can play it.
+  if (long && userGame(n)) helped.push(...tend(n));
   return { league: n, note: [stepsText(n, helped), note].filter(Boolean).join(" ") };
 }
 /** Called for the user's games and the world juniors, so the interface can keep what a replay needs. */
@@ -261,15 +279,19 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
     for (const id of [g.home, g.away]) if (id !== l.user) fitCap(l, id, (p) => waive(l, p));
     return setupFor(l, g);
   });
-  const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.score);
+  const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.score),
+    farmSetups = farm.map((g) => affiliateSetup(l, g));
   const cup = cupGames(l),
     cupSetups = cup.map((g) => cupSetup(l, g));
   const [reports, farmReports, cupReports] = await Promise.all([
     Promise.all(setups.map((s) => engine.result(s))),
-    Promise.all(farm.map((g) => engine.result(affiliateSetup(l, g)))),
+    Promise.all(farmSetups.map((s) => engine.result(s))),
     Promise.all(cupSetups.map((s) => engine.result(s))),
   ]);
-  farm.forEach((g, i) => fileAffiliate(l, g, farmReports[i]));
+  farm.forEach((g, i) => {
+    fileAffiliate(l, g, farmReports[i]);
+    watchPlans(l, "minors", g, farmReports[i], farmSetups[i]);
+  });
   cup.forEach((g, i) => {
     fileCup(l, g, cupReports[i]);
     played?.(l, g, cupSetups[i], cupReports[i]);
@@ -280,6 +302,7 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
   });
 }
 function nextDay(l: League) {
+  followTrades(l);
   l.date = addDays(l.date, 1);
   const dates = seasonDates(l.season);
   const { date } = l;
@@ -333,6 +356,7 @@ function nextDay(l: League) {
   if (date.endsWith("-06-20")) reviewAbilities(l);
   if (new Date(date).getUTCDay() === 1) {
     if (l.phase === "Regular season") judgePromises(l);
+    settleLeaders(l);
     settleMorale(l);
   }
   if (date === forecastDay(l.season)) {
@@ -348,6 +372,13 @@ function nextDay(l: League) {
     if (date >= dates.playoffs && l.schedule.every((g) => g.result)) openPlayoffs(l);
   } else if (l.phase === "Playoffs") scheduleSeries(l);
   if (l.phase === "Draft" && date === dates.draft) (l.config.nhlRules ? leagueDraft : openDraft)(l);
+  if (writeMocks(l))
+    tell(
+      l,
+      "Scouting",
+      "New mock drafts",
+      "Who is expected to go where in the first round. They are on the Scouting page, under Mocks.",
+    );
   if (date === addDays(dates.market, -2) && l.phase === "Draft") {
     keepOwn(l);
     giveChances(l);
@@ -382,6 +413,7 @@ function nextDay(l: League) {
   )
     for (const { id } of l.clubs)
       if (id !== l.user && payroll(l, id).space < 0) fitCap(l, id, (p) => waive(l, p));
+  tidyPlans(l, date === dates.camp && l.phase === "Training camp");
 }
 
 // Playoffs
@@ -626,6 +658,11 @@ function pruneDraftViews(l: League) {
     if (!l.players[id]) delete l.scouting.drafted![id];
 }
 
+/** The contract is over, and with it a wish to be traded. */
+function setFree(p: Player) {
+  release(p);
+  delete p.request;
+}
 function openMarket(l: League) {
   // A draft nobody finished is completed by the assistant.
   if (l.draft && onClock(l)) Object.assign(l, runDraft(l, true));
@@ -635,6 +672,7 @@ function openMarket(l: League) {
     delete l.scouting.knowledge[p.id];
     if (l.scouting.views) delete l.scouting.views[p.id];
   }
+  settlePicks(l);
   l.draft = null;
   clubsBuyOut(l);
   l.scouting.list = [];
@@ -666,7 +704,7 @@ function openMarket(l: League) {
     if (p.clubId === l.user) left.push(p.name);
     if (restricted(l, p) && (p.clubId === l.user || quality(p) >= rated.replacement))
       Object.assign(p, { status: "rights", contract: null });
-    else release(p);
+    else setFree(p);
   }
   retirements(l);
   pruneDraftViews(l);
@@ -704,8 +742,8 @@ function openCamp(l: League) {
   for (const p of Object.values(l.players)) {
     const age = ageOf(l, p),
       ovr = quality(p);
-    if (p.status === "rights" && !entryDeal(p)) release(p);
-    if (p.status === "rights" && age >= 22) release(p);
+    if (p.status === "rights" && !entryDeal(p)) setFree(p);
+    if (p.status === "rights" && age >= 22) setFree(p);
     // Nobody signed them over the summer, so older players and those short of the level stop.
     const done =
       p.status === "free" &&
@@ -726,6 +764,7 @@ function openCamp(l: League) {
   if (!l.config.draftHorizon) l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
   delete l.scouting.views;
+  delete l.scouting.mocks;
   pruneDraftViews(l);
   makeClass(l, l.season);
   const view = classView(l);

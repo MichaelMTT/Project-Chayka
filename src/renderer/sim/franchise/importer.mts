@@ -12,6 +12,7 @@ import {
   seasonDates,
 } from "./create.mts";
 import type { ClauseKind, Config, League, Player, Ratings } from "./types.mts";
+import { sizeOf } from "./size.mts";
 import { ratingFor } from "../../engine/curve.mts";
 
 /** Custom roster databases. */
@@ -36,6 +37,8 @@ export type RosterFile = {
     position: Position;
     number?: number;
     shoots?: "L" | "R";
+    height?: number;
+    weight?: number;
     birth?: string;
     nation?: string;
     overall?: number;
@@ -79,6 +82,8 @@ export const csvColumns = [
   "salary",
   "years",
   "minors",
+  "height",
+  "weight",
 ];
 
 export function parseCsv(text: string): string[][] {
@@ -92,7 +97,7 @@ export function parseCsv(text: string): string[][] {
       if (c === '"' && s[i + 1] === '"') cell += s[++i];
       else if (c === '"') quoted = false;
       else cell += c;
-    } else if (c === '"') quoted = true;
+    } else if (c === '"' && !cell.trim()) quoted = true;
     else if (c === "," || c === "\n") {
       rows.at(-1)!.push(cell.trim());
       cell = "";
@@ -101,6 +106,13 @@ export function parseCsv(text: string): string[][] {
   }
   rows.at(-1)!.push(cell.trim());
   return rows.filter((r) => r.some(Boolean));
+}
+function csvHeight(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const feet = /^(\d+)\s*(?:['′]\s*(\d{1,2})["″]?|-\s*(\d{1,2}))$/.exec(value);
+  if (!feet) return Number(value);
+  const inches = Number(feet[2] ?? feet[3]);
+  return inches < 12 ? Number(feet[1]) * 12 + inches : NaN;
 }
 function fromCsv(text: string, name: string): unknown {
   const [head, ...rows] = parseCsv(text);
@@ -134,6 +146,8 @@ function fromCsv(text: string, name: string): unknown {
       position: at("position")?.toUpperCase(),
       number: n("number"),
       shoots: at("shoots")?.toUpperCase(),
+      height: csvHeight(at("height")),
+      weight: n("weight"),
       birth: at("birth"),
       nation: at("nation"),
       overall: n("overall"),
@@ -246,6 +260,8 @@ export function readRosterFile(raw: string, filename: string): Checked {
       position: p?.position,
       number: range(p?.number, 1, 99, "number"),
       shoots: p?.shoots === "R" ? ("R" as const) : p?.shoots === "L" ? ("L" as const) : undefined,
+      height: range(p?.height, 60, 84, "height"),
+      weight: range(p?.weight, 120, 330, "weight"),
       birth,
       nation: text(p?.nation, 3).toUpperCase() || undefined,
       overall,
@@ -355,6 +371,8 @@ export function leagueFromFile(config: Config, checked: Checked, userShort: stri
     p.name = x.name;
     p.number = x.number ?? p.number;
     p.shoots = x.shoots ?? p.shoots;
+    if (x.height !== undefined) p.height = x.height;
+    if (x.weight !== undefined) p.weight = x.weight;
     p.birth = x.birth ?? p.birth;
     p.nation = x.nation || "";
     p.ratings = {
@@ -444,21 +462,26 @@ export function rosterFileFrom(l: League): RosterFile {
     })),
     players: Object.values(l.players)
       .filter((p) => ["club", "minors", "free"].includes(p.status))
-      .map((p) => ({
-        name: p.name,
-        club: p.clubId ?? undefined,
-        position: p.position,
-        number: p.number,
-        shoots: p.shoots,
-        birth: p.birth,
-        nation: p.nation,
-        potential: p.potential,
-        ratings: p.ratings,
-        salary: p.contract?.salary,
-        years: p.contract?.years,
-        minors: p.status === "minors",
-        home: p.home,
-        abilities: p.abilities,
-      })),
+      .map((p) => {
+        const { height, weight, estimated } = sizeOf(l, p);
+        return {
+          name: p.name,
+          club: p.clubId ?? undefined,
+          position: p.position,
+          number: p.number,
+          shoots: p.shoots,
+          height: estimated ? p.height : height,
+          weight: estimated ? p.weight : weight,
+          birth: p.birth,
+          nation: p.nation,
+          potential: p.potential,
+          ratings: p.ratings,
+          salary: p.contract?.salary,
+          years: p.contract?.years,
+          minors: p.status === "minors",
+          home: p.home,
+          abilities: p.abilities,
+        };
+      }),
   };
 }

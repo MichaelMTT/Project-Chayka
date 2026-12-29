@@ -1,7 +1,7 @@
 import { bands } from "../franchise/scale.mts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
-import type { Club, Staff } from "../franchise/types.mts";
+import type { Club, Player, Staff } from "../franchise/types.mts";
 import { pictureUrl, useArt } from "./art";
 import { coachFace } from "./coaches.mts";
 
@@ -63,9 +63,10 @@ export function Face({ p, size }: { p: { name: string; birth: string }; size: nu
     </Picture>
   );
 }
-/** Only for head coaches the folder has a photo of */
-export function StaffFace({ s, size = 24 }: { s: Staff; size?: number }) {
+/** Only for head coaches and former players the folder has a photo of */
+export function StaffFace({ s, p, size = 24 }: { s: Staff; p?: Player; size?: number }) {
   const coaches = useArt((a) => a.coaches);
+  if (p) return <Face p={p} size={size} />;
   return (
     <Picture file={coachFace(coaches, s)} size={size} className="fx-face">
       {null}

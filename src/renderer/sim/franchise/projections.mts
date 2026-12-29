@@ -8,6 +8,7 @@ import {
   quality,
   scoutNormal,
 } from "./scoutViews.mts";
+import { sight } from "./specialities.mts";
 import type { Confidence, League, Player } from "./types.mts";
 
 // Projection errors and widths are in displayed rating points.
@@ -31,11 +32,7 @@ type Projection = {
 
 /** The user's staff estimate a player's peak. Camp brings a new review of the same player. */
 export function projections(l: League): (p: Player) => Projection {
-  const scouts = l.staff.filter((s) => s.clubId === l.user && s.role === "Scout");
-  const rating = scouts.length
-    ? scouts.reduce((sum, s) => sum + s.rating, 0) / scouts.length
-    : cpuScouting.fallback;
-  const q = quality(rating);
+  const skill = sight(l, l.user, cpuScouting.fallback);
   const club = [...career(l), `club:${l.user}`];
   const { halfWidth, confidence, learns } = model;
   return (p) => {
@@ -45,6 +42,7 @@ export function projections(l: League): (p: Player) => Projection {
     if (p.status === "retired" || age >= settledAge)
       return { range: [now, now], middle: now, confidence: null, learns: 0 };
 
+    const q = quality(skill(p));
     const youth = clamp((settledAge - age) / (settledAge - model.youthFrom), 0, 1);
     const own = p.clubId === l.user;
     const by = own ? model.ownError : 1;

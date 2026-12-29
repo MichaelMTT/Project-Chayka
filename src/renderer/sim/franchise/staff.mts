@@ -1,9 +1,10 @@
+import { plain, skillAt, STAND_IN, type Area, type Worth } from "./specialities.mts";
 import type { League, StaffRole } from "./types.mts";
+
+export { STAND_IN };
 
 /** The usual rating of anyone on a club's staff. At this rating nobody is better or worse off. */
 export const AVERAGE = 66;
-/** Whoever stands in while a post is empty */
-export const STAND_IN = 45;
 export const ratingOf = (l: League, clubId: string | null, role: StaffRole) =>
   l.staff.find((s) => s.clubId === clubId && s.role === role)?.rating ?? STAND_IN;
 
@@ -13,12 +14,17 @@ export const teach = { head: 0.4, assistant: 0.6, span: 240 } as const;
 const CEILING = { head: 0.012, assistant: 0.01, goalie: 0.012 } as const;
 /** Share by which a trainer slows the decline of older players, for one rating point */
 const DECLINE = 0.004;
-/** What a club's coaches do to the ceilings of its young skaters or goalies in a year */
-export const ceilingFrom = (l: League, clubId: string | null, goalie: boolean) =>
+/** What a club's coaches do to the ceiling of a young skater or goalie in a year. `on` is what they teach. */
+export const ceilingFrom = (
+  l: League,
+  clubId: string | null,
+  goalie: boolean,
+  on: readonly Area[] = [],
+) =>
   goalie
-    ? (ratingOf(l, clubId, "Goalie coach") - AVERAGE) * CEILING.goalie
-    : (ratingOf(l, clubId, "Head coach") - AVERAGE) * CEILING.head +
-      (ratingOf(l, clubId, "Assistant coach") - AVERAGE) * CEILING.assistant;
+    ? (skillAt(l, clubId, "Goalie coach", on) - AVERAGE) * CEILING.goalie
+    : (skillAt(l, clubId, "Head coach", on) - AVERAGE) * CEILING.head +
+      (skillAt(l, clubId, "Assistant coach", on) - AVERAGE) * CEILING.assistant;
 export const declineWith = (trainer: number) => 1 - (trainer - AVERAGE) * DECLINE;
 /**
  * Goals against a game for one rating point of the goalie coach. Measured, not a rule: 400 pairs of games
@@ -30,8 +36,14 @@ const GOALS = 0.01;
  * What a rating brings compared with another one, in words for the page. Only effects that are rules
  * or were measured are named.
  */
-export function brings(role: StaffRole, rating: number, against = AVERAGE): string[] {
-  const by = rating - against,
+export function brings(
+  role: StaffRole,
+  who: number | Worth,
+  against: number | Worth = AVERAGE,
+): string[] {
+  const [a, b] = [who, against].map((w) => (typeof w === "number" ? plain(w) : w));
+  const by = a.rating - b.rating,
+    taught = a.teach - b.teach,
     out: string[] = [];
   const signed = (v: number, digits = 0) => {
     const n = Math.abs(v).toFixed(digits);
@@ -43,21 +55,26 @@ export function brings(role: StaffRole, rating: number, against = AVERAGE): stri
     if (n) out.push(`${noun} ${n}% ${v > 0 ? more : less}`);
   };
   // Growth is 0.75 + rating / span, about 1.025 with average coaching.
-  const growth = (share: number) => ((by * share) / teach.span / 1.025) * 100;
+  const growth = (share: number) => ((taught * share) / teach.span / 1.025) * 100;
   if (role === "Head coach") {
-    say(signed(by * CEILING.head, 1), " potential a year");
+    say(signed(taught * CEILING.head, 1), " potential a year");
     say(signed(growth(teach.head)), "% growth");
     say(signed(by * 0.3), " morale");
   } else if (role === "Assistant coach") {
-    say(signed(by * CEILING.assistant, 1), " potential a year");
+    say(signed(taught * CEILING.assistant, 1), " potential a year");
     say(signed(growth(teach.assistant)), "% growth");
   } else if (role === "Goalie coach") {
     say(signed(-by * GOALS, 2), " goals against");
-    say(signed(by * CEILING.goalie, 1), " potential a year");
+    say(signed(taught * CEILING.goalie, 1), " potential a year");
     say(signed(growth(1)), "% growth");
   } else if (role === "Trainer") {
-    percent(by / 250 / (1.2 - AVERAGE / 250), "injuries", "shorter", "longer");
-    percent(by * DECLINE, "decline", "slower", "faster");
+    percent(
+      (a.recovery - b.recovery) / 250 / (1.2 - AVERAGE / 250),
+      "injuries",
+      "shorter",
+      "longer",
+    );
+    percent((a.ageing - b.ageing) * DECLINE, "decline", "slower", "faster");
   } else percent(by / AVERAGE, "scouts", "faster", "slower");
   return out;
 }

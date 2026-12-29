@@ -12,8 +12,11 @@ const page = (name: string, tab?: string): Subject => ({
 });
 /** Titles of messages without a player, or with something to decide. The first match counts. */
 const titles: [RegExp, (l: League) => Subject][] = [
-  [/^The owner/, () => page("Owner")],
-  [/('s contract is over| joins .+|^Staff contracts run out)$/, () => page("Staff")],
+  [/^(The owner|Owner agreement|Owner review)/, () => page("Owner")],
+  [
+    /('s contract is over| joins .+|^Staff contracts run out|^Former players look for staff jobs)$/,
+    () => page("Staff"),
+  ],
   [
     /^(Player development|Player abilities|Surprises at camp)$/,
     () => page("Roster", "Development"),
@@ -33,6 +36,9 @@ const titles: [RegExp, (l: League) => Subject][] = [
   [/^Retire number \d+\?$/, () => page("League", "History")],
   [/^Breakout players$/, () => page("League", "Clubs")],
   [/^Retirements$/, () => page("League", "Statistics")],
+  [/^(You have no captain|Your staff named a captain)$/, () => page("Roster", "Leaders")],
+  [/^How the team takes the trade$/, () => page("Roster", "Players")],
+  [/^New mock drafts$/, () => page("Scouting", "Mocks")],
   [/^Draft day$/, (l) => (l.draft ? page("Draft") : page("Scouting", "Unsigned picks"))],
 ];
 /** For a message nobody thought of yet */

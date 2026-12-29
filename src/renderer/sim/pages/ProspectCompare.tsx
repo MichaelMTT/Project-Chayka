@@ -3,6 +3,7 @@ import { ageOf, seasonLabel, shortDate } from "../franchise/core.mts";
 import { pointsOf, savesOf, type Numbers } from "../franchise/prospectNumbers.mts";
 import { threes } from "../franchise/records.mts";
 import { clearlyBest, compareLimit, type Report } from "../franchise/scouting.mts";
+import { sizeOf, sizeText } from "../franchise/size.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { Empty } from "../ui/parts";
 import { span } from "../ui/bits";
@@ -122,6 +123,7 @@ export function ProspectCompare({
             {plain("My rank", (x) => x.mine ?? "—")}
             {plain("Position", (x) => x.p.position)}
             {plain("Shoots or catches", (x) => (x.p.shoots === "L" ? "Left" : "Right"))}
+            {plain("Size", (x) => sizeText(sizeOf(l, x.p)))}
             {plain("Age", (x) => ageOf(l, x.p))}
             {plain("Nation", (x) => x.p.nation)}
             {plain("League", (x) => x.n.league)}

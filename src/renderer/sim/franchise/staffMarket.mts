@@ -3,6 +3,7 @@ import { trait } from "./form.mts";
 import { strength } from "./lift.mts";
 import { staffBudget } from "./office.mts";
 import { standings } from "./records.mts";
+import { startStaffCareers } from "./secondCareers.mts";
 import { AVERAGE } from "./staff.mts";
 import type { League, Staff, StaffRole } from "./types.mts";
 
@@ -334,6 +335,7 @@ export function staffYears(l: League) {
 export function staffCamp(l: League, make: Make) {
   l.staff = l.staff.filter((s) => s.clubId || roll(l) > 0.3);
   for (const s of l.staff) if (!s.clubId) delete s.former;
+  const before = l.staff.length;
   while (l.staff.filter((s) => !s.clubId).length < 24)
     l.staff.push(
       make(
@@ -349,4 +351,5 @@ export function staffCamp(l: League, make: Make) {
         null,
       ),
     );
+  startStaffCareers(l, l.staff.slice(before));
 }

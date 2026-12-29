@@ -28,6 +28,9 @@ import {
 import { lockedPicks, pickLabel, unlockedPicks } from "./draftInventory.mts";
 export { draftInventory, lockedPicks, pickLabel, pickLocks } from "./draftInventory.mts";
 import { extra } from "./abilities.mts";
+import { noteTalks, swayOn } from "./agents.mts";
+import { recordOffer } from "./offers.mts";
+import { recordTrade } from "./pastTrades.mts";
 import {
   activeClause,
   cannotMoveDown,
@@ -38,6 +41,7 @@ import {
   usualClause,
   willing,
 } from "./clauses.mts";
+import { feelTrade } from "./friends.mts";
 import { awardsOf, form, service, titles, trait } from "./form.mts";
 import { newStart } from "./morale.mts";
 import {
@@ -289,6 +293,24 @@ export function asks(l: League, p: Player, clubId: string): Ask {
     parts,
   };
 }
+/** What a player asks the user for in negotiations, where the agent's view of the club counts too */
+function asksUser(l: League, p: Player): Ask {
+  const ask = asks(l, p, l.user),
+    { by } = entryDeal(p) ? { by: 0 } : swayOn(l, p);
+  if (!by) return ask;
+  return {
+    ...ask,
+    salary: clamp(
+      Math.round((ask.salary * (1 + by)) / 25000) * 25000,
+      l.config.minimum,
+      maxSalary(l),
+    ),
+    parts: [
+      ...ask.parts,
+      { label: by < 0 ? "The agent trusts you" : "The agent distrusts you", by },
+    ],
+  };
+}
 export type Reply = {
   answer: "accept" | "counter" | "reject";
   text: string;
@@ -311,11 +333,12 @@ function boundsFor(l: League, p: Player, ask: Ask): Bounds {
   return {
     ...(bid && { rival: scoreOf(l, p, bid) + 0.01 }),
     most: maxSalary(l) / ask.salary,
+    rounds: entryDeal(p) ? 0 : swayOn(l, p).rounds,
   };
 }
 /** What the player asks the user for now, and how an offer compares with it. */
 export function talksWith(l: League, p: Player, offer?: Terms) {
-  const ask = asks(l, p, l.user),
+  const ask = asksUser(l, p),
     entry = entryDeal(p),
     s = stance(p, l.talks[p.id], entry, boundsFor(l, p, ask));
   const demand: Terms = {
@@ -386,7 +409,7 @@ export function offerContract(
     if (cap.count >= l.config.roster)
       throw Error("Your roster is full. Send someone down or make a trade first.");
   }
-  const ask = asks(l, p, clubId);
+  const ask = asksUser(l, p);
   const r = answer(
     p,
     l.talks[playerId],
@@ -394,14 +417,40 @@ export function offerContract(
     entry,
     boundsFor(l, p, ask),
   );
+  const said = {
+    salary: offer.salary,
+    years: offer.years,
+    ...(offer.clause && { clause: offer.clause }),
+    ...(offer.promise && { promise: offer.promise }),
+  };
   if (r.accept)
     return {
-      league: change(l, (n) => sign(n, n.players[playerId], clubId, offer, extension)),
+      league: change(l, (n) => {
+        sign(n, n.players[playerId], clubId, offer, extension);
+        noteTalks(n, n.players[playerId], r, entry);
+        recordOffer(n, playerId, { ...said, answer: "accept" });
+      }),
       reply: { answer: "accept", ask, text: `${p.name} accepts.` },
     };
+  // The same value on the player's favourite term, and on the term that was offered.
+  const { promise: vow } = offer;
+  const at = (years: number, clause?: Terms["clause"]): Terms => ({
+    salary: Math.max(l.config.minimum, salaryFor(ask, r.talk.at!, years, clause, entry, vow)),
+    years,
+    ...(clause && { clause }),
+    ...(vow && { promise: vow }),
+  });
+  const options = [at(ask.years)];
+  options[0].salary = Math.min(options[0].salary, maxSalary(l));
   const league = change(l, (n) => {
     n.talks[playerId] = r.talk;
     r.talk.on = n.date;
+    noteTalks(n, n.players[playerId], r, entry);
+    recordOffer(n, playerId, {
+      ...said,
+      answer: r.ended ? "ended" : r.insult ? "insult" : "counter",
+      ...(!r.ended && { want: { salary: options[0].salary, years: options[0].years } }),
+    });
     if (r.ended) {
       r.talk.until = addDays(n.date, r.insult ? 14 : 7);
       // The second time, a player who can leave waits to hear from everyone else.
@@ -422,16 +471,6 @@ export function offerContract(
         text: `${p.name}'s agent ${r.insult ? "ends negotiations. The offer was too low to answer" : "ends negotiations"}. You can try again after ${shortDate(r.talk.until)}, but it will cost more${extension ? ", and the player is less happy with the club" : ""}.`,
       },
     };
-  // The same value on the player's favourite term, and on the term that was offered.
-  const { promise: vow } = offer;
-  const at = (years: number, clause?: Terms["clause"]): Terms => ({
-    salary: Math.max(l.config.minimum, salaryFor(ask, r.talk.at!, years, clause, entry, vow)),
-    years,
-    ...(clause && { clause }),
-    ...(vow && { promise: vow }),
-  });
-  const options = [at(ask.years)];
-  options[0].salary = Math.min(options[0].salary, maxSalary(l));
   if (offer.years !== ask.years || offer.clause) {
     const same = at(offer.years, offer.clause);
     if (same.salary <= maxSalary(l)) options.push(same);
@@ -1075,6 +1114,8 @@ export function trade(l: League, d: Deal, byUser = true) {
 }
 export function swap(l: League, d: Deal) {
   const { auto } = project(l, d);
+  feelTrade(l, d);
+  recordTrade(l, d);
   const text = [0, 1].map(
     (i) =>
       [

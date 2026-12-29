@@ -14,6 +14,7 @@ import type {
   TimedCommand,
 } from "../engine/contract.mts";
 import type { Overtime } from "./eras.mts";
+import type { Plan } from "./plans.mts";
 
 export type { Position, Ratings, StatLine };
 export type SeasonLine = StatLine & {
@@ -110,6 +111,8 @@ export type Player = {
   position: Position;
   alternate?: Position;
   estimatedRating?: boolean;
+  height?: number;
+  weight?: number;
   shoots: "L" | "R";
   birth: string;
   firstDeal?: { age: number; season: number; eleven?: number };
@@ -130,6 +133,7 @@ export type Player = {
   /** Club games still to sit out */
   suspension: { reason: string; games: number } | null;
   focus: Focus;
+  plan?: Plan;
   drafted: { year: number; round: number; overall: number; clubId: string } | null;
   /** Empty for a retired player once the season is filed. See totals.mts. */
   career: SeasonLine[];
@@ -189,9 +193,24 @@ export type Staff = {
   talks?: { tries: number; until?: string };
   /** Worked for the user until this summer */
   former?: boolean;
+  /** The retired player they used to be, from secondCareers.mts */
+  playerId?: string;
 };
 /** Starts asked of the first goalie in 82 games. With "own" the user's lines decide every game. */
 export type Workload = 45 | 55 | 62 | "own";
+export type Leaders = {
+  /** Left out while nobody is named. Null when the user wants no captain. */
+  captain?: string | null;
+  alternates: string[];
+  /** The day the captain was named */
+  since?: string;
+  /** Players who had the C taken away, and when */
+  lost?: Record<string, string>;
+  /** The last captain who left during a season */
+  left?: { id: string; date: string };
+};
+/** Why someone minds or likes a trade, and whose trade it was */
+export type Feeling = { why: "friend" | "selling" | "buying" | "leaders"; id: string };
 export type Club = {
   id: string;
   city: string;
@@ -214,6 +233,10 @@ export type Club = {
   /** The user's choice for one game */
   start?: { game: string; id: string };
   plan: "Contending" | "Building" | "Rebuilding";
+  /** Who wears a letter. Left out until the first Monday. See leaders.mts. */
+  leaders?: Leaders;
+  /** Trades of the last two months and who minds them, by player id. See friends.mts. */
+  trades?: { date: string; sent: string[]; by: Record<string, Feeling> }[];
   /** Recent games each line and pair has played together, by sorted player ids */
   together: Record<string, number>;
 };
@@ -476,6 +499,78 @@ export type Office = {
   /** This season's home games, newest first */
   home: { id: string; crowd: number; income: number }[];
 };
+/** The club the pick was issued to, who owned it then, the prospect, and 1 at a thin position */
+export type MockPick = [original: string, owner: string, playerId: string, fits: 0 | 1];
+export type Mock = {
+  by: "Media" | "Staff";
+  stage: "Midseason" | "Deadline" | "Draft";
+  date: string;
+  /** The first round, first pick first */
+  picks: MockPick[];
+};
+/** Something the user's club did that a player's agent remembers. See agents.mts. */
+export type AgentNote = {
+  date: string;
+  kind: "kept" | "deal" | "insult" | "failed" | "broken";
+  playerId: string;
+  /** For when the player is no longer in the career */
+  name: string;
+};
+/** An offer by the user to a player, and the answer. See offers.mts. */
+export type PastOffer = {
+  date: string;
+  salary: number;
+  years: number;
+  clause?: ClauseKind;
+  promise?: PromiseKind;
+  /** "ended": the agent ended negotiations */
+  answer: "accept" | "counter" | "insult" | "ended";
+  /** What the agent asked for in return */
+  want?: { salary: number; years: number };
+};
+/** Regular season or playoffs with one club: games, goals, assists and goalie wins */
+export type TradeSums = { gp: number; g: number; a: number; w: number };
+export type TradedPlayer = {
+  id: string;
+  name: string;
+  position: Position;
+  /** What was known on the day. Never changed. */
+  age: number;
+  overall: number;
+  salary?: number;
+  years?: number;
+  /** Share of the salary the old club keeps paying */
+  kept?: number;
+  /** The peak the user's staff expected, for players who were still growing */
+  range?: [number, number];
+  /** For the new club, regular season and playoffs */
+  since: [TradeSums, TradeSums];
+  /** The statistics at the last look, while the player is with the new club */
+  seen?: { season: number; games: [TradeSums, TradeSums] };
+  /** When the player left the new club */
+  left?: string;
+};
+export type TradedPick = {
+  id: string;
+  label: string;
+  terms?: string;
+  /** The pick that moves instead when a protected one stays */
+  instead?: { id: string; label: string };
+  /** Who was drafted with it, and by whom */
+  taken?: { id: string; name: string; overall: number; clubId: string };
+};
+/** A trade by the user, from pastTrades.mts. The user's club at the time and what it gave come first. */
+export type PastTrade = {
+  id: string;
+  date: string;
+  clubs: [string, string];
+  /** Place of the user's club in the league that day */
+  place?: number;
+  players: [TradedPlayer[], TradedPlayer[]];
+  picks: [TradedPick[], TradedPick[]];
+  /** Why, in the user's words */
+  note?: string;
+};
 export type League = {
   schema: 11;
   id: string;
@@ -537,6 +632,12 @@ export type League = {
   >;
   /** Other clubs' offers to free agents the user is negotiating with. Left out means none. */
   bids?: Bid[];
+  /** What the agents remember about the user's club, oldest first */
+  agents?: AgentNote[];
+  /** The user's offers by player, oldest first */
+  pastOffers?: Record<string, PastOffer[]>;
+  /** The user's trades, oldest first */
+  pastTrades?: PastTrade[];
   scouting: {
     knowledge: Record<string, number>;
     assigned: Record<string, string>;
@@ -545,6 +646,8 @@ export type League = {
     drafted?: Record<string, DraftView>;
     /** The user's players only, oldest first. Kept as they were written. */
     peaks?: Record<string, PeakView[]>;
+    /** Mock drafts of the present class, oldest first. Kept as they were written. */
+    mocks?: Mock[];
   };
   draft: {
     order: string[];

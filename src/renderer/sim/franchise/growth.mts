@@ -1,6 +1,8 @@
 import { ageOf, bell, clamp, group, overall, roll, tell, promise, quality } from "./core.mts";
 import { form, trait } from "./form.mts";
-import { ceilingFrom, declineWith, ratingOf, teach } from "./staff.mts";
+import { activeMentor, mentorSkill } from "./mentors.mts";
+import { lessons, skillAt, type Area } from "./specialities.mts";
+import { ceilingFrom, declineWith, teach } from "./staff.mts";
 import type { Focus, League, Player, Ratings } from "./types.mts";
 import { growth as scale } from "./scale.mts";
 import { qualityOf, ratingFor, weights } from "../../engine/curve.mts";
@@ -119,7 +121,12 @@ const FOCUS = 2.2;
  * How a skater's growth is divided. The overall grows as fast with every division, so neither the
  * kind of player nor the focus makes anyone better, only different.
  */
-export function shares(p: Player, type: Kind, age: number): Record<Skill, number> {
+export function shares(
+  p: Player,
+  type: Kind,
+  age: number,
+  mentored?: Skill,
+): Record<Skill, number> {
   const spot = group(p.position) as "C" | "W" | "D",
     use = weights[spot],
     kind = isDefender(p) ? byDefender[type as DefenderKind] : byForward[type as ForwardKind],
@@ -140,6 +147,7 @@ export function shares(p: Player, type: Kind, age: number): Record<Skill, number
       (1 + (byAge[k] ?? 0) * late) *
       (focus.includes(k) ? FOCUS : 1) *
       ahead;
+    if (k === mentored) out[k] *= 1.4;
     sum += out[k] * (use[k] ?? 0);
   }
   for (const k of Object.keys(out) as Skill[]) out[k] /= sum;
@@ -216,11 +224,17 @@ function letClubChoose(l: League, p: Player, kind: Kind | null, age: number) {
   if (kind && p.clubId && p.clubId !== l.user && age < GROWN - 1) p.focus = clubFocus(p, kind);
 }
 
-export function coaching(l: League, clubId: string | null, goalie: boolean) {
-  if (goalie) return ratingOf(l, clubId, "Goalie coach");
+/** How well a club teaches skaters or goalies. `on` narrows it to the lessons of one player. */
+export function coaching(
+  l: League,
+  clubId: string | null,
+  goalie: boolean,
+  on: readonly Area[] = [],
+) {
+  if (goalie) return skillAt(l, clubId, "Goalie coach", on);
   return (
-    ratingOf(l, clubId, "Head coach") * teach.head +
-    ratingOf(l, clubId, "Assistant coach") * teach.assistant
+    skillAt(l, clubId, "Head coach", on) * teach.head +
+    skillAt(l, clubId, "Assistant coach", on) * teach.assistant
   );
 }
 /** Everyone ages differently: when the decline starts, how fast it goes and how early growth comes. */
@@ -272,13 +286,23 @@ const step = (rating: number) =>
 export function develop(l: League, months = 1) {
   const whole = (n: number) => Math.floor(n) + Number(roll(l) < n - Math.floor(n));
   const coach = new Map<string, number>();
-  const taught = (id: string | null, goalie: boolean) => {
-    const key = id + (goalie ? "g" : "s");
-    if (!coach.has(key)) coach.set(key, coaching(l, id, goalie));
+  const taught = (id: string | null, p: Player, age: number) => {
+    const on = lessons(p, age),
+      key = id + on.join();
+    if (!coach.has(key)) coach.set(key, coaching(l, id, p.position === "G", on));
     return coach.get(key)!;
   };
-  const trainers = new Map(l.clubs.map((c) => [c.id, declineWith(ratingOf(l, c.id, "Trainer"))]));
+  const trainers = new Map(
+    l.clubs.map((c) => [c.id, declineWith(skillAt(l, c.id, "Trainer", ["older players"]))]),
+  );
   const kindIn = kinds(l);
+  const mentored = new Map<string, Skill>();
+  // Use the mentor's ratings at the start of the update, regardless of player order.
+  for (const p of Object.values(l.players)) {
+    const mentor = activeMentor(l, p);
+    const skill = mentor && mentorSkill(p, mentor);
+    if (skill) mentored.set(p.id, skill);
+  }
   for (const p of Object.values(l.players)) {
     if (p.status === "retired") continue;
     const age = ageOf(l, p),
@@ -287,7 +311,7 @@ export function develop(l: League, months = 1) {
       kind = kindIn(p),
       own = ageing(p);
     if (p.focus === "Balanced") letClubChoose(l, p, kind, age);
-    const staff = p.clubId ? 0.75 + taught(p.clubId, goalie) / teach.span : 0.85;
+    const staff = p.clubId ? 0.75 + taught(p.clubId, p, age) / teach.span : 0.85;
     // Before 22 an early developer moves faster, and later the others catch up.
     const net = goalie ? goalieTiming[goalieKind(p)] : null,
       time: Timing | null =
@@ -313,7 +337,7 @@ export function develop(l: League, months = 1) {
     // A good trainer keeps older players fit for longer.
     const fit = trainers.get(p.clubId!) ?? 1;
     const fade = (Math.min(2.6, past * 0.4) * own.fade * fit * months * step(ovr)) / 12;
-    const share = kind && grow ? shares(p, kind, age) : null;
+    const share = kind && grow ? shares(p, kind, age, mentored.get(p.id)) : null;
     for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
       if (goalie !== (k === "goaltending")) continue;
       const up = grow * (share ? share[k as Skill] : 1);
@@ -330,9 +354,16 @@ const SEASON = 190;
 const hurtShare = (p: Player) => clamp((p.away ?? 0) / SEASON, 0, 1);
 /** A whole season out costs a young player this share of a year's growth. */
 const LOST = 0.25;
+/** Last age at which it matters for growth where and how much somebody plays */
+export const LEARNS_BY_PLAYING = 25;
+/** What playing is worth to a young player: with the affiliate, by minutes a night, by share of starts */
+export const affiliateTeaches = 1.08;
+export const minutesTeach = (p: Player, minutes: number) =>
+  clamp(1.06 + (minutes - usualMinutes(p)) * 0.024, 0.92, 1.18);
+export const startsTeach = (share: number) => clamp(0.88 + share * 0.45, 0.88, 1.15);
 /** Regular games help a young player, with the club or its affiliate. Watching from the stands does not. */
 function playing(l: League, p: Player, age: number) {
-  if (age > 25) return 1;
+  if (age > LEARNS_BY_PLAYING) return 1;
   const out = hurtShare(p);
   return deployed(l, p, 1 - out) * (1 - out * LOST);
 }
@@ -340,7 +371,7 @@ function playing(l: League, p: Player, age: number) {
 function deployed(l: League, p: Player, fit: number) {
   const games = l.stats[p.id]?.gp ?? 0,
     farm = l.affiliate.stats[p.id]?.gp ?? 0;
-  if (p.status === "minors") return farm >= 5 ? 1.08 : 1;
+  if (p.status === "minors") return farm >= 5 ? affiliateTeaches : 1;
   if (p.status !== "club") return 1;
   const most = Math.max(
     1,
@@ -350,15 +381,12 @@ function deployed(l: League, p: Player, fit: number) {
   );
   if (most < 15) return 1;
   // A young goalie learns by playing. A backup who sees every fifth game would learn more on the farm.
-  if (p.position === "G")
-    return clamp(0.88 + ((games + farm) / (most * Math.max(fit, 0.25))) * 0.45, 0.88, 1.15);
+  if (p.position === "G") return startsTeach((games + farm) / (most * Math.max(fit, 0.25)));
   if (fit < 0.25) return 1;
   if (games + farm < most * fit * 0.4) return 0.82;
   // Ten minutes a night on a fourth line, or fifteen on a third pair, teach less than the affiliate
   // does, and a first line or pair much more.
-  if (games >= 10) {
-    return clamp(1.06 + (l.stats[p.id].toi / games / 60 - usualMinutes(p)) * 0.024, 0.92, 1.18);
-  }
+  if (games >= 10) return minutesTeach(p, l.stats[p.id].toi / games / 60);
   return 1.06;
 }
 
@@ -405,12 +433,13 @@ export function outlooks(
     Object.values(book).reduce((n, s) => Math.max(n, s.gp), 0);
   const club = most(l.stats),
     farm = most(l.affiliate.stats),
-    coach = new Map(
-      l.clubs.map((c) => [
-        c.id,
-        { skaters: ceilingFrom(l, c.id, false), goalies: ceilingFrom(l, c.id, true) },
-      ]),
-    );
+    coach = new Map<string, number>();
+  const raises = (p: Player) => {
+    const on = lessons(p, ageOf(l, p)),
+      key = p.clubId + on.join();
+    if (!coach.has(key)) coach.set(key, ceilingFrom(l, p.clubId, p.position === "G", on));
+    return coach.get(key)!;
+  };
   return (p) => {
     if (ageOf(l, p) > JUDGED) return [];
     const out: Reason[] = [],
@@ -423,10 +452,9 @@ export function outlooks(
     add(learns * room * scale.learning, "learned quickly", "learned slowly");
     add(form(l, p) * 0.4, "had a strong season", "had a weak season");
     if (p.status === "club" || p.status === "minors") {
-      const by = coach.get(p.clubId!);
-      if (p.position === "G")
-        add(by?.goalies ?? 0, "has a good goalie coach", "has a weak goalie coach");
-      else add(by?.skaters ?? 0, "has good coaches", "has weak coaches");
+      const by = raises(p);
+      if (p.position === "G") add(by, "has a good goalie coach", "has a weak goalie coach");
+      else add(by, "has good coaches", "has weak coaches");
     }
     const hurt = hurtShare(p),
       fit = Math.max(0.25, 1 - hurt);

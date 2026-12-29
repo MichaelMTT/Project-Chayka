@@ -1,9 +1,17 @@
+import { validNotes } from "./agents.mts";
+import { validOffers } from "./offers.mts";
+import { validPastTrades } from "./pastTrades.mts";
+import { validSecondCareers } from "./secondCareers.mts";
 import { economy } from "./office.mts";
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
 import { iceProblem } from "./iceTime.mts";
+import { validTrades } from "./friends.mts";
+import { validLeaders } from "./leaders.mts";
 import { promiseNames } from "./promises.mts";
 import type { Archive, League } from "./types.mts";
+import { validMocks } from "./mocks.mts";
 import { validPeaks } from "./peaks.mts";
+import { validPlan } from "./plans.mts";
 import { SCHEMA, upgrade } from "./upgrade.mts";
 
 /**
@@ -188,6 +196,13 @@ export function checkLeague(v: unknown): League {
     ) ||
     Object.values(l.players).some(
       (p) =>
+        (p?.height !== undefined &&
+          (!Number.isInteger(p.height) || p.height < 60 || p.height > 84)) ||
+        (p?.weight !== undefined &&
+          (!Number.isInteger(p.weight) || p.weight < 120 || p.weight > 330)),
+    ) ||
+    Object.values(l.players).some(
+      (p) =>
         p?.alternate !== undefined &&
         (p.position === "G" || !["C", "LW", "RW", "LD", "RD"].includes(p.alternate)),
     ) ||
@@ -208,7 +223,14 @@ export function checkLeague(v: unknown): League {
     )
   )
     fail("The days a player was hurt are damaged.");
-  const { views, drafted, peaks } = l.scouting;
+  if (
+    Object.values(l.players).some(
+      (p) => p?.plan !== undefined && !validPlan(l, p, isRecord, validDate),
+    )
+  )
+    fail("A development plan is damaged.");
+  const { views, drafted, peaks, mocks } = l.scouting;
+  if (mocks !== undefined && !validMocks(mocks, l)) fail("A mock draft is damaged.");
   if (
     views !== undefined &&
     (!isRecord(views) ||
@@ -364,6 +386,17 @@ export function checkLeague(v: unknown): League {
   )
     fail("The lottery history is damaged.");
   if (!clubs.has(l.user)) fail("Your club is missing.");
+  if (l.clubs.some((c) => c.leaders !== undefined && !validLeaders(c.leaders, l.date)))
+    fail("The captains are damaged.");
+  if (l.clubs.some((c) => c.trades !== undefined && !validTrades(c.trades, l.date)))
+    fail("What the teams think of trades is damaged.");
+  if (l.agents !== undefined && !validNotes(l.agents, l.date))
+    fail("What the agents remember is damaged.");
+  if (l.pastOffers !== undefined && !validOffers(l.pastOffers, l.date))
+    fail("The past contract offers are damaged.");
+  if (!validSecondCareers(l)) fail("A former player on a staff is damaged.");
+  if (l.pastTrades !== undefined && !validPastTrades(l.pastTrades, l.date))
+    fail("The past trades are damaged.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))
     fail("A club colour is invalid.");
   for (const [id, p] of Object.entries(l.players))

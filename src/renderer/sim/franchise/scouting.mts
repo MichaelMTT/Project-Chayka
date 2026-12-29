@@ -31,7 +31,8 @@ import {
   newestView,
   watch,
 } from "./scoutViews.mts";
-import type { Confidence, League, Player } from "./types.mts";
+import { sight, skillOf, viewing } from "./specialities.mts";
+import type { Confidence, League, Player, Staff } from "./types.mts";
 
 function noise(id: string, salt: number) {
   let h = 2166136261 ^ salt;
@@ -77,6 +78,10 @@ function legacyReport(p: Player, known: number): Report {
   });
 }
 
+/** What a prospect is worth on a board, from a rating now and at the peak */
+export const boardScore = (now: number, peak: number, learns: Report["learns"]) =>
+  // A quick learner gains a few points until 24, a slow one loses them. No year is certain.
+  now * 0.7 + peak * 1.3 + (learns === "Quickly" ? 2 : learns === "Slowly" ? -2 : 0);
 /**
  * Ranks on what the scouts think, now and at the peak. The ranges cannot: near 99 they are pushed
  * back onto the scale, so the best prospects would all rank alike.
@@ -85,16 +90,7 @@ function ranked(
   known: number,
   { estimate, ...view }: Omit<Report, "known" | "rank"> & { estimate: [number, number] },
 ): Report {
-  const { learns } = view;
-  return {
-    ...view,
-    known: Math.round(known),
-    // A quick learner gains a few points until 24, a slow one loses them. No year is certain.
-    rank:
-      estimate[0] * 0.7 +
-      estimate[1] * 1.3 +
-      (learns === "Quickly" ? 2 : learns === "Slowly" ? -2 : 0),
-  };
+  return { ...view, known: Math.round(known), rank: boardScore(...estimate, view.learns) };
 }
 
 /** What the user's scouts think, using only saved opinions once a prospect has been watched. */
@@ -125,11 +121,11 @@ export function scoutDay(l: League) {
     const last = newestView(l.scouting.views?.[p.id]);
     return last !== null && daysBetween(last, l.date) >= lookDays;
   };
-  const visit = (p: Player, scout: string, rating: number) => {
+  const visit = (p: Player, s: Staff) => {
     const k = l.scouting.knowledge[p.id] ?? 0;
-    const coverage = clamp(k + (rating / 70) * 7 * (1 - k / 130), 0, 100);
+    const coverage = clamp(k + (s.rating / 70) * 7 * (1 - k / 130), 0, 100);
     l.scouting.knowledge[p.id] = coverage;
-    if (!legacy) watch(l, p, scout, rating, coverage);
+    if (!legacy) watch(l, p, s.id, skillOf(l, s, [viewing(p)]), coverage);
   };
   for (const s of l.staff.filter((x) => x.role === "Scout" && x.clubId === l.user)) {
     const where = l.scouting.assigned[s.id] ?? "Everywhere";
@@ -150,7 +146,7 @@ export function scoutDay(l: League) {
       }
       if (!list.length) break;
       const p = pick(l, list);
-      visit(p, s.id, s.rating);
+      visit(p, s);
       if (followUp) list = list.filter((other) => other !== p);
     }
   }
@@ -272,10 +268,7 @@ function clubsChoice(l: League, turn: Turn) {
   const counts = { C: 0, W: 0, D: 0, G: 0 };
   for (const p of own) counts[group(p.position)]++;
   const legacy = legacyClass(l);
-  const scouts = l.staff.filter((s) => s.clubId === turn.clubId && s.role === "Scout");
-  const rating = scouts.length
-    ? scouts.reduce((sum, s) => sum + s.rating, 0) / scouts.length
-    : cpuScouting.fallback;
+  const skill = sight(l, turn.clubId, cpuScouting.fallback);
   let best = pool[0],
     top = -1;
   for (const p of pool) {
@@ -290,7 +283,7 @@ function clubsChoice(l: League, turn: Turn) {
       now = quality(p);
       extra = (noise(p.id + turn.clubId, 7) - 0.5) * 8;
     } else {
-      const view = estimate(l, p, `club:${turn.clubId}`, rating, cpuScouting.coverage, 1);
+      const view = estimate(l, p, `club:${turn.clubId}`, skill(p), cpuScouting.coverage, 1);
       peak = qualityOf(boundEstimate(view.peak));
       now = qualityOf(boundEstimate(view.now));
     }
@@ -338,7 +331,7 @@ export function draftPlayer(l: League, playerId: string): League {
     `${pickLabel(
       n,
       n.picks.find((k) => k.id === t.pickId)!,
-    )}, ${t.overall} overall. Sign them from the Transactions page.`,
+    )}, ${t.overall} overall. Sign them on the Scouting page, under Unsigned picks.`,
     playerId,
   );
   return n;

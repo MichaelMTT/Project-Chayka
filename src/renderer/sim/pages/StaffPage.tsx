@@ -3,6 +3,8 @@ import { useState } from "react";
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { staffBudget } from "../franchise/office.mts";
+import { playedText, playerOf } from "../franchise/secondCareers.mts";
+import { EDGE, plain, specialOf, specialText, worthOf } from "../franchise/specialities.mts";
 import { AVERAGE, brings, STAND_IN } from "../franchise/staff.mts";
 import {
   approach,
@@ -24,6 +26,7 @@ import { Empty, Pick, Points, Rating, StaffFace } from "../ui/parts";
 import { Sure } from "../ui/Sure";
 import { act } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
+import { Person } from "../ui/bits";
 
 const text = (list: string[]) => {
   const line = list.join(", ");
@@ -35,6 +38,10 @@ const moods: Record<Answer["kind"], string> = {
   Refuses: "Not interested",
 };
 const years = Array.from({ length: LONGEST }, (_, i) => String(i + 1));
+
+/** A former player opens on their own page, with the career they had */
+const StaffName = ({ l, s }: { l: League; s: Staff }) =>
+  playerOf(l, s) ? <Person l={l} id={s.playerId!} /> : <>{s.name}</>;
 
 /** An offer to one person, with what speaks for and against it */
 function Talks({
@@ -76,7 +83,8 @@ function Talks({
       <div>
         <div>
           <p className="fx-muted">
-            {s.role}, rated {s.rating}.{" "}
+            {s.role}, rated {s.rating}. {specialText(l, s)}.{" "}
+            {playerOf(l, s) && `${playedText(playerOf(l, s)!)}. `}
             {own ? "The pay changes now, and the years follow this contract." : ""}
           </p>
           <MoneyInput
@@ -136,12 +144,22 @@ export function StaffPage({ l }: { l: League }) {
     talking = l.staff.find(
       (s) => s.id === open && (!s.clubId || (s.clubId === l.user && s.years === 1)),
     );
-  /** Whom a new person would replace: the only one in that post, or the weakest of the scouts */
-  const now = (s: Staff) => {
-    const same = mine.filter((x) => x.role === s.role).map((x) => x.rating);
-    return s.role === "Scout" && same.length < 3 ? 0 : same.length ? Math.min(...same) : STAND_IN;
+  /** What changes with a new person against the only one in that post, or the weakest of the scouts */
+  const change = (s: Staff) => {
+    const [weakest, ...more] = mine
+      .filter((x) => x.role === s.role)
+      .sort((a, b) => a.rating - b.rating);
+    if (s.role === "Scout" && more.length < 2) return "One more scout";
+    return text(brings(s.role, worthOf(l, s), weakest ? worthOf(l, weakest) : plain(STAND_IN)));
   };
-  const cols = (label: string, title: string, against: (s: Staff) => number): Col<Staff>[] => [
+  /** How well a coach suits the players he would teach */
+  const suits = (s: Staff) => {
+    const { teach, players } = worthOf(l, s);
+    return players
+      ? `${Math.round(teach)} with your ${players} young ${s.role === "Goalie coach" ? "goalie" : "skater"}${players > 1 ? "s" : ""}`
+      : "";
+  };
+  const cols: Col<Staff>[] = [
     {
       key: "name",
       label: "Name",
@@ -149,12 +167,30 @@ export function StaffPage({ l }: { l: League }) {
       value: (s) => s.name,
       show: (s) => (
         <>
-          <StaffFace s={s} />
-          {s.name}
+          <StaffFace s={s} p={playerOf(l, s)} />
+          <span className="fx-wrap">
+            <StaffName l={l} s={s} />
+            {playerOf(l, s) && <small className="fx-muted fx-played">Former player</small>}
+          </span>
         </>
       ),
     },
-    { key: "role", label: "Role", text: true, value: (s) => s.role },
+    {
+      key: "role",
+      label: "Role",
+      title: "The job, and what they are better and worse at than their rating",
+      text: true,
+      value: (s) => s.role,
+      show: (s) => (
+        <span className="fx-wrap">
+          {s.role}
+          <small className="fx-muted fx-special" title={specialText(l, s)}>
+            <span>+ {specialOf(l, s).strong}</span>
+            <span>− {specialOf(l, s).weak}</span>
+          </small>
+        </span>
+      ),
+    },
     {
       key: "rating",
       label: "Rating",
@@ -162,16 +198,26 @@ export function StaffPage({ l }: { l: League }) {
       show: (s) => <Rating v={s.rating} />,
     },
     {
+      key: "fit",
+      label: "Fit",
+      title:
+        "What a coach's rating is worth with your own players up to 24, counting strengths and weaknesses",
+      value: (s) => {
+        const { teach, players } = worthOf(l, s);
+        return players ? Math.round(teach) : null;
+      },
+      show: (s) => {
+        const { teach, players } = worthOf(l, s);
+        return players ? Math.round(teach) : "—";
+      },
+    },
+    {
       key: "does",
-      label,
-      title,
+      label: "Against the one you have",
+      title: `What changes if this person takes over. An empty post counts as a rating of ${STAND_IN}.`,
       text: true,
-      value: (s) => (against(s) ? text(brings(s.role, s.rating, against(s))) : "One more scout"),
-      show: (s) => (
-        <span className="fx-wrap">
-          {against(s) ? text(brings(s.role, s.rating, against(s))) : "One more scout"}
-        </span>
-      ),
+      value: change,
+      show: (s) => <span className="fx-wrap">{change(s)}</span>,
     },
   ];
   const mood = (s: Staff) =>
@@ -201,15 +247,18 @@ export function StaffPage({ l }: { l: League }) {
                 {mine.map((s) => (
                   <li key={s.id}>
                     <span className="fx-badge" data-big>
-                      <StaffFace s={s} size={96} />
+                      <StaffFace s={s} p={playerOf(l, s)} size={96} />
                       <UserRound size={26} aria-hidden="true" />
                     </span>
                     <div>
                       <small>{s.role}</small>
-                      <strong>{s.name}</strong>
+                      <strong>
+                        <StaffName l={l} s={s} />
+                      </strong>
                       <span className="fx-muted">
-                        {text(brings(s.role, s.rating, AVERAGE))}. {money(s.salary)}, {s.years}{" "}
-                        season
+                        {playerOf(l, s) && `${playedText(playerOf(l, s)!)}. `}
+                        {specialText(l, s)}.{suits(s) && ` Worth ${suits(s)}.`}{" "}
+                        {text(brings(s.role, worthOf(l, s)))}. {money(s.salary)}, {s.years} season
                         {s.years > 1 && "s"} left
                       </span>
                     </div>
@@ -233,7 +282,7 @@ export function StaffPage({ l }: { l: League }) {
           </Panel>
         )}
         <Grid rows="minmax(0,3.4fr) minmax(0,1fr)">
-          <Panel title="Available">
+          <Panel title="Available" className="fx-available">
             <Table
               label="Available staff"
               rows={l.staff.filter((s) => !s.clubId)}
@@ -241,13 +290,7 @@ export function StaffPage({ l }: { l: League }) {
               sort={{ key: "rating", dir: -1 }}
               empty="Nobody is available."
               cols={[
-                ...cols(
-                  "Against the one you have",
-                  "What changes if this person takes over. An empty post counts as a rating of " +
-                    STAND_IN +
-                    ".",
-                  now,
-                ),
+                ...cols,
                 {
                   key: "salary",
                   label: "Asking",
@@ -279,6 +322,10 @@ export function StaffPage({ l }: { l: League }) {
               </li>
               <li>The goalie coach does the same for goalies.</li>
               <li>Scouts watch prospects. You can employ three.</li>
+              <li>
+                Everyone is {EDGE} points better at one thing and {EDGE} worse at another. It
+                changes teaching, scouting reports and injuries, not games or pay.
+              </li>
               <li>
                 Your list compares each person with an average club, a rating of {AVERAGE}. Goals
                 against are for one game, measured in simulated games.

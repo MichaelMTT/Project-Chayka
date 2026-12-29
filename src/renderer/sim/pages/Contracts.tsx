@@ -31,7 +31,10 @@ import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import { promiseKinds, promiseText } from "../franchise/promises.mts";
 import type { ClauseKind, League, Player, PromiseKind } from "../franchise/types.mts";
-import { agentOf, styles, wantsOf, wantText } from "../franchise/wants.mts";
+import { agentFor, swayOn, viewOf } from "../franchise/agents.mts";
+import { patienceOf } from "../franchise/negotiate.mts";
+import { offersTo } from "../franchise/offers.mts";
+import { styles, wantsOf, wantText } from "../franchise/wants.mts";
 import { basicCols, ClubCell, dealCols, nameCol, TalkButton } from "../ui/bits";
 import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
@@ -40,10 +43,11 @@ import { Pick, Points, Tabs } from "../ui/parts";
 import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
 import { PositionTable } from "../ui/PositionTable";
 import { Table } from "../ui/Table";
+import { Agents } from "./Agents";
 import { OwnRestricted } from "./Restricted";
 
 type Row = { p: Player };
-const tabs = ["Payroll", "Extensions", "Restricted", "League caps"] as const;
+const tabs = ["Payroll", "Extensions", "Restricted", "Agents", "League caps"] as const;
 export function Contracts({ l }: { l: League }) {
   const [tab, setTab] = useTab("Contracts", tabs);
   const cap = payroll(l, l.user);
@@ -253,6 +257,7 @@ export function Contracts({ l }: { l: League }) {
         />
       )}
       {tab === "Restricted" && <OwnRestricted l={l} />}
+      {tab === "Agents" && <Agents l={l} />}
       {tab === "League caps" && (
         <Table
           label="League caps"
@@ -316,6 +321,12 @@ const moods = {
   talks: "Wants more, and will keep talking",
   insult: "Far too low. It hurts the talks",
 };
+const offerAnswers = {
+  accept: "Signed",
+  counter: "Wanted more",
+  insult: "Called an insult",
+  ended: "Ended negotiations",
+};
 /** Talks with one player: extension, free agent or draft pick. */
 export function Talks({ l, p }: { l: League; p: Player }) {
   const first = talksWith(l, p);
@@ -338,7 +349,10 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const extension = p.clubId === l.user && !!p.contract;
   const entry = entryDeal(p),
     rival = bidFor(l, p.id),
-    agent = agentOf(p);
+    agent = agentFor(l, p),
+    { by, rounds, why } = swayOn(l, p),
+    patience = patienceOf(p, rounds) - patienceOf(p),
+    past = offersTo(l, p.id);
   return (
     <section className="fx-talks">
       <h2>{extension ? "Extension" : "Contract offer"}</h2>
@@ -462,7 +476,16 @@ export function Talks({ l, p }: { l: League; p: Player }) {
           )}
           {!entry && (
             <p className="fx-muted">
-              {agent} agent. {styles[agent].about}
+              Agent: {agent.name}, {agent.style.toLowerCase()}. {styles[agent.style].about} View of
+              you: {viewOf(l, agent).word.toLowerCase()}.
+            </p>
+          )}
+          {!entry && why && (
+            <p>
+              The agent asks {Math.abs(by * 100)}% {by < 0 ? "less" : "more"}
+              {patience > 0 && " and hears one more offer"}
+              {patience < 0 && " and hears one offer fewer"}. {why.label} on {shortDate(why.date)}{" "}
+              {why.date.slice(0, 4)}.
             </p>
           )}
           <Points
@@ -473,6 +496,24 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             ])}
           />
         </form>
+      )}
+      {past.length > 0 && (
+        <>
+          <h3>Past offers</h3>
+          <ul className="fx-close">
+            {past.map((o, i) => (
+              <li key={i}>
+                {shortDate(o.date)} {o.date.slice(0, 4)}: {money(o.salary)} × {o.years}
+                {o.clause ? `, ${clauseNames[o.clause].toLowerCase()}` : ""}
+                {o.promise ? ", with a promise" : ""}.{" "}
+                <span className="fx-muted">
+                  {offerAnswers[o.answer]}
+                  {o.want ? `, asked for ${money(o.want.salary)} × ${o.want.years}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

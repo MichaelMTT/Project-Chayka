@@ -9,14 +9,14 @@ Read [current status](../DEVELOPMENT_STATUS.md), check open branches and PRs, th
 | Order | jsim19 work | Exit or dependency |
 | --- | --- | --- |
 | 1 | M31 cleanup integration, then M33 contract audit | Reuse the two existing branches. Resolve the Home count and retain the evidence gaps. Measure CI cost on the next planned run. |
-| 2 | J27 staff, M51 pick ownership, M24 roster validation | J27 can proceed while external roster evidence is pending. Verify M51 conditions before enabling affected picks. |
-| 3 | M37 planner → M38 club identity → M39 pro scouting → J32 draft room | Use J26 confidence and audit for hidden ratings. J32 needs the planning and team needs inputs. |
-| 4 | M25 affiliates → M47 playing hurt → J24 relationships → J28 agents | M25 needs M24 and J25. M47 starts with J34 clearance. J28 builds on promises and talks. |
-| 5 | M10 adaptive coaches → M40 delegation → J29 stories → M41 GM careers → J30 legacy | Use J22 tactics and J27 authority. Preserve decisions and history across jobs. |
+| 2 | M53 staff budget, M54 rapid retrades, M51 pick ownership, M24 roster validation | M53 and M54 can proceed while external roster evidence is pending. Verify M51 conditions before enabling affected picks. |
+| 3 | M37 planner → M38 club identity → M39 pro scouting → J32 needs integration | Use J26 confidence and audit for hidden ratings. J32 needs the planning and team needs inputs. |
+| 4 | M25 affiliates → M47 playing hurt | M25 needs M24 and J25. M47 starts with J34 clearance. J28 builds on promises and talks. |
+| 5 | M10 adaptive coaches → M40 delegation → M41 GM careers → J30 history across jobs | Use J22 tactics and J27 authority. Preserve decisions and history across jobs. |
 | 6 | M13 durability → M28 wording → M9 abilities → M14 leagues → M15 movement | Track M13 throughout. M28 may ship early as a small fix. Complete roster and affiliate work before foreign leagues. |
 | Held | M48 alternate timelines | Needs a design decision. Preserve deterministic copies and replays. |
 
-J31, J26, J25, J33 and J34 are already implemented. Carry their remaining verification into the dependent work. Avoid duplicate implementations. Use the NHL scoring target in [realism evidence](REALISM_PLAN.md).
+J24–J30 and J31–J36 are built through beta.36 except for the remaining links to M37–M41. M52 is built. Carry their remaining verification into the dependent work. Avoid duplicate implementations. Use the NHL scoring target in [realism evidence](REALISM_PLAN.md).
 
 ## Spot fixes and releases
 

@@ -208,6 +208,9 @@ table.fx-spread {
 .fx-sheet :is(td, th) {
   padding-inline: 0.5rem;
 }
+.fx-page .fx-sheet[data-tight] :is(td, th) {
+  padding-inline: 0.28rem;
+}
 .fx-sheet .fx-name .fx-face {
   width: min(calc(var(--row, 2.1rem) - 0.35rem), 2.9rem);
   height: min(calc(var(--row, 2.1rem) - 0.35rem), 2.9rem);
@@ -1700,4 +1703,164 @@ table.fx-spread {
   .fx-page .fx-grid > .fx-devbox:has(+ .fx-peakbox) {
     display: none;
   }
+}
+/* The form for a plan is as high as it needs to be, and the table gets the rest */
+.fx-planform > .fx-panel-body {
+  flex: 0 1 auto;
+}
+:is(.fx-planform, .fx-ownplan) form {
+  margin-top: 0.6rem;
+}
+.fx-ownplan {
+  margin-top: 1.4rem;
+}
+/* A person's strength and weakness, under the role */
+.fx-special > span {
+  display: block;
+  white-space: nowrap;
+}
+.fx-played {
+  display: block;
+}
+@media (max-width: 1180px) {
+  .fx-page .fx-available :is(th, td) {
+    padding-inline: 0.22rem;
+  }
+  .fx-available .fx-face {
+    display: none;
+  }
+}
+
+/* What the staff think of a recall */
+.fx-advice h2,
+.fx-advice p {
+  margin: 0;
+}
+.fx-advice ul {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.6rem 1.4rem;
+}
+.fx-advice li p + p {
+  margin-top: 0.25rem;
+}
+.fx-advice [data-yes] {
+  display: inline-block;
+  min-width: 2.2rem;
+  padding: 0 0.35rem;
+  text-align: center;
+  border: 1px solid currentColor;
+}
+.fx-advice [data-yes="true"] {
+  color: #000;
+  background: #fff;
+}
+.fx-recall {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+/* The draft room: the scouts' boards and what the club needs */
+.fx-opinion {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+.fx-opinion small {
+  color: var(--bl-muted);
+}
+.fx-opinion small[data-alone] {
+  color: #fff;
+  text-decoration: underline;
+}
+.fx-need {
+  padding: 0 0.25rem;
+  border: 1px solid currentColor;
+}
+.fx-needs {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+.fx-needs li > div {
+  display: flex;
+  justify-content: space-between;
+}
+.fx-needs li {
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-needs [data-level="Thin"] strong {
+  padding: 0 0.35rem;
+  color: #000;
+  background: #fff;
+}
+.fx-tradenote {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.fx-pasttrade {
+  table-layout: fixed;
+  width: 100%;
+}
+.fx-pasttrade td {
+  white-space: normal;
+  vertical-align: top;
+}
+.fx-mocknotes {
+  min-height: 0;
+  overflow: auto;
+}
+.fx-panel .fx-mocknotes > * + * {
+  margin-top: 0.7rem;
+}
+.fx-close {
+  display: grid;
+  gap: 0.4rem;
+}
+.fx-close li {
+  display: grid;
+  gap: 0.1rem;
+}
+.fx-went {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.fx-went[data-right] {
+  text-decoration: underline;
+}
+.fx-briefing-answer {
+  background: #ffffff14;
+}
+.fx-briefing-answer > p {
+  padding: 0.7rem 0.9rem 0;
+}
+.fx-briefing-answer > .fx-answer {
+  background: none;
+}
+.fx-briefing-answer .fx-actions > .fx-muted {
+  display: none;
+}
+.fx-counsel {
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+.fx-briefing-answer > .fx-counsel {
+  padding-top: 0.2rem;
+}
+.fx-planoption {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: min(26rem, 100%);
+}
+.fx-planoption label,
+.fx-planoption select {
+  min-width: 0;
+  max-width: 100%;
 }
