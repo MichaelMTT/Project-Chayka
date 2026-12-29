@@ -128,7 +128,11 @@ export function keepOwn(l: League) {
       if (p.request) continue;
       if (club.plan === "Rebuilding" && age > 28) keep -= 0.25;
       const ask = asks(l, p, club.id);
-      if (l.config.nhlRules && isStar(p) && club.plan !== "Rebuilding") keep = Math.max(keep, 0.96);
+      // Leave room for arbitration, offer sheets and testing unrestricted free agency.
+      if (l.config.nhlRules) {
+        if (restricted(l, p)) keep = Math.min(keep, 0.8);
+        else if (isStar(p) && club.plan !== "Rebuilding") keep = clamp(keep, 0.75, 0.86);
+      }
       const rest = Math.max(0, l.config.roster - 3 - count) * l.config.minimum * 1.5;
       if (roll(l) >= keep || pay + ask.salary + rest > l.config.cap * 0.97) continue;
       sign(

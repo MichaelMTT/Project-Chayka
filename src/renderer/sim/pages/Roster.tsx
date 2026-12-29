@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { affiliateLineup, affiliateTable, setAffiliateLines } from "../franchise/affiliate.mts";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import {
   ageOf,
@@ -75,6 +76,48 @@ const sheet = (p: Player): PlayerSheet => ({
   shoots: p.shoots,
   ratings: p.ratings,
 });
+function Affiliate({ l }: { l: League }) {
+  const [editing, setEditing] = useState(false);
+  const table = affiliateTable(l);
+  const record = table.find((r) => r.clubId === l.user)!;
+  const { players, lines, missing } = affiliateLineup(l, l.user);
+  const signed = players.filter((p) => l.players[p.id]);
+  const dressed = [...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies];
+  const fill = dressed.filter((id) => !l.players[id]).length;
+  return (
+    <>
+      <div className="fx-actions">
+        <button onClick={() => setEditing(!editing)}>
+          {editing ? "Affiliate roster" : "Edit affiliate lines"}
+        </button>
+        {editing && <button onClick={() => act((n) => setAffiliateLines(n))}>Best lines</button>}
+        <span>
+          {record.w} W · {record.l} L · {record.otl} OT
+          {record.t !== undefined && ` · ${record.t} T`} · {record.pts} pts
+        </span>
+        <span className="fx-muted">
+          {signed.length} available · {fill} tryouts dressed
+        </span>
+      </div>
+      {missing && (
+        <p className="fx-muted">
+          A player is unavailable. Best lines are in use until you edit them or the player returns.
+        </p>
+      )}
+      {editing ? (
+        <Grid cols="minmax(0,1fr)">
+          <LineEditor
+            lines={lines}
+            players={players.map(sheet)}
+            onChange={(x) => act((n) => setAffiliateLines(n, x))}
+          />
+        </Grid>
+      ) : (
+        <Players l={l} list={roster(l, l.user, "minors")} minors />
+      )}
+    </>
+  );
+}
 export function Roster({ l }: { l: League }) {
   const [tab, setTab] = useTab("Roster", tabs);
   const [asking, setAsking] = useState(false);
@@ -109,7 +152,7 @@ export function Roster({ l }: { l: League }) {
       {asking && <RosterPlan l={l} close={() => setAsking(false)} />}
       {tab === "Players" && <Players l={l} list={own} />}
       {tab === "Leaders" && <Leaders l={l} />}
-      {tab === "Affiliate" && <Players l={l} list={roster(l, l.user, "minors")} minors />}
+      {tab === "Affiliate" && <Affiliate l={l} />}
       {tab === "Lines" &&
         (lines ? (
           <>

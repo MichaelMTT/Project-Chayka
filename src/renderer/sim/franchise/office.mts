@@ -210,7 +210,11 @@ function wages(l: League) {
   let players = 0,
     staff = 0;
   for (const p of Object.values(l.players)) {
-    if (p.contract && p.clubId === l.user) players += hit(p);
+    if (p.contract && p.clubId === l.user)
+      players +=
+        p.status === "minors" && p.contract.minorSalary
+          ? Math.round((p.contract.minorSalary * hit(p)) / p.contract.salary)
+          : hit(p);
     for (const r of p.contract?.retained ?? []) if (r.clubId === l.user) players += r.amount;
   }
   for (const s of l.staff) if (s.clubId === l.user) staff += s.salary;
