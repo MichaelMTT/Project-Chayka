@@ -1,5 +1,6 @@
 ### Fixes from playing a full season (J36)
 
+- The best defensemen no longer play on the fourth forward line. A defenseman plays forward only when fewer than 12 forwards can play, and then it is not one of the best six. Other clubs correct their lines in careers you already have. If you saved your own lines, press Best lines on the Roster page.
 - The assistant respects development plans. A player planned for the affiliate is called up only when nobody else can play, and goes back as soon as enough others can.
 - When the club cannot dress a team, the message says which players are missing and what to do. Before, it always asked for 18 skaters and 2 goalies.
 - After you simulate a week or more, the assistant also prepares the roster for a game on the last day.

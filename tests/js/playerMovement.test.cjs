@@ -107,7 +107,8 @@ test("forechecks stand the way their names say", async () => {
 test("a harder forecheck wins more pucks and hits more", async () => {
   const x = await load();
   const n = { won: 0, hits: 0 };
-  for (let seed = 1; seed <= 24; seed++) {
+  // 24 games gave 13 to 152 more hits, depending on the seeds. See docs/validation/M52.md.
+  for (let seed = 1; seed <= 48; seed++) {
     const play = async (forecheck) => {
       const s = x.labGame("league", seed);
       for (const t of s.teams) {
@@ -122,7 +123,7 @@ test("a harder forecheck wins more pucks and hits more", async () => {
     n.won += b.takeaways - a.takeaways;
     n.hits += b.hits - a.hits;
   }
-  assert.ok(n.hits > 24, "hits " + n.hits);
+  assert.ok(n.hits > 48, "hits " + n.hits);
   assert.ok(n.won > 0, "takeaways " + n.won);
 });
 

@@ -27,7 +27,7 @@ const own = (x, l, test) =>
 const forward = (p) => ["C", "LW", "RW"].includes(p.position);
 const veteran = (l, p) => {
   p.birth = `${l.season - 28}-01-01`;
-  p.firstDeal = {age:20,season:l.season-8};
+  p.firstDeal = { age: 20, season: l.season - 8 };
   delete p.contract.entry;
 };
 
@@ -65,7 +65,7 @@ test("a player who needs no waivers goes first, and refusing or keeping one chan
   l.clubs.find((c) => c.id === l.user).lines = null;
   for (const p of all) veteran(l, p);
   const young = x.surplus(all)[0];
-  young.firstDeal = {age:19,season:l.season};
+  young.firstDeal = { age: 19, season: l.season };
   young.contract.entry = true;
   const before = JSON.stringify(l),
     plan = x.rosterPlan(l);
@@ -219,4 +219,65 @@ test("a trade request ends with the contract", async () => {
   const free = all.map((p) => n.players[p.id]).filter((p) => p?.status === "free");
   assert.ok(free.length > 20);
   assert.ok(free.every((p) => !p.request));
+});
+
+test("a star on defence stays there, and crosses over only when forwards run out", async () => {
+  const x = await load(),
+    l = make(x),
+    club = l.clubs.find((c) => c.id === l.user);
+  const back = (p) => p.position.endsWith("D");
+  const star = own(x, l, back).sort((a, b) => x.overall(b) - x.overall(a))[0];
+  for (const k of Object.keys(star.ratings)) star.ratings[k] = 99;
+  const ready = () => own(x, l, (p) => x.available(l, p));
+  const places = (lines) => ({
+    front: lines.forwards.flat().filter((id) => back(l.players[id])),
+    behind: lines.defence.flat().filter((id) => !back(l.players[id])),
+  });
+  // The weakest wingers are bad enough that the old rule moved the star up.
+  const wings = own(x, l, (p) => ["LW", "RW"].includes(p.position));
+  for (const p of wings.slice(0, 4)) for (const k of Object.keys(p.ratings)) p.ratings[k] = 60;
+  let lines = x.autoLines(ready());
+  assert.deepEqual(places(lines), { front: [], behind: [] });
+  assert.ok(lines.defence[0].includes(star.id));
+
+  // A spare defenseman does not take a spot in saved lines while a forward sits out.
+  club.lines = lines;
+  const spareD = own(x, l, back).find((p) => !lines.defence.flat().includes(p.id));
+  assert.ok(spareD);
+  for (const k of Object.keys(spareD.ratings)) spareD.ratings[k] = 95;
+  const out = l.players[lines.forwards[3][0]];
+  out.injury = { description: "Knee", until: x.addDays(l.date, 30) };
+  assert.ok(ready().some((p) => forward(p) && !lines.forwards.flat().includes(p.id)));
+  assert.deepEqual(places(x.repairLines(l, club).lines).front, []);
+
+  // With eleven forwards one defenseman moves up, and it is not one of the best six.
+  club.lines = null;
+  const f = ready().filter(forward);
+  for (const p of f.slice(11)) p.injury = { description: "Knee", until: x.addDays(l.date, 30) };
+  lines = x.autoLines(ready());
+  assert.equal(places(lines).front.length, 1);
+  assert.ok(lines.forwards[3].includes(places(lines).front[0]));
+  assert.ok(lines.defence[0].includes(star.id));
+});
+
+test("other clubs mend old lines with a defenseman at forward, and the user's stay", async () => {
+  const x = await load(),
+    l = make(x);
+  const swap = (club) => {
+    const lines = x.autoLines(x.roster(l, club.id).filter((p) => x.available(l, p)));
+    const [f, d] = [lines.forwards[3][2], lines.defence[0][0]];
+    club.lines = JSON.parse(
+      JSON.stringify(lines).replaceAll(`"${f}"`, '"?"').replaceAll(`"${d}"`, `"${f}"`),
+    );
+    club.lines = JSON.parse(JSON.stringify(club.lines).replaceAll('"?"', `"${d}"`));
+    return d;
+  };
+  const foe = l.clubs.find((c) => c.id !== l.user),
+    own = l.clubs.find((c) => c.id === l.user);
+  const theirs = swap(foe),
+    ours = swap(own);
+  const mended = x.repairLines(l, foe).lines;
+  assert.ok(!mended.forwards.flat().includes(theirs));
+  assert.ok(mended.defence.flat().includes(theirs));
+  assert.equal(x.repairLines(l, own).lines.forwards[3][2], ours);
 });
