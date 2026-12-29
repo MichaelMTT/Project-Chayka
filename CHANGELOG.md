@@ -7,6 +7,7 @@ Earlier versions belong to the Blue Line companion, which is no longer in this r
 ## Unreleased
 
 - [Playoff series results](changes/176-series-outcome.md) (#176).
+- [Keyboard focus after Back](changes/177-focus.md) (#177).
 
 ## 0.5.4-beta.1
 

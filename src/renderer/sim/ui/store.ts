@@ -42,6 +42,7 @@ export const pages = [
 export type Page = (typeof pages)[number];
 /** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
 type Stop = {
+  origin?: WeakRef<Element>;
   page: Page;
   player: string | null;
   game: string | null;
@@ -159,6 +160,9 @@ const visit = (
         player: s.player,
         game: s.game,
         y: window.scrollY,
+        origin: window.document?.activeElement
+          ? new WeakRef(window.document.activeElement)
+          : undefined,
         tab: Object.fromEntries(Object.keys(tab).map((k) => [k, s.tab[k]])),
       },
     ].slice(-30),
@@ -203,7 +207,12 @@ export const back = () => {
     error: "",
     note: "",
   });
-  requestAnimationFrame(() => window.scrollTo(0, last?.y ?? 0));
+  requestAnimationFrame(() => {
+    window.scrollTo(0, last?.y ?? 0);
+    const origin = last?.origin?.deref();
+    if (origin?.isConnected && "focus" in origin && typeof origin.focus === "function")
+      origin.focus({ preventScroll: true });
+  });
 };
 export const freshDeal = (l: League, foe?: string): Deal => ({
   id: "draft",

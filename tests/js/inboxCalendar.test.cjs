@@ -242,9 +242,19 @@ test("Back returns to the inbox and its place from a page, and from a player ope
   s.openPage("Owner");
   assert.deepEqual(now(), ["Owner", null, 1]);
   assert.equal(window.scrollY, 0);
+  let restored = false;
+  window.document = {
+    activeElement: {
+      isConnected: true,
+      focus: () => {
+        restored = true;
+      },
+    },
+  };
   s.openPlayer("p1");
   assert.deepEqual(now(), ["Owner", "p1", 2]);
   s.back();
+  assert.ok(restored, "#177 Back restores keyboard focus to the player button");
   assert.deepEqual(now(), ["Owner", null, 1]);
   s.back();
   assert.deepEqual(now(), ["Inbox", null, 0]);
