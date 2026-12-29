@@ -84,14 +84,21 @@ sheet().querySelector("th button").focus()`);
   assert.ok(before.top > 0 && before.focus && before.lit && before.visible);
   await space();
   const detail = await run(
-    'await until(()=>button("Back"));button("Back").focus();return document.querySelector(".fx-playerpage").innerText',
+    'await until(()=>button("Back"));return document.querySelector(".fx-playerpage").innerText',
   );
   assert.ok(detail.includes(before.name));
+  assert.equal(await run('return document.activeElement === button("Back")'), true);
   await space();
   const after = await run("return context()");
   console.log({ ...after, order: after.order.length });
   assert.deepEqual(after, before);
-  await space();
+  const point = await run(`
+    const b = player().getBoundingClientRect();
+    return {x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2)}`);
+  for (const type of ["mouseDown", "mouseUp"])
+    wc.sendInputEvent({ type, ...point, button: "left", clickCount: 1 });
+  await run('await until(()=>button("Back"));await wait(100)');
+  assert.equal(await run('return document.activeElement === button("Back")'), false);
   assert.ok(
     await run(
       'return document.querySelector(".fx-playerpage")?.innerText.includes(' +

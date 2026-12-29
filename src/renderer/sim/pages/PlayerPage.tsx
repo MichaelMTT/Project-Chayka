@@ -244,7 +244,9 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   return (
     <main className="work fx-page fx-playerpage">
       <div className="fx-actions">
-        <button onClick={back}>Back</button>
+        <button data-player-back onClick={back}>
+          Back
+        </button>
         {working && (
           <>
             <button disabled={!before} onClick={() => switchPlayer(before!.id)}>

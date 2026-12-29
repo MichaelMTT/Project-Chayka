@@ -7,7 +7,7 @@ import { ClubCell } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Badge } from "../ui/PlayerCard";
 import { Empty, Pick, Tabs } from "../ui/parts";
-import { act, openPage, openPlayer, useTab } from "../ui/store";
+import { act, openPage, openPlayerFromButton, useTab } from "../ui/store";
 import { Table } from "../ui/Table";
 import { Available, DraftBoard, DraftClock } from "./DraftBoard";
 import { Boards } from "./DraftRoom";
@@ -136,7 +136,7 @@ function YourPicks({ l }: { l: League }) {
             <span>{t.overall}</span>
             {p && <Badge l={l} p={p} size="small" />}
             {p ? (
-              <button className="fx-name" onClick={() => openPlayer(p.id)}>
+              <button className="fx-name" onClick={(e) => openPlayerFromButton(p.id, e.detail)}>
                 {p.name}, {p.position}
               </button>
             ) : (
@@ -158,7 +158,7 @@ function Latest({ l }: { l: League }) {
           <span>{m.overall}</span>
           <ClubCell l={l} id={m.clubId} />
           {l.players[m.playerId] && <Badge l={l} p={l.players[m.playerId]} size="small" />}
-          <button className="fx-name" onClick={() => openPlayer(m.playerId)}>
+          <button className="fx-name" onClick={(e) => openPlayerFromButton(m.playerId, e.detail)}>
             {l.players[m.playerId]?.name}
           </button>
         </li>
@@ -214,7 +214,7 @@ function Picks({ l }: { l: League }) {
             show: (t) => {
               const p = player(t);
               return p ? (
-                <button className="fx-name" onClick={() => openPlayer(p.id)}>
+                <button className="fx-name" onClick={(e) => openPlayerFromButton(p.id, e.detail)}>
                   {p.name}
                 </button>
               ) : (
@@ -249,7 +249,7 @@ function Before({ l }: { l: League }) {
               <li key={p.id}>
                 <span>{p.drafted!.overall}</span>
                 <Badge l={l} p={p} />
-                <button className="fx-name" onClick={() => openPlayer(p.id)}>
+                <button className="fx-name" onClick={(e) => openPlayerFromButton(p.id, e.detail)}>
                   {p.name}, {p.position}
                 </button>
                 <ClubCell l={l} id={p.drafted!.clubId} />
@@ -281,7 +281,7 @@ function Before({ l }: { l: League }) {
               <li key={r.p.id}>
                 <span>{r.mine}</span>
                 <Badge l={l} p={r.p} />
-                <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
+                <button className="fx-name" onClick={(e) => openPlayerFromButton(r.p.id, e.detail)}>
                   {r.p.name}, {r.p.position}
                 </button>
                 <span title={`Potential estimate, ${r.r.confidence.toLowerCase()} confidence`}>
