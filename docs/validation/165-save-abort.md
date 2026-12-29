@@ -67,5 +67,36 @@ on Space without refocusing. No renderer console errors.
 The test sets the filter and initial focus programmatically. It uses
 Space for sorting, paging, opening the player and going Back. This
 checks navigation within a reopened career. It does not require
-transient list settings to survive an app restart. The keyboard-only
-offseason and Windows checks remain open under #165.
+transient list settings to survive an app restart.
+
+## Keyboard-only offseason after restoring an earlier copy
+
+On 3d7c723, build the game and run
+`node node_modules/electron/cli.js tests/electron/keyboardSummer.cjs --ozone-platform=headless --disable-gpu`.
+Linux Electron 45.8.2 at 1024×768. Advance the eight-club seed 5
+short bracket with the quick engine to May 1, 2027 and seed a temporary
+profile. After setup the test reloads the renderer at the checkpoints
+below and reads committed dates and phases from IndexedDB. All game
+actions use keyboard input without scripted focus or clicks.
+
+1. Tab to Continue and press Space. Save, then use Down on Advance the
+   calendar to reach May 2. Reload. Open Earlier copies and Go back to
+   this. Cancel has focus. Shift+Tab then Space confirms Go back.
+   Check the restoration notice and May 1 save.
+2. Use End on Advance the calendar to reach June 26. The lottery
+   focused Show pick 4. Shift+Tab to Show all, Space, then Space on
+   Continue. Tab to Open Draft and then Finish the draft. Cancel
+   again had focus. Shift+Tab and Space let the assistant complete
+   all 56 picks.
+3. Use End on Advance the calendar at each stop. Free agency opened
+   July 1, with stops July 8, July 14 and September 19. Camp began
+   September 20. The regular season began October 7. Focus fell to
+   BODY on phase transitions and to a heading at intermediate stops.
+   Tab navigation remained usable.
+4. On opening day, forward Tab passed 110 controls without reaching
+   Save. Two reverse tabs reached it. Space saved the career. Reload
+   and Continue reopened Home with October 7, 2027 still committed.
+
+No renderer console errors or calendar alerts. This covers the
+assistant draft path and calendar progression, without manual picks
+or contract negotiations. Native Windows remains unchecked.
