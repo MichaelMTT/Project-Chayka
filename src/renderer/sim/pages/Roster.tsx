@@ -51,6 +51,7 @@ import { Plans } from "../ui/Plans";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
 import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
 import { atPosition } from "../franchise/positions.mts";
+import { heightText, sizeOf } from "../franchise/size.mts";
 import { act, keep, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
@@ -317,6 +318,23 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     value: (r) => r.p.ratings[k],
     show: (r) => <Rating v={r.p.ratings[k]} />,
   }));
+  const about = (p: Player) => (sizeOf(l, p).estimated ? "~" : "");
+  const size: Col<Row>[] = [
+    {
+      key: "height",
+      label: "HT",
+      title: "Height. ~ means estimated",
+      value: (r) => sizeOf(l, r.p).height,
+      show: (r) => about(r.p) + heightText(sizeOf(l, r.p).height),
+    },
+    {
+      key: "weight",
+      label: "WT",
+      title: "Weight in pounds. ~ means estimated",
+      value: (r) => sizeOf(l, r.p).weight,
+      show: (r) => about(r.p) + sizeOf(l, r.p).weight,
+    },
+  ];
   const shown = rows.filter(
     (r) => atPosition(r.p, pos.value) && (kind !== "Skaters" || r.p.position !== "G"),
   );
@@ -365,6 +383,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
                 },
               ]
             : [
+                ...size,
                 {
                   key: "mood",
                   label: "Morale",

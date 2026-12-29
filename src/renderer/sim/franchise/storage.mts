@@ -196,6 +196,13 @@ export function checkLeague(v: unknown): League {
     ) ||
     Object.values(l.players).some(
       (p) =>
+        (p?.height !== undefined &&
+          (!Number.isInteger(p.height) || p.height < 60 || p.height > 84)) ||
+        (p?.weight !== undefined &&
+          (!Number.isInteger(p.weight) || p.weight < 120 || p.weight > 330)),
+    ) ||
+    Object.values(l.players).some(
+      (p) =>
         p?.alternate !== undefined &&
         (p.position === "G" || !["C", "LW", "RW", "LD", "RD"].includes(p.alternate)),
     ) ||

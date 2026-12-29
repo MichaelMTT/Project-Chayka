@@ -30,6 +30,7 @@ import {
 } from "../franchise/morale.mts";
 import { teamOf } from "../franchise/world.mts";
 import { faceOf } from "../franchise/art.mts";
+import { sizeOf, sizeText } from "../franchise/size.mts";
 import { staffJob } from "../franchise/secondCareers.mts";
 import { backText } from "../franchise/medical.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
@@ -130,6 +131,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       </>,
     ],
     [goalie ? "Catches" : "Shoots", p.shoots === "L" ? "Left" : "Right"],
+    ["Size", sizeText(sizeOf(l, p), true)],
     [
       "Drafted",
       p.drafted

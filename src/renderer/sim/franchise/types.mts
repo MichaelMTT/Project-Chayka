@@ -111,6 +111,8 @@ export type Player = {
   position: Position;
   alternate?: Position;
   estimatedRating?: boolean;
+  height?: number;
+  weight?: number;
   shoots: "L" | "R";
   birth: string;
   firstDeal?: { age: number; season: number; eleven?: number };

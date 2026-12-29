@@ -12,6 +12,8 @@ Unpack `Project-Chayka-<version>-portable.zip` and run `Project Chayka.exe`, or 
 
 Careers save on your computer after every change, with earlier copies made each month. See [saving](docs/ARCHITECTURE.md#saving).
 
+The CSV roster template is in Settings under Roster file. Both CSV and JSON rosters accept optional `height` in inches (60 to 84) and `weight` in pounds (120 to 330). CSV height also accepts `6'1"`, `6'1`, `6-1` and `6′1″`. You can supply either measurement on its own.
+
 ### Private beta updates
 
 Install beta.5 manually once. Choose **Connect GitHub for updates** on the Franchise screen and enter the displayed code at github.com/login/device in your browser. Authorize Project Chayka Beta Updates with an account that can read this repository. Windows protects the saved session. No GitHub CLI installation is needed to play or update.
