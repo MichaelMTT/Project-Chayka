@@ -409,6 +409,11 @@ table.fx-spread {
   text-align: left;
   text-overflow: ellipsis;
 }
+.fx-suggestions .fx-name {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .fx-panel .fx-list > li {
   align-items: center;
 }
