@@ -118,6 +118,7 @@ function harness(t, installed = "0.5.4-beta.4") {
         .toString("base64"),
     range: async (_, start) => {
       h.ranges.push(start);
+      h.onRange?.(start);
       return h.corrupt ? Buffer.from("broken") : bodies.get(start);
     },
   };
@@ -159,6 +160,82 @@ test("corruption and cancelled restart leave game running", async (t) => {
   assert.equal(h.launch.length, 0);
   assert.equal(h.quit, false);
 });
+for (const failure of ["connection reset", "disk full"]) {
+  test(
+    failure + " after a verified file cleans only the partial build and allows retry",
+    async (t) => {
+      const h = harness(t);
+      const parent = path.join(h.dir, "Programs", "Project Chayka");
+      const previous = path.join(parent, "build-abc123");
+      fs.mkdirSync(previous, { recursive: true });
+      const preserved = [
+        [path.join(previous, ".complete"), "Project Chayka"],
+        [path.join(previous, "Project Chayka.exe"), "previous"],
+        [path.join(h.root, "Project Chayka.exe"), "same"],
+        [path.join(h.root, "change.js"), "old"],
+        [path.join(h.dir, "career.json"), "career"],
+        [path.join(h.dir, "custom.png"), "custom"],
+      ];
+      for (const [file, content] of preserved) fs.writeFileSync(file, content);
+      const checkPreserved = () => {
+        for (const [file, content] of preserved)
+          assert.equal(fs.readFileSync(file, "utf8"), content);
+      };
+      const [, pkg, change, added] = h.files;
+      let partial,
+        interrupted = false;
+      h.onRange = (offset) => {
+        if (offset !== change.offset) return;
+        partial = path.join(
+          parent,
+          fs.readdirSync(parent).find((n) => n !== path.basename(previous)),
+        );
+        assert.equal(
+          JSON.parse(fs.readFileSync(path.join(partial, pkg.name), "utf8")).version,
+          tagName.slice(1),
+        );
+        assert.equal(fs.existsSync(path.join(partial, ".complete")), false);
+        if (failure === "connection reset") {
+          interrupted = true;
+          throw Object.assign(Error("connection reset"), { code: "ECONNRESET" });
+        }
+      };
+      const write = fs.writeFileSync;
+      const writer = t.mock.method(fs, "writeFileSync", (file, bytes, options) => {
+        if (failure === "disk full" && partial && file === path.join(partial, change.name)) {
+          write(file, bytes.subarray(0, 1), options);
+          interrupted = true;
+          throw Object.assign(Error("disk full"), { code: "ENOSPC" });
+        }
+        return write(file, bytes, options);
+      });
+      await h.action("connect");
+      const result = await h.action("update");
+      writer.mock.restore();
+      assert.equal(interrupted, true);
+      assert.match(result.message, /stopped/);
+      assert.equal(result.busy, false);
+      assert.equal(result.transfer, undefined);
+      assert.deepEqual(h.ranges, [pkg.offset, change.offset]);
+      assert.deepEqual(fs.readdirSync(parent), [path.basename(previous)]);
+      assert.equal(h.shortcut, undefined);
+      assert.deepEqual(h.launch, []);
+      assert.equal(h.quit, false);
+      checkPreserved();
+
+      h.onRange = undefined;
+      h.ranges.length = 0;
+      await h.action("update");
+      assert.deepEqual(h.ranges, [pkg.offset, change.offset, added.offset]);
+      assert.deepEqual(h.launch, [h.shortcut]);
+      assert.equal(h.quit, true);
+      const ready = path.dirname(h.shortcut);
+      assert.equal(fs.readFileSync(path.join(ready, ".complete"), "utf8"), "Project Chayka");
+      assert.equal(fs.readFileSync(path.join(ready, change.name), "utf8"), "new");
+      checkPreserved();
+    },
+  );
+}
 test("changed files only, with additions and removals in the new build", async (t) => {
   const h = harness(t);
   await h.action("connect");
