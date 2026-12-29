@@ -4,6 +4,11 @@ Notes of betas are on their GitHub releases, made from [changes](changes/README.
 
 Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).
 
+## Unreleased
+
+- [Playoff series results](changes/176-series-outcome.md) (#176).
+- [Keyboard focus after Back](changes/177-focus.md) (#177).
+
 ## 0.5.4-beta.1
 
 - Home counts a player on injured reserve once when it calculates average overall.

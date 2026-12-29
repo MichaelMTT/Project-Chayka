@@ -1,3 +1,4 @@
+import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
 import { engine, engineFor } from "../engine/registry.mts";
@@ -41,6 +42,7 @@ export const pages = [
 export type Page = (typeof pages)[number];
 /** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
 type Stop = {
+  origin?: WeakRef<Element>;
   page: Page;
   player: string | null;
   game: string | null;
@@ -116,7 +118,11 @@ export function showRecaps(on: boolean) {
   }
 }
 function recapped(before: League, after: League) {
-  if (!get().recaps) return;
+  if (get().league !== after) return;
+  if (!get().recaps) {
+    if (newSeriesOutcome(before, after)) set({ page: "Home", player: null, game: null, trail: [] });
+    return;
+  }
   set({ recap: recapOf(before, after) });
   window.scrollTo(0, 0);
 }
@@ -154,6 +160,9 @@ const visit = (
         player: s.player,
         game: s.game,
         y: window.scrollY,
+        origin: window.document?.activeElement
+          ? new WeakRef(window.document.activeElement)
+          : undefined,
         tab: Object.fromEntries(Object.keys(tab).map((k) => [k, s.tab[k]])),
       },
     ].slice(-30),
@@ -198,7 +207,12 @@ export const back = () => {
     error: "",
     note: "",
   });
-  requestAnimationFrame(() => window.scrollTo(0, last?.y ?? 0));
+  requestAnimationFrame(() => {
+    window.scrollTo(0, last?.y ?? 0);
+    const origin = last?.origin?.deref();
+    if (origin?.isConnected && "focus" in origin && typeof origin.focus === "function")
+      origin.focus({ preventScroll: true });
+  });
 };
 export const freshDeal = (l: League, foe?: string): Deal => ({
   id: "draft",
@@ -419,7 +433,7 @@ export async function finishGame() {
   } catch (e) {
     set({ error: "The result is saved, but not the replay. " + message(e) });
   } finally {
-    if (get().league === next) recapped(league, next!);
+    recapped(league, next!);
   }
 }
 /** Runs a stored game again, and refuses to show it unless it is the same game. */

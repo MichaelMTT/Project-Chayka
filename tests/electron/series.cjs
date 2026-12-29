@@ -1,0 +1,96 @@
+// After npm run build:game, run electron tests/electron/series.cjs
+const { app, BrowserWindow } = require("electron");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const bracket = require("../fixtures/shortBracket.cjs");
+app.setPath("userData", fs.mkdtempSync(path.join(app.getPath("temp"), "chayka-series-")));
+async function test() {
+  const { l, x } = await bracket();
+  let a = l;
+  for (
+    let i = 0;
+    i < 20 && !(a.series.at(-1).round === 2 && a.series.at(-1).wins.join() === "1,1");
+    i++
+  ) {
+    a = (await x.advance(a, x.quickEngine, "day")).league;
+  }
+  if (!a.schedule.some((g) => !g.result && g.date === a.date))
+    a = (await x.advance(a, x.quickEngine, "day")).league;
+  assert.equal(a.series.at(-1).round, 2);
+  const errors = [];
+  for (const recaps of ["off", "on"])
+    for (const watched of [false, true]) {
+      a.user = a.series.at(-1).clubs[watched ? 1 : 0];
+      console.log("Testing", recaps, watched);
+      const win = new BrowserWindow({
+        width: 1024,
+        height: 768,
+        useContentSize: true,
+        webPreferences: { partition: "series-" + recaps + watched, backgroundThrottling: false },
+      });
+      const wc = win.webContents;
+      wc.on("console-message", (e) => {
+        if (e.level === "error") errors.push(e.message);
+      });
+      const run = (code) => wc.executeJavaScript(`(async()=>{${code}})()`);
+      const load = async () => {
+        await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
+        await run(`
+window.wait=ms=>new Promise(r=>setTimeout(r,ms));
+window.until=async f=>{for(let i=0;i<300;i++){if(f())return;await wait(100)}throw Error(document.body.innerText.slice(0,500))};
+window.press=async t=>{const find=()=>[...document.querySelectorAll("button")].find(b=>b.offsetParent&&!b.disabled&&b.textContent.trim()===t);await until(find);find().click();await wait(100)};
+window.result=()=>[...document.querySelectorAll('[aria-label="Series result"]')].filter(b=>b.offsetParent);
+await until(()=>document.querySelector(".fx-start")&&(document.body.innerText.includes("No careers yet")||document.body.innerText.includes("Continue")));
+`);
+      };
+      await load();
+      await run(`
+await new Promise((resolve,reject)=>{const req=indexedDB.open("project-chayka",1);req.onsuccess=()=>{const t=req.result.transaction("careers","readwrite");t.objectStore("careers").add(${JSON.stringify(a)});t.oncomplete=()=>resolve();t.onabort=()=>reject(Error("storage"));}});
+localStorage.setItem("project-chayka-recap","${recaps}");
+localStorage.setItem("blue-line-match-playback",JSON.stringify({mode:"Instant"}));`);
+      await load();
+      await run('await press("Continue");await press("Calendar")');
+      if (watched)
+        await run('await press("Watch game");await press("Play");await press("Record result")');
+      else
+        await run(
+          `const s=document.querySelector('select[aria-label="Advance the calendar"]');s.value="day";s.dispatchEvent(new Event("change",{bubbles:true}))`,
+        );
+      const read = () => run(`await until(()=>result().length===1);return result()[0].innerText`);
+      const text = await read();
+      assert.match(text, /Champions|Lost the final/);
+      assert.match(text, /Game 3/);
+      assert.match(text, /Season review/);
+      assert.match(text, /Draft/);
+      assert.equal(
+        await run("return !!document.querySelector('.fx-home')?.offsetParent"),
+        recaps === "off",
+      );
+      await run("result()[0].querySelector('button').focus()");
+      for (const keyCode of ["Tab", "Space"]) {
+        for (const type of ["keyDown", "keyUp"]) wc.sendInputEvent({ type, keyCode });
+        await run("await wait(150)");
+        if (keyCode === "Tab")
+          assert.equal(await run("return document.activeElement.textContent"), "Bracket");
+      }
+      await run('await until(()=>document.querySelector(".fx-bracket"))');
+      await load();
+      await run('await press("Continue")');
+      assert.equal(await read(), text);
+      console.log(recaps, watched, text.split("\n")[0]);
+      win.destroy();
+    }
+  assert.deepEqual(errors, []);
+}
+app.on("window-all-closed", () => {});
+app
+  .whenReady()
+  .then(test)
+  .then(
+    () => app.exit(0),
+    (e) => {
+      console.error(e);
+      app.exit(1);
+    },
+  );
