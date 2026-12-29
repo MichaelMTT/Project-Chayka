@@ -1,0 +1,84 @@
+{
+  "date": "2033-04-18",
+  "playoffs": true,
+  "version": "0.17.0",
+  "leagueSeed": 26,
+  "firstSeed": 360000,
+  "gamesPerOpponent": 400,
+  "summary": [
+    {
+      "opponent": "MTL",
+      "toronto": {
+        "min": 15,
+        "p05": 21,
+        "median": 30,
+        "p95": 41,
+        "max": 57,
+        "mean": 30.4275
+      },
+      "against": {
+        "min": 10,
+        "p05": 19,
+        "median": 29,
+        "p95": 40,
+        "max": 52,
+        "mean": 29.045
+      },
+      "gap": {
+        "min": 0,
+        "p05": 1,
+        "median": 6,
+        "p95": 17,
+        "max": 34,
+        "mean": 7.2625
+      },
+      "largestGap": {
+        "seed": 360336,
+        "shots": [
+          51,
+          17
+        ],
+        "finish": "OT"
+      },
+      "atLeast39Apart": 0,
+      "atLeast20Apart": 15
+    },
+    {
+      "opponent": "CHI",
+      "toronto": {
+        "min": 16,
+        "p05": 20,
+        "median": 29,
+        "p95": 41,
+        "max": 50,
+        "mean": 29.585
+      },
+      "against": {
+        "min": 17,
+        "p05": 26,
+        "median": 36,
+        "p95": 47,
+        "max": 68,
+        "mean": 36.15
+      },
+      "gap": {
+        "min": 0,
+        "p05": 1,
+        "median": 8,
+        "p95": 21,
+        "max": 35,
+        "mean": 9.12
+      },
+      "largestGap": {
+        "seed": 360745,
+        "shots": [
+          18,
+          53
+        ],
+        "finish": "REG"
+      },
+      "atLeast39Apart": 0,
+      "atLeast20Apart": 30
+    }
+  ]
+}

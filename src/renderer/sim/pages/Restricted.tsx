@@ -9,7 +9,7 @@ import {
   quality,
   shortDate,
 } from "../franchise/core.mts";
-import { asks, payroll, restricted, sheetTerm, talksWith } from "../franchise/market.mts";
+import { asks, payroll, restricted, sheetTerm, talksWith, fullBook } from "../franchise/market.mts";
 import {
   answerAward,
   answerSheet,
@@ -307,7 +307,11 @@ export function OfferSheets({ l }: { l: League }) {
         rows={list.map((x) => ({ p: x, ask: asks(l, x, l.user) }))}
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
-        empty="No restricted free agents are open to an offer."
+        empty={
+          fullBook(l, l.user)
+            ? "All 50 contract slots are committed. Move a contract to make an offer."
+            : "No eligible players remain. Check on July 1 before signings and arbitration."
+        }
         cols={[
           nameCol(l),
           clubCol(l),

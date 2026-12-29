@@ -381,6 +381,16 @@ export function canTalk(l: League, p: Player, clubId: string): string | null {
     return `Talks are off until ${shortDate(l.talks[p.id].until)}.`;
   return null;
 }
+/** A depth free agent can take an affiliate assignment at a separate cash rate. */
+export const twoWayEligible = (l: League, p: Player) =>
+  p.status === "free" &&
+  !p.clubId &&
+  healthy(l, p) &&
+  !p.suspension &&
+  quality(p) < rated.regular &&
+  ageOf(l, p) >= 18;
+export const affiliateSalary = (salary: number) => Math.round(salary * 0.25);
+
 export function offerContract(
   l: League,
   playerId: string,
@@ -403,7 +413,12 @@ export function offerContract(
   if (offer.promise && (entry || !promiseKinds(p).includes(offer.promise)))
     throw Error("That cannot be promised to this player.");
   const cap = payroll(l, clubId);
-  if (!extension && !entry) {
+  if (offer.twoWay) {
+    if (!twoWayEligible(l, p) || offer.promise || offer.clause)
+      throw Error("Choose an unsigned depth player without a promise or clause.");
+    if (Math.max(0, offer.salary - buried) > cap.space)
+      throw Error("Clear cap space for the affiliate charge.");
+  } else if (!extension && !entry) {
     if (offer.salary > cap.space)
       throw Error(`That is ${money(offer.salary - cap.space)} over your cap space.`);
     if (cap.count >= l.config.roster)
@@ -427,6 +442,11 @@ export function offerContract(
     return {
       league: change(l, (n) => {
         sign(n, n.players[playerId], clubId, offer, extension);
+        if (offer.twoWay) {
+          const player = n.players[playerId];
+          player.contract!.minorSalary = affiliateSalary(offer.salary);
+          toMinors(n, player);
+        }
         noteTalks(n, n.players[playerId], r, entry);
         recordOffer(n, playerId, { ...said, answer: "accept" });
       }),
@@ -689,6 +709,7 @@ export function youthBias(l: League, id: string) {
     ? trait(l.config.seed + ":" + id, 983) * 2 - 1
     : 0;
 }
+/** Whether a GM shops the player voluntarily. Unsolicited offers always get a price. */
 export function availableForTrade(l: League, p: Player) {
   if (!l.config.nhlRules || p.clubId === l.user || p.request || !p.clubId) return true;
   if (l.config.clubIdentity) {
@@ -1026,13 +1047,19 @@ export function judge(l: League, d: Deal): Verdict {
     care = ratingOnly.has(b)
       ? 0
       : { Contending: 0.22, Building: 0.12, Rebuilding: 0 }[clubOf(l, b).plan];
+  // A core player's replacement cost is separate from the package discount.
+  // Apply it to each outgoing player so adding a throw-in cannot dilute the price.
+  const core = d.players[1].map((id) => l.players[id]).filter((p) => !availableForTrade(l, p));
+  const premium = core.reduce((sum, p) => {
+    const rate = isStar(p) ? clamp(0.35 + (overall(p) - 88) * 0.012, 0.35, 0.48) : 0.25;
+    return sum + Math.max(1, playerValue(l, p, b)) * rate;
+  }, 0);
   const give = value(1, b) + burden + Math.max(0, -swing) * care,
     get = value(0, b) + Math.max(0, swing) * care * 0.4,
-    asking = give * 1.04 + 0.3;
+    asking = give * 1.04 + 0.3 + premium;
   // Club fit and a disappearing trade request must not let a GM buy an asset
   // from one club and immediately sell it to another for more. Use the same
   // undiscounted price on both legs, independent of who currently holds it.
-  const protectedStar = d.players[1].find((id) => !availableForTrade(l, l.players[id]));
   const need =
     l.config.nhlRules && a === l.user
       ? Math.max(asking, get + value(1, null) - value(0, null))
@@ -1041,8 +1068,8 @@ export function judge(l: League, d: Deal): Verdict {
   const hole = gap > 0 && -swing * care > gap * 0.5;
   const text = problems.length
     ? problems[0]
-    : protectedStar
-      ? `${l.players[protectedStar].name} is part of the club’s core.`
+    : core.length && gap > need * 0.12
+      ? `They build around ${core[0].name}. Offer a leading player and high picks.`
       : gap <= 0
         ? `${clubName(clubOf(l, b))} would accept.`
         : gap < need * 0.12
@@ -1051,7 +1078,7 @@ export function judge(l: League, d: Deal): Verdict {
             ? `${clubName(clubOf(l, b))} want clearly more for this.`
             : `${clubName(clubOf(l, b))} are not interested at this price.`;
   return {
-    ok: !problems.length && !protectedStar && gap <= 0,
+    ok: !problems.length && gap <= 0,
     problems: [...new Set(problems)],
     fixes: fixes.filter((x, i) => fixes.findIndex((y) => y.id === x.id) === i),
     caps,
@@ -1283,6 +1310,7 @@ function bid(l: League, p: Player, clubId: string, terms: Terms) {
   };
   if (old && (old.clubId === clubId || scoreOf(l, p, next) <= scoreOf(l, p, old))) return;
   l.bids = [...(l.bids ?? []).filter((b) => b !== old), next];
+  if (!courted(l, p)) return;
   tell(
     l,
     "Contract",
@@ -1298,21 +1326,24 @@ export function settleBids(l: League) {
     if (p?.status === "free" && l.date < b.until) continue;
     l.bids = l.bids!.filter((x) => x !== b);
     if (p?.status !== "free") continue;
+    const notify = !!l.talks[p.id]?.on;
     const cap = payroll(l, b.clubId),
       name = clubName(clubOf(l, b.clubId));
     if (b.salary > cap.space || cap.count >= l.config.roster || fullBook(l, b.clubId)) {
-      tell(l, "Contract", `${p.name} is still available`, `${name} withdrew their offer.`, p.id);
+      if (notify)
+        tell(l, "Contract", `${p.name} is still available`, `${name} withdrew their offer.`, p.id);
       continue;
     }
     const { salary, years, clause } = b;
     sign(l, p, b.clubId, { salary, years, ...(clause && { clause }) });
-    tell(
-      l,
-      "Contract",
-      `${p.name} signs elsewhere`,
-      `${name} get the player for ${money(salary)} over ${years} year${years > 1 ? "s" : ""}.`,
-      p.id,
-    );
+    if (notify)
+      tell(
+        l,
+        "Contract",
+        `${p.name} signs elsewhere`,
+        `${name} get the player for ${money(salary)} over ${years} year${years > 1 ? "s" : ""}.`,
+        p.id,
+      );
   }
 }
 const signWith = (l: League, p: Player, clubId: string, terms: Terms) => sign(l, p, clubId, terms);
@@ -1368,7 +1399,10 @@ export function clubsShop(l: League, tries: number, only?: string) {
     const ask = asks(l, best, club.id);
     const years = clamp(ask.years - Number(roll(l) < 0.35), 1, 8);
     // A free agent the user talks to hears both clubs. With a full roster the club looks elsewhere.
-    const waits = courted(l, best) || !!bidFor(l, best.id);
+    const waits =
+      (l.phase === "Free agency" && l.date === seasonDates(l.season).market) ||
+      courted(l, best) ||
+      !!bidFor(l, best.id);
     if (waits && spots <= 0) continue;
     if (spots <= 0) {
       const last = depth[group(best.position)].at(-1);
@@ -1516,6 +1550,7 @@ export function dealText(l: League, p: Player): string {
     ...(c.next ? [`then ${money(c.next.salary)} × ${c.next.years}`] : []),
     `ends ${ends}, ${age < 27 ? "restricted" : "unrestricted"}`,
     ...(c.entry ? ["entry level"] : []),
+    ...(c.minorSalary ? ["two-way · " + money(c.minorSalary) + " with the affiliate"] : []),
     ...(c.clause ? [clauseText(l, p).replace(/^\w/, (x) => x.toLowerCase())] : []),
     ...(c.retained ?? []).map((r) => `${clubOf(l, r.clubId).short} pay ${money(r.amount)}`),
   ].join(", ");

@@ -1,0 +1,84 @@
+{
+  "date": "2026-10-07",
+  "playoffs": false,
+  "version": "0.17.0",
+  "leagueSeed": 26,
+  "firstSeed": 360000,
+  "gamesPerOpponent": 400,
+  "summary": [
+    {
+      "opponent": "MTL",
+      "toronto": {
+        "min": 11,
+        "p05": 16,
+        "median": 26,
+        "p95": 36,
+        "max": 43,
+        "mean": 25.8875
+      },
+      "against": {
+        "min": 7,
+        "p05": 19,
+        "median": 28,
+        "p95": 37,
+        "max": 47,
+        "mean": 27.67
+      },
+      "gap": {
+        "min": 0,
+        "p05": 1,
+        "median": 6,
+        "p95": 18,
+        "max": 30,
+        "mean": 6.7225
+      },
+      "largestGap": {
+        "seed": 360218,
+        "shots": [
+          11,
+          41
+        ],
+        "finish": "REG"
+      },
+      "atLeast39Apart": 0,
+      "atLeast20Apart": 15
+    },
+    {
+      "opponent": "CHI",
+      "toronto": {
+        "min": 15,
+        "p05": 20,
+        "median": 29,
+        "p95": 40,
+        "max": 54,
+        "mean": 29.4625
+      },
+      "against": {
+        "min": 11,
+        "p05": 18,
+        "median": 27,
+        "p95": 36,
+        "max": 46,
+        "mean": 27.3275
+      },
+      "gap": {
+        "min": 0,
+        "p05": 1,
+        "median": 6,
+        "p95": 17,
+        "max": 31,
+        "mean": 7.12
+      },
+      "largestGap": {
+        "seed": 360553,
+        "shots": [
+          54,
+          23
+        ],
+        "finish": "SO"
+      },
+      "atLeast39Apart": 0,
+      "atLeast20Apart": 11
+    }
+  ]
+}

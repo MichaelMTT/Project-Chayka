@@ -62,6 +62,7 @@ export type Clause = {
   from?: number;
 };
 export type Contract = {
+  minorSalary?: number;
   salary: number;
   /** Published opening cap hit before simulation adjustments. Zero marks a simulated deal. */
   openingHit?: number;
@@ -572,7 +573,7 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
-  schema: 11;
+  schema: 12;
   id: string;
   config: Config;
   /** Where the roster came from */
@@ -598,7 +599,7 @@ export type League = {
   sheets: Sheet[];
   conditions: Condition[];
   /** Clubs' affiliates play each other under their club's id */
-  affiliate: { schedule: AffiliateGame[]; stats: Record<string, SeasonLine> };
+  affiliate: { lines?: Lines; schedule: AffiliateGame[]; stats: Record<string, SeasonLine> };
   waivers: { playerId: string; clubId: string; date: string; claims: string[] }[];
   /** Offers waiting for the user */
   offers: Deal[];

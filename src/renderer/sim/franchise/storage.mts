@@ -1,4 +1,5 @@
 import { validNotes } from "./agents.mts";
+import { validAffiliateLines } from "./affiliate.mts";
 import { validOffers } from "./offers.mts";
 import { validPastTrades } from "./pastTrades.mts";
 import { validSecondCareers } from "./secondCareers.mts";
@@ -213,6 +214,14 @@ export function checkLeague(v: unknown): League {
     ) ||
     !l.scouting ||
     !l.affiliate ||
+    (l.affiliate.lines !== undefined && !validAffiliateLines(l.affiliate.lines)) ||
+    Object.values(l.players).some((p) => {
+      const c = p?.contract;
+      return (
+        c?.minorSalary !== undefined &&
+        (!Number.isSafeInteger(c.minorSalary) || c.minorSalary <= 0 || c.minorSalary >= c.salary)
+      );
+    }) ||
     !Number.isInteger(l.rng) ||
     !/^\d{4}-\d\d-\d\d$/.test(l.date)
   )
