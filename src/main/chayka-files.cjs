@@ -108,21 +108,52 @@ function manifest(text, version) {
     throw Error("Incomplete file index");
   return data.files;
 }
-function digest(file) {
-  const fd = fs.openSync(file, "r"),
-    h = createHash("sha256"),
-    buf = Buffer.allocUnsafe(256 * 1024);
+// This receipt is only a download estimate. Never use it to authorize reuse.
+function estimate(root, files) {
+  const receipt = ".chayka-inventory.gz";
   try {
+    const file = path.join(root, receipt);
+    const info = fs.lstatSync(file);
+    if (!info.isFile() || info.size > 16 * 1024 * 1024) return null;
+    const bytes = fs.readFileSync(file);
+    const entries = JSON.parse(gunzipSync(bytes, { maxOutputLength: 16 * 1024 * 1024 }));
+    const installed = new Map();
+    for (const [name, sha] of entries) {
+      const key = safe(name.replaceAll("\\", "/"));
+      if (installed.has(key) || !/^[a-f0-9]{64}$/.test(sha)) return null;
+      installed.set(key, sha);
+    }
+    installed.set(receipt, hash(bytes));
+    return files.filter((e) => installed.get(e.name) !== e.sha);
+  } catch {
+    return null;
+  }
+}
+function matches(file, entry, buf) {
+  const fd = fs.openSync(file, "r"),
+    h = createHash("sha256");
+  try {
+    if (entry.size <= buf.length) {
+      const bytes = buf.subarray(0, entry.size);
+      let offset = 0;
+      while (offset < bytes.length) {
+        const read = fs.readSync(fd, bytes, offset, bytes.length - offset);
+        if (!read) return false;
+        offset += read;
+      }
+      return h.update(bytes).digest("hex") === entry.sha;
+    }
     let n;
     while ((n = fs.readSync(fd, buf)) > 0) h.update(buf.subarray(0, n));
-    return h.digest("hex");
+    return h.digest("hex") === entry.sha;
   } finally {
     fs.closeSync(fd);
   }
 }
 // Stage beside the other installed builds. Never alter the running game or career data.
 function reuse(root, stage, files) {
-  const missing = [],
+  const buf = Buffer.allocUnsafe(256 * 1024),
+    missing = [],
     dirs = new Set();
   for (const e of files) {
     const src = path.join(root, safe(e.name)),
@@ -133,16 +164,23 @@ function reuse(root, stage, files) {
       dirs.add(dir);
     }
     const info = fs.lstatSync(src, { throwIfNoEntry: false });
-    if (!info?.isFile() || info.size !== e.size || digest(src) !== e.sha) {
+    if (!info?.isFile() || info.size !== e.size || !matches(src, e, buf)) {
       missing.push(e);
       continue;
     }
-    fs.copyFileSync(src, dest, fs.constants.COPYFILE_EXCL);
+    // Write the exact bytes just verified without reopening small assets.
+    if (e.size <= buf.length)
+      fs.writeFileSync(dest, buf.subarray(0, e.size), { flag: "wx", mode: info.mode & 0o777 });
+    else fs.copyFileSync(src, dest, fs.constants.COPYFILE_EXCL);
   }
   return missing;
 }
 if (!isMainThread && workerData?.chaykaScan)
-  parentPort.postMessage(reuse(workerData.root, workerData.stage, workerData.files));
+  parentPort.postMessage(
+    workerData.stage === null
+      ? estimate(workerData.root, workerData.files)
+      : reuse(workerData.root, workerData.stage, workerData.files),
+  );
 function scan(root, stage, files) {
   return new Promise((resolve, reject) => {
     const w = new Worker(__filename, { workerData: { chaykaScan: true, root, stage, files } });
@@ -151,14 +189,19 @@ function scan(root, stage, files) {
     w.once("exit", () => reject(Error("Scan stopped")));
   });
 }
-async function stageUpdate({ root, parent, files, version, range, approve, progress }) {
+async function stageUpdate({ root, parent, files, version, range, approve, preview, progress }) {
+  const totalBytes = (entries) => entries.reduce((s, e) => s + e.length, 0);
+  const plan = preview ? await scan(root, null, files) : null;
+  if (plan && !(await preview(plan.length, totalBytes(plan)))) return null;
   fs.mkdirSync(parent, { recursive: true });
   const stage = fs.mkdtempSync(path.join(parent, "build-"));
   let complete = false;
   try {
     const changed = await scan(root, stage, files);
-    const total = changed.reduce((s, e) => s + e.length, 0);
-    if (!(await approve(changed.length, total))) return null;
+    const total = totalBytes(changed);
+    const confirmed =
+      plan && plan.length === changed.length && plan.every((e, i) => e.name === changed[i].name);
+    if (!(await approve(changed.length, total, confirmed))) return null;
     let done = 0;
     for (const e of changed) {
       const bytes = e.length ? await range(e.offset, e.length) : Buffer.alloc(0);
