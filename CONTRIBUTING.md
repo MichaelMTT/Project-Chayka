@@ -1,8 +1,11 @@
 # Contributing
 
-1. Follow the [team plan](docs/TEAM_PLAN.md): one focused session, one branch `<you>/<session>-<topic>` from the newest `main`, one pull request.
-2. Put code where the [architecture](docs/ARCHITECTURE.md) says it belongs. Keep one page or component per file and keep `franchise` free of React.
-3. Add a file to [changes](changes/README.md) and run `node scripts/release-check.mjs`. It runs the types, tests and smoke test, opens older careers and tries other open pull requests.
-4. Open a pull request with what changed, how you tested it and what you could not test.
+jsim19 leads planned work and release batches. Michael handles individual bug fixes.
 
-Never commit credentials or machine paths.
+1. Use the [team plan](docs/TEAM_PLAN.md) for ownership and order. Branch from current main as owner/session-topic. Keep each pull request focused.
+2. Follow the [architecture](docs/ARCHITECTURE.md). Reproduce the problem, add a regression check and describe the before and after results.
+3. Run `npm run check` for TypeScript, control flow, skill sync and formatting. Use `npm run format` to fix layout. Run `npm run test:js` and add `npm run smoke` for startup, storage or UI changes.
+4. Add a [change note](changes/README.md). After committing, run `node scripts/release-check.mjs --quick` for earlier careers, engine compatibility and overlapping PRs. Report gaps and warnings.
+5. PR CI builds and tests the proposed merge. Main repeats the lightweight checks. Use PRs for product changes. Group related changes into a tester release with a stated test scenario. Publish runs the complete validation on main and packages the renderer it tested.
+
+Keep credentials, personal paths and the supplied asset folder out of Git.

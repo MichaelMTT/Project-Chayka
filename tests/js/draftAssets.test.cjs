@@ -110,3 +110,15 @@ test("M44: a duplicate pick cannot be loaded and preset challenges keep their ho
   assert.throws(() => x.checkLeague(l), /duplicated/);
   assert.equal(x.challengeConfig().draftHorizon, undefined);
 });
+
+test("offer candidates exclude promised, spent and other clubs' picks without reordering", async () => {
+  const { unlockedPicks } = await import("../../src/renderer/sim/franchise/draftInventory.mts");
+  const x = await load();
+  const l = start(x);
+  const own = l.picks.filter((p) => p.owner === l.user);
+  l.conditions = [{ pick: own[0].id, otherwise: own[2].id }];
+  l.sheets = [{ picks: [own[3].id] }];
+  l.draft = { made: [{ pickId: own[4].id }] };
+  assert.deepEqual(unlockedPicks(l, l.user), [own[1], ...own.slice(5)]);
+  assert.deepEqual([...x.lockedPicks(l)], [own[0].id, own[2].id, own[3].id, own[4].id]);
+});

@@ -21,9 +21,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build:game
-      - run: npm run test:js
+      - run: npm run check
+      - name: Build and test the proposed merge
+        if: github.event_name == 'pull_request'
+        run: |
+          npm exec -- vite build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run test:js
       - name: Earlier careers, the match engine and other open pull requests
+        if: github.event_name == 'pull_request'
         run: node scripts/release-check.mjs --quick
         env:
           GH_TOKEN: ${{ github.token }}

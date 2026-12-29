@@ -10,11 +10,19 @@
 
 `packaging/package_native.mjs` stops when it finds a file it does not expect.
 
+## Distribution review
+
+The source table above covers generated content and dependencies. The supplied folder is a separate collection. The December 28 local inventory contains 17,266 portraits, 525 logos, 58 flags and 12 CSV files. Source and redistribution evidence remain unverified for each group. File hashes establish identity only.
+
+Before wider distribution, record the owner, source URL or agreement, acquisition date, redistribution scope and required attribution for each collection. Track exceptions by relative path. Replace or omit material without clearance and verify a clean offline start. Windows builds are unsigned. Check the installer and portable app signatures before describing any build as signed.
+
+Keep the folder out of Git. After review, stage a dedicated versioned ZIP containing only the Chayka Assets directory. Pin its tag, name, archive digest and extracted inventory together. Test a clean restore and both Windows packages before retiring the current source.
+
 ## Your own pictures
 
 Every Windows installer and portable ZIP includes the same 17,861 files (12 CSV tables and 17,849 images). The game works offline after installation.
 
-For a fresh development checkout on Windows, run `npm ci`, sign in with `gh auth login` if needed, then run `npm run assets`. Packaging runs the same check automatically. Without a local folder, the script uses `release/Project-Chayka-0.5.4-beta.1-portable.zip` if present, otherwise it downloads that file from the private beta.1 release. Keep that release available. The script verifies the archive and extracts only Chayka Assets.
+For a fresh development checkout on Windows, run `npm ci`, sign in with `gh auth login` if needed, then run `npm run assets`. Packaging runs the same check automatically. Without a local folder, the script uses `release/Project-Chayka-0.5.4-beta.1-portable.zip` if present, otherwise it downloads that file from the pinned beta.1 release. Keep that release available. The script verifies the archive and extracts only Chayka Assets.
 
 The build checks paths and file contents against the shared set before and after copying. An altered folder stops the build. Move your modified folder aside before restoring the original. Choose a separate working folder in Settings for experiments. To adopt a new set, publish a versioned source archive, update the archive and inventory hashes in `packaging/assets.mjs` and test a clean restore before merging.
 
