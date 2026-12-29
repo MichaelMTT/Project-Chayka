@@ -330,6 +330,15 @@ function Finder({ l }: { l: League }) {
 }
 function Advance({ l }: { l: League }) {
   const busy = useFranchise((s) => s.busy);
+  const calendar = useRef<HTMLSelectElement>(null);
+  const returnToCalendar = useRef(false);
+  // Stop replaces the picker during simulation. Leave lottery and recap focus alone.
+  useEffect(() => {
+    if (busy || !returnToCalendar.current) return;
+    returnToCalendar.current = false;
+    if (document.activeElement === document.body && !calendar.current?.disabled)
+      calendar.current?.focus({ preventScroll: true });
+  }, [busy, l]);
   const stop = blocker(l),
     today = userGame(l),
     // Over a week or more the assistant looks after the roster before each game.
@@ -359,10 +368,14 @@ function Advance({ l }: { l: League }) {
         </button>
       )}
       <select
+        ref={calendar}
         aria-label="Advance the calendar"
         value=""
         disabled={!!long}
-        onChange={(e) => void moveOn(e.target.value as "day")}
+        onChange={(e) => {
+          returnToCalendar.current = e.currentTarget.matches(":focus-visible");
+          void moveOn(e.target.value as "day");
+        }}
       >
         <option value="">Advance</option>
         <option value="day" disabled={!!stop}>
