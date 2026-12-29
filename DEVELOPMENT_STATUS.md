@@ -4,6 +4,8 @@ December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is
 
 ## Next for jsim19
 
+Playtest follow-up is in the [UI review](docs/validation/ui-review.md). #176 covers playoff outcomes. Run #177 alongside #170. Source review only so far. All 35 queue rows validated.
+
 1. Integrate michael/repository-cleanup through a PR. Reconciled with beta.36 on 90bfa1b. See [jsim19’s playtest and checks](https://github.com/MichaelMTT/Project-Chayka/blob/90bfa1b/DEVELOPMENT_STATUS.md).
 2. Integrate michael/M33-contract-audit at 1b917f8 separately. Keep this handoff when resolving status. The other trial conflict was in finishLeague in create.mts. Preserve the M33 early exit and the buffered clamp for generated starts.
 3. Fix Home's expiring count before promoting M33. On supplied seed 26 the trial merge counted 33 signed extensions across 22 clubs as expiring. The contract evidence still has five estimated balances and 263 active deals to cross-check. M53 and M54 are next if external evidence blocks progress.

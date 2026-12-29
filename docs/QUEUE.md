@@ -39,3 +39,5 @@ Start with Saves. Run the durability baseline early and repeat before release. T
 | [#171](https://github.com/MichaelMTT/Project-Chayka/issues/171) | Design | - | Finance · Decide scope for CPU club finances |
 | [#172](https://github.com/MichaelMTT/Project-Chayka/issues/172) | Export | - | Exports · Check roster export contract fidelity |
 | [#1](https://github.com/MichaelMTT/Project-Chayka/issues/1) | Realism | - | BL-001 · Validate ratings and long-term player supply |
+| [#176](https://github.com/MichaelMTT/Project-Chayka/issues/176) | Viewer | - | Playoffs · Show the series outcome and next step |
+| [#177](https://github.com/MichaelMTT/Project-Chayka/issues/177) | Playtest | - | UI · [Audit screens and seasonal transitions](validation/ui-review.md) |
