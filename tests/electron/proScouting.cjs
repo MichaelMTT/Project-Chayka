@@ -263,11 +263,12 @@ async function test() {
   await show("player", folder ? ".fx-card-art img.fx-face" : ".fx-card-art canvas[data-drawn]");
   if (!folder) {
     await run(
-      'await press("Front Office"); await press("Staff");await until(()=>button("Create your coach"))',
+      'await press("Front Office"); await press("Staff");await until(()=>document.querySelector(".fx-staff"));if(button("Create your coach"))throw Error("Unexpected coach creator")',
     );
     await show("staff", ".fx-staff canvas[data-drawn]", 2);
-    await run('await press("Create your coach")');
-    await show("coach", ".ce-head canvas[data-drawn]");
+    await load();
+    await run('await press("Create GM")');
+    await show("gm", ".ce-head canvas[data-drawn]");
   }
   assert.deepEqual(errors, []);
   console.log("Profiles verified");
