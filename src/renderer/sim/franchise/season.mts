@@ -57,7 +57,7 @@ import {
 import { cannotMoveDown, newLists } from "./clauses.mts";
 import { reviewAbilities } from "./abilities.mts";
 import { judgeScenario } from "./scenarios.mts";
-import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
+import { clubGame, watchUsage, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { followTrades, settlePicks } from "./pastTrades.mts";
@@ -65,6 +65,7 @@ import { keepPeaks, seasonNotes } from "./peaks.mts";
 import { tidyPlans, watchPlans } from "./plans.mts";
 import {
   assistantRoster as arrangeRoster,
+  rosterAdvice,
   shortText,
   type Step,
   stepsText,
@@ -145,7 +146,7 @@ export function blocker(l: League): { text: string; page: string } | null {
   if (!userGame(l)) return null;
   if (spare(l, l.user))
     return {
-      text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}. Send someone down, or ask the assistant.`,
+      text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}. ${rosterAdvice(l)}`,
       page: "Roster",
     };
   if (cap.space < 0) return { text: "You are over the salary cap.", page: "Contracts" };
@@ -209,6 +210,7 @@ export function recordFarm(
   v = viewOf(l),
 ) {
   fileAffiliate(l, game, r, setup, v);
+  watchUsage(l, game, r.final.players, true);
   watchPlans(l, "minors", game, r, setup);
   if (!game.series) return;
   const { series: s, champion } = playSeries(v, game);
@@ -307,7 +309,10 @@ export async function advance(
     }
   }
   // The last day can be a game day, and the user should find a roster that can play it.
-  if (long && userGame(n)) helped.push(...tend(n));
+  if (long && userGame(n)) {
+    helped.push(...tend(n));
+    if (!note && spare(n, n.user)) note = blocker(n)?.text ?? "";
+  }
   return { league: n, note: [stepsText(n, helped), note].filter(Boolean).join(" ") };
 }
 /** Called for the user's games in both leagues and the world juniors, so the interface can keep what a replay needs. */
@@ -614,10 +619,13 @@ export function awardRaces(l: League, champion?: string): AwardRace[] {
     ),
     race(
       "Playoff MVP",
-      "playoff points for the champions",
+      "playoff points for the champions, then goals, then player ID",
       Object.entries(l.playoffStats)
         .map(([id, s]) => ({ p: l.players[id], s }))
-        .filter((x) => champion && x.p?.clubId === champion && x.p.position !== "G"),
+        .filter((x) => champion && x.p?.clubId === champion && x.p.position !== "G" && x.s.gp > 0)
+        // The stable points sort in race preserves this order on ties, even after a save
+        // round trip. Compare IDs directly so the result never depends on the locale.
+        .sort((a, b) => b.s.g - a.s.g || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)),
       (x) => points(x.s),
       pointsText,
     ),

@@ -20,3 +20,9 @@ Prototype **independent indexed packs** with invented data first. Reduce file op
 ## Regression in this change
 
 Run node --test tests/js/betaUpdate.test.cjs. The Update action receives a simulated connection reset on the second range or a simulated disk-full error after one real byte of that file was written. Both follow a verified package file. Check that no partial stage survives, no shortcut or relaunch occurs, the existing files survive, and retry produces a complete build. This exercises caught errors only. A process kill bypasses finally and needs a separate orphan recovery test.
+
+## Windows interrupted staging
+
+On Windows with Node 24.4.0, run `node --test tests/js/betaUpdate.test.cjs tests/js/nativeUpdate.test.cjs`. A child process exits during a staged update. Retrying the same manifest through the update action can reclaim a dead process's marked incomplete copy after checking its directory identity and verifying all remaining files. Legacy folders without a marker, other targets and completed builds are left alone. A valid build interrupted after the shortcut changes may still be the user's recovery copy.
+
+The independent Windows fixture exercised the real update action with simulated Electron and network adapters, 128 invented assets and 132 files total. After an exit on the second range, retry reclaimed the partial copy and verified the replacement. Three staged updates retained the active and previous successful builds. The career marker and custom file were unchanged. An exit after the simulated shortcut switch preserved both verifiable copies. The fixture did not test an installed game, device login, physical disk exhaustion or power loss. Representative performance and installed recovery remain open under #166.

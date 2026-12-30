@@ -356,3 +356,92 @@ test("#195 Best lines reconsiders a recovered centre after reload and leaves man
     else assert.deepEqual(lineup(next), manual);
   }
 });
+
+// Seed 3 used to lose p24 on the day after the three emergency recalls returned.
+const reopen155 = (l) => JSON.parse(JSON.stringify(l));
+function recovered(x) {
+  const l = make(x);
+  const active = x.roster(l, l.user);
+  for (const p of [...active, ...x.roster(l, l.user, "minors")]) veteran(l, p);
+  l.players.p24.contract.salary = l.config.minimum;
+  const other = l.clubs.find((c) => c.id !== l.user);
+  x.roster(l, other.id).find((p) => p.position !== "G").status = "minors";
+  const weak = x.roster(l, other.id).find((p) => p.position === "C");
+  for (const k of Object.keys(weak.ratings)) weak.ratings[k] = 45;
+  const injuries = active.filter(forward).slice(0, 5);
+  for (const p of injuries) p.injury = { description: "Knee", until: x.addDays(l.date, 30) };
+  assert.match(x.shortText(l), /short/);
+  assert.deepEqual(
+    x.tend(l).map((s) => s.playerId),
+    ["p24", "p25", "p27"],
+  );
+  assert.equal(x.shortText(l), "");
+  for (const p of injuries) p.injury = null;
+  l.date = l.schedule.find((g) => [g.home, g.away].includes(l.user)).date;
+  return x.checkLeague(reopen155(l));
+}
+test("#155 automatic injury cover never grants waiver consent, even after reload", async () => {
+  const x = await load(),
+    l = recovered(x);
+  for (const [n, target] of [
+    [l, "week"],
+    [l, "day"],
+    [l, "month"],
+    [l, "phase"],
+    [x.letAssistantRun(l, false), "week"],
+    [x.toggleKeep(l, "p24"), "week"],
+  ]) {
+    const { league, note } = await x.advance(x.checkLeague(reopen155(n)), x.quick, target);
+    assert.equal(league.date, l.date);
+    assert.equal(league.players.p24.clubId, l.user);
+    assert.deepEqual(league.waivers, []);
+    assert.equal(x.spare(league, l.user), 3);
+    assert.equal(x.blocker(league).page, "Roster");
+    assert.match(note, /limit is 23.*waivers.*claim.*Ask the assistant/i);
+    assert.equal(note.includes(l.players.p24.name), !n.assistant.keep.includes("p24"));
+    assert.deepEqual(league.assistant, n.assistant);
+  }
+});
+test("#155 a waiver plan requires current, named, one-time approval", async () => {
+  const x = await load(),
+    l = recovered(x);
+  const plan = x.rosterPlan(l),
+    wire = plan.steps.filter((s) => s.kind === "waivers").map((s) => s.playerId);
+  assert.equal(wire.length, 3);
+  assert.deepEqual(l.waivers, []);
+  assert.ok(!x.rosterPlan(l, ["p24"]).steps.some((s) => s.playerId === "p24"));
+  const keep = x.checkLeague(reopen155(x.toggleKeep(l, "p24")));
+  assert.ok(!x.rosterPlan(keep).steps.some((s) => s.playerId === "p24"));
+  for (const ids of [[], wire.slice(1)])
+    assert.throws(() => x.applyRosterPlan(l, [], plan, ids), /review/i);
+  assert.throws(() => x.applyRosterPlan(keep, [], plan, wire), /review/i);
+  const changed = structuredClone(l);
+  changed.players.p24.injury = { description: "Knee", until: x.addDays(l.date, 30) };
+  assert.throws(() => x.applyRosterPlan(changed, [], plan, wire), /review/i);
+  const n = x.checkLeague(reopen155(x.applyRosterPlan(l, [], plan, wire)));
+  assert.deepEqual(
+    n.waivers.map((w) => w.playerId),
+    wire,
+  );
+  assert.equal(x.spare(n, l.user), 0);
+  assert.deepEqual(x.tend(n), []);
+  assert.throws(() => x.applyRosterPlan(n, [], plan, wire), /review/i);
+  assert.equal(n.waivers.length, 3);
+  assert.match(x.stepsText(n, plan.steps), /waivers/);
+  assert.doesNotMatch(x.stepsText(n, plan.steps), /sent down/);
+  assert.equal((await x.advance(n, x.quick, "week")).league.players.p24.clubId, "har");
+});
+test("#155 an exempt return goes through before the remaining waiver decision", async () => {
+  const x = await load(),
+    l = recovered(x),
+    p = l.players.p24;
+  p.birth = l.season - 20 + "-01-01";
+  p.firstDeal = { age: 19, season: l.season };
+  p.contract.entry = true;
+  assert.deepEqual(x.tend(x.letAssistantRun(structuredClone(l), false)), []);
+  const { league, note } = await x.advance(l, x.quick, "week");
+  assert.equal(league.players.p24.status, "minors");
+  assert.equal(x.spare(league, l.user), 2);
+  assert.deepEqual(league.waivers, []);
+  assert.match(note, /sent down Evan Desrosiers.*waivers/);
+});

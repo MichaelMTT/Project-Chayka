@@ -54,7 +54,16 @@ module.exports.play = async (win) => {
   );
   await step(
     "new career",
-    `await press("New career"); await press("Start career"); await until("home", head); return head()`,
+    `await press("New career"); await press("Next");
+     await until("coach editor", () => document.querySelector(".ce-stage"));
+     await press("Head"); await press("Head 3");
+     await press("Identity");
+     const name = document.querySelector(".ce-form input");
+     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(name, "Morgan Test");
+     name.dispatchEvent(new Event("input",{bubbles:true}));
+     await press("Head"); await press("Head 1");
+     if(document.querySelector(".ce-plate strong").textContent !== "Morgan Test")throw Error("Custom name lost");
+     await press("Next"); await press("Start career"); await until("home", head); return head()`,
   );
   await step(
     "every page opens",
@@ -75,6 +84,22 @@ module.exports.play = async (win) => {
      }
      await press("Home");
      return seen.length`,
+  );
+  await step(
+    "payroll planner",
+    `await press("Contracts"); await press("Roster planner");
+     const outlook = document.querySelector("main .fx-panel");
+     const rows = outlook.querySelectorAll(".fx-list li");
+     if(rows.length !== 5) throw Error("Missing payroll seasons");
+     const choice = outlook.querySelector("select");
+     const before = rows[4].textContent;
+     choice.value = "High"; choice.dispatchEvent(new Event("change",{bubbles:true}));
+     await until("high cap scenario", () => rows[4].textContent !== before, 5000);
+     rows[4].querySelector("button").click();
+     await until("selected season", () => rows[4].querySelector("button").getAttribute("aria-pressed") === "true", 5000);
+     const page = document.querySelector("main");
+     if(page.scrollWidth > page.clientWidth + 2 || page.scrollHeight > page.clientHeight + 2) throw Error("Payroll planner overflows");
+     await press("Current payroll"); await press("Home"); return "ok"`,
   );
   await step(
     "filter the roster and trade partners",
@@ -197,7 +222,8 @@ module.exports.play = async (win) => {
   await run(helpers);
   await step(
     "reload and continue",
-    `await press("Continue"); await until("home", head);
+    `await until("custom coach saved", () => document.body.innerText.includes("Morgan Test"));
+     await press("Continue"); await until("home", head);
      if (head() !== window.name) throw Error("The career changed: " + head() + " was " + window.name);
      return head()`,
   );

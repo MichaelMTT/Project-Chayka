@@ -116,6 +116,17 @@ test("mentoring adds a normalized lean on top of focus with fixed ties and centr
 test("develop without mentors preserves the entire career and RNG from main", async () => {
   const x = await load();
   const l = small(x);
+  // Keep the schema 11 inputs for this development fixture. #231 replaced the
+  // opening owner targets and their message, which are unrelated to mentors.
+  l.office.goals.splice(
+    1,
+    2,
+    { kind: "result", target: 7280000, worth: 9 },
+    { kind: "crowd", target: 0.89, worth: 6 },
+  );
+  assert.equal(l.news[0].title, "The owner's goals for the season");
+  l.news[0].body =
+    "Make the playoffs. Make at least $7.28M. Fill 89% of the seats over the season. Review the agreement in the Front office before the first game.";
   // Neutral staff give main (dc1f8d2) and the pre-change branch the same coaching.
   l.staff = [];
   for (const months of [2, 3, 4]) x.develop(l, months);

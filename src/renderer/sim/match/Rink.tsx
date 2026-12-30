@@ -404,7 +404,7 @@ export function Rink({
       ref={ref}
       className="mx-ice"
       role="img"
-      aria-label="Overhead rink with every skater, both goalies and the puck. The play-by-play describes the same events."
+      aria-label={`Home team: ${match.setup.teams[0].name}. Overhead rink with every skater, both goalies and the puck. The play-by-play describes the same events.`}
     />
   );
 }

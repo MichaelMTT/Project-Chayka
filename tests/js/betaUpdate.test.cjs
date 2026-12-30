@@ -68,6 +68,7 @@ function harness(t, installed = "0.5.4-beta.4") {
     },
     dialog: { showMessageBox: async () => ({ response: h.answers.shift() ?? 0 }) },
     shell: {
+      readShortcutLink: () => ({ target: h.link }),
       openExternal: async (url) => assert.equal(url, "https://github.com/login/device"),
       writeShortcutLink: (_, op, options) => {
         h.shortcut = options.target;
@@ -405,4 +406,138 @@ test("verification rejects a linked parent even when the external bytes match", 
   );
   fs.symlinkSync(external, path.join(h.root, "resources"), "junction");
   assert.match((await h.action("verify")).message, /3 of 4 files missing or different/);
+});
+
+function interrupt(h) {
+  const parent = path.join(h.dir, "Programs", "Project Chayka");
+  const before = new Set(fs.readdirSync(parent));
+  const run = require("node:child_process").spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `
+      const {stageUpdate} = require(process.argv[1]);
+      const options = JSON.parse(process.argv[2]);
+      stageUpdate({...options, protectedPaths:null, approve:()=>true,
+        range:()=>Buffer.from(JSON.stringify({version:options.version})),
+        progress(){process.exit(73)}
+      }).catch(e=>{console.error(e);process.exitCode=1});
+    `,
+      require.resolve("../../src/main/chayka-files.cjs"),
+      JSON.stringify({ root: h.root, parent, files: h.files, version: tagName.slice(1) }),
+    ],
+    { timeout: 15000, windowsHide: true, encoding: "utf8" },
+  );
+  assert.equal(run.status, 73, run.stderr);
+  const stage = path.join(
+    parent,
+    fs.readdirSync(parent).find((n) => !before.has(n)),
+  );
+  assert.equal(fs.existsSync(path.join(stage, ".complete")), false);
+  assert.equal(fs.existsSync(path.join(stage, h.files[1].name)), true);
+  return stage;
+}
+test("Update reclaims a dead updater's verified incomplete stage, preserving live and installed builds", async (t) => {
+  const h = harness(t);
+  const parent = path.join(h.dir, "Programs", "Project Chayka");
+  const previous = path.join(parent, "build-abc123");
+  fs.mkdirSync(previous, { recursive: true });
+  fs.writeFileSync(path.join(previous, ".complete"), "Project Chayka");
+  const orphan = interrupt(h);
+  const shortcut = interrupt(h),
+    custom = interrupt(h);
+  h.link = path.join(shortcut, h.files[0].name);
+  const link = path.join(
+    h.dir,
+    "Microsoft",
+    "Windows",
+    "Start Menu",
+    "Programs",
+    "Project Chayka.lnk",
+  );
+  fs.mkdirSync(path.dirname(link), { recursive: true });
+  fs.writeFileSync(link, "fake shortcut");
+  fs.writeFileSync(
+    path.join(h.dir, "art.json"),
+    JSON.stringify({ folder: path.join(custom, "resources") }),
+  );
+  await h.action("connect");
+  const { stageUpdate } = require("../../src/main/chayka-files.cjs");
+  let live;
+  await stageUpdate({
+    root: h.root,
+    parent,
+    files: h.files,
+    version: tagName.slice(1),
+    protectedPaths: null,
+    async approve() {
+      live = path.join(
+        parent,
+        fs
+          .readdirSync(parent)
+          .find((n) => ![previous, orphan, shortcut, custom].includes(path.join(parent, n))),
+      );
+      await h.action("update");
+      assert.equal(fs.existsSync(orphan), false);
+      for (const stage of [live, shortcut, custom])
+        assert.equal(fs.readFileSync(path.join(stage, h.files[0].name), "utf8"), "same");
+      assert.equal(fs.readFileSync(path.join(previous, ".complete"), "utf8"), "Project Chayka");
+      assert.equal(fs.existsSync(path.join(path.dirname(h.shortcut), ".chayka-stage.json")), false);
+      return false;
+    },
+  });
+  assert.equal(fs.existsSync(live), false);
+});
+test("retry leaves unknown, completed, edited, linked and mismatched stages untouched", async (t) => {
+  const h = harness(t);
+  const parent = path.join(h.dir, "Programs", "Project Chayka");
+  fs.mkdirSync(parent, { recursive: true });
+  const exe = h.files[0].name;
+  const unknown = interrupt(h),
+    complete = interrupt(h),
+    modified = interrupt(h),
+    extra = interrupt(h),
+    linked = interrupt(h),
+    junction = interrupt(h),
+    invalid = interrupt(h);
+  const outside = path.join(h.dir, "unrelated");
+  fs.renameSync(path.join(junction, "resources"), outside);
+  fs.symlinkSync(outside, path.join(junction, "resources"), "junction");
+  fs.unlinkSync(path.join(unknown, ".chayka-stage.json"));
+  fs.writeFileSync(path.join(complete, ".complete"), "Project Chayka");
+  fs.writeFileSync(path.join(modified, exe), "edit");
+  fs.writeFileSync(path.join(extra, "career.json"), "user");
+  fs.linkSync(path.join(linked, exe), path.join(h.dir, "backup"));
+  fs.writeFileSync(path.join(invalid, ".chayka-stage.json"), "{}");
+  h.files[3].sha = createHash("sha256").update("other").digest("hex");
+  const different = interrupt(h);
+  h.files[3].sha = createHash("sha256").update("added").digest("hex");
+  await h.action("connect");
+  await h.action("update");
+  assert.equal(h.quit, true);
+  for (const stage of [unknown, complete, modified, extra, linked, junction, invalid, different]) {
+    assert.equal(
+      fs.readFileSync(path.join(stage, exe), "utf8"),
+      stage === modified ? "edit" : "same",
+    );
+    assert.equal(fs.existsSync(path.join(stage, h.files[1].name)), true);
+  }
+  assert.equal(fs.readFileSync(path.join(extra, "career.json"), "utf8"), "user");
+});
+
+test("a running stage is never reclaimed even when its original updater has exited", async (t) => {
+  const h = harness(t);
+  const parent = path.join(h.dir, "Programs", "Project Chayka");
+  fs.mkdirSync(parent, { recursive: true });
+  const root = interrupt(h);
+  const { stageUpdate } = require("../../src/main/chayka-files.cjs");
+  const result = await stageUpdate({
+    root,
+    parent,
+    files: h.files,
+    version: tagName.slice(1),
+    approve: () => false,
+  });
+  assert.equal(result, null);
+  assert.equal(fs.readFileSync(path.join(root, h.files[0].name), "utf8"), "same");
 });

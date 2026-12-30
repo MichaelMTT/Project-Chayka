@@ -378,7 +378,8 @@ export function leagueFromFile(config: Config, checked: Checked, userShort: stri
     p.shoots = x.shoots ?? p.shoots;
     if (x.height !== undefined) p.height = x.height;
     if (x.weight !== undefined) p.weight = x.weight;
-    p.birth = x.birth ?? p.birth;
+    if (x.birth) p.birth = x.birth;
+    else p.estimatedBirth = true;
     p.nation = x.nation || "";
     p.ratings = {
       ...(x.overall === undefined ? p.ratings : makeRatings(l, x.position, x.overall)),
@@ -401,6 +402,7 @@ export function leagueFromFile(config: Config, checked: Checked, userShort: stri
         ...(x.clause && { clause: { ...x.clause } }),
       };
     }
+    p.real = true;
     l.players[p.id] = p;
   }
   for (const club of clubs) {
@@ -478,7 +480,7 @@ export function rosterFileFrom(l: League): RosterFile {
           shoots: p.shoots,
           height: estimated ? p.height : height,
           weight: estimated ? p.weight : weight,
-          birth: p.birth,
+          birth: p.estimatedBirth ? undefined : p.birth,
           nation: p.nation,
           potential: p.potential,
           ratings: p.ratings,

@@ -6,12 +6,18 @@ December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is
 
 December 30. The [solo approach candidate](docs/validation/218-rush-window.md) on #225 keeps all 16 paired drives in front of the goalie at the next choice. The combined shot rate is inside target but league 100 remains high. Review trailing passes and the short-handed goalie pull mismatch before promotion. Keep #218 open.
 
+## Creator integration (#222)
+
+The front-facing portrait creator from 310fb91 is integrated on the AHL schema 15 base at 674d314. The original UI checkpoint is 257fd45. See [creator validation](docs/validation/222-portrait-studio.md) for migration, photo coverage and visual limits.
+
 ## Next for jsim19
 
 1. Follow up on the five estimated opening balances and 263 active deals that still need independent evidence.
-2. M37 is next in the feature roadmap. M25 uses the affiliate rosters and J25 development plans. Keep the separate character creator changes for a coordinated integration.
+2. Review M37 before using its planning model in M38. M25 uses the affiliate rosters and J25 development plans. Keep the separate character creator changes for a coordinated integration.
 
 ## Checked
+
+M37 adds a five-season projection to Contracts → Payroll. The preview tests compare move results with the live rules and match the first July rollover under fixed assumptions. See the [M37 validation and limits](docs/validation/M37.md).
 
 M25 (#151) adds an NHL/AHL switch, affiliate coaching and playoff history. The schema 14 import preserved scores and lines from a generated career on main at 2c2cd1f. Schema 15 reopened after another month. A 32-club seed 3 run with the quick engine completed 1,152 affiliate games and 63 playoff games, reopening through each round. Electron exercised both benches, trade filters, game reports and event cards with generated players. Supplied rosters and a packaged build remain unverified.
 

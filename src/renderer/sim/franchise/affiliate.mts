@@ -99,6 +99,7 @@ const kind = (p: Pick<Player, "position">) => {
 /** The settings of a bench. Lines, tactics and the rest of a club belong here as well. */
 const settings = [
   "lines",
+  "lineLocks",
   "tactics",
   "matching",
   "instructions",

@@ -80,7 +80,7 @@ export function viewOf(
   counts: (n: AgentNote) => boolean = () => true,
 ): View {
   const notes = (l.agents ?? []).filter(
-    (n) => agentFor(l, { id: n.playerId }).id === agent.id && counts(n),
+    (n) => n.clubId === l.user && agentFor(l, { id: n.playerId }).id === agent.id && counts(n),
   );
   const why = notes
     .map((n) => ({
@@ -145,12 +145,16 @@ export function swayOn(l: League, p: Player) {
 
 /** Remembers what the user's club did to a player. Talks with one player leave one mark, the worst. */
 export function note(l: League, p: Player, kind: NoteKind) {
+  // Offers (including unsigned free agents) and promise decisions come from the controlled club.
+  const clubId = l.user;
+  if (!l.clubs.some((c) => c.id === clubId)) throw Error("The negotiating club is missing.");
   const all = (l.agents ?? []).filter((n) => addDays(n.date, REMEMBERS) > l.date);
   const talks = (n: AgentNote) =>
+    n.clubId === clubId &&
     n.playerId === p.id &&
     (n.kind === "insult" || n.kind === "failed") &&
     daysBetween(n.date, l.date) < SAME;
-  const add = () => all.push({ date: l.date, kind, playerId: p.id, name: p.name });
+  const add = () => all.push({ clubId, date: l.date, kind, playerId: p.id, name: p.name });
   if (kind === "insult" || kind === "failed") {
     const before = all.find(talks);
     if (!before) add();
@@ -175,12 +179,13 @@ export function noteTalks(
 }
 
 /** For checkLeague: whether what the agents remember is sound */
-export const validNotes = (v: unknown, today: string): boolean =>
+export const validNotes = (v: unknown, today: string, clubs: ReadonlySet<string>): boolean =>
   Array.isArray(v) &&
   v.every(
     (n) =>
       !!n &&
       typeof n === "object" &&
+      (n.clubId === undefined || (typeof n.clubId === "string" && clubs.has(n.clubId))) &&
       typeof n.date === "string" &&
       /^\d{4}-\d\d-\d\d$/.test(n.date) &&
       n.date <= today &&
