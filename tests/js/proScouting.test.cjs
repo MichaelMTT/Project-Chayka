@@ -170,6 +170,7 @@ test("no extra looks without new games and low samples never set an asking band"
   delete l.stats[p.id];
   const seen = x.reviewPro(l, p.id);
   assert.equal(x.proReport(seen, p.id).estimate, null);
+  assert.equal(x.proReport(seen, p.id).range, null);
   seen.date = x.addDays(l.date, 90);
   assert.equal(x.reviewPro(seen, p.id), seen);
   assert.equal(x.proReport(seen, p.id).canReview, false);
@@ -184,10 +185,13 @@ test("no extra looks without new games and low samples never set an asking band"
   const short = x.reviewPro(seen, p.id);
   assert.equal(x.proReport(short, p.id).confidence, "Low");
   assert.equal(x.proReport(short, p.id).games, 9);
+  assert.equal(x.proReport(short, p.id).range, null);
+  assert.equal(x.proReport(short, p.id).estimate, null);
   short.date = x.addDays(short.date, 45);
   short.stats[p.id].gp = 26;
   const next = x.proReport(x.reviewPro(short, p.id), p.id);
   assert.equal(next.games, 26);
+  assert.ok(next.range);
   assert.notEqual(next.estimate, null);
 });
 test("the PK role and comparable players use visible evidence only, and a second club cannot read the first book", async () => {
@@ -201,4 +205,61 @@ test("the PK role and comparable players use visible evidence only, and a second
   const view = x.reviewPro(l, p.id);
   view.user = l.clubs.find((c) => c.id !== l.user && c.id !== p.clubId).id;
   assert.equal(x.proReport(view, p.id), null);
+});
+
+test("pro peaks need ten reviewed games and a credible original opinion, including on existing saves", async () => {
+  const { x, l, p } = await setup();
+  for (const gp of [0, 1, 9, 10, 28]) {
+    const q = structuredClone(l);
+    q.stats[p.id].gp = gp;
+    if (!gp) delete q.stats[p.id];
+    const n = x.reviewPro(q, p.id);
+    const report = x.proReport(n, p.id);
+    assert.equal(report.games, gp);
+    assert.equal(report.watched, l.date);
+    assert.equal(!!report.range, gp >= 10);
+    assert.equal(!!report.estimate, gp >= 10);
+    const old = JSON.parse(JSON.stringify(n));
+    // A pre-fix career may have a populated peak despite no usable sample.
+    if (gp < 10) old.scouting.views[p.id]["pro:" + q.user][3] = 99;
+    const loaded = x.checkLeague(old);
+    loaded.stats[p.id] = { ...l.stats[p.id], gp: 30 };
+    loaded.date = x.addDays(loaded.date, 90);
+    const before = JSON.stringify(loaded);
+    const dated = x.proReport(loaded, p.id);
+    assert.equal(dated.stale, true);
+    assert.equal(dated.age, 90);
+    assert.equal(dated.games, gp);
+    assert.equal(dated.estimate, null);
+    assert.equal(!!dated.range, gp >= 10);
+    assert.equal(JSON.stringify(loaded), before);
+    assert.equal(n.rng, l.rng);
+  }
+  for (const s of l.staff) if (s.clubId === l.user && s.role === "Scout") s.rating = 40;
+  const weak = x.reviewPro(l, p.id);
+  assert.equal(x.proReport(weak, p.id).confidence, "Low");
+  assert.equal(x.proReport(weak, p.id).range, null);
+  for (const s of weak.staff) if (s.clubId === l.user && s.role === "Scout") s.rating = 95;
+  weak.date = x.addDays(weak.date, 120);
+  assert.equal(x.proReport(weak, p.id).range, null);
+});
+test("an unobserved pro does not prompt a hidden potential read or change a trade", async () => {
+  const { x, l, p } = await setup();
+  delete l.stats[p.id];
+  const d = {
+    id: "check",
+    date: l.date,
+    clubs: [l.user, p.clubId],
+    players: [["p21"], [p.id]],
+    picks: [["2027-3-nor"], []],
+  };
+  assert.deepEqual(x.judge(x.reviewPro(l, p.id), d), x.judge(l, d));
+  Object.defineProperty(p, "potential", {
+    get() {
+      throw Error("unobserved potential read");
+    },
+  });
+  const n = x.reviewPro(l, p.id);
+  assert.equal(x.proReport(n, p.id).range, null);
+  assert.equal(x.proReport(n, p.id).estimate, null);
 });

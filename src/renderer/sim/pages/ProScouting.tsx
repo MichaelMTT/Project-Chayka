@@ -160,7 +160,9 @@ export function ProScouting({ l }: { l: League }) {
                       </small>
                       <small>
                         {seen
-                          ? "At review " + seen.now + " · Peak " + seen.range.join("–")
+                          ? seen.range
+                            ? "At review " + seen.now + " · Peak " + seen.range.join("–")
+                            : "Peak unknown"
                           : "No report"}
                       </small>
                     </span>
@@ -263,7 +265,7 @@ export function ProScouting({ l }: { l: League }) {
                     </div>
                     <div>
                       <dt>Projected peak</dt>
-                      <dd>{report.range.join("–")}</dd>
+                      <dd>{report.range?.join("–") ?? "Unknown"}</dd>
                     </div>
                     <div>
                       <dt>Estimated cost</dt>
@@ -301,8 +303,8 @@ export function ProScouting({ l }: { l: League }) {
                     ? "Next review from " + shortDate(report.next) + ". "
                     : "Needs new games. "
                   : ""}
-                Reviews are 45 days apart, go stale at 90 and expire at camp. Cost requires 10 games
-                and at least moderate confidence.
+                Reviews are 45 days apart, go stale at 90 and expire at camp. Peak and cost require
+                10 games and at least moderate confidence at review.
               </p>
             )}
             <h3>Similar options</h3>

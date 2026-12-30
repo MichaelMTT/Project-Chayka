@@ -1,0 +1,1 @@
+Pro scouting now shows an unknown peak when the original review covered fewer than ten games or had low confidence. Later games cannot change an old report. A credible older report keeps its dated range and withholds the cost when stale.
