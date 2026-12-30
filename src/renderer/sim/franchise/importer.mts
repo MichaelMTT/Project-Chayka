@@ -401,6 +401,7 @@ export function leagueFromFile(config: Config, checked: Checked, userShort: stri
         ...(x.clause && { clause: { ...x.clause } }),
       };
     }
+    p.real = true;
     l.players[p.id] = p;
   }
   for (const club of clubs) {

@@ -1,4 +1,5 @@
 import { addDays, clamp, clubName, clubOf, logMove, money, pick, roll, tell } from "./core.mts";
+import { isYou } from "./coach.mts";
 import { trait } from "./form.mts";
 import { strength } from "./lift.mts";
 import { staffBudget } from "./office.mts";
@@ -125,6 +126,7 @@ export function interest(s: Staff, clubId: string, place: number): Answer["kind"
 /** Why the user cannot make this offer, or null */
 export function hindered(l: League, s: Staff, terms: Terms): string | null {
   const own = s.clubId === l.user;
+  if (isYou(s)) return "This is you.";
   if (s.clubId && !own) return `${s.name} works for ${clubName(clubOf(l, s.clubId))}.`;
   if (own && s.years > 1) return "Extensions open in the last season of a contract.";
   if (s.talks?.until && s.talks.until > l.date) return `${s.name} has ended the talks for now.`;
@@ -185,6 +187,7 @@ export function dismiss(l: League, staffId: string): League {
   const n = structuredClone(l);
   const s = n.staff.find((x) => x.id === staffId && x.clubId === n.user);
   if (!s) throw Error("That person does not work for you.");
+  if (isYou(s)) throw Error("You cannot release yourself.");
   leave(n, s);
   logMove(n, "Staff", `${s.name} released`, n.user);
   return n;
@@ -243,7 +246,7 @@ export function staffDay(l: League, make: Make) {
     for (const s of l.staff)
       if (s.role === "Head coach" && s.clubId && s.clubId !== l.user)
         if (at.get(s.clubId)! > 0.84 && roll(l) < chance.season) fire(l, s);
-    const ends = l.staff.filter((s) => s.clubId === l.user && s.years === 1);
+    const ends = l.staff.filter((s) => s.clubId === l.user && s.years === 1 && !isYou(s));
     if (month === "03" && ends.length)
       tell(
         l,
@@ -307,7 +310,7 @@ function announce(l: League, s: Staff, former = false) {
 export function staffYears(l: League) {
   const at = placesOf(l);
   for (const s of [...l.staff]) {
-    if (!s.clubId) continue;
+    if (!s.clubId || isYou(s)) continue;
     const ends = --s.years <= 0;
     if (s.clubId === l.user) {
       if (!ends) continue;
