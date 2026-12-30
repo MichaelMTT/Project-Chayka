@@ -1725,6 +1725,15 @@ export class LiveMatch {
     });
     if (p.goalie) t.wantGoalie = t.roster.find((q) => q.goalie && q !== p && !q.hurt)!;
   }
+  /** Check both pursuit and a potential passing partner arriving alongside. */
+  private alone(p: Skater, d: number, t: Team, foe: Team) {
+    const behind = (q: Skater) => {
+      const lead = (p.x - q.x) * d;
+      return lead > 5 && lead + (p.vx - q.vx) * d * AHEAD > 5;
+    };
+    return foe.ice.every(behind) && t.ice.every((q) => q === p || behind(q));
+  }
+
   private choose(p: Skater, t: Team, x: number) {
     const rng = this.rng,
       d = this.dir(p.i),
@@ -1875,7 +1884,7 @@ export class LiveMatch {
     // Nobody can go in while a teammate is still in the zone.
     const early = !inZone && t.ice.some((q) => q !== p && q.x * d > 25.5);
     const pp = (t.special === "pp" || t.pulled) && inZone;
-    let best: Skater | null = null,
+    let best: { player: Skater; at: XY } | null = null,
       top = -0.2;
     for (const q of t.ice) {
       if (q === p || q.down > this.tick) continue;
@@ -1923,11 +1932,40 @@ export class LiveMatch {
       v += (this.rng() - 0.5) * (pp ? 0.6 : 1.1) * vision;
       if (v > top) {
         top = v;
-        best = q;
+        best = { player: q, at };
       }
     }
     if (!best || top < 0.45 - press * 0.5) return false;
-    this.send(p, best, t, press);
+    // A trailing outlet can be wide open without offering a better chance.
+    // Compare the projected catch with a solo drive, after normal shot selection.
+    const x = p.x * d,
+      speed = p.vx * d;
+    if (
+      t.count === 5 &&
+      foe.count === 5 &&
+      !t.pulled &&
+      !foe.pulled &&
+      speed >= 15 &&
+      x > NET - 35 &&
+      x < NET - 8 &&
+      Math.abs(p.y + p.vy * AHEAD) <= 12 &&
+      Math.abs(p.y) <= Math.min(12, NET - x) &&
+      this.alone(p, d, t, foe)
+    ) {
+      if (
+        best.at.x * d < x - 4 &&
+        goalChance(netView(best.at, d)) <
+          goalChance({ ...netView(p, d), breakaway: true, pressure: press })
+      ) {
+        if (x >= NET - 20 && Math.abs(p.y) < 10) this.shoot(p, t, press, false);
+        else {
+          this.aim = [84, p.y * d * 0.35];
+        }
+        return true;
+      }
+    }
+
+    this.send(p, best.player, t, press);
     return true;
   }
   private send(p: Skater, q: Skater, t: Team, press: number) {
