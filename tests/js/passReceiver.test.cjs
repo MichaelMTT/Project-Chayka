@@ -104,7 +104,8 @@ async function compare(input) {
   );
   // The entire event stream was compared above. Use identical report metadata.
   const report = game.report(liveEngine.info, []);
-  const { slotTime, ...legacy } = report;
+  const { pressureTrace, slotTime, ...legacy } = report;
+  assert.equal(pressureTrace.version, 1);
   assert.equal(slotTime.version, 1);
   assert.deepEqual(legacy, old.report(liveEngine.info, []));
   return {
