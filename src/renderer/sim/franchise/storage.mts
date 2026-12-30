@@ -417,6 +417,25 @@ export function checkLeague(v: unknown): League {
     )
   )
     fail("A development plan is damaged.");
+  for (const p of Object.values(l.players)) {
+    const injury = p?.injury;
+    if (!injury || injury.overlapping === undefined) continue;
+    if (
+      !Array.isArray(injury.overlapping) ||
+      [injury, ...injury.overlapping].some(
+        (x) =>
+          !isRecord(x) ||
+          typeof x.description !== "string" ||
+          !x.description.trim() ||
+          !validDate(x.until) ||
+          x.until > injury.until ||
+          (x.days !== undefined && (!Number.isSafeInteger(x.days) || x.days < 1)) ||
+          (x.slipped !== undefined && typeof x.slipped !== "boolean") ||
+          (x !== injury && "overlapping" in x),
+      )
+    )
+      fail("A player's overlapping injuries are damaged.");
+  }
   const { views, drafted, peaks, mocks, secondOpinionScout, secondOpinionActivity } = l.scouting;
   if (
     secondOpinionScout !== undefined &&
