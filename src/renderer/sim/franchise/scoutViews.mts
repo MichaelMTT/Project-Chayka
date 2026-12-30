@@ -1,3 +1,4 @@
+import { simulationId } from "./careerIdentity.mts";
 import { clamp, daysBetween, overall } from "./core.mts";
 import { learning } from "./growth.mts";
 import type { Confidence, League, Player, ScoutView } from "./types.mts";
@@ -60,7 +61,7 @@ export const evenly = (a: string, b: string) =>
 export const quality = (rating: number) =>
   clamp((rating - model.quality.from) / model.quality.span, 0, 1);
 export const bestAfter = ([base, drop]: readonly [number, number], q: number) => base - drop * q;
-export const career = (l: League) => [l.id, l.config.seed];
+export const career = (l: League) => [simulationId(l), l.config.seed];
 
 export function estimate(
   l: League,

@@ -855,19 +855,31 @@ test("optional plans round-trip through storage and damaged plans are refused", 
   const careers = new Map();
   const database = {
     transaction(store) {
-      assert.equal(store, "careers");
+      if (Array.isArray(store)) assert.deepEqual(store, ["careers", "backups"]);
+      else assert.equal(store, "careers");
       const transaction = {
-        objectStore: () => ({
-          put: (value) => {
-            careers.set(value.id, structuredClone(value));
-            queueMicrotask(() => transaction.oncomplete());
-            return { result: value.id };
-          },
-          get: (id) => {
-            queueMicrotask(() => transaction.oncomplete());
-            return { result: structuredClone(careers.get(id)) };
-          },
-        }),
+        // The save now checkpoints a secondary summary in the same transaction.
+        objectStore: (name) =>
+          name === "backups"
+            ? {
+                get: () => {
+                  const request = {};
+                  queueMicrotask(() => request.onsuccess());
+                  return request;
+                },
+                put: () => ({}),
+              }
+            : {
+                put: (value) => {
+                  careers.set(value.id, structuredClone(value));
+                  queueMicrotask(() => transaction.oncomplete());
+                  return { result: value.id };
+                },
+                get: (id) => {
+                  queueMicrotask(() => transaction.oncomplete());
+                  return { result: structuredClone(careers.get(id)) };
+                },
+              },
       };
       return transaction;
     },
