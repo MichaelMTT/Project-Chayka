@@ -405,3 +405,23 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Keep every target under the pointer while the hint becomes a replacement picker. */
+@container (min-width:37rem) {
+  .lineup-editor .lineup-picker-label {
+    grid-template-columns: minmax(0, 1fr) minmax(11rem, 1fr);
+    gap: 0.55rem;
+    align-items: center;
+  }
+  .lineup-picker-label > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .lineup-editor .lineup-edit-track {
+    min-height: 3.9rem;
+  }
+  .lineup-editor .lineup-picker {
+    align-items: center;
+  }
+}

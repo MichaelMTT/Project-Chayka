@@ -331,7 +331,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
             disabled={!!busy || !previous || !!moment}
           >
             <ArrowLeft size={18} aria-hidden="true" />
-            <span>Back</span>
+            {!player && !game && <span>Back</span>}
           </button>
           <button
             className="club-wire"

@@ -170,7 +170,14 @@ export function Tabs<T extends string>({
     box.current?.querySelectorAll<HTMLButtonElement>("button")[i]?.focus();
   }
   return (
-    <div className="fx-tabs" role="tablist" aria-label={pageLabel(label)} ref={box} onKeyDown={key}>
+    <div
+      className="fx-tabs"
+      role="tablist"
+      data-tabs={label}
+      aria-label={pageLabel(label)}
+      ref={box}
+      onKeyDown={key}
+    >
       {list.map((t) => (
         <button
           key={t}

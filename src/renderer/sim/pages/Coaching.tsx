@@ -1,3 +1,4 @@
+import { backText } from "../franchise/medical.mts";
 import { useMemo, useState } from "react";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import { followTactics, isTryout, mainOf } from "../franchise/affiliate.mts";
@@ -55,7 +56,7 @@ export function Coaching({ l }: { l: League }) {
       position: listedPositions(p),
       reason:
         !healthy(l, p) && p.injury
-          ? `Injured until ${shortDate(p.injury.until)}`
+          ? `Injured, back ${backText(l, p)}`
           : p.suspension
             ? `Suspended · ${p.suspension.games} games left`
             : "On waivers",

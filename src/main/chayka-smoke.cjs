@@ -52,11 +52,43 @@ module.exports.play = async (win) => {
     `await press("New career"); await until("a logo", () => document.querySelector(".fx-pickclub img")?.naturalWidth);
      if (!document.querySelector(".fx-pickclub").innerText.includes("Club 31")) throw Error("The folder's clubs are missing");
      const outside = new Image(); outside.src = "chayka-art://folder/..%2Fart.json"; await outside.decode().then(() => { throw Error("A file outside was read") }, () => 0);
+     const limit = async (label, amount, side) => {
+       const field = document.querySelector('input[aria-label="' + label + '"]').parentElement;
+       const preset = field.querySelector('select');
+       preset.value = String(amount);
+       preset.dispatchEvent(new Event("change",{bubbles:true}));
+       await wait(50);
+       if (!field.querySelectorAll("button")[side].disabled || field.querySelector("input").getAttribute("aria-invalid")) throw Error("Invalid step at " + label + " " + amount);
+     };
+     await limit("Salary cap",400000000,1); await limit("Cap floor",400000000,1);
+     await limit("Cap floor",0,0); await limit("Salary cap",20000000,0);
      await press("Back"); return "ok"`,
   );
   await step(
     "new career",
     `await press("New career"); await press("Start career"); await until("home", head); return head()`,
+  );
+  await step(
+    "team and schedule navigation",
+    `const visit=async (selector, destination) => {
+       const trigger = document.querySelector(selector);
+       trigger.focus(); trigger.click(); await wait(200);
+       if(!document.querySelector('nav button[aria-current="page"][aria-label="'+destination+'"]')) throw Error("Wrong destination from " + selector);
+       document.querySelector(".fx-history").click();await wait(180);
+       await until("Back focus from "+selector,()=>document.activeElement===trigger,5000);
+     };
+     await visit(".club-wire","League");await visit(".crumb","Schedule");
+     await press("League");
+     const sheet=()=>document.querySelector(".fx-sheet");
+     const team=()=>sheet().querySelectorAll("tbody tr button.fx-name")[9];
+     sheet().querySelectorAll("th button")[1].click(); await wait(100);
+     const order=()=>[...sheet().querySelectorAll("tbody tr")].map(r=>r.dataset.row).join("|");
+     const original=order();
+     team().focus(); const top=sheet().scrollTop;team().click();await wait(180);
+     if(!document.querySelector('main [role=tab][aria-selected=true]')?.textContent.includes("Teams"))throw Error("Standings did not open Teams");
+     document.querySelector(".fx-history").click();await wait(180);
+     await until("standings focus",()=>team()===document.activeElement,5000); if(order()!==original||sheet().scrollTop!==top) throw Error("Back lost standings state");
+     await press("Home");return "ok"`,
   );
   await step(
     "every page opens",
@@ -128,7 +160,7 @@ module.exports.play = async (win) => {
      if(document.querySelectorAll(".le-spot").length<20)throw Error("Missing affiliate slots");
      const farmLines=lineup();
      spots()[0].click();await wait(90);spots()[3].click();await wait(250);
-     const saved=()=>document.querySelector('.fx-actions [aria-pressed]').getAttribute("aria-pressed");
+     const saved=()=>document.querySelector('.coaching-lineup-tools [aria-pressed]').getAttribute("aria-pressed");
      if(saved()!=="false"||lineup()===farmLines)throw Error("Affiliate lines were not saved");
      await level(0);
      if(!nhlLines||lineup()!==nhlLines)throw Error("Affiliate lines changed the NHL club");
@@ -160,7 +192,7 @@ module.exports.play = async (win) => {
      if (!held || held !== hero()) throw Error("Hover changed the player being moved");
      if(!stable())throw Error("The selected line moved");
      await press("Cancel");await press("Power play");
-     if(slots().length!==10||slots().some(el=>{const name=el.querySelector("small + span");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
+     if(slots().length!==10||slots().some(el=>{const name=el.querySelector(".lineup-player-name");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
      await press("Even strength");
      await press("Trades");
      for (let side of [0,1]) for (let j of [0,1,2,3,-1,-2,-3,-4]) {

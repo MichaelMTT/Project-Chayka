@@ -71,7 +71,7 @@ function AppSettings() {
         <h3>Career</h3>
         <dl className="fx-facts">
           <div>
-            <dt>Find a player</dt>
+            <dt>Find a player or team</dt>
             <dd>Ctrl+K</dd>
           </div>
         </dl>

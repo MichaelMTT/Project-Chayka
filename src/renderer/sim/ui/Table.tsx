@@ -1,4 +1,4 @@
-import { trackTable, restoreTable } from "./tableHistory";
+import { trackTable, restoreTable } from "./tableHistory.mts";
 import {
   useLayoutEffect,
   useEffect,

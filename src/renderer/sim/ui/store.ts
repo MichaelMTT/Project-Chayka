@@ -1,4 +1,4 @@
-import { tablePlaces } from "./tableHistory";
+import { tablePlaces } from "./tableHistory.mts";
 import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
@@ -315,7 +315,7 @@ function restorePlayerList(last: Stop) {
     }
   }
   const tab = document.querySelector<HTMLButtonElement>(
-    '[role="tablist"][aria-label="Contracts"] [aria-selected="true"]',
+    '[role="tablist"][data-tabs="Contracts"] [aria-selected="true"]',
   );
   tab?.focus({ preventScroll: true });
   return !!tab;

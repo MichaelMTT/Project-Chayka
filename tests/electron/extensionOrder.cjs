@@ -23,7 +23,7 @@ async function test() {
     await run(`
 window.wait=ms=>new Promise(r=>setTimeout(r,ms));
 window.until=async f=>{for(let i=0;i<600;i++){if(f())return;await wait(50)}throw Error(document.body.innerText.slice(0,500))};
-window.button=t=>[...document.querySelectorAll("button")].find(b=>b.offsetParent&&b.textContent.trim()===t);
+window.button=t=>[...document.querySelectorAll(t==="Back"?"[data-player-back]":"button")].find(b=>b.offsetParent&&b.textContent.trim()===t);
 window.press=async t=>{await until(()=>button(t));button(t).click();await wait(100)};
 await until(()=>button("Continue")||document.body.innerText.includes("No careers yet"))`);
   }
