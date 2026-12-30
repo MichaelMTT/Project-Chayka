@@ -24,6 +24,7 @@ export const archive = (
   engine: { id: report.engine.id, version: report.engine.version },
   score: report.score,
   digest: digest(report),
+  ...(report.pressureTrace && { pressureTrace: structuredClone(report.pressureTrace) }),
   ...(report.slotTime && { slotTime: structuredClone(report.slotTime) }),
 });
 /**

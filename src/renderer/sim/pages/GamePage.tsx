@@ -7,6 +7,7 @@ import { Moments } from "../match/Moments";
 import { Reports, periodName } from "../analytics/charts";
 import { clubName, clubOf, longDate } from "../franchise/core.mts";
 import { feedback, type Note } from "../franchise/feedback.mts";
+import { pressureNote } from "../franchise/pressureNote.mts";
 import { finishText } from "../franchise/eras.mts";
 import { clock } from "../franchise/records.mts";
 import type { Game, League } from "../franchise/types.mts";
@@ -53,6 +54,7 @@ function Feedback({ match, side }: { match: MatchController; side: "home" | "awa
     () => feedback(match.setup, match.tape.states, match.tape.events, side),
     [match, side],
   );
+  const pressure = pressureNote(match.setup, match.report, side);
   const list = (title: string, notes: Note[], none: string) => (
     <Panel title={title}>
       {notes.length ? (
@@ -73,8 +75,24 @@ function Feedback({ match, side }: { match: MatchController; side: "home" | "awa
       )}
     </Panel>
   );
+  const rows = pressure
+    ? [2, Math.max(2, good.length), Math.max(2, bad.length)]
+        .map((weight) => `minmax(0,${weight}fr)`)
+        .join(" ")
+    : "minmax(0,1fr) minmax(0,1fr)";
   return (
-    <Grid rows="minmax(0,1fr) minmax(0,1fr)">
+    <Grid rows={rows}>
+      {pressure && (
+        <Panel
+          title={
+            match.report?.pressureTrace?.adjustments?.some((row) => row.side === side)
+              ? "Bench adjustments"
+              : "Late pressure"
+          }
+        >
+          {pressure}
+        </Panel>
+      )}
       {list("What worked", good, "Nothing stood out.")}
       {list("What did not", bad, "Nothing stood out.")}
     </Grid>

@@ -21,6 +21,7 @@ import {
   type Side,
   type StatLine,
   type SlotSeconds,
+  type PressureTrace,
   type Tactics,
   type TeamStat,
 } from "../sim/engine/contract.mts";
@@ -309,6 +310,8 @@ export class LiveMatch {
   done = false;
   finish: Finish = "REG";
   phase: "dead" | "play" | "shootout" = "dead";
+  private readonly adjustments: NonNullable<PressureTrace["adjustments"]> = [];
+  private readonly extraChecks: PressureTrace["assignments"] = [];
   events: MatchEvent[] = [];
   frames: Frame[] = [];
   states: GameState[] = [];
@@ -583,6 +586,11 @@ export class LiveMatch {
     return {
       matchId: this.setup.matchId,
       engine: structuredClone(info),
+      pressureTrace: {
+        version: 1,
+        assignments: structuredClone(this.extraChecks),
+        ...(this.adjustments.length && { adjustments: structuredClone(this.adjustments) }),
+      },
       slotTime: {
         version: 1,
         players: Object.fromEntries(
@@ -1224,10 +1232,9 @@ export class LiveMatch {
   }
   /** A bench that reads the game goes to another system, or back to its own. */
   private adapt(t: Team, diff: number, left: number) {
-    const now = {
-      ...t.own,
-      ...answer(t.own, this.teams[1 - t.i].tactics, { robbed: t.robbed, diff, left }),
-    };
+    const foe = this.teams[1 - t.i].tactics;
+    const response = answer(t.own, foe, { robbed: t.robbed, diff, left });
+    const now = { ...t.own, ...response };
     const was = t.tactics;
     if (
       now.forecheck === was.forecheck &&
@@ -1235,6 +1242,22 @@ export class LiveMatch {
       now.shooting === was.shooting
     )
       return;
+    // Record only new decisions, never a return to the requested system.
+    const reverse = response?.breakout === "Reverse" && was.breakout !== now.breakout;
+    const forecheck = response?.forecheck && was.forecheck !== now.forecheck;
+    const shooting = response?.shooting && was.shooting !== now.shooting;
+    if (reverse || forecheck || shooting) {
+      this.adjustments.push({
+        side: t.side,
+        t: this.time,
+        period: this.period,
+        clock: this.clock / TICKS,
+        score: this.teams.map((u) => u.score),
+        ...(reverse && { reverse: { opponent: foe.forecheck, takeaways: t.robbed } }),
+        ...(forecheck && { forecheck: now.forecheck }),
+        ...(shooting && { shooting: now.shooting }),
+      });
+    }
     t.tactics = now;
     const said = [
       now.forecheck !== was.forecheck && `${now.forecheck} forecheck`,
@@ -2873,6 +2896,39 @@ export class LiveMatch {
           if (hunt) {
             const h = pass ? { ...pass.at, vx: 0, vy: 0 } : prey!;
             const lead = clamp(gap(p, h) / 30, 0, 0.6);
+            // Here the second checker has a real target. Without press the
+            // two-checker branch above would be false for these systems.
+            if (
+              p === second &&
+              first &&
+              this.holder &&
+              t.plan === "press" &&
+              this.period === 3 &&
+              t.score < foe.score &&
+              read.px > 25 &&
+              t.count === 5 &&
+              foe.count === 5 &&
+              !t.pulled &&
+              !foe.pulled &&
+              this.routes.get(t)?.[0]?.off !== p &&
+              this.routes.get(t)?.[0]?.off !== first &&
+              t.tactics.forecheck !== "2-1-2" &&
+              t.tactics.forecheck !== "2-3" &&
+              !this.extraChecks.some((c) => c.side === t.side)
+            ) {
+              this.extraChecks.push({
+                side: t.side,
+                t: this.time,
+                period: 3,
+                clock: this.clock / TICKS,
+                score: [this.teams[0].score, this.teams[1].score],
+                requested: t.own.forecheck,
+                system: t.tactics.forecheck,
+                reason: "trailing-late",
+                checker: p.id,
+                carrier: this.holder.id,
+              });
+            }
             // Stay between the carrier and the net.
             this.go(p, h.x + h.vx * lead - d * (p.back ? 4 : 1) - off * d, h.y + h.vy * lead, 1);
           } else this.go(p, at.x, at.y + (off ? (at.y > 0 ? -off : off) : 0), 1);
