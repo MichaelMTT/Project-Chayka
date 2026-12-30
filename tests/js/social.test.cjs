@@ -233,3 +233,21 @@ test("#229 a recall, a contract and a reunion use the public transaction history
   p.clubId = to.id;
   assert.deepEqual(x.feed(l), before);
 });
+test("#229 club accounts have local addresses and only public trade notices reach the feed", async () => {
+  const x = await load(),
+    l = small(x);
+  const [a, b] = l.clubs.filter((c) => c.id !== l.user);
+  b.city = a.city;
+  assert.equal(x.fanVoice(a, 0).name, x.fanVoice(b, 0).name);
+  assert.notEqual(x.fanVoice(a, 0).handle, x.fanVoice(b, 0).handle);
+  assert.equal(x.clubVoice(a).handle, "@" + a.short + ".club");
+  const p = x.roster(l, a.id)[0],
+    title = p.name + " asks " + a.short + " for a trade";
+  const requests = () => x.feed(l).filter((q) => q.id.startsWith("asks-"));
+  x.tell(l, "Injury", title, "Private medical note", p.id);
+  x.tell(l, "Trade", p.name + " asks for a trade", "Private request", p.id);
+  assert.equal(requests().length, 0);
+  x.tell(l, "Trade", title, "Private reason", p.id);
+  assert.equal(requests().length, 1);
+  assert.doesNotMatch(JSON.stringify(requests()), /Private/);
+});

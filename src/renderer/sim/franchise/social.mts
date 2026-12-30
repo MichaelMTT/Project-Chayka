@@ -239,10 +239,11 @@ const places = [
 
 const nick = (c: Club) => c.nickname || c.city;
 const the = (c: Club) => "the " + nick(c);
-const handleOf = (text: string) => "@" + text.normalize("NFD").replace(/[^A-Za-z0-9]/g, "");
+// Local addresses distinguish clubs in the same city and avoid posing as their real feeds.
+const handleOf = (c: Club, tag: string) => `@${c.short}.${tag}`;
 export const clubVoice = (c: Club): Voice => ({
   name: clubName(c),
-  handle: handleOf(clubName(c)),
+  handle: handleOf(c, "club"),
   kind: "Club",
   about: `The account of ${the(c)}.`,
   clubId: c.id,
@@ -263,7 +264,7 @@ export const fanVoice = (c: Club, n: number): Voice => {
   const name = fanNames[n % fanNames.length](c);
   return {
     name,
-    handle: handleOf(name),
+    handle: handleOf(c, "fan" + ((n % fanNames.length) + 1)),
     kind: "Fan",
     about: `Lives and dies with ${the(c)}.`,
     clubId: c.id,
@@ -1024,9 +1025,16 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
   }
   // Requests of the best players are league news. The others stay between the player and the club.
   for (const n of l.news) {
-    if (n.date < since || !n.playerId || !/ asks .+ for a trade$/.test(n.title)) continue;
+    if (
+      n.kind !== "Trade" ||
+      n.date < since ||
+      n.date > l.date ||
+      !n.playerId ||
+      !/ asks .+ for a trade$/.test(n.title)
+    )
+      continue;
     const p = l.players[n.playerId],
-      c = l.clubs.find((x) => n.title.includes(` asks ${x.short} `));
+      c = p && l.clubs.find((x) => n.title === `${p.name} asks ${x.short} for a trade`);
     if (
       !p ||
       !c ||
