@@ -52,7 +52,10 @@ test("the bench keeps to the shares and to a player's orders", async () => {
   club.instructions = { [star]: more };
   const goal = x.iceShares(club.lines, club.iceTime, club.instructions),
     toi = new Map([...goal.keys()].map((id) => [id, 0]));
-  const games = 12;
+  // Final energy depends on the last shift and intermission recovery before OT.
+  // Include the original twelve pairs and check the requested ice time directly too.
+  const games = 48;
+  let plainSeconds = 0;
   let late = 0,
     usual = 0;
   for (let g = 0; g < games; g++) {
@@ -65,12 +68,14 @@ test("the bench keeps to the shares and to a player's orders", async () => {
     ]) {
       const r = await x.engine().result({ ...setup, seed: 50 + g });
       add(r.final.energy[star]);
+      if (setup === plain) plainSeconds += r.final.players[star].toi;
       if (setup === s)
         for (const id of toi.keys()) toi.set(id, toi.get(id) + r.final.players[id].toi);
     }
   }
   const gaps = [...goal].map(([id, v]) => Math.abs(toi.get(id) / games / 60 - x.minutesOf(v)));
   assert.ok(sum(gaps) / gaps.length < 1, `average gap ${sum(gaps) / gaps.length}`);
+  assert.ok(toi.get(star) > plainSeconds);
   assert.ok(late < usual, `${late} and ${usual}`);
 });
 test("one line's new share leaves 100 percent, within the limits", async () => {
