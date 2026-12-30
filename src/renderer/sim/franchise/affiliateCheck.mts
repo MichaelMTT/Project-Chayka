@@ -1,3 +1,4 @@
+import { validLineLocks } from "./lineLocks.mts";
 import { checkLines, type Lines, type Position } from "../engine/contract.mts";
 import { iceProblem } from "./iceTime.mts";
 import type { Bench, League } from "./types.mts";
@@ -31,6 +32,7 @@ export function validAffiliate(l: League, isRecord: (v: unknown) => v is Record<
     Object.values(v).every((s) => isRecord(s) && Number.isFinite(s.gp) && Number.isFinite(s.toi));
   const bench = (b: Bench) =>
     isRecord(b) &&
+    validLineLocks(l, b) &&
     (b.lines == null || validBenchLines(b.lines)) &&
     (b.tactics === undefined || isRecord(b.tactics)) &&
     (b.matching === undefined || Array.isArray(b.matching)) &&
