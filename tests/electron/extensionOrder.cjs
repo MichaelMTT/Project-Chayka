@@ -36,8 +36,13 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
     games: 60,
     seed: 5,
   });
-  for (const p of Object.values(l.players))
-    if (p.clubId === l.user && p.contract) p.contract.years = 1;
+  let goalies = 0;
+  for (const p of Object.values(l.players)) {
+    if (p.clubId !== l.user || !p.contract) continue;
+    // A scrolling Wings list and one remaining eligible goalie for the empty state.
+    if (p.position === "C") p.alternate = "LW";
+    p.contract.years = p.position === "G" && goalies++ > 0 ? 2 : 1;
+  }
   await run(`await new Promise((resolve,reject)=>{
 const req=indexedDB.open("project-chayka",1);
 req.onerror=()=>reject(req.error);
@@ -59,10 +64,12 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
     const rejectedName = name(index + 2);
     const player = () => document.querySelector(".fx-playerpage h1")?.textContent;
     const backFocused = () => !!button("Back") && document.activeElement === button("Back");
+    let scrollBefore;
     const open = async i => {
       const talk = rows()[i].querySelector("td:last-child button");
       talk.scrollIntoView({block:"center"});
       talk.focus();
+      scrollBefore = sheet.scrollTop;
       talk.click();
       await until(backFocused);
       return talk;
@@ -76,14 +83,19 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
     await press("Put on the trade block");
     await until(() => button("Take off the trade block"));
     await press("Back");
-    const rejected = await open(index + 2);
+    await open(index + 2);
     const salary = document.querySelector('input[aria-label="Salary a season"]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(salary, "${l.config.minimum}");
     salary.dispatchEvent(new Event("input", { bubbles: true }));
     await press("Send offer");
     await until(() => document.querySelector(".fx-playerpage").innerText.includes("ends negotiations"));
     await press("Back");
-    const visible = blocked.offsetParent && rejected.offsetParent && position.value === "W"
+    for (const filter of ["D", "W"]) {
+      position.value = filter;
+      position.dispatchEvent(new Event("change", { bubbles: true }));
+      await until(() => filter === "D" ? !blocked.isConnected : rows().length > index + 1 && name(index + 1) === blockedName);
+    }
+    const visible = rows()[index + 1].offsetParent && name(index + 2) === rejectedName && position.value === "W"
       && sheet.querySelector("th[aria-sort=ascending]")?.innerText === "Player";
     const talk = await open(index);
     await press("Send offer");
@@ -98,18 +110,55 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
     window.result.end = button("No more unreviewed players ahead")?.disabled;
     await press("Previous extension");
     window.result.canRevisit = player() === rejectedName;
-    await press("Back");
-    await press("Payroll");
-    await press("Extensions");
-    sheet = document.querySelector('.fx-sheet[aria-label="Extensions"]');
-    sheet.querySelector("th button").click();
-    await until(() => name(index) === blockedName);
-    await open(index - 1);
-    window.result.reset = !!button("Next unreviewed: " + blockedName);
+    await until(backFocused);
+    window.result.scrollBefore = scrollBefore;
+    window.checkReset = async () => {
+      await press("Payroll");
+      await press("Extensions");
+      sheet = document.querySelector('.fx-sheet[aria-label="Extensions"]');
+      sheet.querySelector("th button").click();
+      await until(() => name(index) === blockedName);
+      await open(index - 1);
+      window.result.reset = !!button("Next unreviewed: " + blockedName);
+      await press("Back");
+      const filter = document.querySelector("main .fx-actions select");
+      filter.value = "G";
+      filter.dispatchEvent(new Event("change", { bubbles: true }));
+      await until(() => rows().length === 1);
+      const goalie = await open(0);
+      await press("Send offer");
+      await until(() => !goalie.isConnected);
+      await press("Back");
+      await until(() => !button("Back"));
+      await until(() => document.activeElement === button("Extensions"));
+      window.result.empty = !sheet.isConnected && filter.value === "G" && document.activeElement === button("Extensions");
+    };
+    window.backToList = async () => {
+      await until(() => !button("Back"));
+      await until(() => document.activeElement.closest("tr"));
+      await until(() => document.activeElement.closest("tr[data-lit]"));
+      const active = document.activeElement;
+      const row = active.closest("tr");
+      const maxScroll = sheet.scrollHeight - sheet.clientHeight;
+      window.result.returnedTo = row?.querySelector(".fx-name")?.textContent.trim() ?? active.tagName;
+      window.result.scrollAfter = sheet.scrollTop;
+      window.result.maxScroll = maxScroll;
+      window.result.lit = row?.hasAttribute("data-lit");
+    };
+  `);
+  for (const type of ["keyDown", "keyUp"]) wc.sendInputEvent({ type, keyCode: "Space" });
+  await run(`
+    await backToList();
+    if (button("Back")) throw Error("Space did not activate Back");
+    await checkReset();
   `);
   const result = await run("return result");
   console.log(result);
   assert.equal(result.actual, "Next unreviewed: " + result.next);
+  assert.equal(result.returnedTo, result.next);
+  assert.ok(result.scrollBefore > 0 && result.scrollAfter > 0 && result.lit);
+  assert.equal(result.scrollAfter, Math.min(result.scrollBefore, result.maxScroll));
+  assert.ok(result.empty);
   assert.ok(result.opened && result.focusReturned && result.visible);
   assert.ok(result.focusAfterNext && result.end && result.canRevisit && result.reset);
   assert.deepEqual(errors, []);

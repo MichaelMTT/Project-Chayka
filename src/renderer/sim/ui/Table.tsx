@@ -109,6 +109,7 @@ export function Table<T>({
             <tr
               key={id(r)}
               className={selected?.(r) ? "selected" : undefined}
+              data-review-id={keepPlayerOrder ? id(r) : undefined}
               data-lit={(card && r === row) || undefined}
               data-opens={card ? true : undefined}
               onMouseEnter={card ? () => point(id(r)) : undefined}
@@ -118,7 +119,8 @@ export function Table<T>({
                 card
                   ? (e) => {
                       open(e, r);
-                      if (keepPlayerOrder) rememberPlayerOrder(id(r), t.rows.map(id));
+                      if (keepPlayerOrder)
+                        rememberPlayerOrder(id(r), t.rows.map(id), e.currentTarget, setLit);
                     }
                   : undefined
               }

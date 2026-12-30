@@ -45,6 +45,13 @@ type Stop = {
   origin?: WeakRef<Element>;
   originId?: string;
   playerOrder?: string[];
+  playerList?: {
+    from: string;
+    sheet: WeakRef<Element>;
+    top: number;
+    left: number;
+    select: (id: string) => void;
+  };
   page: Page;
   player: string | null;
   game: string | null;
@@ -192,10 +199,60 @@ function focusPlayerBack(id: string, detail: number, origin: Element | null) {
     });
 }
 /** Keep the originating table's order only for this visit, including switches between players. */
-export function rememberPlayerOrder(id: string, playerOrder: string[]) {
+export function rememberPlayerOrder(
+  id: string,
+  playerOrder: string[],
+  row: Element,
+  select: (id: string) => void,
+) {
   const { player, trail } = get();
   const last = trail.at(-1);
-  if (player === id && last) set({ trail: [...trail.slice(0, -1), { ...last, playerOrder }] });
+  const sheet = row.closest(".fx-sheet");
+  if (player !== id || !last || !sheet) return;
+  const playerList = {
+    from: id,
+    select,
+    sheet: new WeakRef(sheet),
+    top: sheet.scrollTop,
+    left: sheet.scrollLeft,
+  };
+  set({ trail: [...trail.slice(0, -1), { ...last, playerOrder, playerList }] });
+}
+
+/** The signed row may be gone. Prefer the next unreviewed player without wrapping. */
+function restorePlayerList(last: Stop) {
+  const list = last.playerList;
+  if (!list || !last.playerOrder) return false;
+  const sheet = list.sheet.deref();
+  if (sheet?.isConnected) {
+    sheet.scrollTo(list.left, list.top);
+    const rows = new Map(
+      Array.from(
+        sheet.querySelectorAll<HTMLElement>("[data-review-id]"),
+        (row) => [row.dataset.reviewId, row] as const,
+      ),
+    );
+    const original = rows.get(list.from);
+    const origin = last.origin?.deref();
+    if (original && origin && original.contains(origin)) return false;
+    const { reviewedExtensions } = get();
+    const next = last.playerOrder
+      .slice(last.playerOrder.indexOf(list.from) + 1)
+      .find((id) => !reviewedExtensions?.has(id) && rows.has(id));
+    const id = original ? list.from : next;
+    const target = rows.get(id)?.querySelector<HTMLButtonElement>(".fx-name");
+    if (id && target) {
+      list.select(id);
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return true;
+    }
+  }
+  const tab = document.querySelector<HTMLButtonElement>(
+    '[role="tablist"][aria-label="Contracts"] [aria-selected="true"]',
+  );
+  tab?.focus({ preventScroll: true });
+  return !!tab;
 }
 /** Count completed actions only when working from the Extensions table. */
 export function markExtensionReviewed(id: string) {
@@ -242,6 +299,7 @@ export const back = () => {
   });
   requestAnimationFrame(() => {
     window.scrollTo(0, last?.y ?? 0);
+    if (last && restorePlayerList(last)) return;
     let origin = last?.origin?.deref();
     // Opening the viewer unmounts Home. Find the same score again after replay.
     if (!origin?.isConnected && last?.originId)
