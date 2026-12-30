@@ -9,7 +9,7 @@ import {
 } from "../franchise/careerMetrics.mts";
 import { DrawnFace } from "../ui/DrawnFace";
 import { ageAt } from "../franchise/coach.mts";
-import { longDate, seasonLabel } from "../franchise/core.mts";
+import { clubName, longDate, seasonLabel } from "../franchise/core.mts";
 import { overtimes } from "../franchise/eras.mts";
 import type { CareerEntry, Saved } from "../franchise/storage.mts";
 import type { League } from "../franchise/types.mts";
@@ -45,12 +45,13 @@ function Scoreboard({ totals: t }: { totals: Totals }) {
   const r = record(t.regular, t.seasons);
   const postseason = t.seasons.some((s) => s.playoffs);
   const qualified = t.seasons.some((s) => s.playoffAppearance !== null);
+  const partial = t.seasons.some((s) => s.completed && !s.honorsComplete);
   const rounds = t.seasons.some((s) => s.roundsWon !== null);
   return (
     <div className="cb-score">
       <div>
         <span className="cb-label">Regular season · {r.label}</span>
-        <strong>{r.value}</strong>
+        <strong data-long={r.value.length > 10 || undefined}>{r.value}</strong>
         <span>
           {count(t.regular.gp, "game")}
           {t.regular.pointsPct !== null && " · " + pct(t.regular.pointsPct) + " of points"}
@@ -71,7 +72,8 @@ function Scoreboard({ totals: t }: { totals: Totals }) {
           {t.championships}
         </strong>
         <span>
-          {t.finals} finals · {count(t.honors.length, "player award")}
+          {count(t.finals, "final")} ·{" "}
+          {partial ? count(t.honors.length, "confirmed award") : count(t.honors.length, "award")}
         </span>
       </div>
     </div>
@@ -115,16 +117,22 @@ function PlayerStory({
   title,
   story,
   empty,
-  league,
+  leagues,
+  entries,
   onOpen,
+  showEstimate,
 }: {
   title: string;
   story: CareerDevelopment | CareerDraft | null;
   empty: string;
-  league?: League;
+  leagues: Map<string, League>;
+  entries: Map<string, CareerEntry>;
+  showEstimate?: boolean;
   onOpen: Props["onOpen"];
 }) {
+  const league = story && leagues.get(story.careerId);
   const p = story && league?.players[story.playerId];
+  const club = story && entries.get(story.careerId)?.snapshot.clubName;
   const content = (
     <>
       <span className="cb-label">{title}</span>
@@ -148,15 +156,19 @@ function PlayerStory({
               <b>
                 #{story.overallPick} in {story.draftYear} · {count(story.games, "game")}
               </b>
-              {story.shortfall !== null && story.expected ? (
+              {showEstimate && story.shortfall !== null && story.expected ? (
                 <span>
-                  Overall {story.observedOverall} · expected {story.expected.join("–")}
+                  Peak {story.observedOverall} · projected {story.expected.join("–")}
                 </span>
               ) : (
-                <span>{count(story.seasons, "season")} on record</span>
+                <span>{count(story.seasons, "season")} across all clubs</span>
               )}
             </>
           )}
+          <span className="cb-credit">
+            {club}
+            {!p && " · Profile unavailable"}
+          </span>
           {p && <ArrowUpRight aria-hidden />}
         </>
       ) : (
@@ -168,7 +180,7 @@ function PlayerStory({
     <button
       className="cb-card cb-story"
       onClick={() => onOpen(story.careerId, story.playerId)}
-      title={"Open " + story.playerName + " in " + league?.config.name}
+      title={"Open " + story.playerName + " in the " + club + " save"}
     >
       {content}
     </button>
@@ -197,6 +209,8 @@ function Seasons({
   leagues: Map<string, League>;
   onOpen: Props["onOpen"];
 }) {
+  const sameSeason = t.worstSeason && t.bestSeason && keyOf(t.worstSeason) === keyOf(t.bestSeason);
+  const links = { onOpen, leagues, entries };
   const rows = useRef(new Map<string, HTMLDetailsElement>());
   function show(s: CareerSeason) {
     const row = rows.current.get(keyOf(s));
@@ -208,34 +222,46 @@ function Seasons({
   }
   return (
     <>
-      <div className="cb-pair">
-        <SeasonMark title="Best season" season={t.bestSeason} show={show} />
-        <SeasonMark title="Worst season" season={t.worstSeason} show={show} />
-      </div>
-      <p className="cb-note">
-        Completed seasons rank by points percentage relative to that season’s league average.
-      </p>
+      {t.bestSeason ? (
+        <>
+          <div className="cb-pair">
+            <SeasonMark
+              title={sameSeason ? "Season record" : "Best season"}
+              season={t.bestSeason}
+              show={show}
+            />
+            {!sameSeason && <SeasonMark title="Worst season" season={t.worstSeason} show={show} />}
+          </div>
+          <p className="cb-note">
+            {sameSeason
+              ? "Best and worst seasons need two distinct results to compare."
+              : "Ranked by points percentage above or below the league average. Win rate breaks ties."}
+          </p>
+        </>
+      ) : (
+        <p className="cb-note">
+          Best and worst seasons need completed standings and a league average.
+        </p>
+      )}
       <div className="cb-stories">
         <PlayerStory
           title="Best development"
           story={t.development}
-          onOpen={onOpen}
-          league={t.development ? leagues.get(t.development.careerId) : undefined}
+          {...links}
           empty="Needs a recorded gain between camps with your club."
         />
         <PlayerStory
-          title="Most games by a pick"
+          title="Most seasons by a pick"
           story={t.draftSuccess}
-          onOpen={onOpen}
-          league={t.draftSuccess ? leagues.get(t.draftSuccess.careerId) : undefined}
+          {...links}
           empty="No eligible draft pick has a recorded playing history yet."
         />
         <PlayerStory
           title="Biggest draft miss"
           story={t.draftDisappointment}
-          onOpen={onOpen}
-          league={t.draftDisappointment ? leagues.get(t.draftDisappointment.careerId) : undefined}
-          empty="Needs a draft-day estimate and enough healthy seasons to judge."
+          {...links}
+          showEstimate
+          empty="No qualifying miss. Requires a draft projection and several healthy seasons."
         />
       </div>
       <h2>
@@ -293,14 +319,25 @@ function Seasons({
               </p>
               <p>
                 Playoffs{" "}
-                {s.playoffs
-                  ? s.playoffs.w + "–" + s.playoffs.l
-                  : s.playoffAppearance === false
-                    ? "· Did not qualify"
+                {s.playoffAppearance === false
+                  ? "· Did not qualify"
+                  : s.playoffs
+                    ? s.playoffs.w + "–" + s.playoffs.l
                     : "· No recorded games"}
                 {s.roundsWon !== null && " · " + count(s.roundsWon, "round") + " won"}
                 {s.leagueLeader && " · First in the league"}
               </p>
+              {s.playoffSeries.map((series, i) => {
+                const opponent = l?.clubs.find((c) => c.id === series.opponentId);
+                return (
+                  <p key={i}>
+                    Round {series.round}
+                    {opponent && " vs " + clubName(opponent)} · {series.w}–{series.l}
+                    {series.result === "in-progress" && " · In progress"}
+                  </p>
+                );
+              })}
+              {s.completed && !s.honorsComplete && <p>Some awards have no saved club.</p>}
               {s.honors.map((h, i) => (
                 <div key={i} className="fx-actions">
                   <Trophy aria-hidden /> {h.name}
@@ -502,7 +539,7 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
             <Scoreboard totals={t} />
             {t.gaps.length > 0 && (
               <details className="cb-gaps">
-                <summary>Incomplete records · See what counts</summary>
+                <summary>What counts and what’s missing</summary>
                 {t.gaps.map((g, i) => (
                   <p key={i}>{g}</p>
                 ))}

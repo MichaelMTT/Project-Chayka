@@ -167,6 +167,9 @@
 #root .cb-score > div:first-child strong {
   font-size: clamp(2.25rem, 3.15vw, 3.6rem);
 }
+#root .cb-score > div:first-child strong[data-long] {
+  font: 800 1.95rem/1 var(--bl-display);
+}
 #root .cb-score [data-won] strong,
 #root .cb-season [data-won],
 #root .cb-detail svg {
@@ -190,6 +193,13 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
   margin-top: 0.75rem;
+}
+#root .cb-pair > :only-child {
+  grid-column: 1/-1;
+}
+#root .cb-credit {
+  color: var(--cb-muted);
+  font-size: 0.86rem;
 }
 #root .cb-stories {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -240,8 +250,8 @@
   gap: 0.55rem;
 }
 #root .cb-player .fx-face {
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 4.2rem;
+  height: 3rem;
   flex: none;
   object-fit: contain;
 }
