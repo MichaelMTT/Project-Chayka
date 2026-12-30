@@ -1,0 +1,9 @@
+# Goalie coach on back-to-backs (#155)
+
+Base 12f169bb0. The existing assistant rotates goalies by workload and promises. The separate rest option starts from the GM's listed starter policy. The GM grants permission to the NHL goalie coach role, including future holders. No coach means the listed starter plays. Selecting any other workload revokes permission. An existing save has no grant.
+
+The regular-season exception applies only when the first goalie on the eligible sheet was yesterday's goalie of record for this club. That result can differ from the opening starter after an in-game change. A manual game choice wins. Playoffs and changed manual tandems after injury or roster repair retain the first eligible goalie. A missing roster still uses the existing compliance stop. No extra transactions, game log entries or lineup edits occur. Repeated previews use the same result and the existing match setup calls the same rule. Healthy tandem projections use the actual schedule, assuming no overrides or substitutions.
+
+The Lines workload picker adapter is separate pending UI coordination. Use chooseWorkload on the cloned league from the existing edit callback for every workload change. Select rest when club.goalieRest is true. Exclude rest from the AHL picker. Keep the Start button and existing startFor explanation. Integrate and test both pieces together before enabling or shipping.
+
+Seed 4 generated club, second scheduled game on October 9. The synthetic previous decision belonged to the first goalie. The isolated native picker preview switched to the backup, showed the coach and reason, persisted across reload, honored a one-game override and preserved it when revoked. Tested at 1440 by 900 and 1024 by 768 at 125 percent zoom. Focused goalie, lineup, plan, advice and condition suites passed. Remaining #155 work includes other permissions and consolidated activity.

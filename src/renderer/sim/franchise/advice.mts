@@ -2,7 +2,7 @@ import { isYou } from "./coach.mts";
 import { iceShares, minutesOf } from "../../engine/minutes.mts";
 import type { Lines } from "../engine/contract.mts";
 import { addDays, ageOf, available, clubOf, healthy, overall, roster } from "./core.mts";
-import { usualWorkload } from "./goalies.mts";
+import { starterShare } from "./goalies.mts";
 import { farmTeaches, LEARNS_BY_PLAYING, minutesTeach, startsTeach } from "./growth.mts";
 import { bestLines } from "./lines.mts";
 import { type Kind, kindOf, shortOf } from "./market.mts";
@@ -88,9 +88,7 @@ function spotOf(l: League, p: Player) {
   const where = lineupSpot(lines, p.id)!;
   if (p.position === "G") {
     const first = where.row === 0,
-      set = club.workload;
-    const load =
-      set === "own" ? FULL : typeof set === "number" ? set : usualWorkload(after, lines.goalies);
+      load = starterShare(after, club, lines.goalies) * FULL;
     spot.place = first ? "start" : "be the backup";
     spot.starts = (first ? load : FULL - load) / FULL;
     return spot;
