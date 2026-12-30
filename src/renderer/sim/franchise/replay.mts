@@ -24,6 +24,7 @@ export const archive = (
   engine: { id: report.engine.id, version: report.engine.version },
   score: report.score,
   digest: digest(report),
+  ...(report.slotTime && { slotTime: structuredClone(report.slotTime) }),
 });
 /**
  * Plays a recording again and throws unless it is the same game. Recordings from before digests
