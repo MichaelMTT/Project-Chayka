@@ -20,6 +20,7 @@ import {
   type PlayerSheet,
   type Side,
   type StatLine,
+  type SlotSeconds,
   type Tactics,
   type TeamStat,
 } from "../sim/engine/contract.mts";
@@ -140,6 +141,17 @@ export class Skater implements Moving {
   /** How hard the skater is moving to the target, 0 to 1 */
   effort = 1;
   slot = 0;
+  // Match-local counters only. Keep state snapshots and rating calculations untouched.
+  readonly slotTicks = {
+    even: [0, 0, 0, 0, 0, 0, 0],
+    pp: [0, 0, 0, 0, 0, 0, 0],
+    pk: [0, 0, 0, 0, 0, 0, 0],
+  };
+  slotTime() {
+    const seconds = (ticks: number[]) => ticks.map((n) => n / TICKS) as SlotSeconds;
+    const { even, pp, pk } = this.slotTicks;
+    return { even: seconds(even), pp: seconds(pp), pk: seconds(pk) };
+  }
   energy: number;
   top: number;
   stat: StatLine = emptyStats();
@@ -571,6 +583,12 @@ export class LiveMatch {
     return {
       matchId: this.setup.matchId,
       engine: structuredClone(info),
+      slotTime: {
+        version: 1,
+        players: Object.fromEntries(
+          this.teams.flatMap((t) => t.roster.map((p) => [p.id, p.slotTime()])),
+        ),
+      },
       finish: this.finish,
       score: [this.teams[0].score, this.teams[1].score],
       final,
@@ -3147,9 +3165,11 @@ export class LiveMatch {
       const more = t.count - this.teams[1 - t.i].count,
         pp = more > 0,
         pk = more < 0;
+      const strength = pp ? "pp" : pk ? "pk" : "even";
       const tire = legs(t.tactics);
       for (const p of t.ice) {
         p.stat.toi += DT;
+        p.slotTicks[strength][p.slot]++;
         if (pp) p.stat.ppToi += DT;
         if (pk) p.stat.pkToi += DT;
         const hard = p.effort > 0.9 ? 1.18 : 0.92;
@@ -3164,7 +3184,10 @@ export class LiveMatch {
         );
         p.top = Math.max(40, p.top - 0.0014);
       }
-      if (!t.pulled) t.goalie.stat.toi += DT;
+      if (!t.pulled) {
+        t.goalie.stat.toi += DT;
+        t.goalie.slotTicks[strength][6]++;
+      }
       if (!t.special) t.lineTime[t.line] += DT;
       else if (t.special === "pp") t.unitTime[t.unit] += DT;
       if (this.tick % TICKS === 0) this.rest(t, 0.5 * (0.84 + t.staff.trainer / 375));

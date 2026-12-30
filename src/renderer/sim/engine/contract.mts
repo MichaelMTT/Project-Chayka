@@ -365,7 +365,18 @@ export type GameState = {
 export type Batch = { frames: Frame[]; events: MatchEvent[]; states: GameState[]; done: boolean };
 /** TIE only when the setup allows it */
 export type Finish = "REG" | "OT" | "SO" | "TIE";
+/** Seconds in active engine slots 0..5 and goal, by the same strength as skater TOI.
+ * Regular lines use LW, C, RW, LD, RD, extra. PP uses left flank, bumper, right
+ * flank, point, net front. PK uses F2, F1, vacant, D1, D2. These are assignments,
+ * not coordinates or training credit. Temporary substitutions retain their actual slot. */
+export type SlotSeconds = [number, number, number, number, number, number, number];
+export type SlotTime = {
+  version: 1;
+  players: Record<string, { even: SlotSeconds; pp: SlotSeconds; pk: SlotSeconds }>;
+};
+
 export type MatchReport = {
+  slotTime?: SlotTime;
   matchId: string;
   engine: EngineInfo;
   finish: Finish;

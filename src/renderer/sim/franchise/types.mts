@@ -8,6 +8,7 @@ import type {
   Lines,
   MatchRule,
   MatchSetup,
+  SlotTime,
   Position,
   Ratings,
   StatLine,
@@ -787,4 +788,5 @@ export type Archive = {
   score: [number, number];
   /** Fingerprint of the whole game, from engine/digest.mts. Older recordings have none. */
   digest?: string;
+  slotTime?: SlotTime;
 };
