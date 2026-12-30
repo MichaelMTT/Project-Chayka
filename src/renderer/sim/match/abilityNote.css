@@ -1,0 +1,20 @@
+.mx-ability-note {
+  margin: 0 0 0.45rem;
+  padding: 0.2rem 0.55rem;
+  border-left: 2px solid var(--bl-accent);
+  background: #ffffff0b;
+  font-size: 0.86rem;
+}
+.mx-ability-note summary {
+  width: fit-content;
+  padding: 0.3rem 0.15rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+.mx-ability-note summary:focus-visible {
+  outline: 2px solid var(--bl-accent);
+  outline-offset: 2px;
+}
+.mx-ability-note p {
+  margin: 0.12rem 0 0.45rem;
+}

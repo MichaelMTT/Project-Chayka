@@ -102,7 +102,7 @@ export const abilities: Record<AbilityKey, Kind> = {
   },
   block: {
     name: "Shot blocker",
-    about: "Gets in front of more shots.",
+    about: "More likely to block a shot when already in its shooting lane.",
     who: "CWD",
     from: ["defence", "physical"],
     rare: { C: 0.9, W: 0.9, D: 0.6 },
@@ -116,7 +116,8 @@ export const abilities: Record<AbilityKey, Kind> = {
   cross: { name: "Post to post", about: "Stops more one-timers.", who: "G", from: ["goaltending"] },
   smother: {
     name: "Smother",
-    about: "Covers more pucks and gives fewer rebounds.",
+    about:
+      "More likely to cover the puck after a save and less likely to leave a dangerous rebound.",
     who: "G",
     from: ["goaltending"],
   },
