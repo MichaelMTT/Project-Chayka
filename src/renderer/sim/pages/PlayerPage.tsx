@@ -58,7 +58,7 @@ import { ClauseEditor } from "../ui/ClauseEditor";
 import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
 import { Person, span } from "../ui/bits";
-import { Outside } from "./World";
+import { WorldProgress } from "../ui/WorldProgress";
 import { Peers } from "./ProspectBoard";
 import { recallKey } from "./RecallAdvice";
 import { affiliateView } from "../franchise/affiliate.mts";
@@ -515,7 +515,7 @@ export function PlayerPage({
                 <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />
               </Panel>
             )}
-            {pool && <Outside l={l} p={p} />}
+            {pool && <WorldProgress l={l} p={p} />}
           </div>
         )}
         {!pool && view !== "Personality" && (
@@ -664,7 +664,7 @@ export function PlayerPage({
                 <Empty>No games yet.</Empty>
               )}
             </Panel>
-            {(view === "Statistics" || !lines.length) && <Outside l={l} p={p} />}
+            {(view === "Statistics" || !lines.length) && <WorldProgress l={l} p={p} />}
           </div>
         )}
       </Grid>

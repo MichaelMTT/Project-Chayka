@@ -1,0 +1,69 @@
+import { ageOn, group } from "./core.mts";
+import type { League, Player, WorldLine } from "./types.mts";
+import { leagueOfTeam, worldLines } from "./world.mts";
+
+export const seasonAge = (p: Pick<Player, "birth">, season: number) =>
+  ageOn(p.birth, season + "-10-01");
+
+export function observedRate(s: WorldLine, goalie: boolean) {
+  if (!s.gp) return null;
+  if (!goalie) return (s.g + s.a) / s.gp;
+  return s.sa && s.ga != null && s.ga >= 0 && s.ga <= s.sa ? (s.sa - s.ga) / s.sa : null;
+}
+
+const minPeers = 3;
+const minShots = 150;
+
+// Compare adjacent seasons only. The saved sample excludes players without retained lines.
+// Historical positions are unavailable, so use current groups for both seasons.
+export function worldProgress(l: League, p: Player) {
+  const lines = worldLines(l, p);
+  const [latest, earlier] = lines;
+  if (!earlier || earlier.season + 1 !== latest.season)
+    return { reason: "Two consecutive seasons needed." } as const;
+  const league = leagueOfTeam(latest.team);
+  if (!league || leagueOfTeam(earlier.team) !== league)
+    return { reason: "No comparison across different or unknown leagues." } as const;
+  const goalie = p.position === "G";
+  const minGames = Math.ceil(league.games / 4);
+  const qualifies = (s: WorldLine) =>
+    s.gp >= minGames && (!goalie || (s.sa ?? 0) >= minShots) && observedRate(s, goalie) != null;
+  if (!qualifies(latest) || !qualifies(earlier))
+    return {
+      reason:
+        "Each season needs " +
+        minGames +
+        " GP" +
+        (goalie ? " and " + minShots + " shots with goals against recorded" : "") +
+        ".",
+    } as const;
+
+  const position = group(p.position);
+  const players = Object.values(l.players).filter(
+    (q) => q.id !== p.id && group(q.position) === position,
+  );
+  function compare(line: WorldLine) {
+    const age = seasonAge(p, line.season);
+    let count = 0,
+      total = 0,
+      exposure = 0;
+    for (const q of players) {
+      if (seasonAge(q, line.season) !== age) continue;
+      const s = worldLines(l, q).find((r) => r.season === line.season);
+      if (!s || !qualifies(s) || leagueOfTeam(s.team) !== league) continue;
+      count++;
+      total += goalie ? s.sa! - s.ga! : s.g + s.a;
+      exposure += goalie ? s.sa! : s.gp;
+    }
+    const rate = observedRate(line, goalie)!;
+    return { rate, count, gap: count >= minPeers ? rate - total / exposure : null };
+  }
+  return {
+    before: compare(earlier),
+    after: compare(latest),
+    position,
+    minPeers,
+    minGames,
+    minShots,
+  };
+}
