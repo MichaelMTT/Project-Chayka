@@ -1,0 +1,202 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const load = async () =>
+  Object.assign(
+    {},
+    ...(await Promise.all(
+      [
+        "create",
+        "core",
+        "plans",
+        "lines",
+        "lineupPresets",
+        "positions",
+        "storage",
+        "familiarity",
+      ].map((n) => import("../../src/renderer/sim/franchise/" + n + ".mts")),
+    )),
+  );
+const reopen = (x, l) => x.checkLeague(JSON.parse(JSON.stringify(l)));
+const club = (x, l) => x.clubOf(l, l.user);
+const fixture = (x) => {
+  const l = x.createLeague({
+    ...x.defaultConfig(),
+    clubs: 8,
+    playoffClubs: 4,
+    games: 56,
+    seed: 5,
+    injuries: true,
+  });
+  const p = x.roster(l, l.user).find((p) => p.position === "LW" && x.canPlan(l, p));
+  delete p.alternate;
+  const n = x.savePlan(l, p.id, { where: "club", target: 18 }, undefined, { learning: "C" });
+  return { l: n, id: p.id };
+};
+
+test("#204 old positions and private training stay separate from draft grades and eligibility", async () => {
+  const x = await load(),
+    { l, id } = fixture(x),
+    p = l.players[id];
+  for (const [games, tier] of [
+    [0, "Unfamiliar"],
+    [9, "Unfamiliar"],
+    [10, "Learning"],
+    [29, "Learning"],
+    [30, "Practised"],
+    [39, "Practised"],
+  ]) {
+    p.plan.learning.games = games;
+    const n = reopen(x, l),
+      q = n.players[id],
+      before = JSON.stringify(n);
+    const result = x.familiarity(n, q);
+    assert.deepEqual(result.positions, [{ slot: "LW", tier: "Natural" }]);
+    assert.deepEqual(result.training, {
+      slot: "C",
+      games,
+      tier,
+      remaining: 40 - games,
+      now: x.fit(q, "C"),
+      qualified: x.overallAs(q.ratings, "C"),
+    });
+    assert.equal(result.training.qualified - result.training.now, 3);
+    assert.equal(x.atPosition(q, "C"), false);
+    assert.equal(JSON.stringify(n), before);
+  }
+  for (const [position, slot] of [
+    ["LW", "RW"],
+    ["LD", "RD"],
+  ]) {
+    const q = { ...p, position, plan: { ...p.plan, learning: { slot, games: 10 } } };
+    const { training } = x.familiarity(l, q);
+    assert.equal(training.qualified - training.now, 1);
+  }
+  const hidden = new Proxy(p, {
+    get(t, k) {
+      if (["ratings", "potential", "abilities"].includes(k)) throw Error("private " + k);
+      return t[k];
+    },
+  });
+  assert.equal(x.familiarity({ ...l, user: "other" }, hidden).training, null);
+  assert.equal(
+    x.familiarity(l, {
+      ...p,
+      status: "pool",
+      get ratings() {
+        throw Error("draft ratings");
+      },
+    }).training,
+    null,
+  );
+  const legacy = x.endPlan(l, id);
+  legacy.players[id].alternate = "C";
+  const restored = reopen(x, legacy);
+  assert.deepEqual(x.familiarity(restored, restored.players[id]), {
+    positions: [
+      { slot: "LW", tier: "Natural" },
+      { slot: "C", tier: "Alternate" },
+    ],
+    training: null,
+  });
+  const g = x.roster(l, l.user).find((p) => p.position === "G");
+  assert.deepEqual(x.familiarity(l, g), {
+    positions: [{ slot: "G", tier: "Natural" }],
+    training: null,
+  });
+});
+
+test("#204 a locked learner keeps credit through injury cover, presets and the 40th game", async () => {
+  const x = await load(),
+    { l, id } = fixture(x);
+  const start = x.setLineLock(x.setLines(l, null), { unit: "forwards", row: 0, slot: 1 }, id);
+  const late = structuredClone(start);
+  late.players[id].plan.learning.games = 39;
+  const g = late.schedule.find((g) => g.home === late.user || g.away === late.user);
+  const sheet = (n) => x.sheetFor(n, club(x, n)).lines;
+  assert.deepEqual(sheet(start), sheet(late));
+  assert.deepEqual(x.bestLines(start, club(x, start)), x.bestLines(late, club(x, late)));
+  assert.deepEqual(x.repairLines(start, club(x, start)), x.repairLines(late, club(x, late)));
+  assert.deepEqual(x.setupFor(start, g), x.setupFor(late, g));
+  for (const name of x.lineupPresets) {
+    const v = x.previewPreset(late, name);
+    assert.deepEqual(v.lines, x.previewPreset(start, name).lines);
+    assert.equal(v.lines.forwards[0][1], id);
+    const hurt = structuredClone(late);
+    hurt.date = g.date;
+    hurt.players[id].injury = { description: "Knee", until: x.addDays(g.date, 4) };
+    const covered = x.previewPreset(hurt, name);
+    assert.equal(covered.locks[0].reason, "Injured");
+    assert.throws(() => x.applyPreset(hurt, v), /Review/);
+    const n = reopen(x, x.applyPreset(hurt, covered)),
+      p = n.players[id];
+    const cover = sheet(n).forwards[0][1];
+    assert.notEqual(cover, id);
+    assert.equal(x.familiarity(n, n.players[cover]).training, null);
+    const watch = (toi) =>
+      x.watchPlans(
+        n,
+        "club",
+        g,
+        { final: { players: { [id]: { toi } }, goalies: [] }, injuries: [] },
+        x.setupFor(n, g),
+      );
+    watch(0);
+    assert.equal(x.familiarity(n, p).training.games, 39);
+    p.injury = null;
+    assert.equal(sheet(n).forwards[0][1], id);
+    const expected = x.familiarity(n, p).training.qualified;
+    watch(900);
+    const saved = reopen(x, n),
+      q = saved.players[id];
+    assert.equal(q.position, "LW");
+    assert.equal(q.alternate, "C");
+    assert.equal(x.familiarity(saved, q).training, null);
+    assert.equal(x.fit(q, "C"), expected);
+    assert.deepEqual(q.ratings, l.players[id].ratings);
+    assert.equal(x.overall(q), x.overall(l.players[id]));
+    assert.equal(
+      saved.news.filter((letter) => letter.title === q.name + " can now play C").length,
+      1,
+    );
+    assert.equal(club(x, saved).lineLocks[0].playerId, id);
+    assert.equal(sheet(saved).forwards[0][1], id);
+    assert.equal(saved.rng, l.rng);
+  }
+});
+
+// Isolated calibration fixtures only. No gameplay module consumes this candidate.
+// Recover a fraction of an existing in-family penalty, never award a bonus.
+test("#204 proposed graded relief is monotone, bounded and cannot turn draw skill into a bonus", async () => {
+  const x = await load(),
+    { l, id } = fixture(x),
+    p = l.players[id];
+  const trial = (now, full, tier) => {
+    const recovered = { Unfamiliar: 0, Learning: 1 / 3, Practised: 2 / 3, Alternate: 1 }[tier] ?? 0;
+    return now + (full - now) * recovered;
+  };
+  const before = structuredClone(p.ratings);
+  for (const slot of ["C", "RW"]) {
+    p.plan.learning.slot = slot;
+    const initial = x.fit(p, slot),
+      full = x.overallAs(p.ratings, slot);
+    let last = initial;
+    for (let games = 0; games < 40; games++) {
+      p.plan.learning.games = games;
+      const { tier, now, qualified } = x.familiarity(l, p).training;
+      const grade = trial(now, qualified, tier);
+      assert.ok(grade >= last && grade < full);
+      assert.equal(
+        grade,
+        initial + (full - initial) * (games < 10 ? 0 : games < 30 ? 1 / 3 : 2 / 3),
+      );
+      assert.equal(x.fit(p, slot), initial);
+      last = grade;
+    }
+    assert.equal(trial(initial, full, "Alternate"), full);
+  }
+  assert.deepEqual(p.ratings, before);
+  assert.equal(trial(0.98, 1, "Unfamiliar"), 0.98);
+  assert.equal(trial(0.98, 1, "Alternate"), 1);
+  assert.equal(trial(0.92, 0.92, "Alternate"), 0.92);
+  assert.equal(trial(1, 1, "Practised"), 1);
+});

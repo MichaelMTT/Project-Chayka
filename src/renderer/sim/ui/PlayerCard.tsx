@@ -1,3 +1,4 @@
+import { positionSummary } from "../franchise/familiarity.mts";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
@@ -469,6 +470,7 @@ export function Spotlight({
   const topic = given ?? page;
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   const { seen, now } = known(l, p);
+  const position = positionSummary(l, p);
   const t = useMemo(() => answers(l, p, topic), [l, p, topic]);
   // What stops the player from playing or staying comes first on every page.
   const urgent: Fact[] = [
@@ -516,10 +518,11 @@ export function Spotlight({
             </h2>
             <p>
               <Flag nation={p.nation} size={20} />
-              {listedPositions(p)}
+              {p.alternate ? position.listed : listedPositions(p)}
               {club && ` #${p.number}`}
               {club && placeText(l, p) && `, ${placeText(l, p).toLowerCase()}`}
             </p>
+            {position.progress && <p title={position.grade ?? undefined}>{position.progress}</p>}
           </div>
           <strong aria-label={seen ? "Overall, estimated" : "Overall"}>{now}</strong>
         </div>
