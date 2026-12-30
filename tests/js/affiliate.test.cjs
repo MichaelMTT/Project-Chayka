@@ -287,6 +287,38 @@ test("the AHL season ends with playoffs and a champion, and files both kinds of 
   assert.ok(gone.totals.affiliatePlayoffs.gp > 0);
 });
 
+test("AHL history keeps each season's regular leaders apart from NHL and playoff scoring", async () => {
+  const x = await load();
+  let l = small(x);
+  const expected = [];
+  for (let year = 0; year < 2; year++) {
+    const season = l.season;
+    for (let week = 0; week < 70 && l.season === season; week++) {
+      if (l.draft && x.onClock(l)) l = x.runDraft(l, true);
+      l = (await x.advance(x.assistantRoster(l), x.quickEngine, "week")).league;
+      if (l.affiliate.past.length > expected.length) {
+        const leaders = Object.entries(l.affiliate.stats)
+          .sort(([, a], [, b]) => b.g + b.a - (a.g + a.a) || b.g - a.g)
+          .slice(0, 10)
+          .map(([id, { clubId, g, a }]) => ({ id, name: l.players[id].name, clubId, g, a }));
+        assert.equal(leaders.length, 10);
+        assert.deepEqual(l.affiliate.past[0].leaders, leaders);
+        expected.unshift(leaders);
+      }
+    }
+    assert.equal(l.season, season + 1);
+    assert.equal(expected.length, year + 1);
+    l = x.checkLeague(copy(l));
+    assert.deepEqual(
+      l.affiliate.past.map((s) => s.leaders),
+      expected,
+    );
+    assert.notDeepEqual(l.history[0].leaders, expected[0]);
+  }
+  delete l.affiliate.past[1].leaders;
+  assert.equal(x.checkLeague(copy(l)).affiliate.past[1].leaders, undefined);
+});
+
 test("first-line AHL minutes teach more than a fourth line there or in the NHL", async () => {
   const x = await load(),
     l = small(x),

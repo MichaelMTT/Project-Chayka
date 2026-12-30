@@ -890,6 +890,30 @@ table.fx-spread {
   border-radius: 0;
   background: none;
 }
+.fx-awards .fx-name,
+.fx-season-scorers .fx-name,
+.fx-season-scorers td:last-child {
+  white-space: normal;
+}
+.fx-awards .fx-name,
+.fx-season-scorers .fx-name {
+  overflow-wrap: anywhere;
+}
+.fx-season-scorers td {
+  padding-inline: 0.2rem;
+}
+@media (max-width: 1200px) {
+  .fx-page .fx-awards.fx-spread .fx-badge {
+    width: 4rem;
+    height: 4rem;
+  }
+  .fx-page .fx-awards.fx-spread li > span:not(.fx-badge) {
+    font-size: 1rem;
+  }
+  .fx-season-scorers td:first-child {
+    width: 40%;
+  }
+}
 .fx-page .fx-champion {
   margin: 0;
 }
@@ -1398,7 +1422,7 @@ table.fx-spread {
   white-space: nowrap;
 }
 .fx-page .fx-awards.fx-spread {
-  grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
 }
 .fx-awards.fx-spread .fx-badge {
   width: min(7rem, 14vh);
