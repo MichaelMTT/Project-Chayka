@@ -18,14 +18,26 @@ const goalies = new Set(
   s.teams.flatMap((team) => team.players.filter((p) => p.position === "G").map((p) => p.id)),
 );
 const prior = process.argv.includes("--prior");
-const engine = prior ? () => engineFor({ id: "blue-line-live", version: "0.19.0" }) : current;
+const bench = process.argv.includes("--bench");
+const engine =
+  prior || bench
+    ? () => engineFor({ id: "blue-line-live", version: prior ? "0.19.0" : "0.20.0" })
+    : current;
 const proto = prior
   ? (await import("../src/renderer/sim/engine/frozen/live-0.19.0/live.mts")).LiveMatch.prototype
-  : Current.prototype;
+  : bench
+    ? (await import("../src/renderer/sim/engine/frozen/live-0.20.0/live.mts")).LiveMatch.prototype
+    : Current.prototype;
 const tails = new Map();
 function measure(m, t, p, q, start) {
   const x = (t.i ? 1 : -1) * [27, 17.5, 8, 22, 12.5][p.slot];
   const d = Math.hypot(p.x - x, p.y + 42.5);
+  const foe = m.teams[1 - t.i];
+  const kind = t.count > foe.count ? "pp" : t.count < foe.count ? "pk" : String(t.count);
+  const bucket = (run.strength[kind] ??= { n: 0, early: 0, travel: 0 });
+  bucket.n++;
+  bucket.travel += m.tick - start;
+  if (d > 5) bucket.early++;
   run.maxGate = Math.max(run.maxGate, d);
   if (d > 5) run.outside++;
   if (q && Math.hypot(q.x - (t.i ? 1 : -1) * [27, 17.5, 8, 22, 12.5][q.slot], q.y + 42.5) > 5)
@@ -88,9 +100,15 @@ observe("choose", (m, next, p, t, x) => {
 observe("deploy", (m, next, t, whistle, group) => {
   if (
     whistle ||
-    !group ||
+    (prior && !group) ||
     m.phase !== "play" ||
-    m.teams.some((q) => q.count !== 5 || q.pulled || q.ice.length !== 5)
+    m.teams.some(
+      (q) =>
+        (prior && q.count !== 5) ||
+        q.pulled ||
+        q.ice.length !== q.count ||
+        q.ice.some((p) => !m.ready(q, p)),
+    )
   )
     return next();
   const old = t.ice.slice(),
@@ -120,6 +138,13 @@ observe("deploy", (m, next, t, whistle, group) => {
         m.puck.x,
       ];
     }
+});
+observe("join", (m, next, t, p, slot, fromBench) => {
+  if (!fromBench) {
+    run.returns++;
+    if (!prior && !bench) assert.equal(m.routes.size, 0);
+  }
+  next();
 });
 observe("snap", (m, next) => {
   next();
@@ -174,6 +199,8 @@ for (const seed of [7001, 7002, 7003])
     const game = await engine().open(setup, log);
     tails.clear();
     run = {
+      strength: {},
+      returns: 0,
       shortMismatch: 0,
       tailActive: 0,
       tailOutside: 0,
@@ -210,7 +237,7 @@ for (const seed of [7001, 7002, 7003])
     assert.equal(row.lost, 0);
     assert.equal(row.illegal, 0);
     assert.equal(row.inactiveCarrier, 0);
-    if (!prior) assert.equal(row.outside + row.badEntry, 0);
+    if (!prior && !bench) assert.equal(row.outside + row.badEntry + row.under + row.tailActive, 0);
     run = null;
     const report = game.report();
     const entries = events.filter((e) => e.type === "entry" && e.side === "home");
