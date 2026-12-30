@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { clubOf, money, shortDate } from "../franchise/core.mts";
+import { useLayoutEffect, useRef, useMemo, useState } from "react";
+import { ageOf, clubOf, money, shortDate } from "../franchise/core.mts";
 import { clock } from "../franchise/records.mts";
 import {
   roleContext,
@@ -10,11 +10,61 @@ import {
   reviewPro,
   type ProFilter,
 } from "../franchise/proScouting.mts";
-import type { League } from "../franchise/types.mts";
+import type { League, Player } from "../franchise/types.mts";
 import { Grid, Panel } from "../ui/Layout";
-import { Empty, Pick } from "../ui/parts";
+import { Empty, Pick, Face, Crest } from "../ui/parts";
 import { act, openPlayer, propose, useFranchise } from "../ui/store";
 import { Table } from "../ui/Table";
+import { Badge } from "../ui/PlayerCard";
+import { DrawnFace } from "../ui/DrawnFace";
+import { portraitOf } from "../franchise/people.mts";
+import { lookOf } from "../franchise/look.mts";
+import "./proScouting.css";
+
+/** Face owns exact custom/photo lookup and broken-image handling. For a missing
+ * real photo, visibly label a synthetic placeholder. Never treat it as a match. */
+function ScoutFace({ l, p }: { l: League; p: Player }) {
+  const club = clubOf(l, p.clubId!);
+  // Repaint cached thumbnails when the game scales the row. Electron can
+  // otherwise present a blank canvas after changing the UI scale.
+  const box = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    let width = el.clientWidth;
+    const resize = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      if (el.querySelector("canvas")) setSize(width);
+    });
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, []);
+  return (
+    <span className="pro-face" ref={box}>
+      <span className="pro-crop" key={size}>
+        {portraitOf(l, p) ? (
+          <Badge l={l} p={p} />
+        ) : (
+          <Face l={l} p={p} size={64}>
+            <DrawnFace
+              of={{
+                look: lookOf("pro avatar " + l.config.seed + " " + p.id, "Team sweater"),
+                age: ageOf(l, p),
+                field: club.field,
+                trim: club.trim,
+              }}
+              size={64}
+            >
+              <Crest club={club} size={40} />
+            </DrawnFace>
+          </Face>
+        )}
+      </span>
+      <small title="Generated placeholder, not a photograph">Avatar</small>
+    </span>
+  );
+}
 
 export function ProScouting({ l }: { l: League }) {
   const [filters, setFilters] = useState<ProFilter>({});
@@ -38,7 +88,7 @@ export function ProScouting({ l }: { l: League }) {
   const peers = row ? alternatives(all, row) : [];
   return (
     <Grid cols="minmax(0,1.7fr) minmax(19rem,1fr)">
-      <div className="fx-fill">
+      <div className="fx-fill pro-results">
         <div className="fx-actions" style={{ flexWrap: "wrap" }}>
           <input
             type="search"
@@ -101,6 +151,7 @@ export function ProScouting({ l }: { l: League }) {
         </p>
         <Table
           label="Pro targets"
+          size={12}
           rows={rows}
           id={(r) => r.id}
           filter={JSON.stringify([filters, saved, query])}
@@ -114,11 +165,30 @@ export function ProScouting({ l }: { l: League }) {
               label: "Player",
               text: true,
               value: (r) => r.name,
-              show: (r) => (
-                <button className="link" aria-pressed={row === r} onClick={() => select(r.id)}>
-                  {r.name}
-                </button>
-              ),
+              show: (r) => {
+                const p = l.players[r.id],
+                  seen = r.watched ? proReport(l, r.id) : null;
+                return (
+                  <button
+                    className="fx-name pro-summary"
+                    aria-pressed={row === r}
+                    onClick={() => select(r.id)}
+                  >
+                    <ScoutFace l={l} p={p} />
+                    <span className="pro-bio">
+                      <strong title={p.name}>{p.name}</strong>
+                      <small>
+                        Age {ageOf(l, p)} · {r.games} GP
+                      </small>
+                      <small>
+                        {seen
+                          ? "At review " + seen.now + " · Peak " + seen.range.join("–")
+                          : "No report"}
+                      </small>
+                    </span>
+                  </button>
+                );
+              },
             },
             { key: "team", label: "Club", text: true, value: (r) => clubOf(l, r.teamId).short },
             { key: "pos", label: "Pos", text: true, value: (r) => r.position + " " + r.shot },
@@ -141,7 +211,18 @@ export function ProScouting({ l }: { l: League }) {
               label: "Seen",
               text: true,
               value: (r) => r.watched,
-              show: (r) => (r.watched ? shortDate(r.watched) : "—"),
+              show: (r) => {
+                const seen = proReport(l, r.id);
+                return seen ? (
+                  <span className="pro-seen">
+                    <b>{shortDate(seen.watched)}</b>
+                    <small>{seen.stale ? "Low · stale" : seen.confidence}</small>
+                    <small>{seen.estimate ?? "No estimate"}</small>
+                  </span>
+                ) : (
+                  "—"
+                );
+              },
             },
           ]}
         />
@@ -151,11 +232,14 @@ export function ProScouting({ l }: { l: League }) {
           <Empty>Choose another search to find a player.</Empty>
         ) : (
           <>
-            <h3>
-              <button className="link" onClick={() => openPlayer(row.id)}>
-                {row.name}
-              </button>
-            </h3>
+            <button
+              className="fx-name pro-detail"
+              onClick={() => openPlayer(row.id)}
+              title={"Open profile of " + row.name}
+            >
+              <ScoutFace l={l} p={l.players[row.id]} />
+              <strong>{row.name}</strong>
+            </button>
             <p>
               {clubOf(l, row.teamId).short} · {row.position} · {row.shot === "R" ? "Right" : "Left"}{" "}
               shot · {money(row.cost)} · {row.years} {row.years === 1 ? "year" : "years"} signed
