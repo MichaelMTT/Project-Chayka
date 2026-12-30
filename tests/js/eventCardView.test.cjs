@@ -33,7 +33,7 @@ test("#200 event cards announce team names and throw hats only for a live third 
   const fourth = goals[3];
   const html = (events, match) =>
     renderToStaticMarkup(
-      createElement(EventCard, { events, setup, match: { speed: 1, ...match } }),
+      createElement(EventCard, { events, setup, match: { speed: 1, seen: match.time, ...match } }),
     );
   const live = html(goals.slice(0, 3), { time: 3, goal: { event: third } });
   assert.match(live, /role="status"/);
@@ -46,7 +46,7 @@ test("#200 event cards announce team names and throw hats only for a live third 
   ]) {
     const card = html(goals.slice(0, 3), match);
     assert.match(card, />Hat trick</);
-    assert.doesNotMatch(card, /class="ev-caps"/);
+    assert.doesNotMatch(card, /class="ev-caps"|role="status"|data-live/);
   }
   assert.equal(html(goals.slice(0, 3), { time: 3 }), "");
   const fourthCard = html(goals, { time: 4, goal: { event: fourth } });
@@ -67,5 +67,51 @@ test("#200 event cards announce team names and throw hats only for a live third 
   for (const team of [home, away]) {
     const label = `<span class="sr-only">${team.name}. </span>`;
     assert.equal(pair.split(label).length - 1, 1, pair);
+  }
+
+  for (const [side, team, opponent] of [
+    ["home", home, away],
+    ["away", away, home],
+  ]) {
+    const play = { ...goal(10), side, player: team.players[0].id };
+    for (const [kind, details] of [
+      ["penalty", { type: "penalty", minutes: 2, infraction: "Hooking" }],
+      ["save", { type: "shot", outcome: "saved", xg: 0.2, other: opponent.players[0].id }],
+      ["injury", { type: "injury", text: "Player leaves. Upper body injury." }],
+      ["goalie", { type: "goalie-change", text: "Goalie comes in to play goal." }],
+      ["pulled", { type: "goalie-change", text: "Goalie leaves for an extra attacker." }],
+      ["shootout", { type: "shootout", outcome: "goal" }],
+      ["shootout", { type: "shootout", outcome: "saved" }],
+      ["goal", {}],
+      ["hat-trick", {}],
+    ]) {
+      const event = { ...play, ...details };
+      const events =
+        kind === "hat-trick"
+          ? [{ ...play, id: 1, t: 1 }, { ...play, id: 2, t: 2 }, event]
+          : [event];
+      const at = { time: event.t, goal: event.type === "goal" ? { event } : null };
+      const subject = kind === "save" ? opponent : team;
+      const check = (card) => {
+        assert.ok(card.includes('data-kind="' + kind + '"'), kind);
+        assert.ok(card.includes(subject.name + ". "), kind);
+        assert.ok(card.includes('class="ev-shot"'), kind);
+        if (kind === "shootout")
+          assert.ok(card.includes(details.outcome === "goal" ? ">Scores<" : ">No goal<"));
+      };
+      const fresh = html(events, at);
+      check(fresh);
+      assert.match(fresh, /role="status"/);
+      for (const state of [
+        { ...at, recorded: true },
+        { ...at, seen: 20 },
+        { time: 10, replay: { event, speed: 1 } },
+      ]) {
+        const reviewed = html(events, state);
+        check(reviewed);
+        assert.doesNotMatch(reviewed, /role="status"|data-live|ev-caps/);
+      }
+      assert.equal(html(events.slice(0, -1), { time: 9, replay: { event, speed: 1 } }), "");
+    }
   }
 });
