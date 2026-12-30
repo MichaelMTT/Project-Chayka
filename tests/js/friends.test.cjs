@@ -229,3 +229,51 @@ test("December 19 acquisitions stay out of January 10 CPU trades (#144)", async 
   l.date = x.addDays(l.date, 1);
   assert.equal(x.recentlyTraded(l).size, 0);
 });
+
+test("CPU clubs give a new acquisition time before listing or offering him (#197)", async () => {
+  const x = await load();
+  const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, seed: 12 });
+  l.phase = "Regular season";
+  l.date = "2027-01-10";
+  const p = l.players.p78;
+  const club = x.clubOf(l, p.clubId);
+  club.plan = "Rebuilding";
+  const listed = () => x.tradeBlock(l).some((r) => r.p.id === p.id);
+  const offered = () => {
+    const copy = structuredClone(l);
+    copy.rng = 3662734236; // The CPU offers its pending free agent for p6.
+    x.incomingOffer(copy);
+    return copy.offers.some((o) => o.players[0].includes(p.id));
+  };
+  assert.ok(listed() && offered());
+  const sent = { date: "2026-12-19", sent: [p.id], by: {} };
+  x.clubOf(l, l.user).trades = [sent];
+  assert.deepEqual([listed(), offered()], [false, false]);
+  assert.ok(x.availableForTrade(l, p), "can negotiate directly");
+  l.config.clubIdentity = false;
+  assert.equal(listed(), false);
+  p.request = { date: l.date, reason: "Wants a bigger role" };
+  assert.equal(listed(), true);
+  delete p.request;
+  l.config.clubIdentity = true;
+  const limit = l.config.roster;
+  l.config.roster = x.payroll(l, club.id).count - 1;
+  assert.ok(listed(), "over the roster limit");
+  l.config.roster = limit;
+  const cap = l.config.cap;
+  l.config.cap = x.payroll(l, club.id).used - 1;
+  assert.ok(listed(), "over the cap");
+  l.config.cap = cap;
+
+  l.date = x.addDays(sent.date, 59);
+  l.config.tradeDeadline = false;
+  assert.deepEqual([listed(), offered()], [false, false]);
+  l.date = x.addDays(sent.date, 60);
+  assert.ok(listed() && offered());
+
+  l.config.tradeDeadline = true;
+  l.date = x.seasonDates(l.season).deadline;
+  sent.date = x.addDays(l.date, -7);
+  assert.ok(listed() && offered(), "seller can shop a rental at the deadline");
+  assert.ok(x.recentlyTraded(l).has(p.id), "CPU re-trade guard still applies");
+});
