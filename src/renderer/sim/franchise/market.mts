@@ -1,4 +1,5 @@
 import { capForecast } from "./salaryCap.mts";
+import { draftEvidence, firstRoundCost, pickCredits } from "./pickMarket.mts";
 import { neutralPicks, roundValue } from "./pickProjection.mts";
 import {
   careerGames,
@@ -903,9 +904,17 @@ export function sheetPickValue(l: League, k: Pick, clubId: string) {
 }
 export function pickPrices(l: League) {
   const neutral = neutralPicks(l);
-  return (k: Pick, forClub: string | null, protectedThrough = 0) => {
+  return (
+    k: Pick,
+    forClub: string | null,
+    protectedThrough = 0,
+    factor?: ReturnType<typeof firstRoundCost>,
+  ) => {
     const later = protectedThrough ? laterPick(l, k) : undefined;
-    return neutral(k, protectedThrough, later ? neutral(later) : 0) * pickPreference(l, forClub);
+    return (
+      neutral(k, protectedThrough, later ? neutral(later, 0, 0, factor) : 0, factor) *
+      pickPreference(l, forClub)
+    );
   };
 }
 export function pickValue(l: League, k: Pick, forClub: string | null) {
@@ -1070,6 +1079,9 @@ function directionCost(l: League, after: League, d: Deal, swing: number) {
 
 /** clubs[0] proposes, clubs[1] answers. */
 export function judge(l: League, d: Deal): Verdict {
+  return assess(l, d, draftEvidence(l, d.clubs[1]));
+}
+function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Verdict {
   const problems: string[] = [],
     fixes: Fix[] = [];
   const [a, b] = d.clubs;
@@ -1220,21 +1232,46 @@ export function judge(l: League, d: Deal): Verdict {
     }
   });
   const price = pickPrices(l);
-  const value = (i: number, forClub: string | null) => {
-    // Several small pieces do not add up to one star.
+  const costOfSlot = firstRoundCost(l, d, locked, read);
+  let valuesEarly = false;
+  let tradesDown = false;
+  const reserve = (k: Pick, slot: number) => {
+    const factor = costOfSlot(k, slot);
+    if (factor > 1) valuesEarly = true;
+    if (factor < 1) tradesDown = true;
+    return factor;
+  };
+  const value = (i: number, forClub: string | null, firstAsked = 0) => {
+    const factor =
+      i === 1 && forClub !== null && l.config.nhlRules && l.config.clubIdentity
+        ? reserve
+        : undefined;
+    let first = 0;
+    const picks = d.picks[i].map((id) => {
+      const k = l.picks.find((x) => x.id === id);
+      if (!k) return 0;
+      const t = d.terms?.[id];
+      const amount =
+        t?.kind === "lottery"
+          ? price(k, forClub, t.target, factor)
+          : price(k, forClub, 0, factor) * (t ? chance(l, t, k) : 1);
+      if (k.round === 1) first = Math.max(first, amount);
+      return amount;
+    });
+    const players = d.players[i].map((id) =>
+      playerValue(l, l.players[id], forClub, forClub === d.clubs[i] ? undefined : cost(id)),
+    );
     const list = [
-      ...d.players[i].map((id) =>
-        playerValue(l, l.players[id], forClub, forClub === d.clubs[i] ? undefined : cost(id)),
-      ),
-      ...d.picks[i].map((id) => {
-        const k = l.picks.find((x) => x.id === id)!,
-          t = d.terms?.[id];
-        if (t?.kind === "lottery") return price(k, forClub, t.target);
-        return price(k, forClub) * (t ? chance(l, t, k) : 1);
-      }),
+      ...players,
+      ...(i === 0 && forClub !== null
+        ? pickCredits(picks, firstAsked, Math.max(0, ...players))
+        : picks),
     ].sort((x, y) => y - x);
-    if (forClub === null) return list.reduce((sum, v) => sum + v, 0);
-    return list.reduce((n, v, k) => n + v * 0.82 ** k, 0);
+    const total =
+      forClub === null
+        ? list.reduce((sum, v) => sum + v, 0)
+        : list.reduce((n, v, k) => n + v * 0.82 ** k, 0);
+    return { first, total };
   };
   // Keeping salary costs the answering club cap space, so it wants something for it.
   const burden = d.players[1].reduce(
@@ -1258,15 +1295,17 @@ export function judge(l: League, d: Deal): Verdict {
     return sum + Math.max(1, playerValue(l, p, b)) * rate;
   }, 0);
   const direction = directionCost(l, after, d, swing);
-  const give = value(1, b) + direction.price + burden + Math.max(0, -swing) * care,
-    get = value(0, b) + Math.max(0, swing) * care * 0.4,
+  const outgoing = value(1, b);
+  const give = outgoing.total + direction.price + burden + Math.max(0, -swing) * care,
+    get = value(0, b, outgoing.first).total + Math.max(0, swing) * care * 0.4,
     asking = give * 1.04 + 0.3 + premium;
   // Club fit and a disappearing trade request must not let a GM buy an asset
   // from one club and immediately sell it to another for more. Use the same
   // undiscounted price on both legs, independent of who currently holds it.
   const need =
-    l.config.nhlRules && a === l.user
-      ? Math.max(asking, get + value(1, null) - value(0, null))
+    // A flexible seller must still receive fair neutral value from a CPU bidder.
+    l.config.nhlRules && (a === l.user || tradesDown)
+      ? Math.max(asking, get + value(1, null).total - value(0, null).total)
       : asking;
   const gap = need - get;
   const hole = gap > 0 && -swing * care > gap * 0.5;
@@ -1287,6 +1326,9 @@ export function judge(l: League, d: Deal): Verdict {
       if (hole) return "It would weaken their lineup too much.";
       if (core.length) return gap > need * 0.12 ? "" : "They want a premium for a core player.";
       if (burden > 0) return "They want compensation for keeping salary.";
+      if (d.picks[0].length > 3)
+        return "Extra picks add less to this offer. They want a stronger lead asset.";
+      if (valuesEarly) return "They value the chance to choose early in the draft.";
       if (need > asking) return "They need a better return for the assets they give up.";
       return plan === "Rebuilding"
         ? "They put more weight on future value."
@@ -1336,11 +1378,12 @@ export function counter(
   d: Deal,
 ): { kind: "player" | "pick" | "retain"; id: string; label: string; share?: number } | null {
   const [a, b] = d.clubs;
+  const read = draftEvidence(l, b);
   // Paying part of the salary costs no asset, so it comes first.
   for (const share of [0.25, 0.5])
     for (const id of d.players[0]) {
       if ((d.retain?.[id] ?? 0) >= share) continue;
-      if (judge(l, { ...d, retain: { ...d.retain, [id]: share } }).ok)
+      if (assess(l, { ...d, retain: { ...d.retain, [id]: share } }, read).ok)
         return {
           kind: "retain",
           id,
@@ -1371,7 +1414,7 @@ export function counter(
   for (const o of options) {
     const next = structuredClone(d);
     (o.kind === "player" ? next.players : next.picks)[0].push(o.id);
-    if (judge(l, next).ok) return o;
+    if (assess(l, next, read).ok) return o;
   }
   return null;
 }
