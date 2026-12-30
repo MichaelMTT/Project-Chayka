@@ -296,7 +296,7 @@ test("M35: patient rebuilds, contenders and a camp counter with a real cost", as
   assert.equal(l.office.goals[0].kind, "place");
   assert.ok(l.office.goals[0].target > 4);
   assert.ok(!l.office.goals.some((g) => g.kind === "young"));
-  const n = x.acceptMandate(l, true);
+  const n = x.checkLeague(JSON.parse(JSON.stringify(x.acceptMandate(l, true))));
   assert.ok(n.office.trust < l.office.trust);
   assert.ok(n.office.goals[1].target < l.office.goals[1].target);
   assert.throws(() => x.acceptMandate(n, true));
@@ -649,7 +649,7 @@ test("#231 meaningful youth ice time excludes cameos and playoffs and adjusts fo
   const x = await load(),
     l = fullSeason(x);
   const players = x.roster(l, l.user);
-  for (const p of players) p.birth = "1997-01-01";
+  for (const p of [...players, ...x.roster(l, l.user, "minors")]) p.birth = "1997-01-01";
   x.setGoals(l);
   assert.ok(!l.office.goals.some((g) => g.kind === "usage"));
   const p = players
@@ -666,18 +666,23 @@ test("#231 meaningful youth ice time excludes cameos and playoffs and adjusts fo
     id: "g",
     result: { score: [1, 0] },
   };
-  x.clubGame(l, game, { [p.id]: { toi: 599 } });
+  x.clubGame(l, game, { [p.id]: { toi: 959 } });
   x.clubGame(l, { ...game, series: "s" }, { [p.id]: { toi: 1000 } });
   assert.equal(goal.used, 0);
-  x.clubGame(l, game, { [p.id]: { toi: 600 } });
+  x.clubGame(l, game, { [p.id]: { toi: 960 } });
   assert.equal(goal.used, 1);
+  x.watchUsage(l, game, { [p.id]: { toi: 899 } }, true);
+  assert.equal(goal.used, 1);
+  x.watchUsage(l, game, { [p.id]: { toi: 900 } }, true);
+  assert.equal(goal.used, 2);
+  assert.equal(goal.farmUsed, 1);
   p.injury = { until: x.addDays(l.date, 30), description: "Knee" };
   for (let i = 0; i < 10; i++) x.clubGame(l, game, {});
   assert.equal(goal.missed, 10);
   assert.match(x.goalNow(l, goal).text, /injury relief/);
   assert.equal(
     x.checkLeague(JSON.parse(JSON.stringify(l))).office.goals.find((g) => g.kind === "usage").used,
-    1,
+    2,
   );
 });
 
@@ -699,4 +704,68 @@ test("#231 all injured opportunities waive a youth target without free trust or 
   const trust = l.office.trust;
   x.reviewSeason(l, "elsewhere");
   assert.equal(l.office.trust, trust);
+});
+
+test("#231 opening Finances is optional and ticket policy cannot change hockey results or awards", async () => {
+  const x = await load();
+  const original = fullSeason(x);
+  const run = async (l) => {
+    x.setGoals(l);
+    const initial = structuredClone(l.office.goals);
+    for (let i = 0; i < 32 && !l.office.reviews.length; i++) {
+      l = (await x.advance(l, x.quickEngine, "month")).league;
+      if (x.blocker(l)) l = x.assistantRoster(l);
+    }
+    assert.equal(l.office.reviews.length, 1);
+    const review = l.office.reviews[0];
+    assert.ok(review.goals.find((g) => g.kind === "usage").farmUsed > 0);
+    return { initial, review, cash: x.balance(l.office.book), rng: l.rng };
+  };
+  const a = await run(original);
+  const b = await run(
+    x.setPolicy(
+      fullSeason(x),
+      x.policyFor(original, "Delegated") === "Premium" ? "Access" : "Premium",
+    ),
+  );
+  assert.notEqual(a.cash, b.cash);
+  assert.deepEqual(a.initial, b.initial);
+  assert.deepEqual(a.review, b.review);
+  assert.equal(a.rng, b.rng);
+});
+
+test("#231 a genuine centre gap needs actual deployment, with a veteran option", async () => {
+  const x = await load(),
+    l = fullSeason(x);
+  const skaters = x
+    .roster(l, l.user)
+    .filter((p) => p.position !== "G" && !p.position.endsWith("D"));
+  for (const [i, p] of skaters.entries()) {
+    p.position = i < 3 ? "C" : "LW";
+    delete p.alternate;
+  }
+  const reserves = x.roster(l, l.user, "minors").filter((p) => p.position !== "G");
+  for (const p of reserves) p.birth = "2006-01-01";
+  x.setGoals(l);
+  assert.ok(!l.office.goals.some((g) => g.kind === "centres"));
+  const spare = reserves[0];
+  spare.birth = "1998-01-01";
+  spare.position = "C";
+  x.setGoals(l);
+  const goal = l.office.goals.find((g) => g.kind === "centres");
+  assert.ok(goal);
+  const g = { home: l.user, away: l.clubs[1].id, date: l.date, id: "g", result: { score: [2, 1] } };
+  const ice = Object.fromEntries(skaters.slice(0, 4).map((p) => [p.id, { toi: 720 }]));
+  x.clubGame(l, g, ice);
+  assert.equal(goal.used, 0);
+  skaters[3].alternate = "C";
+  ice[skaters[3].id].toi = 599;
+  x.clubGame(l, g, ice);
+  assert.equal(goal.used, 0);
+  ice[skaters[3].id].toi = 600;
+  x.clubGame(l, g, ice);
+  x.clubGame(l, { ...g, series: "s" }, ice);
+  assert.equal(goal.used, 1);
+  x.setGoals(l);
+  assert.ok(!l.office.goals.some((g) => g.kind === "centres"));
 });

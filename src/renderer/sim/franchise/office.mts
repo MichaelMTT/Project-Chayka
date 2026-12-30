@@ -17,7 +17,7 @@ import { trait } from "./form.mts";
 import { divisionPairs } from "./postseason.mts";
 import { rosterStrength } from "./lift.mts";
 import { standings } from "./records.mts";
-import type { Game, Goal, League, Office, Ledger } from "./types.mts";
+import type { Game, Goal, League, Office, Ledger, Player } from "./types.mts";
 
 /**
  * The money and the owner of the user's club. Every sum is a share of the salary cap, so it grows with
@@ -245,6 +245,57 @@ export function payDay(l: League) {
   o.book.in.league += part(leagueShare(l));
   if (o.owner && l.date === seasonDates(l.season).deadline) ownerUpdate(l, "Trade deadline");
 }
+/** Only the game report has per-game ice time and the club at the time of a trade. */
+export function watchUsage(
+  l: League,
+  g: Game,
+  played: Record<string, { toi: number }>,
+  farm: boolean,
+) {
+  if (g.series || ![g.home, g.away].includes(l.user)) return;
+  const usage = l.office?.goals.find((goal) => goal.kind === "usage");
+  if (!usage?.cohort) return;
+  // Regular AHL minutes or an NHL role that teaches at least as much (growth.mts).
+  const enough = (p: Player) => 60 * (p.position.endsWith("D") ? (farm ? 20 : 21) : farm ? 15 : 16);
+  for (const [id, line] of Object.entries(played)) {
+    const p = l.players[id];
+    if (
+      p?.clubId !== l.user ||
+      p.position === "G" ||
+      ageOn(p.birth, g.date) > 22 ||
+      line.toi < enough(p)
+    )
+      continue;
+    usage.used = (usage.used ?? 0) + 1;
+    if (farm) usage.farmUsed = (usage.farmUsed ?? 0) + 1;
+  }
+  if (!farm)
+    usage.missed =
+      (usage.missed ?? 0) +
+      usage.cohort.filter((id) => {
+        const p = l.players[id];
+        return p?.clubId === l.user && p.injury && (played[id]?.toi ?? 0) < enough(p);
+      }).length;
+}
+function atPosition(p: Player, need: "centres" | "defencemen") {
+  return need === "centres"
+    ? p.position === "C" || p.alternate === "C"
+    : p.position.endsWith("D") || !!p.alternate?.endsWith("D");
+}
+const required = { centres: 4, defencemen: 6 };
+/** A single genuine vacancy with a veteran option. Do not require a prospect recall. */
+function depthGoal(l: League): Goal | undefined {
+  const own = roster(l, l.user);
+  for (const kind of ["centres", "defencemen"] as const) {
+    const count = own.filter((p) => atPosition(p, kind)).length;
+    if (count !== required[kind] - 1) continue;
+    const ready = roster(l, l.user, "minors").some(
+      (p) => available(l, p) && ageOf(l, p) > 22 && atPosition(p, kind),
+    );
+    if (ready)
+      return { kind, target: Math.max(1, Math.round(l.config.games * 0.2)), worth: 9, used: 0 };
+  }
+}
 /** Files the gate of a home game, and what the result does to the interest in the club. */
 export function clubGame(l: League, g: Game, played: Record<string, { toi: number }> = {}) {
   if (![g.home, g.away].includes(l.user) || !g.result) return;
@@ -255,24 +306,17 @@ export function clubGame(l: League, g: Game, played: Record<string, { toi: numbe
       if (line.toi > 0 && p?.clubId === l.user && ageOn(p.birth, g.date) <= 22)
         o.youthGames = (o.youthGames ?? 0) + 1;
     }
-  const usage = o.goals.find((goal) => goal.kind === "usage");
-  if (!g.series && usage?.cohort) {
-    for (const [id, line] of Object.entries(played)) {
-      const p = l.players[id];
-      if (
-        p?.clubId === l.user &&
-        p.position !== "G" &&
-        ageOn(p.birth, g.date) <= 22 &&
-        line.toi >= 600
-      )
-        usage.used = (usage.used ?? 0) + 1;
-    }
-    usage.missed =
-      (usage.missed ?? 0) +
-      usage.cohort.filter((id) => {
+  watchUsage(l, g, played, false);
+  if (!g.series) {
+    for (const goal of o.goals) {
+      const kind = goal.kind;
+      if (kind !== "centres" && kind !== "defencemen") continue;
+      const playedHere = Object.entries(played).filter(([id, line]) => {
         const p = l.players[id];
-        return p?.clubId === l.user && p.injury && (played[id]?.toi ?? 0) < 600;
-      }).length;
+        return p?.clubId === l.user && line.toi >= 600 && atPosition(p, kind);
+      });
+      if (playedHere.length >= required[kind]) goal.used = (goal.used ?? 0) + 1;
+    }
   }
   if (g.home === l.user) {
     const gate = gateFor(l, o.price, !!g.series, (trait(g.id, 72) - 0.5) * 0.08);
@@ -463,6 +507,9 @@ function goalCredit(l: League, g: Goal, now: ReturnType<typeof goalNow>) {
       return now.value > 0 ? clamp(1 - Math.abs(g.target - now.value) / 0.4, 0, 1) : 0;
     case "wins":
       return clamp(1 - (g.target - now.value) / Math.max(2, l.config.games * 0.15), 0, 1);
+    case "centres":
+    case "defencemen":
+      return now.value / g.target;
     case "usage":
       return now.value / usageTarget(l, g);
     case "young":
@@ -586,13 +633,16 @@ function teamTarget(l: League, place: number): Goal {
 
 function usageGoal(l: League): Goal | undefined {
   const end = seasonDates(l.season).playoffs;
-  const active = roster(l, l.user)
-    .filter((p) => available(l, p))
-    .sort((a, b) => quality(b) - quality(a));
-  const cohort = [
-    ...active.filter((p) => ["C", "LW", "RW"].includes(p.position)).slice(0, 12),
-    ...active.filter((p) => ["LD", "RD"].includes(p.position)).slice(0, 6),
-  ]
+  const projected = (status: "club" | "minors") => {
+    const active = roster(l, l.user, status)
+      .filter((p) => available(l, p))
+      .sort((a, b) => quality(b) - quality(a));
+    return [
+      ...active.filter((p) => ["C", "LW", "RW"].includes(p.position)).slice(0, 6),
+      ...active.filter((p) => p.position.endsWith("D")).slice(0, 4),
+    ];
+  };
+  const cohort = [...projected("club"), ...(l.affiliate.schedule.length ? projected("minors") : [])]
     .filter((p) => ageOn(p.birth, end) <= 22)
     .map((p) => p.id);
   if (!cohort.length) return;
@@ -606,14 +656,16 @@ function usageGoal(l: League): Goal | undefined {
   };
 }
 function eased(g: Goal, l: League) {
-  if (g.kind === "wins")
+  if (g.kind === "wins" || g.kind === "centres" || g.kind === "defencemen")
     return Math.max(1, g.target - Math.max(1, Math.round(l.config.games * 0.04)));
   if (g.kind === "offence" || g.kind === "defence")
     return Math.round((g.target + g.baseline!) * 50) / 100;
   return g.target;
 }
 export function counterGoal(l: League) {
-  const g = l.office?.goals.find((g) => ["wins", "offence", "defence"].includes(g.kind));
+  const g = l.office?.goals.find((g) =>
+    ["wins", "offence", "defence", "centres", "defencemen"].includes(g.kind),
+  );
   return g && eased(g, l) !== g.target ? { ...g, target: eased(g, l) } : undefined;
 }
 
@@ -659,7 +711,7 @@ export function setGoals(l: League) {
           worth: m.plan === "Rebuilding" ? 8 : 12,
         };
   }
-  const secondary = teamTarget(l, place);
+  const secondary = depthGoal(l) ?? teamTarget(l, place);
   if (o.mandate?.choice === "Countered") secondary.target = eased(secondary, l);
   goals.push(secondary);
   const usage = usageGoal(l);
@@ -690,8 +742,17 @@ export function goalText(g: Goal): string {
       return "Score at least " + g.target.toFixed(2) + " goals per game";
     case "defence":
       return "Allow at most " + g.target.toFixed(2) + " goals per game";
+    case "centres":
+    case "defencemen":
+      return (
+        "Play " +
+        (g.kind === "centres" ? "four centres" : "six defencemen") +
+        " for 10+ minutes each in " +
+        g.target +
+        " games"
+      );
     case "usage":
-      return "Give skaters aged 22 or younger 10+ minutes in " + g.target + " combined games";
+      return "Develop skaters aged 22 or younger over " + g.target + " combined appearances";
     case "result":
       return g.target >= 0
         ? `Make at least ${money(g.target)}`
@@ -750,6 +811,12 @@ export function goalNow(l: League, g: Goal): { value: number; text: string; met:
         r.w + (r.w === 1 ? " win in " : " wins in ") + r.gp + (r.gp === 1 ? " game" : " games"),
       );
     }
+    case "centres":
+    case "defencemen":
+      return make(
+        g.used ?? 0,
+        (g.used ?? 0) + " games with full depth · Listed or alternate positions count",
+      );
     case "usage": {
       const value = g.used ?? 0,
         target = usageTarget(l, g);
@@ -758,7 +825,13 @@ export function goalNow(l: League, g: Goal): { value: number; text: string; met:
         value,
         met: value >= target,
         text:
-          value + " of " + target + " games" + (target < g.target ? " after injury relief" : ""),
+          value +
+          " of " +
+          target +
+          " appearances (" +
+          (g.farmUsed ?? 0) +
+          " AHL)" +
+          (target < g.target ? " after injury relief" : ""),
       };
     }
     case "offence":

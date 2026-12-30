@@ -111,6 +111,11 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                         <span>
                           {now.text}
                           {reward && " · Staff forecast +" + money(reward.contributions[i])}
+                          {g.kind === "usage" && (
+                            <span>
+                              Forwards need 16 NHL or 15 AHL minutes. Defencemen need 21 or 20.
+                            </span>
+                          )}
                         </span>
                       </div>
                       <b data-good={now.met}>{now.met ? "On course" : "Not yet"}</b>

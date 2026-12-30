@@ -485,12 +485,15 @@ export type Goal = {
     | "result"
     | "crowd"
     | "young"
+    | "centres"
+    | "defencemen"
     | "usage"
     | "wins"
     | "offence"
     | "defence";
   baseline?: number;
   cohort?: string[];
+  farmUsed?: number;
   used?: number;
   missed?: number;
   target: number;

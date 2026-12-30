@@ -57,7 +57,7 @@ import {
 import { cannotMoveDown, newLists } from "./clauses.mts";
 import { reviewAbilities } from "./abilities.mts";
 import { judgeScenario } from "./scenarios.mts";
-import { clubGame, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
+import { clubGame, watchUsage, newBooks, openOffice, payDay, reviewSeason } from "./office.mts";
 import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { followTrades, settlePicks } from "./pastTrades.mts";
@@ -209,6 +209,7 @@ export function recordFarm(
   v = viewOf(l),
 ) {
   fileAffiliate(l, game, r, setup, v);
+  watchUsage(l, game, r.final.players, true);
   watchPlans(l, "minors", game, r, setup);
   if (!game.series) return;
   const { series: s, champion } = playSeries(v, game);
