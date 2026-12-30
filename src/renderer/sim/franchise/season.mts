@@ -65,6 +65,7 @@ import { keepPeaks, seasonNotes } from "./peaks.mts";
 import { tidyPlans, watchPlans } from "./plans.mts";
 import {
   assistantRoster as arrangeRoster,
+  rosterAdvice,
   shortText,
   type Step,
   stepsText,
@@ -145,7 +146,7 @@ export function blocker(l: League): { text: string; page: string } | null {
   if (!userGame(l)) return null;
   if (spare(l, l.user))
     return {
-      text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}. Send someone down, or ask the assistant.`,
+      text: `Your roster has ${cap.count} players. The limit is ${l.config.roster}. ${rosterAdvice(l)}`,
       page: "Roster",
     };
   if (cap.space < 0) return { text: "You are over the salary cap.", page: "Contracts" };
@@ -308,7 +309,10 @@ export async function advance(
     }
   }
   // The last day can be a game day, and the user should find a roster that can play it.
-  if (long && userGame(n)) helped.push(...tend(n));
+  if (long && userGame(n)) {
+    helped.push(...tend(n));
+    if (!note && spare(n, n.user)) note = blocker(n)?.text ?? "";
+  }
   return { league: n, note: [stepsText(n, helped), note].filter(Boolean).join(" ") };
 }
 /** Called for the user's games in both leagues and the world juniors, so the interface can keep what a replay needs. */
