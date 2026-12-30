@@ -104,6 +104,8 @@ export type Vow = {
   log: number[];
   /** The day the player said it is not being kept */
   warned?: string;
+  /** The warning cleared, but fewer than eight games remain in the new sample. */
+  recovered?: true;
 };
 export type Player = {
   id: string;

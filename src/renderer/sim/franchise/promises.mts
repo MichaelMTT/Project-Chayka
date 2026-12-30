@@ -66,7 +66,8 @@ export const trust = (l: League, clubId: string) =>
   0.5 ** Object.values(l.players).filter((p) => letDown(l, p, clubId)).length;
 
 /** The games that count. After the first word only the latest do, so putting it right is enough. */
-const counted = (v: Vow) => (v.warned ? v.log.slice(-AGAIN) : v.log);
+const remedyWindow = (v: Vow) => !!v.warned || v.recovered === true;
+const counted = (v: Vow) => (remedyWindow(v) ? v.log.slice(-AGAIN) : v.log);
 const average = (v: Vow) => {
   const log = counted(v);
   return log.reduce((a, b) => a + b, 0) / Math.max(1, log.length);
@@ -129,6 +130,7 @@ export function watchPromises(
         starts: () => Number(lines.goalies[0] === p.id),
       }[v.kind](),
     ].slice(-WINDOW);
+    if (v.log.length >= FIRST) delete v.recovered;
   }
 }
 function breakPromise(l: League, p: Player, kind: PromiseKind) {
@@ -151,7 +153,10 @@ export function judgePromises(l: League) {
     if (!v || v.season !== l.season || p.clubId !== l.user) continue;
     if (v.log.length < (v.warned ? AGAIN : FIRST) || v.kind === "playoffs") continue;
     if (holds(p, v)) {
+      if (!v.warned) continue;
+      // Keep the remedy eligible for settlement even if the season ends before game eight.
       v.log = counted(v);
+      v.recovered = true;
       delete v.warned;
     } else if (!v.warned) {
       const state = promiseState(p, v);
@@ -174,10 +179,11 @@ export function settlePromises(l: League) {
   for (const p of Object.values(l.players)) {
     const v = p.promise;
     if (!v || v.season !== l.season || p.clubId !== l.user) continue;
-    const few = v.kind !== "playoffs" && v.log.length < (v.warned ? AGAIN : FIRST);
+    const few = v.kind !== "playoffs" && v.log.length < (remedyWindow(v) ? AGAIN : FIRST);
     if (few) {
       // Too few games to say, after a long injury or a late signing. It counts for the next season.
       delete v.warned;
+      delete v.recovered;
       Object.assign(v, { season: l.season + 1, log: [] });
       continue;
     }
