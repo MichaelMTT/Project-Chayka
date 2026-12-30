@@ -96,7 +96,7 @@ async function test() {
     );
   async function prompt(root, p) {
     await run(
-      `await press("Send down", ${root}); await until(() => button("Place on waivers", ${root}))`,
+      `await press("Assign to AHL", ${root}); await until(() => button("Place on waivers", ${root}))`,
     );
     const question = await run(`return ${root}.querySelector(".fx-sure").textContent`);
     assert.ok(question.includes(p.name));
@@ -126,7 +126,7 @@ async function test() {
   ]) {
     const assertBlocked = async (root) => {
       const blocked = await run(`
-        const b = button("Send down", ${root});
+        const b = button("Assign to AHL", ${root});
         return [b?.disabled, document.getElementById(b?.getAttribute("aria-describedby"))?.textContent];
       `);
       assert.deepEqual(blocked, [true, reason]);
@@ -139,33 +139,35 @@ async function test() {
 
   await prompt(playerRow(row), row);
   await run(
-    `await press("Cancel", ${playerRow(row)}); await until(() => button("Send down", ${playerRow(row)}))`,
+    `await press("Cancel", ${playerRow(row)}); await until(() => button("Assign to AHL", ${playerRow(row)}))`,
   );
-  assert.equal(await run("return document.activeElement.textContent"), "Send down");
+  assert.equal(await run("return document.activeElement.textContent"), "Assign to AHL");
   await openPlayer(profile);
   await prompt("profile()", profile);
   wc.focus();
   wc.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
   wc.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
-  await run('await until(() => document.activeElement === button("Send down", profile()))');
+  await run('await until(() => document.activeElement === button("Assign to AHL", profile()))');
   await prompt("profile()", profile);
   assert.equal(await run("return careerWrites"), 0);
   assert.deepEqual(await saved(), before);
 
   // Two immediate activations must still create exactly one waiver entry.
   await run('const b = button("Place on waivers", profile()); b.click(); b.click()');
-  await status(profile.name + " is on waivers until tomorrow.");
+  await status(profile.name + " is on waivers. AHL assignment is pending clearance.");
   assert.ok(await run('return profile().textContent.includes("On waivers")'));
   await run('await press("Back", profile()); await until(() => !profile())');
   assert.ok(await run(`return ${playerRow(profile)}.textContent.includes("On waivers")`));
   await prompt(playerRow(row), row);
   await run(`await press("Place on waivers", ${playerRow(row)})`);
-  await status(row.name + " is on waivers until tomorrow.");
+  await status(row.name + " is on waivers. AHL assignment is pending clearance.");
   await openPlayer(exempt);
-  await run('await press("Send down", profile())');
-  await status(exempt.name + " sent to the affiliate.");
+  await run('await press("Assign to AHL", profile())');
+  await status(exempt.name + " assigned to the AHL.");
   assert.ok(
-    await run('return !!button("Call up", profile()) && !profile().querySelector(".fx-sure")'),
+    await run(
+      'return !!button("Recall to NHL", profile()) && !profile().querySelector(".fx-sure")',
+    ),
   );
 
   await run('await press("Saved")');

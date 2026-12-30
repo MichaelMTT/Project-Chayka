@@ -16,7 +16,7 @@ export function SendDown({ l, p }: { l: League; p: Player }) {
     return (
       <span>
         <button disabled aria-describedby={reasonId}>
-          Send down
+          Assign to AHL
         </button>{" "}
         <span id={reasonId} className="fx-muted">
           {reason}
@@ -29,18 +29,20 @@ export function SendDown({ l, p }: { l: League; p: Player }) {
     <Sure
       when={waivers}
       title={waivers ? "Waivers required" : "Waiver-exempt"}
-      ask={`${p.name} must clear waivers before joining the affiliate. Another team may claim them.`}
+      ask={`${p.name} must clear waivers before joining the AHL affiliate. Another team may claim them.`}
       yes="Place on waivers"
       run={() => {
         // Ignore a second activation or a click from a view of an older career state.
         if (useFranchise.getState().league !== l) return;
         act(
           (current) => sendDown(current, p.id),
-          waivers ? `${p.name} is on waivers until tomorrow.` : `${p.name} sent to the affiliate.`,
+          waivers
+            ? `${p.name} is on waivers. AHL assignment is pending clearance.`
+            : `${p.name} assigned to the AHL.`,
         );
       }}
     >
-      Send down
+      Assign to AHL
     </Sure>
   );
 }

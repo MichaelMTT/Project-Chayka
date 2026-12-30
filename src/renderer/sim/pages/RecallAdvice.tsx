@@ -27,16 +27,16 @@ export function RecallAdvice({ l, id }: { l: League; id: string }) {
     <section className="fx-plan fx-advice" aria-label={`Advice on recalling ${p.name}`}>
       <div className="fx-actions">
         <h2>
-          Call up {p.name} ({p.position}, {overall(p)})?
+          Recall {p.name} ({p.position}, {overall(p)}) to the NHL?
         </h2>
         <b role="status">{verdict(list)}</b>
         <button
           disabled={!!stopped}
           onClick={() => {
-            if (act((n) => callUp(n, id), `${p.name} recalled.`)) close();
+            if (act((n) => callUp(n, id), `${p.name} recalled to the NHL.`)) close();
           }}
         >
-          Call up
+          Recall to NHL
         </button>
         <button onClick={close}>Close</button>
       </div>
@@ -56,7 +56,7 @@ export function RecallAdvice({ l, id }: { l: League; id: string }) {
       </ul>
       <p className="fx-muted">
         {stopped && `Not possible now: ${stopped} `}
-        {needsWaivers(l, p) && "Has to clear waivers to go back down. "}
+        {needsWaivers(l, p) && "Must clear waivers before returning to the AHL. "}
         {empty.length > 0 && `You have no ${empty.join(" and no ").toLowerCase()} to ask. `}
         This is advice only. You decide.
       </p>

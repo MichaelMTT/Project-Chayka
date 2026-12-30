@@ -5,10 +5,10 @@ import type { League } from "../franchise/types.mts";
 import { act, openPlayer } from "../ui/store";
 
 const does: Record<Step["kind"], string> = {
-  recall: "Call up",
+  recall: "Recall to NHL",
   sign: "Sign for the minimum",
-  down: "Send down",
-  waivers: "Put on waivers",
+  down: "Assign to AHL",
+  waivers: "Place on waivers",
 };
 /** The assistant's moves. Nothing happens before the user says yes. */
 export function RosterPlan({ l, close }: { l: League; close: () => void }) {
@@ -61,8 +61,8 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
       {plan.left && <p role="status">{plan.left}</p>}
       {wire > 0 && (
         <p>
-          Another club may claim {wire === 1 ? "the player" : "any of the players"} on waivers by
-          tomorrow. You cannot take that back.
+          Players listed for waivers must clear before assignment to the AHL. Another team may claim
+          them.
         </p>
       )}
       <div className="fx-actions">
@@ -70,7 +70,10 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
           className="primary"
           disabled={!plan.steps.length}
           onClick={() => {
-            if (act(() => plan.after, "The assistant made the moves.")) close();
+            const note = wire
+              ? "Roster moves made. AHL assignments are pending for players on waivers."
+              : "The assistant made the moves.";
+            if (act(() => plan.after, note)) close();
           }}
         >
           {plan.steps.length === 1 ? "Make this move" : `Make these ${plan.steps.length} moves`}

@@ -88,8 +88,8 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
           <button aria-label={`Ask staff about ${p.name}`} onClick={() => keep(recallKey, p.id)}>
             Ask
           </button>
-          <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled.`)}>
-            Call up
+          <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled to the NHL.`)}>
+            Recall to NHL
           </button>
         </span>
       ) : (

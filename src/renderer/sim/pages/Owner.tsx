@@ -129,8 +129,9 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                   </p>
                 )}
                 <p>
-                  Ambition sets the sporting goal. Patience softens losses. Spending affects the
-                  staff budget and profit target. Involvement sets the cost of a counter.
+                  Ambition sets the team's performance goal. Patience softens losses. Spending
+                  affects the staff budget and profit target. Involvement sets the cost of a
+                  counter.
                 </p>
                 <p>
                   Close finishes earn partial credit. Debt and a drop in the standings carry no

@@ -312,8 +312,8 @@ export function PlayerPage({
         )}
         {mine && p.status === "minors" && (
           <>
-            <button onClick={() => act((n) => callUp(n, p.id), `${p.name} recalled.`)}>
-              Call up
+            <button onClick={() => act((n) => callUp(n, p.id), `${p.name} recalled to the NHL.`)}>
+              Recall to NHL
             </button>
             <button
               onClick={() => {
@@ -329,8 +329,8 @@ export function PlayerPage({
         {mine && p.contract && (
           <button onClick={() => act((n) => toggleKeep(n, p.id))}>
             {l.assistant?.keep.includes(p.id)
-              ? "Let the assistant send down"
-              : "Never let the assistant send down"}
+              ? "Allow assistant AHL assignment"
+              : "Block assistant AHL assignment"}
           </button>
         )}
         {mine && p.status === "rights" && (

@@ -10,7 +10,7 @@ export const modes = [
 ] as const;
 export type Mode = (typeof modes)[number];
 export const modeNames: Record<Mode, string> = {
-  "Full match": "Full match",
+  "Full match": "Full game",
   Comprehensive: "Comprehensive highlights",
   Extended: "Extended highlights",
   Key: "Key highlights",
