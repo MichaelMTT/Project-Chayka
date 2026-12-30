@@ -27,6 +27,8 @@ import {
 } from "./ProspectBoard";
 import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
+import { ScoutOpinions } from "./ScoutOpinions";
+
 export { span };
 
 const tabs = tabsOf.Draft;
@@ -189,7 +191,8 @@ export function Scouting({ l }: { l: League }) {
           <div className="fx-fill">
             <p className="fx-muted">
               Scouts make up to four visits a day. They finish an assignment's coverage first, then
-              revisit prospects with older reports. With nobody due, they help out everywhere.
+              revisit prospects with older reports. With nobody due, they help out everywhere. A
+              manual assignment, including Everywhere, revokes second-opinion permission.
             </p>
             <Table
               label="Scouts"
@@ -217,14 +220,16 @@ export function Scouting({ l }: { l: League }) {
                   key: "where",
                   label: "Assignment",
                   text: true,
-                  value: (s) => l.scouting.assigned[s.id] ?? "Everywhere",
+                  value: (s) => l.scouting.assigned[s.id] ?? "Automatic",
                   show: (s) => (
                     <Pick
                       hide
                       label={`Assignment for ${s.name}`}
-                      value={l.scouting.assigned[s.id] ?? "Everywhere"}
-                      list={["Everywhere", "Shortlist", ...nations]}
-                      onChange={(w) => use(assignScout(l, s.id, w))}
+                      value={l.scouting.assigned[s.id] ?? "Automatic"}
+                      list={["Automatic", "Everywhere", "Shortlist", ...nations]}
+                      onChange={(w) =>
+                        act((x) => assignScout(x, s.id, w === "Automatic" ? null : w))
+                      }
                     />
                   ),
                 },
@@ -248,6 +253,7 @@ export function Scouting({ l }: { l: League }) {
             />
           </div>
           <Panel title="Scouting coverage">
+            <ScoutOpinions l={l} />
             <Coverage l={l} />
           </Panel>
         </Grid>

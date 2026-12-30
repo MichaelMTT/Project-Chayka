@@ -97,7 +97,7 @@ export function ScenarioStart({
           </p>
         )}
       </Panel>
-      <Panel title="Best players of the club">
+      <Panel title="Top players on this team">
         {l && own && (
           <div inert>
             <PlayerList

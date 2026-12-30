@@ -196,6 +196,11 @@ function leave(l: League, s: Staff) {
   if (s.clubId === l.user) {
     s.former = true;
     delete l.scouting.assigned[s.id];
+    if (
+      l.scouting.secondOpinionScout?.clubId === s.clubId &&
+      l.scouting.secondOpinionScout.scoutId === s.id
+    )
+      delete l.scouting.secondOpinionScout;
   }
   s.clubId = null;
   s.years = 2;
