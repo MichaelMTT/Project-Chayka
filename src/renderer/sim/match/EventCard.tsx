@@ -90,14 +90,28 @@ const Name = ({ p }: { p: PlayerSheet }) => (
   </b>
 );
 /** Another player of the same play, small, beside the main one */
-const Helper = ({ p, team, note }: { p: PlayerSheet; team: Team; note: string }) => (
+const Helper = ({
+  p,
+  team,
+  note,
+  drawn = false,
+}: {
+  p: PlayerSheet;
+  team: Team;
+  note: string;
+  drawn?: boolean;
+}) => (
   <div className="ev-helper">
     <span>
       <Shot p={p} team={team} size={120} />
     </span>
     <div>
-      <b>{last(p.name)}</b>
-      <small>{note}</small>
+      {drawn && <small>{note} </small>}
+      <b>
+        <span className="sr-only">{p.name}</span>
+        <span aria-hidden="true">{last(p.name)}</span>
+      </b>
+      {!drawn && <small>{note}</small>}
     </div>
   </div>
 );
@@ -162,11 +176,11 @@ export function EventCard({
   const live = !match.recorded && !replay && match.time >= match.seen;
   const frame = { kind: c.kind, team, free: c.free, live };
   // The season so far is only known while the game is new. A recording is older than the statistics.
-  const season = (id: string, what: "g" | "a") => {
+  const season = (id: string) => {
     if (match.recorded || !league?.players[id]) return null;
     const books = isAffiliateGame(setup.matchId) ? league.affiliate : league;
     const line = (setup.rules.playoff ? books.playoffStats : books.stats)[id];
-    return line?.[what] ?? 0;
+    return line?.g ?? 0;
   };
   const during = setup.rules.playoff ? "of the playoffs" : "of the season";
 
@@ -210,8 +224,8 @@ export function EventCard({
               <b>{e.minutes}</b>
               <small>{e.minutes === 1 ? "minute" : "minutes"}</small>
             </div>
-            {fouled && fouled.t !== team && (
-              <Helper p={fouled.p} team={fouled.t} note="Was fouled" />
+            {fouled && fouled.t === foe && e.infraction !== "Fighting" && (
+              <Helper p={fouled.p} team={fouled.t} note="Drawn by:" drawn />
             )}
           </>
         }
@@ -230,8 +244,10 @@ export function EventCard({
   const photo = <Shot p={main.p} team={team} size={420} />;
   if (c.kind === "goal" || c.kind === "hat-trick") {
     const throwCaps = c.kind === "hat-trick" && live && match.goal?.event.id === e.id;
-    const before = season(main.p.id, "g");
-    const helpers = (e.assists ?? []).map(find).filter((x) => !!x);
+    const before = season(main.p.id);
+    // The engine records the last two teammates to touch the puck, newest first.
+    // Resolve each slot independently so an unknown primary never promotes the secondary.
+    const helpers = e.assists;
     const notes = [
       c.count > 3 ? `${c.count} goals tonight` : c.count === 2 && "Second tonight",
       before !== null && `${nth(before + c.count)} ${during}`,
@@ -246,21 +262,16 @@ export function EventCard({
           photo={photo}
           aside={
             <>
-              {helpers.map(({ p, t }) => {
-                const a = season(p.id, "a");
-                const tonight = events.filter(
-                  (x) => x.type === "goal" && x.id <= e.id && x.assists?.includes(p.id),
-                ).length;
-                return (
-                  <Helper
-                    key={p.id}
-                    p={p}
-                    team={t}
-                    note={a === null ? "Assist" : `${nth(a + tonight)} assist`}
-                  />
-                );
+              {helpers?.map((id, slot) => {
+                const helper = find(id);
+                const role =
+                  slot === 0 ? "Primary assist" : slot === 1 ? "Secondary assist" : "Assist";
+                if (!helper || helper.t !== team || id === e.player || helpers.indexOf(id) !== slot)
+                  return <p key={slot}>{role} unavailable</p>;
+                return <Helper key={slot} p={helper.p} team={helper.t} note={role} />;
               })}
-              {!helpers.length && <p>Unassisted</p>}
+              {!helpers && <p>Assists unavailable</p>}
+              {helpers?.length === 0 && <p>Unassisted</p>}
             </>
           }
         >
