@@ -48,7 +48,12 @@ async function test() {
       games: 28,
       seed: 5,
     });
-    l.gm = { id: crypto.randomUUID(), name: "Private Fixture", look: api.lookOf("fixture") };
+    l.gm = {
+      id: crypto.randomUUID(),
+      name: "Private Fixture",
+      age: 42,
+      look: api.lookOf("fixture"),
+    };
     const original = JSON.stringify(l);
     const a = api.newCareer(l),
       b = api.newCareer(l);

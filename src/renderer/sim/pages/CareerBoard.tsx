@@ -361,6 +361,7 @@ function Seasons({
 export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset }: Props) {
   const title = useRef<HTMLSpanElement>(null);
   const [career, setCareer] = useState("");
+  const [profile, setProfile] = useState("");
   const [club, setClub] = useState("");
   const [era, setEra] = useState("");
   useLayoutEffect(() => title.current?.focus({ preventScroll: true }), []);
@@ -372,9 +373,16 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
     return open;
   }, [saved, byId]);
 
-  const clubs = [...new Set(entries.map((e) => e.snapshot.clubName))].sort();
+  const managers = new Map<string, string>();
+  for (const entry of entries) {
+    const gm = leagues.get(entry.id)?.gm;
+    if (entry.gmId && gm && gm.id === entry.gmId) managers.set(entry.gmId, gm.name);
+  }
+  const selectedGM = managers.has(profile) ? profile : "";
+  const owned = selectedGM ? entries.filter((e) => e.gmId === selectedGM) : entries;
+  const clubs = [...new Set(owned.map((e) => e.snapshot.clubName))].sort();
   const team = clubs.includes(club) ? club : "";
-  const choices = entries.filter((e) => !team || e.snapshot.clubName === team);
+  const choices = owned.filter((e) => !team || e.snapshot.clubName === team);
   const eras = [...new Set(choices.flatMap((e) => e.snapshot.seasons.map((s) => s.era)))];
   const rule = eras.find((x) => x === era);
   const filtered = choices.filter((e) => !rule || e.snapshot.seasons.some((s) => s.era === rule));
@@ -400,6 +408,21 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
         }
         note={count(entries.length, "local career")}
       >
+        {managers.size > 0 && (
+          <Pick
+            label="General manager"
+            hide
+            value={selectedGM}
+            list={["", ...managers.keys()]}
+            names={Object.fromEntries([["", "All GMs"], ...managers])}
+            onChange={(v) => {
+              setProfile(v);
+              setClub("");
+              setEra("");
+              setCareer("");
+            }}
+          />
+        )}
         {clubs.length > 1 && (
           <Pick
             label="Club"
@@ -453,7 +476,7 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
           <Panel title="Careers" className="cb-rail">
             <button className="cb-choice" aria-pressed={!selected} onClick={() => setCareer("")}>
               <History aria-hidden />
-              {team || rule ? "Matching careers" : "All careers"} · {filtered.length}
+              {team || rule || selectedGM ? "Matching careers" : "All careers"} · {filtered.length}
             </button>
             {filtered.map(({ id, snapshot: s, status, legacy }) => {
               const league = leagues.get(id);

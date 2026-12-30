@@ -1,3 +1,6 @@
+import { Trophy, Plus, Settings, Upload, Play } from "lucide-react";
+import { CareerHub } from "./CareerHub";
+import "./careerMenu.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clubName, recordText2 } from "./text";
 import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
@@ -15,16 +18,32 @@ import { setupFor } from "../franchise/lines.mts";
 import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
 import { goalOf, scenarios } from "../franchise/scenarios.mts";
 import { variations, type Variation } from "../franchise/variation.mts";
-import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
+import {
+  backUp,
+  checkLeague,
+  listLeagues,
+  loadLeague,
+  newCareer,
+  importedCareer,
+  type Saved,
+} from "../franchise/storage.mts";
 import type { Config, League } from "../franchise/types.mts";
-import { ageAt, beCoach, coachProblem, isYou } from "../franchise/coach.mts";
+
 import { longDate, clubOf, money, overall, roster, seasonLabel } from "../franchise/core.mts";
 import { canUseArt, useArt } from "../ui/art";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { MoneyInput } from "../ui/MoneyInput";
-import { CoachEditor, newCoach } from "../ui/CoachEditor";
+import { GMEditor, newGM } from "../ui/CoachEditor";
+import {
+  readManagers,
+  saveManagers,
+  managedBy,
+  validGM,
+  type GM,
+  type Profiles,
+} from "../franchise/managers.mts";
 import { DrawnFace } from "../ui/DrawnFace";
-import { Crest, Pick, StaffFace } from "../ui/parts";
+import { Crest, Pick } from "../ui/parts";
 import { Badge } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
 import { Backups } from "../ui/Backups";
@@ -39,6 +58,30 @@ export function Start() {
   const [making, setMaking] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [saved, setSaved] = useState<Saved[] | null>(null);
+  const [managers, setManagers] = useState(readManagers);
+  const gm = managers.profiles.find((p) => p.id === managers.active) ?? null;
+  const [editing, setEditing] = useState<GM | null>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (editing) wasEditing.current = true;
+    else if (wasEditing.current) {
+      createButton.current?.focus();
+      wasEditing.current = false;
+    }
+  }, [!!editing]);
+  function update(data: Profiles) {
+    try {
+      saveManagers(data);
+      setManagers(data);
+      setEditing(null);
+    } catch {
+      fail(Error("The GM profile could not be saved on this computer."));
+    }
+  }
+  const [career, setCareer] = useState(false);
+  const careerButton = useRef<HTMLButtonElement>(null);
+  const returningFromBoard = useRef(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const returningFromSettings = useRef(false);
   const importButton = useRef<HTMLButtonElement>(null);
@@ -59,7 +102,51 @@ export function Start() {
       returningFromSettings.current = false;
     }
   }, [settings]);
-  if (making) return <Create first={making} onBack={() => setMaking(null)} />;
+  useLayoutEffect(() => {
+    if (!career && returningFromBoard.current) {
+      careerButton.current?.focus({ preventScroll: true });
+      returningFromBoard.current = false;
+    }
+  }, [career]);
+  if (editing)
+    return (
+      <main
+        className="work fx-page nc"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !e.defaultPrevented) setEditing(null);
+        }}
+      >
+        <Top title="Create GM" note="Local profile for new careers">
+          <button autoFocus onClick={() => setEditing(null)}>
+            Cancel
+          </button>
+          <button
+            className="primary"
+            disabled={!validGM(editing)}
+            onClick={() =>
+              update({
+                active: editing.id,
+                profiles: [...managers.profiles, { ...editing, name: editing.name.trim() }],
+              })
+            }
+          >
+            Save GM
+          </button>
+        </Top>
+        <GMEditor value={editing} onChange={setEditing} />
+      </main>
+    );
+  if (career && saved)
+    return (
+      <CareerHub
+        saved={saved}
+        onBack={() => {
+          returningFromBoard.current = true;
+          setCareer(false);
+        }}
+      />
+    );
+  if (making) return <Create gm={gm} first={making} onBack={() => setMaking(null)} />;
   if (settings)
     return (
       <SettingsPage
@@ -71,12 +158,20 @@ export function Start() {
     );
   return (
     <main className="work fx-page fx-start">
-      <Top title="Project Chayka" note="Your careers are on this computer.">
+      <Top title="Project Chayka">
         <button className="primary" onClick={() => setMaking(ownRules)}>
-          New career
+          <Plus aria-hidden="true" size={16} /> New career
+        </button>
+        <button
+          ref={careerButton}
+          className="fx-career-entry"
+          disabled={!saved}
+          onClick={() => setCareer(true)}
+        >
+          <Trophy size={17} aria-hidden="true" /> My Career
         </button>
         <button ref={importButton} onClick={() => file.current?.click()}>
-          Import a career
+          <Upload size={15} aria-hidden="true" /> Import a career
         </button>
         <button
           onClick={() => {
@@ -88,10 +183,10 @@ export function Start() {
             void demo(setupFor(l, l.schedule[0]));
           }}
         >
-          Play an exhibition
+          <Play size={15} aria-hidden="true" /> Play an exhibition
         </button>
         <button ref={settingsButton} onClick={() => setSettings(true)}>
-          Settings
+          <Settings size={15} aria-hidden="true" /> Settings
         </button>
         <input
           ref={file}
@@ -112,12 +207,12 @@ export function Start() {
                     yes: "Replace it",
                     run: async () => {
                       if (same.league) await backUp(same.league, "replaced");
-                      enter(l);
+                      enter(importedCareer(l));
                     },
                   },
                   importButton.current,
                 );
-              else enter(l);
+              else enter(importedCareer(l));
             } catch (x) {
               fail(x);
             }
@@ -125,12 +220,41 @@ export function Start() {
         />
       </Top>
       <Grid cols="minmax(0,1.9fr) minmax(18rem,1fr)">
-        <Panel title="Your careers">
+        <Panel title="Saved careers">
           {saved && !saved.length && (
-            <p className="fx-empty">No careers yet. Start one, or import a career file.</p>
+            <div className="gm-welcome">
+              <svg
+                viewBox="0 0 320 140"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <rect x="2" y="2" width="316" height="136" rx="49" fill="#87c9f009" />
+                <path d="M101 3v134M219 3v134" strokeWidth="4" stroke="#41729b" />
+                <path d="M160 3v134M25 11v118M295 11v118" stroke="#ce727c" />
+                <circle cx="160" cy="70" r="22" />
+                <circle cx="160" cy="70" r="3" fill="currentColor" />
+                {[62, 258].map((x) =>
+                  [39, 101].map((y) => (
+                    <g key={x + "-" + y}>
+                      <circle cx={x} cy={y} r="19" />
+                      <circle cx={x} cy={y} r="2" fill="currentColor" />
+                    </g>
+                  )),
+                )}
+              </svg>
+              <strong>No careers yet</strong>
+              <p className="fx-muted">
+                Start a franchise or try a scenario. My Career keeps your record on this computer.
+              </p>
+              <button className="primary" onClick={() => setMaking(ownRules)}>
+                Choose a club
+              </button>
+            </div>
           )}
           <ul className="fx-saves">
-            {saved?.map(({ id, league: l, error }) =>
+            {saved?.map(({ id, league: l, error }, index) =>
               !l ? (
                 <li key={id}>
                   <div>
@@ -146,33 +270,39 @@ export function Start() {
                   style={{ "--spot": clubOf(l, l.user).field } as CSSProperties}
                 >
                   <Crest club={clubOf(l, l.user)} size={110} />
-                  {l.coach && <StaffFace l={l} s={l.staff.find(isYou)!} size={128} />}
                   <div>
                     <strong>{clubName(l, l.user)}</strong>
-                    {l.coach && <span>Head coach {l.coach.name}</span>}
+                    {l.gm && <span>GM {l.gm.name}</span>}
+                    {l.coach && (
+                      <span title="Original head coaching role retained">
+                        Legacy GM {l.coach.name}
+                      </span>
+                    )}
                     <span>
                       {l.config.name}, {seasonLabel(l.season)}
                     </span>
                     <span className="fx-muted">
                       {longDate(l.date)}, {recordText2(l)}
                     </span>
-                    <div className="fx-faces">
-                      {roster(l, l.user)
-                        .sort((a, b) => overall(b) - overall(a))
-                        .slice(0, 7)
-                        .map((p) => (
-                          <span key={p.id} title={p.name}>
-                            <Badge l={l} p={p} size="big" />
-                          </span>
-                        ))}
-                    </div>
+                    {index === 0 && (
+                      <div className="fx-faces">
+                        {roster(l, l.user)
+                          .sort((a, b) => overall(b) - overall(a))
+                          .slice(0, 5)
+                          .map((p) => (
+                            <span key={p.id} title={p.name}>
+                              <Badge l={l} p={p} size="big" />
+                            </span>
+                          ))}
+                      </div>
+                    )}
                     <Backups id={l.id} />
                   </div>
                   <button className="primary" onClick={() => loadLeague(l.id).then(enter, fail)}>
                     Continue
                   </button>
                   <Sure
-                    ask={`Delete the ${clubName(l, l.user)} career? This cannot be undone.`}
+                    ask={`Delete the ${clubName(l, l.user)} career and its backups? My Career keeps the record unless you forget it there. This cannot be undone.`}
                     yes="Delete"
                     run={() => void remove(l.id).then(read, fail)}
                   >
@@ -184,15 +314,69 @@ export function Start() {
           </ul>
         </Panel>
         <Grid rows="max-content minmax(0,1fr)" className="fx-startside">
-          <Panel title="What a career is">
-            <ul className="fx-notes">
-              <li>
-                Choose a team to manage. Set its lineup, negotiate contracts and trades, and oversee
-                scouting and staff.
-              </li>
-              <li>Simulate to the next game, or watch your games from the bench.</li>
-              <li>An exhibition is one game to watch. Nothing is saved.</li>
-            </ul>
+          <Panel
+            title="General manager"
+            more={
+              <button ref={createButton} onClick={() => setEditing(newGM())}>
+                <Plus aria-hidden="true" size={15} /> Create GM
+              </button>
+            }
+          >
+            <div className="gm-profile">
+              {gm && (
+                <DrawnFace
+                  of={{ look: gm.look, age: gm.age, field: "#163d62", trim: "#e9bb68" }}
+                  size={94}
+                  className="gm-face"
+                />
+              )}
+              <div>
+                {managers.profiles.length > 0 ? (
+                  <label>
+                    For new careers
+                    <select
+                      aria-label="GM for new careers"
+                      value={gm?.id ?? ""}
+                      onChange={(e) => update({ ...managers, active: e.target.value || null })}
+                    >
+                      <option value="">Guest GM</option>
+                      {managers.profiles.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <strong>Play as a guest or create a GM</strong>
+                )}
+                <p className="fx-muted">
+                  {gm
+                    ? "Saved careers keep their own GM and staff."
+                    : "Your profile travels with you across new careers. Each club has its own coaching staff."}
+                </p>
+                {gm && (
+                  <button
+                    onClick={() =>
+                      askFirst({
+                        text:
+                          "Remove " +
+                          gm.name +
+                          " from this computer's GM list? Existing careers and their history will stay intact.",
+                        yes: "Remove GM",
+                        run: () =>
+                          update({
+                            active: null,
+                            profiles: managers.profiles.filter((p) => p.id !== gm.id),
+                          }),
+                      })
+                    }
+                  >
+                    Remove GM
+                  </button>
+                )}
+              </div>
+            </div>
             <BetaUpdates />
           </Panel>
           <Panel title="Scenarios">
@@ -213,9 +397,9 @@ export function Start() {
     </main>
   );
 }
-type Step = "Club" | "Coach" | "League";
-/** Club, coach and league rules, one after the other. Every step is ready as it opens. */
-function Create({ first, onBack }: { first: string; onBack: () => void }) {
+type Step = "Club" | "League";
+/** Club and league rules, one after the other. Every step is ready as it opens. */
+function Create({ gm, first, onBack }: { gm: GM | null; first: string; onBack: () => void }) {
   const art = useArt((s) => s.art);
   const [c, setConfig] = useState<Config>(() => {
     const base: Config = { ...defaultConfig(), variation: "Slight" };
@@ -229,8 +413,6 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
   const [start, setStart] = useState(first);
   const [step, setStep] = useState<Step>("Club");
   const [made, setMade] = useState<League | null>(null);
-  const [suggested, setSuggested] = useState(true);
-  const [coach, setCoach] = useState(() => newCoach(c.startYear));
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
   const looks = art && looksFor(art, c.clubs);
@@ -304,26 +486,25 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
         : data
           ? leagueFromFile(config, data, chosen)
           : make(c, chosen.toLowerCase());
-      if (l) enter(beCoach(l, coach));
+      if (l) enter(newCareer(managedBy(l, gm)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
   const scenario = start !== ownRules,
-    steps: readonly Step[] = scenario ? ["Club", "Coach"] : ["Club", "Coach", "League"],
+    steps: readonly Step[] = scenario ? ["Club"] : ["Club", "League"],
     at = steps.indexOf(step),
     last = at === steps.length - 1;
-  const date = scenario && made ? made.date : `${c.startYear}-09-01`,
-    club =
-      scenario && made ? clubOf(made, made.user) : (clubs.find((x) => x.id === chosen) ?? clubs[0]);
+  const club =
+    scenario && made ? clubOf(made, made.user) : (clubs.find((x) => x.id === chosen) ?? clubs[0]);
   /** What keeps this step from being finished */
   const stop = {
     Club: scenario ? (made ? "" : "This start is not ready.") : (data?.errors?.[0] ?? ""),
-    Coach: coachProblem(coach, date) ?? "",
+
     League: wrong[0] ?? "",
   };
   const blocked = steps.slice(0, at + 1).some((s) => stop[s]);
-  const alert = error || (step === "Coach" ? "" : stop[step]);
+  const alert = error || stop[step];
   return (
     <main className="work fx-page nc">
       <Top
@@ -525,16 +706,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
           )}
         </Grid>
       )}
-      {step === "Coach" && (
-        <CoachEditor
-          value={coach}
-          date={date}
-          club={club}
-          suggested={suggested}
-          onSuggested={setSuggested}
-          onChange={setCoach}
-        />
-      )}
+
       {step === "League" && (
         <Grid cols="minmax(0,1.6fr) minmax(0,1fr)">
           <Panel title="League rules">
@@ -612,20 +784,22 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
             style={{ backgroundColor: club.field }}
           >
             <Crest club={club} size={420} />
-            <DrawnFace
-              of={{
-                look: coach.look,
-                age: ageAt(coach.birth, date),
-                field: club.field,
-                trim: club.trim,
-              }}
-              size={300}
-              className="nc-face"
-            />
+            {gm && (
+              <DrawnFace
+                of={{
+                  look: gm.look,
+                  age: gm.age,
+                  field: club.field,
+                  trim: club.trim,
+                }}
+                size={300}
+                className="nc-face"
+              />
+            )}
             <div>
-              <strong>{coach.name.trim()}</strong>
+              <strong>{gm?.name ?? "Guest GM"}</strong>
               <span>
-                Head coach, {club.city} {club.nickname}
+                General manager, {club.city} {club.nickname}
               </span>
               <dl className="fx-facts">
                 <div>
