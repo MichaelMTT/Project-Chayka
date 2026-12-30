@@ -59,7 +59,14 @@ async function run<T>(
       fail(t.error ?? r.error ?? new Error("The storage transaction was interrupted."));
   });
 }
+/** Only the opaque profile ID links careers. Never copy profile names or portraits. */
+const profileId = (id: unknown) =>
+  typeof id === "string" &&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)
+    ? id
+    : undefined;
 export type CareerEntry = {
+  gmId?: string;
   id: string;
   snapshot: CareerSnapshot;
   status: "available" | "damaged" | "deleted";
@@ -70,7 +77,7 @@ export type CareerEntry = {
 // Old builds can still open the same DB. No new store, backup scan or save migration.
 const board = "my-career:";
 const boardRange = () => IDBKeyRange.bound(board, board + "\uffff");
-type Row = { key: string; version: 1; snapshot?: CareerSnapshot };
+type Row = { key: string; version: 1; gmId?: string; snapshot?: CareerSnapshot };
 const usable = (row: Row | undefined, id: string) =>
   row?.version === 1 && isCareerSnapshot(row.snapshot) && row.snapshot.careerId === id
     ? row.snapshot
@@ -106,7 +113,9 @@ async function editCareer(
 function checkpoint(index: IDBObjectStore, key: string, l: League, prior?: CareerSnapshot) {
   try {
     const snapshot = careerSnapshot(l, prior);
-    index.put({ key, version: 1, snapshot } satisfies Row).onerror = (event) => {
+    index.put({ key, version: 1, gmId: profileId(l.gm?.id), snapshot } satisfies Row).onerror = (
+      event,
+    ) => {
       event.preventDefault();
       index.delete(key);
     };
@@ -122,7 +131,8 @@ export async function saveLeague(l: League) {
     const previous = index.get(key);
     previous.onsuccess = () => {
       slots.put(l);
-      checkpoint(index, key, l, replacements.has(l) ? undefined : usable(previous.result, l.id));
+      const same = !replacements.has(l) && previous.result?.gmId === profileId(l.gm?.id);
+      checkpoint(index, key, l, same ? usable(previous.result, l.id) : undefined);
     };
   });
   replacements.delete(l);
@@ -149,16 +159,22 @@ export async function listCareerIndex(saved: Saved[]): Promise<CareerEntry[]> {
     const snapshot = usable(row, id);
     if (!snapshot) continue;
     const status = !slots.has(id) ? "deleted" : slots.get(id) ? "available" : "damaged";
-    entries.set(id, { id, snapshot, status, legacy: legacySlot(id) });
+    entries.set(id, { id, gmId: profileId(row.gmId), snapshot, status, legacy: legacySlot(id) });
   }
   for (const [id, l] of slots) {
     if (!l || hidden.has(id)) continue;
     const known = entries.get(id);
-    if (known?.snapshot.date === l.date && known.snapshot.clubId === l.user) continue;
+    if (
+      known?.snapshot.date === l.date &&
+      known.snapshot.clubId === l.user &&
+      known.gmId === profileId(l.gm?.id)
+    )
+      continue;
     if (!known && reset) continue;
     // Older installations have no sidecar. Preview only, until the next actual save.
     entries.set(id, {
       id,
+      gmId: profileId(l.gm?.id),
       snapshot: careerSnapshot(l),
       status: "available",
       legacy: legacySlot(id),
@@ -573,7 +589,7 @@ export function checkLeague(v: unknown): League {
     };
   if (l.pastOffers !== undefined && !validOffers(l.pastOffers, l.date))
     fail("The past contract offers are damaged.");
-  if (!validCoach(l)) fail("Your coach is damaged.");
+  if (!validCoach(l)) fail("The manager or legacy coach profile is damaged.");
   if (
     [...Object.values(l.players), ...l.staff].some((x) => x?.real !== undefined && x.real !== true)
   )

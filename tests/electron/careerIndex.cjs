@@ -15,7 +15,7 @@ async function test() {
   const entry = path.join(profile, "api.mjs");
   fs.writeFileSync(
     entry,
-    ["storage", "create", "scoutViews"]
+    ["storage", "create", "scoutViews", "look"]
       .map((name) => 'export * from "' + base + "/" + name + '.mts";')
       .join("\n"),
   );
@@ -48,6 +48,7 @@ async function test() {
       games: 28,
       seed: 5,
     });
+    l.gm = { id: crypto.randomUUID(), name: "Private Fixture", look: api.lookOf("fixture") };
     const original = JSON.stringify(l);
     const a = api.newCareer(l),
       b = api.newCareer(l);
@@ -83,6 +84,10 @@ async function test() {
       independent:
         a.id !== b.id && a.rng === l.rng && scout(a) === scout(l) && scout(b) === scout(l),
       intact: original === JSON.stringify(l),
+      private:
+        initial[0].gmId === l.gm.id &&
+        !JSON.stringify(initial).includes(l.gm.name) &&
+        !JSON.stringify(initial).includes(JSON.stringify(l.gm.look)),
       counts: [empty.length, initial.length, after.length, restored.length, copies.length],
       replaced:
         after.find((r) => r.id === a.id).snapshot.date === renamed.date && renamed.date !== a.date,
@@ -96,6 +101,7 @@ async function test() {
   assert.deepEqual(first, {
     independent: true,
     intact: true,
+    private: true,
     counts: [0, 1, 2, 2, 1],
     replaced: true,
     reverted: true,
@@ -136,16 +142,31 @@ async function test() {
     await api.forgetCareer(a.id);
     await api.forgetCareer(b.id);
     const left = await index();
+    await raw(legacy);
+    await api.forgetCareer(legacy.id);
+    await api.deleteLeague(legacy.id);
+    if ((await index()).length) throw Error("Forgotten history reappeared");
+    if ((await api.listBackups("")).length) throw Error("Index mixed with backups");
     await api.resetCareerIndex();
     const reset = await index();
     const active = await api.loadLeague(b.id);
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === "backups") throw Error("Summary unavailable");
+      return put.apply(this, args);
+    };
+    active.config.name = "Survives a failed summary";
+    await api.saveLeague(active);
+    IDBObjectStore.prototype.put = put;
+    if ((await api.loadLeague(active.id)).config.name !== active.config.name)
+      throw Error("Failed summary blocked the primary save");
     await api.saveLeague(active);
     return [
       a.legacy,
-      deleted.legacy,
+      deleted.legacy && deleted.gmId === undefined,
       deleted.status,
       damaged.status,
-      archived.status,
+      archived.gmId === l.gm.id && archived.status,
       left.length,
       reset.length,
       active.id === b.id,
