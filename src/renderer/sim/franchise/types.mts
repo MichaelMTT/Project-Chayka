@@ -760,6 +760,7 @@ export type League = {
   } | null;
   news: News[];
   moves: { date: string; kind: string; text: string; clubs: string[] }[];
+  recordBook?: import("./recordBook.mts").RecordLedger;
   history: Season[];
   /** Records and retired numbers, from legacy.mts. Left out until a season has ended. */
   legacy?: Legacy;

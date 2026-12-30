@@ -4,8 +4,6 @@ import {
   decideNumber,
   JUDGE_AFTER,
   oldDrafts,
-  recordKeys,
-  recordNames,
   redraft,
   rivalries,
   type Redrafted,
@@ -13,13 +11,14 @@ import {
 } from "../franchise/legacy.mts";
 import { recordText } from "../franchise/records.mts";
 import { awardsNow, roundName } from "../franchise/season.mts";
-import type { League, RecordMark, Season } from "../franchise/types.mts";
+import type { League, Season } from "../franchise/types.mts";
 import { ClubCell, nameCol, Person } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
 import { Badge } from "../ui/PlayerCard";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
 import { act } from "../ui/store";
 import { Table } from "../ui/Table";
+import { RecordBook } from "./RecordBook";
 import { PastTrades } from "./PastTrades";
 
 const views = [
@@ -31,40 +30,23 @@ const views = [
   "Rivalries",
 ] as const;
 export function History({ l }: { l: League }) {
-  const [view, setView] = useState<(typeof views)[number]>(
+  const [chosenView, setView] = useState<(typeof views)[number]>(
     !l.level && l.legacy?.numbers.some((n) => n.open) ? "Retired numbers" : "Seasons",
   );
+  const view = l.level ? "Seasons" : chosenView;
   return (
     <div className="fx-fill">
       {/* The other books are kept for the NHL only. */}
       {!l.level && <Tabs label="History" list={views} value={view} onChange={setView} />}
       {view === "Seasons" && <Seasons l={l} />}
       {view === "Trades" && <PastTrades l={l} />}
-      {view === "Records" && <Records l={l} />}
+      {view === "Records" && <RecordBook l={l} />}
       {view === "Retired numbers" && <Numbers l={l} />}
       {view === "Old drafts" && <Drafts l={l} />}
       {view === "Rivalries" && <Rivals l={l} />}
     </div>
   );
 }
-const ClubPick = ({
-  l,
-  value,
-  onChange,
-}: {
-  l: League;
-  value: string;
-  onChange: (v: string) => void;
-}) => (
-  <Pick
-    label="Team"
-    value={value}
-    list={[...l.clubs].sort((a, b) => clubName(a).localeCompare(clubName(b))).map((c) => c.id)}
-    names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
-    onChange={onChange}
-  />
-);
-
 function Seasons({ l }: { l: League }) {
   const [year, setYear] = useState(String(l.history[0]?.year ?? ""));
   if (!l.history.length) {
@@ -213,57 +195,6 @@ function OneSeason({ l, h }: { l: League; h: Season }) {
           />
         </Panel>
       </Grid>
-    </div>
-  );
-}
-
-function Records({ l }: { l: League }) {
-  const [club, setClub] = useState(l.user);
-  const book = l.legacy?.records[club];
-  const list = (kind: "season" | "career", marks: RecordMark[]) =>
-    marks.map((m) => (
-      <tr key={m.id + m.to}>
-        <td>{m.value}</td>
-        <td data-text>
-          <Person l={l} id={m.id} name={m.name} />
-        </td>
-        <td>
-          {kind === "season" || m.from === m.to
-            ? seasonLabel(m.to)
-            : `${seasonLabel(m.from)} to ${seasonLabel(m.to)}`}
-        </td>
-      </tr>
-    ));
-  return (
-    <div className="fx-fill">
-      <div className="fx-actions">
-        <ClubPick l={l} value={club} onChange={setClub} />
-        <span className="fx-muted">
-          Regular season, since this career began. Only what a player did for this club counts.
-        </span>
-      </div>
-      {!book ? (
-        <Empty>Records appear here after the first season.</Empty>
-      ) : (
-        <Grid cols="minmax(0,1fr) minmax(0,1fr)">
-          {(["season", "career"] as const).map((kind) => (
-            <Panel key={kind} title={kind === "season" ? "In one season" : "In all seasons"}>
-              <div className="fx-records">
-                {recordKeys
-                  .filter((k) => book[kind][k]?.length)
-                  .map((k) => (
-                    <div key={k}>
-                      <h3>{recordNames[k]}</h3>
-                      <table className="fx-table">
-                        <tbody>{list(kind, book[kind][k]!)}</tbody>
-                      </table>
-                    </div>
-                  ))}
-              </div>
-            </Panel>
-          ))}
-        </Grid>
-      )}
     </div>
   );
 }
