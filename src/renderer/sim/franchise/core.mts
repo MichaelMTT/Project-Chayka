@@ -78,8 +78,14 @@ export const onReserve = (l: League, p: Player) =>
   !!p.injury && p.injury.until >= addDays(l.date, 7);
 /** Contracts roll forward on July 1. The season counter follows at training camp. */
 export const contractSeason = (l: League) => l.season + Number(l.phase === "Free agency");
+/** An entry deal signed at this draft starts on July 1, even in a saved June career. */
+export const draftEntryStarts = (p: Player, year: number) =>
+  !!p.contract?.entry && p.drafted?.year === year;
+export const pendingEntry = (l: League, p: Player) =>
+  l.phase === "Draft" && draftEntryStarts(p, l.season + 1);
 /** The year in which the player's contract ends, on June 30, with a signed extension counted. */
-export const endsIn = (l: League, p: Player) => contractSeason(l) + yearsLeft(p);
+export const endsIn = (l: League, p: Player) =>
+  contractSeason(l) + Number(pendingEntry(l, p)) + yearsLeft(p);
 export const yearsLeft = (p: Player) =>
   p.contract ? p.contract.years + (p.contract.next?.years ?? 0) : 0;
 /** What the player's own club pays, after anything former clubs kept */

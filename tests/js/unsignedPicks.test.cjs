@@ -91,7 +91,14 @@ test("an expired contract creates a restricted free agent, outside unsigned pick
   x.sign(l, own, l.user, { salary: l.config.minimum, years: 1 });
   l.date = x.addDays(x.seasonDates(l.season).market, -1);
   l.affiliate.schedule = [];
-  const { league: n } = await x.advance(l, quiet, "day");
+  const { league: started } = await x.advance(l, quiet, "day");
+  assert.equal(started.players[own.id].contract.years, 1);
+  assert.equal(started.players[own.id].status, "minors");
+  // Expiry follows the first playing season. Skip ahead to its final day.
+  started.season++;
+  started.phase = "Draft";
+  started.date = x.addDays(x.seasonDates(started.season).market, -1);
+  const { league: n } = await x.advance(started, quiet, "day");
   assert.equal(n.phase, "Free agency");
   assert.equal(n.players[own.id].status, "rights");
   assert.equal(n.players[own.id].clubId, l.user);

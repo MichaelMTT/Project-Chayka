@@ -86,7 +86,9 @@ export function mockRound(
 
 /** Whether the user's staff know anything the media do not */
 const staffKnow = (l: League) =>
-  Object.keys(legacyClass(l) ? l.scouting.knowledge : (l.scouting.views ?? {})).length > 0;
+  Object.keys(legacyClass(l) ? l.scouting.knowledge : (l.scouting.views ?? {})).some(
+    (id) => l.players[id]?.status === "pool",
+  );
 
 /** Writes the versions that are due today. Returns whether there are new ones. */
 export function writeMocks(l: League): boolean {

@@ -1,3 +1,4 @@
+import { reviewClubs } from "./clubDirection.mts";
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
 import {
   affiliateSetup,
@@ -11,6 +12,7 @@ import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
   addDays,
+  draftEntryStarts,
   ageOf,
   available,
   between,
@@ -83,6 +85,7 @@ import {
   buyOut,
   clubsShop,
   entryDeal,
+  firstDealAt,
   incomingOffer,
   buried,
   type Kind,
@@ -664,6 +667,7 @@ function closeSeason(l: League, champion: string, final: Series) {
   judgeScenario(l, champion);
   l.phase = "Draft";
   l.history.unshift(seasonRecord(l, champion, final));
+  reviewClubs(l);
   tell(
     l,
     "League",
@@ -722,6 +726,11 @@ function openMarket(l: League) {
   l.dead = l.dead.filter((d) => d.years > 0);
   const left: string[] = [];
   for (const p of Object.values(l.players)) {
+    if (draftEntryStarts(p, l.season + 1)) {
+      // An older save made between the draft and July recorded the outgoing season.
+      if (p.firstDeal?.season === l.season) p.firstDeal = firstDealAt(p, l.season + 1);
+      continue;
+    }
     if (p.contract?.retained) {
       p.contract.retained.forEach((r) => r.years--);
       p.contract.retained = p.contract.retained.filter((r) => r.years > 0);
@@ -817,9 +826,12 @@ function openCamp(l: League) {
     trimClub(l, club.id);
     camp(l, club.id);
     club.lines = null;
+    if (l.config.nhlRules && l.config.clubIdentity) continue;
     const rank = l.history[0].standings.findIndex((r) => r.clubId === club.id) / l.clubs.length;
     club.plan = rank < 0.3 ? "Contending" : rank > 0.75 ? "Rebuilding" : "Building";
   }
+  // Also handle careers saved mid-summer before the end-of-playoffs review existed.
+  reviewClubs(l);
   reachFloor(l);
   // Camp cuts leave good players without a club, and several clubs with room.
   clubsShop(l, l.clubs.length * 2);
