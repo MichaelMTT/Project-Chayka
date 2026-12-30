@@ -98,6 +98,8 @@ await until(() => button("Continue") || document.body.innerText.includes("No car
   await assertCycle(0);
   await assertCycle(8);
   const capture = async (name) => {
+    await win.capturePage(undefined, { stayHidden: true });
+    await new Promise((resolve) => setTimeout(resolve, 250));
     const image = await win.capturePage(undefined, { stayHidden: true });
     assert.ok(!image.isEmpty());
     const screenshot = path.join(profile, name);
@@ -153,6 +155,11 @@ await until(() => modal());
   assert.equal(await focus(), "Leave");
   await pressKey("Tab", 9, 8);
   assert.equal(await focus(), "Cancel");
+  await run('window.addEventListener("keydown", () => { window.viewerKey = true; })');
+  await pressKey("h", 72);
+  assert.ok(await run("return !window.viewerKey && Boolean(modal())"));
+  await pressKey("k", 75, 2);
+  assert.ok(await run("return !window.viewerKey && Boolean(modal())"));
   if (process.argv.includes("--screenshots")) await capture("leave-game.png");
   await pressKey("Escape", 27);
   await run("await until(() => !modal())");

@@ -29,6 +29,7 @@ export function Confirmation({ request }: { request: Ask & { origin: HTMLElement
         dismiss();
       }}
       onKeyDown={(event) => {
+        event.stopPropagation();
         if (event.key !== "Tab") return;
         event.preventDefault();
         (document.activeElement === cancel.current ? confirm : cancel).current?.focus();
