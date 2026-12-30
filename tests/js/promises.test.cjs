@@ -330,3 +330,108 @@ test("a damaged promise does not open", async () => {
   mine(x, l)[0].promise = { kind: "captain", clubId: l.user, season: 1, log: [] };
   assert.throws(() => x.checkLeague(JSON.parse(JSON.stringify(l))), /promise to a player/);
 });
+
+test("#153 a negotiated role survives demotion, recall and the last weekly review", async () => {
+  const x = await load();
+  let l = league(x, { injuries: false });
+  const id = "p12";
+  const remaining = (n) =>
+    n.schedule.filter((g) => !g.result && [g.home, g.away].includes(n.user)).length;
+  l = await play(x, l, (n) => remaining(n) === 14);
+  const club = () => l.clubs.find((c) => c.id === l.user);
+  const player = () => l.players[id];
+  const reload = () => {
+    l = JSON.parse(JSON.stringify(l));
+    x.checkLeague(l);
+  };
+  // Make this waiver-exempt fourth-line winger available for an immediate deal.
+  const lines = x.repairLines(l, club()).lines;
+  assert.equal(lines.forwards[3][2], id);
+  Object.assign(player(), { status: "free", clubId: null, contract: null });
+  const { demand } = x.talksWith(l, player());
+  l = x.offerContract(l, id, { ...demand, promise: "line" }).league;
+  assert.equal(player().promise.kind, "line");
+  const promoted = structuredClone(lines);
+  const rows = promoted.forwards;
+  [rows[0][2], rows[3][2]] = [rows[3][2], rows[0][2]];
+  club().lines = structuredClone(promoted);
+  l = await play(x, l, (n) => remaining(n) === 13);
+  club().lines = lines;
+  l = await play(x, l, (n) => remaining(n) === 11);
+  assert.deepEqual(player().promise.log, [1, 0, 0]);
+  l = x.sendDown(l, id);
+  assert.equal(player().status, "minors");
+  l = await play(x, l, (n) => !!n.players[id].promise?.warned || n.phase !== "Regular season");
+  assert.equal(remaining(l), 6);
+  assert.ok(player().promise.warned);
+  l = x.callUp(l, id);
+  reload();
+  const warned = l;
+  for (const kept of [true, false]) {
+    l = structuredClone(warned);
+    club().lines = structuredClone(kept ? promoted : lines);
+    l = await play(x, l, (n) => remaining(n) === 1 && new Date(n.date).getUTCDay() === 1);
+    reload();
+    if (kept) {
+      assert.equal(player().promise.warned, undefined);
+      assert.deepEqual(player().promise.log, [1, 1, 1, 1, 1]);
+    }
+    l = await play(x, l, (n) => n.phase !== "Regular season");
+    assert.equal(l.phase, "Playoffs");
+    assert.equal(player().promise, undefined);
+    assert.equal(!!player().letDown, !kept);
+    const morale = player().morale;
+    x.judgePromises(l);
+    x.settlePromises(l);
+    assert.equal(player().morale, morale);
+    assert.deepEqual(
+      l.agents
+        .filter((a) => a.playerId === id && ["kept", "broken"].includes(a.kind))
+        .map((a) => a.kind),
+      [kept ? "kept" : "broken"],
+    );
+    assert.equal(l.news.filter((m) => m.playerId === id && /reminds you/.test(m.title)).length, 1);
+  }
+});
+
+test("#153 season settlement uses five eligible games only after a warning", async () => {
+  const x = await load();
+  for (const extra of [0, 1, 2, 3]) {
+    const l = league(x);
+    const club = l.clubs.find((c) => c.id === l.user);
+    club.lines = x.repairLines(l, club).lines;
+    const p = l.players[club.lines.forwards[0][0]];
+    const game = l.schedule.find((g) => [g.home, g.away].includes(l.user));
+    const minutes = (n) => x.watchPromises(l, game, { [p.id]: { toi: n * 60 } });
+    x.makePromise(l, p, "minutes");
+    for (let i = 0; i < 8; i++) minutes(12);
+    x.judgePromises(l);
+    p.injury = { description: "Knee", until: x.addDays(l.date, 10) };
+    minutes(0);
+    delete p.injury;
+    p.suspension = { games: 1 };
+    minutes(0);
+    delete p.suspension;
+    assert.deepEqual(p.promise.log, []);
+    for (let i = 0; i < 5; i++) minutes(17);
+    const direct = structuredClone(l);
+    x.judgePromises(l);
+    const late = l.players[club.lines.forwards[1][0]];
+    x.makePromise(l, late, "line");
+    late.promise.log = Array(5).fill(1);
+    for (let i = 0; i < extra; i++) {
+      minutes(17);
+      x.watchPromises(direct, game, { [p.id]: { toi: 1020 } });
+    }
+    if (extra === 3) assert.equal(p.promise.recovered, undefined);
+    for (const n of [direct, l]) {
+      const q = n.players[p.id];
+      q.morale = 60;
+      x.settlePromises(n);
+      assert.equal(q.promise, undefined);
+      assert.equal(q.morale, 66);
+    }
+    if (extra < 3) assert.equal(late.promise.season, l.season + 1);
+    else assert.equal(late.promise, undefined);
+  }
+});
