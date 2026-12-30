@@ -1,0 +1,445 @@
+/* The coach creator and the steps of a new career */
+.nc-steps {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#root .nc-steps button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 1rem 0.4rem 0.45rem;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--bl-muted, #a9b8cc);
+  font: 700 1rem/1 var(--bl-display);
+}
+.nc-steps i {
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  background: #ffffff1c;
+  font-style: normal;
+}
+#root .nc-steps [data-done] {
+  color: #fff;
+}
+#root .nc-steps [aria-current] {
+  background: #ffffff1a;
+  color: #fff;
+}
+.nc-steps [aria-current] i {
+  background: #fff;
+  color: #0b1523;
+}
+.nc-starts {
+  display: grid;
+  gap: 0.35rem;
+}
+#root :is(.nc-starts, .ce-pasts) button {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: #ffffff0a;
+  text-align: left;
+  white-space: normal;
+}
+:is(.nc-starts, .ce-pasts) b {
+  font: 700 1.05rem/1.15 var(--bl-display);
+}
+:is(.nc-starts, .ce-pasts) small {
+  color: #b9c6d8;
+  line-height: 1.3;
+}
+#root :is(.nc-starts, .ce-pasts) button:hover {
+  background: #ffffff17;
+}
+#root :is(.nc-starts, .ce-pasts) button[aria-pressed="true"] {
+  border-left-color: #fff;
+  background: #ffffff24;
+}
+.nc-club > .fx-scenario {
+  max-width: none;
+}
+#root .nc-chosen {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 9rem;
+  padding: 1rem 1.2rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background-image: linear-gradient(115deg, #ffffff22, #030c1a66);
+  color: #fff;
+}
+#root .nc-chosen .fx-crest {
+  flex: none;
+  width: 6.2rem;
+  height: 6.2rem;
+}
+.nc-chosen > div {
+  display: grid;
+  min-width: 0;
+}
+.nc-chosen strong {
+  font: 800 1.7rem/1 var(--bl-wide);
+  overflow-wrap: anywhere;
+}
+.nc .nc-players > label:not(.fx-check, .fx-file) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+#root .nc-club .fx-pickclub button .fx-crest {
+  width: clamp(1.25rem, 3.2vh, 2rem);
+  height: clamp(1.25rem, 3.2vh, 2rem);
+  flex: none;
+}
+.nc-club .fx-pickclub button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nc-players,
+.nc-players > *,
+.nc-players input,
+.nc-players select {
+  min-width: 0;
+  max-width: 100%;
+}
+.nc .nc-players {
+  grid-template-columns: minmax(0, 1fr);
+}
+.nc .nc-players input[type="file"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (max-height: 820px) {
+  #root .nc-club .fx-pickclub button .fx-crest {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+}
+
+/* The head has the larger half of the screen */
+.ce {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+}
+#root .ce-stage,
+#root .nc-ready {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background-image:
+    radial-gradient(ellipse 64% 62% at 45% 40%, #f2f9ff8a, transparent 88%),
+    linear-gradient(155deg, #0c172a66, transparent 44%, #04091799);
+  color: #fff;
+  isolation: isolate;
+}
+.ce-stage {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+#root :is(.ce-stage, .nc-ready) > .fx-crest {
+  position: absolute;
+  z-index: -1;
+  top: 4%;
+  left: 50%;
+  width: min(86%, 34rem);
+  height: 78%;
+  object-fit: contain;
+  opacity: 0.12;
+  translate: -50% 0;
+}
+.ce-head {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+.ce-head canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ce-plate {
+  position: relative;
+  grid-row: 2;
+  display: grid;
+  gap: 0.15rem;
+  padding: 4.5rem 1.4rem 1.1rem;
+  background: linear-gradient(transparent, #050a12e6 62%);
+  pointer-events: none;
+}
+.ce-plate strong {
+  overflow: hidden;
+  font: 850 clamp(1.5rem, 2.7vw, 2.6rem) / 1.02 var(--bl-wide);
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ce-tools {
+  position: absolute;
+  inset: 0.8rem 0.8rem auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+#root .ce-tools button {
+  border: 0;
+  background: #0009;
+  color: #fff;
+}
+#root .ce-tools button:hover {
+  background: #000d;
+}
+.ce-panel .fx-panel-body {
+  display: grid;
+  align-content: start;
+  gap: 1.2rem;
+}
+.ce-row {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.ce-row h3,
+.ce-sliders legend {
+  margin: 0;
+  font: 700 1.05rem/1.2 var(--bl-display);
+}
+.ce-form {
+  gap: 0.6rem;
+}
+.ce-pasts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.ce-faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
+  gap: 0.45rem;
+}
+.ce-faces[data-big] {
+  max-width: 92vh;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#root .ce-faces button {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.4rem;
+  background: linear-gradient(#ffffff24, #ffffff0a);
+  box-shadow: inset 0 0 0 1px #ffffff1a;
+  text-align: center;
+}
+#root .ce-faces button:hover {
+  background: linear-gradient(#ffffff47, #ffffff14);
+}
+#root .ce-faces button[aria-pressed="true"] {
+  background: linear-gradient(#ffffff5c, #ffffff24);
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.ce-face {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.ce-faces span {
+  overflow: hidden;
+  padding: 0.35rem 0.2rem;
+  font-size: max(11px, 0.8rem);
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ce-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+#root .ce-swatches button {
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--of);
+  box-shadow: inset 0 0 0 1px #ffffff40;
+}
+#root .ce-swatches button:hover {
+  box-shadow: 0 0 0 2px #ffffff80;
+}
+#root .ce-swatches button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 3px var(--raised, #14243a),
+    0 0 0 5px #fff;
+}
+.ce-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem 1.8rem;
+}
+.ce-sliders fieldset {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ce-sliders fieldset:first-child {
+  grid-row: span 2;
+}
+.ce-sliders legend {
+  margin-bottom: 0.35rem;
+}
+.ce-sliders > button {
+  align-self: end;
+  justify-self: start;
+}
+.ce-slide {
+  display: grid;
+  grid-template-columns: minmax(0, 6.6rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
+  color: #dbe4f0;
+  font-size: 0.9rem;
+}
+.ce-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+#root .ce-slide input {
+  appearance: none;
+  width: 100%;
+  height: 1.5rem;
+  margin: 0;
+  background: linear-gradient(#ffffff2e, #ffffff2e) center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+#root .ce-slide input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #0008;
+  transition: scale 140ms var(--ease);
+}
+#root .ce-slide input:hover::-webkit-slider-thumb {
+  scale: 1.2;
+}
+
+/* The last look before the career starts */
+.nc-ready {
+  align-items: end;
+}
+.nc-face {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 64%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.nc-ready > div {
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  align-content: end;
+  padding: 5rem 1.4rem 1.2rem;
+  background: linear-gradient(transparent, #050a12f2 5rem);
+}
+.nc-ready strong {
+  font: 850 clamp(1.4rem, 2.2vw, 2.2rem) / 1.05 var(--bl-wide);
+  letter-spacing: -0.03em;
+}
+.nc-ready p {
+  margin: 0.4rem 0 0;
+  color: #c6d2e2;
+}
+
+/* The career played last is the first thing on the screen */
+#root .fx-saves li[data-club]:first-child {
+  position: relative;
+  min-height: 15rem;
+  overflow: hidden;
+  background: linear-gradient(
+    100deg,
+    var(--spot),
+    color-mix(in srgb, var(--spot) 45%, #07101c) 85%
+  );
+}
+#root .fx-saves li[data-club]:first-child > .fx-crest {
+  width: 11rem;
+  height: 11rem;
+}
+#root .fx-saves li[data-club]:first-child strong {
+  font: 850 clamp(1.7rem, 2.6vw, 2.6rem) / 1 var(--bl-wide);
+  letter-spacing: -0.03em;
+}
+#root .fx-saves li > .fx-face {
+  align-self: end;
+  width: 7rem;
+  height: 6.4rem;
+  margin: 0 0 -0.6rem;
+  border-radius: 0;
+  background: none;
+  object-fit: contain;
+  object-position: 50% 100%;
+  object-view-box: inset(0 14% 0);
+}
+#root .fx-saves li:first-child > .fx-face {
+  width: 14rem;
+  height: 14rem;
+}
+#root .fx-saves li:first-child > button.primary {
+  padding: 0.85rem 2rem;
+  font-size: 1.15rem;
+}
+@media (max-width: 1150px) {
+  .ce-slide {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .ce-sliders {
+    gap: 0.8rem 1.2rem;
+  }
+  #root .fx-saves li:first-child > .fx-crest {
+    display: none;
+  }
+}
+
+/* Keep the prospect's name clear of the face in the draft ranking. */
+#root .fx-road > .fx-feature:has(canvas.fx-face) .fx-feature-words {
+  padding-right: 48%;
+  padding-top: 1rem;
+}
+#root .fx-road > .fx-feature:has(canvas.fx-face) h2 {
+  font-size: clamp(1.8rem, 3.1vw, 3.4rem);
+  overflow-wrap: anywhere;
+}
+#root .fx-road > .fx-feature:has(canvas.fx-face) .fx-feature-photo {
+  left: 43%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+#root .fx-road .fx-feature-photo canvas.fx-face {
+  width: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+}

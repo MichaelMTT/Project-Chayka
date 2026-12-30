@@ -30,15 +30,13 @@ import {
 } from "../franchise/morale.mts";
 import { rumorOf } from "../franchise/rumors.mts";
 import { teamOf } from "../franchise/world.mts";
-import { faceOf } from "../franchise/art.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
 import { staffJob } from "../franchise/secondCareers.mts";
 import { backText } from "../franchise/medical.mts";
 import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types.mts";
-import { useArt } from "../ui/art";
 import { Grid, Panel } from "../ui/Layout";
 import { Jersey } from "../ui/Jersey";
-import { Crest, Empty, Flag, Points, Tabs } from "../ui/parts";
+import { Crest, Empty, Flag, Points, Tabs, useHasFace } from "../ui/parts";
 import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCard";
 import { peakYears } from "../franchise/peaks.mts";
 import { PeakList } from "../ui/Peaks";
@@ -147,8 +145,7 @@ export function PlayerPage({
   const signed = p.status === "club" || p.status === "minors";
   const [tab, show] = useState(first);
   const view = pool ? "Overview" : tab;
-  const art = useArt((s) => s.art);
-  const photo = !!art && !!faceOf(art, p);
+  const photo = useHasFace(l, p);
   const bio: [string, ReactNode][] = [
     ["Born", `${shortDate(p.birth)} ${p.birth.slice(0, 4)}, age ${ageOf(l, p)}`],
     [

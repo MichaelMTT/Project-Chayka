@@ -52,6 +52,21 @@ module.exports.play = async (win) => {
     `await press("New career"); await until("a logo", () => document.querySelector(".fx-pickclub img")?.naturalWidth);
      if (!document.querySelector(".fx-pickclub").innerText.includes("Club 31")) throw Error("The folder's clubs are missing");
      const outside = new Image(); outside.src = "chayka-art://folder/..%2Fart.json"; await outside.decode().then(() => { throw Error("A file outside was read") }, () => 0);
+     await press("Back"); return "ok"`,
+  );
+  await step(
+    "new career",
+    `await press("New career"); await press("Next");
+     await until("coach editor", () => document.querySelector(".ce-stage"));
+     await press("Head"); await press("Head 3");
+     await press("Identity");
+     const name = document.querySelector(".ce-form input");
+     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(name, "Morgan Test");
+     name.dispatchEvent(new Event("input",{bubbles:true}));
+     await press("Head"); await press("Head 1");
+     if(document.querySelector(".ce-plate strong").textContent !== "Morgan Test")throw Error("Custom name lost");
+     await press("Next");
+     const defaults = ["Salary cap","Cap floor"].map(label=>document.querySelector('input[aria-label="'+label+'"]').value);
      const limit = async (label, amount, side) => {
        const field = document.querySelector('input[aria-label="' + label + '"]').parentElement;
        const preset = field.querySelector('select');
@@ -62,11 +77,12 @@ module.exports.play = async (win) => {
      };
      await limit("Salary cap",400000000,1); await limit("Cap floor",400000000,1);
      await limit("Cap floor",0,0); await limit("Salary cap",20000000,0);
-     await press("Back"); return "ok"`,
-  );
-  await step(
-    "new career",
-    `await press("New career"); await press("Start career"); await until("home", head); return head()`,
+     for(const [i,label] of ["Salary cap","Cap floor"].entries()){
+       const el=document.querySelector('input[aria-label="'+label+'"]');
+       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,defaults[i]);
+       el.dispatchEvent(new Event("input",{bubbles:true})); await wait(60);
+     }
+     await press("Start career"); await until("home", head); return head()`,
   );
   await step(
     "team and schedule navigation",
@@ -247,7 +263,8 @@ module.exports.play = async (win) => {
   await run(helpers);
   await step(
     "reload and continue",
-    `await press("Continue"); await until("home", head);
+    `await until("custom coach saved", () => document.body.innerText.includes("Morgan Test"));
+     await press("Continue"); await until("home", head);
      if (head() !== window.name) throw Error("The career changed: " + head() + " was " + window.name);
      return head()`,
   );

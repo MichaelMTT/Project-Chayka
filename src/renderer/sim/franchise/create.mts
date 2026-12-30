@@ -513,7 +513,7 @@ export function createLeague(
           extension,
           ...bio
         } = identity as OpeningPlayer;
-        Object.assign(p, bio, ratings && { ratings: { ...ratings } });
+        Object.assign(p, bio, { real: true }, ratings && { ratings: { ...ratings } });
         if (ratings)
           p.potential = clamp(p.potential + variedCeiling(config, p, l.date), overall(p), 99);
       }
@@ -638,7 +638,7 @@ export function createLeague(
     openOffice(l);
     teams.forEach(({ coach }, i) => {
       const head = l.staff.find((s) => s.clubId === clubs[i].id && s.role === "Head coach");
-      if (head && coach) head.name = coach;
+      if (head && coach) Object.assign(head, { name: coach, real: true });
     });
   }
   return l;
