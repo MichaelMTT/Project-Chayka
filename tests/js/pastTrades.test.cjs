@@ -126,6 +126,10 @@ test("a traded pick leads to the player drafted with it, also when it was protec
   later.owner = other;
   deal.terms = { [theirs]: { kind: "lottery", subject: k.original, target: 5 } };
   x.swap(l, deal);
+  const { careerTradeHistory } = await import(f + "clubHistory.mts");
+  const before = careerTradeHistory(l);
+  assert.deepEqual(before[0].recordedReceivedPickIds, [theirs]);
+  assert.ok(Object.isFrozen(before[0].recordedReceivedPickIds));
   const picks = () => l.pastTrades[0].picks;
   const [a, b, c] = Object.keys(l.players);
   // The other club kept its pick, and mine was used by it.
@@ -149,6 +153,12 @@ test("a traded pick leads to the player drafted with it, also when it was protec
     clubId: l.user,
   });
   assert.equal(picks()[0][0].taken.id, b);
+  assert.deepEqual(before[0].recordedReceivedPickIds, [theirs]);
+  l.draft = null;
+  l.pastTrades[0].note = "Private reasoning";
+  const after = careerTradeHistory(x.checkLeague(JSON.parse(JSON.stringify(l))));
+  assert.deepEqual(after, [{ ...before[0], recordedReceivedPickIds: [later.id] }]);
+  assert.deepEqual(after[0].recordedSentPickIds, [mine]);
 });
 
 test("a reason can be written for 30 days, and other clubs' trades are not kept", async () => {
@@ -197,4 +207,67 @@ test("careers without it open, and a damaged record is refused", async () => {
       /past trades are damaged/,
     );
   }
+});
+
+test("#157 private reports stay at the club while the GM keeps public history", async () => {
+  const x = await load(),
+    { clubTradeReports, careerTradeHistory } = await import(f + "clubHistory.mts"),
+    { tradesWith } = await import(f + "rivals.mts"),
+    l = league(x),
+    a = l.user,
+    { other, deal, mine, theirs } = setup(x, l),
+    b = l.clubs.find((c) => c.id !== a && c.id !== other).id;
+  // Synthetic club contexts only. No career transition is enabled by these helpers.
+  const reopen = (state, user) => x.checkLeague(JSON.parse(JSON.stringify({ ...state, user })));
+  assert.deepEqual(clubTradeReports(l), []);
+  assert.deepEqual(careerTradeHistory(l), []);
+  assert.equal(deal.clubs[0], other);
+  x.swap(l, deal);
+  const id = l.pastTrades[0].id;
+  const first = x.noteTrade(l, id, "Private assessment");
+  const report = first.pastTrades[0];
+  report.players[1][0].range = [81, 90];
+  assert.ok(x.canNote(first, report));
+  const away = reopen(first, b);
+  assert.deepEqual(tradesWith(away, other), []);
+  assert.deepEqual(clubTradeReports(away), []);
+  assert.equal(x.canNote(away, away.pastTrades[0]), false);
+  for (const text of ["", "Replacement"]) {
+    assert.throws(() => x.noteTrade(away, id, text), /not on record/);
+  }
+  // A different club deals with the same rival.
+  x.swap(away, {
+    ...deal,
+    clubs: [b, other],
+    players: [[x.roster(away, b)[2].id], [x.roster(away, other)[2].id]],
+    picks: [[], []],
+  });
+  const second = away.pastTrades[1];
+  assert.deepEqual(tradesWith(away, other), [second]);
+  assert.ok(x.canNote(away, second));
+  const before = JSON.stringify(away);
+  const history = careerTradeHistory(away);
+  assert.deepEqual(history[0], {
+    id,
+    date: l.date,
+    managedClubId: a,
+    partnerId: other,
+    sentPlayers: [mine],
+    receivedPlayers: [theirs],
+    recordedSentPickIds: deal.picks[1],
+    recordedReceivedPickIds: deal.picks[0],
+  });
+  assert.equal(history[1].managedClubId, b);
+  assert.ok(Object.isFrozen(history) && Object.isFrozen(history[0]));
+  assert.throws(() => history[0].receivedPlayers.push("changed"), TypeError);
+  assert.equal(JSON.stringify(away), before);
+  const back = reopen(away, a);
+  assert.deepEqual(careerTradeHistory(back), history);
+  assert.deepEqual(clubTradeReports(back), [back.pastTrades[0]]);
+  assert.deepEqual(tradesWith(back, other), [back.pastTrades[0]]);
+  assert.equal(back.pastTrades[0].note, "Private assessment");
+  assert.deepEqual(back.pastTrades[0].players[1][0].range, [81, 90]);
+  assert.equal(x.canNote(back, report), false, "old references are not live reports");
+  assert.throws(() => x.noteTrade(back, second.id, "replacement"), /not on record/);
+  assert.equal(back.rng, away.rng);
 });

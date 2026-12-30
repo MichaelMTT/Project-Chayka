@@ -478,6 +478,8 @@ export function checkLeague(v: unknown): League {
     if (c.workload !== undefined && ![45, 55, 62, "own"].includes(c.workload))
       fail("A goalie workload is damaged.");
   for (const c of l.clubs) {
+    if (c.goalieRest !== undefined && (c.goalieRest !== true || c.workload !== "own"))
+      fail("A goalie coach permission is damaged.");
     const wrong = iceProblem(c.iceTime);
     if (wrong) fail(wrong);
   }
