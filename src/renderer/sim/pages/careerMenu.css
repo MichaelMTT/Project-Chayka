@@ -1,0 +1,166 @@
+.fx-start .fx-top-more {
+  flex-wrap: wrap;
+  max-width: 100%;
+  row-gap: 0.4rem;
+}
+#root .fx-start .fx-top-more button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  white-space: nowrap;
+  min-height: 2.3rem;
+}
+#root .fx-start .fx-top-more .fx-career-entry {
+  border-color: color-mix(in srgb, #ffc964 58%, var(--bl-line));
+  color: #ffe0a1;
+  background: linear-gradient(120deg, #fdb95021, #fdb9500a);
+}
+#root .fx-start .fx-top-more .fx-career-entry:is(:hover, :focus-visible) {
+  background: #fbbd512e;
+  border-color: #ffda86;
+}
+#root .fx-start .fx-top-more .fx-career-entry svg {
+  color: #ffcd71;
+}
+.fx-start .fx-saves li[data-club] > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  #root .fx-start .fx-top-more button {
+    padding-inline: 0.6rem;
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 940px) {
+  .fx-start .fx-top-more {
+    margin-left: 0;
+  }
+}
+
+.gm-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.gm-profile > div {
+  min-width: 0;
+  flex: 1;
+}
+.gm-profile .gm-face {
+  width: clamp(4rem, 6vw, 7rem);
+  height: auto;
+  flex: none;
+}
+.gm-profile p {
+  font-size: 0.91rem;
+  line-height: 1.4;
+  margin: 0.45rem 0;
+}
+.gm-profile label {
+  font-size: 0.84rem;
+  color: var(--bl-muted);
+  display: grid;
+  gap: 0.25rem;
+}
+.gm-profile select {
+  min-width: 0;
+  width: 100%;
+  color: var(--bl-text);
+}
+.gm-profile button {
+  font-size: 0.8rem;
+}
+#root .fx-start button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+}
+
+#root .fx-start .fx-startside li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+#root .fx-start .fx-saves li[data-club] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 0.7rem 1rem;
+  align-items: center;
+  padding: 1.1rem;
+  border-radius: 0.58rem;
+}
+#root .fx-start .fx-saves li[data-club] > .fx-crest {
+  display: block;
+  width: clamp(4rem, 6vw, 7rem);
+  height: auto;
+  grid-column: 1;
+  grid-row: 1;
+}
+#root .fx-start .fx-saves li[data-club] > div {
+  grid-column: 2;
+  grid-row: 1;
+}
+#root .fx-start .fx-saves li[data-club]:first-child strong {
+  font-size: clamp(1.3rem, 1.9vw, 2rem);
+  line-height: 1.14;
+}
+#root .fx-start .fx-saves li[data-club] > button.primary {
+  padding: 0.65rem 1rem;
+  font-size: 1rem;
+}
+#root .fx-start .fx-saves li[data-club]:first-child .fx-faces {
+  display: flex;
+  gap: 0.4rem;
+}
+#root .fx-start .fx-saves .fx-faces > span {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+#root .fx-start .fx-saves .fx-faces > span > * {
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 1250px) {
+  #root .fx-start .fx-saves li[data-club] {
+    grid-template-columns: auto 1fr auto;
+    gap: 0.5rem;
+  }
+  #root .fx-start .fx-saves li[data-club] > div {
+    grid-column: 2/-1;
+  }
+  #root .fx-start .fx-saves li[data-club] > button.primary {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+@media (max-width: 1010px) {
+  #root .fx-start .fx-saves li[data-club]:first-child .fx-faces {
+    display: none;
+  }
+}
+.gm-welcome {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 19rem;
+  text-align: center;
+  padding: 2rem 1rem;
+  gap: 1rem;
+  background: radial-gradient(ellipse at 50% 0%, #28659855, transparent 85%);
+  border-radius: 0.6rem;
+}
+.gm-welcome svg {
+  width: min(19rem, 80%);
+  color: #83bedc;
+}
+.gm-welcome strong {
+  font: 800 clamp(1.35rem, 2.2vw, 2.2rem)/1.15 var(--bl-wide);
+}
+.gm-welcome p {
+  max-width: 35ch;
+  line-height: 1.45;
+  margin: 0;
+}

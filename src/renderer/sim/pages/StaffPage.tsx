@@ -1,7 +1,7 @@
 import { UserRound } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { beCoach, coachProblem, isYou, type Coach } from "../franchise/coach.mts";
-import { clubOf, money } from "../franchise/core.mts";
+import { isYou } from "../franchise/coach.mts";
+import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { staffBudget } from "../franchise/office.mts";
 import { playedText, playerOf } from "../franchise/secondCareers.mts";
@@ -24,7 +24,7 @@ import type { League, Staff } from "../franchise/types.mts";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Empty, Pick, Points, Rating, StaffFace } from "../ui/parts";
-import { CoachEditor, newCoach } from "../ui/CoachEditor";
+
 import { Sure } from "../ui/Sure";
 import { act } from "../ui/store";
 import { byWord } from "../franchise/filters.mts";
@@ -142,8 +142,7 @@ function Talks({
 }
 export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
   const [open, show] = useState<string | null>(null),
-    [signed, setSigned] = useState(""),
-    [coach, setCoach] = useState<Coach | null>(null);
+    [signed, setSigned] = useState("");
   // Extend is remounted when the staff list replaces the negotiation panel.
   const returnTo = useRef<string | null>(null);
   const restore = (id: string) => (button: HTMLButtonElement | null) => {
@@ -271,33 +270,6 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
       },
     ],
   });
-  if (coach)
-    return (
-      <main className="work fx-page">
-        <Top title={l.coach ? "Your coach" : "Create your coach"}>
-          <button onClick={() => setCoach(null)}>Cancel</button>
-          <button
-            className="primary"
-            disabled={!!coachProblem(coach, l.date) && !l.coach}
-            onClick={() => {
-              const said = l.coach
-                ? "Your coach is saved."
-                : `${coach.name.trim()} is the head coach now.`;
-              if (act((x) => beCoach(x, coach), said)) setCoach(null);
-            }}
-          >
-            {l.coach ? "Save" : "Take the job"}
-          </button>
-        </Top>
-        <CoachEditor
-          value={coach}
-          suggested={!l.coach}
-          date={l.date}
-          club={clubOf(l, l.user)}
-          onChange={setCoach}
-        />
-      </main>
-    );
   return (
     <main className="work fx-page">
       <Top
@@ -316,20 +288,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
             close={(said) => setOpen(null, said)}
           />
         ) : (
-          <Panel
-            title="Your staff"
-            more={
-              !l.coach && (
-                <button
-                  className="primary"
-                  onClick={() => setCoach(newCoach(+l.date.slice(0, 4)))}
-                  title="You take over as head coach, with the rating of the one you have. They leave."
-                >
-                  Create your coach
-                </button>
-              )
-            }
-          >
+          <Panel title="Your staff">
             {mine.length ? (
               <ul className="fx-staff fx-spread">
                 {mine.map((s) => (
@@ -339,7 +298,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
                       <UserRound size={26} aria-hidden="true" />
                     </span>
                     <div>
-                      <small>{isYou(s) ? "You, head coach" : s.role}</small>
+                      <small>{isYou(s) ? "Head coach (legacy save)" : s.role}</small>
                       <strong>
                         <StaffName l={l} s={s} />
                       </strong>
@@ -352,9 +311,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
                     </div>
                     <div className="fx-staff-do">
                       <Rating v={s.rating} />
-                      {isYou(s) && l.coach && (
-                        <button onClick={() => setCoach(l.coach!)}>Edit</button>
-                      )}
+
                       {s.years === 1 && !isYou(s) && (
                         <button ref={restore(s.id)} onClick={() => setOpen(s.id)}>
                           Extend
