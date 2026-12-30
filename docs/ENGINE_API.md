@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.17.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.18.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -72,8 +72,8 @@ Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joi
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.17.0 | `sim/engine/liveEngine.mts` | 2 |
-| 0.7.0 to 0.16.0 | `sim/engine/frozen/live-<version>` | 2 |
+| 0.18.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.7.0 to 0.17.0 | `sim/engine/frozen/live-<version>` | 2 |
 | 0.6.0 | `sim/engine/frozen/live-0.6.0` | 2 |
 | 0.5.0 | `sim/engine/frozen/live-0.5.0` | 2 |
 | 0.4.0 | `sim/engine/frozen/live-0.4.0` | 2 |
