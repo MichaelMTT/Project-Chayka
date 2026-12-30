@@ -1,6 +1,8 @@
 import { ageOf, clubName } from "./core.mts";
+import { seasonDates } from "./create.mts";
 import { overtimes, type Overtime } from "./eras.mts";
 import { standings } from "./records.mts";
+import { careerTenures, tenureAt, type CareerTenure } from "./tenureCredit.mts";
 import type { Game, League, Player, Season, SeasonLine, Series } from "./types.mts";
 
 export type CareerRecord = {
@@ -67,6 +69,8 @@ export type CareerSnapshot = ClubScope & {
   clubName: string;
   startYear: number;
   commissioner: boolean;
+  /** Missing in single-club saves. Null withholds attribution from an invalid timeline. */
+  tenures?: CareerTenure[] | null;
   seasons: CareerSeason[];
   development: CareerDevelopment[];
   draft: CareerDraft[];
@@ -240,9 +244,9 @@ function currentSeason(
   };
 }
 
-const scopeOf = (l: League, p: Player): PlayerScope => ({
+const scopeOf = (l: League, p: Player, clubId = l.user): PlayerScope => ({
   careerId: l.id,
-  clubId: l.user,
+  clubId,
   playerId: p.id,
   playerName: p.name,
 });
@@ -269,15 +273,33 @@ function mergeEvidence(row: CareerSeason, saved: CareerSeason | undefined) {
   };
 }
 
-function compatible(l: League, rows: Map<number, CareerSeason>, saved?: CareerSnapshot) {
-  if (!saved || saved.careerId !== l.id || saved.clubId !== l.user || saved.date > l.date)
+function compatible(
+  l: League,
+  rows: Map<number, CareerSeason>,
+  tenures: CareerTenure[] | undefined,
+  saved?: CareerSnapshot,
+) {
+  if (!saved || saved.careerId !== l.id || saved.date > l.date || saved.tenures === null)
     return undefined;
+  const last = saved.seasons[0];
+  const club = tenures && last ? tenureAt(tenures, last.season)?.clubId : l.user;
+  // A camp-day save before acceptance may show the old club's empty upcoming season.
+  const beforeCampMove =
+    tenures &&
+    last &&
+    !last.completed &&
+    !last.regular?.gp &&
+    last.playoffAppearance !== true &&
+    saved.date === seasonDates(last.season - 1).camp &&
+    tenureAt(tenures, last.season - 1)?.clubId === saved.clubId;
+  if (club !== saved.clubId && !beforeCampMove) return undefined;
   const agrees = saved.seasons
     .filter((s) => s.completed)
     .every((s) => {
       const row = rows.get(s.season);
       return (
         row?.completed &&
+        row.clubId === s.clubId &&
         row.champion === s.champion &&
         row.runnerUp === s.runnerUp &&
         JSON.stringify(row.regular) === JSON.stringify(s.regular)
@@ -295,6 +317,7 @@ function developments(
   p: Player,
   seasonRows: Map<number, CareerSeason>,
   farmGames: Map<number, number>,
+  activeTenure?: CareerTenure,
 ) {
   const peaks = l.scouting.peaks?.[p.id];
   if (!peaks || peaks.length < 2) return undefined;
@@ -309,6 +332,7 @@ function developments(
     if (
       !years.has(toSeason) ||
       !record?.completed ||
+      (activeTenure && (fromSeason < activeTenure.fromSeason || toSeason > l.season)) ||
       fromOverall === undefined ||
       toOverall === undefined
     )
@@ -343,13 +367,14 @@ function draftMetrics(
   prior: CareerDraft | undefined,
   mainGames: number,
   farmGames: number,
+  privateEvidence: boolean,
 ): CareerDraft {
   const draft = p.drafted!;
-  const view = l.scouting.drafted?.[p.id];
+  const view = privateEvidence ? l.scouting.drafted?.[p.id] : undefined;
   const expected =
     view && view[0].slice(0, 4) === String(draft.year) && view[3] !== "Low"
       ? ([view[1], view[2]] as [number, number])
-      : prior?.expected
+      : privateEvidence && prior?.expected
         ? ([...prior.expected] as [number, number])
         : null;
   const lines = new Map(
@@ -364,11 +389,15 @@ function draftMetrics(
   const retired = total && total.first >= draft.year ? total : undefined;
   const games = [...lines.values()].reduce((n, s) => n + s.gp, retired?.gp ?? 0);
   const seasons = lines.size + (retired?.seasons ?? 0);
-  const observed = Math.max(
-    prior?.observedOverall ?? 0,
-    ...p.growth.filter((g) => g.season >= draft.year).map((g) => g.overall),
+  const observed = privateEvidence
+    ? p.growth.reduce(
+        (best, g) => (g.season >= draft.year ? Math.max(best, g.overall) : best),
+        prior?.observedOverall ?? 0,
+      )
+    : 0;
+  const trials = new Map(
+    (privateEvidence ? (prior?.opportunity ?? []) : []).map((o) => [o.season, { ...o }]),
   );
-  const trials = new Map((prior?.opportunity ?? []).map((o) => [o.season, { ...o }]));
   const main = active?.clubId === l.user && active.season === l.season ? active.gp : 0;
   const affiliate = l.affiliate.stats[p.id];
   const minor = affiliate?.clubId === l.user && affiliate.season === l.season ? affiliate.gp : 0;
@@ -407,7 +436,7 @@ function draftMetrics(
     healthyRun;
   const shortfall = eligible ? Math.max(0, expected[0] - observed) : null;
   return {
-    ...scopeOf(l, p),
+    ...scopeOf(l, p, draft.clubId),
     draftYear: draft.year,
     overallPick: draft.overall,
     games: Math.max(games, prior?.games ?? 0),
@@ -430,52 +459,14 @@ const draftOrder = (a: CareerDraft, b: CareerDraft) =>
 const seasonOrder = (a: CareerSeason, b: CareerSeason) =>
   b.season - a.season || a.careerId.localeCompare(b.careerId) || a.clubId.localeCompare(b.clubId);
 
-/** The single-club save controls its club throughout its existing history. Prior evidence is optional
- * and can only come from a checkpoint the caller has identified as the same timeline. */
-export function careerSnapshot(l: League, previous?: CareerSnapshot): CareerSnapshot {
-  const club = l.clubs.find((c) => c.id === l.user);
-  const name = club ? clubName(club) : l.user;
-  const root = {
-    careerId: l.id,
-    clubId: l.user,
-    clubName: name,
-    era: l.config.overtime ?? "3v3",
-  } as const;
-  const rows = new Map<number, CareerSeason>();
-  for (const h of l.history)
-    if (h.year >= l.config.startYear && h.year <= l.season && !rows.has(h.year))
-      rows.set(h.year, savedSeason(l, h, root));
-  if (!rows.has(l.season)) rows.set(l.season, currentSeason(l, root));
-  const prior = compatible(l, rows, previous);
-  for (const h of prior?.seasons ?? [])
-    if (h.completed && rows.has(h.season))
-      rows.set(h.season, mergeEvidence(rows.get(h.season)!, h));
+const developmentKey = (p: PlayerScope) => p.clubId + "/" + p.playerId;
 
-  const before = new Map((prior?.development ?? []).map((p) => [p.playerId, { ...p }]));
-  const drafts = new Map(
-    (prior?.draft ?? []).map((p) => [
-      p.playerId,
-      {
-        ...p,
-        expected: p.expected ? ([...p.expected] as [number, number]) : null,
-        opportunity: p.opportunity.map((o) => ({ ...o })),
-      },
-    ]),
-  );
-  const farm = new Map(
-    l.affiliate.past.map((h) => [h.year, h.standings.find((r) => r.clubId === l.user)?.gp ?? 0]),
-  );
-  const mainGames = completeGames(l.schedule, l.user);
-  const farmGames = completeGames(l.affiliate.schedule, l.user);
-  for (const p of Object.values(l.players)) {
-    const development = developments(l, p, rows, farm);
-    const earlier = before.get(p.id);
-    if (development && (!earlier || developmentOrder(development, earlier) < 0))
-      before.set(p.id, development);
-    if (p.drafted?.clubId === l.user && p.drafted.year > l.config.startYear)
-      drafts.set(p.id, draftMetrics(l, p, drafts.get(p.id), mainGames, farmGames));
-  }
-  return {
+/** Prior evidence can only come from a checkpoint the caller identified as the same timeline. */
+export function careerSnapshot(l: League, previous?: CareerSnapshot): CareerSnapshot {
+  const clubs = new Map(l.clubs.map((c) => [c.id, clubName(c)]));
+  const name = clubs.get(l.user) ?? l.user;
+  const tenures = careerTenures(l);
+  const common = {
     careerId: l.id,
     name: name + " " + l.config.startYear,
     date: l.date,
@@ -483,6 +474,84 @@ export function careerSnapshot(l: League, previous?: CareerSnapshot): CareerSnap
     clubName: name,
     startYear: l.config.startYear,
     commissioner: !!l.config.commissioner,
+  };
+  if (tenures === null) return { ...common, tenures, seasons: [], development: [], draft: [] };
+  const activeTenure = tenures?.at(-1);
+  const clubAt = (season: number) => (tenures ? tenureAt(tenures, season)?.clubId : l.user);
+  const root = (clubId: string) => ({
+    careerId: l.id,
+    clubId,
+    clubName: clubs.get(clubId) ?? clubId,
+    era: l.config.overtime ?? "3v3",
+  });
+  const rows = new Map<number, CareerSeason>();
+  for (const h of l.history) {
+    const club = clubAt(h.year);
+    if (
+      club &&
+      h.year >= (tenures?.[0].fromSeason ?? l.config.startYear) &&
+      h.year <= l.season &&
+      !rows.has(h.year)
+    )
+      rows.set(h.year, savedSeason(l, h, root(club)));
+  }
+  if (!rows.has(l.season)) rows.set(l.season, currentSeason(l, root(l.user)));
+  const prior = compatible(l, rows, tenures, previous);
+  for (const h of prior?.seasons ?? [])
+    if (h.completed && rows.has(h.season))
+      rows.set(h.season, mergeEvidence(rows.get(h.season)!, h));
+
+  const before = new Map<string, CareerDevelopment>();
+  for (const p of prior?.development ?? [])
+    if (
+      clubAt(p.fromSeason) === p.clubId &&
+      (!tenures || tenureAt(tenures, p.fromSeason) === tenureAt(tenures, p.toSeason))
+    )
+      before.set(developmentKey(p), { ...p });
+  const drafts = new Map<string, CareerDraft>();
+  for (const p of prior?.draft ?? []) {
+    if (clubAt(p.draftYear - 1) !== p.clubId) continue;
+    // A former appointment's private scouting and missed-opportunity verdict cannot travel.
+    const privateEvidence =
+      !tenures ||
+      (tenureAt(tenures, p.draftYear - 1) === activeTenure &&
+        l.players[p.playerId]?.clubId === l.user);
+    drafts.set(p.playerId, {
+      ...p,
+      expected: privateEvidence && p.expected ? [...p.expected] : null,
+      observedOverall: privateEvidence ? p.observedOverall : null,
+      shortfall: privateEvidence ? p.shortfall : null,
+      opportunity: privateEvidence ? p.opportunity.map((o) => ({ ...o })) : [],
+    });
+  }
+  const farm = new Map(
+    l.affiliate.past.map((h) => [h.year, h.standings.find((r) => r.clubId === l.user)?.gp ?? 0]),
+  );
+  const mainGames = completeGames(l.schedule, l.user);
+  const farmGames = completeGames(l.affiliate.schedule, l.user);
+  for (const p of Object.values(l.players)) {
+    const development = developments(l, p, rows, farm, activeTenure);
+    if (development) {
+      const key = developmentKey(development);
+      const earlier = before.get(key);
+      if (!earlier || developmentOrder(development, earlier) < 0) before.set(key, development);
+    }
+    const pick = p.drafted;
+    // The June draft belongs to the outgoing appointment, before September camp.
+    if (
+      !pick ||
+      pick.clubId !== clubAt(pick.year - 1) ||
+      pick.year <= (tenures?.[0].fromSeason ?? l.config.startYear) ||
+      (tenures && l.date < seasonDates(pick.year - 1).draft)
+    )
+      continue;
+    const privateEvidence =
+      !tenures || (tenureAt(tenures, pick.year - 1) === activeTenure && p.clubId === l.user);
+    drafts.set(p.id, draftMetrics(l, p, drafts.get(p.id), mainGames, farmGames, privateEvidence));
+  }
+  return {
+    ...common,
+    ...(tenures && { tenures }),
     seasons: [...rows.values()].sort(seasonOrder),
     development: [...before.values()].sort(developmentOrder),
     draft: [...drafts.values()].sort(draftOrder),
@@ -540,6 +609,8 @@ export function aggregateCareer(snapshots: CareerSnapshot[]) {
       (a, b) => b.shortfall! - a.shortfall! || a.overallPick - b.overallPick || playerOrder(a, b),
     );
   const gaps: string[] = [];
+  if (careers.some((s) => s.tenures === null))
+    gaps.push("Club tenure is unavailable for one or more careers.");
   if (
     careers.some(
       (s) => s.seasons.length < Math.max(...s.seasons.map((h) => h.season)) - s.startYear + 1,
@@ -603,8 +674,30 @@ export function isCareerSnapshot(v: unknown): v is CareerSnapshot {
     typeof v.commissioner !== "boolean"
   )
     return false;
+  const history = v.tenures;
+  if (history === null)
+    return [v.seasons, v.development, v.draft].every((rows) => Array.isArray(rows) && !rows.length);
+  if (
+    history !== undefined &&
+    (!Array.isArray(history) ||
+      !history.length ||
+      history.some(
+        (t, i) =>
+          !object(t) ||
+          !text(t.clubId) ||
+          !numeric(t.fromSeason) ||
+          (i > 0 &&
+            (t.fromSeason <= history[i - 1].fromSeason || t.clubId === history[i - 1].clubId)),
+      ) ||
+      history[0].fromSeason > v.startYear ||
+      history.at(-1).clubId !== v.clubId)
+  )
+    return false;
+  const tenures = history as CareerTenure[] | undefined;
+  const credited = (clubId: unknown, season: unknown) =>
+    numeric(season) && clubId === (tenures ? tenureAt(tenures, season)?.clubId : v.clubId);
   const scope = (s: unknown): s is Record<string, unknown> =>
-    object(s) && s.careerId === v.careerId && s.clubId === v.clubId;
+    object(s) && s.careerId === v.careerId && text(s.clubId);
   const person = (s: unknown): s is Record<string, unknown> =>
     scope(s) && text(s.playerId) && text(s.playerName);
   const playoff = (s: unknown) => object(s) && numeric(s.w) && numeric(s.l);
@@ -617,7 +710,7 @@ export function isCareerSnapshot(v: unknown): v is CareerSnapshot {
       (s) =>
         scope(s) &&
         text(s.clubName) &&
-        numeric(s.season) &&
+        credited(s.clubId, s.season) &&
         text(s.era) &&
         Object.hasOwn(overtimes, s.era) &&
         [s.completed, s.honorsComplete, s.champion, s.runnerUp, s.leagueLeader].every(
@@ -639,27 +732,48 @@ export function isCareerSnapshot(v: unknown): v is CareerSnapshot {
         ) &&
         Array.isArray(s.honors) &&
         s.honors.every(
-          (h) => person(h) && h.season === s.season && text(h.name) && typeof h.value === "string",
+          (h) =>
+            person(h) &&
+            h.clubId === s.clubId &&
+            h.season === s.season &&
+            text(h.name) &&
+            typeof h.value === "string",
         ),
     ) &&
+    (!tenures ||
+      v.seasons.some((s) => s.clubId === v.clubId && s.season >= tenures.at(-1)!.fromSeason)) &&
     new Set(v.seasons.map((s) => s.season)).size === v.seasons.length &&
     Array.isArray(v.development) &&
     v.development.every(
       (s) =>
         person(s) &&
-        [s.fromSeason, s.toSeason, s.fromOverall, s.toOverall, s.improvement].every(numeric),
+        numeric(s.fromSeason) &&
+        numeric(s.toSeason) &&
+        credited(s.clubId, s.fromSeason) &&
+        (!tenures ||
+          (s.toSeason === s.fromSeason + 1 &&
+            tenureAt(tenures, s.fromSeason) === tenureAt(tenures, s.toSeason))) &&
+        [s.fromOverall, s.toOverall, s.improvement].every(numeric),
     ) &&
     Array.isArray(v.draft) &&
     v.draft.every(
       (s) =>
         person(s) &&
-        [s.draftYear, s.overallPick, s.games, s.seasons].every(numeric) &&
+        numeric(s.draftYear) &&
+        credited(s.clubId, s.draftYear - 1) &&
+        [s.overallPick, s.games, s.seasons].every(numeric) &&
         (s.expected === null ||
           (Array.isArray(s.expected) && s.expected.length === 2 && s.expected.every(numeric))) &&
         nullableNumber(s.observedOverall) &&
         nullableNumber(s.shortfall) &&
         Array.isArray(s.opportunity) &&
         s.opportunity.length <= 3 &&
+        (!tenures ||
+          tenureAt(tenures, s.draftYear - 1) === tenures.at(-1) ||
+          (s.expected === null &&
+            s.observedOverall === null &&
+            s.shortfall === null &&
+            !s.opportunity.length)) &&
         s.opportunity.every(
           (o) =>
             object(o) &&

@@ -8,6 +8,7 @@ import {
   scheduleAffiliates,
   viewOf,
 } from "./affiliate.mts";
+import { campHandoff, issueInvitation } from "./jobTransfer.mts";
 import { cupDays, cupGames, cupSetup, fileCup, openCup } from "./cup.mts";
 import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
@@ -290,6 +291,24 @@ export async function advance(
     if (target === "farm" && affiliateToday(n)) break;
     await playGames(n, engine, played);
     nextDay(n);
+    if (n.phase === "Free agency" && addDays(n.date, 1) === seasonDates(n.season).camp) {
+      const offered = issueInvitation(n);
+      if (offered !== n) {
+        n.employment = offered.employment;
+        note =
+          "A GM offer is waiting in Front Office > Owner. Advance to stay with your current club.";
+        n.news.unshift({
+          id: Math.max(n.serial, n.news[0]?.id ?? 0) + 1 / 65536,
+          date: n.date,
+          kind: "Club",
+          title: "GM invitation",
+          body: note,
+        });
+        n.news.length = Math.min(n.news.length, 250);
+        progress?.(n);
+        break;
+      }
+    }
     progress?.(n);
     // Nobody should lose a player because the calendar ran past the last day.
     const asked = waiting(n).filter((x) => !known.has(x.id));
@@ -355,7 +374,24 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
     if ([g.home, g.away].includes(l.user)) played?.(l, g, setups[i], reports[i]);
   });
 }
-function nextDay(l: League) {
+/** A rendered invitation cannot authorize a different save, reload or appointment. */
+export function reviewInvitation(shown: League) {
+  const id = shown.employment?.offer?.id;
+  return (current: League) => {
+    if (current !== shown || !id) throw Error("Review the current owner invitation first.");
+    return acceptInvitation(current, id);
+  };
+}
+/** Run camp on a private clone. Only publish through the guarded save transaction. */
+export function acceptInvitation(l: League, id: string): League {
+  const handoff = campHandoff(l, id);
+  const n = structuredClone(l);
+  nextDay(n, handoff);
+  if (n.user === l.user || n.employment?.jobs.appointments.at(-1)?.id !== id)
+    throw Error("No handoff occurred.");
+  return n;
+}
+function nextDay(l: League, handoff?: (l: League) => void) {
   followTrades(l);
   l.date = addDays(l.date, 1);
   const dates = seasonDates(l.season);
@@ -446,7 +482,7 @@ function nextDay(l: League) {
     restrictedDay(l);
     clubsShop(l, date < addDays(dates.market, 10) ? l.clubs.length : 8);
     if (roll(l) < 0.05) incomingOffer(l);
-    if (date === dates.camp) openCamp(l);
+    if (date === dates.camp) openCamp(l, handoff);
   } else if (l.phase === "Training camp" && date === dates.open) {
     if (l.config.nhlRules)
       for (const c of l.clubs)
@@ -769,7 +805,7 @@ function openMarket(l: League) {
   );
   staffYears(l);
 }
-function openCamp(l: League) {
+function openCamp(l: League, handoff?: (l: League) => void) {
   // Judged on the season just played, so before its statistics are filed away.
   const notes = seasonNotes(l);
   reconsider(l);
@@ -810,6 +846,7 @@ function openCamp(l: League) {
     keepTotals(p);
   }
   keepPeaks(l, notes);
+  handoff?.(l);
   if (!l.config.draftHorizon) l.picks.push(...makePicks(l, l.season + 3));
   l.scouting.knowledge = {};
   delete l.scouting.views;
