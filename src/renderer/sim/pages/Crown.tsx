@@ -1,3 +1,4 @@
+import { clincher, clubSeries, playoffScorers } from "../franchise/playoffRecap.mts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import { points, recordText } from "../franchise/records.mts";
@@ -80,17 +81,26 @@ export function Crown({ l, close, more }: { l: League; close: () => void; more: 
     </main>
   );
 }
-/** The best of the playoffs, from the saved statistics. Equal players keep a fixed order. */
-const scorers = (l: League, clubId?: string) =>
-  Object.entries(l.playoffStats)
-    .filter(([id, s]) => {
-      const p = l.players[id];
-      return p && p.position !== "G" && s.gp && (!clubId || p.clubId === clubId);
-    })
-    .sort(([a, x], [b, y]) => points(y) - points(x) || y.g - x.g || (a < b ? -1 : 1))
-    .slice(0, 8)
-    .map(([id]) => l.players[id]);
+function Decider({
+  l,
+  h,
+  series,
+}: {
+  l: League;
+  h: Season;
+  series: NonNullable<Season["series"]>[number];
+}) {
+  const game = clincher(l, h, series);
+  if (!game) return null;
+  return (
+    <small style={{ gridColumn: "1 / -1", gridRow: 2, justifySelf: "center" }}>
+      Game {game.n} · {clubOf(l, game.winner).short} {game.goals}–{game.against}
+      {game.finish !== "REG" && " " + game.finish}
+    </small>
+  );
+}
 function LeagueWide({ l, h }: { l: League; h: Season }) {
+  const best = playoffScorers(l, h);
   const rounds = [...new Set(h.series?.map((s) => s.round))].sort((a, b) => b - a);
   return (
     <Grid cols="minmax(0,2.3fr) minmax(0,1fr)">
@@ -110,6 +120,7 @@ function LeagueWide({ l, h }: { l: League; h: Season }) {
                         <b>
                           {s.wins[w]}–{s.wins[x]}
                         </b>
+                        <Decider l={l} h={h} series={s} />
                         <ClubCell l={l} id={s.clubs[x]} />
                       </p>
                     );
@@ -122,16 +133,20 @@ function LeagueWide({ l, h }: { l: League; h: Season }) {
         )}
       </Panel>
       <Panel title="Leading playoff scorers">
-        <PlayerList l={l} list={scorers(l)} spread note={(p) => points(l.playoffStats[p.id])} />
+        {best.length ? (
+          <PlayerList l={l} list={best} spread note={(p) => points(l.playoffStats[p.id])} />
+        ) : (
+          <Empty>No playoff scoring records are available for this season.</Empty>
+        )}
       </Panel>
     </Grid>
   );
 }
 function Own({ l, h }: { l: League; h: Season }) {
-  const mine = h.series?.filter((s) => s.clubs.includes(l.user)) ?? [],
+  const mine = clubSeries(l, h),
     at = h.standings.findIndex((r) => r.clubId === l.user),
     row = h.standings[at],
-    best = scorers(l, l.user);
+    best = playoffScorers(l, h, l.user);
   return (
     <Grid cols="minmax(0,1.4fr) minmax(0,1fr)">
       <Panel title={h.champion === l.user ? "You are the champions" : clubName(clubOf(l, l.user))}>
@@ -141,7 +156,9 @@ function Own({ l, h }: { l: League; h: Season }) {
             league.
           </p>
         )}
-        {mine.length ? (
+        {!mine ? (
+          <Empty>Your series results were not kept for this season.</Empty>
+        ) : mine.length ? (
           <div className="fx-crown-rounds" data-own>
             {mine.map((s) => {
               const i = s.clubs.indexOf(l.user),
@@ -154,6 +171,7 @@ function Own({ l, h }: { l: League; h: Season }) {
                     <b>
                       {s.wins[i]}–{s.wins[1 - i]}
                     </b>
+                    <Decider l={l} h={h} series={s} />
                     <ClubCell l={l} id={s.clubs[1 - i]} full />
                   </p>
                 </section>
@@ -172,7 +190,7 @@ function Own({ l, h }: { l: League; h: Season }) {
         {best.length ? (
           <PlayerList l={l} list={best} spread note={(p) => points(l.playoffStats[p.id])} />
         ) : (
-          <Empty>Nobody played in the playoffs.</Empty>
+          <Empty>No playoff scoring records are available for your club.</Empty>
         )}
       </Panel>
     </Grid>
