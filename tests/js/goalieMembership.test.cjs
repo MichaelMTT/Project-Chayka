@@ -36,7 +36,7 @@ test("#218 short-handed away pull separates the goalie and later departures from
   });
   const [prior, live] = games;
   const misses = new Map();
-  for (let tick = 40419; tick <= 40744; tick++) {
+  for (let tick = 40419; tick <= 40825; tick++) {
     for (const game of games) game.run(tick, () => {});
     const old = prior.frames.at(-1),
       frame = live.frames.at(-1);
@@ -65,6 +65,7 @@ test("#218 short-handed away pull separates the goalie and later departures from
     [
       ["p894", 45],
       ["p876", 39],
+      ["p885", 48],
     ],
   );
 });

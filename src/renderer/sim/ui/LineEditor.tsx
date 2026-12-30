@@ -1,10 +1,18 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { Lines, PlayerSheet, Position } from "../engine/contract.mts";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  tacticChoices,
+  type Tactics,
+  type Lines,
+  type PlayerSheet,
+  type Position,
+} from "../engine/contract.mts";
 import type { LineSlot } from "../franchise/lines.mts";
 import { isTryout } from "../franchise/affiliate.mts";
 import { overallAs } from "../franchise/core.mts";
 import { atPosition, listedPositions } from "../franchise/positions.mts";
 import { Energy, Rating, Tabs } from "./parts";
+import { formation, type Marker } from "./formation.mts";
+import { UnitIce } from "./UnitIce";
 import "./lines.css";
 
 const groups = {
@@ -13,7 +21,7 @@ const groups = {
   powerPlay: {
     title: "Power-play units",
     unit: "Unit",
-    spots: ["Point", "Left flank", "Bumper", "Right flank", "Net front"],
+    spots: ["Point", "Flank 1", "Bumper", "Flank 2", "Net front"],
   },
   penaltyKill: { title: "Penalty-kill units", unit: "Unit", spots: ["F", "F", "D", "D"] },
   extra: {
@@ -51,12 +59,11 @@ const special = (g: Group) => g === "powerPlay" || g === "penaltyKill" || g === 
 const slotKey = (s: Spot) => [s.group, s.unit, s.at].join("-");
 const slotName = ({ group, unit, at }: Spot) => {
   const g = groups[group];
-  const spots: readonly string[] = g.spots;
-  const role = spots[at];
-  const duplicate = spots.indexOf(role) !== spots.lastIndexOf(role);
-  const side = duplicate ? (at % 2 ? "right " : "left ") : "";
+  const role = g.spots[at];
+  if (group === "penaltyKill")
+    return `Unit ${unit + 1}, ${at < 2 ? "forward" : "defender"} ${(at % 2) + 1}`;
   const name = (roleNames[role] ?? role).toLowerCase();
-  return g.unit ? `${g.unit} ${unit + 1}, ${side}${name}` : name;
+  return g.unit ? `${g.unit} ${unit + 1}, ${name}` : name;
 };
 
 /** The franchise lineup and the live bench use the same replacements and swaps. */
@@ -69,9 +76,11 @@ export function LineEditor({
   picture,
   locks = [],
   onLock,
+  systems,
   unavailable = [],
 }: {
   lines: Lines;
+  systems?: { tactics: Tactics; change: (next: Partial<Tactics>) => void; following: boolean };
   players: LinePlayer[];
   energy?: Record<string, number> | null;
   onChange: (l: Lines) => void;
@@ -84,9 +93,24 @@ export function LineEditor({
   const [held, hold] = useState<Spot | null>(null);
   const [candidate, setCandidate] = useState("");
   const [view, setView] = useState<View>("Even strength");
+  const [diagram, setDiagram] = useState(true);
+  const situation =
+    view === "Power play" ? "powerPlay" : view === "Penalty kill" ? "penaltyKill" : null;
+  const marks = systems && situation && diagram ? formation(situation, systems.tactics) : null;
   const [announcement, announce] = useState("");
   const drag = useRef<string | null>(null);
   const cards = useRef(new Map<string, HTMLButtonElement>());
+  // Restore focus after the picker has gone and before the next paint. A
+  // zoomed rink may have scrolled to the picker, away from the original skater.
+  const restore = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (held || !restore.current) return;
+    const button = cards.current.get(restore.current);
+    restore.current = null;
+    button?.focus({ preventScroll: true });
+    if (button?.classList.contains("unit-skater"))
+      button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [held]);
   const by = new Map(players.map((p) => [p.id, p]));
   const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
   const spare = players.filter((p) => !dressed.has(p.id));
@@ -114,9 +138,9 @@ export function LineEditor({
   };
 
   function close(spot?: Spot) {
+    restore.current = spot ? slotKey(spot) : null;
     hold(null);
     setCandidate("");
-    if (spot) cards.current.get(slotKey(spot))?.focus({ preventScroll: true });
   }
 
   function put(target: Spot, id: string, returnFocus = false) {
@@ -163,7 +187,7 @@ export function LineEditor({
     setCandidate("");
   }
 
-  const renderSlot = (s: Spot, role: string) => {
+  const renderSlot = (s: Spot, role: string, mark?: Marker) => {
     const p = by.get(unitOf(lines, s)[s.at]);
     const key = slotKey(s);
     const lock = lockAt(s);
@@ -184,11 +208,17 @@ export function LineEditor({
           else cards.current.delete(key);
         }}
         type="button"
-        className="le-spot lineup-card"
+        className={mark ? "le-spot unit-skater" : "le-spot lineup-card"}
+        style={mark ? { left: mark.left + "%", top: mark.top + "%" } : undefined}
+        data-label={mark?.label}
         data-role={role}
         aria-pressed={held !== null && slotKey(held) === key}
         aria-label={`${slotName(s)}: ${p?.name ?? "empty"}${native ? ", " + native : ""}${shifted ? ", out of position" : ""}${faceoffs ? ", faceoff rating " + p.ratings.faceoffs : ""}${lockText ? ", " + lockText : ""}`}
-        title={p ? `${p.name} · ${native}${shifted ? " · Out of position" : ""}` : undefined}
+        title={
+          p
+            ? `${mark ? slotName(s) + " · " : ""}${p.name} · ${native}${shifted ? " · Out of position" : ""}`
+            : undefined
+        }
         data-locked={lock ? true : undefined}
         data-shifted={shifted || undefined}
         draggable={!!p}
@@ -217,23 +247,34 @@ export function LineEditor({
         onMouseEnter={() => !held && !drag.current && p && onPoint?.(p.id)}
         onFocus={() => !held && p && onPoint?.(p.id)}
       >
-        <span className="lineup-card-role">{role}</span>
-        {p && picture && (
-          <span className="lineup-portrait" aria-hidden="true">
-            {picture(p.id)}
-          </span>
-        )}
-        <span className="lineup-player-name">{p?.name ?? "Empty"}</span>
-        {p && (
+        {mark ? (
           <>
-            <Rating v={overallAs(p.ratings, p.position)} />
-            <span className="lineup-card-meta">
-              <b>{native}</b>
-              {lock && <strong className="lineup-lock">{lockText}</strong>}
-              {shifted && <span title="Out of position">OOP</span>}
-              {faceoffs && <span title="Faceoff rating">FO {p.ratings.faceoffs}</span>}
+            <span>{p?.number ?? "–"}</span>
+            <span className="unit-surname">
+              {p?.name.split(" ").slice(1).join(" ") || p?.name || "Empty"}
             </span>
-            {energy && p.position !== "G" && <Energy value={energy[p.id]} />}
+          </>
+        ) : (
+          <>
+            <span className="lineup-card-role">{role}</span>
+            {p && picture && (
+              <span className="lineup-portrait" aria-hidden="true">
+                {picture(p.id)}
+              </span>
+            )}
+            <span className="lineup-player-name">{p?.name ?? "Empty"}</span>
+            {p && (
+              <>
+                <Rating v={overallAs(p.ratings, p.position)} />
+                <span className="lineup-card-meta">
+                  <b>{native}</b>
+                  {lock && <strong className="lineup-lock">{lockText}</strong>}
+                  {shifted && <span title="Out of position">OOP</span>}
+                  {faceoffs && <span title="Faceoff rating">FO {p.ratings.faceoffs}</span>}
+                </span>
+                {energy && p.position !== "G" && <Energy value={energy[p.id]} />}
+              </>
+            )}
           </>
         )}
       </button>
@@ -264,16 +305,54 @@ export function LineEditor({
       }}
     >
       <div className="lineup-controls">
-        <Tabs
-          label="Game situation"
-          list={Object.keys(views) as View[]}
-          names={{ "Goalie pulled": "Extra attacker" }}
-          value={view}
-          onChange={(v) => {
-            close();
-            setView(v);
-          }}
-        />
+        <div className="lineup-situations">
+          <Tabs
+            label="Game situation"
+            list={Object.keys(views) as View[]}
+            names={{ "Goalie pulled": "Extra attacker" }}
+            value={view}
+            onChange={(v) => {
+              close();
+              setView(v);
+            }}
+          />
+          {systems && situation && (
+            <div className="unit-settings">
+              <label>
+                {systems.following ? "Following NHL" : "System"}{" "}
+                <select
+                  aria-label={view + " system"}
+                  title={
+                    systems.following
+                      ? "Changing this system gives the affiliate its own systems."
+                      : undefined
+                  }
+                  value={systems.tactics[situation]}
+                  onChange={(e) => {
+                    const next = tacticChoices[situation].find((x) => x === e.target.value);
+                    if (!next) return;
+                    close();
+                    systems.change({ [situation]: next });
+                    announce(view + " system changed to " + next + ".");
+                  }}
+                >
+                  {tacticChoices[situation].map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  setDiagram(!diagram);
+                }}
+              >
+                {diagram ? "List view" : "Rink view"}
+              </button>
+            </div>
+          )}
+        </div>
         <div className="lineup-edit-track">
           {held ? (
             <div className="lineup-picker" aria-label="Change lineup spot">
@@ -335,10 +414,14 @@ export function LineEditor({
             </div>
           ) : (
             <p className="fx-muted">
-              {onLock && view === "Even strength"
-                ? "Select a skater to lock or replace. Drag to swap. Moving a locked player releases the spot."
-                : "Drag players to swap, or select a spot to choose a replacement."}
-              {view !== "Even strength" && " Only dressed skaters are eligible."}
+              {marks
+                ? situation === "powerPlay"
+                  ? "Drag to swap or select a skater to replace. Only dressed skaters are eligible."
+                  : "Puck at the point. Drag to swap or select a skater to replace."
+                : onLock && view === "Even strength"
+                  ? "Select a skater to lock or replace. Drag to swap. Moving a locked player releases the spot."
+                  : "Drag players to swap, or select a spot to choose a replacement."}
+              {!marks && view !== "Even strength" && " Only dressed skaters are eligible."}
             </p>
           )}
         </div>
@@ -346,7 +429,7 @@ export function LineEditor({
       <p className="sr-only" role="status">
         {announcement}
       </p>
-      <div className="lineup-board" data-even={view === "Even strength" || undefined}>
+      <div className="le-board" data-even={view === "Even strength" || undefined}>
         {views[view].map((group) => {
           const g = groups[group];
           const units = group === "goalies" || group === "extra" ? 1 : lines[group].length;
@@ -358,30 +441,58 @@ export function LineEditor({
               className="lineup-unit-group"
               data-group={group}
             >
-              <h2>{g.title}</h2>
-              {Array.from({ length: units }, (_, unit) => (
-                <div
-                  key={unit}
-                  className="lineup-unit"
-                  role="group"
-                  aria-label={g.unit ? `${g.unit} ${unit + 1}` : g.title}
-                  style={
-                    {
-                      "--roles": g.spots.length,
-                      "--wrap-roles": Math.ceil(g.spots.length / 2),
-                    } as CSSProperties
-                  }
-                >
-                  {g.unit && (
-                    <span className="lineup-unit-index" aria-hidden="true">
-                      {unit + 1}
-                    </span>
-                  )}
-                  <div className="lineup-unit-cards">
-                    {g.spots.map((role, at) => renderSlot({ group, unit, at }, role))}
-                  </div>
+              {marks && situation ? (
+                <div className="unit-rinks">
+                  {Array.from({ length: units }, (_, unit) => (
+                    <div
+                      key={unit}
+                      role="group"
+                      aria-label={view + " unit " + (unit + 1) + ", " + systems?.tactics[situation]}
+                      className="unit-zone"
+                    >
+                      <h2>
+                        {situation === "powerPlay" ? "PP" : "PK"} {unit + 1}{" "}
+                        <span>
+                          {situation === "powerPlay" ? "5 on 4 · Attack ↑" : "4 on 5 · Defend ↓"}
+                        </span>
+                      </h2>
+                      <div className="unit-ice">
+                        <UnitIce unit={situation} />
+                        {g.spots.map((role, at) =>
+                          renderSlot({ group, unit, at }, role, marks[at]),
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : (
+                <>
+                  <h2>{g.title}</h2>
+                  {Array.from({ length: units }, (_, unit) => (
+                    <div
+                      key={unit}
+                      className="lineup-unit"
+                      role="group"
+                      aria-label={g.unit ? `${g.unit} ${unit + 1}` : g.title}
+                      style={
+                        {
+                          "--roles": g.spots.length,
+                          "--wrap-roles": Math.ceil(g.spots.length / 2),
+                        } as CSSProperties
+                      }
+                    >
+                      {g.unit && (
+                        <span className="lineup-unit-index" aria-hidden="true">
+                          {unit + 1}
+                        </span>
+                      )}
+                      <div className="lineup-unit-cards">
+                        {g.spots.map((role, at) => renderSlot({ group, unit, at }, role))}
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
           );
         })}

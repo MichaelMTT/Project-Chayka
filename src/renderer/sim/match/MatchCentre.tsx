@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type {
+  Frame,
   GameState,
   MatchEvent,
   MatchSetup,
@@ -347,7 +348,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
           <OnIce
             state={state}
             setup={setup}
-            onIce={shot?.frame.onIce ?? []}
+            frame={shot?.frame}
             match={match}
             asked={asked}
             onPlayer={about}
@@ -507,14 +508,14 @@ const order = ["LW", "C", "RW", "LD", "RD", "G"];
 function OnIce({
   state,
   setup,
-  onIce,
+  frame,
   match,
   asked,
   onPlayer,
 }: {
   state: GameState;
   setup: MatchSetup;
-  onIce: string[];
+  frame?: Frame;
   match: MatchController;
   asked: string | null;
   onPlayer: (id: string) => void;
@@ -523,12 +524,14 @@ function OnIce({
   const all = new Map(
     setup.teams.flatMap((t, i) => t.players.map((p) => [p.id, { p, i }] as const)),
   );
+  // Departing players remain in the motion list. Only older recordings need the inferred boundary.
+  const recorded = frame ?? { onIce: [] };
   const off = leaving(
-    { onIce },
+    recorded,
     (id) => all.get(id)?.i ?? 0,
     (id) => all.get(id)?.p.position === "G",
   );
-  const out = onIce.filter((id) => !off.has(id));
+  const out = recorded.onIce.filter((id) => !off.has(id));
   return (
     <div className="mx-onice">
       {[1, 0].map((i) => {

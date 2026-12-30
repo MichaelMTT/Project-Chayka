@@ -1,0 +1,84 @@
+.lineup-presets {
+  margin: auto;
+  width: min(76rem, 95vw);
+  max-height: 92vh;
+  padding: 0;
+  border: 1px solid var(--bl-line);
+  border-radius: 0.5rem;
+  color: var(--bl-text);
+  background: var(--bl-base);
+}
+.lineup-presets[open] {
+  display: flex;
+  flex-direction: column;
+}
+.lineup-presets::backdrop {
+  background: #020912c9;
+}
+.lineup-presets :is(header, footer) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.7rem 1rem;
+  background: var(--raised);
+}
+.lineup-presets h2 {
+  font-size: 1.2rem;
+  margin: 0 auto 0 0;
+}
+.lineup-presets :is(header, footer) button:last-child {
+  margin-left: auto;
+}
+.lineup-presets button[aria-pressed="true"] {
+  border-color: var(--bl-accent);
+  color: var(--bl-accent);
+}
+.preset-overview {
+  padding: 0.5rem 1rem 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lineup-presets p {
+  margin: 0.4rem 0;
+  line-height: 1.4;
+  white-space: normal;
+}
+.preset-overview section {
+  margin-block: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--raised);
+  border-left: 3px solid var(--bl-accent);
+}
+.preset-risk {
+  color: #ffc199;
+}
+.lineup-presets table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.lineup-presets tr:nth-child(2n) {
+  background: var(--raised);
+}
+.lineup-presets table :is(th, td) {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0.42rem 0.5rem;
+}
+.lineup-presets table :is(th, td):nth-last-child(-n + 2) {
+  width: 14%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lineup-presets tbody th {
+  background: transparent;
+}
+.lineup-presets thead th {
+  position: sticky;
+  top: -0.5rem;
+  background: var(--raised);
+  color: var(--bl-muted);
+}
