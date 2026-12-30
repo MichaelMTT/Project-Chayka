@@ -8,7 +8,7 @@ import { clubName, clubOf, seasonLabel, shortDate } from "../franchise/core.mts"
 import { num, percent, savePct, share } from "../franchise/records.mts";
 import { listGames } from "../franchise/storage.mts";
 import type { Archive, League, Player, SeasonLine } from "../franchise/types.mts";
-import { advancedCols, ClubCell, clubCol, goalieCols, nameCol } from "../ui/bits";
+import { advancedCols, TeamLink, clubCol, goalieCols, nameCol } from "../ui/bits";
 import { Top } from "../ui/Layout";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { fail, replayGame, useTab } from "../ui/store";
@@ -306,7 +306,7 @@ function Clubs({ l }: { l: League }) {
           label: "Team",
           text: true,
           value: (r) => clubName(clubOf(l, r.c.id)),
-          show: (r) => <ClubCell l={l} id={r.c.id} full />,
+          show: (r) => <TeamLink l={l} id={r.c.id} full />,
         },
         { key: "gp", label: "GP", value: (r) => r.gp },
         { key: "gpg", label: "G/GP", value: (r) => per(r.g, r), show: (r) => num(per(r.g, r), 2) },

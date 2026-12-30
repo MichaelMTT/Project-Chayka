@@ -57,12 +57,12 @@ const cols = (l: League): Col<Row & { rank: number }>[] => [
     text: true,
     value: (r) => clubName(clubOf(l, r.clubId)),
     show: (r) => (
-      <span className="fx-club">
-        <Crest club={clubOf(l, r.clubId)} size={32} />
-        <button className="fx-name" onClick={() => openClub(r.clubId)}>
+      <button className="fx-name" onClick={() => openClub(r.clubId)}>
+        <span className="fx-club">
+          <Crest club={clubOf(l, r.clubId)} size={32} />
           {clubName(clubOf(l, r.clubId))}
-        </button>
-      </span>
+        </span>
+      </button>
     ),
   },
   { key: "gp", label: "GP", value: (r) => r.gp },

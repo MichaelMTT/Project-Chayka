@@ -1,3 +1,4 @@
+import { tablePlaces } from "./tableHistory";
 import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
@@ -36,6 +37,7 @@ import { levelKey, levelled, tabState, type Level, type Page } from "./pages.mts
 export { pages, type Page } from "./pages.mts";
 /** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
 type Stop = {
+  tables?: ReturnType<typeof tablePlaces>;
   origin?: WeakRef<Element>;
   originId?: string;
   playerOrder?: string[];
@@ -55,6 +57,7 @@ type Stop = {
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 export type Ask = { text: string; yes: string; run: () => unknown };
 type State = {
+  restoring?: Stop["tables"];
   saveStatus?: "Saving" | "Saved" | "Retry save";
   league: League | null;
   page: Page;
@@ -225,6 +228,7 @@ const visit = (
         player: s.player,
         game: s.game,
         y: window.scrollY,
+        tables: page ? tablePlaces() : undefined,
         originId: window.document?.activeElement?.id,
         origin: window.document?.activeElement
           ? new WeakRef(window.document.activeElement)
@@ -377,6 +381,7 @@ export const back = () => {
       Object.entries({ ...tab, ...last?.tab }).filter((x): x is [string, string] => x[1] != null),
     ),
     page: last?.page ?? get().page,
+    restoring: last?.tables,
     player: last?.player ?? null,
     game: last?.game ?? null,
     trail: trail.slice(0, -1),
@@ -384,6 +389,7 @@ export const back = () => {
     note: "",
   });
   requestAnimationFrame(() => {
+    if (last?.tables && get().restoring === last.tables) set({ restoring: undefined });
     window.scrollTo(0, last?.y ?? 0);
     if (last && restorePlayerList(last)) return;
     let origin = last?.origin?.deref();

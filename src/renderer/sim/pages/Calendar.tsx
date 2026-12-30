@@ -6,10 +6,10 @@ import { addDays, clubName, clubOf, longDate, shortDate } from "../franchise/cor
 import { gamesOn } from "../franchise/season.mts";
 import { finishText, outcome } from "../franchise/eras.mts";
 import type { League } from "../franchise/types.mts";
-import { ClubCell } from "../ui/bits";
+import { TeamLink } from "../ui/bits";
 import { Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Pick } from "../ui/parts";
-import { keep, openClub, openGame, useFranchise } from "../ui/store";
+import { keep, openGame, useFranchise } from "../ui/store";
 import { openSubject, subjectText } from "./Inbox";
 
 /** The chosen day is kept in the store, so Back finds it. It is forgotten once the career moves on. */
@@ -144,14 +144,7 @@ export function Calendar({ l }: { l: League }) {
                   {games.map((g) => (
                     <tr key={g.id} data-mine={[g.home, g.away].includes(l.user) || undefined}>
                       <td>
-                        <button
-                          id={"schedule-" + g.id + "-away"}
-                          className="fx-name"
-                          aria-label={"Open " + clubName(clubOf(l, g.away))}
-                          onClick={() => openClub(g.away)}
-                        >
-                          <ClubCell l={l} id={g.away} />
-                        </button>
+                        <TeamLink l={l} id={g.away} />
                       </td>
                       <td>
                         {g.result ? (
@@ -167,14 +160,7 @@ export function Calendar({ l }: { l: League }) {
                         )}
                       </td>
                       <td>
-                        <button
-                          id={"schedule-" + g.id + "-home"}
-                          className="fx-name"
-                          aria-label={"Open " + clubName(clubOf(l, g.home))}
-                          onClick={() => openClub(g.home)}
-                        >
-                          <ClubCell l={l} id={g.home} />
-                        </button>
+                        <TeamLink l={l} id={g.home} />
                       </td>
                       <td>
                         {g.result ? (

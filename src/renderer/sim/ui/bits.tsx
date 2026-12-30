@@ -24,7 +24,7 @@ import {
 } from "../franchise/records.mts";
 import { projections } from "../franchise/projections.mts";
 import { Crest, Face, Flag, Rating } from "./parts";
-import { openPlayerFromButton, openTeam } from "./store";
+import { openClub, openPlayerFromButton, openTeam } from "./store";
 import type { Col } from "./Table";
 
 export const Name = ({ l, p }: { l: League; p: Player }) => (
@@ -64,6 +64,20 @@ export const ClubCell = ({ l, id, full }: { l: League; id: string | null; full?:
   ) : (
     <span className="fx-muted">Free agent</span>
   );
+export function TeamLink({ l, id, full }: { l: League; id: string | null; full?: boolean }) {
+  const cell = <ClubCell l={l} id={id} full={full} />;
+  return id ? (
+    <button
+      className="fx-name"
+      aria-label={"Open " + clubName(clubOf(l, id))}
+      onClick={() => openClub(id)}
+    >
+      {cell}
+    </button>
+  ) : (
+    cell
+  );
+}
 export const span = ([a, b]: [number, number]) => (a === b ? String(a) : a + "–" + b);
 type P = { p: Player };
 export const potentialCol = <T extends P>(l: League): Col<T> => {
@@ -91,7 +105,7 @@ export const clubCol = <T extends P>(l: League): Col<T> => ({
   label: "Team",
   text: true,
   value: (r) => (r.p.clubId ? clubOf(l, r.p.clubId).short : ""),
-  show: (r) => <ClubCell l={l} id={r.p.clubId} />,
+  show: (r) => <TeamLink l={l} id={r.p.clubId} />,
 });
 export const basicCols = <T extends P>(l: League): Col<T>[] => [
   { key: "pos", label: "Pos", text: true, value: (r) => listedPositions(r.p) },

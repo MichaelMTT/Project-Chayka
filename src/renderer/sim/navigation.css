@@ -175,3 +175,12 @@ html:not([data-match="yes"]) #root .management nav {
   inset: 0;
   z-index: 1;
 }
+
+#root .fx-spot-hero h2 button.fx-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(0.95rem, 11cqi, 1.6rem);
+}
+#root .fx-spot-hero h2[data-long] button.fx-name {
+  font-size: clamp(0.9rem, 9cqi, 1.25rem);
+}
