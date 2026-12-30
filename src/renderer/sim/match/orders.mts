@@ -287,8 +287,10 @@ type Look = {
   quick: Quick[];
 };
 /** Which unit is out: all of a pair, and two of a line, because one of the three may be changing. */
+const together = (unit: string[], ids: string[]) =>
+  unit.filter((id) => ids.includes(id)).length >= Math.min(2, unit.length);
 export const unitOn = (units: string[][], ids: string[]) =>
-  units.findIndex((u) => u.filter((id) => ids.includes(id)).length >= Math.min(2, u.length));
+  units.findIndex((u) => together(u, ids));
 const times = (n: number) =>
   ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][n] ?? String(n);
 const clockText = (s: number) =>
@@ -311,23 +313,17 @@ export function tips({ setup, side, sheet, state, events, onIce, quick }: Look):
   const even = events.filter(
     (e) => e.side && e.side !== side && isChance(e) && e.strength === "5v5",
   );
-  const faced = even.map((e) => {
-    const ids = onIce(e.t);
-    return {
-      line: unitOn(foe.lines.forwards, ids),
-      ours: unitOn(sheet.lines.forwards, ids),
-      pair: unitOn(sheet.lines.defence, ids),
-    };
-  });
+  // During a change two lines can both have two skaters out. Count each qualifying
+  // line once per chance, without giving the earlier line priority.
+  const faced = even.map((e) => onIce(e.t));
   const theirs = foe.lines.forwards
-    .map((_, k) => ({ k, list: faced.filter((f) => f.line === k) }))
+    .map((line, k) => ({ k, list: faced.filter((ids) => together(line, ids)) }))
     .sort((a, b) => b.list.length - a.list.length)[0];
   if (even.length >= 5 && theirs.list.length >= 3 && theirs.list.length >= even.length * 0.45) {
-    const count = (key: "ours" | "pair", n: number) =>
-      Array.from({ length: n }, (_, u) => theirs.list.filter((f) => f[key] === u).length);
-    const pairs = count("pair", sheet.lines.defence.length),
+    const count = (unit: string[]) => theirs.list.filter((ids) => together(unit, ids)).length;
+    const pairs = sheet.lines.defence.map(count),
       worst = pairs.indexOf(Math.max(...pairs));
-    const lines = count("ours", sheet.lines.forwards.length).slice(0, 3);
+    const lines = sheet.lines.forwards.slice(0, 3).map(count);
     // Of the first three lines, the one that was out for the fewest.
     const send = lines.indexOf(Math.min(...lines));
     add(

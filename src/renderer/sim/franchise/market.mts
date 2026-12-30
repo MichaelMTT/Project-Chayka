@@ -1221,8 +1221,8 @@ export function swap(l: League, d: Deal) {
   if (d.clubs.includes(l.user)) tell(l, "Trade", "Trade completed", line + ".");
   for (const id of d.clubs) {
     const club = clubOf(l, id);
-    // The user's saved lines stay, so a hurt player comes back to the same spot after a trade.
-    if (id !== l.user || !club.lines) club.lines = repairLines(l, club).lines;
+    // Keep both the user's saved spots and the choice to delegate (null) through a trade.
+    if (id !== l.user) club.lines = repairLines(l, club).lines;
   }
   const moved = new Set(d.players.flat());
   l.waives = l.waives.filter((w) => !moved.has(w.playerId));

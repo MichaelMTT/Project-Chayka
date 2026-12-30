@@ -281,3 +281,78 @@ test("other clubs mend old lines with a defenseman at forward, and the user's st
   assert.ok(mended.defence.flat().includes(theirs));
   assert.equal(x.repairLines(l, own).lines.forwards[3][2], ours);
 });
+
+test("#195 Best lines reserves capable centres before filling the wings", async () => {
+  const x = await load(),
+    l = make(x, 195),
+    club = x.clubOf(l, l.user),
+    front = x.roster(l, l.user).filter(forward);
+  front.forEach((p, i) => {
+    p.position = i < 4 ? "C" : i % 2 ? "RW" : "LW";
+    delete p.alternate;
+    for (const k of Object.keys(p.ratings)) p.ratings[k] = i === 0 ? 81 : i === 4 ? 95 : 74;
+    p.ratings.faceoffs = i === 0 ? 90 : i === 4 ? 30 : i < 4 ? 81 : 52;
+  });
+  const [centre, second, third, fourth, wing] = front;
+  assert.ok(x.overall(wing) > x.overall(centre));
+  assert.ok(x.fit(wing, "C") > x.fit(centre, "C"), "raw position overall favors the winger");
+  const check = () => {
+    const lines = x.bestLines(l, club);
+    assert.deepEqual(x.lineProblems(l, l.user, lines), []);
+    assert.equal(lines.forwards[0][0], wing.id);
+    assert.deepEqual(
+      lines.forwards.map((line) => line[1]),
+      [centre.id, second.id, third.id, fourth.id],
+    );
+  };
+  check();
+  centre.position = "RW";
+  centre.alternate = "C";
+  check();
+  // The next centre is also a better winger than the depth players. Keep him for line two.
+  for (const k of Object.keys(second.ratings)) second.ratings[k] = 79;
+  check();
+  // Even a listed centre needs some ability on the draw.
+  wing.alternate = "C";
+  check();
+});
+
+test("#195 Best lines reconsiders a recovered centre after reload and leaves manual choices alone", async () => {
+  const x = await load(),
+    l = make(x, 195);
+  const club = (n) => x.clubOf(n, n.user);
+  const reopen = (n) => x.checkLeague(JSON.parse(JSON.stringify(n)));
+  const lineup = (n) => {
+    const { lines, players } = x.sheetFor(n, club(n));
+    assert.equal(players.length, 20);
+    assert.equal(new Set(players.map((p) => p.id)).size, 20);
+    assert.deepEqual(x.lineProblems(n, n.user, lines), []);
+    return lines;
+  };
+  const first = x.bestLines(l, club(l)).forwards[0][1];
+  l.players[first].injury = { description: "Knee", until: x.addDays(l.date, 1) };
+  const auto = reopen(x.setLines(l, null));
+  const cover = lineup(auto);
+  assert.ok(!cover.forwards.flat().includes(first));
+  assert.equal(club(x.rosterPlan(auto).after).lines, null);
+  const clubs = [l.user, l.clubs.find((c) => c.id !== l.user).id];
+  const picks = clubs.map((id) => [l.picks.find((pick) => pick.owner === id).id]);
+  const traded = x.trade(
+    auto,
+    { id: "picks", date: l.date, clubs, picks, players: [[], []] },
+    false,
+  );
+  assert.equal(club(traded).lines, null);
+  const manual = structuredClone(cover);
+  manual.forwards[0].reverse();
+  const saved = reopen(x.setLines(auto, manual));
+  assert.deepEqual(lineup(saved), manual);
+  const ids = (n) => x.roster(n, n.user).map((p) => p.id);
+  for (const n of [auto, saved]) {
+    const next = reopen((await x.advance(n, x.quick, "day")).league);
+    assert.equal(next.players[first].injury, null);
+    assert.deepEqual(ids(next), ids(l));
+    if (n === auto) assert.equal(lineup(next).forwards[0][1], first);
+    else assert.deepEqual(lineup(next), manual);
+  }
+});
