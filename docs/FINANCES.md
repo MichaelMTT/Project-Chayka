@@ -12,7 +12,7 @@ New careers with more than 40 games delegate ticket policy by default. Staff cho
 
 Season tickets are locked at camp. Each home date recognizes that share at its original price. Single-game sales use the current policy. Changing the policy cannot revise previous gates. Average regular-season prices and interest affect renewals at the next camp. Playoff dates are sold separately.
 
-The staff budget protects opening commitments. During camp or the regular season the owner can authorize another 0.5% of the cap for staff once per season, with trust of 45 or more and four times the request in cash. Only actual salaries use money. The league's player salary cap is independent.
+The staff budget protects opening commitments. In careers with ticket policies, hockey goals can earn up to 0.5% of the review season’s cap in extra staff authority for the following season. Goal weights and close finishes determine the earned amount. Spending is limited to 0.5% of the current cap and one quarter of cash in reserve, allowing for any separate approved request. A cash shortage can restrict new offers without changing the award, trust or signed contracts. During camp or the regular season the owner can authorize another 0.5% of the cap for staff once per season, with trust of 45 or more and four times the combined request and earned award in cash. Only actual salaries use money. The league's player salary cap is independent.
 
 ## Money
 
@@ -35,19 +35,22 @@ The staff budget protects opening commitments. During camp or the regular season
 
 In new careers with more than 40 games, the owner sets a two or three season direction. Rebuilding clubs pursue a league place. Contending clubs aim for the playoffs or a series win. Building clubs work toward a playoff place by the last year. The owner reviews the club's finish when the agreement expires.
 
-Agree before the first game or let the original terms take effect automatically. Counter once to lower the annual financial target by 2% of that season's cap. This costs two to four trust immediately, depending on involvement. Spending affects both the staff budget and financial target. Patience affects the term and the loss for missed goals. Ambition affects sporting targets. The owner's priority affects goal weights. These are simulation choices.
+The original terms apply automatically at the first game. A single counter costs two to four trust and eases the annual team target for the agreement. The multi-season plan sets the direction. The owner scores hockey goals once after each final. Business results, attendance and ticket choices carry no weight.
 
-Only available young players in a projected lineup who remain eligible through the regular season inform the development target. Game 20, halfway and the deadline generate reports. Only the final settles performance. Close finishes can earn partial credit and winning the championship adds 20 trust. The owner covers deficits without a second charge. There is no separate penalty for falling in the standings or a dismissal.
+- Competitive goals use league finish, playoff qualification or a series win. With one missing centre or defenceman and a veteran option in the system, the owner can ask for a full group at ten minutes each in one fifth of the schedule. Otherwise a second target asks for regular-season wins scaled to the schedule and club direction. With at least 40 games in each schedule and a prior scoring or defensive gap of 0.15 goals per game or more, address the larger weakness instead. Close half the gap to the previous league average, up to 0.20 goals a game.
+- When ready young skaters project into the lineup, a player aged 22 or younger earns one appearance for each regular-season game with meaningful ice time. Forwards need 16 NHL or 15 AHL minutes and defencemen need 21 NHL or 20 AHL minutes. Targets reflect eligible skaters at camp and fall with injury absences. No eligible opportunities means no penalty or reward for that goal.
+- Game 20, halfway and the deadline are progress reports. The staff estimate shows what the current results would earn. Close finishes earn partial credit. The championship adds 20 trust.
+- Loading an earlier career retires active profit and attendance targets without adding new work midseason. Historical reviews remain intact. Missing awards default to zero. Ticket policies persist across camp.
 
 ## Annual reviews in older careers and schedules of 40 games or fewer
 
-At training camp the owner sets three goals: one for the standings or the playoffs, from the strength of your lineup against the others, one for the result, and one for attendance or for games by players of 22 or younger. After the championship final they are judged.
+At training camp the owner sets hockey goals using roster strength, last season’s performance and available young skaters. They are judged after the final.
 
 - Trust, 0 to 100, goes up or down by what each goal is worth. A championship adds 20.
 - A club too weak for the playoffs is asked for one place better than its strength today, and one better than last season.
 - Falling three places or more in the league and missing the playoffs costs 8 trust.
 - Trust sets the staff budget: 3% to 8% of the cap. Hiring above it is refused.
-- An empty bank after the season is filled by the owner and costs 8 trust. Money above 60% of the cap is taken out.
+- An empty bank after the season is filled by the owner without a trust penalty. Money above 60% of the cap is taken out.
 - Nobody is fired over low trust.
 
 ## Older careers
