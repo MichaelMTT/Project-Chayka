@@ -482,7 +482,7 @@ export function rosterFileFrom(l: League): RosterFile {
           weight: estimated ? p.weight : weight,
           birth: p.estimatedBirth ? undefined : p.birth,
           nation: p.nation,
-          potential: p.potential,
+          // A new career generates its own potential. Only a full save carries the hidden value.
           ratings: p.ratings,
           salary: p.contract?.salary,
           years: p.contract?.years,
