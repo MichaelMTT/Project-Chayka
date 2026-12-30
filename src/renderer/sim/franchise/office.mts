@@ -6,7 +6,6 @@ import {
   clamp,
   clubOf,
   daysBetween,
-  hit,
   money,
   quality,
   roster,
@@ -212,12 +211,16 @@ function wages(l: League) {
   let players = 0,
     staff = 0;
   for (const p of Object.values(l.players)) {
-    if (p.contract && p.clubId === l.user)
-      players +=
-        p.status === "minors" && p.contract.minorSalary
-          ? Math.round((p.contract.minorSalary * hit(p)) / p.contract.salary)
-          : hit(p);
-    for (const r of p.contract?.retained ?? []) if (r.clubId === l.user) players += r.amount;
+    const c = p.contract;
+    if (!c) continue;
+    const rate = p.status === "minors" && c.minorSalary ? c.minorSalary : c.salary;
+    let remaining = rate;
+    for (const r of c.retained ?? []) {
+      const share = Math.round((rate * r.amount) / c.salary);
+      if (r.clubId === l.user) players += share;
+      remaining -= share;
+    }
+    if (p.clubId === l.user) players += remaining;
   }
   for (const s of l.staff) if (s.clubId === l.user) staff += s.salary;
   const buyouts = l.dead.reduce((n, d) => n + (d.clubId === l.user ? d.amount : 0), 0);

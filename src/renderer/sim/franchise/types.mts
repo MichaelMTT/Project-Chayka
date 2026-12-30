@@ -63,8 +63,8 @@ export type Clause = {
   /** First season it counts. Left out means now. */
   from?: number;
 };
-export type Contract = {
-  minorSalary?: number;
+export type PayTerms = { minorSalary?: number; oneWay?: true };
+export type Contract = PayTerms & {
   salary: number;
   /** Published opening cap hit before simulation adjustments. Zero marks a simulated deal. */
   openingHit?: number;
@@ -73,7 +73,7 @@ export type Contract = {
   clause?: Clause;
   entry: boolean;
   /** An extension that is signed and starts when this deal ends */
-  next?: { salary: number; years: number; clause?: Clause; promise?: PromiseKind };
+  next?: PayTerms & { salary: number; years: number; clause?: Clause; promise?: PromiseKind };
   /** Clubs that traded the player away and still pay part of the salary, for as long as it runs */
   retained?: { clubId: string; amount: number; years: number }[];
 };
@@ -592,7 +592,7 @@ export type AgentNote = {
   name: string;
 };
 /** An offer by the user to a player, and the answer. See offers.mts. */
-export type PastOffer = {
+export type PastOffer = PayTerms & {
   date: string;
   salary: number;
   years: number;

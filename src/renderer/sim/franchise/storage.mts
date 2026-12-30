@@ -6,7 +6,7 @@ import { validLineLocks } from "./lineLocks.mts";
 import { validNotes } from "./agents.mts";
 import { validAffiliate } from "./affiliateCheck.mts";
 import { validCoach } from "./coach.mts";
-import { validOffers } from "./offers.mts";
+import { validOffers, validPay } from "./offers.mts";
 import { validPastTrades } from "./pastTrades.mts";
 import { validSecondCareers } from "./secondCareers.mts";
 import { economy, hockeyOffice } from "./office.mts";
@@ -396,10 +396,7 @@ export function checkLeague(v: unknown): League {
     !l.affiliate ||
     Object.values(l.players).some((p) => {
       const c = p?.contract;
-      return (
-        c?.minorSalary !== undefined &&
-        (!Number.isSafeInteger(c.minorSalary) || c.minorSalary <= 0 || c.minorSalary >= c.salary)
-      );
+      return !!c && (!validPay(c) || (!!c.next && !validPay(c.next)));
     }) ||
     !Number.isInteger(l.rng) ||
     !/^\d{4}-\d\d-\d\d$/.test(l.date)

@@ -1,8 +1,8 @@
 import { cannotMoveDown } from "./clauses.mts";
-import { available, clubOf, hit, logMove, overall, quality, roster } from "./core.mts";
+import { available, clubOf, logMove, overall, quality, roster } from "./core.mts";
 import { planOf } from "./plans.mts";
 import {
-  buried,
+  recallCost,
   type Kind,
   kindOf,
   needsWaivers,
@@ -83,7 +83,7 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
     const others = all.filter((p) => !staysDown(l, p)),
       farm = others.length ? others : all;
     // Somebody has to play, so an emergency goes before the cap. The page then says what is over.
-    const fits = farm.filter((p) => Math.min(hit(p), buried) <= space);
+    const fits = farm.filter((p) => recallCost(l, p) <= space);
     const list = fits.length ? fits : farm;
     const best =
       list.find((p) => !needsWaivers(l, p) && quality(p) >= quality(list[0]) - close) ?? list[0];

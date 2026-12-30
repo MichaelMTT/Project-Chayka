@@ -16,6 +16,7 @@ import {
   healthy,
   hit,
   logMove,
+  dollars,
   money,
   onReserve,
   onWaivers,
@@ -88,6 +89,20 @@ const change = (l: League, edit: (next: League) => void) => {
 // Salary cap
 /** The most a player in the minors takes off the cap */
 export const buried = 1_150_000;
+// Preserve the legacy deduction where the actual structure is unknown.
+// Explicit terms model flat annual pay, without guarantees or bonuses.
+function loanCharge(l: League, net: number, pay: { minorSalary?: number; oneWay?: true }) {
+  if (!pay.oneWay && pay.minorSalary === undefined) return Math.max(0, net - buried);
+  const limit = l.config.nhlRules ? l.config.minimum + 375_000 : buried;
+  return Math.max(0, Math.min(net, pay.minorSalary ?? net) - limit);
+}
+function affiliateHit(l: League, p: Player, offset = 0) {
+  const c = p.contract;
+  if (!c) return 0;
+  const pay = offset < c.years ? c : c.next;
+  return pay ? loanCharge(l, offset ? laterHit(p, offset) : hit(p), pay) : 0;
+}
+export const recallCost = (l: League, p: Player) => hit(p) - affiliateHit(l, p);
 export function payroll(l: League, clubId: string) {
   const waived = new Set(l.waivers.map((w) => w.playerId)),
     away = addDays(l.date, 24),
@@ -118,7 +133,7 @@ export function payroll(l: League, clubId: string) {
       if (!p.injury || p.injury.until < reserve) count++;
       // Long-term injuries give relief once the player is out for 24 more days.
       if (p.injury && p.injury.until > away) relief += hit(p);
-    } else if (p.status === "club" || p.status === "minors") stash += Math.max(0, hit(p) - buried);
+    } else if (p.status === "club" || p.status === "minors") stash += affiliateHit(l, p);
   }
   const dead = l.dead.reduce((n, d) => n + (d.clubId === clubId ? d.amount : 0), 0);
   const openingAdjustment =
@@ -218,7 +233,7 @@ function signedPayroll(l: League, clubId: string, ahead: number, signed?: Player
     if (p.status === "club") {
       total += laterHit(p, offset);
       if (signed && yearsLeft(p) > offset) signed.push(p);
-    } else if (p.status === "minors") total += Math.max(0, laterHit(p, offset) - buried);
+    } else if (p.status === "minors") total += affiliateHit(l, p, offset);
   }
   return (
     total +
@@ -412,15 +427,59 @@ export function canTalk(l: League, p: Player, clubId: string): string | null {
     return `Talks are off until ${shortDate(l.talks[p.id].until)}.`;
   return null;
 }
-/** A depth free agent can take an affiliate assignment at a separate cash rate. */
+/** A pay structure is separate from a roster move or waiver clearance. */
 export const twoWayEligible = (l: League, p: Player) =>
-  p.status === "free" &&
-  !p.clubId &&
-  healthy(l, p) &&
-  !p.suspension &&
-  quality(p) < rated.regular &&
-  ageOf(l, p) >= 18;
+  entryDeal(p) ||
+  (p.status === "rights" && p.clubId === l.user && !p.contract) ||
+  (p.clubId === l.user && !!p.contract && p.contract.years === 1 && !p.contract.next) ||
+  (p.status === "free" && !p.clubId && healthy(l, p) && !p.suspension && ageOf(l, p) >= 18);
 export const affiliateSalary = (salary: number) => Math.round(salary * 0.25);
+// Game floor in USD. Entry-level ceilings follow Article 9.4 by draft class.
+export const affiliateMinimum = 60_000;
+export function affiliateMaximum(p: Player, salary: number) {
+  const draft = p.drafted?.year ?? 2026;
+  const limit =
+    draft <= 2021
+      ? 80_000
+      : draft <= 2023
+        ? 82_500
+        : draft <= 2025
+          ? 85_000
+          : draft <= 2027
+            ? 87_500
+            : draft <= 2029
+              ? 90_000
+              : 92_500;
+  return Math.min(salary - 1, entryDeal(p) ? limit : Infinity);
+}
+function payTerms(p: Player, offer: Terms): { minorSalary?: number; oneWay?: true } {
+  const entry = entryDeal(p);
+  if (
+    offer.twoWay !== undefined &&
+    (typeof offer.twoWay !== "boolean" || !Number.isSafeInteger(offer.salary))
+  )
+    throw Error("Choose a contract type.");
+  if (entry && offer.twoWay === false) throw Error("Entry contracts are two-way.");
+  if (!entry && !offer.twoWay) {
+    if (offer.minorSalary !== undefined) throw Error("Choose two-way to set affiliate pay.");
+    return offer.twoWay === false ? { oneWay: true } : {};
+  }
+  const max = affiliateMaximum(p, offer.salary);
+  const minorSalary =
+    offer.minorSalary === undefined
+      ? entry
+        ? max
+        : Math.max(affiliateMinimum, affiliateSalary(offer.salary))
+      : offer.minorSalary;
+  if (!Number.isSafeInteger(minorSalary) || minorSalary < affiliateMinimum || minorSalary > max)
+    throw Error(
+      "AHL salary must be between " + dollars(affiliateMinimum) + " and " + dollars(max) + ".",
+    );
+  return { minorSalary };
+}
+export function payText(t: { minorSalary?: number; oneWay?: true }) {
+  return t.minorSalary ? "two-way, " + dollars(t.minorSalary) + " AHL" : t.oneWay ? "one-way" : "";
+}
 
 export function offerContract(
   l: League,
@@ -444,10 +503,16 @@ export function offerContract(
   if (offer.promise && (entry || !promiseKinds(p).includes(offer.promise)))
     throw Error("That cannot be promised to this player.");
   const cap = payroll(l, clubId);
-  if (offer.twoWay) {
-    if (!twoWayEligible(l, p) || offer.promise || offer.clause)
-      throw Error("Choose an unsigned depth player without a promise or clause.");
-    if (Math.max(0, offer.salary - buried) > cap.space)
+  const pay = payTerms(p, offer);
+  // Keep the earlier shorthand for callers that did not specify an affiliate rate or destination.
+  const assign =
+    offer.assign ?? (!!offer.twoWay && !extension && !entry && offer.minorSalary === undefined);
+  if (offer.twoWay && (!twoWayEligible(l, p) || offer.promise || offer.clause))
+    throw Error("Two-way terms require an eligible player without a promise or clause.");
+  if (typeof assign !== "boolean" || (assign && (!offer.twoWay || extension || entry)))
+    throw Error("Choose an eligible free agent for assignment.");
+  if (assign) {
+    if (loanCharge(l, offer.salary, pay) > cap.space)
       throw Error("Clear cap space for the affiliate charge.");
   } else if (!extension && !entry) {
     if (offer.salary > cap.space)
@@ -464,6 +529,7 @@ export function offerContract(
     boundsFor(l, p, ask),
   );
   const said = {
+    ...pay,
     salary: offer.salary,
     years: offer.years,
     ...(offer.clause && { clause: offer.clause }),
@@ -473,11 +539,7 @@ export function offerContract(
     return {
       league: change(l, (n) => {
         sign(n, n.players[playerId], clubId, offer, extension);
-        if (offer.twoWay) {
-          const player = n.players[playerId];
-          player.contract!.minorSalary = affiliateSalary(offer.salary);
-          toMinors(n, player);
-        }
+        if (assign) toMinors(n, n.players[playerId]);
         noteTalks(n, n.players[playerId], r, entry);
         recordOffer(n, playerId, { ...said, answer: "accept" });
       }),
@@ -486,7 +548,13 @@ export function offerContract(
   // The same value on the player's favourite term, and on the term that was offered.
   const { promise: vow } = offer;
   const at = (years: number, clause?: Terms["clause"]): Terms => ({
-    salary: Math.max(l.config.minimum, salaryFor(ask, r.talk.at!, years, clause, entry, vow)),
+    ...(offer.twoWay !== undefined && { twoWay: offer.twoWay }),
+    ...(pay.minorSalary && { minorSalary: pay.minorSalary, assign }),
+    salary: Math.max(
+      l.config.minimum,
+      (pay.minorSalary ?? 0) + 1,
+      salaryFor(ask, r.talk.at!, years, clause, entry, vow, pay.minorSalary),
+    ),
     years,
     ...(clause && { clause }),
     ...(vow && { promise: vow }),
@@ -527,7 +595,7 @@ export function offerContract(
     if (same.salary <= maxSalary(l)) options.push(same);
   }
   const say = (t: Terms) =>
-    `${money(t.salary)} for ${t.years} year${t.years > 1 ? "s" : ""}${t.clause ? ` with a ${clauseNames[t.clause].toLowerCase()}` : ""}`;
+    `${money(t.salary)} ${t.minorSalary ? "NHL / " + dollars(t.minorSalary) + " AHL " : ""}for ${t.years} year${t.years > 1 ? "s" : ""}${t.clause ? ` with a ${clauseNames[t.clause].toLowerCase()}` : ""}`;
   return {
     league,
     reply: {
@@ -551,7 +619,12 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
   const clause =
     offer.clause &&
     makeClause(l, p, offer.clause, extension ? contractSeason(l) + p.contract!.years : undefined);
-  const deal = { salary: offer.salary, years: offer.years, ...(clause && { clause }) };
+  const deal = {
+    ...payTerms(p, offer),
+    salary: offer.salary,
+    years: offer.years,
+    ...(clause && { clause }),
+  };
   if (extension) p.contract!.next = { ...deal, ...(offer.promise && { promise: offer.promise }) };
   else p.contract = { ...deal, entry };
   if (l.config.nhlRules && !p.firstDeal)
@@ -568,7 +641,7 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
   l.hearings = l.hearings.filter((h) => h.playerId !== p.id);
   l.sheets = l.sheets.filter((s) => s.playerId !== p.id);
   if (l.bids) l.bids = l.bids.filter((b) => b.playerId !== p.id);
-  const text = `${p.name}, ${offer.years} year${offer.years > 1 ? "s" : ""} at ${money(offer.salary)}`;
+  const text = `${p.name}, ${offer.years} year${offer.years > 1 ? "s" : ""} at ${money(offer.salary)}${payText(deal) ? ", " + payText(deal) : ""}`;
   logMove(l, extension ? "Extension" : "Signing", text, clubId);
   if (clubId === l.user)
     tell(l, "Contract", `${p.name} ${extension ? "extends" : "signs"}`, text + ".", p.id);
@@ -663,8 +736,7 @@ export function callUp(l: League, playerId: string) {
     throw Error(`${p.name} is hurt. An injured player stays with the affiliate until healthy.`);
   const cap = payroll(l, l.user);
   if (cap.count >= l.config.roster) throw Error("Your roster is full.");
-  if (hit(p) > cap.space + Math.max(0, hit(p) - buried))
-    throw Error("There is not enough cap space.");
+  if (recallCost(l, p) > cap.space) throw Error("There is not enough cap space.");
   return change(l, (n) => {
     n.players[playerId].status = "club";
     logMove(n, "Recall", `${p.name} recalled`, n.user);
@@ -1117,9 +1189,9 @@ export function judge(l: League, d: Deal): Verdict {
       );
       if (mine)
         canGoDown(after, owner)
-          .filter((p) => !incoming.has(p.id) && Math.min(hit(p), buried) >= over)
+          .filter((p) => !incoming.has(p.id) && recallCost(after, p) >= over)
           .slice(0, 2)
-          .forEach((p) => down(p, ` to save ${money(Math.min(hit(p), buried))}`));
+          .forEach((p) => down(p, ` to save ${money(recallCost(after, p))}`));
     }
     const nets = readyGoalies(after, owner).length;
     if (nets < 2 && nets < readyGoalies(l, owner).length) {
@@ -1747,10 +1819,18 @@ export function dealText(l: League, p: Player): string {
   const age = ageOf({ ...l, date: `${ends}-06-30` }, p);
   return [
     `${money(hit(p))} × ${c.years} year${c.years > 1 ? "s" : ""}`,
-    ...(c.next ? [`then ${money(c.next.salary)} × ${c.next.years}`] : []),
+    ...(payText(c)
+      ? [dollars(c.salary) + " NHL, " + payText(c)]
+      : c.openingHit
+        ? ["affiliate rate unknown"]
+        : []),
+    ...(c.next
+      ? [
+          `then ${money(c.next.salary)} x ${c.next.years}${payText(c.next) ? ", " + payText(c.next) : ""}`,
+        ]
+      : []),
     `ends ${ends}, ${age < 27 ? "restricted" : "unrestricted"}`,
     ...(c.entry ? ["entry level"] : []),
-    ...(c.minorSalary ? ["two-way · " + money(c.minorSalary) + " with the affiliate"] : []),
     ...(c.clause ? [clauseText(l, p).replace(/^\w/, (x) => x.toLowerCase())] : []),
     ...(c.retained ?? []).map((r) => `${clubOf(l, r.clubId).short} pay ${money(r.amount)}`),
   ].join(", ");

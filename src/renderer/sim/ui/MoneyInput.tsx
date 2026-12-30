@@ -79,7 +79,18 @@ export function MoneyInput({
         }}
       >
         <option value="">Amounts</option>
-        {[...new Set([min, ...stops, max])]
+        {[
+          ...new Set([
+            min,
+            ...(label === "AHL salary"
+              ? [
+                  75_000, 85_000, 87_500, 90_000, 100_000, 125_000, 150_000, 200_000, 250_000,
+                  350_000, 500_000,
+                ]
+              : stops),
+            max,
+          ]),
+        ]
           .filter((v) => v >= min && v <= max)
           .sort((a, b) => a - b)
           .map((v) => (
