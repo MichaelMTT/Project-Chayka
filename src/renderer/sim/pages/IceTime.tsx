@@ -1,5 +1,13 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { instructionChoices, type Instruction, type Lines } from "../engine/contract.mts";
+import {
+  minutesCoach,
+  previewMinutes,
+  applyMinutes,
+  type MinutesReview,
+} from "../franchise/minutesAdvice.mts";
+import { coach } from "../ui/store";
+import "./lineupPresets.css";
 import { clubOf } from "../franchise/core.mts";
 import {
   forgetIce,
@@ -78,6 +86,7 @@ export function IceTime({
   return (
     <>
       <div className="fx-actions">
+        <MinutesAdvice l={l} />
         <button
           disabled={!own}
           onClick={() =>
@@ -217,6 +226,107 @@ export function IceTime({
         </Panel>
         <Spotlight l={l} p={l.players[seen] ?? rows[0].p} />
       </Grid>
+    </>
+  );
+}
+
+/** One requested review. Escape and Decline dismiss it without issuing a coaching order. */
+function MinutesAdvice({ l }: { l: League }) {
+  const staff = minutesCoach(l);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [review, setReview] = useState<MinutesReview | null>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const open = review !== undefined;
+  useLayoutEffect(() => {
+    const d = dialog.current,
+      button = trigger.current;
+    if (!open || !d) return;
+    d.showModal();
+    return () => {
+      d.close();
+      button?.focus({ preventScroll: true });
+    };
+  }, [open]);
+  if (!staff) return null;
+  const close = () => setReview(undefined);
+  return (
+    <>
+      <button ref={trigger} aria-haspopup="dialog" onClick={() => setReview(previewMinutes(l))}>
+        Review minutes
+      </button>
+      {open && (
+        <dialog
+          className="lineup-presets"
+          ref={dialog}
+          aria-labelledby="minutes-title"
+          onKeyDown={(e) => e.stopPropagation()}
+          onCancel={close}
+        >
+          <header>
+            <h2 id="minutes-title">Assistant coach · {staff.name}</h2>
+            <button onClick={close}>{review ? "Decline" : "Close"}</button>
+          </header>
+          <div className="preset-overview" tabIndex={0}>
+            {review ? (
+              <>
+                <p>
+                  Set <b>{l.players[review.playerId]?.name}</b> to <b>More</b> at even strength.{" "}
+                  Projected ice time rises from <b>{mmss(review.changes[0].before)}</b> to{" "}
+                  <b>{mmss(review.changes[0].after)}</b> per game.{" "}
+                  {!!review.promised && "Minutes promised · " + review.promised + ". "}
+                  {!!review.planned && "Development target · " + review.planned + " minutes."}
+                </p>
+                <p>
+                  Extra shifts come from teammates. Lines, locks and special teams stay as set.
+                  These targets are estimates for an average game.
+                </p>
+                <table aria-label="Projected minutes for affected skaters">
+                  <thead>
+                    <tr>
+                      <th>Skater</th>
+                      <th>Unit</th>
+                      <th>Current</th>
+                      <th>Proposed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {review.changes.map((r) => (
+                      <tr key={r.id}>
+                        <th scope="row">{l.players[r.id]?.name ?? "Unavailable"}</th>
+                        <td>{r.unit}</td>
+                        <td>{mmss(r.before)}</td>
+                        <td>{mmss(r.after)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <p>
+                No single change recommended. I look for a minutes promise or development target
+                that extra shifts could meet without changing lines, overriding your orders or
+                leaving a teammate short.
+              </p>
+            )}
+          </div>
+          {review && (
+            <footer>
+              <span>
+                Resets recent averages. The order stays until you change it. Choose Normal to undo.
+              </span>
+              <button
+                className="primary"
+                onClick={() => {
+                  coach(l, (n) => applyMinutes(n, review), "Even-strength order updated.");
+                  close();
+                }}
+              >
+                Apply order
+              </button>
+            </footer>
+          )}
+        </dialog>
+      )}
     </>
   );
 }
