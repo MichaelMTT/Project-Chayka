@@ -100,3 +100,19 @@ actions use keyboard input without scripted focus or clicks.
 No renderer console errors or calendar alerts. This covers the
 assistant draft path and calendar progression, without manual picks
 or contract negotiations. Native Windows remains unchecked.
+
+## Windows recovery checks at 72c650754b926c386d13f912507b07f3d5ab6d11
+
+Windows 10.0.26300, Electron 45.8.2, Vite renderer, disposable profiles only. The Windows harness used hidden windows for the four Electron scenarios above. A separate child process exercised an interrupted app exit.
+
+| Scenario | Observed result |
+|---|---|
+| saveAbort | An explicit transaction abort on April 19 showed the interrupted-storage warning. The committed April 18 career and backup reopened intact. |
+| saveRestart | A renderer crash during the April 20 write left April 19 committed. Restore stopped on a failed safety write, then recovered April 18 and retained April 19. A damaged record recovered from its safety copy. |
+| Whole app | Start with the saveRestart fixture. After the April 19 commit, write the serialized career and backup stores to the disposable profile. Hold the next transaction open by issuing successive count requests after the April 20 put succeeds. Signal the parent and terminate only its dedicated Electron child. Open the same profile in a new process. Both stores matched the checkpoint before Continue and after Continue and Save. |
+| keyboardSummer | Restored an earlier copy and used keyboard input through the assistant draft, free agency and camp. Saved and reopened October 7, 2027. |
+| sortedBack | At 1024×768, Wings, Player ascending, page 2 of 3 with 127 results. All 50 rows matched on return. The highlighted Mathieu Desrosiers button kept focus, hit target and 735 px scroll offset. Mouse reopen also passed. |
+
+A hidden window initially lacked document focus, so the row did not highlight. For this run enable Chromium focus emulation on the disposable window and wait for the navigation frame to move focus to Back and then back to the visible highlighted row. Retain the original assertions. The fixed delay alone was unreliable in the hidden window.
+
+These simulated interruptions cover the requested disposable-career cases. Physical power loss, actual disk exhaustion and a visible installed-game session were outside this run.
