@@ -1,4 +1,5 @@
 import {
+  activeRosters,
   ageOn,
   ageOf,
   available,
@@ -14,7 +15,7 @@ import {
 import { seasonDates } from "./create.mts";
 import { trait } from "./form.mts";
 import { divisionPairs } from "./postseason.mts";
-import { strength } from "./lift.mts";
+import { rosterStrength } from "./lift.mts";
 import { standings } from "./records.mts";
 import type { Game, Goal, League, Office, Ledger } from "./types.mts";
 
@@ -447,9 +448,10 @@ export function reviewChange(l: League, g: Goal) {
 /** Three goals for a season, from what the club looks able to do on the day they are set */
 export function setGoals(l: League) {
   const o = (l.office ??= officeOf(l));
+  const teams = activeRosters(l);
   const place =
     l.clubs
-      .map((c) => ({ id: c.id, v: strength(l, c.id) }))
+      .map((c) => ({ id: c.id, v: rosterStrength(teams.get(c.id)!) }))
       .sort((a, b) => b.v - a.v)
       .findIndex((c) => c.id === l.user) + 1;
   const spots = l.config.playoffClubs,

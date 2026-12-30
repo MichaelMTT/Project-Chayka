@@ -51,6 +51,13 @@ export const clubName = (c: Club) => (c.city + " " + c.nickname).trim();
 export const clubOf = (l: League, id: string | null) => l.clubs.find((c) => c.id === id)!;
 export const roster = (l: League, clubId: string, status: Player["status"] = "club") =>
   Object.values(l.players).filter((p) => p.clubId === clubId && p.status === status);
+/** Group the active rosters in player order for work that visits every club. */
+export function activeRosters(l: League) {
+  const teams = new Map(l.clubs.map((c) => [c.id, [] as Player[]]));
+  for (const p of Object.values(l.players))
+    if (p.status === "club" && p.clubId !== null) teams.get(p.clubId)?.push(p);
+  return teams;
+}
 export const expiringContracts = (l: League, clubId: string) =>
   roster(l, clubId).filter((p) => yearsLeft(p) === 1).length;
 /** Everyone on the roster counts, also a player on injured reserve. */
