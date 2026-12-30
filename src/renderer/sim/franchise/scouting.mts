@@ -163,6 +163,8 @@ export function scoutSecondOpinions(l: League) {
     return { ...status, reason: "Second opinions start with the next draft class." };
   if (Object.hasOwn(l.scouting.assigned, scout.id))
     return { ...status, reason: "This scout is following your manual assignment." };
+  if (visits.some((visit) => visit.date === l.date))
+    return { ...status, reason: "The delegated scouting visit was already used today." };
   const target = secondOpinionTarget(l, scout.id);
   if (!target)
     return {

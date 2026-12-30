@@ -1705,6 +1705,13 @@ body:has(.management) #root button.primary:hover:not(:disabled) {
 .fx-crown-mvp strong {
   font: 800 1.6rem/1.05 var(--bl-display);
 }
+.fx-mvp-rule {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
 .fx-crown-rounds {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
