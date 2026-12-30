@@ -1,3 +1,4 @@
+import { JobInvitation } from "./JobInvitation";
 import type { ReactNode } from "react";
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
@@ -50,6 +51,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
             : "Sets goals at training camp and judges them after the final."
         }
       />
+      <JobInvitation l={l} />
       <Grid cols="minmax(16rem,1fr) minmax(0,2.4fr)">
         <Panel title="Trust in you">
           <div className="fx-fill fx-trustbox">

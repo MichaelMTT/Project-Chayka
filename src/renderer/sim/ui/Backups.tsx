@@ -8,6 +8,7 @@ import { fail, goBackTo } from "./store";
 const why = {
   calendar: "",
   replaced: ", before a file replaced it",
+  appointment: ", before changing clubs",
   converted: ", as the earlier version of Project Chayka left it",
   restored: ", before going back to a copy",
 };

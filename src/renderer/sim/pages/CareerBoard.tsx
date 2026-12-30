@@ -1,11 +1,16 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArrowLeft, ArrowUpRight, ChevronRight, History, Trophy } from "lucide-react";
 import {
-  aggregateCareer,
-  type CareerDevelopment,
-  type CareerDraft,
-  type CareerRecord,
-  type CareerSeason,
+  careerBoardClubs,
+  careerBoardSnapshot,
+  careerBoardTotals,
+  careerStoryClub,
+} from "../franchise/careerBoardScope.mts";
+import type {
+  CareerDevelopment,
+  CareerDraft,
+  CareerRecord,
+  CareerSeason,
 } from "../franchise/careerMetrics.mts";
 import { DrawnFace } from "../ui/DrawnFace";
 import { ageAt } from "../franchise/coach.mts";
@@ -26,7 +31,7 @@ type Props = {
   onForget: (id: string) => void;
   onReset: () => void;
 };
-type Totals = ReturnType<typeof aggregateCareer>;
+type Totals = ReturnType<typeof careerBoardTotals>;
 
 const pct = (n: number | null) => (n === null ? "—" : (100 * n).toFixed(1) + "%");
 const count = (n: number, noun: string) => n + " " + noun + (n === 1 ? "" : "s");
@@ -132,7 +137,7 @@ function PlayerStory({
 }) {
   const league = story && leagues.get(story.careerId);
   const p = story && league?.players[story.playerId];
-  const club = story && entries.get(story.careerId)?.snapshot.clubName;
+  const club = story && careerStoryClub(entries.get(story.careerId)?.snapshot, story);
   const content = (
     <>
       <span className="cb-label">{title}</span>
@@ -180,7 +185,7 @@ function PlayerStory({
     <button
       className="cb-card cb-story"
       onClick={() => onOpen(story.careerId, story.playerId)}
-      title={"Open " + story.playerName + " in the " + club + " save"}
+      title={"Open " + story.playerName + " in this career"}
     >
       {content}
     </button>
@@ -380,15 +385,27 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
   }
   const selectedGM = managers.has(profile) ? profile : "";
   const owned = selectedGM ? entries.filter((e) => e.gmId === selectedGM) : entries;
-  const clubs = [...new Set(owned.map((e) => e.snapshot.clubName))].sort();
+  const clubs = [...new Set(owned.flatMap((e) => careerBoardClubs(e.snapshot)))].sort();
   const team = clubs.includes(club) ? club : "";
-  const choices = owned.filter((e) => !team || e.snapshot.clubName === team);
-  const eras = [...new Set(choices.flatMap((e) => e.snapshot.seasons.map((s) => s.era)))];
+  const eras = [
+    ...new Set(
+      owned.flatMap(({ snapshot }) =>
+        snapshot.seasons.filter((s) => !team || s.clubName === team).map((s) => s.era),
+      ),
+    ),
+  ];
   const rule = eras.find((x) => x === era);
-  const filtered = choices.filter((e) => !rule || e.snapshot.seasons.some((s) => s.era === rule));
+  const filters = { club: team, era: rule };
+  const filtered = owned.flatMap((e) => {
+    const view = careerBoardSnapshot(e.snapshot, filters);
+    return view ? [{ ...e, visibleSeasons: view.seasons.length }] : [];
+  });
   const selected = filtered.find((e) => e.id === career);
   const scope = selected ? [selected] : filtered;
-  const t = aggregateCareer(scope.map((e) => e.snapshot));
+  const t = careerBoardTotals(
+    scope.map((e) => e.snapshot),
+    filters,
+  );
   const current = selected && leagues.get(selected.id);
   const manager = current?.gm ?? current?.coach;
   const organization = current?.clubs.find((c) => c.id === selected?.snapshot.clubId);
@@ -478,7 +495,7 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
               <History aria-hidden />
               {team || rule || selectedGM ? "Matching careers" : "All careers"} · {filtered.length}
             </button>
-            {filtered.map(({ id, snapshot: s, status, legacy }) => {
+            {filtered.map(({ id, snapshot: s, status, legacy, visibleSeasons }) => {
               const league = leagues.get(id);
               const c = league?.clubs.find((c) => c.id === s.clubId);
               return (
@@ -497,7 +514,7 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
                       league?.coach && <span>Legacy GM · {league.coach.name}</span>
                     )}
                     <span>
-                      {s.startYear} start · {count(s.seasons.length, "season")}
+                      {s.startYear} start · {count(visibleSeasons, "season")}
                     </span>
                     <span>{longDate(s.date)}</span>
                     {s.commissioner && <span>Commissioner</span>}
@@ -545,7 +562,7 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
               <h2 aria-live="polite">
                 {manager
                   ? (current?.gm ? "GM · " : "Legacy GM · ") + manager.name
-                  : (selected?.snapshot.clubName ?? "Career totals")}{" "}
+                  : team || selected?.snapshot.clubName || "Career totals"}{" "}
                 <span>{count(t.seasonsManaged, "season")} managed</span>
               </h2>
               {selected && (

@@ -671,6 +671,7 @@ export type League = {
   source: { kind: "original" | "import"; label: string; statement?: string };
   engine: EngineInfo["id"];
   rng: number;
+  employment?: import("./jobTransfer.mts").EmploymentFile;
   user: string;
   /** Starting year of the current season */
   season: number;

@@ -11,7 +11,7 @@ export type Backup = {
   /** When the copy was made, in milliseconds */
   made: number;
   /** `converted` is the career as an earlier version left it. */
-  why: "calendar" | "replaced" | "restored" | "converted";
+  why: "calendar" | "replaced" | "restored" | "converted" | "appointment";
   league: League;
 };
 export type BackupInfo = Omit<Backup, "league">;
