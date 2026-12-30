@@ -448,7 +448,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               {category === "Picks" ? (
                 f.picked.search ? (
                   <>
-                    No picks match “{f.picked.search}”.
+                    No draft picks found for “{f.picked.search}”.
                     <button
                       onClick={(event) => {
                         event.currentTarget
