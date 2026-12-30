@@ -93,6 +93,7 @@ const FOLLOW_FAR = 0.65;
 const HURRY = 0.95;
 const CRUISE = 0.78;
 const HURRY_GRIP = 18;
+const SKATER_GRIP = 19;
 /** Feet at which a skater without a job on the puck goes around another, and how firmly */
 const NEAR = 7;
 const ASIDE = 0.8;
@@ -1993,7 +1994,17 @@ export class LiveMatch {
       ) {
         if (x >= NET - 20 && Math.abs(p.y) < 10) this.shoot(p, t, press, false);
         else {
-          this.aim = [84, p.y * d * 0.35];
+          // Leave a stopping distance in front of the keeper. The steering
+          // controller slows on approach and the skater still carries momentum.
+          const stop = (speed * speed) / (2 * SKATER_GRIP);
+          const slot = clamp(foe.goalie.x * d - stop, NET - 18, NET - 10);
+          this.aim = [slot, p.y * d * 0.35];
+          // Already too close to slow down? Read the angle and pursuit again
+          // before the puck reaches the crease, without forcing a shot.
+          if (x + stop >= NET - 8) {
+            const ticks = Math.floor(((NET - 8 - x) / speed) * TICKS);
+            this.decide = Math.min(this.decide, this.tick + Math.max(1, ticks));
+          }
         }
         return true;
       }
@@ -3003,7 +3014,7 @@ export class LiveMatch {
               : EASE_OWN
             : p.held
               ? HURRY_GRIP
-              : 19,
+              : SKATER_GRIP,
         );
         crowd[n++] = p;
       }

@@ -17,17 +17,21 @@ const side = new Map(s.teams.flatMap((team, i) => team.players.map((p) => [p.id,
 const goalies = new Set(
   s.teams.flatMap((team) => team.players.filter((p) => p.position === "G").map((p) => p.id)),
 );
+const rush = process.argv.includes("--rush-base");
 const prior = process.argv.includes("--prior");
 const bench = process.argv.includes("--bench");
 const engine =
-  prior || bench
-    ? () => engineFor({ id: "blue-line-live", version: prior ? "0.19.0" : "0.20.0" })
+  prior || bench || rush
+    ? () =>
+        engineFor({ id: "blue-line-live", version: rush ? "0.23.0" : prior ? "0.19.0" : "0.20.0" })
     : current;
-const proto = prior
-  ? (await import("../src/renderer/sim/engine/frozen/live-0.19.0/live.mts")).LiveMatch.prototype
-  : bench
-    ? (await import("../src/renderer/sim/engine/frozen/live-0.20.0/live.mts")).LiveMatch.prototype
-    : Current.prototype;
+const proto = rush
+  ? (await import("../src/renderer/sim/engine/frozen/live-0.23.0/live.mts")).LiveMatch.prototype
+  : prior
+    ? (await import("../src/renderer/sim/engine/frozen/live-0.19.0/live.mts")).LiveMatch.prototype
+    : bench
+      ? (await import("../src/renderer/sim/engine/frozen/live-0.20.0/live.mts")).LiveMatch.prototype
+      : Current.prototype;
 const tails = new Map();
 function measure(m, t, p, q, start) {
   const x = (t.i ? 1 : -1) * [27, 17.5, 8, 22, 12.5][p.slot];

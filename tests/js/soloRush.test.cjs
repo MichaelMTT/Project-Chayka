@@ -55,3 +55,44 @@ test("an arriving support skater or closing defender keeps the pass available", 
   Object.assign(foe.ice[0], { x: 63, vx: 26 });
   assert.equal(match.alone(p, 1, t, foe), false);
 });
+
+test("#218 solo drives reassess in front of the goalie in both directions", async () => {
+  const { LiveMatch: Prior } = await import(sim + "engine/frozen/live-0.23.0/live.mts");
+  const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
+  const input = await setup();
+  for (const [seed, entry, tick, id, solo] of [
+    [7001, "Carry in", 34785, "p709", true],
+    [7003, "Dump and chase", 24749, "p701", false],
+  ]) {
+    // Replay independently so the current decision cannot mutate the control.
+    for (const current of [false, true]) {
+      const previous = new Prior({ ...structuredClone(input), seed }, false);
+      previous.setTactics(0, { ...input.teams[0].tactics, entry });
+      previous.run(tick - 1, () => {});
+      const game = current
+        ? Object.assign(new LiveMatch(previous.setup, false), previous)
+        : previous;
+      game.run(tick, () => {});
+      const p = game.holder;
+      assert.equal(p.id, id);
+      const d = game.dir(p.i);
+      const foe = game.teams[1 - p.i];
+      assert.ok(game.decide > tick && game.decide <= tick + 15);
+      game.run(game.decide, () => {});
+      assert.equal(game.teams[0].tactics.entry, entry);
+      if (!current) {
+        assert.ok(p.x * d > 89);
+        assert.equal(game.flight?.kind, "pass");
+        continue;
+      }
+      assert.ok((foe.goalie.x - p.x) * d > 4);
+      assert.equal(game.alone(p, d, game.teams[p.i], foe), solo);
+      if (solo) {
+        assert.equal(game.flight?.kind, "shot");
+        assert.ok(game.flight.breakaway);
+      } else {
+        assert.equal(game.flight?.kind, "pass");
+      }
+    }
+  }
+});
