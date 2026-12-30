@@ -137,6 +137,27 @@ async function test() {
   rights.name = "Emil Northwind";
   prospect.name = "Cole Ravenswick";
   goalie.name = "Lars Elmstead";
+  Object.assign(goalie, {
+    status: "rights",
+    clubId: l.user,
+    drafted: { year: l.season, round: 3, overall: 18, clubId: l.user },
+  });
+  const file = path.join(data, "players.csv");
+  const csv = fs
+    .readFileSync(file, "utf8")
+    .replace("team,legend", "team,legend,career_id,career_player_id,career_season");
+  const listing = (p, id, league, team) =>
+    [id, ...p.name.split(" "), p.birth, p.position, league, team, 0, l.id, p.id, l.season].join(
+      ",",
+    );
+  fs.writeFileSync(
+    file,
+    csv +
+      "\n" +
+      listing(rights, 801, "OHL", teams[0]) +
+      "\n" +
+      listing(goalie, 802, "SHL", teams[7]),
+  );
   await load();
   await run(`await new Promise((resolve,reject)=>{
  const req=indexedDB.open("project-chayka",1);
@@ -196,17 +217,45 @@ async function test() {
     ["unsigned", rights],
     ["prospect", prospect],
     ["goalie", goalie],
+    ["assigned", rights],
   ]) {
+    if (label === "assigned") {
+      const { sign } = await import("../../src/renderer/sim/franchise/market.mts");
+      const prior = structuredClone(l.world.stats[rights.id]);
+      sign(l, rights, l.user, { salary: l.config.minimum, years: 3 });
+      assert.equal(rights.status, "minors");
+      l.date = "2027-03-28";
+      playWorld(l);
+      assert.deepEqual(l.world.stats[rights.id], prior);
+      await run(`await new Promise((resolve,reject)=>{
+      const req=indexedDB.open("project-chayka",1);
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").put(${JSON.stringify(l)});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
+      await load();
+      await run('await press("Continue")');
+    }
     const result = await run(
       `const inp=document.querySelector('input[aria-label="Find a player or team"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(inp,${JSON.stringify(p.name)});inp.dispatchEvent(new Event("input",{bubbles:true}));const target=()=>[...document.querySelectorAll(".quick section button")].find(b=>b.querySelector("strong")?.textContent===${JSON.stringify(p.name)});await until(()=>target());target().click();await until(()=>document.querySelector("main")?.innerText.includes(${JSON.stringify(p.name)})&&document.querySelector("[data-world-progress]"));const box=document.querySelector("[data-world-progress]");await wait(500);return box.innerText`,
     );
     assert.ok(result.includes("Production trend"), label);
-    if (label === "goalie") assert.ok(result.includes("unknown") && result.includes("SV%"), result);
+    if (label === "goalie")
+      assert.ok(result.includes("Not enough evidence") && result.includes("SV%"), result);
     else
       assert.ok(
         result.includes("2025/26") && result.includes("2026/27") && result.includes("vs peers"),
         result,
       );
+    if (label === "assigned") {
+      assert.equal(await run('return !!document.querySelector("main [data-affiliation]")'), false);
+      await run('await press("Statistics");await wait(300)');
+    } else if (label !== "prospect") {
+      const clubs = await run('return document.querySelector("main [data-affiliation]").innerText');
+      assert.ok(
+        clubs.includes("Rights belong to") &&
+          clubs.includes(label === "goalie" ? teams[7] : teams[0]),
+        clubs,
+      );
+    }
     await snap(label);
     if (label === "unsigned") {
       await run(

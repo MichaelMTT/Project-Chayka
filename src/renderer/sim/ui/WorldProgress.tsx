@@ -1,17 +1,70 @@
-import { seasonLabel } from "../franchise/core.mts";
+import { clubName, seasonLabel } from "../franchise/core.mts";
 import { threes } from "../franchise/records.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { inWorld, leagueOf, leagueOfTeam, teamOf, worldLines } from "../franchise/world.mts";
 import { observedRate, seasonAge, worldProgress } from "../franchise/worldProgress.mts";
 import { Team } from "./bits";
+import { affiliation } from "../franchise/backgroundIndex.mts";
+import { plain } from "../franchise/art.mts";
+import { useArt } from "./art";
+import { Picture, Crest, Empty } from "./parts";
+import { openClub, openWorld } from "./store";
 import { Panel } from "./Layout";
-import { Empty } from "./parts";
-import { openWorld } from "./store";
 
+function Badge({ name }: { name: string }) {
+  const file = useArt((s) => s.art?.logos.get(plain(name)));
+  return (
+    <Picture file={file} size={24} className="fx-crest fx-logo">
+      {null}
+    </Picture>
+  );
+}
+export function WorldClubs({ l, p }: { l: League; p: Player }) {
+  const source = useArt((s) => s.background);
+  if (!inWorld(l, p)) return null;
+  const local = affiliation(l, p, source);
+  const rights =
+    p.status === "rights" && !p.contract && p.clubId
+      ? l.clubs.find((c) => c.id === p.clubId)
+      : null;
+  const team = teamOf(p);
+  return (
+    <div data-affiliation>
+      {local && (
+        <div className="fx-actions">
+          Local listing · {local.league} <Badge name={local.club} />
+          <strong>{local.club}</strong>
+        </div>
+      )}
+      <div className="fx-actions">
+        {local ? "Career games for" : "Plays for"} <Badge name={team} />
+        <Team name={team} />{" "}
+        <button className="fx-name" onClick={() => openWorld(leagueOf(p).name)}>
+          {leagueOf(p).name}
+        </button>
+      </div>
+      {rights && (
+        <div className="fx-actions">
+          Rights belong to{" "}
+          <button className="fx-name" onClick={() => openClub(rights.id)}>
+            <span className="fx-club">
+              <Crest club={rights} size={24} />
+              {clubName(rights)}
+            </span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 function Trend({ l, p }: { l: League; p: Player }) {
   const result = worldProgress(l, p);
   if ("reason" in result)
-    return <p className="fx-muted">Production trend unknown. {result.reason} Age on Oct 1.</p>;
+    return (
+      <p className="fx-muted">
+        Production trend unknown. Not enough evidence. {result.reason} Age on Oct 1.
+      </p>
+    );
   const { before, after, position, minGames, minShots, minPeers } = result;
   const goalie = p.position === "G";
   const show = (n: number) => (goalie ? threes(n) : n.toFixed(2));
@@ -64,15 +117,7 @@ export function WorldProgress({ l, p }: { l: League; p: Player }) {
   const goalie = p.position === "G";
   return (
     <Panel title="Junior and college">
-      {now && (
-        <p className="fx-muted">
-          Plays for <Team name={teamOf(p)} /> in the{" "}
-          <button className="fx-name" onClick={() => openWorld(leagueOf(p).name)}>
-            {leagueOf(p).name}
-          </button>
-          .
-        </p>
-      )}
+      <WorldClubs l={l} p={p} />
       {lines.length ? (
         <div data-world-progress>
           <Trend l={l} p={p} />
@@ -115,7 +160,7 @@ export function WorldProgress({ l, p }: { l: League; p: Player }) {
           </div>
         </div>
       ) : (
-        <Empty>Production trend unknown. No games yet.</Empty>
+        <Empty>Production trend unknown. Not enough evidence. No games yet.</Empty>
       )}
     </Panel>
   );

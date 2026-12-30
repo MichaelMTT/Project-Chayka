@@ -1,5 +1,6 @@
 import { photoKey, plain, artRows as rows, type Tables } from "./art.mts";
-import type { League, Position } from "./types.mts";
+import { inWorld } from "./world.mts";
+import type { League, Player, Position } from "./types.mts";
 
 // Only regular competitions. Invitational rosters can repeat an entire team.
 // These are local label adapters. Missing leagues have no clubs or fixtures.
@@ -21,7 +22,13 @@ const labels = [
 ] as const;
 const allowed = new Map(labels.map((label) => [plain(label), label]));
 const slots: readonly Position[] = ["C", "LW", "RW", "LD", "RD", "G"];
-export type BackgroundPerson = { id: string; name: string; birth: string; position: Position };
+export type BackgroundPerson = {
+  id: string;
+  name: string;
+  birth: string;
+  position: Position;
+  link?: { career: string; season: string; player: string };
+};
 export type BackgroundClub = { id: string; name: string; players: BackgroundPerson[] };
 export type BackgroundLeague = { id: string; name: string; clubs: BackgroundClub[] };
 export type BackgroundSource = Pick<Tables, "teams" | "players">;
@@ -88,6 +95,9 @@ export function backgroundIndex(source: BackgroundSource) {
       name: r.first_name + " " + r.last_name,
       birth: r.birth_date,
       position,
+      ...(r.career_id && r.career_player_id && r.career_season
+        ? { link: { career: r.career_id, season: r.career_season, player: r.career_player_id } }
+        : {}),
     });
   }
   const list: BackgroundLeague[] = [];
@@ -116,4 +126,50 @@ export function eligibleBackground(l: Pick<League, "players">, league: Backgroun
     return { ...c, players };
   });
   return { ...league, clubs, excluded };
+}
+
+// The folder is static and local. Never write an international roster to a save.
+const cache = new WeakMap<BackgroundSource, ReturnType<typeof backgroundIndex>>();
+export function registry(source: BackgroundSource) {
+  let data = cache.get(source);
+  if (!data) {
+    data = backgroundIndex(source);
+    cache.set(source, data);
+  }
+  return data;
+}
+
+// Only a deliberate, season-specific link can add context. Never relabel a saved stat line.
+export function affiliation(l: League, p: Player, source?: BackgroundSource) {
+  if (
+    !source?.players?.split("\n", 1)[0].includes("career_player_id") ||
+    p.estimatedBirth ||
+    p.contract ||
+    (p.status !== "pool" && p.status !== "rights") ||
+    !inWorld(l, p) ||
+    l.players[p.id] !== p
+  )
+    return;
+  const matches = registry(source).leagues.flatMap((w) =>
+    w.clubs.flatMap((c) =>
+      c.players
+        .filter(
+          (r) =>
+            r.link?.career === l.id && r.link.season === String(l.season) && r.link.player === p.id,
+        )
+        .map((r) => ({ league: w.name, club: c.name, r })),
+    ),
+  );
+  if (matches.length !== 1) return;
+  const { league, club, r } = matches[0];
+  if (
+    r.birth !== p.birth ||
+    plain(r.name) !== plain(p.name) ||
+    r.position !== p.position ||
+    Object.values(l.players).some(
+      (q) => q.id !== p.id && q.birth === p.birth && plain(q.name) === plain(p.name),
+    )
+  )
+    return;
+  return { league, club };
 }

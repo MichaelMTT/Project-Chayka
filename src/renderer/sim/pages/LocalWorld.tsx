@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { faceOf } from "../franchise/art.mts";
 import {
-  backgroundIndex,
+  registry,
   eligibleBackground,
   type BackgroundSource,
   type BackgroundPerson,
@@ -21,16 +21,6 @@ type Row = { person: BackgroundPerson; team: string; age: number; line: WorldLin
 const pct = ({ sa, ga }: WorldLine) => (sa && ga != null ? 1 - ga / sa : null);
 const points = (r: Row) => r.line.g + r.line.a;
 
-// The folder is static and local. Never write an international roster to a save.
-const cache = new WeakMap<BackgroundSource, ReturnType<typeof backgroundIndex>>();
-function registry(source: BackgroundSource) {
-  let data = cache.get(source);
-  if (!data) {
-    data = backgroundIndex(source);
-    cache.set(source, data);
-  }
-  return data;
-}
 export function LocalWorld({
   l,
   source,
