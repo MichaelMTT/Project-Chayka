@@ -1,6 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const sim = "../../src/renderer/sim/";
+// Historical players predate slot tracking. Supply only fresh accounting counters,
+// preserving the original players, puck, tactics and random stream for the decision.
+function resumeCurrent(LiveMatch, previous) {
+  const current = new LiveMatch(previous.setup, false);
+  const counters = new Map(
+    current.teams.flatMap((team) => team.roster.map((p) => [p.id, p.slotTicks])),
+  );
+  for (const team of previous.teams) for (const p of team.roster) p.slotTicks = counters.get(p.id);
+  return Object.assign(current, previous);
+}
 async function setup() {
   const { createLeague, defaultConfig } = await import(sim + "franchise/create.mts");
   const { setupFor } = await import(sim + "franchise/lines.mts");
@@ -26,7 +36,7 @@ test("compare the same solo rush decisions before seeded games diverge", async (
     const previous = new Prior({ ...structuredClone(input), seed }, false);
     previous.setTactics(0, { ...input.teams[0].tactics, entry });
     previous.run(tick - 1, () => {});
-    const match = Object.assign(new LiveMatch(previous.setup, false), previous);
+    const match = resumeCurrent(LiveMatch, previous);
     assert.equal(match.holder.id, id);
     const d = match.dir(match.holder.i);
     match.run(tick, () => {});
@@ -69,9 +79,7 @@ test("#218 solo drives reassess in front of the goalie in both directions", asyn
       const previous = new Prior({ ...structuredClone(input), seed }, false);
       previous.setTactics(0, { ...input.teams[0].tactics, entry });
       previous.run(tick - 1, () => {});
-      const game = current
-        ? Object.assign(new LiveMatch(previous.setup, false), previous)
-        : previous;
+      const game = current ? resumeCurrent(LiveMatch, previous) : previous;
       game.run(tick, () => {});
       const p = game.holder;
       assert.equal(p.id, id);
