@@ -52,6 +52,14 @@ const startOf = (p: Player) => addDays(p.injury!.until, -lengthOf(p));
  */
 export function conditionsOf(l: League, p: Player): Condition[] {
   if (healthy(l, p)) return [];
+  if (!p.injury?.overlapping) return episodeConditions(l, p);
+  const { overlapping, ...primary } = p.injury;
+  return [primary, ...overlapping]
+    .filter((x) => x.until > l.date)
+    .flatMap((injury) => episodeConditions(l, { ...p, injury }));
+}
+
+function episodeConditions(l: League, p: Player): Condition[] {
   const x = p.injury!,
     days = lengthOf(p),
     [, place, left] = kindOf(x.description);
@@ -164,7 +172,7 @@ export function medical(l: League, p: Player): Medical | null {
     checked: day,
     next,
     term: main.days <= 7 ? "Day-to-day" : main.days <= 42 ? "Week-to-week" : "Long-term",
-    cleared: all[0].clearedFrom <= day && all[0].clearedFrom < all[0].until,
+    cleared: all.every((c) => c.clearedFrom <= day && c.clearedFrom < c.until),
     conditions: all.map((c) => c.description),
   };
 }

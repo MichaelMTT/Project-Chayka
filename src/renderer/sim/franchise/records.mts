@@ -7,6 +7,7 @@ import {
 } from "../engine/contract.mts";
 import { clubOf } from "./core.mts";
 import { hasTies, outcome, pointsOf } from "./eras.mts";
+import { recordInjury } from "./injuries.mts";
 import { rememberIce } from "./iceTime.mts";
 import type { Game, League, SeasonLine } from "./types.mts";
 
@@ -140,7 +141,7 @@ export function fileGame(
   l: League,
   game: Game,
   r: MatchReport,
-  injuryDate: (days: number) => string,
+  injuryDate: (days: number, clubId: string | null) => string | { until: string; days: number },
   setup?: MatchSetup,
 ) {
   if (game.result) throw Error("This game already has a result.");
@@ -199,7 +200,12 @@ export function fileGame(
   if (l.config.injuries)
     for (const x of r.injuries) {
       const p = l.players[x.player];
-      if (p) p.injury = { description: x.description, until: injuryDate(x.days) };
+      if (!p) continue;
+      const recovery = injuryDate(x.days, p.clubId);
+      recordInjury(p, l.date, {
+        description: x.description,
+        ...(typeof recovery === "string" ? { until: recovery } : recovery),
+      });
     }
 }
 export const points = (s: Pick<StatLine, "g" | "a">) => s.g + s.a;
