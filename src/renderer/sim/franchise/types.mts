@@ -478,7 +478,24 @@ export type Ledger = {
   crowd: number;
 };
 export type Goal = {
-  kind: "rounds" | "playoffs" | "place" | "result" | "crowd" | "young";
+  kind:
+    | "rounds"
+    | "playoffs"
+    | "place"
+    | "result"
+    | "crowd"
+    | "young"
+    | "centres"
+    | "defencemen"
+    | "usage"
+    | "wins"
+    | "offence"
+    | "defence";
+  baseline?: number;
+  cohort?: string[];
+  farmUsed?: number;
+  used?: number;
+  missed?: number;
   target: number;
   /** Trust won or lost */
   worth: number;
@@ -525,6 +542,8 @@ export type Office = {
   goals: Goal[];
   reviews: {
     season: number;
+    /** Staffing authority for the following season, in review goal order. */
+    staffReward?: { amount: number; contributions: number[] };
     goals: (Goal & { met: boolean; text: string; change?: number })[];
     trust: number;
     champion: boolean;

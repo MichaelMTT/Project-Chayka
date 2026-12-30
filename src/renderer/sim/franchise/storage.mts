@@ -3,7 +3,7 @@ import { validAffiliate } from "./affiliateCheck.mts";
 import { validOffers } from "./offers.mts";
 import { validPastTrades } from "./pastTrades.mts";
 import { validSecondCareers } from "./secondCareers.mts";
-import { economy } from "./office.mts";
+import { economy, hockeyOffice } from "./office.mts";
 import { expired, makeBackup, type Backup, type BackupInfo } from "./backups.mts";
 import { iceProblem } from "./iceTime.mts";
 import { validTrades } from "./friends.mts";
@@ -445,5 +445,5 @@ export function checkLeague(v: unknown): League {
   if (l.level !== undefined || !validAffiliate(l, isRecord)) fail("The AHL season is damaged.");
   if (l.schedule.some((g) => !clubs.has(g.home) || !clubs.has(g.away)))
     fail("The schedule names an unknown club.");
-  return l;
+  return hockeyOffice(l);
 }
