@@ -37,7 +37,7 @@ for (const seed of [1, 2, 3, 4]) {
     const l = x.createLeague(c, id, teams),
       o = l.office,
       club = x.clubOf(l, id);
-    const [g, profit, extra] = o.goals;
+    const [g, team, extra] = o.goals;
     const options = Array.from({ length: 21 }, (_, i) => (60 + 5 * i) / 100).map((price) => ({
       price,
       value: x.result(x.forecast(l, price)),
@@ -53,9 +53,9 @@ for (const seed of [1, 2, 3, 4]) {
       plan: club.plan,
       goal: x.goalText(g),
       primary: g.kind,
-      target: profit.target,
-      third: extra.kind,
-      ask: extra.target,
+      target: team.target,
+      third: extra?.kind,
+      ask: extra?.target,
       under23: own.filter((p) => x.ageOf(l, p) <= 22).length,
       market: x.market(l),
       usual: x.usualPrice(l),
@@ -73,7 +73,7 @@ for (const seed of [1, 2, 3, 4]) {
     };
     x.setGoals(l);
     row.recalculated = o.goals[1].target;
-    row.revisedThird = o.goals[2].target;
+    row.revisedThird = o.goals[2]?.target;
     results.push(row);
   }
 }
@@ -82,13 +82,13 @@ console.log({
   starts: results.length,
   inconsistent: results.filter((a) => a.target !== a.recalculated || a.ask !== a.revisedThird)
     .length,
-  changedFinancialTarget: results.filter((a) => a.target !== a.recalculated).length,
+  changedTeamTarget: results.filter((a) => a.target !== a.recalculated).length,
   conflict: results.filter(
     (a) =>
       (a.plan === "Contending" && a.primary === "place") ||
       (a.plan === "Rebuilding" && a.primary !== "place"),
   ).length,
-  blockedYouth: results.filter((a) => a.third === "young" && !a.under23).length,
+  blockedYouth: results.filter((a) => a.third === "usage" && !a.under23).length,
   delegated: Object.fromEntries(
     ["Access", "Renewals", "Premium"].map((p) => [p, results.filter((r) => r.policy === p).length]),
   ),
