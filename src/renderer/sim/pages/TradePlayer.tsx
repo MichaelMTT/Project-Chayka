@@ -5,7 +5,6 @@ import { roleAt } from "../franchise/tradeRole.mts";
 import type { TradeFit } from "../franchise/tradeFit.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Radar, Badge } from "../ui/PlayerCard";
-import { openPlayerFromButton } from "../ui/store";
 import "./tradePlayer.css";
 
 export function tradeStats(l: League, p: Player) {
@@ -26,25 +25,27 @@ export function TradePlayer({
   p,
   to,
   fit,
+  origin,
   close,
+  openProfile,
 }: {
   l: League;
   p: Player;
   to: string;
   fit: TradeFit;
+  origin: HTMLButtonElement;
   close: () => void;
+  openProfile: (detail: number) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
-    const origin = document.activeElement,
-      d = dialog.current!;
+    const d = dialog.current!;
     d.showModal();
     return () => {
       d.close();
-      if (origin instanceof HTMLElement && origin.isConnected)
-        origin.focus({ preventScroll: true });
+      if (origin.isConnected) origin.focus({ preventScroll: true });
     };
-  }, []);
+  }, [origin]);
   return (
     <dialog
       className="trade-player-info"
@@ -84,7 +85,8 @@ export function TradePlayer({
           </p>
           {fit.signals.map((s) => (
             <p key={s.metric}>
-              <b>{s.reason}</b>
+              <b>{s.source === "Team tactics" ? "Team system: " : "Observed usage: "}</b>
+              {s.reason}
               <br />
               {s.metric} · {s.playerRate.toFixed(1)} vs {s.leagueRate.toFixed(1)} league average
             </p>
@@ -97,8 +99,9 @@ export function TradePlayer({
           <button
             onClick={(event) => {
               dialog.current?.close();
+              origin.focus({ preventScroll: true });
               close();
-              openPlayerFromButton(p.id, event.detail);
+              openProfile(event.detail);
             }}
           >
             Full profile

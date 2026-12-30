@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from "react";
+import { useLayoutEffect, useMemo, useState, useRef } from "react";
 import { askToWaive, clauseStops } from "../franchise/clauses.mts";
 import {
   ageOf,
@@ -41,6 +41,7 @@ import {
   fail,
   freshDeal,
   openPlayer,
+  openPlayerFromButton,
   propose,
   setDraft,
   use,
@@ -87,7 +88,7 @@ export function Trades({ l }: { l: League }) {
       />
       {tab === "Trade" && <TradeDesk l={l} deal={draft} onChange={setDraft} />}
       {tab === "Offers" && (
-        <Grid cols="minmax(20rem,1fr) minmax(0,2.6fr)">
+        <Grid className="trade-offers-grid">
           <div className="fx-fill">
             <Offers
               l={l}
@@ -231,7 +232,18 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     );
     return { ...deal, players, picks, retain, terms, moves };
   }, [deal, l]);
-  const [details, showDetails] = useState<{ id: string; side: 0 | 1 } | null>(null);
+  const [details, showDetails] = useState<{
+    id: string;
+    side: 0 | 1;
+    origin: HTMLButtonElement;
+  } | null>(null);
+  const viewingPlayer = useFranchise((s) => s.player);
+  const profileOrigin = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (viewingPlayer || !profileOrigin.current) return;
+    profileOrigin.current.focus({ preventScroll: true });
+    profileOrigin.current = null;
+  }, [viewingPlayer]);
   const dragging = useRef<{ id: string; side: 0 | 1 } | null>(null);
   const fitsAt = useMemo(
     () => clean.clubs.map((id, i) => tradeFitsAt(l, id, clean.players[i])),
@@ -240,6 +252,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const verdict = judge(l, clean);
   const some = clean.players.flat().length + clean.picks.flat().length > 0;
   const [tip, setTip] = useState("");
+  const [expandedFilters, setExpandedFilters] = useState([false, false]);
   const offered = useMemo(() => new Set(tradeBlock(l).map((x) => x.p.id)), [l]);
   const assets = (i: 0 | 1) =>
     Object.values(l.players)
@@ -267,8 +280,8 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
       i
         ? {
             key: "block",
-            name: "Available",
-            title: "Their club would trade them",
+            name: "Trade block",
+            title: "Players their club is actively offering",
             fits: (r) => offered.has(r.p.id),
           }
         : {
@@ -324,12 +337,14 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   };
   const side = (i: 0 | 1) => {
     const club = clubOf(l, clean.clubs[i]),
+      receiving = clubName(clubOf(l, clean.clubs[1 - i])),
       cap = payroll(l, club.id);
     const category = i ? awayKind : homeKind,
       rival = rivalOf(l, club.id);
     const { rows: pickRows, years } = draftInventory(l, club.id);
     const f = filters[i],
       by = i ? awayOrder : homeOrder;
+    const advancedCount = f.active.filter((a) => a.key !== "position" && a.key !== "search").length;
     const place = { Roster: "club", Affiliate: "minors", "Unsigned rights": "rights" } as const;
     const inPlace = (p: Player) =>
       category === "Everything" || (category !== "Picks" && p.status === place[category]);
@@ -347,8 +362,12 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
           matches(label + " " + reason, f.picked.search ?? "")),
     );
     return (
-      <section key={i} className="fx-panel">
-        <header>
+      <section
+        key={i}
+        className="fx-panel trade-team"
+        data-filters-open={expandedFilters[i] || undefined}
+      >
+        <header className="trade-team-heading">
           {!i && <Crest club={club} size={64} />}
           {i ? (
             <ClubMenu
@@ -369,9 +388,14 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             <h2>{clubName(club)}</h2>
           )}
           <span className="fx-muted">
-            {club.plan}. {money(cap.space)} space, {cap.count} players
-            {rival && `. ${rivalText(rival)}.`}
+            {club.plan} · {money(cap.space)} space · {cap.count} players
           </span>
+          {rival && (
+            <details className="trade-gm-priorities">
+              <summary>GM priorities</summary>
+              <p>{rivalText(rival)}.</p>
+            </details>
+          )}
         </header>
         <FilterBar
           of={
@@ -379,17 +403,29 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               ? { ...f, kit: { search: f.kit.search }, rows: [], active: [], total: 0 }
               : { ...f, rows: fits.map((p) => ({ p })), total: assets(i).length }
           }
-          hint="Search"
+          hint={category === "Picks" ? "Search picks" : "Search"}
           label={`Filters for ${clubName(club)}`}
           end={
             category !== "Picks" && (
-              <Pick
-                label={`Order for ${clubName(club)}`}
-                hide
-                value={by}
-                list={orders}
-                onChange={i ? sortAway : sortHome}
-              />
+              <>
+                <Pick
+                  label={`Order for ${clubName(club)}`}
+                  hide
+                  value={by}
+                  list={orders}
+                  onChange={i ? sortAway : sortHome}
+                />
+                <button
+                  className="trade-more-filters"
+                  aria-expanded={expandedFilters[i]}
+                  onClick={() =>
+                    setExpandedFilters(expandedFilters.map((open, n) => (n === i ? !open : open)))
+                  }
+                >
+                  {expandedFilters[i] ? "Fewer filters" : "More filters"}
+                  {advancedCount ? ` (${advancedCount})` : ""}
+                </button>
+              </>
             )
           }
         >
@@ -407,17 +443,40 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
           role="group"
           aria-label={`${clubName(club)} players and picks`}
         >
-          {!list.length && !picks.length && category !== "Picks" && (
+          {!list.length && !picks.length && (
             <Empty>
-              <NoneLeft of={f} empty="Nobody here." />
+              {category === "Picks" ? (
+                f.picked.search ? (
+                  <>
+                    No picks match “{f.picked.search}”.
+                    <button
+                      onClick={(event) => {
+                        event.currentTarget
+                          .closest(".fx-panel")
+                          ?.querySelector<HTMLInputElement>(".fx-filters [type=search]")
+                          ?.focus();
+                        f.set("search", "");
+                      }}
+                    >
+                      Clear search
+                    </button>
+                  </>
+                ) : (
+                  "No picks on file."
+                )
+              ) : (
+                <NoneLeft of={f} empty="No players in this list." />
+              )}
             </Empty>
           )}
           {list.map((p) => {
             const fit = fitsAt[1 - i](p);
             const stats = tradeStats(l, p);
+            const selected = clean.players[i].includes(p.id);
             return (
-              <div className="trade-piece" key={p.id}>
+              <div className="trade-piece" key={p.id} data-selected={selected || undefined}>
                 <label
+                  className="trade-piece-pick"
                   draggable
                   onDragStart={(e) => {
                     dragging.current = { id: p.id, side: i };
@@ -431,41 +490,46 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                 >
                   <input
                     type="checkbox"
-                    checked={clean.players[i].includes(p.id)}
+                    aria-label={p.name + " in proposal"}
+                    checked={selected}
                     onChange={() => toggle("players", i, p.id)}
                   />
-                  <Rating v={overall(p)} />
-                  <Badge l={l} p={p} size="big" />
+                  <Badge l={l} p={p} size="small" />
                   <span>{p.name}</span>
-                  <em
-                    title={`Where ${p.name} would rank by overall at ${clubName(clubOf(l, clean.clubs[1 - i]))}. It is not a trade value.`}
-                  >
-                    {roleAt(l, p, clean.clubs[1 - i]).text}
-                  </em>
-                  <small>
-                    {listedPositions(p)}, {ageOf(l, p)}
-                    {p.contract ? `, ${money(hit(p))} × ${p.contract.years} yr` : ", unsigned"}
-                    {p.request
-                      ? ", wants a trade"
-                      : clauseStops(l, p, clean.clubs[1 - i])
-                        ? ", must agree"
-                        : p.status === "minors"
-                          ? ", affiliate"
-                          : ""}
-                  </small>
+                  <Rating v={overall(p)} />
                 </label>
                 <button
                   id={"trade-fit-" + p.id}
                   onFocus={() => !clean.players.flat().length && setSeen(p.id)}
                   className="trade-fit"
                   aria-haspopup="dialog"
-                  aria-label={`Review ${p.name} with ${clubName(clubOf(l, clean.clubs[1 - i]))}. Fit: ${fit.label}. ${fit.explanation}`}
-                  onClick={() => showDetails({ id: p.id, side: i })}
+                  aria-label={`Review ${p.name} with ${receiving}. Fit: ${fit.label}.${fit.signals.length ? " " + fit.confidence + " confidence." : ""}`}
+                  title={fit.signals[0]?.reason ?? fit.explanation}
+                  onClick={(e) => showDetails({ id: p.id, side: i, origin: e.currentTarget })}
                 >
                   Fit · {fit.label}
-                  {fit.signals.length ? " · " + fit.confidence + " confidence" : ""}
+                  {fit.signals.length > 0 && <small>{fit.confidence} confidence</small>}
                 </button>
-                {stats && <small>{stats}</small>}
+                <div className="trade-piece-facts">
+                  <small>
+                    {listedPositions(p)} · Age {ageOf(l, p)}
+                    {p.contract ? ` · ${money(hit(p))} × ${p.contract.years} yr` : " · Unsigned"}
+                    {p.request
+                      ? " · Requested trade"
+                      : clauseStops(l, p, clean.clubs[1 - i])
+                        ? " · Consent required"
+                        : p.status === "minors"
+                          ? " · Affiliate"
+                          : ""}
+                  </small>
+                </div>
+                <small
+                  className="trade-piece-role"
+                  title={`Projected depth for ${receiving}, ranked by overall`}
+                >
+                  {roleAt(l, p, clean.clubs[1 - i]).text}
+                </small>
+                {stats && <small className="trade-piece-stats">{stats}</small>}
               </div>
             );
           })}
@@ -523,7 +587,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             )}
             {some && (
               <>
-                <div className="fx-interest">
+                <div className="fx-interest" role="status">
                   <i
                     data-ok={verdict.ok || undefined}
                     style={{
@@ -573,7 +637,6 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             >
               Complete trade
             </button>
-            {!verdict.ok && some && <span className="fx-why">{verdict.text}</span>}
             <button
               disabled={!some || verdict.ok || verdict.problems.length > 0}
               onClick={() => {
@@ -590,7 +653,13 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             >
               Ask what they want
             </button>
-            <button disabled={!some} onClick={() => onChange(freshDeal(l, clean.clubs[1]))}>
+            <button
+              disabled={!some}
+              onClick={() => {
+                setTip("");
+                onChange(freshDeal(l, clean.clubs[1]));
+              }}
+            >
               Clear
             </button>
           </div>
@@ -604,7 +673,12 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
           p={l.players[details.id]}
           fit={fitsAt[1 - details.side](l.players[details.id])}
           to={clean.clubs[1 - details.side]}
+          origin={details.origin}
           close={() => showDetails(null)}
+          openProfile={(detail) => {
+            profileOrigin.current = details.origin;
+            openPlayerFromButton(details.id, detail);
+          }}
         />
       )}
     </div>
@@ -779,7 +853,7 @@ function Terms({ l, d, onChange }: { l: League; d: Deal; onChange?: (d: Deal) =>
           {d.players[i].map((id) => (
             <div key={id} className="fx-term">
               <Badge l={l} p={l.players[id]} />
-              <button className="fx-name" onClick={() => openPlayer(id)}>
+              <button className="fx-name" onClick={(e) => openPlayerFromButton(id, e.detail)}>
                 {l.players[id].name}, {l.players[id].position}, {overall(l.players[id])}
               </button>
               <small className="fx-muted">{dealText(l, l.players[id])}</small>
@@ -865,7 +939,8 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
           return (
             <section key={d.id}>
               <h2>
-                <Crest club={clubOf(l, d.clubs[0])} size={30} /> {clubName(clubOf(l, d.clubs[0]))}
+                <Crest club={clubOf(l, d.clubs[0])} size={30} />
+                <span>{clubName(clubOf(l, d.clubs[0]))}</span>
               </h2>
               <span className="fx-muted">Received {shortDate(d.date)}</span>
               <Terms l={l} d={d} />
