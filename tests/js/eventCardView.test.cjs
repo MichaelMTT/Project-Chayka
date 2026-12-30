@@ -62,6 +62,45 @@ test("#200 event cards announce team names and throw hats only for a live third 
     infraction: "Roughing",
     minutes: 2,
   });
+  const scoring = (assists) => {
+    const event = { ...goal(1), assists };
+    return html([event], { time: 1, goal: { event } });
+  };
+  const [scorer, second, first] = away.players;
+  const both = scoring([first.id, second.id]);
+  assert.ok(both.indexOf(first.name) < both.indexOf("Primary assist"));
+  assert.ok(both.indexOf("Primary assist") < both.indexOf(second.name));
+  assert.ok(both.indexOf(second.name) < both.indexOf("Secondary assist"));
+  assert.match(scoring([first.id]), /Primary assist/);
+  assert.doesNotMatch(scoring([first.id]), /Secondary assist/);
+  assert.match(scoring([]), /Unassisted/);
+  assert.match(scoring(undefined), /Assists unavailable/);
+  for (const bad of ["missing", home.players[0].id, scorer.id]) {
+    const card = scoring([bad, second.id]);
+    assert.match(card, /Primary assist unavailable/);
+    assert.match(card, /Secondary assist/);
+    assert.ok(card.includes(second.name));
+  }
+  assert.match(scoring([first.id, first.id]), /Secondary assist unavailable/);
+  const call = (other, infraction = "Roughing") => ({
+    ...penalty(5, "away", away),
+    other,
+    infraction,
+  });
+  const drawn = html([call(home.players[0].id)], { time: 50 });
+  assert.match(drawn, /Drawn by:/);
+  assert.ok(drawn.includes(home.players[0].name));
+  for (const event of [
+    call("missing"),
+    call(undefined),
+    call(second.id),
+    call(home.players[0].id, "Fighting"),
+  ])
+    assert.doesNotMatch(html([event], { time: 50 }), /Drawn by:/);
+  assert.doesNotMatch(
+    html([call(home.players[0].id), penalty(6, "home", home)], { time: 50 }),
+    /Drawn by:/,
+  );
   const pair = html([penalty(5, "away", away), penalty(6, "home", home)], { time: 50 });
   assert.match(pair, />Penalties</);
   for (const team of [home, away]) {
