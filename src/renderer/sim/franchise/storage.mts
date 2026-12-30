@@ -295,6 +295,8 @@ export function checkLeague(v: unknown): League {
     fail("The assistant's list is damaged.");
   if (l.config.draftHorizon !== undefined && l.config.draftHorizon !== 4)
     fail("The draft horizon is damaged.");
+  if (l.picks.some((k) => k?.openingHold !== undefined && k.openingHold !== true))
+    fail("An opening draft pick hold is damaged.");
   if (l.config.draftHorizon) {
     const ids = new Set<string>(),
       clubs = new Set(l.clubs.map((c) => c.id));

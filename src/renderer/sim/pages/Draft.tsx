@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { clubName, clubOf, longDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
+import { openingHoldNote } from "../franchise/draftInventory.mts";
 import { draftPlayer, onClock, turns, type Turn } from "../franchise/scouting.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
@@ -22,7 +23,14 @@ export function Draft({ l }: { l: League }) {
   const clock = onClock(l);
   return (
     <main className="work fx-page">
-      <Top title="Draft" note={longDate(seasonDates(l.season).draft)} />
+      <Top
+        title="Draft"
+        note={
+          clock && l.picks.find((k) => k.id === clock.pickId)?.openingHold
+            ? openingHoldNote
+            : longDate(seasonDates(l.season).draft)
+        }
+      />
       {!l.draft ? <Before l={l} /> : clock ? <Live l={l} clock={clock} /> : <Over l={l} />}
     </main>
   );
