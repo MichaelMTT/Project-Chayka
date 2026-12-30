@@ -198,8 +198,10 @@ module.exports.play = async (win) => {
      if(document.activeElement!==compare||assets()[1].querySelector(":checked"))throw Error("Review changed the offer or lost focus");
      assets()[0].querySelector("input").click();await wait(90);
      await choose(menu()[0],"D");await choose(menu()[1],"G");
-     if(menu()[0].value!=="D"||!assets()[0].querySelector(":checked")||!assets()[1].querySelector("input")||
-       [...assets()[1].querySelectorAll("label")].some(row=>!row.textContent.includes("G, ")))throw Error("Trading filters");
+     const goalies=[...assets()[1].querySelectorAll(".trade-piece")];
+     if(menu()[0].value!=="D"||!assets()[0].querySelector(":checked")||menu()[1].value!=="G"||!goalies.length||
+       goalies.some(row=>!row.querySelector('input[type="checkbox"]')||
+         !row.querySelector(".trade-piece-facts > small")?.textContent.startsWith("G ")))throw Error("Trading filters");
      await choose(menu()[0],"");await choose(menu()[1],"");await press("Clear");await press("Home");return "ok"`,
   );
   await step(
