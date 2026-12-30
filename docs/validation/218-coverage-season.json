@@ -1,0 +1,776 @@
+{
+  "seasons": [
+    {
+      "seed": 4201,
+      "games": 216,
+      "shots60": [
+        59.75772,
+        59.47047
+      ],
+      "save": [
+        0.89745,
+        0.89757
+      ],
+      "pp": [
+        0.22589,
+        0.21861
+      ],
+      "backup": 0.27546,
+      "lastWeek": 26,
+      "shots": [
+        60.28704,
+        60.35648
+      ],
+      "goals": [
+        6.36111,
+        6.40278
+      ]
+    },
+    {
+      "seed": 4202,
+      "games": 215,
+      "shots60": [
+        59.06183,
+        57.67319
+      ],
+      "save": [
+        0.90077,
+        0.89789
+      ],
+      "pp": [
+        0.21909,
+        0.21793
+      ],
+      "backup": 0.33488,
+      "lastWeek": 26,
+      "shots": [
+        59.65581,
+        58.22791
+      ],
+      "goals": [
+        6.07442,
+        6.12093
+      ]
+    },
+    {
+      "seed": 4203,
+      "games": 214,
+      "shots60": [
+        59.41399,
+        60.34709
+      ],
+      "save": [
+        0.89571,
+        0.89698
+      ],
+      "pp": [
+        0.22945,
+        0.21552
+      ],
+      "backup": 0.29206,
+      "lastWeek": 26,
+      "shots": [
+        60.14019,
+        61.19626
+      ],
+      "goals": [
+        6.44393,
+        6.47196
+      ]
+    },
+    {
+      "seed": 4204,
+      "games": 215,
+      "shots60": [
+        60.35261,
+        60.48056
+      ],
+      "save": [
+        0.89623,
+        0.89477
+      ],
+      "pp": [
+        0.22185,
+        0.2335
+      ],
+      "backup": 0.30233,
+      "lastWeek": 26,
+      "shots": [
+        60.95814,
+        61.26047
+      ],
+      "goals": [
+        6.52558,
+        6.64186
+      ]
+    },
+    {
+      "seed": 5201,
+      "games": 215,
+      "shots60": [
+        60.20285,
+        58.91112
+      ],
+      "save": [
+        0.89418,
+        0.89624
+      ],
+      "pp": [
+        0.21988,
+        0.23868
+      ],
+      "backup": 0.29767,
+      "lastWeek": 26,
+      "shots": [
+        60.67907,
+        59.63721
+      ],
+      "goals": [
+        6.6,
+        6.32558
+      ]
+    },
+    {
+      "seed": 5202,
+      "games": 212,
+      "shots60": [
+        59.89737,
+        59.34486
+      ],
+      "save": [
+        0.89369,
+        0.89263
+      ],
+      "pp": [
+        0.23635,
+        0.23367
+      ],
+      "backup": 0.33019,
+      "lastWeek": 26,
+      "shots": [
+        60.56132,
+        60.06604
+      ],
+      "goals": [
+        6.5566,
+        6.61321
+      ]
+    },
+    {
+      "seed": 5203,
+      "games": 215,
+      "shots60": [
+        59.24499,
+        58.81741
+      ],
+      "save": [
+        0.89685,
+        0.89957
+      ],
+      "pp": [
+        0.21721,
+        0.20669
+      ],
+      "backup": 0.35116,
+      "lastWeek": 26,
+      "shots": [
+        60.0186,
+        59.44651
+      ],
+      "goals": [
+        6.39535,
+        6.16279
+      ]
+    },
+    {
+      "seed": 5204,
+      "games": 215,
+      "shots60": [
+        60.30084,
+        60.49161
+      ],
+      "save": [
+        0.89545,
+        0.89228
+      ],
+      "pp": [
+        0.2146,
+        0.21429
+      ],
+      "backup": 0.31395,
+      "lastWeek": 26,
+      "shots": [
+        61.03256,
+        61.1907
+      ],
+      "goals": [
+        6.53488,
+        6.75349
+      ]
+    }
+  ],
+  "intervals": {
+    "shots": {
+      "prior": {
+        "mean": 60.41659,
+        "se": 0.17063,
+        "low": 59.87358,
+        "high": 60.9596
+      },
+      "candidate": {
+        "mean": 60.1727,
+        "se": 0.40433,
+        "low": 58.88592,
+        "high": 61.45947
+      },
+      "change": {
+        "mean": -0.24389,
+        "se": 0.28802,
+        "low": -1.1605,
+        "high": 0.67271
+      }
+    },
+    "shots60": {
+      "prior": {
+        "mean": 59.77903,
+        "se": 0.18187,
+        "low": 59.20022,
+        "high": 60.35783
+      },
+      "candidate": {
+        "mean": 59.44204,
+        "se": 0.3761,
+        "low": 58.24512,
+        "high": 60.63896
+      },
+      "change": {
+        "mean": -0.33699,
+        "se": 0.28555,
+        "low": -1.24572,
+        "high": 0.57175
+      }
+    },
+    "goals": {
+      "prior": {
+        "mean": 6.43648,
+        "se": 0.05385,
+        "low": 6.2651,
+        "high": 6.60786
+      },
+      "candidate": {
+        "mean": 6.43657,
+        "se": 0.08626,
+        "low": 6.16205,
+        "high": 6.7111
+      },
+      "change": {
+        "mean": 0.00009,
+        "se": 0.0598,
+        "low": -0.19022,
+        "high": 0.1904
+      }
+    },
+    "save": {
+      "prior": {
+        "mean": 0.89629,
+        "se": 0.00067,
+        "low": 0.89416,
+        "high": 0.89842
+      },
+      "candidate": {
+        "mean": 0.89599,
+        "se": 0.00093,
+        "low": 0.89304,
+        "high": 0.89894
+      },
+      "change": {
+        "mean": -0.0003,
+        "se": 0.00082,
+        "low": -0.00292,
+        "high": 0.00233
+      }
+    },
+    "pp": {
+      "prior": {
+        "mean": 0.22304,
+        "se": 0.0027,
+        "low": 0.21444,
+        "high": 0.23163
+      },
+      "candidate": {
+        "mean": 0.22236,
+        "se": 0.00433,
+        "low": 0.20857,
+        "high": 0.23616
+      },
+      "change": {
+        "mean": -0.00068,
+        "se": 0.00413,
+        "low": -0.01383,
+        "high": 0.01247
+      }
+    }
+  },
+  "pooled": [
+    {
+      "games": 1717,
+      "goals": 6.43623,
+      "withShootout": 6.52883,
+      "shots": 60.41642,
+      "shots60": 59.77876,
+      "extraRegulationTicks": 2,
+      "otShots": 0.83984,
+      "regulationShots": 59.57659,
+      "otGames": 300,
+      "minutes": 60.64002,
+      "goalPercentiles": [
+        3,
+        6,
+        10
+      ],
+      "shotPercentiles": [
+        49,
+        60,
+        72
+      ],
+      "atLeast70": 0.15026,
+      "attempts": 122.33838,
+      "xg": 6.46763,
+      "xgPerAttempt": 0.05287,
+      "xgPerGoalieShot": 0.06973,
+      "slotShots": 21.07746,
+      "highDanger": 0.12944,
+      "save": 0.89629,
+      "goalieShots": 30.11328,
+      "goalie35": 0.25451,
+      "emptyNetGoals": 0.18987,
+      "ppGoals": 2095,
+      "chances": 9389,
+      "pp": 0.22313,
+      "pk": 0.77687,
+      "ppMin": 8.45179,
+      "ppShots": 8.60687,
+      "pkShots": 1.18695,
+      "ppShots60": 61.10093,
+      "evenShots": 50.6226,
+      "evenShots60": 58.20002,
+      "pulledMinutes": 0.74526,
+      "pulledShots": 0.89633,
+      "tiedTime": 0.31817,
+      "tiedShots60": 29.6017,
+      "leadingShots60": 29.86093,
+      "trailingShots60": 30.18632,
+      "backupStarts": 0.31217,
+      "coverage": {
+        "Collapse": {
+          "count": 76179,
+          "free": 0.14432,
+          "net": 0.78973,
+          "pressure": 0.55107
+        },
+        "Hybrid": {
+          "count": 79690,
+          "free": 0.19583,
+          "net": 0.74825,
+          "pressure": 0.58615
+        },
+        "Zone": {
+          "count": 79531,
+          "free": 0.2031,
+          "net": 0.74888,
+          "pressure": 0.58158
+        },
+        "Man-to-man": {
+          "count": 69286,
+          "free": 0.14648,
+          "net": 0.50331,
+          "pressure": 0.6063
+        }
+      }
+    },
+    {
+      "games": 1717,
+      "goals": 6.43623,
+      "withShootout": 6.54572,
+      "shots": 60.17239,
+      "shots60": 59.4426,
+      "extraRegulationTicks": 1,
+      "otShots": 0.9604,
+      "regulationShots": 59.212,
+      "otGames": 326,
+      "minutes": 60.73664,
+      "goalPercentiles": [
+        3,
+        6,
+        10
+      ],
+      "shotPercentiles": [
+        49,
+        60,
+        71
+      ],
+      "atLeast70": 0.14211,
+      "attempts": 122.65696,
+      "xg": 6.49011,
+      "xgPerAttempt": 0.05291,
+      "xgPerGoalieShot": 0.06963,
+      "slotShots": 21.03727,
+      "highDanger": 0.1304,
+      "save": 0.89598,
+      "goalieShots": 29.98748,
+      "goalie35": 0.23966,
+      "emptyNetGoals": 0.19744,
+      "ppGoals": 2091,
+      "chances": 9405,
+      "pp": 0.22233,
+      "pk": 0.77767,
+      "ppMin": 8.56844,
+      "ppShots": 8.63599,
+      "pkShots": 1.23471,
+      "ppShots60": 60.473,
+      "evenShots": 50.30169,
+      "evenShots60": 57.85328,
+      "pulledMinutes": 0.76718,
+      "pulledShots": 0.91846,
+      "tiedTime": 0.33481,
+      "tiedShots60": 29.31891,
+      "leadingShots60": 29.65786,
+      "trailingShots60": 30.1898,
+      "backupStarts": 0.31217,
+      "coverage": {
+        "Collapse": {
+          "count": 76666,
+          "free": 0.1403,
+          "net": 0.79704,
+          "pressure": 0.55151
+        },
+        "Hybrid": {
+          "count": 80087,
+          "free": 0.19853,
+          "net": 0.74897,
+          "pressure": 0.5838
+        },
+        "Zone": {
+          "count": 79635,
+          "free": 0.19954,
+          "net": 0.761,
+          "pressure": 0.58081
+        },
+        "Man-to-man": {
+          "count": 69257,
+          "free": 0.14751,
+          "net": 0.50145,
+          "pressure": 0.60896
+        }
+      }
+    }
+  ],
+  "generated": [
+    {
+      "games": 860,
+      "goals": 6.35116,
+      "withShootout": 6.44186,
+      "shots": 60.26047,
+      "shots60": 59.64678,
+      "extraRegulationTicks": 2,
+      "otShots": 0.83023,
+      "regulationShots": 59.43023,
+      "otGames": 144,
+      "minutes": 60.61732,
+      "goalPercentiles": [
+        3,
+        6,
+        10
+      ],
+      "shotPercentiles": [
+        49,
+        60,
+        72
+      ],
+      "atLeast70": 0.15,
+      "attempts": 121.62674,
+      "xg": 6.38488,
+      "xgPerAttempt": 0.0525,
+      "xgPerGoalieShot": 0.06914,
+      "slotShots": 20.74186,
+      "highDanger": 0.12653,
+      "save": 0.89753,
+      "goalieShots": 30.03198,
+      "goalie35": 0.25872,
+      "emptyNetGoals": 0.19651,
+      "ppGoals": 1056,
+      "chances": 4714,
+      "pp": 0.22401,
+      "pk": 0.77599,
+      "ppMin": 8.41148,
+      "ppShots": 8.62558,
+      "pkShots": 1.19419,
+      "ppShots60": 61.52719,
+      "evenShots": 50.4407,
+      "evenShots60": 57.97133,
+      "pulledMinutes": 0.75369,
+      "pulledShots": 0.87791,
+      "tiedTime": 0.32553,
+      "tiedShots60": 29.53324,
+      "leadingShots60": 29.97025,
+      "trailingShots60": 29.9566,
+      "backupStarts": 0.30116,
+      "coverage": {
+        "Collapse": {
+          "count": 42668,
+          "free": 0.14496,
+          "net": 0.79106,
+          "pressure": 0.55144
+        },
+        "Hybrid": {
+          "count": 39592,
+          "free": 0.19698,
+          "net": 0.74409,
+          "pressure": 0.58487
+        },
+        "Zone": {
+          "count": 36214,
+          "free": 0.20346,
+          "net": 0.74322,
+          "pressure": 0.58193
+        },
+        "Man-to-man": {
+          "count": 33640,
+          "free": 0.14721,
+          "net": 0.49367,
+          "pressure": 0.60389
+        }
+      }
+    },
+    {
+      "games": 860,
+      "goals": 6.4093,
+      "withShootout": 6.52558,
+      "shots": 60.2593,
+      "shots60": 59.49352,
+      "extraRegulationTicks": 1,
+      "otShots": 0.98605,
+      "regulationShots": 59.27326,
+      "otGames": 161,
+      "minutes": 60.7723,
+      "goalPercentiles": [
+        3,
+        6,
+        10
+      ],
+      "shotPercentiles": [
+        49,
+        60,
+        71
+      ],
+      "atLeast70": 0.15233,
+      "attempts": 122.29302,
+      "xg": 6.4409,
+      "xgPerAttempt": 0.05267,
+      "xgPerGoalieShot": 0.06907,
+      "slotShots": 20.93837,
+      "highDanger": 0.12777,
+      "save": 0.89679,
+      "goalieShots": 30.02384,
+      "goalie35": 0.23547,
+      "emptyNetGoals": 0.21163,
+      "ppGoals": 1051,
+      "chances": 4748,
+      "pp": 0.22136,
+      "pk": 0.77864,
+      "ppMin": 8.60593,
+      "ppShots": 8.64651,
+      "pkShots": 1.29419,
+      "ppShots60": 60.28292,
+      "evenShots": 50.3186,
+      "evenShots60": 57.87476,
+      "pulledMinutes": 0.77486,
+      "pulledShots": 0.95349,
+      "tiedTime": 0.33605,
+      "tiedShots60": 29.37235,
+      "leadingShots60": 29.63973,
+      "trailingShots60": 30.2328,
+      "backupStarts": 0.30116,
+      "coverage": {
+        "Collapse": {
+          "count": 42813,
+          "free": 0.14087,
+          "net": 0.7977,
+          "pressure": 0.55051
+        },
+        "Hybrid": {
+          "count": 39211,
+          "free": 0.19765,
+          "net": 0.74553,
+          "pressure": 0.58236
+        },
+        "Zone": {
+          "count": 36538,
+          "free": 0.19298,
+          "net": 0.75965,
+          "pressure": 0.57584
+        },
+        "Man-to-man": {
+          "count": 33279,
+          "free": 0.14739,
+          "net": 0.48652,
+          "pressure": 0.60642
+        }
+      }
+    }
+  ],
+  "supplied": [
+    {
+      "games": 857,
+      "goals": 6.52159,
+      "withShootout": 6.6161,
+      "shots": 60.57293,
+      "shots60": 59.91111,
+      "extraRegulationTicks": 0,
+      "otShots": 0.84947,
+      "regulationShots": 59.72345,
+      "otGames": 156,
+      "minutes": 60.6628,
+      "goalPercentiles": [
+        3,
+        6,
+        10
+      ],
+      "shotPercentiles": [
+        49,
+        60,
+        72
+      ],
+      "atLeast70": 0.15053,
+      "attempts": 123.05251,
+      "xg": 6.55066,
+      "xgPerAttempt": 0.05323,
+      "xgPerGoalieShot": 0.07031,
+      "slotShots": 21.41424,
+      "highDanger": 0.13234,
+      "save": 0.89504,
+      "goalieShots": 30.19487,
+      "goalie35": 0.25029,
+      "emptyNetGoals": 0.1832,
+      "ppGoals": 1039,
+      "chances": 4675,
+      "pp": 0.22225,
+      "pk": 0.77775,
+      "ppMin": 8.49224,
+      "ppShots": 8.5881,
+      "pkShots": 1.1797,
+      "ppShots60": 60.67725,
+      "evenShots": 50.80513,
+      "evenShots60": 58.42966,
+      "pulledMinutes": 0.7368,
+      "pulledShots": 0.91482,
+      "tiedTime": 0.3108,
+      "tiedShots60": 29.6736,
+      "leadingShots60": 29.75365,
+      "trailingShots60": 30.41175,
+      "backupStarts": 0.32322,
+      "coverage": {
+        "Zone": {
+          "count": 43317,
+          "free": 0.20281,
+          "net": 0.75361,
+          "pressure": 0.5813
+        },
+        "Collapse": {
+          "count": 33511,
+          "free": 0.14351,
+          "net": 0.78804,
+          "pressure": 0.5506
+        },
+        "Man-to-man": {
+          "count": 35646,
+          "free": 0.14579,
+          "net": 0.5124,
+          "pressure": 0.60857
+        },
+        "Hybrid": {
+          "count": 40098,
+          "free": 0.1947,
+          "net": 0.75236,
+          "pressure": 0.58741
+        }
+      }
+    },
+    {
+      "games": 857,
+      "goals": 6.46324,
+      "withShootout": 6.56593,
+      "shots": 60.08518,
+      "shots60": 59.39144,
+      "extraRegulationTicks": 0,
+      "otShots": 0.93466,
+      "regulationShots": 59.15053,
+      "otGames": 165,
+      "minutes": 60.70085,
+      "goalPercentiles": [
+        3,
+        6,
+        10
+      ],
+      "shotPercentiles": [
+        49,
+        60,
+        71
+      ],
+      "atLeast70": 0.13186,
+      "attempts": 123.02217,
+      "xg": 6.53949,
+      "xgPerAttempt": 0.05316,
+      "xgPerGoalieShot": 0.0702,
+      "slotShots": 21.13652,
+      "highDanger": 0.13305,
+      "save": 0.89516,
+      "goalieShots": 29.95099,
+      "goalie35": 0.24387,
+      "emptyNetGoals": 0.1832,
+      "ppGoals": 1040,
+      "chances": 4657,
+      "pp": 0.22332,
+      "pk": 0.77668,
+      "ppMin": 8.53083,
+      "ppShots": 8.62544,
+      "pkShots": 1.17503,
+      "ppShots60": 60.66543,
+      "evenShots": 50.28471,
+      "evenShots60": 57.83173,
+      "pulledMinutes": 0.75947,
+      "pulledShots": 0.88331,
+      "tiedTime": 0.33356,
+      "tiedShots60": 29.26482,
+      "leadingShots60": 29.67602,
+      "trailingShots60": 30.14676,
+      "backupStarts": 0.32322,
+      "coverage": {
+        "Zone": {
+          "count": 43097,
+          "free": 0.2051,
+          "net": 0.76214,
+          "pressure": 0.58503
+        },
+        "Collapse": {
+          "count": 33853,
+          "free": 0.13957,
+          "net": 0.79621,
+          "pressure": 0.55277
+        },
+        "Man-to-man": {
+          "count": 35978,
+          "free": 0.14762,
+          "net": 0.51526,
+          "pressure": 0.61132
+        },
+        "Hybrid": {
+          "count": 40876,
+          "free": 0.19938,
+          "net": 0.75228,
+          "pressure": 0.58518
+        }
+      }
+    }
+  ]
+}
