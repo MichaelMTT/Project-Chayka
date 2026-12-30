@@ -27,7 +27,7 @@ export function Draft({ l }: { l: League }) {
   // Before the draft the page is about the class, and during it about the room.
   if (!l.draft) return <Scouting l={l} />;
   return (
-    <main className="work fx-page">
+    <main className="work fx-page fx-scouting">
       <Top
         title="Scouting & Draft"
         note={

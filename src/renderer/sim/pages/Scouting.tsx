@@ -84,7 +84,7 @@ export function Scouting({ l }: { l: League }) {
     button("compare", compareButton),
   ];
   return (
-    <main className="work fx-page">
+    <main className="work fx-page fx-scouting">
       <Top
         title="Scouting & Draft"
         note={
