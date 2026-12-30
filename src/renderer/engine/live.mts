@@ -720,15 +720,21 @@ export class LiveMatch {
       special === "pk" && mine === 3
         ? plan.filter(([s]) => s !== 0)
         : plan.slice(0, t.six ? 6 : mine);
-    if (this.threes && slots.length > 3 && mine > 3) slots[3] = [2, f[2]];
+    if (this.threes && slots.length === 4 && mine === 4) slots[3] = [2, f[2]];
     const next: Skater[] = [];
     const put = (slot: number, p: Skater) => {
       p.slot = slot;
       next.push(p);
     };
+    // After a box return the temporary slot may be outside this unit's plan.
+    // Retain only slots still in use so the next rotation cannot add a skater.
     if (only)
       for (const p of t.ice)
-        if ((p.slot === 5 || (only === "forwards") === p.slot >= 3) && this.ready(t, p)) {
+        if (
+          (p.slot === 5 ||
+            ((only === "forwards") === p.slot >= 3 && slots.some(([slot]) => slot === p.slot))) &&
+          this.ready(t, p)
+        ) {
           next.push(p);
         }
     const open: number[] = [];
@@ -780,7 +786,7 @@ export class LiveMatch {
         next[index] = carrier;
       }
     }
-    if (!whistle && only && this.evenChange() && next.length === 5) {
+    if (!whistle && this.canExchange() && next.length === mine) {
       const outgoing = t.ice.filter((p) => !next.includes(p));
       const incoming = next.filter((p) => !p.on);
       // The deployment plan can move a retained skater to a different slot.
@@ -789,10 +795,10 @@ export class LiveMatch {
         const index = outgoing.findIndex((p) => p.slot === on.slot);
         const [off] = outgoing.splice(Math.max(0, index), 1);
         off.slot = on.slot;
-        off.fit = fit(off.sheet.position, off.slot);
+        off.fit = special || this.threes ? 1 : fit(off.sheet.position, off.slot);
         return { off, on, start: this.tick };
       });
-      for (const p of next) p.fit = fit(p.sheet.position, p.slot);
+      for (const p of next) p.fit = special || this.threes ? 1 : fit(p.sheet.position, p.slot);
       t.ice.sort((a, b) => a.slot - b.slot);
       if (routes.length) this.routes.set(t, routes);
       return;
@@ -3148,6 +3154,9 @@ export class LiveMatch {
       if (over.length) {
         for (const s of over)
           if (s.short && (this.threes || this.fours ? t.count < 5 : 5 - t.box.short > t.count)) {
+            // A penalty release changes authorized strength for both unit plans.
+            // The box return itself still joins immediately on the opposite boards.
+            this.routes.clear();
             t.count++;
             this.join(t, t.byId.get(s.player));
             for (const u of this.teams) if (t.count === this.teams[1 - t.i].count) u.special = null;
@@ -3231,29 +3240,28 @@ export class LiveMatch {
       return;
     }
   }
-  private evenChange() {
-    return (
-      !this.threes &&
-      !this.fours &&
-      this.teams.every(
-        (t) =>
-          t.count === 5 &&
-          !t.pulled &&
-          !t.special &&
-          t.ice.length === 5 &&
-          !t.ice.some((p) => p.hurt),
-      )
+  private canExchange() {
+    return this.teams.every(
+      (t) => !t.pulled && t.ice.length === t.count && t.ice.every((p) => this.ready(t, p)),
     );
   }
   private involved(p: Skater) {
     return this.holder === p || (this.flight?.kind === "pass" && this.flight.to === p);
   }
+  private safeChange(t: Team) {
+    const foe = this.teams[1 - t.i];
+    if (t.count === 5 && foe.count === 5) return true;
+    // Keep a reduced unit organized if the other club has started its breakout.
+    // Use the normal clearance thresholds even for an overdue shift.
+    return this.puck.x * this.dir(t.i) > (this.with === t.side ? -10 : 45);
+  }
   private exchange() {
-    if (!this.evenChange()) return this.routes.clear();
+    if (!this.canExchange()) return this.routes.clear();
     for (const [t, queue] of this.routes) {
       const { off, on, start } = queue[0];
-      // Abandon an interrupted approach. Never force a swap at a timeout.
+      // Recheck the clearance between successive routes. Never force a swap at a timeout.
       if (
+        !this.safeChange(t) ||
         !this.ready(t, on) ||
         on.on ||
         !this.ready(t, off) ||
@@ -3293,7 +3301,7 @@ export class LiveMatch {
       if (queue.length) queue[0].start = this.tick;
       else {
         this.routes.delete(t);
-        if (t.fresh) {
+        if (t.fresh && !t.special) {
           t.fresh = false;
           this.emit("coaching", null, "New lines are out.", { side: t.side });
         }
@@ -3305,7 +3313,8 @@ export class LiveMatch {
       this.maybePull(t);
       if (this.phase !== "play") return;
       if (t.ice.some((p) => p.hurt)) this.deploy(t, false);
-      if (this.routes.has(t)) continue;
+      if (this.routes.has(t) || (!t.pulled && !this.teams[1 - t.i].pulled && !this.safeChange(t)))
+        continue;
       const x = this.puck.x * this.dir(t.i),
         mine = this.with === t.side;
       // Safe with the puck out of our end, or cleared down the ice.
