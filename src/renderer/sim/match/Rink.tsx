@@ -1,3 +1,4 @@
+import { pictureUrl, useArt, useClubLogo } from "../ui/art";
 import { useEffect, useRef } from "react";
 import { RINK, sideIndex, type MatchEvent, type PlayerSheet } from "../engine/contract.mts";
 import type { MatchController } from "./controller.mts";
@@ -62,6 +63,9 @@ function arrow(g: G, e: MatchEvent, color: string, width: number, dashed: boolea
 }
 
 export function Rink({ match, view }: { match: MatchController; view: View }) {
+  const homeName = match.setup.teams[0].name;
+  const file = useClubLogo(homeName);
+  const turn = useArt((s) => s.turn);
   const ref = useRef<HTMLCanvasElement>(null);
   const latest = useRef(view);
   latest.current = view;
@@ -69,16 +73,23 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
     const canvas = ref.current!,
       g = canvas.getContext("2d")!;
     const [home, away] = match.setup.teams;
-    const paint = () =>
-      iceImage({ short: home.short, field: home.colors.field, trim: home.colors.trim }, [
+    const paint = (logo?: HTMLImageElement) =>
+      iceImage({ short: home.short, field: home.colors.field, trim: home.colors.trim, logo }, [
         home.colors,
         away.colors,
       ]);
     let ice = paint(),
       live = true;
-    // The centre-ice letters need the display font.
+    // Leave the letters in place if the local image fails to load.
+    const logo = file ? new Image() : null;
+    if (logo && file) {
+      logo.onload = () => {
+        if (live && logo.naturalWidth && logo.naturalHeight) ice = paint(logo);
+      };
+      logo.src = pictureUrl(file, 96, turn);
+    }
     void document.fonts.ready.then(() => {
-      if (live) ice = paint();
+      if (live && !logo?.naturalWidth) ice = paint();
     });
     const who = new Map<string, PlayerSheet & { side: 0 | 1 }>();
     match.setup.teams.forEach((t, i) =>
@@ -367,16 +378,17 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
     frame = requestAnimationFrame(draw);
     return () => {
       live = false;
+      if (logo) logo.onload = null;
       cancelAnimationFrame(frame);
       size.disconnect();
     };
-  }, [match]);
+  }, [match, file, turn]);
   return (
     <canvas
       ref={ref}
       className="mx-ice"
       role="img"
-      aria-label="Overhead rink with every skater, both goalies and the puck. The play-by-play describes the same events."
+      aria-label={`Home team: ${homeName}. Overhead rink with every skater, both goalies and the puck. The play-by-play describes the same events.`}
     />
   );
 }

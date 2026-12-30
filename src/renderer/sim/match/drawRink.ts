@@ -36,7 +36,7 @@ const dot = (g: G, x: number, y: number, r: number, color: string) => {
 /** Regulation markings in feet around centre ice. Shared by the match, shot maps and heatmaps. */
 export function drawIce(
   g: G,
-  club: { short: string; field: string; trim: string } | null,
+  club: { short: string; field: string; trim: string; logo?: HTMLImageElement } | null,
   quiet = false,
 ) {
   const { halfLength: L, halfWidth: W, goalLine, blueLine } = RINK;
@@ -70,12 +70,21 @@ export function drawIce(
   const alpha = quiet ? "88" : "";
   if (club && !quiet) {
     dot(g, 0, 0, 15, "#ffffff99");
-    g.fillStyle = club.field;
-    g.font = '800 12px "Barlow Condensed", sans-serif';
-    g.textAlign = "center";
-    g.textBaseline = "middle";
     g.globalAlpha = 0.85;
-    g.fillText(club.short, 0, 0.6);
+    if (club.logo) {
+      const { naturalWidth, naturalHeight } = club.logo;
+      // Fit even the corners of opaque artwork inside the 15-foot circle.
+      const scale = 28 / Math.hypot(naturalWidth, naturalHeight);
+      const w = naturalWidth * scale,
+        h = naturalHeight * scale;
+      g.drawImage(club.logo, -w / 2, -h / 2, w, h);
+    } else {
+      g.fillStyle = club.field;
+      g.font = '800 12px "Barlow Condensed", sans-serif';
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(club.short, 0, 0.6);
+    }
     g.globalAlpha = 1;
   }
   line(g, 0, -W, 0, W, red + alpha, 1);

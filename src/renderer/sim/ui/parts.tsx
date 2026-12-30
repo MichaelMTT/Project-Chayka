@@ -1,8 +1,8 @@
 import { bands } from "../franchise/scale.mts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { faceOf, plain } from "../franchise/art.mts";
+import { faceOf } from "../franchise/art.mts";
 import type { Club, Player, Staff } from "../franchise/types.mts";
-import { pictureUrl, useArt } from "./art";
+import { pictureUrl, useArt, useClubLogo } from "./art";
 import { coachFace } from "./coaches.mts";
 
 type Look = {
@@ -42,14 +42,10 @@ function Picture({
   );
 }
 export function Crest({ club, size = 28 }: { club: Look; size?: number }) {
-  const art = useArt((s) => s.art);
   const name = club.name ?? (club.city ?? "") + (club.nickname ?? "");
+  const file = useClubLogo(name);
   return (
-    <Picture
-      file={name ? art?.logos.get(plain(name)) : undefined}
-      size={size}
-      className="fx-crest fx-logo"
-    >
+    <Picture file={file} size={size} className="fx-crest fx-logo">
       <Drawn club={club} size={size} />
     </Picture>
   );

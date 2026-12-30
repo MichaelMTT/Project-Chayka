@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { artFrom, type Art, type Tables } from "../franchise/art.mts";
+import { artFrom, plain, type Art, type Tables } from "../franchise/art.mts";
 import { coachFaces } from "./coaches.mts";
 
 type Folder = { name: string; tables: Tables };
@@ -45,3 +45,6 @@ export const forgetArt = async () => {
 /** Larger than on screen, so cropped photos and dense displays stay sharp. */
 export const pictureUrl = (file: string, size: number, turn: number) =>
   `chayka-art://folder/${file.split("/").map(encodeURIComponent).join("/")}?w=${Math.min(1024, size * 3)}&t=${turn}`;
+
+export const useClubLogo = (name: string) =>
+  useArt((s) => (name ? s.art?.logos.get(plain(name)) : undefined));
