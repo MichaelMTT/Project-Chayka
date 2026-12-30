@@ -6,7 +6,7 @@ async function start() {
   const x = Object.assign(
     {},
     ...(await Promise.all(
-      ["create", "core", "market", "office", "storage", "opening2026"].map(
+      ["create", "core", "market", "office", "storage", "season", "opening2026"].map(
         (name) => import("../../src/renderer/sim/franchise/" + name + ".mts"),
       ),
     )),
@@ -35,7 +35,7 @@ test("opening differences belong to clubs and leave every published player charg
   const { x, l } = await start();
   const matched = Object.values(l.players).filter((p) => p.contract?.openingHit);
   assert.equal(matched.length, 1306);
-  for (const p of matched) assert.equal(p.contract.salary, x.opening.get(p.name).salary, p.name);
+  for (const p of matched) assert.equal(x.hit(p), x.opening.get(p.name).salary, p.name);
   const saved = x.checkLeague(JSON.parse(JSON.stringify(l)));
   const differences = saved.clubs.map((club) => {
     const cap = x.payroll(saved, club.id);
@@ -79,4 +79,72 @@ test("opening balance stays fixed through roster moves and expires without chang
   assert.equal(x.payroll(old, l.user).openingAdjustment, 0);
   club.openingAdjustment = 0.5;
   assert.throws(() => x.checkLeague(l));
+});
+
+test("opening retention follows the contract through a trade and ends in July", async () => {
+  const { x, l } = await start();
+  const id = (short) => l.clubs.find((c) => c.short === short).id;
+  const pit = id("PIT"),
+    vgk = id("VGK");
+  const p = Object.values(l.players).find((q) => q.name === "11521-1997-08-24");
+  assert.equal(p.clubId, vgk);
+  assert.equal(p.contract.salary, 1_000_000);
+  assert.equal(p.contract.openingHit, 500_000);
+  assert.equal(x.hit(p), 500_000);
+  assert.equal(x.payroll(l, pit).retained, 500_000);
+  assert.deepEqual(x.keptBy(l, pit), [{ playerId: p.id, clubId: pit, amount: 500_000, years: 1 }]);
+  const reload = (league) => x.checkLeague(JSON.parse(JSON.stringify(league)));
+  const old = structuredClone(l);
+  old.players[p.id].contract.salary = 500_000;
+  delete old.players[p.id].contract.retained;
+  const saved = reload(old);
+  assert.equal(x.keptBy(saved, pit).length, 0);
+  for (const c of l.clubs) {
+    const delta = c.id === pit ? 500_000 : 0;
+    assert.equal(x.payroll(l, c.id).used - x.payroll(saved, c.id).used, delta, c.short);
+    assert.equal(x.committed(l, c.id, 1), x.committed(saved, c.id, 1));
+    if (c.id === pit || c.id === vgk) {
+      assert.equal(
+        x.forecast({ ...l, user: c.id }).out.players -
+          x.forecast({ ...saved, user: c.id }).out.players,
+        delta,
+      );
+    }
+  }
+  l.user = vgk;
+  const target = Object.values(l.players).find(
+    (q) =>
+      q.clubId &&
+      ![pit, vgk].includes(q.clubId) &&
+      q.status === "club" &&
+      q.position === p.position &&
+      x.hit(q) === 850_000,
+  );
+  // Match the net cost on both sides without displacing the existing payer.
+  assert.ok(target);
+  const moved = reload(
+    x.trade(
+      l,
+      {
+        id: "swap",
+        date: l.date,
+        clubs: [vgk, target.clubId],
+        players: [[p.id], [target.id]],
+        picks: [[], []],
+        retain: { [target.id]: 350_000 / 850_000 },
+      },
+      false,
+    ),
+  );
+  assert.equal(moved.players[p.id].clubId, target.clubId);
+  assert.equal(x.hit(moved.players[p.id]), 500_000);
+  assert.deepEqual(x.keptBy(moved, pit), x.keptBy(l, pit));
+  assert.equal(x.payroll(moved, target.clubId).retained, 350_000);
+  moved.phase = "Draft";
+  moved.date = "2027-06-30";
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  const july = reload((await x.advance(moved, quickEngine, "day")).league);
+  assert.equal(july.date, "2027-07-01");
+  assert.equal(x.keptBy(july, pit).length, 0);
+  assert.equal(x.payroll(july, pit).retained, 0);
 });

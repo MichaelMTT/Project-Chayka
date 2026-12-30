@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { artFrom, localTeams, looksFor } from "../src/renderer/sim/franchise/art.mts";
 import { createLeague, defaultConfig } from "../src/renderer/sim/franchise/create.mts";
-import { expiringContracts, roster } from "../src/renderer/sim/franchise/core.mts";
+import { expiringContracts, hit, roster } from "../src/renderer/sim/franchise/core.mts";
 import { payroll } from "../src/renderer/sim/franchise/market.mts";
 import { openingExtensions } from "../src/renderer/sim/franchise/openingExtensions2026.mts";
 
@@ -23,7 +23,7 @@ const baseline = JSON.parse(
 );
 assert.equal(baseline.length, 89);
 const restored = new Set();
-for (const [club, name, birth, status, hit, old, years] of baseline) {
+for (const [club, name, birth, status, net, old, years] of baseline) {
   const p = players.find(
     (q) =>
       q.name === name &&
@@ -31,8 +31,8 @@ for (const [club, name, birth, status, hit, old, years] of baseline) {
       q.clubId === l.clubs.find((c) => c.short === club)?.id,
   );
   assert.ok(p, name);
-  assert.notEqual(hit, old);
-  assert.deepEqual([p.status, p.contract.salary, p.contract.years], [status, hit, years], name);
+  assert.notEqual(net, old);
+  assert.deepEqual([p.status, hit(p), p.contract.years], [status, net, years], name);
   restored.add(p.id);
 }
 assert.equal(restored.size, 89);
@@ -54,7 +54,7 @@ const rows = l.clubs.map((c) => {
   const { used, openingAdjustment, space, floorShortfall } = payroll(l, c.id);
   assert.ok(space >= 0 && !floorShortfall, c.short);
   for (const p of own)
-    if (p.contract.openingHit) assert.equal(p.contract.salary, p.contract.openingHit, p.name);
+    if (p.contract.openingHit) assert.equal(hit(p), p.contract.openingHit, p.name);
   return {
     club: c.short,
     matched: own.filter((p) => p.contract.openingHit).length,
@@ -69,6 +69,4 @@ assert.equal(rows.length, 32);
 console.table(rows);
 if (process.argv.includes("--players"))
   for (const p of players)
-    console.log(
-      JSON.stringify([p.name, p.contract.salary, p.contract.years, p.contract.next?.years ?? 0]),
-    );
+    console.log(JSON.stringify([p.name, hit(p), p.contract.years, p.contract.next?.years ?? 0]));

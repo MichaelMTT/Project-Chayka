@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { artFrom, localTeams, looksFor } from "../src/renderer/sim/franchise/art.mts";
-import { roster } from "../src/renderer/sim/franchise/core.mts";
+import { hit, roster } from "../src/renderer/sim/franchise/core.mts";
 import assert from "node:assert/strict";
 import { quickEngine } from "./quick.mjs";
 const x = Object.assign(
@@ -34,7 +34,7 @@ for (const seed of [26, 27, 28]) {
     console.log({
       players: players.length,
       published: real.length,
-      adjusted: real.filter((p) => p.contract.salary !== p.contract.openingHit).length,
+      adjusted: real.filter((p) => hit(p) !== p.contract.openingHit).length,
       alternate: players.filter((p) => p.alternate).length,
       listed: block.length,
       sellers: new Set(block.map((r) => r.p.clubId)).size,

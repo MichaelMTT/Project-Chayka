@@ -24,6 +24,7 @@ export type Look = {
 export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
   Partial<LocalRatings>;
 export type OpeningPlayer = Identity & {
+  openingShare?: { club: string; amount: number };
   extension?: { startSeason: number; capHit: number; years: number };
   alternate?: Position;
   depth: number;
