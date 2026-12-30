@@ -84,6 +84,34 @@ module.exports.play = async (win) => {
      }
      await press("Start career"); await until("home", head); return head()`,
   );
+  // At 125% a 1024-pixel window gives the toolbar only 819 CSS pixels.
+  const initialSize = win.getContentSize(),
+    initialZoom = win.webContents.getZoomFactor();
+  try {
+    win.setContentSize(1024, 768);
+    win.webContents.setZoomFactor(1.25);
+    await win.webContents.capturePage();
+    await step(
+      "zoomed calendar actions",
+      `
+     await until("zoomed layout",()=>Math.abs(innerWidth-819)<=1,5000);
+     const bar=document.querySelector(".toolbar"),primary=bar.querySelector(".fx-advance .primary"),menu=bar.querySelector('select[aria-label="Advance the calendar"]');
+     for(const action of [primary,menu]){
+       const r=action.getBoundingClientRect();
+       if(!r.width || r.left<0 || r.right>innerWidth+1 || action.scrollWidth>action.clientWidth+1 ||
+          !action.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
+         throw Error("Calendar action is clipped or covered");
+       action.focus();
+       if(document.activeElement!==action)throw Error("Cannot focus calendar action");
+     }
+     menu.blur();
+     return innerWidth`,
+    );
+  } finally {
+    win.webContents.setZoomFactor(initialZoom);
+    win.setContentSize(...initialSize);
+    await win.webContents.capturePage();
+  }
   await step(
     "team and schedule navigation",
     `const visit=async (selector, destination) => {
