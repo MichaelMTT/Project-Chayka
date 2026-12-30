@@ -72,7 +72,11 @@ export function drawIce(
   if (club && !quiet) {
     dot(g, 0, 0, 15, "#ffffff99");
     if (logo?.naturalWidth) {
-      const k = 24 / Math.max(logo.naturalWidth, logo.naturalHeight);
+      // Keep opaque corners inside the centre circle without enlarging wide marks.
+      const k = Math.min(
+        24 / Math.max(logo.naturalWidth, logo.naturalHeight),
+        28 / Math.hypot(logo.naturalWidth, logo.naturalHeight),
+      );
       g.globalAlpha = 0.9;
       g.imageSmoothingQuality = "high";
       g.drawImage(
