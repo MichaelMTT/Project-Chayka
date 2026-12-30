@@ -153,6 +153,50 @@ html:not([data-match="yes"]) #root .management nav {
   }
 }
 
+/* Zoom can leave less than 800 CSS pixels. Keep the calendar control intact
+   and let only the primary action wrap when a longer decision is required. */
+@media (max-width: 980px) {
+  #root .management .toolbar {
+    padding-inline: 0.45rem;
+    gap: 0.35rem;
+  }
+  #root .management .toolbar .fx-level button {
+    min-width: 3.15rem;
+    padding-inline: 0.32rem;
+  }
+  #root .management .toolbar .quick {
+    padding-inline: 0.4rem;
+    gap: 0.3rem;
+    flex-basis: 9.25rem;
+    min-width: 9rem;
+  }
+  #root .management .toolbar .quick > svg {
+    flex: none;
+  }
+  #root .management .toolbar .fx-advance {
+    flex-shrink: 1;
+  }
+  #root .management .fx-advance button.primary {
+    padding-inline: 0.55rem;
+    font-size: 1rem;
+    line-height: 1.12;
+    white-space: normal;
+    text-wrap: balance;
+    justify-content: center;
+  }
+  #root .management .fx-advance select {
+    flex: none;
+    width: 6.7rem;
+    padding-inline: 0.35rem 0.1rem;
+  }
+}
+@media (max-width: 880px) {
+  #root .management .toolbar .fx-advance button.primary > svg,
+  #root .management .toolbar .club-wire > div {
+    display: none;
+  }
+}
+
 #root .management nav button span {
   text-align: center;
 }

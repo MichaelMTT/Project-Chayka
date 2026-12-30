@@ -84,6 +84,34 @@ module.exports.play = async (win) => {
      }
      await press("Start career"); await until("home", head); return head()`,
   );
+  // At 125% a 1024-pixel window gives the toolbar only 819 CSS pixels.
+  const initialSize = win.getContentSize(),
+    initialZoom = win.webContents.getZoomFactor();
+  try {
+    win.setContentSize(1024, 768);
+    win.webContents.setZoomFactor(1.25);
+    await win.webContents.capturePage();
+    await step(
+      "zoomed calendar actions",
+      `
+     await until("zoomed layout",()=>Math.abs(innerWidth-819)<=1,5000);
+     const bar=document.querySelector(".toolbar"),primary=bar.querySelector(".fx-advance .primary"),menu=bar.querySelector('select[aria-label="Advance the calendar"]');
+     for(const action of [primary,menu]){
+       const r=action.getBoundingClientRect();
+       if(!r.width || r.left<0 || r.right>innerWidth+1 || action.scrollWidth>action.clientWidth+1 ||
+          !action.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
+         throw Error("Calendar action is clipped or covered");
+       action.focus();
+       if(document.activeElement!==action)throw Error("Cannot focus calendar action");
+     }
+     menu.blur();
+     return innerWidth`,
+    );
+  } finally {
+    win.webContents.setZoomFactor(initialZoom);
+    win.setContentSize(...initialSize);
+    await win.webContents.capturePage();
+  }
   await step(
     "team and schedule navigation",
     `const visit=async (selector, destination) => {
@@ -183,6 +211,11 @@ module.exports.play = async (win) => {
        await press(label);
        if(document.activeElement!==spots()[1])throw Error("Lock did not return focus to the centre");
      };
+     await press("Lineup presets");await press("Spread Out Lines");
+     const preview=document.querySelector(".lineup-presets[open]");
+     if(!preview?.querySelector("tbody")||!preview.innerText.includes("Apply Spread Out Lines"))throw Error("Missing lineup review");
+     await press("Cancel");
+     if(lineup()!==nhlLines||document.activeElement.textContent!=="Lineup presets")throw Error("Closing a preview changed lines or lost focus");
      await checkLock("Lock");
      if(!spots()[1].hasAttribute("data-locked"))throw Error("NHL slot not locked");
      await level(1);
@@ -234,7 +267,26 @@ module.exports.play = async (win) => {
      hover(document.querySelectorAll(".le-spot")[3]); await wait(140);
      if (!held || held !== hero()) throw Error("Hover changed the player being moved");
      if(!stable())throw Error("The selected line moved");
-     await press("Cancel");await press("Power play");
+     await press("Cancel");
+     for(const [tab,count,choices] of [["Penalty kill",8,4],["Power play",10,3]]){
+       await press(tab);
+       const system=document.querySelector(".unit-settings select");
+       if(!system||system.options.length!==choices||document.querySelectorAll(".unit-ice canvas").length!==2)throw Error(tab+" units missing");
+       const people=()=>slots().map(b=>b.ariaLabel).join("|"), original=people();
+       const order=Array.from(system.options,o=>o.value), first=system.value, shapes=new Set();
+       for(const value of [...order.filter(v=>v!==first),first]){
+         system.value=value;system.dispatchEvent(new Event("change",{bubbles:true}));await wait(90);
+         if(slots().length!==count||people()!==original||slots().some(b=>!b.ariaLabel||!b.querySelector(".unit-surname")?.textContent||!b.style.top||!b.style.left))
+           throw Error(tab+" lost a skater on "+value);
+         shapes.add(slots().map(b=>b.style.left+","+b.style.top).join("|"));
+       }
+       if(shapes.size!==choices)throw Error(tab+" failed to reposition skaters");
+       slots()[0].click();await wait(100);await press("Cancel");
+       if(document.activeElement!==slots()[0]||people()!==original)throw Error(tab+" lost focus or changed on cancel");
+       await press("List view");
+       if(people()!==original)throw Error(tab+" list differs from rink");
+       if(count===8)await press("Rink view");
+     }
      if(slots().length!==10||slots().some(el=>{const name=el.querySelector(".lineup-player-name");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
      await press("Even strength");
      await press("Trades");

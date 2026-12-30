@@ -19,6 +19,7 @@ export type Replay = {
   resume: boolean;
   event: MatchEvent;
   speed: number;
+  finalHold?: number;
 };
 type Order = {
   side: Side;
@@ -163,7 +164,20 @@ export class MatchController {
     if (this.#closed) return;
     if (this.replay) {
       const r = this.replay;
-      this.time += dt * r.speed;
+      if (r.finalHold !== undefined) {
+        r.finalHold -= dt;
+        if (r.finalHold > 0) return;
+      } else {
+        this.time += dt * r.speed;
+        // A sudden-death winner can share the final frame. Show it on both
+        // the rink and the slower score panel before returning or moving on.
+        if (this.time >= r.to && this.tape.done && r.to === this.tape.end) {
+          this.time = r.to;
+          r.finalHold = 0.5;
+          this.#tell();
+          return;
+        }
+      }
       if (this.time >= r.to) {
         const next = this.queue.shift();
         if (next) this.#show(next);
