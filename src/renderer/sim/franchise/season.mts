@@ -11,6 +11,7 @@ import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
   addDays,
+  draftEntryStarts,
   ageOf,
   available,
   between,
@@ -83,6 +84,7 @@ import {
   buyOut,
   clubsShop,
   entryDeal,
+  firstDealAt,
   incomingOffer,
   buried,
   type Kind,
@@ -719,6 +721,11 @@ function openMarket(l: League) {
   l.dead = l.dead.filter((d) => d.years > 0);
   const left: string[] = [];
   for (const p of Object.values(l.players)) {
+    if (draftEntryStarts(p, l.season + 1)) {
+      // An older save made between the draft and July recorded the outgoing season.
+      if (p.firstDeal?.season === l.season) p.firstDeal = firstDealAt(p, l.season + 1);
+      continue;
+    }
     if (p.contract?.retained) {
       p.contract.retained.forEach((r) => r.years--);
       p.contract.retained = p.contract.retained.filter((r) => r.years > 0);

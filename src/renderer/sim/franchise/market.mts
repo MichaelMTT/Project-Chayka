@@ -2,6 +2,7 @@ import { neutralPicks, roundValue } from "./pickProjection.mts";
 import {
   careerGames,
   contractSeason,
+  pendingEntry,
   daysBetween,
   endsIn,
   yearsLeft,
@@ -101,10 +102,15 @@ export function payroll(l: League, clubId: string) {
   // Called for every club every day, so everything comes from one pass.
   for (const id in l.players) {
     const p = l.players[id];
-    if (p.contract?.retained)
+    if (p.contract?.retained && !pendingEntry(l, p))
       for (const r of p.contract.retained) if (r.clubId === clubId) retained += r.amount;
     if (p.clubId !== clubId) continue;
     if (p.contract) contracts++;
+    // Reserve a signing slot immediately, but no charge against the outgoing season.
+    if (pendingEntry(l, p)) {
+      if (p.status === "club" && !waived.has(id)) count++;
+      continue;
+    }
     // Someone on waivers counts as sent down already, or the calendar could never move on.
     if (p.status === "club" && !waived.has(id)) {
       base += hit(p);
@@ -197,12 +203,13 @@ export function committed(l: League, clubId: string, ahead: number) {
   return (
     Object.values(l.players).reduce((n, p) => {
       if (p.clubId !== clubId || !p.contract) return n;
-      if (p.status === "club") return n + laterHit(p, ahead);
-      if (p.status === "minors") return n + Math.max(0, laterHit(p, ahead) - buried);
+      const offset = ahead - Number(pendingEntry(l, p));
+      if (p.status === "club") return n + laterHit(p, offset);
+      if (p.status === "minors") return n + Math.max(0, laterHit(p, offset) - buried);
       return n;
     }, 0) +
     keptBy(l, clubId)
-      .filter((r) => r.years > ahead)
+      .filter((r) => r.years + Number(pendingEntry(l, l.players[r.playerId])) > ahead)
       .reduce((n, r) => n + r.amount, 0) +
     l.dead.filter((d) => d.clubId === clubId && d.years > ahead).reduce((n, d) => n + d.amount, 0)
   );
@@ -520,13 +527,13 @@ export function offerContract(
     },
   };
 }
+/** Waiver age and first playing season. Contract slides are a separate rule. */
+export function firstDealAt(p: Player, season: number) {
+  const age = season - Number(p.birth.slice(0, 4));
+  return { season, age: Math.max(age, p.birth.slice(5) > "09-15" ? 19 : 18) };
+}
 export function sign(l: League, p: Player, clubId: string, offer: Terms, extension = false) {
   const entry = entryDeal(p);
-  if (l.config.nhlRules && !p.firstDeal) {
-    const season = contractSeason(l);
-    const age = season - Number(p.birth.slice(0, 4));
-    p.firstDeal = { season, age: Math.max(age, p.birth.slice(5) > "09-15" ? 19 : 18) };
-  }
   // An extension waits until the running deal ends, so this season's cap hit does not change.
   const clause =
     offer.clause &&
@@ -534,6 +541,8 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
   const deal = { salary: offer.salary, years: offer.years, ...(clause && { clause }) };
   if (extension) p.contract!.next = { ...deal, ...(offer.promise && { promise: offer.promise }) };
   else p.contract = { ...deal, entry };
+  if (l.config.nhlRules && !p.firstDeal)
+    p.firstDeal = firstDealAt(p, contractSeason(l) + Number(pendingEntry(l, p)));
   if (!extension) {
     p.clubId = clubId;
     p.status = entry ? "minors" : "club";
