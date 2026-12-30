@@ -1,4 +1,4 @@
-import { addDays, overall } from "./core.mts";
+import { addDays, available, clubOf, overall } from "./core.mts";
 import { promisesNow } from "./promises.mts";
 import type { Club, Game, League } from "./types.mts";
 
@@ -31,12 +31,85 @@ export function usualWorkload(l: League, goalies: readonly string[]): number {
   return Math.round(Math.min(63, Math.max(44, 46 + 1.6 * (first - second))));
 }
 export type Start = { id: string; why: string };
+/** A narrowly delegated alternative to using the listed starter every night.
+ * The permission follows the role. Replacing it with any other workload revokes it. */
+export function chooseWorkload(l: League, value: string) {
+  const club = clubOf(l, l.user);
+  if (l.level && value === "rest")
+    throw Error("Goalie coach rest is available for the NHL team only.");
+  const load = workloads.find((n) => String(n) === value);
+  if (!load && !["auto", "own", "rest"].includes(value)) throw Error("Choose a goalie workload.");
+  if (value === "rest") club.goalieRest = true;
+  else delete club.goalieRest;
+  if (value === "auto") delete club.workload;
+  else club.workload = load ?? "own";
+}
+
+function coachForRest(l: League, club: Club) {
+  if (l.level || club.id !== l.user || club.workload !== "own" || club.goalieRest !== true) return;
+  return l.staff.find((s) => s.role === "Goalie coach" && s.clubId === club.id && s.years > 0);
+}
+
+/** Project the healthy tandem over the actual regular schedule. No prediction of injuries or overrides. */
+export function starterShare(l: League, club: Club, goalies: readonly string[]) {
+  if (club.workload !== "own") return (club.workload ?? usualWorkload(l, goalies)) / 82;
+  if (!coachForRest(l, club)) return 1;
+  const dates = l.schedule
+    .filter((g) => !g.series && (g.home === club.id || g.away === club.id))
+    .map((g) => g.date)
+    .sort();
+  let last = "",
+    starts = 0;
+  for (const d of dates) {
+    if (last === addDays(d, -1)) continue;
+    starts++;
+    last = d;
+  }
+  return dates.length ? starts / dates.length : 1;
+}
+
+function restChoice(l: League, club: Club, game: Game, goalies: readonly string[]): Start {
+  const [first, second] = goalies;
+  const coach = coachForRest(l, club);
+  const listed = { id: first, why: "First goalie in your lines" };
+  if (!coach)
+    return club.goalieRest === true && !l.level && club.id === l.user
+      ? { id: first, why: "No goalie coach on staff. Using the listed starter" }
+      : listed;
+  if (game.series)
+    return { id: first, why: "The goalie coach rests starters only in the regular season" };
+  // The repaired sheet may promote a backup. Do not put a call-up in over that cover.
+  if (club.lines && club.lines.goalies.some((id, i) => goalies[i] !== id))
+    return { id: first, why: "Using injury or roster cover before the rest plan" };
+  const yesterday = addDays(game.date, -1);
+  const previous = l.schedule.find(
+    (g) =>
+      !g.series && g.date === yesterday && [g.home, g.away].includes(club.id) && g.result?.goalies,
+  );
+  if (!previous || starter(previous, club.id) !== first)
+    return { id: first, why: "Goalie coach rests only the goalie of record from yesterday" };
+  const p = l.players[second];
+  if (
+    !p ||
+    first === second ||
+    p.clubId !== club.id ||
+    p.position !== "G" ||
+    p.status !== "club" ||
+    !available(l, p)
+  )
+    return { id: first, why: "The backup is unavailable" };
+  return {
+    id: second,
+    why: `Goalie coach ${coach.name} rests ${l.players[first].name}, yesterday's goalie of record`,
+  };
+}
+
 /** The goalie for a game, out of the starter and the backup who can play, and the reason */
 export function startFor(l: League, club: Club, game: Game, goalies: readonly string[]): Start {
   const [first, second] = goalies;
   if (club.start?.game === game.id && goalies.includes(club.start.id))
     return { id: club.start.id, why: "Your choice for this game" };
-  if (club.workload === "own") return { id: first, why: "First goalie in your lines" };
+  if (club.workload === "own") return restChoice(l, club, game, goalies);
   if (game.series) return { id: first, why: "The starter plays in the playoffs" };
   const games = played(l, club.id, game.date).filter((g) => !g.series);
   const last = games.at(-1);

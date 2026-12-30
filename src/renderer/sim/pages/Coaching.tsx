@@ -4,7 +4,7 @@ import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import { followTactics, isTryout, mainOf } from "../franchise/affiliate.mts";
 import { clubName, clubOf, available, healthy, roster, shortDate } from "../franchise/core.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
-import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
+import { chooseWorkload, startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { shortText } from "../franchise/assistant.mts";
 import {
   lineLockStatus,
@@ -20,7 +20,7 @@ import { IceTime } from "./IceTime";
 import { Leaders } from "./Leaders";
 import { RosterPlan } from "./RosterPlan";
 import { nextUserGame } from "../franchise/season.mts";
-import { type Club, type League, type Player, type Workload } from "../franchise/types.mts";
+import { type Club, type League, type Player } from "../franchise/types.mts";
 import { InstructionTable, MatchupForm, TacticsForm } from "../match/Coach";
 import { Name } from "../ui/bits";
 import { Badge, Spotlight } from "../ui/PlayerCard";
@@ -254,7 +254,7 @@ function Goalies({
 }: {
   l: League;
   lines: Lines;
-  edit: (f: (c: Club) => void) => void;
+  edit: (f: (c: Club, n: League) => void) => void;
 }) {
   const club = clubOf(l, l.user),
     game = nextUserGame(l);
@@ -265,15 +265,14 @@ function Goalies({
     <div className="fx-actions">
       <Pick
         label="Goalie workload"
-        value={String(club.workload ?? "auto")}
-        list={["auto", ...workloads.map(String), "own"]}
-        names={{ auto: `Assistant decides (${usual})`, own: "Always use the listed starter" }}
-        onChange={(v) =>
-          edit((c) => {
-            if (v === "auto") delete c.workload;
-            else c.workload = v === "own" ? v : (Number(v) as Workload);
-          })
-        }
+        value={club.goalieRest ? "rest" : String(club.workload ?? "auto")}
+        list={["auto", ...workloads.map(String), "own", ...(l.level ? [] : ["rest"])]}
+        names={{
+          auto: `Assistant decides (${usual})`,
+          own: "Always use the listed starter",
+          rest: "Goalie coach: back-to-backs only",
+        }}
+        onChange={(v) => edit((_, n) => chooseWorkload(n, v))}
       />
       {start && other && (
         <>

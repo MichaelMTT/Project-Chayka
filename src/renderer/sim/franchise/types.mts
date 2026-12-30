@@ -259,6 +259,8 @@ export type Club = {
   recentIce?: Record<string, number[]>;
   /** Left out means the assistant decides */
   workload?: Workload;
+  /** Explicit NHL goalie-coach permission for back-to-backs with the listed starter. */
+  goalieRest?: true;
   /** The user's choice for one game */
   start?: { game: string; id: string };
   plan: "Contending" | "Building" | "Rebuilding";
