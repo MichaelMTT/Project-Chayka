@@ -1,6 +1,6 @@
 import { addDays, group } from "./core.mts";
 import { seasonDates } from "./create.mts";
-import { needs, spotOf, thinAt } from "./draftRoom.mts";
+import { draftPriorities, needs, spotOf, type Spot } from "./draftRoom.mts";
 import { standings } from "./records.mts";
 import { boardScore, legacyClass, listed, prospects, report } from "./scouting.mts";
 import { evenly, publicTalk } from "./scoutViews.mts";
@@ -14,8 +14,6 @@ import type { League, Mock, MockPick, Player } from "./types.mts";
  */
 export const mockers = ["Media", "Staff"] as const;
 export const stages = ["Midseason", "Deadline", "Draft"] as const;
-/** What a prospect gains at a club that is thin at the position, in points of rating */
-export const NEED = 1;
 /** Clubs take goalies later than their rating says */
 export const GOALIE = 3;
 
@@ -52,11 +50,16 @@ export function mockRound(
     return boardScore(now, peak, null);
   };
   const pool = prospects(l).map((p) => {
-    const score = by === "Staff" ? report(l, p).rank : talk(p);
-    return { p, value: score / 2 - (group(p.position) === "G" ? GOALIE : 0) };
+    const view = by === "Staff" ? report(l, p) : null;
+    return {
+      p,
+      value: (view?.rank ?? talk(p)) / 2,
+      confidence: view?.confidence ?? ("Low" as const),
+    };
   });
-  pool.sort((a, b) => b.value - a.value || evenly(a.p.id, b.p.id));
-  const thin = new Map([...needs(l)].map(([id, list]) => [id, thinAt(list)]));
+  const legacy = legacyClass(l);
+  const table = needs(l, by);
+  const filled = new Map<string, Spot[]>();
   const mine = by === "Staff" ? listed(l) : [];
   const year = l.season + 1,
     taken = new Set<string>();
@@ -64,23 +67,26 @@ export function mockRound(
     const owner =
       l.picks.find((k) => k.year === year && k.round === 1 && k.original === original)?.owner ??
       original;
-    const fits = (p: Player) => thin.get(owner)!.has(spotOf(p));
+    const prior = filled.get(owner) ?? [];
+    const priority = draftPriorities(l, owner, table.get(owner)!, prior);
+    const mineOnClock = by === "Staff" && owner === l.user;
     let best: Player | undefined;
     // The staff know whom the user wants.
     if (owner === l.user) best = l.players[mine.find((id) => !taken.has(id)) ?? ""];
     if (!best) {
       let top = -Infinity;
-      for (const { p, value } of pool) {
+      for (const { p, value, confidence } of pool) {
         if (taken.has(p.id)) continue;
-        // Sorted, so nobody further down can still catch up.
-        if (value + NEED <= top) break;
-        const v = value + (fits(p) ? NEED : 0);
-        if (v > top) [best, top] = [p, v];
+        const extra = mineOnClock && legacy ? 0 : priority(spotOf(p), confidence);
+        const v = value + extra - (!mineOnClock && group(p.position) === "G" ? GOALIE : 0);
+        if (v > top || (v === top && best && evenly(p.id, best.id) < 0)) [best, top] = [p, v];
       }
     }
     if (!best) return [];
     taken.add(best.id);
-    return [[original, owner, best.id, fits(best) ? 1 : 0]];
+    const spot = spotOf(best);
+    filled.set(owner, [...prior, spot]);
+    return [[original, owner, best.id, priority(spot, "High") > 0 ? 1 : 0]];
   });
 }
 

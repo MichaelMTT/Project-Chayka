@@ -3,12 +3,12 @@ import { shortDate } from "../franchise/core.mts";
 import {
   AHEAD,
   DISAGREE,
+  clubBoard,
   needsOf,
   scoutBoards,
   scoutsOf,
   spotNames,
   spotOf,
-  thinAt,
   type Need,
 } from "../franchise/draftRoom.mts";
 import type { League, Staff } from "../franchise/types.mts";
@@ -58,7 +58,13 @@ export function Boards({
   const scouts = scoutsOf(l);
   const boards = useMemo(() => scoutBoards(l), [l]);
   const list = useMemo(() => needsOf(l, l.user), [l]);
-  const thin = thinAt(list);
+  const ranks = useMemo(
+    () => new Map(clubBoard(l, list).map((r, i) => [r.id, { rank: i + 1, extra: r.extra }])),
+    [l, list],
+  );
+  const thin = new Set(
+    of.board.filter((r) => ranks.get(r.p.id)!.extra > 0).map((r) => spotOf(r.p)),
+  );
   const at = (r: Row) => boards.get(r.p.id);
   const f = useFilter("Boards", of.board, {
     search: nameOfRow,
@@ -75,6 +81,14 @@ export function Boards({
   });
   const split = f.picked.split === "yes";
   const cols: Col<Row>[] = [
+    {
+      key: "club",
+      label: "Club",
+      title:
+        "Priority for your club before your shortlist. Needs can separate close scouting grades.",
+      value: (r) => -ranks.get(r.p.id)!.rank,
+      show: (r) => ranks.get(r.p.id)!.rank,
+    },
     {
       key: "rank",
       label: "All",
@@ -102,7 +116,7 @@ export function Boards({
       value: (r) => r.p.position,
       show: (r) =>
         thin.has(spotOf(r.p)) ? (
-          <span title={`You are thin at ${spotNames[spotOf(r.p)].toLowerCase()}`}>
+          <span title={`A current or future need at ${spotNames[spotOf(r.p)].toLowerCase()}`}>
             {r.p.position} <small className="fx-need">Need</small>
           </span>
         ) : (
@@ -151,8 +165,8 @@ export function Boards({
         <FilterBar of={f} what={["prospect", "prospects"]} hint="Find a prospect" />
         <p className="fx-muted">
           {scouts.length
-            ? "Under each scout: their own rank, then the potential they expect. Any of them can be wrong."
-            : "You have no scouts, so there is only one ranking."}
+            ? "Club weighs needs and confidence in close calls. All shows consensus. Each scout gives rank and projected peak."
+            : "Public estimates carry low confidence. Club considers needs in close calls."}
         </p>
         <Table
           wide
@@ -161,7 +175,7 @@ export function Boards({
           rows={f.rows}
           filter={f.mark}
           id={(r) => r.p.id}
-          sort={{ key: split ? "apart" : "rank", dir: -1 }}
+          sort={{ key: split ? "apart" : "club", dir: -1 }}
           cols={cols}
           empty={<NoneLeft of={f} empty="The next draft class arrives at training camp." />}
         />
@@ -169,8 +183,8 @@ export function Boards({
       <Panel title="What you will need">
         <Needs list={list} />
         <p className="fx-muted">
-          Compares the players clubs own now with each other, {AHEAD} years on, when this class can
-          help. It is an estimate by your staff.
+          Your staff compare today’s roster with a {AHEAD}-year projection. Contenders lean toward
+          current gaps. Rebuilders look ahead. A position loses its tie-break after one selection.
         </p>
       </Panel>
     </Grid>

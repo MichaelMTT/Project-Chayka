@@ -161,6 +161,12 @@ export function confidenceWord(score: number): Confidence {
   return score < c.moderate ? "Low" : score < c.high ? "Moderate" : "High";
 }
 
+/** J26 confidence with one opinion, one visit, no disagreement and no elapsed time. */
+export function firstConfidence(rating: number, coverage: number) {
+  const c = model.confidence;
+  return confidenceWord(c.base + c.quality * quality(rating) + (c.coverage * coverage) / 100);
+}
+
 export function learningWord(by: number) {
   const threshold = model.learns.threshold;
   return by > threshold
