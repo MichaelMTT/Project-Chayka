@@ -12,6 +12,13 @@ const sheet =
   /^Match$|offer sheet|week to match|can match until|Match it by|cap space to match| match for /;
 /** Saved in settings, so the value stays. The page may show another name for it. */
 const saved = "Full match";
+const playbackFiles = new Set(["sim/match/playback.mts", "sim/match/controller.mts"]);
+
+test("the saved full-game mode keeps its original key and hockey display name", async () => {
+  const { modes, modeNames } = await import("../../src/renderer/sim/match/playback.mts");
+  assert.ok(modes.includes(saved));
+  assert.equal(modeNames[saved], "Full game");
+});
 
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -50,7 +57,8 @@ test("the game says hockey words, not soccer words", async () => {
       for (const t of texts(program)) {
         read++;
         const at = `${name}: ${t}`;
-        if (t !== saved && wrong.test(t) && !sheet.test(t)) found.push(at);
+        if (t === saved && playbackFiles.has(name)) continue;
+        if (wrong.test(t) && !sheet.test(t)) found.push(at);
       }
     }
   assert.ok(read > 2000, "the texts were read");

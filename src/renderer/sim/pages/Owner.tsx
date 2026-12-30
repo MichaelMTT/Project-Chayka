@@ -138,7 +138,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
           </Panel>
           <Grid cols="minmax(0,1fr) minmax(0,1fr)">
             {m && a ? (
-              <Panel title="Club vision">
+              <Panel title="Owner’s plan">
                 <p>
                   {m.plan} for {m.years} seasons. {vision(m)}
                 </p>

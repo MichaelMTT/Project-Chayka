@@ -77,7 +77,7 @@ type State = {
    * What the last simulation brought in each league, until the user moves on. The switch moves
    * between the two. Nothing of it is saved.
    */
-  recap: Record<Level, Recap> | null;
+  recap: (Record<Level, Recap> & { origin?: Stop }) | null;
   /** Something worth a page of its own, such as a big signing. It leaves with the next step. */
   moment: Moment | null;
   /** The user's choice on this computer, for every career */
@@ -183,7 +183,15 @@ function recapped(before: League, after: League) {
     if (news) set({ page: "Home", player: null, game: null, trail: [] });
     return;
   }
-  set({ recap: { NHL: recapOf(before, after), AHL: recapOf(...farm) } });
+  // A recap belongs to the page that advanced the calendar. If a player or game
+  // covers that page, Back should reveal the recap before leaving its origin.
+  const current = get();
+  let depth = current.trail.length;
+  let view: Pick<State, "player" | "game"> = current;
+  while (depth && (view.player || view.game)) view = current.trail[--depth];
+  set({
+    recap: { NHL: recapOf(before, after), AHL: recapOf(...farm), origin: current.trail[depth - 1] },
+  });
   window.scrollTo(0, 0);
 }
 export const go = (page: Page, tab?: string, level?: Level) => {
@@ -385,6 +393,7 @@ export const back = () => {
     player: last?.player ?? null,
     game: last?.game ?? null,
     trail: trail.slice(0, -1),
+    ...(last && last === get().recap?.origin && { recap: null }),
     error: "",
     note: "",
   });
