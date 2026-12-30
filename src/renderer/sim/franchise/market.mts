@@ -1,3 +1,4 @@
+import { capForecast } from "./salaryCap.mts";
 import { neutralPicks, roundValue } from "./pickProjection.mts";
 import {
   careerGames,
@@ -194,16 +195,26 @@ const laterHit = (p: Player, ahead: number) => {
 /** Today's payroll, then signed commitments assuming the same affiliate assignments. */
 export function committed(l: League, clubId: string, ahead: number) {
   if (ahead === 0) return payroll(l, clubId).used;
+  return signedPayroll(l, clubId, ahead);
+}
+// Collect lineup coverage in the same pass when pricing a trade. Avoid
+// constructing a separate retained-contract list for every counteroffer.
+function signedPayroll(l: League, clubId: string, ahead: number, signed?: Player[]) {
+  let total = 0;
+  for (const id in l.players) {
+    const p = l.players[id];
+    if (!p.contract) continue;
+    if (p.contract.retained)
+      for (const r of p.contract.retained)
+        if (r.clubId === clubId && r.years > ahead) total += r.amount;
+    if (p.clubId !== clubId) continue;
+    if (p.status === "club") {
+      total += laterHit(p, ahead);
+      if (signed && yearsLeft(p) > ahead) signed.push(p);
+    } else if (p.status === "minors") total += Math.max(0, laterHit(p, ahead) - buried);
+  }
   return (
-    Object.values(l.players).reduce((n, p) => {
-      if (p.clubId !== clubId || !p.contract) return n;
-      if (p.status === "club") return n + laterHit(p, ahead);
-      if (p.status === "minors") return n + Math.max(0, laterHit(p, ahead) - buried);
-      return n;
-    }, 0) +
-    keptBy(l, clubId)
-      .filter((r) => r.years > ahead)
-      .reduce((n, r) => n + r.amount, 0) +
+    total +
     l.dead.filter((d) => d.clubId === clubId && d.years > ahead).reduce((n, d) => n + d.amount, 0)
   );
 }
@@ -736,6 +747,16 @@ export function availableForTrade(l: League, p: Player) {
     const age = ageOf(l, p);
     if (age <= 24 && (overall(p) >= 84 || p.potential >= 87 - 2 * youthBias(l, p.clubId)))
       return false;
+    // A rebuilding club keeps proven young players it can field next year, even
+    // when they lack star upside. Direct offers still get the normal core price.
+    if (
+      age <= 25 &&
+      p.status === "club" &&
+      yearsLeft(p) > 1 &&
+      quality(p) >= rated.good &&
+      clubOf(l, p.clubId).plan === "Rebuilding"
+    )
+      return false;
     if (age < 30 && isStar(p) && yearsLeft(p) > 1) return false;
   }
   if (!isStar(p)) return true;
@@ -893,6 +914,65 @@ export function project(l: League, d: Deal): { after: League; auto: Verdict["aut
   }
   return { after, auto };
 }
+/** One season ahead, holding assignments fixed like committed(). Reserve only the
+ * league minimum for missing lineup spots. No raises, injury relief or future results. */
+export function nextLineupCost(l: League, clubId: string) {
+  const signed: Player[] = [];
+  const signedCost = signedPayroll(l, clubId, 1, signed);
+  const count = (kind: "G" | "D" | "F") => signed.filter((p) => kindOf(p) === kind).length;
+  // A missing centre can fill a vacant forward spot at the same time.
+  const vacancies =
+    Math.max(0, least.G - count("G")) +
+    Math.max(0, least.D - count("D")) +
+    Math.max(0, least.F - count("F"), least.C - signed.filter(centre).length);
+  const forecast = capForecast(l);
+  const room = (forecast ?? l.config.cap) - signedCost - vacancies * l.config.minimum;
+  return { signedCost, vacancies, forecast, room };
+}
+
+/** Extra compensation for the responding CPU club. A preference only, never a legality check. */
+function directionCost(l: League, after: League, d: Deal, swing: number) {
+  const clubId = d.clubs[1];
+  if (
+    !l.config.nhlRules ||
+    !l.config.clubIdentity ||
+    clubId === l.user ||
+    ratingOnly.has(clubId) ||
+    !(d.players[0].length || d.players[1].length)
+  )
+    return { price: 0, reason: "" };
+  const plan = clubOf(l, clubId).plan;
+  // A deadline rental has little runway to help without an immediate upgrade.
+  const deadline = seasonDates(l.season).deadline;
+  const near =
+    l.config.tradeDeadline &&
+    l.phase === "Regular season" &&
+    l.date >= addDays(deadline, -21) &&
+    l.date <= deadline;
+  const rental =
+    near && (plan === "Rebuilding" || swing <= 0)
+      ? d.players[0].reduce((sum, id) => {
+          const p = after.players[id];
+          return yearsLeft(p) === 1 && !restricted(l, p)
+            ? sum + playerValue(l, l.players[id], clubId, hit(p))
+            : sum;
+        }, 0)
+      : 0;
+  const deficit = (league: League) => Math.max(0, -nextLineupCost(league, clubId).room);
+  // Only price the added strain. One value point per additional percent of cap.
+  const strain = Math.min(4, (Math.max(0, deficit(after) - deficit(l)) * 100) / l.config.cap);
+  const shortTerm = Math.min(4, rental * (plan === "Rebuilding" ? 0.25 : 0.12));
+  const reason =
+    strain > 0 && strain >= shortTerm
+      ? "They need room to fill next season's lineup."
+      : shortTerm > 0
+        ? plan === "Rebuilding"
+          ? "They prefer longer control while rebuilding."
+          : "The rental would not improve their lineup."
+        : "";
+  return { price: strain + shortTerm, reason };
+}
+
 /** clubs[0] proposes, clubs[1] answers. */
 export function judge(l: League, d: Deal): Verdict {
   const problems: string[] = [],
@@ -1082,7 +1162,8 @@ export function judge(l: League, d: Deal): Verdict {
     const rate = isStar(p) ? clamp(0.35 + (overall(p) - 88) * 0.012, 0.35, 0.48) : 0.25;
     return sum + Math.max(1, playerValue(l, p, b)) * rate;
   }, 0);
-  const give = value(1, b) + burden + Math.max(0, -swing) * care,
+  const direction = directionCost(l, after, d, swing);
+  const give = value(1, b) + direction.price + burden + Math.max(0, -swing) * care,
     get = value(0, b) + Math.max(0, swing) * care * 0.4,
     asking = give * 1.04 + 0.3 + premium;
   // Club fit and a disappearing trade request must not let a GM buy an asset
@@ -1114,7 +1195,12 @@ export function judge(l: League, d: Deal): Verdict {
     give,
     get,
     need,
-    text: hole && !problems.length ? `${text} It would weaken their lineup too much.` : text,
+    text:
+      !problems.length && gap > 0 && direction.reason
+        ? text + " " + direction.reason
+        : hole && !problems.length
+          ? `${text} It would weaken their lineup too much.`
+          : text,
   };
 }
 /** The smallest single addition that would make the other club say yes. */
