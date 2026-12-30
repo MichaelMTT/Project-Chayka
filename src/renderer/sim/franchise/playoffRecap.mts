@@ -3,6 +3,16 @@ import type { League, Season } from "./types.mts";
 
 type SavedSeries = NonNullable<Season["series"]>[number];
 
+/** Describe the rule saved with the award, including older rules with fewer tiebreakers. */
+export function playoffMvpRule(name2?: string) {
+  const rule = name2?.trim();
+  if (rule === "playoff points for the champions, then goals, then player ID")
+    return "Most playoff points by a skater on the winning team, then goals, then player ID.";
+  if (rule === "playoff points for the champions")
+    return "Playoff points among players on the winning team.";
+  return rule || "Selection criteria unavailable";
+}
+
 /** Only the current season keeps its schedule. A series tally alone cannot tell us a game score. */
 export function clincher(l: League, h: Season, s: SavedSeries) {
   if (h.year !== l.season || s.wins[0] === s.wins[1]) return;
