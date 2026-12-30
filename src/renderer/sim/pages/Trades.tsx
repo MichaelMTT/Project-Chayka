@@ -61,6 +61,7 @@ import { FilterBar, FilterTable, nameOfRow, NoneLeft, useFilter } from "../ui/Fi
 import { Table } from "../ui/Table";
 
 import { tabsOf } from "../ui/pages.mts";
+import { ProScouting } from "./ProScouting";
 const tabs = tabsOf.Trades;
 export function Trades({ l }: { l: League }) {
   const [tab, setTab] = useTab("Trades", tabs);
@@ -143,6 +144,7 @@ export function Trades({ l }: { l: League }) {
         />
       )}
       {tab === "Log" && <Log l={l} />}
+      {tab === "Pro scouting" && <ProScouting l={l} />}
     </main>
   );
 }
