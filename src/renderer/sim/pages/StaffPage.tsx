@@ -271,7 +271,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Front office"
+        title="Front Office"
         tabs={tabs}
         note={`${money(payroll(l, l.user).staff)} of the ${money(staffBudget(l))} a season the owner allows. Staff do not count against the cap.`}
       />

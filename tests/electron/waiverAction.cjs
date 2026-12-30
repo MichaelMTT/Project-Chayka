@@ -107,7 +107,7 @@ async function test() {
   await load();
   await run(`await db("readwrite", (store) => store.add(${JSON.stringify(l)}))`);
   await load();
-  await run('await press("Continue"); await press("Save")');
+  await run('await press("Continue"); await press("Saved")');
   await status("Career saved.");
   await openRoster();
   await run(`
@@ -168,7 +168,7 @@ async function test() {
     await run('return !!button("Call up", profile()) && !profile().querySelector(".fx-sure")'),
   );
 
-  await run('await press("Save")');
+  await run('await press("Saved")');
   await status("Career saved.");
   await load();
   await run('await press("Continue")');

@@ -1,5 +1,5 @@
 import { clubsOf } from "../franchise/filters.mts";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { agenda, type Entry } from "../franchise/agenda.mts";
 import { mainOf } from "../franchise/affiliate.mts";
 import { addDays, clubName, clubOf, longDate, shortDate } from "../franchise/core.mts";
@@ -9,7 +9,7 @@ import type { League } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Pick } from "../ui/parts";
-import { keep, openGame, useFranchise } from "../ui/store";
+import { keep, openClub, openGame, useFranchise } from "../ui/store";
 import { openSubject, subjectText } from "./Inbox";
 
 /** The chosen day is kept in the store, so Back finds it. It is forgotten once the career moves on. */
@@ -22,7 +22,8 @@ export function Calendar({ l }: { l: League }) {
   const plans = useMemo(() => agenda(mainOf(l)), [l]);
   const today = plans.filter((e) => e.date === date);
   const next = plans.filter((e) => e.date > l.date).slice(0, 12);
-  const [club, setClub] = useState(l.user);
+  const teamKey = "Schedule team " + (l.level ?? "NHL");
+  const club = useFranchise((s) => s.tab[teamKey]) ?? l.user;
   const month = date.slice(0, 7);
   const first = new Date(month + "-01T12:00:00Z").getUTCDay();
   const days = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
@@ -34,7 +35,7 @@ export function Calendar({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Calendar"
+        title="Schedule"
         tabs={
           <>
             <button onClick={() => step(-1)}>Previous month</button>
@@ -50,11 +51,11 @@ export function Calendar({ l }: { l: League }) {
         }
       >
         <Pick
-          label="Club"
+          label="Team"
           value={club}
           list={clubsOf(l).map((c) => c.id)}
           names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
-          onChange={setClub}
+          onChange={(id) => keep(teamKey, id)}
         />
       </Top>
       <div className="fx-grid fx-calendar">
@@ -143,7 +144,14 @@ export function Calendar({ l }: { l: League }) {
                   {games.map((g) => (
                     <tr key={g.id} data-mine={[g.home, g.away].includes(l.user) || undefined}>
                       <td>
-                        <ClubCell l={l} id={g.away} />
+                        <button
+                          id={"schedule-" + g.id + "-away"}
+                          className="fx-name"
+                          aria-label={"Open " + clubName(clubOf(l, g.away))}
+                          onClick={() => openClub(g.away)}
+                        >
+                          <ClubCell l={l} id={g.away} />
+                        </button>
                       </td>
                       <td>
                         {g.result ? (
@@ -159,7 +167,14 @@ export function Calendar({ l }: { l: League }) {
                         )}
                       </td>
                       <td>
-                        <ClubCell l={l} id={g.home} />
+                        <button
+                          id={"schedule-" + g.id + "-home"}
+                          className="fx-name"
+                          aria-label={"Open " + clubName(clubOf(l, g.home))}
+                          onClick={() => openClub(g.home)}
+                        >
+                          <ClubCell l={l} id={g.home} />
+                        </button>
                       </td>
                       <td>
                         {g.result ? (

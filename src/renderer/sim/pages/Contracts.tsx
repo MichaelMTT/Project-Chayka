@@ -84,7 +84,7 @@ export function Contracts({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Contracts"
+        title="Contracts & Cap"
         tabs={<Tabs label="Contracts" list={tabs} value={tab} onChange={setTab} />}
         note={
           !l.config.capGrowth

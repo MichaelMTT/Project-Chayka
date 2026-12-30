@@ -1,3 +1,4 @@
+import { pageLabel, tabLabel } from "../ui/labels.mts";
 import type { Topic } from "../ui/pages.mts";
 import { ArrowLeftRight, Binoculars, FileText, HeartPulse, Shield, Trophy } from "lucide-react";
 import { useMemo } from "react";
@@ -54,7 +55,11 @@ const read = (l: League, test: (n: News) => boolean): League => ({
 export const openSubject = (s: Subject) =>
   s.kind === "player" ? openPlayer(s.id) : openPage(s.page as Page, s.tab);
 export const subjectText = (s: Subject) =>
-  s.kind === "player" ? s.label : s.tab ? `${s.page}, ${s.tab.toLowerCase()}` : s.page;
+  s.kind === "player"
+    ? s.label
+    : s.tab
+      ? `${pageLabel(s.page)}, ${tabLabel(s.page, s.tab)}`
+      : pageLabel(s.page);
 
 /** The open message is kept in the store, so Back finds it after another page was open. */
 const open = "Inbox message";
@@ -72,10 +77,7 @@ export function Inbox({ l }: { l: League }) {
   const shown = now && list.includes(now) ? now : list[0];
   // A tab without a message would only show an empty page.
   const shownKinds = kinds.filter(
-    (k) =>
-      k === "All" ||
-      k === kind ||
-      (k === "Decisions" ? week.items.length > 0 : l.news.some((n) => fits(n, k))),
+    (k) => k === "All" || k === kind || k === "Decisions" || l.news.some((n) => fits(n, k)),
   );
   return (
     <main className="work fx-page">
@@ -125,7 +127,7 @@ export function Inbox({ l }: { l: League }) {
         </div>
       ) : (
         <Empty>
-          {l.news.length ? "No messages here." : "Nothing yet. News about your club arrives here."}
+          {l.news.length ? "No messages here." : "Nothing yet. News about your team arrives here."}
         </Empty>
       )}
     </main>
@@ -315,7 +317,7 @@ export function HomeInbox({ l }: { l: League }) {
       <div>
         <Latest
           l={l}
-          title="Your club"
+          title="Your team"
           list={clubNews}
           none="Nothing yet. News about your club arrives here."
         />

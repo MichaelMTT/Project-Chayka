@@ -53,7 +53,7 @@ const cols = (l: League): Col<Row & { rank: number }>[] => [
   { key: "rank", label: "#", value: (r) => -r.rank, show: (r) => r.rank },
   {
     key: "club",
-    label: "Club",
+    label: "Team",
     text: true,
     value: (r) => clubName(clubOf(l, r.clubId)),
     show: (r) => (

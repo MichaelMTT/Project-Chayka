@@ -91,12 +91,14 @@ export function Notices({ l, decisions, icon }: { l: League; decisions: number; 
     >
       <button
         ref={bell}
-        aria-label={decisions ? `Notifications, ${decisions} to decide` : "Notifications"}
+        aria-label={`Decisions: ${decisions}. Open notifications`}
+        title={`Decisions: ${decisions}. Open notifications`}
         aria-expanded={shown}
         data-due={decisions > 0 || undefined}
         onClick={() => show(!shown)}
       >
         {icon}
+        <span>Decisions{!decisions && " 0"}</span>
         {decisions > 0 && <i aria-hidden="true">{decisions}</i>}
       </button>
       {shown && <Drop l={l} close={() => show(false)} />}

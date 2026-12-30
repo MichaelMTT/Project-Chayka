@@ -1,3 +1,5 @@
+import { pageLabel } from "../ui/labels.mts";
+import { affiliateToday } from "../franchise/affiliate.mts";
 import { SeriesResult } from "../ui/SeriesResult";
 import { type CSSProperties, useMemo, useState } from "react";
 import {
@@ -103,7 +105,8 @@ function MainHome({ l }: { l: League }) {
       <h1 className="sr-only">{clubName(own)}</h1>
       {stop && stage !== "Draft" && (
         <p className="fx-alert" role="alert">
-          {stop.text} <button onClick={() => go(stop.page as Page)}>Open {stop.page}</button>
+          {stop.text}{" "}
+          <button onClick={() => go(stop.page as Page)}>Open {pageLabel(stop.page)}</button>
         </p>
       )}
       <SeriesResult l={l} />
@@ -153,10 +156,10 @@ function MainHome({ l }: { l: League }) {
                   disabled={!!busy || !!stop}
                   onClick={() => void watchGame(today)}
                 >
-                  Go to the game
+                  Watch game
                 </button>
                 <button disabled={!!busy || !!stop} onClick={() => void moveOn("day")}>
-                  Simulate it
+                  {affiliateToday(l) ? "Simulate both games" : "Simulate today"}
                 </button>
               </>
             ) : (
@@ -166,7 +169,7 @@ function MainHome({ l }: { l: League }) {
                   disabled={!!busy || !!stop}
                   onClick={() => void moveOn("game")}
                 >
-                  Go to game day
+                  Advance to {shortDate(game.date)}
                 </button>
               )
             )}
@@ -184,7 +187,7 @@ function MainHome({ l }: { l: League }) {
         <Leaders l={l} stats={stats} own={[...skaters, ...goalies]} best={best} />
         <Panel
           className="fx-home-club"
-          title="Club"
+          title="Team"
           more={
             <>
               <button onClick={() => go("Front office", "Finances")}>Finances</button>
@@ -201,7 +204,7 @@ function MainHome({ l }: { l: League }) {
                     id="home-summary-0"
                     onClick={() => openPage("Contracts", "Payroll")}
                   >
-                    {"Cap space"}
+                    Cap space
                   </button>
                 </dt>
                 <dd data-bad={cap.space < 0 || undefined}>{money(cap.space)}</dd>
@@ -213,7 +216,7 @@ function MainHome({ l }: { l: League }) {
                     id="home-summary-1"
                     onClick={() => openPage("Roster", "Players")}
                   >
-                    {"Roster"}
+                    Roster
                   </button>
                 </dt>
                 <dd>
@@ -231,7 +234,7 @@ function MainHome({ l }: { l: League }) {
                     id="home-summary-2"
                     onClick={() => openPage("Contracts", "Extensions")}
                   >
-                    {"Expiring contracts"}
+                    Expiring contracts
                   </button>
                 </dt>
                 <dd>{expiringContracts(l, l.user)}</dd>
@@ -243,7 +246,7 @@ function MainHome({ l }: { l: League }) {
                     id="home-summary-3"
                     onClick={() => openPage("Front office", "Owner")}
                   >
-                    {"Owner trust"}
+                    Owner trust
                   </button>
                 </dt>
                 <dd>{officeOf(l).trust} of 100</dd>
@@ -293,7 +296,18 @@ export function Strip({ l }: { l: League }) {
         const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
         const mark = r ? outcome(l.config, us, them, r.finish) : "";
         return (
-          <button key={g.id} onClick={() => openGame(g.id)} data-now={g === today || undefined}>
+          <button
+            key={g.id}
+            id={"home-game-" + g.id}
+            aria-label={[
+              shortDate(g.date),
+              home ? "vs" : "at",
+              clubName(clubOf(l, foe)),
+              r ? mark + " " + us + "–" + them : "Preview",
+            ].join(" ")}
+            onClick={() => openGame(g.id)}
+            data-now={g === today || undefined}
+          >
             <time>{shortDate(g.date)}</time>
             <span>
               <Crest club={clubOf(l, foe)} size={30} /> {home ? "vs" : "at"} {clubOf(l, foe).short}
@@ -325,7 +339,7 @@ export function ConferenceTable({ l }: { l: League }) {
         <table className="fx-table">
           <thead>
             <tr>
-              <th>Club</th>
+              <th>Team</th>
               <th>GP</th>
               <th>W</th>
               <th>L</th>

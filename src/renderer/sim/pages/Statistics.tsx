@@ -54,7 +54,7 @@ export function Statistics({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Statistics"
+        title="Stats"
         note={
           ["Skaters", "Goalies", "Value"].includes(tab)
             ? `${l.level ?? ""} ${seasonLabel(l.season)} regular season`.trim()
@@ -128,10 +128,12 @@ function ValueTable({ l, of: f, mine }: { l: League; of: Filter<R>; mine: (r: R)
   return (
     <>
       <p className="fx-muted">
-        An estimate of the goals a player added over a replacement
+        Players start appearing after five games by default. Change Games played to include shorter
+        samples. GAR estimates goals above a replacement
         {l.level ? " for a depth role" : " from the affiliate"}, from ice time and events only. It
-        does not read ratings. {perWin.toFixed(1)} goals are worth one win this season. The ± is one
-        standard deviation, so close players cannot be told apart.
+        does not read ratings. WAR converts those goals to wins above replacement.{" "}
+        {perWin.toFixed(1)} goals are worth one win this season. The ± is one standard deviation, so
+        close players cannot be told apart.
       </p>
       <Table<V>
         label="Goals and wins above replacement"
@@ -301,7 +303,7 @@ function Clubs({ l }: { l: League }) {
       cols={[
         {
           key: "club",
-          label: "Club",
+          label: "Team",
           text: true,
           value: (r) => clubName(clubOf(l, r.c.id)),
           show: (r) => <ClubCell l={l} id={r.c.id} full />,

@@ -55,6 +55,7 @@ type Stop = {
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 export type Ask = { text: string; yes: string; run: () => unknown };
 type State = {
+  saveStatus?: "Saving" | "Saved" | "Retry save";
   league: League | null;
   page: Page;
   tab: Record<string, string>;
@@ -342,10 +343,10 @@ export const openPage = (page: Page, tab?: string, level: Level = "NHL") =>
     ...tabState(page, tab),
     ...(levelled.includes(page) && { [levelKey]: level }),
   });
-export const openClub = (id: string) => {
+export const openClub = (id: string, teamLevel?: Level) => {
   const { page, player } = get();
   // Only pages that follow the switch can mean the club's affiliate.
-  const level = levelled.includes(page) && !player ? levelOf() : "NHL";
+  const level = teamLevel ?? (levelled.includes(page) && !player ? levelOf() : "NHL");
   visit(null, null, "League", { League: "Clubs", [clubKey]: id, [levelKey]: level });
 };
 export const openSeries = (id: string) =>
@@ -438,6 +439,7 @@ async function keepCopy(l: League) {
 }
 function store(l: League) {
   waiting = l;
+  set({ saveStatus: "Saving" });
   saving ??= (async () => {
     let ok = false;
     while (waiting) {
@@ -457,6 +459,7 @@ function store(l: League) {
       }
     }
     saving = null;
+    set({ saveStatus: ok ? "Saved" : "Retry save" });
     return ok;
   })();
   return saving;

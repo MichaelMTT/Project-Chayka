@@ -88,7 +88,7 @@ export const nameCol = <T extends P>(l: League): Col<T> => ({
 });
 export const clubCol = <T extends P>(l: League): Col<T> => ({
   key: "club",
-  label: "Club",
+  label: "Team",
   text: true,
   value: (r) => (r.p.clubId ? clubOf(l, r.p.clubId).short : ""),
   show: (r) => <ClubCell l={l} id={r.p.clubId} />,

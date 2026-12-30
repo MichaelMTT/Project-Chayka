@@ -69,7 +69,7 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
     await key("Space");
   };
   await press("Continue");
-  await press("Open Draft");
+  await press("Open Scouting & Draft");
   await run(`window.order=()=>[...document.querySelectorAll("select")].find(s=>s.querySelector('option[value="Shortlist"]'));
 window.pick=()=>document.querySelector('.fx-block button[aria-label^="Draft "]');
 window.hit=e=>{const b=e.getBoundingClientRect();return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}`);

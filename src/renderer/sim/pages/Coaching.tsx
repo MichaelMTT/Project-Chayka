@@ -56,7 +56,7 @@ export function Coaching({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Coaching"
+        title="Lines & Systems"
         note={
           farm
             ? `${clubName(club)}, ${own.length - fill} players${fill ? ` and ${fill} on tryouts` : ""}`

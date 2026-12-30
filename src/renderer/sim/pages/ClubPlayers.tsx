@@ -36,7 +36,7 @@ export function Players({ l }: { l: League }) {
         <Crest club={club} size={110} />
         <div>
           <Pick
-            label="Club"
+            label="Team"
             hide
             value={id}
             list={clubsOf(l).map((c) => c.id)}

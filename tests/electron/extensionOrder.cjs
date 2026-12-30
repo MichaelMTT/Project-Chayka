@@ -49,7 +49,7 @@ req.onerror=()=>reject(req.error);
 req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").add(${JSON.stringify(l)});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
   await load();
   await run(`
-    await press("Continue"); await press("Contracts"); await press("Extensions");
+    await press("Continue"); await press("Contracts & Cap"); await press("Extensions");
     const position = document.querySelector("main .fx-actions select");
     position.value = "W";
     position.dispatchEvent(new Event("change", { bubbles: true }));

@@ -677,10 +677,12 @@ function Plays({
   );
 }
 export function FinalScore({
+  onTeam,
   periods,
   clubs,
   score,
 }: {
+  onTeam?: (i: number) => void;
   periods: ReturnType<typeof finalPeriods>;
   clubs: string[];
   score: number[];
@@ -690,7 +692,7 @@ export function FinalScore({
     <table className="fx-table" aria-label="Goals by period">
       <thead>
         <tr>
-          <th>Club</th>
+          <th>Team</th>
           {periods.names.map((n) => (
             <th key={n}>{n}</th>
           ))}
@@ -700,7 +702,15 @@ export function FinalScore({
       <tbody>
         {[1, 0].map((i) => (
           <tr key={i}>
-            <td>{clubs[i]}</td>
+            <td>
+              {onTeam ? (
+                <button className="fx-name" onClick={() => onTeam(i)}>
+                  {clubs[i]}
+                </button>
+              ) : (
+                clubs[i]
+              )}
+            </td>
             {periods.goals[i].map((g, p) => (
               <td key={p}>{g}</td>
             ))}
@@ -719,7 +729,7 @@ export function ScoreGrid({ state, setup }: { state: GameState; setup: MatchSetu
     <table className="fx-table">
       <thead>
         <tr>
-          <th>Club</th>
+          <th>Team</th>
           {Array.from({ length: n }, (_, p) => (
             <th key={p}>{p < 3 ? p + 1 : periodName(p + 1, setup.rules.playoff)}</th>
           ))}

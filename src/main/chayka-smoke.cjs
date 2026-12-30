@@ -6,8 +6,10 @@ const fs = require("node:fs"),
 
 const helpers = `
   window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  window.button = (t) => [...document.querySelectorAll("button")].find(
-    (b) => b.offsetParent && !b.disabled && (b.textContent.trim().startsWith(t) || b.getAttribute("aria-label") === t));
+  window.button = (t) => {
+    const buttons = [...document.querySelectorAll("button")].filter(b => b.offsetParent && !b.disabled);
+    return buttons.find(b => b.textContent.trim() === t || b.getAttribute("aria-label") === t) || buttons.find(b => b.textContent.trim().startsWith(t));
+  };
   window.until = async (what, test, ms = 60000) => {
     for (const end = Date.now() + ms; Date.now() < end; await wait(50)) { const v = test(); if (v) return v; }
     throw Error("Timed out: " + what);
@@ -59,7 +61,7 @@ module.exports.play = async (win) => {
   await step(
     "every page opens",
     `const seen = [];
-     for (const p of ["Inbox","Social","Calendar","Roster","Coaching","Contracts","Trades","Free agents","Draft","League","Statistics","Front office","Settings","Home"]) {
+     for (const p of ["Inbox","Social","Schedule","Roster","Lines & Systems","Contracts & Cap","Trades","Free Agents & Waivers","Scouting & Draft","League","Stats","Front Office","Settings","Home"]) {
        await press(p); seen.push((await until(p, () => document.querySelector("h1")?.textContent, 5000)));
      }
      return seen`,
@@ -67,7 +69,7 @@ module.exports.play = async (win) => {
   await step(
     "every page fits the window",
     `const seen = [];
-     for (const p of ["Inbox","Social","Calendar","Roster","Coaching","Contracts","Trades","Free agents","Draft","League","Statistics","Front office","Settings","Home"]) {
+     for (const p of ["Inbox","Social","Schedule","Roster","Lines & Systems","Contracts & Cap","Trades","Free Agents & Waivers","Scouting & Draft","League","Stats","Front Office","Settings","Home"]) {
        await press(p); await wait(250);
        const over = Math.max(...[document.scrollingElement, document.querySelector("main")].map((x) => x.scrollHeight - x.clientHeight));
        if (over > 2) throw Error(p + " is " + over + " pixels taller than the window");
@@ -95,7 +97,7 @@ module.exports.play = async (win) => {
      if(!positions().length||positions().some(row=>row[0]!=="G")) throw Error("Goalies");
      await press("Skaters");
      if(positions().length!==before.length) throw Error("Reset positions");
-     await press("Trades"); await press("Trade");
+     await press("Trades"); await press("Build trade");
      const assets=()=>document.querySelectorAll(".fx-assets");
      assets()[0].querySelector("input").click();await wait(90);
      await choose(menu()[0],"D");await choose(menu()[1],"G");
@@ -110,19 +112,19 @@ module.exports.play = async (win) => {
      const spots=()=>[...document.querySelectorAll(".le-spot")];
      const lineup=()=>spots().map(el=>el.innerText).join("|");
      const tactic=()=>document.querySelector(".mx-tactics select");
-     await press("Coaching");await press("Tactics");const nhlTactic=tactic().value;
+     await press("Lines & Systems");await press("Systems");const nhlTactic=tactic().value;
      await press("Lines");const nhlLines=lineup();
      await level(1); const farm=team();
      if(farm===club)throw Error("The switch did not change the club");
-     for(const [page,tabs] of [["Home",[]],["Calendar",[]],["Roster",["Players","Development","Injuries"]],
-       ["Coaching",["Lines","Ice time","Tactics","Instructions"]],
-       ["League",["Standings","Playoffs","Awards","Clubs","History"]],
-       ["Statistics",["Leaders","Skaters","Goalies","Value","Clubs","Games"]]]){
+     for(const [page,tabs] of [["Home",[]],["Schedule",[]],["Roster",["Players","Development","Injuries"]],
+       ["Lines & Systems",["Lines","Ice time","Systems","Player instructions"]],
+       ["League",["Standings","Playoffs","Awards","Teams","History"]],
+       ["Stats",["Leaders","Skaters","Goalies","Player impact","Teams","Game analysis"]]]){
        await press(page);
        for(const tab of tabs)await press(tab);
        if(team()!==farm||!document.querySelector("main.work"))throw Error(page+" lost the affiliate");
      }
-     await press("Coaching");await press("Lines");
+     await press("Lines & Systems");await press("Lines");
      if(document.querySelectorAll(".le-spot").length<20)throw Error("Missing affiliate slots");
      const farmLines=lineup();
      spots()[0].click();await wait(90);spots()[3].click();await wait(250);
@@ -132,7 +134,7 @@ module.exports.play = async (win) => {
      if(!nhlLines||lineup()!==nhlLines)throw Error("Affiliate lines changed the NHL club");
      await level(1);await press("Best lines");
      if(saved()!=="true")throw Error("Best lines");
-     await press("Tactics");
+     await press("Systems");
      const other=[...tactic().options].find(o=>o.value!==nhlTactic).value;
      tactic().value=other;tactic().dispatchEvent(new Event("change",{bubbles:true}));await wait(150);
      await level(0);if(tactic().value!==nhlTactic)throw Error("Affiliate tactics changed the NHL club");
@@ -142,7 +144,7 @@ module.exports.play = async (win) => {
   );
   await step(
     "hold a player and build a large trade",
-    `await press("Coaching"); await press("Lines");
+    `await press("Lines & Systems"); await press("Lines");
      const hero = () => document.querySelector(".fx-spot-hero")?.innerText;
      const hover = el => el.dispatchEvent(new MouseEvent("mouseover", {bubbles:true}));
      const slots=()=>[...document.querySelectorAll(".le-spot")];

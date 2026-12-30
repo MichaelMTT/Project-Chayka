@@ -1,3 +1,4 @@
+import { pageLabel, tabLabel } from "./labels.mts";
 import { bands } from "../franchise/scale.mts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
@@ -169,16 +170,17 @@ export function Tabs<T extends string>({
     box.current?.querySelectorAll<HTMLButtonElement>("button")[i]?.focus();
   }
   return (
-    <div className="fx-tabs" role="tablist" aria-label={label} ref={box} onKeyDown={key}>
+    <div className="fx-tabs" role="tablist" aria-label={pageLabel(label)} ref={box} onKeyDown={key}>
       {list.map((t) => (
         <button
           key={t}
           role="tab"
+          title={label === "Contracts" && t === "Restricted" ? "Restricted free agents" : undefined}
           aria-selected={t === value}
           tabIndex={t === value ? 0 : -1}
           onClick={() => onChange(t)}
         >
-          {names?.[t] ?? t}
+          {names?.[t] ?? tabLabel(label, t)}
         </button>
       ))}
     </div>
