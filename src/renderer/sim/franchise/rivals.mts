@@ -1,4 +1,5 @@
 import { agentsOf } from "./agents.mts";
+import { clubTradeReports } from "./clubHistory.mts";
 import { trait } from "./form.mts";
 import { youthBias } from "./market.mts";
 import { person } from "./names.mts";
@@ -48,4 +49,4 @@ export const rivalText = (r: Rival) => `General manager ${r.name} ${likes[r.lean
 
 /** The user's trades with a club, oldest first. Trades from before they were kept are not in it. */
 export const tradesWith = (l: League, clubId: string): PastTrade[] =>
-  (l.pastTrades ?? []).filter((t) => t.clubs[1] === clubId);
+  clubTradeReports(l).filter((t) => t.clubs[1] === clubId);
