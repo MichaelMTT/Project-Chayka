@@ -118,26 +118,49 @@ test("record replies cannot surface an unfinished, invalid, future or out-of-win
   assert.deepEqual(recordsIn(x, { ...l, level: "AHL" }), []);
 });
 
-test("legacy feeds and ordinary season firsts still work beside a distinct career milestone", async () => {
+test("combines a dated NHL season first into the official record post and leaves other season firsts alone", async () => {
   const x = await load();
-  const { l, p, other, game, event } = fixture(x);
+  const { l, p, rival, game, event } = fixture(x);
   const prospect = x.roster(l, l.user)[1];
   prospect.birth = String(l.season - 20) + "-04-02";
   prospect.drafted = null;
-  const g = game("season-first");
-  g.result.goals = [{ player: prospect.id, clubId: l.user, period: 1, clock: 30, assists: [] }];
-  l.schedule = [g];
+  const goal = { player: prospect.id, clubId: l.user, period: 1, clock: 30, assists: [] };
+  const g = game("season-first", x.addDays(l.date, -1));
+  const later = game("later-nhl-goal");
+  const ahl = game("f-season-first", g.date);
+  for (const match of [g, later]) match.result.goals = [goal];
+  const affiliateProspect = x.roster(l, l.user, "minors")[0];
+  affiliateProspect.birth = prospect.birth;
+  affiliateProspect.drafted = null;
+  ahl.result.goals = [{ ...goal, player: affiliateProspect.id }];
+  l.schedule = [g, later];
+  l.affiliate.schedule = [ahl];
+
+  // The season first belongs to the dated scoring club, even when the player moves later.
+  prospect.clubId = rival;
   const before = x.feed(l);
   const seasonFirst = before.find((p) => p.id.startsWith("firstLeague-"));
-  assert.ok(seasonFirst, "the already supported season first has a post");
+  const ahlFirst = before.find((p) => p.id.startsWith("firstAHL-"));
+  assert.ok(seasonFirst && ahlFirst);
   assert.deepEqual(x.feed({ ...l, recordBook: { events: [] } }), before);
 
-  l.recordBook = {
-    events: [event(g, "career-threshold", { playerId: p.id, text: p.name + " reached 100 wins." })],
-  };
+  const record = event(g, "career-threshold", {
+    playerId: p.id,
+    text: p.name + " reached 100 wins.",
+  });
+  const misplaced = { ...record, playoffs: true };
+  assert.deepEqual(x.feed({ ...l, recordBook: { events: [misplaced] } }), before);
+
+  l.recordBook = { events: [record] };
   const posts = x.feed(l);
-  assert.ok(posts.some((p) => p.id === seasonFirst.id && p.text === seasonFirst.text));
-  assert.equal(recordsIn(x, l).length, 1);
-  assert.equal(recordsIn(x, l)[0].playerId, p.id);
-  assert.notEqual(recordsIn(x, l)[0].playerId, other.id);
+  const [combined] = recordsIn(x, l);
+  assert.equal(combined.text, record.text + " " + seasonFirst.text);
+  assert.equal(combined.playerId, p.id);
+  assert.equal(combined.who.kind, "League");
+  assert.deepEqual(combined.clubs, [l.user]);
+  assert.deepEqual(combined.replies[1], seasonFirst.replies[0]);
+  assert.ok(!posts.some((p) => p.id.startsWith("firstLeague-")));
+  assert.ok(posts.some((p) => p.id === ahlFirst.id && p.text === ahlFirst.text));
+  assert.ok(posts.filter((p) => p.gameId === g.id).length <= 2);
+  assert.deepEqual(x.feed(JSON.parse(JSON.stringify(l))), posts);
 });

@@ -352,8 +352,10 @@ export function feed(l: League): Post[] {
   };
   games(l, since, turnOn, add);
   if (!l.level) {
-    milestones(l, since, turnOn, add);
-    recordPosts(l, since, add);
+    const leagueFirsts = new Map<string, Draft>();
+    milestones(l, since, turnOn, leagueFirsts, add);
+    recordPosts(l, since, leagueFirsts, add);
+    for (const first of leagueFirsts.values()) add(first);
   }
   moves(l, since, turnOn, add);
   talk(l, since, turnOn, add);
@@ -1581,7 +1583,12 @@ const recordWeight = (e: RecordEvent) =>
         : 7;
 
 /** The record book supplies the facts. Only final games visible in this feed can receive a post. */
-function recordPosts(l: League, since: string, add: (d: Draft) => void) {
+function recordPosts(
+  l: League,
+  since: string,
+  leagueFirsts: Map<string, Draft>,
+  add: (d: Draft) => void,
+) {
   if (!l.recordBook?.events.length) return;
   const finals = new Map(
     l.schedule.filter((g) => g.result && g.date >= since && g.date <= l.date).map((g) => [g.id, g]),
@@ -1608,7 +1615,9 @@ function recordPosts(l: League, since: string, add: (d: Draft) => void) {
   for (const [gameId, events] of grouped) {
     events.sort((a, b) => recordWeight(b) - recordWeight(a) || a.id.localeCompare(b.id));
     const first = events[0];
-    const teams = [...new Set(events.map((e) => e.clubId))];
+    const seasonFirst = leagueFirsts.get(gameId);
+    leagueFirsts.delete(gameId);
+    const teams = [...new Set([...events.map((e) => e.clubId), ...(seasonFirst?.clubs ?? [])])];
     const league = teams.length > 1 || events.some((e) => e.scope === "league");
     const id = "records-" + gameId;
     add({
@@ -1619,7 +1628,9 @@ function recordPosts(l: League, since: string, add: (d: Draft) => void) {
       playerId: first.playerId,
       who: league ? office : clubVoice(clubs.get(first.clubId)!),
       weight: recordWeight(first),
-      text: [...new Set(events.map((e) => e.text))].join(" "),
+      text: [
+        ...new Set([...events.map((e) => e.text), ...(seasonFirst ? [seasonFirst.text] : [])]),
+      ].join(" "),
       thread: [
         {
           who: archive,
@@ -1633,6 +1644,7 @@ function recordPosts(l: League, since: string, add: (d: Draft) => void) {
             381,
           ),
         },
+        ...(seasonFirst?.thread?.slice(0, 1) ?? []),
       ],
     });
   }
@@ -1643,6 +1655,7 @@ function milestones(
   l: League,
   since: string,
   turnOn: (date: string) => Turn,
+  leagueFirsts: Map<string, Draft>,
   add: (d: Draft) => void,
 ) {
   for (const [level, schedule] of [
@@ -1668,7 +1681,7 @@ function milestones(
           continue;
         const c = clubOf(l, goal.clubId),
           where = level === "AHL" ? "AHL" : "league";
-        add({
+        const first: Draft = {
           id: `first${level}-${g.id}-${p.id}`,
           date: g.date,
           clubs: [c.id],
@@ -1694,7 +1707,9 @@ function milestones(
                 : `Let the kids play. I can wait for the standings.`,
             },
           ],
-        });
+        };
+        if (level === "League") leagueFirsts.set(g.id, first);
+        else add(first);
         posted = true;
       }
     }
