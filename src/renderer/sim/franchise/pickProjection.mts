@@ -114,21 +114,29 @@ function projection(l: League) {
 // Scope the forecast to one evaluation, since schedules and lineups can change in place.
 export function neutralPicks(l: League) {
   let forecast: ReturnType<typeof projection> | undefined;
-  return (k: Pick, protectedThrough = 0, fallback = 0) => {
+  return (
+    k: Pick,
+    protectedThrough = 0,
+    fallback = 0,
+    factor?: (pick: Pick, slot: number) => number,
+  ) => {
+    const at = (i: number) =>
+      units(k.round, i, l.clubs.length) * (k.round === 1 && factor ? factor(k, i) : 1);
     const wait = Math.max(0, k.year - l.season - 1);
     const n = l.clubs.length;
     const known =
       wait === 0 && k.year === l.season + 1 ? (l.draft?.order.indexOf(k.original) ?? -1) : -1;
-    if (known >= 0) return units(k.round, known, n);
+    if (known >= 0) return at(known);
     forecast ??= projection(l);
     const slots = forecast.get(k.original)!;
     const weight = 0.5 ** wait,
       discount = 0.9 ** wait;
     return slots.reduce(
       (total, p, i) =>
-        total +
-        (p * weight + (1 - weight) / n) *
-          (i < protectedThrough ? fallback : discount * units(k.round, i, n)),
+        p === 0 && weight === 1
+          ? total
+          : total +
+            (p * weight + (1 - weight) / n) * (i < protectedThrough ? fallback : discount * at(i)),
       0,
     );
   };
