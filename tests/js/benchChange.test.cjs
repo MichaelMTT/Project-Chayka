@@ -16,7 +16,12 @@ async function game() {
   const { LiveMatch: Prior } =
     await import("../../src/renderer/sim/engine/frozen/live-0.20.0/live.mts");
   m.canExchange = Prior.prototype.evenChange;
+  // Preserve the original dead-puck motion through the historical setup.
+  const { LiveMatch: Whistles } =
+    await import("../../src/renderer/sim/engine/frozen/live-0.21.0/live.mts");
+  for (const method of ["wait", "skate", "join"]) m[method] = Whistles.prototype[method];
   m.run(2159, () => {});
+  for (const method of ["wait", "skate", "join"]) delete m[method];
   delete m.canExchange;
   m.run(2160, () => {});
   return m;

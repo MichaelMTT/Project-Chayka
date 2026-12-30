@@ -26,7 +26,12 @@ test("compare the same solo rush decisions before seeded games diverge", async (
     // Reproduce the historical instant line changes up to this decision too.
     match.deploy = Prior.prototype.deploy;
     match.pass = Prior.prototype.pass;
+    // Preserve the original dead-puck motion through the historical setup.
+    const { LiveMatch: Whistles } =
+      await import("../../src/renderer/sim/engine/frozen/live-0.21.0/live.mts");
+    for (const method of ["wait", "skate", "join"]) match[method] = Whistles.prototype[method];
     match.run(tick - 1, () => {});
+    for (const method of ["wait", "skate", "join"]) delete match[method];
     assert.equal(match.holder.id, id);
     const d = match.dir(match.holder.i);
     delete match.deploy;

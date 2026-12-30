@@ -3036,6 +3036,23 @@ export class LiveMatch {
     }
     if (this.leaving.size)
       for (const [p, until] of this.leaving) {
+        if (!p.goalie) {
+          // At a whistle the new unit can line up while the old one skates off.
+          // A serving skater exits at the same door used for a live box return.
+          const boxed = this.phase === "dead" && !p.ejected && this.teams[p.i].box.has(p.id);
+          const x = boxed ? (p.i ? 6 : -6) : gate(p.i, p.slot);
+          const y = boxed ? 42.5 : -42.5;
+          // Keep the arrival in the tape for one frame before stepping off.
+          if (length(p.x - x, p.y - y) <= (this.phase === "dead" ? 2.5 : 5)) {
+            this.leaving.delete(p);
+            continue;
+          }
+          if (this.phase === "dead") {
+            this.go(p, x, boxed ? 41 : BENCH_Y, 1);
+            this.push(p, p.speed, 19);
+            continue;
+          }
+        }
         const x = p.goalie ? (p.i ? 18 : -18) : gate(p.i, p.slot);
         p.tx = x;
         p.ty = BENCH_Y;
@@ -3109,7 +3126,11 @@ export class LiveMatch {
       this.puck.z = 0;
     }
     this.skate();
-    if (--dead.left <= 0 && (set || dead.left < -40)) this.drop();
+    if (--dead.left <= 0 && (set || dead.left < -40)) {
+      // The lineup grace period never authorizes a draw with skaters still retiring.
+      for (const p of this.leaving.keys()) if (!p.goalie) return;
+      this.drop();
+    }
   }
   private rest(t: Team, by: number) {
     for (const p of t.roster) if (!p.on && !p.goalie) p.energy = Math.min(p.top, p.energy + by);
@@ -3214,7 +3235,7 @@ export class LiveMatch {
       Object.assign(
         p!,
         boxed
-          ? { x: t.i ? 6 : -6, y: 41, vx: 0, vy: -8 }
+          ? { x: t.i ? 6 : -6, y: 41, vx: 0, vy: -8, tx: t.i ? 6 : -6, ty: 33, effort: 1 }
           : { x: gate(t.i, slot), y: BENCH_Y, vx: 0, vy: 8 },
       );
     // Whoever joins is an extra skater or fills in for a moment.
