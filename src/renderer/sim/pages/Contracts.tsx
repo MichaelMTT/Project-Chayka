@@ -1,5 +1,5 @@
 import { contractLimit, maxTerm } from "../franchise/market.mts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ageOf,
   clubName,
@@ -43,7 +43,15 @@ import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Pick, Points, Tabs } from "../ui/parts";
-import { fail, openPlayer, use, useFranchise, act, useTab } from "../ui/store";
+import {
+  fail,
+  markExtensionReviewed,
+  openPlayer,
+  use,
+  useFranchise,
+  act,
+  useTab,
+} from "../ui/store";
 import { PositionTable } from "../ui/PositionTable";
 import { Table } from "../ui/Table";
 import { Agents } from "./Agents";
@@ -53,6 +61,11 @@ type Row = { p: Player };
 const tabs = ["Payroll", "Extensions", "Restricted", "Agents", "League caps"] as const;
 export function Contracts({ l }: { l: League }) {
   const [tab, setTab] = useTab("Contracts", tabs);
+  // Back, sorting and position changes keep the same review. Leaving the tab or advancing ends it.
+  useEffect(() => {
+    if (tab !== "Extensions") return;
+    return () => useFranchise.setState({ reviewedExtensions: undefined });
+  }, [tab, l.id, l.user, l.date]);
   const cap = payroll(l, l.user);
   const next = capForecast(l);
   const years = [0, 1, 2, 3, 4];
@@ -415,6 +428,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             try {
               const r = offerContract(l, p.id, { ...offer, salary: Math.round(salary) });
               use(r.league);
+              markExtensionReviewed(p.id);
               setReply(r.reply);
               // Signing changes the form, so the answer also goes in the message bar.
               useFranchise.setState({

@@ -60,6 +60,7 @@ type State = {
   player: string | null;
   game: string | null;
   trail: Stop[];
+  reviewedExtensions?: ReadonlySet<string>;
   draft: Deal | null;
   busy: string;
   error: string;
@@ -180,18 +181,27 @@ export const openPlayerFromButton = (id: string, detail: number) => {
   const origin = window.document?.activeElement;
   // Keyboard activation produces a click with zero detail, even after a mouse click.
   visit(id, null);
+  focusPlayerBack(id, detail, origin);
+};
+function focusPlayerBack(id: string, detail: number, origin: Element | null) {
   if (detail === 0)
     window.requestAnimationFrame(() => {
       if (get().player !== id) return;
       if (document.activeElement !== document.body && document.activeElement !== origin) return;
       document.querySelector<HTMLButtonElement>(".fx-playerpage [data-player-back]")?.focus();
     });
-};
+}
 /** Keep the originating table's order only for this visit, including switches between players. */
 export function rememberPlayerOrder(id: string, playerOrder: string[]) {
   const { player, trail } = get();
   const last = trail.at(-1);
   if (player === id && last) set({ trail: [...trail.slice(0, -1), { ...last, playerOrder }] });
+}
+/** Count completed actions only when working from the Extensions table. */
+export function markExtensionReviewed(id: string) {
+  const { trail, reviewedExtensions } = get();
+  if (!trail.at(-1)?.playerOrder?.includes(id) || reviewedExtensions?.has(id)) return;
+  set({ reviewedExtensions: new Set(reviewedExtensions).add(id) });
 }
 export const openGame = (id: string) => visit(null, id);
 /** Opens a page from another one, such as the inbox. Back returns to where the user was. */
@@ -209,9 +219,11 @@ export const openWorld = (league: string) =>
 export const keep = (key: string, value: string) =>
   set((s) => ({ tab: { ...s.tab, [key]: value } }));
 /** Moves to another player without adding a step for Back. */
-export const switchPlayer = (id: string) => {
+export const switchPlayer = (id: string, detail: number) => {
+  const origin = document.activeElement;
   set({ player: id, error: "", note: "" });
   window.scrollTo(0, 0);
+  focusPlayerBack(id, detail, origin);
 };
 /** Returns to where the user was. A page under a player or game stayed open, so its filters are kept. */
 export const back = () => {
