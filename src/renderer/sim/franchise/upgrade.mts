@@ -15,6 +15,8 @@ const BEFORE = 14;
 function wholeAffiliate(l: Omit<League, "schema">): unknown {
   type Old = { lines?: Lines; schedule: (Game & { score?: [number, number]; finish?: Finish })[] };
   const { lines, ...farm } = l.affiliate as unknown as Old & League["affiliate"];
+  if (farm.schedule.some((g) => !g || (g.score === undefined) !== (g.finish === undefined)))
+    throw Error("The AHL season is damaged.");
   return {
     ...l,
     schema: SCHEMA,
@@ -25,7 +27,7 @@ function wholeAffiliate(l: Omit<League, "schema">): unknown {
       series: farm.series ?? [],
       past: farm.past ?? [],
       schedule: farm.schedule.map(({ score, finish, ...g }) =>
-        score && finish
+        score !== undefined && finish !== undefined
           ? {
               ...g,
               result: {

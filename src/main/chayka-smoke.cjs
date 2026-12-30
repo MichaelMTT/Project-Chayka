@@ -107,6 +107,11 @@ module.exports.play = async (win) => {
     "the affiliate has the same pages",
     `const team=()=>document.querySelector(".club-wire strong").textContent, club=team();
      const level=async n=>{document.querySelectorAll(".fx-level button")[n].click();await wait(250)};
+     const spots=()=>[...document.querySelectorAll(".le-spot")];
+     const lineup=()=>spots().map(el=>el.innerText).join("|");
+     const tactic=()=>document.querySelector(".mx-tactics select");
+     await press("Coaching");await press("Tactics");const nhlTactic=tactic().value;
+     await press("Lines");const nhlLines=lineup();
      await level(1); const farm=team();
      if(farm===club)throw Error("The switch did not change the club");
      for(const [page,tabs] of [["Home",[]],["Calendar",[]],["Roster",["Players","Development","Injuries"]],
@@ -119,14 +124,19 @@ module.exports.play = async (win) => {
      }
      await press("Coaching");await press("Lines");
      if(document.querySelectorAll(".le-spot").length<20)throw Error("Missing affiliate slots");
-     const spots=()=>[...document.querySelectorAll(".le-spot")];
+     const farmLines=lineup();
      spots()[0].click();await wait(90);spots()[3].click();await wait(250);
      const saved=()=>document.querySelector('.fx-actions [aria-pressed]').getAttribute("aria-pressed");
-     if(saved()!=="false")throw Error("Affiliate lines were not saved");
+     if(saved()!=="false"||lineup()===farmLines)throw Error("Affiliate lines were not saved");
      await level(0);
-     if(saved()!=="true")throw Error("Affiliate lines changed the NHL club");
+     if(!nhlLines||lineup()!==nhlLines)throw Error("Affiliate lines changed the NHL club");
      await level(1);await press("Best lines");
      if(saved()!=="true")throw Error("Best lines");
+     await press("Tactics");
+     const other=[...tactic().options].find(o=>o.value!==nhlTactic).value;
+     tactic().value=other;tactic().dispatchEvent(new Event("change",{bubbles:true}));await wait(150);
+     await level(0);if(tactic().value!==nhlTactic)throw Error("Affiliate tactics changed the NHL club");
+     await level(1);if(tactic().value!==other)throw Error("Affiliate tactics were lost");
      await level(0);await press("Home");
      if(team()!==club)throw Error("The NHL club did not come back");return "ok"`,
   );

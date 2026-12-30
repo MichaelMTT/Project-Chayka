@@ -44,6 +44,9 @@ export function validAffiliate(l: League, isRecord: (v: unknown) => v is Record<
       (isRecord(b.start) && typeof b.start.game === "string" && typeof b.start.id === "string")) &&
     (b.workload === undefined || [45, 55, 62, "own"].includes(b.workload)) &&
     !iceProblem(b.iceTime);
+  const counts = (v: unknown) =>
+    Array.isArray(v) && v.length === 2 && v.every((n) => Number.isSafeInteger(n) && n >= 0);
+  const ids = (v: unknown) => Array.isArray(v) && v.every((id) => typeof id === "string");
   const names = new Set(Array.isArray(series) ? series.map((s) => s?.id) : []);
   return (
     isRecord(benches) &&
@@ -51,32 +54,44 @@ export function validAffiliate(l: League, isRecord: (v: unknown) => v is Record<
     book(stats) &&
     book(playoffStats) &&
     Array.isArray(schedule) &&
+    new Set(schedule.map((g) => g?.id)).size === schedule.length &&
     schedule.every(
       (g) =>
         isRecord(g) &&
         typeof g.id === "string" &&
         g.id.startsWith("a-") &&
+        g.home !== g.away &&
         clubs.has(g.home as string) &&
         clubs.has(g.away as string) &&
         /^\d{4}-\d\d-\d\d$/.test(g.date as string) &&
         (g.series === undefined || names.has(g.series as string)) &&
         (g.result === undefined ||
           (isRecord(g.result) &&
-            Array.isArray(g.result.score) &&
-            g.result.score.length === 2 &&
-            g.result.score.every(Number.isInteger) &&
+            counts(g.result.score) &&
+            counts(g.result.shots) &&
+            ["REG", "OT", "SO", "TIE"].includes(g.result.finish as string) &&
+            Array.isArray(g.result.byPeriod) &&
+            (g.result.byPeriod.length === 2 || (g.result.preview && !g.result.byPeriod.length)) &&
+            g.result.byPeriod.every(Array.isArray) &&
             Array.isArray(g.result.goals) &&
-            Array.isArray(g.result.stars))),
+            g.result.goals.every(
+              (goal) => isRecord(goal) && typeof goal.player === "string" && ids(goal.assists),
+            ) &&
+            ids(g.result.stars))),
     ) &&
     Array.isArray(series) &&
+    names.size === series.length &&
     series.every(
       (s) =>
         isRecord(s) &&
+        typeof s.id === "string" &&
+        s.id.startsWith("a-") &&
         Array.isArray(s.clubs) &&
         s.clubs.length === 2 &&
         s.clubs.every((id) => clubs.has(id)) &&
-        Array.isArray(s.wins) &&
-        s.wins.every(Number.isInteger),
+        s.clubs[0] !== s.clubs[1] &&
+        (s.winner === undefined || s.clubs.includes(s.winner)) &&
+        counts(s.wins),
     ) &&
     Array.isArray(past) &&
     past.every(

@@ -223,7 +223,13 @@ test("ten AHL games with a recall and a reassignment keep both statistics apart"
     l = (await x.advance(x.affiliateToday(l) ? l : await step(), x.quickEngine, "day")).league;
   const p = x
     .roster(l, l.user, "minors")
-    .find((q) => q.position !== "G" && l.affiliate.stats[q.id]?.gp && x.available(l, q));
+    .find(
+      (q) =>
+        q.position !== "G" &&
+        l.affiliate.stats[q.id]?.gp &&
+        x.available(l, q) &&
+        !x.needsWaivers(l, q),
+    );
   const gp = l.affiliate.stats[p.id].gp;
   // Make room, bring the player up, and send the player down again.
   const spare = x.roster(l, l.user).find((q) => q.position !== "G" && x.healthy(l, q));
@@ -233,11 +239,11 @@ test("ten AHL games with a recall and a reassignment keep both statistics apart"
   const from = played(l);
   while (played(l) < from + 2) l = (await x.advance(l, x.quickEngine, "day")).league;
   assert.equal(l.affiliate.stats[p.id].gp, gp);
-  l.players[p.id].status = "minors";
-  l.players[p.id].injury = l.players[p.id].suspension = null;
+  l = x.sendDown(l, p.id);
+  assert.equal(l.players[p.id].status, "minors");
   while (played(l) < from + 5) l = (await x.advance(l, x.quickEngine, "day")).league;
   assert.ok(played(l) >= 10);
-  assert.ok(l.affiliate.stats[p.id].gp >= gp);
+  assert.ok(l.affiliate.stats[p.id].gp > gp);
   assert.ok(x.checkLeague(copy(l)));
 });
 
@@ -299,6 +305,9 @@ test("a career from before opens with its AHL results and lines, and damage is r
     schedule: [{ ...first, score: [3, 2], finish: "OT" }, ...rest],
     stats: {},
   };
+  const incomplete = copy(old);
+  delete incomplete.affiliate.schedule[0].finish;
+  assert.throws(() => x.checkLeague(incomplete), /AHL season is damaged/);
   const n = x.checkLeague(copy(old));
   assert.equal(n.schema, 15);
   assert.deepEqual(n.affiliate.benches[l.user].lines, copy(lines));
@@ -315,6 +324,9 @@ test("a career from before opens with its AHL results and lines, and damage is r
   bad((a) => (a.benches.nobody = {}));
   bad((a) => (a.schedule[0].result.score = ["3", 2]));
   bad((a) => (a.schedule[1].home = "nobody"));
+  bad((a) => a.schedule.push(a.schedule[0]));
+  bad((a) => delete a.schedule[0].result.shots);
+  bad((a) => a.schedule[0].result.goals.push({ player: "p" }));
   bad((a) => delete a.series);
   bad((a) => (a.past = [{ year: 2026, champion: "nobody" }]));
   bad((a) => (a.benches[l.user].iceTime = { forwards: [100, 0, 0, 0] }));
