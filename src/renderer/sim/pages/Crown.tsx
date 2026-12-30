@@ -1,4 +1,9 @@
-import { clincher, clubSeries, playoffScorers } from "../franchise/playoffRecap.mts";
+import {
+  clincher,
+  clubSeries,
+  playoffMvpRule,
+  playoffScorers,
+} from "../franchise/playoffRecap.mts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import { points, recordText } from "../franchise/records.mts";
@@ -72,6 +77,7 @@ export function Crown({ l, close, more }: { l: League; close: () => void; more: 
               <small>Playoff MVP</small>
               <strong>{mvp.name}</strong>
               <b>{award.value}</b>
+              <span className="fx-mvp-rule">{playoffMvpRule(award.name2)}</span>
             </span>
           </button>
         )}

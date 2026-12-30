@@ -1,6 +1,7 @@
 import { Fit } from "../ui/Fit";
 import { useMemo, useState, type CSSProperties } from "react";
 import { ageOf, clubName, clubOf, seasonLabel } from "../franchise/core.mts";
+import { playoffMvpRule } from "../franchise/playoffRecap.mts";
 import { points, recordText, savePct, standings, threes } from "../franchise/records.mts";
 import { awardRaces, type AwardRace } from "../franchise/season.mts";
 import type { League, Player } from "../franchise/types.mts";
@@ -74,6 +75,9 @@ export function Awards({ l }: { l: League }) {
                       <Person l={l} id={a.playerId} />
                     </strong>
                     <b>{a.value}</b>
+                    {a.name === "Playoff MVP" && (
+                      <small className="fx-mvp-rule">{playoffMvpRule(a.name2)}</small>
+                    )}
                   </div>
                 </li>
               );
