@@ -2048,19 +2048,21 @@ export class LiveMatch {
     )
       this.icing = p.i ? "away" : "home";
   }
-  private passed(f: Pass, complete: boolean, at: XY) {
+  private passed(f: Pass, receiver: Skater | null, at: XY) {
     if (f.free) return;
     const t = this.teams[f.from.i];
-    if (complete) {
+    if (receiver) {
       f.from.stat.passesCompleted++;
       t.t.passesCompleted++;
     }
-    this.emit("pass", f.from, `${this.name(f.from)} to ${this.name(f.to)}.`, {
-      other: f.to.id,
+    // Another teammate can reach the pass first. Only failures name the intended target.
+    const target = receiver ?? f.to;
+    this.emit("pass", f.from, `${this.name(f.from)} to ${this.name(target)}.`, {
+      other: target.id,
       x: f.start.x,
       y: f.start.y,
       to: { x: at.x, y: at.y },
-      outcome: complete ? "complete" : "failed",
+      outcome: receiver ? "complete" : "failed",
     });
   }
   private flyPass(f: Pass) {
@@ -2090,7 +2092,7 @@ export class LiveMatch {
           // A stretch pass goes through more bodies and gives them time to read it.
           (t.tactics.breakout === "Stretch pass" && gap(f.start, this.puck) > 25 ? 0.4 : 0);
         if (rng() > sharp) continue;
-        this.passed(f, false, this.puck);
+        this.passed(f, null, this.puck);
         this.flight = null;
         if (rng() < 0.17) {
           // A read pass is taken away. One thrown to a waiting defender without pressure is given.
@@ -2110,7 +2112,7 @@ export class LiveMatch {
       const g = gap(q, this.puck);
       if (g > (q === f.to ? 4 : 2.4)) continue;
       if (rng() < (q === f.to ? 0.5 + q.r("puck") * 0.0035 + this.chem(q) * 0.09 : 0.3)) {
-        this.passed(f, true, this.puck);
+        this.passed(f, q, this.puck);
         this.caught = this.tick;
         const across = Math.abs(f.start.y - this.puck.y) > 13 && !f.free;
         const x = q.x * this.dir(q.i);
@@ -2120,7 +2122,7 @@ export class LiveMatch {
       }
     }
     if (this.tick >= f.until) {
-      this.passed(f, false, this.puck);
+      this.passed(f, null, this.puck);
       this.flight = null;
       if (!f.forced) this.loss = { by: f.from, until: this.tick + 20 };
       this.loose(this.puck.vx * 0.8, this.puck.vy * 0.8, "loose puck");
