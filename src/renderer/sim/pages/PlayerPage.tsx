@@ -18,7 +18,7 @@ import { awardsOf } from "../franchise/form.mts";
 import { friendsOf } from "../franchise/friends.mts";
 import { leadership, letterOf } from "../franchise/leaders.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
-import { callUp, dealText, release, sendDown, toggleBlock } from "../franchise/market.mts";
+import { callUp, dealText, release, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
 import {
   moodText,
@@ -43,6 +43,7 @@ import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCar
 import { peakYears } from "../franchise/peaks.mts";
 import { PeakList } from "../ui/Peaks";
 import { PlayerPlan } from "../ui/Plans";
+import { SendDown } from "../ui/SendDown";
 import { Sure } from "../ui/Sure";
 import {
   act,
@@ -324,9 +325,7 @@ export function PlayerPage({
             </button>
           </>
         )}
-        {mine && p.status === "club" && healthy(l, p) && (
-          <button onClick={() => act((n) => sendDown(n, p.id))}>Send down</button>
-        )}
+        {mine && p.status === "club" && <SendDown l={l} p={p} />}
         {mine && p.contract && (
           <button onClick={() => act((n) => toggleKeep(n, p.id))}>
             {l.assistant?.keep.includes(p.id)
