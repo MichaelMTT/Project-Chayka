@@ -18,7 +18,7 @@ import type { League, Player } from "./types.mts";
 /**
  * The assistant who keeps the user's roster legal and able to play. It proposes moves the user can
  * refuse one by one. While the calendar runs for a week or more it makes them itself, and then it
- * puts nobody on waivers except players it called up before.
+ * never puts anyone on waivers, including its own emergency recalls.
  */
 export type Step = {
   kind: "recall" | "sign" | "down" | "waivers";
@@ -42,6 +42,28 @@ const staysDown = (l: League, p: Player) => planOf(l, p)?.where === "minors";
 /** Two points of quality are not worth the risk of losing somebody on the way back. */
 const close = 2;
 
+function assignment(l: League, keep: Set<string>, alone: boolean) {
+  const lineup = clubOf(l, l.user).lines;
+  const dressed = new Set(
+    lineup ? [...lineup.forwards.flat(), ...lineup.defence.flat(), ...lineup.goalies] : [],
+  );
+  const free = surplus(roster(l, l.user).filter((p) => available(l, p))).filter(
+    (p) => !cannotMoveDown(l, p) && !keep.has(p.id),
+  );
+  // Weakest first, and someone who only sits out before someone in the saved lines.
+  const list = free.sort(
+    (a, b) => Number(dressed.has(a.id)) - Number(dressed.has(b.id)) || quality(a) - quality(b),
+  );
+  const safe = list.find((p) => !needsWaivers(l, p) && !dressed.has(p.id));
+  return safe ?? (alone ? undefined : list[0]);
+}
+export function rosterAdvice(l: League) {
+  const p = assignment(l, new Set(l.assistant?.keep), false);
+  return p && needsWaivers(l, p)
+    ? p.name +
+        " needs waivers to go down. Another club could claim this player. Open Roster and choose Ask the assistant to review alternatives."
+    : "Send someone down, or ask the assistant.";
+}
 /** Works on the league it is given. */
 function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "after"> {
   const steps: Step[] = [],
@@ -80,13 +102,15 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
       called.add(p.id);
     }
   }
-  const lineup = clubOf(l, l.user).lines;
-  const dressed = new Set(
-    lineup ? [...lineup.forwards.flat(), ...lineup.defence.flat(), ...lineup.goalies] : [],
-  );
   // Whoever came up against the plan goes back as soon as the club can do without.
   for (const p of surplus(ready()))
-    if (called.has(p.id) && staysDown(l, p) && !needsWaivers(l, p) && !keep.has(p.id)) {
+    if (
+      called.has(p.id) &&
+      staysDown(l, p) &&
+      !cannotMoveDown(l, p) &&
+      !needsWaivers(l, p) &&
+      !keep.has(p.id)
+    ) {
       toMinors(l, p);
       called.delete(p.id);
       steps.push({
@@ -96,13 +120,7 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
       });
     }
   while (spare(l, l.user)) {
-    const free = surplus(ready()).filter((p) => !cannotMoveDown(l, p) && !keep.has(p.id));
-    // Weakest first, and someone who only sits out before someone in the saved lines.
-    const list = free.sort(
-      (a, b) => Number(dressed.has(a.id)) - Number(dressed.has(b.id)) || quality(a) - quality(b),
-    );
-    const safe = list.find((p) => !needsWaivers(l, p) && !dressed.has(p.id));
-    const p = safe ?? (alone ? list.find((q) => called.has(q.id) && !dressed.has(q.id)) : list[0]);
+    const p = assignment(l, keep, alone);
     if (!p) break;
     const wire = needsWaivers(l, p);
     toMinors(l, p);
@@ -111,7 +129,7 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
       kind: wire ? "waivers" : "down",
       playerId: p.id,
       reason: wire
-        ? `The roster is over the limit, and everybody you could spare has to clear waivers. Rated ${overall(p)}, the weakest of the spare players.`
+        ? `The roster is over the limit, and this player (rated ${overall(p)}) must clear waivers to go down.`
         : "The roster is over the limit. No waivers needed.",
     });
   }
@@ -134,6 +152,25 @@ export function rosterPlan(l: League, refused: string[] = []): Plan {
   const done = work(after, new Set(refused), false);
   // Roster moves must not turn a temporary injury replacement into a saved lineup.
   return { ...done, after };
+}
+/** Rebuild against the live career. Consent belongs only to this review. */
+export function applyRosterPlan(
+  l: League,
+  refused: string[],
+  reviewed: Plan,
+  approved: string[] = [],
+): League {
+  const fresh = rosterPlan(l, refused);
+  const wire = fresh.steps.filter((s) => s.kind === "waivers").map((s) => s.playerId);
+  if (
+    l.date !== reviewed.after.date ||
+    l.user !== reviewed.after.user ||
+    l.id !== reviewed.after.id ||
+    JSON.stringify(fresh.steps) !== JSON.stringify(reviewed.steps) ||
+    JSON.stringify(wire) !== JSON.stringify(approved)
+  )
+    throw Error("Review the current roster plan before making these moves.");
+  return fresh.after;
 }
 export const assistantRoster = (l: League): League => rosterPlan(l).after;
 
@@ -159,7 +196,8 @@ export function stepsText(l: League, steps: Step[]) {
   const parts = [
     ...list(["recall"], "called up"),
     ...list(["sign"], "signed"),
-    ...list(["down", "waivers"], "sent down"),
+    ...list(["down"], "sent down"),
+    ...list(["waivers"], "requested waivers for"),
   ];
   return `Your assistant ${parts.join("; ")}.`;
 }
