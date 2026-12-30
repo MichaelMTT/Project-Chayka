@@ -184,3 +184,14 @@ export function sample(frames: Frame[], t: number): Shot | undefined {
       : a.puck,
   };
 }
+
+/** Count regulation and overtime goals through this event. A replay can have later goals on tape. */
+export function goalNumber(events: readonly MatchEvent[], goal: MatchEvent) {
+  if (goal.type !== "goal" || !goal.player || !goal.side) return 0;
+  const ids = new Set<number>();
+  for (const e of events) {
+    if (e.type === "goal" && e.side === goal.side && e.player === goal.player) ids.add(e.id);
+    if (e.id === goal.id) return ids.size;
+  }
+  return 0;
+}

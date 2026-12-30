@@ -297,3 +297,30 @@ test("a game coached with quick changes replays exactly", async () => {
   assert.equal(await x.digest(again), await x.digest(c.report));
   c.close();
 });
+
+test("#200 only the third goal earns a hat trick, including after a seek", async () => {
+  const { goalNumber, Tape } = await load();
+  const goal = (id, side = "away", player = "a") => ({ type: "goal", id, side, player, t: id });
+  const first = goal(1),
+    second = goal(5),
+    third = goal(6),
+    fourth = goal(7);
+  const tape = new Tape();
+  tape.events.push(
+    first,
+    { ...goal(2), type: "shootout", outcome: "goal" },
+    goal(3, "home"),
+    goal(4, "away", "b"),
+    second,
+    third,
+    fourth,
+  );
+  assert.equal(goalNumber(tape.eventsTo(5), third), 0);
+  assert.equal(goalNumber(tape.eventsTo(6), third), 3);
+  assert.equal(goalNumber(tape.eventsTo(7), fourth), 4);
+  assert.equal(goalNumber(tape.eventsTo(7), second), 2);
+  assert.equal(goalNumber(tape.eventsTo(1), first), 1);
+  assert.equal(goalNumber([...tape.eventsTo(5), second, third], third), 3);
+  assert.equal(goalNumber(tape.eventsTo(7), goal(3, "home")), 1);
+  assert.equal(goalNumber(tape.eventsTo(7), { ...third, player: undefined }), 0);
+});
