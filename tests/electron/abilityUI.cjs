@@ -156,6 +156,21 @@ localStorage.setItem("blue-line-match-playback",JSON.stringify({mode:"Instant",a
     [1920, 1080, 1],
   ]) {
     await size(width, height, zoom);
+    await run('await press("Overview")');
+    assert.ok(
+      await run(`const graph=document.querySelector('.fx-ratingbox [role="img"].fx-radar');
+        const bounds=graph.getBoundingClientRect(), names=graph.getAttribute("aria-label");
+        const captions=[...graph.querySelectorAll(".radar-caption")];
+        return captions.length===6 && captions.every(label=>{
+          const number=label.querySelector("b"), r=label.getBoundingClientRect();
+          return names.includes(label.firstChild.textContent+" "+number.textContent) &&
+            parseFloat(getComputedStyle(label).fontSize)>=14 && parseFloat(getComputedStyle(number).fontSize)>=17 &&
+            r.left>=bounds.left-1 && r.right<=bounds.right+1 && r.top>=bounds.top-1 && r.bottom<=bounds.bottom+1 &&
+            label.scrollWidth<=label.clientWidth+1 && label.scrollHeight<=label.clientHeight+1;
+        })`),
+      "Readable player radar at " + width + " zoom " + zoom,
+    );
+    await run('await press("Abilities")');
     assert.deepEqual(await run(list), descriptions);
     assert.ok(
       await run(`const el=document.querySelector(".fx-player-abilities");
@@ -222,6 +237,15 @@ await until(()=>playButton(${JSON.stringify(smother.text)}));`);
   await shot("after-smother-1440");
   await size(1024, 768, 1.25);
   assert.ok(await run("return note().getBoundingClientRect().right<=innerWidth"));
+  assert.ok(
+    await run(`const rows=[...document.querySelectorAll(".mx-onice li > small")];
+    return rows.length>0 && rows.every(row=>{
+      const [role,time]=[...row.children].map(s=>s.getBoundingClientRect());
+      return (role.right<=time.left || role.bottom<=time.top) &&
+        row.scrollWidth<=row.clientWidth+1 && time.bottom<=innerHeight+1;
+    })`),
+    "Position and ice time fit separately on a zoomed bench",
+  );
   await shot("after-smother-1024-125");
   await run("await seek(" + (smother.t + 0.3) + ");await until(()=>note())");
   assert.match(

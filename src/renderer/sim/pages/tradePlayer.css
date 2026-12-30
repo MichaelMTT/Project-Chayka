@@ -88,7 +88,7 @@
   max-width: 100%;
   min-height: 1.6rem;
   padding: 0.15rem 0.38rem;
-  font-size: 0.8rem;
+  font-size: var(--bl-detail);
   line-height: 1.15;
   color: var(--bl-accent);
   white-space: normal;
@@ -96,6 +96,7 @@
 }
 
 .trade-fit small {
+  font-size: inherit;
   display: block;
   margin-top: 0.12rem;
 }
@@ -109,7 +110,7 @@
 
 .fx-trade .trade-piece :is(.trade-piece-facts small, .trade-piece-role, .trade-piece-stats) {
   text-align: start;
-  font-size: 0.8rem;
+  font-size: var(--bl-detail);
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -189,6 +190,10 @@
   max-height: none;
 }
 
+.trade-profile-body .radar-map {
+  height: 78cqi;
+}
+
 .trade-profile-body p {
   margin: 0.4rem 0 0.7rem;
   line-height: 1.35;
@@ -202,7 +207,7 @@
 
 .fx-trade .trade-gm-priorities {
   grid-column: 1 / -1;
-  font-size: 0.84rem;
+  font-size: max(12px, 0.84rem);
   color: var(--bl-muted);
 }
 
@@ -239,7 +244,7 @@
     width: 100%;
     grid-column: 1 / -1;
     order: 2;
-    font-size: 0.84rem;
+    font-size: max(12px, 0.84rem);
   }
 
   #root

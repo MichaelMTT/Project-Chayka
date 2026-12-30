@@ -3,6 +3,7 @@
   --bl-wide: "Chayka Wide", "Arial Black", sans-serif;
   --bl-display: "Chayka Narrow", "Arial Narrow", sans-serif;
   --bl-body: "Archivo Variable", "Segoe UI", sans-serif;
+  --bl-detail: max(12px, 0.82rem);
   /* The rink at night: dark ice, boards, glass. No plain grey and no black. */
   --bl-base: #0b1420;
   --boards: #142234;
