@@ -544,6 +544,8 @@ export function firstDealAt(p: Player, season: number) {
   return { season, age: Math.max(age, p.birth.slice(5) > "09-15" ? 19 : 18) };
 }
 export function sign(l: League, p: Player, clubId: string, offer: Terms, extension = false) {
+  if (p.abroad && (extension || (p.status === "rights" && p.clubId !== clubId)))
+    throw Error("Only the rights holder can sign this player abroad.");
   const entry = entryDeal(p);
   // An extension waits until the running deal ends, so this season's cap hit does not change.
   const clause =
@@ -556,6 +558,7 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
     p.firstDeal = firstDealAt(p, contractSeason(l) + Number(pendingEntry(l, p)));
   if (!extension) {
     p.clubId = clubId;
+    delete p.abroad;
     p.status = entry ? "minors" : "club";
     freshNumber(l, p);
     newStart(p);
