@@ -11,6 +11,8 @@ export type Read = {
   /** Slot already closing on the carrier. */
   chaser?: number;
   second?: number;
+  /** Either club has replaced its goalie with an extra attacker. */
+  emptyNet?: boolean;
   /** Puck, in the club's frame */
   px: number;
   py: number;
@@ -169,8 +171,22 @@ export function defendSpot(place: number, r: Read): Spot {
     const near = s > 0 ? 4 : 3,
       far = 7 - near,
       weak = s > 0 ? 0 : 2;
-    const net = r.chaser === far ? (r.second === near ? 1 : near) : far;
-    const middle = net === 1 || r.chaser === 1 || r.second === 1 ? weak : 1;
+    // At five on five both checkers have already been sent to the boards.
+    // If both D go, the centre protects the crease. If the centre and weak
+    // winger go, the other winger has to take the slot.
+    const pair = r.count === 5 && r.edge === 0 && !r.emptyNet && r.second !== undefined;
+    const net =
+      r.chaser === far || (pair && r.second === far)
+        ? r.second === near || r.chaser === near
+          ? 1
+          : near
+        : far;
+    const middle =
+      net !== 1 && r.chaser !== 1 && r.second !== 1
+        ? 1
+        : pair && (r.chaser === weak || r.second === weak)
+          ? 2 - weak
+          : weak;
     if (slot === net) return [-83, -s * 2];
     if (slot === middle) return [-71, s * 4 * tight];
     if (back) return [clamp(px - 4, -88, -74), clamp(py * 0.75, -26, 26) * tight];

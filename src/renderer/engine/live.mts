@@ -2739,6 +2739,7 @@ export class LiveMatch {
         foe = teams[1 - t.i];
       const mine = this.with === t.side;
       const read: Read = {
+        emptyNet: t.pulled || foe.pulled,
         px: puck.x * d,
         py: puck.y * d,
         side: (t.play = puck.y * d * t.play < -ACROSS ? -t.play : t.play),

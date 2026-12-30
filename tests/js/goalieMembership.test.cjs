@@ -27,11 +27,16 @@ test("#218 short-handed away pull separates the goalie and later departures from
       (id) => roster.get(id).i,
       (id) => roster.get(id).g,
     );
-  const games = [Prior, LiveMatch].map((Engine) => {
+  // Keep the original 0.25 tactical path, but exercise today's frame writer
+  // on each historical state. Later coverage decisions change the game.
+  const { LiveMatch: Recorded } =
+    await import("../../src/renderer/sim/engine/frozen/live-0.25.0/live.mts");
+  const games = [Prior, Recorded].map((Engine) => {
     const game = new Engine(structuredClone(input), true);
     game.setTactics(0, { ...input.teams[0].tactics, entry: "Dump and chase" });
     game.run(40418, () => {});
     game.take();
+    if (Engine === Recorded) game.snap = LiveMatch.prototype.snap;
     return game;
   });
   const [prior, live] = games;

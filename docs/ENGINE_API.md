@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.25.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.26.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -78,7 +78,8 @@ Since 0.25.0, the first `activeCount` IDs in `onIce` are the active participants
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.25.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.26.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.25.0 | `sim/engine/frozen/live-0.25.0` | 2 |
 | 0.24.0 | `sim/engine/frozen/live-0.24.0` | 2 |
 | 0.23.0 | `sim/engine/frozen/live-0.23.0` | 2 |
 | 0.7.0 to 0.21.0 | `sim/engine/frozen/live-<version>` | 2 |

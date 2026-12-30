@@ -4,7 +4,9 @@ December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is
 
 ## Replay priority for Codex (#218)
 
-December 30. The [solo approach candidate](docs/validation/218-rush-window.md) on #225 keeps all 16 paired drives in front of the goalie at the next choice. The combined shot rate is inside target but league 100 remains high. Review trailing passes and the short-handed goalie pull mismatch before promotion. Keep #218 open.
+The [0.26 board coverage candidate](docs/validation/218-board-coverage.md) keeps two distinct skaters available for net front and slot during five-on-five board pressure. Recheck shots (58.29 per game) and tactical balance before promotion. The [0.25 membership fix](docs/validation/218-goalie-membership.md) resolves the 84 short-handed replay classification errors for new recordings. Physical goalie substitution timing is still open.
+
+December 30. The [solo approach candidate](docs/validation/218-rush-window.md) on #225 keeps all 16 paired drives in front of the goalie at the next choice. The combined shot rate is inside target but league 100 remains high. Review trailing passes before promotion. Keep #218 open.
 
 ## Next for jsim19
 
