@@ -2,6 +2,18 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const rows = fs.readFileSync(process.argv[2], "utf8").trim().split(/\r?\n/).map(JSON.parse);
+// Optional third argument selects a matched control in the pass experiment.
+const control = process.argv[3] ?? "opening";
+if (rows[0].selection) {
+  assert.ok(["selection", "accuracy", "reception", "attributes", "opening"].includes(control));
+  for (const r of rows) r.opening = r[control];
+  console.error(
+    "paired games, changed ratings, unmatched players",
+    rows.length,
+    rows.reduce((s, r) => s + r.changed, 0),
+    rows.reduce((s, r) => s + r.missing, 0),
+  );
+}
 function aggregate(rs, key) {
   const a = {};
   for (const row of rs) {
@@ -16,6 +28,34 @@ function aggregate(rs, key) {
     m.passPct = (100 * a.completed) / a.passes;
   }
   const v = (k) => a[k] ?? 0;
+  if (a.eligible) {
+    for (const k of [
+      "eligible",
+      "slotCatch",
+      "instant",
+      "instantS",
+      "instantX",
+      "slotInstant",
+      "pressed",
+      "pressedA",
+    ])
+      m[k] = v(k) / n;
+    Object.assign(m, {
+      crowdedPct: (100 * a.crowded) / a.passes,
+      crowdedCompletePct: (100 * a.crowdedComplete) / a.crowded,
+      otherCompletePct: (100 * (a.completed - a.crowdedComplete)) / (a.passes - a.crowded),
+      offsetFeet: a.offset / a.passes,
+      instantPct: (100 * a.instant) / a.eligible,
+      pressedPct: (100 * a.pressedA) / a.pressed,
+      spacePct: (100 * (a.instant - a.pressedA)) / (a.eligible - a.pressed),
+      slotInstantPct: (100 * a.slotInstant) / a.slotCatch,
+      instantQuality: a.instantX / a.instant,
+      otherAttempts: (a.allA - a.instant) / n,
+      otherQuality: (a.allX - a.instantX) / (a.allA - a.instant),
+    });
+    assert.ok(a.instant <= a.eligible && a.instant <= a.allA && a.crowdedComplete <= a.crowded);
+  }
+
   for (const k of [
     "spells",
     "zone",

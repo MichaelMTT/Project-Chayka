@@ -41,7 +41,15 @@ function state(m, t) {
           ? "5v5"
           : "other";
 }
-const { play, fire, flyShot } = Current.prototype;
+const snapshot = () =>
+  Object.fromEntries(
+    ["play", "fire", "flyShot", "pass", "send", "flyPass", "passed", "quick", "chem"].map((k) => [
+      k,
+      Current.prototype[k],
+    ]),
+  );
+const original = snapshot();
+const { play, fire, flyShot } = original;
 Current.prototype.play = function () {
   add("ticks");
   const h = this.holder;
@@ -150,13 +158,9 @@ async function run(setup) {
   const total = (k) => report.final.teams.reduce((s, t) => s + t[k], 0);
   if (verify) {
     verify = false;
-    const observed = {
-      play: Current.prototype.play,
-      fire: Current.prototype.fire,
-      flyShot: Current.prototype.flyShot,
-    };
+    const observed = snapshot();
     try {
-      Object.assign(Current.prototype, { play, fire, flyShot });
+      Object.assign(Current.prototype, original);
       assert.deepEqual(await engine.result(structuredClone(setup)), report);
       console.error("Uninstrumented report matches", setup.matchId);
     } finally {
@@ -184,11 +188,14 @@ async function run(setup) {
       }
   return r;
 }
-const chemistryOnly = process.argv.includes("--chemistry");
+const channels = process.argv.includes("--channels");
+const chemistryOnly = channels || process.argv.includes("--chemistry");
+if (channels)
+  await (await import("./pass-channels-218.mjs")).experiment({ x, art, Current, run, add });
 const seeds = chemistryOnly
   ? [4401, 5401, 4402, 5402, 4403, 5403, 4404, 5404]
   : [4301, 5301, 4302, 5302, 4303, 5303, 4304, 5304];
-calendar: for (const seed of seeds) {
+calendar: for (const seed of channels ? [] : seeds) {
   const config = { ...x.defaultConfig(), seed };
   const teams = seed > 5000 ? x.localTeams(art, x.looksFor(art, config.clubs)) : undefined;
   if (seed > 5000) assert.ok(teams);
