@@ -139,3 +139,31 @@ test("a recording takes no coaching", async () => {
   await assert.rejects(c.send("home", { type: "timeout" }), /recording/);
   c.close();
 });
+
+test("#169 a saved coached game rejects a missing timeout even when the score matches", async () => {
+  const x = await load();
+  const saved = require("../fixtures/engine/blue-line-live-0.29.0-coached.json");
+  const played = x.engineFor(saved.engine);
+  const { l } = games(x);
+  const result = await played.result(saved.setup, saved.log);
+  assert.deepEqual(result.score, saved.report.score);
+  const recording = x.archive(
+    l,
+    { id: saved.setup.matchId, date: l.schedule[0].date },
+    saved.setup,
+    saved.log,
+    result,
+  );
+  const restored = JSON.parse(JSON.stringify(recording));
+  assert.equal(await x.verify(restored, x.engineFor), played);
+
+  const withoutTimeout = restored.log.filter((entry) => entry.command.type !== "timeout");
+  assert.equal(withoutTimeout.length, restored.log.length - 1);
+  const altered = await played.result(restored.setup, withoutTimeout);
+  assert.deepEqual(altered.score, restored.score);
+  await assert.rejects(
+    x.verify({ ...restored, log: withoutTimeout }, x.engineFor),
+    /different game.*result is kept/,
+  );
+  assert.deepEqual(restored, recording);
+});
