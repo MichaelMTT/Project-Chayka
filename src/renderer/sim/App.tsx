@@ -185,7 +185,7 @@ export function App() {
   const inside = l && game && isAffiliateGame(game) ? affiliateView(l) : l;
   const seen = inside && game ? inside.schedule.find((g) => g.id === game) : undefined;
   const news = recap?.[level];
-  const recapped = !!news && !trail.length && hasNews(news);
+  const recapped = !!news && recap?.origin === trail.at(-1) && hasNews(news);
   const watching = open && !open.match.over && !!open.game;
   const exit = () => {
     if (!watching) return closeMatch();

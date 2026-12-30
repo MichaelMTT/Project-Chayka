@@ -50,6 +50,7 @@ function Frame({
   photo,
   live,
   aside,
+  announceTeam = true,
 }: {
   kind: CardKind | "player";
   team: Team;
@@ -58,6 +59,7 @@ function Frame({
   children: ReactNode;
   aside?: ReactNode;
   live: boolean;
+  announceTeam?: boolean;
 }) {
   return (
     <div
@@ -69,6 +71,7 @@ function Frame({
       aria-atomic="true"
       style={{ "--field": team.colors.field, "--trim": team.colors.trim } as CSSProperties}
     >
+      {announceTeam && <span className="sr-only">{team.name}. </span>}
       <div className="ev-back" aria-hidden="true">
         <Crest club={{ short: team.short, name: team.name, ...team.colors }} size={320} />
       </div>
@@ -169,7 +172,7 @@ export function EventCard({
     const by = called[0].who;
     if (called.length > 1)
       return (
-        <Frame key={key} {...frame}>
+        <Frame key={key} {...frame} announceTeam={false}>
           <strong>Penalties</strong>
           <div className="ev-pair">
             {called.map(
@@ -180,6 +183,7 @@ export function EventCard({
                       <Shot p={who.p} team={who.t} size={160} />
                     </span>
                     <div>
+                      <span className="sr-only">{who.t.name}. </span>
                       <b>{last(who.p.name)}</b>
                       <small>
                         {x.infraction}, {x.minutes} min
@@ -222,6 +226,8 @@ export function EventCard({
   if (!main) return null;
   const photo = <Shot p={main.p} team={team} size={420} />;
   if (c.kind === "goal" || c.kind === "hat-trick") {
+    const throwCaps =
+      c.kind === "hat-trick" && !match.recorded && !replay && match.goal?.event.id === e.id;
     const before = season(main.p.id, "g");
     const helpers = (e.assists ?? []).map(find).filter((x) => !!x);
     const notes = [
@@ -231,7 +237,7 @@ export function EventCard({
     ].filter(Boolean);
     return (
       <>
-        {c.kind === "hat-trick" && <Caps key={key + "caps"} team={team} />}
+        {throwCaps && <Caps key={key + "caps"} team={team} />}
         <Frame
           key={key}
           {...frame}

@@ -58,7 +58,12 @@ localStorage.setItem("blue-line-match-playback",JSON.stringify({mode:"Instant"})
           `const s=document.querySelector('select[aria-label="Advance the calendar"]');s.value="day";s.dispatchEvent(new Event("change",{bubbles:true}))`,
         );
       // With recaps on, the champions page comes first.
-      if (recaps === "on") await run('await press("What happened to your club")');
+      if (recaps === "on") {
+        await run(
+          `await until(()=>document.querySelector(".fx-crown-mvp"));await until(()=>document.querySelector(".fx-crown-rounds")?.innerText.includes("Game 3"))`,
+        );
+        await run('await press("What happened to your club")');
+      }
       const read = () => run(`await until(()=>result().length===1);return result()[0].innerText`);
       const text = await read();
       assert.match(text, /Champions|Lost the final/);

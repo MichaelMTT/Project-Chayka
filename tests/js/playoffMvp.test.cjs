@@ -22,6 +22,7 @@ test("#201 playoff MVP ranks points, goals and stable IDs regardless of save ord
     [goalie, { gp: 3, g: 0, a: 7 }],
     [other, { gp: 3, g: 8, a: 0 }],
   ];
+  for (const [id, line] of rows) line.clubId = l.players[id].clubId;
   const race = () => x.awardRaces(l, l.user).find(isMvp).list;
   for (const order of [rows, [...rows].reverse()]) {
     l.playoffStats = Object.fromEntries(order);
@@ -55,4 +56,32 @@ test("#201 loading an older playoff award never reranks the saved winner", async
   const opened = checkLeague(JSON.parse(JSON.stringify(end)));
   assert.deepEqual(opened.history[0].awards.find(isMvp), award);
   assert.notEqual(x.awardsNow(opened, h.champion).find(isMvp).playerId, award.playerId);
+});
+
+test("#201 playoff MVP follows the recorded playoff club after a roster change", async () => {
+  const { x, l } = await bracket();
+  const { checkLeague } = await import("../../src/renderer/sim/franchise/storage.mts");
+  let end = l;
+  for (let day = 0; day < 24 && end.phase === "Playoffs"; day++)
+    end = (await x.advance(end, x.quickEngine, "day")).league;
+  const opened = checkLeague(JSON.parse(JSON.stringify(end)));
+  const { champion, runnerUp, awards } = opened.history[0];
+  const saved = structuredClone(awards);
+  const race = () => x.awardRaces(opened, champion).find(isMvp).list;
+  const before = race();
+  const winner = awards.find(isMvp).playerId;
+  const incoming = Object.keys(opened.playoffStats).find((id) => {
+    const s = opened.playoffStats[id];
+    return s.clubId === runnerUp && s.g > 0 && opened.players[id].position !== "G";
+  });
+  assert.ok(incoming);
+  assert.equal(before[0].playerId, winner);
+  // Change the roster only. Neither player played a playoff game for the new club.
+  opened.players[winner].clubId = runnerUp;
+  opened.players[incoming].clubId = champion;
+  assert.deepEqual(race(), before);
+  delete opened.playoffStats[winner].clubId;
+  opened.players[winner].clubId = champion;
+  assert.ok(!race().some((row) => row.playerId === winner));
+  assert.deepEqual(awards, saved);
 });
