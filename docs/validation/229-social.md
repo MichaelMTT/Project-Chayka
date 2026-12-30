@@ -27,6 +27,17 @@ Compared the #228 head (1118d25, identical tree to merged 674d314) to this chang
 
 The roster of regulars grew from 12 to 25. Total handles fell because named contributors and deduplicated replies replace some generic fan responses. More ordinary games now get a post. The window remains 45 days back, at most seven posts a day and 70 visible. Ten drawing formats are available. The receipt and brick wall did not appear in these samples. The quick engine gives both sides similar shot totals. A focused game fixture checks the 50 stops on 51 shots case. These samples measure writing coverage only.
 
+## Combined check with the portrait creator
+
+The integrated run on 72c6507 used the same weekly sampling method. The feed now gives club and fan accounts local addresses such as `@MIN.club` and `@BOS.fan9`. This separates clubs that share a city. Only a dated Trade notice matching the player's name and club announcement can produce a public request. An injury message with the same title, a private request and the body of the public notice all stay out of the feed.
+
+| Roster | Posts | Categories | Distinct handles | Distinct reply texts | Graphic formats |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Generated | 1,349 | 29 | 328 | 236 | 8 |
+| Supplied | 1,342 | 30 | 331 | 226 | 8 |
+
+At each of 60 samples per roster the career serialized identically before and after reading Social. A fresh parse produced the same feed. Reappearing post IDs retained their text. No sampled feed had duplicate IDs, repeated nonofficial captions or a post dated in the future. Both samples reached the draft. This check covers public events available through that date. The responsive Electron check below passed with the combined renderer on both rosters and again with supplied clubs after the account change.
+
 ## Verification
 
 - Run `node --test tests/js/social.test.cjs tests/js/rumors.test.cjs` for safety, date bounds, reproducibility, unchanged career data, score math, links and transaction threads.
