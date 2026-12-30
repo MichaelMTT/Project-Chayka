@@ -40,13 +40,25 @@ async function test() {
   const { createLeague, defaultConfig } =
     await import("../../src/renderer/sim/franchise/create.mts");
   const { scoutDay } = await import("../../src/renderer/sim/franchise/scouting.mts");
-  const { clubBoard } = await import("../../src/renderer/sim/franchise/draftRoom.mts");
+  const { clubBoard, needsOf, spotOf } =
+    await import("../../src/renderer/sim/franchise/draftRoom.mts");
   const { addDays } = await import("../../src/renderer/sim/franchise/core.mts");
-  const l = createLeague({ ...defaultConfig(), seed: 151, clubs: 8, playoffClubs: 4, games: 28 });
+  const l = createLeague({ ...defaultConfig(), seed: 4102, clubs: 8, playoffClubs: 4, games: 28 });
   for (let i = 0; i < 55; i++) {
     l.date = addDays(l.date, 1);
     scoutDay(l);
   }
+  // Defence ranks seventh today but fifth in three years. Only goalie is thin later.
+  const priorities = clubBoard(l)
+    .filter((r) => r.extra > 0)
+    .map((r) => r.id);
+  assert.deepEqual([...new Set(priorities.map((id) => spotOf(l.players[id])))].sort(), ["D", "G"]);
+  assert.deepEqual(
+    needsOf(l, l.user)
+      .filter((n) => n.level === "Thin")
+      .map((n) => n.spot),
+    ["G"],
+  );
   const first = l.players[clubBoard(l)[0].id].name;
   await load();
   await run(`await new Promise((resolve,reject)=>{
@@ -55,7 +67,7 @@ async function test() {
  req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").add(${JSON.stringify(l)});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
   await load();
   await run(
-    'await press("Continue");await press("Draft");await press("Boards");await until(()=>document.querySelector("[aria-label=Boards] tbody tr"));await document.fonts.ready',
+    'await press("Continue");await press("Scouting & Draft");await press("Scout rankings");await until(()=>document.querySelector("[aria-label=Boards] tbody tr"));await document.fonts.ready',
   );
   const board = await run(
     'const table=document.querySelector("[aria-label=Boards] table");return [table.tHead.innerText,table.tBodies[0].rows[0].innerText]',
@@ -89,6 +101,16 @@ async function test() {
     if (width === 1440 || width === 1024) await snap(width);
     assert.deepEqual(overflow, []);
   }
+  const filter = await run(`
+    const active=document.querySelector(".fx-quick[data-key=need]");
+    const text=active.innerText;
+    active.click();
+    await until(()=>document.querySelector(".fx-quick[data-key=need]")?.getAttribute("aria-pressed")==="true");
+    const ids=[...document.querySelectorAll("[aria-label=Boards] tbody tr[data-row]")].map(r=>r.dataset.row);
+    return {text,ids};
+  `);
+  assert.match(filter.text, /Active draft priority/);
+  assert.deepEqual(filter.ids.sort(), priorities.sort());
   assert.deepEqual(errors, []);
   console.log("Club ranking and consensus shown, no renderer errors");
 }

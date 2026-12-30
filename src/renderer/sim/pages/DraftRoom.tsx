@@ -17,7 +17,7 @@ import { Flag } from "../ui/parts";
 import { openPlayer } from "../ui/store";
 import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { Table, type Col } from "../ui/Table";
-import { button, bySpot, isNeeded, type useBoard } from "./ProspectBoard";
+import { button, bySpot, type useBoard } from "./ProspectBoard";
 import { span, type Row } from "./ProspectCompare";
 
 const last = (s: Staff) => s.name.split(" ").slice(1).join(" ") || s.name;
@@ -62,7 +62,7 @@ export function Boards({
     () => new Map(clubBoard(l, list).map((r, i) => [r.id, { rank: i + 1, extra: r.extra }])),
     [l, list],
   );
-  const thin = new Set(
+  const priority = new Set(
     of.board.filter((r) => ranks.get(r.p.id)!.extra > 0).map((r) => spotOf(r.p)),
   );
   const at = (r: Row) => boards.get(r.p.id);
@@ -76,7 +76,13 @@ export function Boards({
         title: `At least ${DISAGREE} points between the potential two of your scouts expect`,
         fits: (r) => (at(r)?.apart ?? 0) >= DISAGREE,
       },
-      isNeeded(thin),
+      {
+        key: "need",
+        name: "Active draft priority",
+        title:
+          "Current or projected gaps that still break close calls. Taking a player at that position clears its priority.",
+        fits: (r) => priority.has(spotOf(r.p)),
+      },
     ],
   });
   const split = f.picked.split === "yes";
@@ -115,7 +121,7 @@ export function Boards({
       text: true,
       value: (r) => r.p.position,
       show: (r) =>
-        thin.has(spotOf(r.p)) ? (
+        priority.has(spotOf(r.p)) ? (
           <span title={`A current or future need at ${spotNames[spotOf(r.p)].toLowerCase()}`}>
             {r.p.position} <small className="fx-need">Need</small>
           </span>
