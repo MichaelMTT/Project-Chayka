@@ -50,7 +50,7 @@ export function turnTo(from: number, to: number, step: number) {
  * goalie last, and after them whoever is leaving.
  */
 export function leaving(
-  frame: Pick<Frame, "onIce"> & { activeCount?: number },
+  frame: Pick<Frame, "onIce" | "activeCount">,
   side: (id: string) => number,
   goalie: (id: string) => boolean,
 ): Set<string> {
