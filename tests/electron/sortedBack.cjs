@@ -45,7 +45,7 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
 await until(()=>innerWidth===1024&&innerHeight===768);
 await press("Continue");await press("League");await press("Statistics");
 window.sheet=()=>document.querySelector('.fx-sheet[aria-label="Statistics"]');
-window.position=()=>document.querySelector("main .fx-actions select");
+window.position=()=>document.querySelector("main .fx-actions select[aria-label=Position]");
 position().value="W";position().dispatchEvent(new Event("change",{bubbles:true}));
 await wait(150);
 window.rows=()=>[...sheet().querySelectorAll("tbody tr")];

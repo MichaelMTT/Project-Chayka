@@ -9,6 +9,8 @@ import { Grid, Panel, Top } from "../ui/Layout";
 import { Badge } from "../ui/PlayerCard";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { act, celebrate, useFranchise, openPage, openPlayerFromButton, useTab } from "../ui/store";
+import { byClub } from "../franchise/filters.mts";
+import { FilterBar, NoneLeft, useFilter } from "../ui/Filters";
 import { Table } from "../ui/Table";
 import { Available, DraftBoard, DraftClock } from "./DraftBoard";
 import { Boards } from "./DraftRoom";
@@ -217,28 +219,44 @@ function Latest({ l }: { l: League }) {
 }
 /** Every turn of the draft, made or still to come */
 function Picks({ l }: { l: League }) {
-  const [show, setShow] = useState<"All" | "Mine">("All");
   const made = new Map(l.draft!.made.map((m) => [m.overall, m.playerId]));
-  const rows = turns(l).filter((t) => show === "All" || t.clubId === l.user);
+  const all = turns(l);
   const player = (t: Turn) => l.players[made.get(t.overall) ?? ""];
+  const f = useFilter<Turn>("Picks", all, {
+    search: (t) => player(t)?.name ?? "",
+    facets: [
+      byClub(l, (t) => t.clubId),
+      {
+        key: "round",
+        label: "Round",
+        any: "All rounds",
+        choices: Array.from({ length: l.config.draftRounds }, (_, i) => ({
+          id: String(i + 1),
+          name: `Round ${i + 1}`,
+          fits: (t) => t.round === i + 1,
+        })),
+      },
+    ],
+    quick: [
+      {
+        key: "moved",
+        name: "Traded picks",
+        title: "Another club had this pick first",
+        fits: (t) => t.original !== t.clubId,
+      },
+    ],
+  });
   return (
     <div className="fx-fill">
-      <div className="fx-actions">
-        <Pick
-          label="Show"
-          value={show}
-          list={["All", "Mine"] as const}
-          names={{ All: "All clubs", Mine: "Your club" }}
-          onChange={setShow}
-        />
-      </div>
+      <FilterBar of={f} what={["pick", "picks"]} hint="Find a player" />
       <Table
         label="Picks"
-        rows={rows}
+        rows={f.rows}
+        filter={f.mark}
         id={(t) => t.pickId}
         size={l.draft!.order.length}
         selected={(t) => t.clubId === l.user}
-        empty="You have no picks this year."
+        empty={<NoneLeft of={f} empty="No picks this year." />}
         cols={[
           { key: "overall", label: "Pick", value: (t) => -t.overall, show: (t) => t.overall },
           { key: "round", label: "Round", value: (t) => t.round },

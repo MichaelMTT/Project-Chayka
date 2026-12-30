@@ -91,9 +91,9 @@ module.exports.play = async (win) => {
        const matches=row=>row.some(p=>allowed.includes(p));
        if(positions().length!==before.filter(matches).length || !positions().every(matches))throw Error("Roster filter "+v);
      }
-     await choose(menu()[0],"G");
+     await choose(menu()[0],"");await press("Goalies");
      if(!positions().length||positions().some(row=>row[0]!=="G")) throw Error("Goalies");
-     await choose(menu()[0],"All");
+     await press("Skaters");
      if(positions().length!==before.length) throw Error("Reset positions");
      await press("Trades"); await press("Trade");
      const assets=()=>document.querySelectorAll(".fx-assets");
@@ -101,7 +101,7 @@ module.exports.play = async (win) => {
      await choose(menu()[0],"D");await choose(menu()[1],"G");
      if(menu()[0].value!=="D"||!assets()[0].querySelector(":checked")||!assets()[1].querySelector("input")||
        [...assets()[1].querySelectorAll("label")].some(row=>!row.textContent.includes("G, ")))throw Error("Trading filters");
-     await choose(menu()[0],"All");await choose(menu()[1],"All");await press("Clear");await press("Home");return "ok"`,
+     await choose(menu()[0],"");await choose(menu()[1],"");await press("Clear");await press("Home");return "ok"`,
   );
   await step(
     "affiliate roster and lines",

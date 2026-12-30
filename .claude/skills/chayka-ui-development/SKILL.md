@@ -17,6 +17,15 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - `Table` shows the player card beside it when there is room. Pass `wide` when a table has many columns, so it keeps the full width for longer.
 - Check at 1024×768, 1280×720, 1440×900 and 1920×1080, with and without the art folder, with the keyboard, and look at the console.
 
+## Filters
+
+- A list that people search has one filter bar: `useFilter(scope, rows, kit)` with `FilterBar`, or `FilterTable` for both together (`ui/Filters.tsx`). Do not build a row of `Pick`s for it. `Pick` is for what a page is about, such as the season, and goes in the bar as a child.
+- The rules are in `franchise/filters.mts` (`byAge`, `byPrice`, `byRole`, `byWant`, `inBudget`…). A filter answers a question the page is for: can I afford them, would they play here, when do they leave. Do not add one because a column exists.
+- Filters always all apply. Every choice shows how many it leaves, one that leaves nobody cannot be chosen, and one that cannot narrow the list is hidden.
+- Pass `filter={f.mark}` to `Table`, so it goes back to the first page, and `NoneLeft` as its `empty`.
+- Filters are kept between pages and between sessions, without the typed search. Use `usual` where a list has to start filtered.
+- For prospects, filter by the scouts' report (`r.r`), never by `ratings` or `potential`.
+
 ## Pages and events
 
 - `ui/pages.mts` is the only list of pages and tabs. Links in `franchise/` name a page and a tab ("Other leagues/World juniors" is a tab inside a tab), and tests compare them with it. Add a tab there first.

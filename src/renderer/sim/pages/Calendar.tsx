@@ -1,3 +1,4 @@
+import { clubsOf } from "../franchise/filters.mts";
 import { useMemo, useState } from "react";
 import { agenda, type Entry } from "../franchise/agenda.mts";
 import { addDays, clubName, clubOf, longDate, shortDate } from "../franchise/core.mts";
@@ -49,7 +50,7 @@ export function Calendar({ l }: { l: League }) {
         <Pick
           label="Club"
           value={club}
-          list={l.clubs.map((c) => c.id)}
+          list={clubsOf(l).map((c) => c.id)}
           names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
           onChange={setClub}
         />

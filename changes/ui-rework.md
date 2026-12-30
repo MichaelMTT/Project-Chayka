@@ -13,3 +13,6 @@
 - A few times a season an insider hears that a player is unhappy, or that a club takes calls about somebody who is not on the trade block. It is true when it is told. It may still lead nowhere.
 - A player page has tabs for the overview, statistics and personality.
 - The buttons of the sidebar are evenly spaced at every window size.
+- Every long list has the same filter bar with a search, the number of players each choice leaves, and one button to clear it. Filter by age, price, contract, what a player looks for, who fits your cap space and who would play in your lineup.
+- On draft day, Best available can be narrowed to one position. The trade log can be filtered by club and type, and staff by who is better than yours.
+- Lists keep their filters when you leave the page and the next time you play. Statistics now starts with the whole league and marks your players.

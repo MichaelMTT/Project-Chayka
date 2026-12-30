@@ -71,6 +71,34 @@ type State = {
   /** What needs a word after time has passed. They leave by themselves, and nothing is saved. */
   alerts: Alert[];
 };
+/** The filters of a list are kept in tab too, under this and the name of the list. */
+export const filterKey = "Filter:";
+const filtersKey = "project-chayka-filters";
+/** What was typed in a search is for that moment. The other filters are there the next time. */
+function saveFilters() {
+  const kept = Object.entries(get().tab).flatMap(([k, v]) => {
+    if (!k.startsWith(filterKey) || !v) return [];
+    const { search: _, ...rest } = JSON.parse(v) as Record<string, string>;
+    return Object.values(rest).some(Boolean) ? [[k, JSON.stringify(rest)]] : [];
+  });
+  try {
+    localStorage.setItem(filtersKey, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Without storage the filters last until the game closes.
+  }
+}
+function savedFilters(): Record<string, string> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(filtersKey) ?? "{}");
+    return Object.fromEntries(
+      Object.entries(v && typeof v === "object" ? v : {}).filter(
+        ([k, x]) => k.startsWith(filterKey) && typeof x === "string",
+      ),
+    ) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
 const recapKey = "project-chayka-recap";
 const wantsRecap = () => {
   try {
@@ -275,8 +303,10 @@ export const openTeam = (team: string) =>
 export const openWorld = (league: string) =>
   visit(null, null, "League", { ...inLeagues, [teamKey]: "", [worldKey]: league });
 /** Something a page has to find again when the user comes back to it */
-export const keep = (key: string, value: string) =>
+export const keep = (key: string, value: string) => {
   set((s) => ({ tab: { ...s.tab, [key]: value } }));
+  if (key.startsWith(filterKey)) saveFilters();
+};
 /** Moves to another player without adding a step for Back. */
 export const switchPlayer = (id: string, detail: number) => {
   const origin = document.activeElement;
@@ -410,7 +440,7 @@ export function enter(l: League) {
     trail: [],
     draft: null,
     recap: null,
-    tab: {},
+    tab: savedFilters(),
     error: "",
     note: "",
     open: null,

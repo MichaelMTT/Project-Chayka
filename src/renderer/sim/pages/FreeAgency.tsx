@@ -24,7 +24,7 @@ import { Crest, Empty, Rating } from "../ui/parts";
 import { moveOn, openPlayer, useFranchise } from "../ui/store";
 
 const groups = [
-  ["Centers", "C"],
+  ["Centres", "C"],
   ["Wingers", "W"],
   ["Defensemen", "D"],
   ["Goalies", "G"],

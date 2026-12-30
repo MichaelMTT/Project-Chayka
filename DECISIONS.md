@@ -4,6 +4,7 @@ Newest first. Add one when a choice would otherwise be questioned again.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-30 | One filter bar for every long list. Filters all apply, show what they leave and are kept between sessions | Players of similar games complain most about building the same search again and about filters they cannot see |
 | 2026-12-30 | A rumor is always true when told, rare, and saved | A made-up rumor teaches the user to ignore them, and a common one is a second trade block |
 | 2026-12-30 | Social accounts parody known insiders and hockey accounts by name and format, without photos, real handles or real quotes | The user asked for names people recognize. The jokes are about how an account posts, not about the person |
 | 2026-12-30 | Posts and the ticker are read from the career each time and not saved | Nothing can disagree with the career, and saves do not grow |

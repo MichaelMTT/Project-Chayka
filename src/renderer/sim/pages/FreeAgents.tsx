@@ -6,8 +6,17 @@ import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { PlayerList } from "../ui/PlayerCard";
 import { act, useTab } from "../ui/store";
-import { atPosition } from "../franchise/positions.mts";
-import { PositionPick, usePosition } from "../ui/PositionTable";
+import {
+  byAge,
+  byPosition,
+  byPrice,
+  byRole,
+  byWant,
+  hasOffer,
+  inBudget,
+  willTalk,
+} from "../franchise/filters.mts";
+import { FilterTable, nameOfRow } from "../ui/Filters";
 import { Table } from "../ui/Table";
 import { OfferSheets } from "./Restricted";
 
@@ -120,43 +129,46 @@ function Wire({ l }: { l: League }) {
   );
 }
 function Everyone({ l }: { l: League }) {
-  const pos = usePosition("Free agents");
   const rows = Object.values(l.players)
-    .filter((p) => p.status === "free" && atPosition(p, pos.value))
+    .filter((p) => p.status === "free")
     .map((p) => ({ p, ask: talksWith(l, p).demand }));
   type R = (typeof rows)[number];
   return (
-    <div className="fx-fill">
-      <div className="fx-actions">
-        <PositionPick {...pos} />
-        <span aria-live="polite">
-          {rows.length} {rows.length === 1 ? "player" : "players"}
-        </span>
-      </div>
-      <Table<R>
-        label="Free agents"
-        rows={rows}
-        id={(r) => r.p.id}
-        sort={{ key: "ovr", dir: -1 }}
-        cols={[
-          nameCol(l),
-          ...basicCols<R>(l),
-          potentialCol(l),
-          {
-            key: "ask",
-            label: "Asking",
-            value: (r) => r.ask.salary,
-            show: (r) => money(r.ask.salary),
-          },
-          { key: "yrs", label: "Years", value: (r) => r.ask.years },
-          {
-            key: "go",
-            label: "",
-            value: () => null,
-            show: (r) => <TalkButton l={l} p={r.p} />,
-          },
-        ]}
-      />
-    </div>
+    <FilterTable<R>
+      label="Free agents"
+      kit={{
+        search: nameOfRow,
+        facets: [
+          byPosition(),
+          byAge(l),
+          byPrice("Asking", (r) => r.ask.salary),
+          byRole(l),
+          byWant(l),
+        ],
+        quick: [inBudget(l, (r) => r.ask.salary), hasOffer(l), willTalk(l)],
+      }}
+      empty="Every free agent has signed."
+      rows={rows}
+      id={(r) => r.p.id}
+      sort={{ key: "ovr", dir: -1 }}
+      cols={[
+        nameCol(l),
+        ...basicCols<R>(l),
+        potentialCol(l),
+        {
+          key: "ask",
+          label: "Asking",
+          value: (r) => r.ask.salary,
+          show: (r) => money(r.ask.salary),
+        },
+        { key: "yrs", label: "Years", value: (r) => r.ask.years },
+        {
+          key: "go",
+          label: "",
+          value: () => null,
+          show: (r) => <TalkButton l={l} p={r.p} />,
+        },
+      ]}
+    />
   );
 }

@@ -44,6 +44,7 @@ export function Table<T>({
   tight,
   keepPlayerOrder,
   cut,
+  filter,
 }: {
   rows: T[];
   cols: Col<T>[];
@@ -51,10 +52,12 @@ export function Table<T>({
   sort?: Sort;
   size?: number;
   selected?: (row: T) => boolean;
-  empty?: string;
+  empty?: ReactNode;
   label: string;
   /** The last row above a line, such as the last place in the playoffs. Only in the first order. */
   cut?: (row: T) => boolean;
+  /** The filters in use. When they change, the list starts at its first page and its top. */
+  filter?: string;
   /** Many columns: the card only shows in a very wide window */
   wide?: boolean;
   /** Many short columns: less room between them, so a row fits beside the card */
@@ -68,6 +71,14 @@ export function Table<T>({
   const [lit, setLit] = useState("");
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(wait.current), []);
+  const box = useRef<HTMLDivElement>(null),
+    filtered = useRef(filter);
+  useEffect(() => {
+    if (filtered.current === filter) return;
+    filtered.current = filter;
+    setPage(0);
+    box.current?.scrollTo(0, 0);
+  }, [filter]);
   const count = Math.max(1, Math.ceil(rows.length / size)),
     at = Math.min(page, count - 1);
   if (!rows.length) return <Empty>{empty}</Empty>;
@@ -96,6 +107,7 @@ export function Table<T>({
   const sheet = (
     <div
       className="sheet fx-sheet"
+      ref={box}
       role="region"
       aria-label={label}
       data-tight={tight || undefined}

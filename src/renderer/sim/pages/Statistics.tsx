@@ -1,6 +1,7 @@
-import { atPosition, listedPositions } from "../franchise/positions.mts";
-import { PositionPick, usePosition } from "../ui/PositionTable";
-import { useEffect, useMemo, useState } from "react";
+import { byAge, byClub, byPosition, type Facet, type Kit } from "../franchise/filters.mts";
+import { listedPositions } from "../franchise/positions.mts";
+import { FilterBar, nameOfRow, NoneLeft, useFilter, type Filter } from "../ui/Filters";
+import { useEffect, useState } from "react";
 import { Reports } from "../analytics/charts";
 import { clubName, clubOf, seasonLabel, shortDate } from "../franchise/core.mts";
 import { num, percent, savePct, share } from "../franchise/records.mts";
@@ -18,48 +19,46 @@ import { useFinishedGame } from "./GamePage";
 
 const tabs = tabsOf.Statistics;
 type R = { p: Player; s: SeasonLine };
+/** Rates say little after a few games, so lists start without those players. */
+const enough: Facet<R> = {
+  key: "games",
+  label: "Games played",
+  any: "Any number of games",
+  usual: "5",
+  choices: [5, 20, 40].map((n) => ({
+    id: String(n),
+    name: `${n}+ games`,
+    fits: (r) => r.s.gp >= n,
+  })),
+};
 export function Statistics({ l }: { l: League }) {
   const [tab, setTab] = useTab("Statistics", tabs);
-  const pos = usePosition("Statistics " + tab);
-  const [club, setClub] = useState(l.user);
-  // A club has two goalies, so theirs are compared across the league first.
-  const [goalieClub, setGoalieClub] = useState("");
-  const by = tab === "Goalies" ? goalieClub : club;
-  const [least, setLeast] = useState("5");
-  const stats = l.phase === "Playoffs" ? { ...l.stats } : l.stats;
-  const rows = useMemo(
-    () =>
-      Object.entries(stats)
-        .map(([id, s]): R => ({ p: l.players[id], s }))
-        .filter((r) => r.p && (!by || r.p.clubId === by) && r.s.gp >= +least),
-    [l, by, least],
-  );
-  const filter = (
-    <div className="fx-actions">
-      <Pick
-        label="Club"
-        value={by}
-        list={["", ...l.clubs.map((c) => c.id)]}
-        names={{ "": "All clubs", ...Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)])) }}
-        onChange={tab === "Goalies" ? setGoalieClub : setClub}
-      />
-      <Pick
-        label="Games played"
-        value={least}
-        list={["1", "5", "20", "40"]}
-        names={{ 1: "1 or more", 5: "5 or more", 20: "20 or more", 40: "40 or more" }}
-        onChange={setLeast}
-      />
-      {tab !== "Goalies" && (
-        <PositionPick {...pos} skaters={tab === "Skaters"} omitGoalies={tab === "Skaters"} />
-      )}
-      <span className="fx-muted">{seasonLabel(l.season)} regular season</span>
-    </div>
-  );
+  const goalies = tab === "Goalies";
+  const rows = Object.entries(l.stats)
+    .map(([id, s]): R => ({ p: l.players[id], s }))
+    .filter((r) => r.p && r.s.gp && (tab === "Value" || (r.p.position === "G") === goalies));
+  const kit: Kit<R> = {
+    search: nameOfRow,
+    facets: [
+      ...(goalies ? [] : [byPosition<R>(tab === "Skaters" ? "skaters" : "all")]),
+      byClub(l, (r) => r.p.clubId),
+      byAge(l),
+      enough,
+    ],
+  };
+  const f = useFilter("Statistics " + tab, rows, kit);
+  const empty = <NoneLeft of={f} empty="Nobody has played yet." />;
+  const mine = (r: R) => r.p.clubId === l.user && f.picked.club !== l.user;
+  const filter = <FilterBar of={f} />;
   return (
     <main className="work fx-page">
       <Top
         title="Statistics"
+        note={
+          ["Skaters", "Goalies", "Value"].includes(tab)
+            ? `${seasonLabel(l.season)} regular season`
+            : undefined
+        }
         tabs={<Tabs label="Statistics" list={tabs} value={tab} onChange={setTab} />}
       />
       {tab === "Leaders" && <Leaders l={l} />}
@@ -67,7 +66,7 @@ export function Statistics({ l }: { l: League }) {
       {tab === "Value" && (
         <div className="fx-fill">
           {filter}
-          <ValueTable l={l} rows={rows.filter((r) => atPosition(r.p, pos.value))} />
+          <ValueTable l={l} of={f} mine={mine} />
         </div>
       )}
       {tab === "Skaters" && (
@@ -76,10 +75,12 @@ export function Statistics({ l }: { l: League }) {
           <Table<R>
             wide
             label="Advanced player statistics"
-            rows={rows.filter((r) => r.p.position !== "G" && atPosition(r.p, pos.value))}
+            rows={f.rows}
+            filter={f.mark}
+            selected={mine}
             id={(r) => r.p.id}
             sort={{ key: "p60", dir: -1 }}
-            empty="Nobody has played enough games yet."
+            empty={empty}
             cols={[
               nameCol(l),
               clubCol(l),
@@ -94,10 +95,12 @@ export function Statistics({ l }: { l: League }) {
           {filter}
           <Table<R>
             label="Advanced goalie statistics"
-            rows={rows.filter((r) => r.p.position === "G")}
+            rows={f.rows}
+            filter={f.mark}
+            selected={mine}
             id={(r) => r.p.id}
             sort={{ key: "gsax", dir: -1 }}
-            empty="Nobody has played enough games yet."
+            empty={empty}
             cols={[nameCol(l), clubCol(l), ...goalieCols<R>()]}
           />
         </div>
@@ -107,10 +110,10 @@ export function Statistics({ l }: { l: League }) {
   );
 }
 /** Goals and wins above replacement, part by part */
-function ValueTable({ l, rows }: { l: League; rows: R[] }) {
+function ValueTable({ l, of: f, mine }: { l: League; of: Filter<R>; mine: (r: R) => boolean }) {
   const { values, perWin } = leagueValues(l);
   type V = R & { v: Value };
-  const list = rows.flatMap((r): V[] => {
+  const list = f.rows.flatMap((r): V[] => {
     const v = values.get(r.p.id);
     return v ? [{ ...r, v }] : [];
   });
@@ -133,7 +136,9 @@ function ValueTable({ l, rows }: { l: League; rows: R[] }) {
         rows={list}
         id={(r) => r.p.id}
         sort={{ key: "war", dir: -1 }}
-        empty="Nobody has played enough games yet."
+        filter={f.mark}
+        selected={mine}
+        empty={<NoneLeft of={f} empty="Nobody has played enough games yet." />}
         cols={[
           nameCol(l),
           clubCol(l),

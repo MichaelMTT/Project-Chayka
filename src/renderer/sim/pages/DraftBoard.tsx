@@ -5,10 +5,11 @@ import { nextPick, runDraft, type Turn } from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Panel } from "../ui/Layout";
 import { Portrait } from "../ui/PlayerCard";
-import { Crest, Pick } from "../ui/parts";
+import { FilterBar, NoneLeft, useFilter } from "../ui/Filters";
+import { Crest, Empty, Pick } from "../ui/parts";
 import { Sure } from "../ui/Sure";
 import { act, openPlayer } from "../ui/store";
-import { Suggested, type useBoard } from "./ProspectBoard";
+import { bySpot, Suggested, type useBoard } from "./ProspectBoard";
 import type { Row } from "./ProspectCompare";
 
 /** Whose turn it is, when the user picks next, and the ways to move on */
@@ -161,23 +162,27 @@ export function Available({
   action: (r: Row) => ReactNode;
 }) {
   const [by, setBy] = useState<"Scouts" | "Shortlist">("Scouts");
+  const f = useFilter("Best available", by === "Scouts" ? of.board : of.own, { facets: [bySpot] });
   return (
-    <Panel
-      title="Best available"
-      more={
+    <Panel title="Best available">
+      <FilterBar of={f} what={["left", "left"]}>
         <Pick
           label="Order"
+          hide
           value={by}
           list={["Scouts", "Shortlist"] as const}
-          names={{ Scouts: "Your scouts", Shortlist: "Your shortlist" }}
+          names={{ Scouts: "Your scouts' order", Shortlist: "Your shortlist" }}
           onChange={setBy}
         />
-      }
-    >
+      </FilterBar>
       {by === "Shortlist" && !of.own.length ? (
         <p className="fx-empty">Nobody on your shortlist is left.</p>
+      ) : !f.rows.length && f.total ? (
+        <Empty>
+          <NoneLeft of={f} />
+        </Empty>
       ) : (
-        <Suggested l={l} rows={by === "Scouts" ? of.board : of.own} action={action} />
+        <Suggested l={l} rows={f.rows} action={action} />
       )}
     </Panel>
   );

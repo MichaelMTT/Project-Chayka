@@ -1,5 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { ageOf, group } from "../franchise/core.mts";
+import { useMemo, type ReactNode } from "react";
+import { ageOf } from "../franchise/core.mts";
+import { needsOf, spotNames, spotOf, thinAt, type Spot } from "../franchise/draftRoom.mts";
 import { numbersOf, pointsOf, savesOf } from "../franchise/prospectNumbers.mts";
 import { threes } from "../franchise/records.mts";
 import {
@@ -13,12 +14,53 @@ import {
 import { evenly } from "../franchise/scoutViews.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Badge } from "../ui/PlayerCard";
-import { Empty, Face, Flag, Pick } from "../ui/parts";
+import { Empty, Face, Flag } from "../ui/parts";
 import { keep, openPlayer, use, useFranchise } from "../ui/store";
+import { byWord, type Facet, type Kit, type Quick } from "../franchise/filters.mts";
+import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { Table, type Col } from "../ui/Table";
 import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
-const kinds = ["All", "Shortlist", "F", "D", "G"] as const;
+/** Filters for prospects use what the scouts say, never what a player really is. */
+export const bySpot: Facet<Row> = {
+  key: "position",
+  label: "Position",
+  any: "All positions",
+  choices: (Object.keys(spotNames) as (keyof typeof spotNames)[]).map((s) => ({
+    id: s,
+    name: spotNames[s],
+    fits: (r) => spotOf(r.p) === s,
+  })),
+};
+const byCeiling: Facet<Row> = {
+  key: "ceiling",
+  label: "Potential, as your scouts see it",
+  any: "Any potential",
+  choices: (
+    [
+      ["star", "Could be a star", 83],
+      ["top", "Could lead a line or pair", 78],
+      ["regular", "Could be a regular", 74],
+    ] as const
+  ).map(([id, name, least]) => ({ id, name, fits: (r) => r.r.ceiling[1] >= least })),
+};
+const byKnown: Facet<Row> = {
+  key: "known",
+  label: "Scouted",
+  any: "Scouted or not",
+  choices: [
+    { id: "little", name: "Scouted under 40%", fits: (r) => r.r.known < 40 },
+    { id: "some", name: "Scouted 40% or more", fits: (r) => r.r.known >= 40 },
+    { id: "well", name: `Scouted ${TELLS}% or more`, fits: (r) => r.r.known >= TELLS },
+  ],
+};
+/** Positions the club will be short of */
+export const isNeeded = (thin: Set<Spot>): Quick<Row> => ({
+  key: "need",
+  name: "You are thin here",
+  title: "Plays where your club will be short of players",
+  fits: (r) => thin.has(spotOf(r.p)),
+});
 /** Kept in the store, so Scouting and Draft compare the same prospects. */
 const chosenKey = "Compared prospects";
 
@@ -246,43 +288,42 @@ export function ProspectList({
   draft?: (r: Row) => ReactNode;
   children?: ReactNode;
 }) {
-  const [kind, setKind] = useState<(typeof kinds)[number]>("All");
-  const rows = useMemo(
-    () =>
-      board.filter(({ p, mine }) =>
-        kind === "All"
-          ? true
-          : kind === "Shortlist"
-            ? !!mine
-            : kind === "F"
-              ? "CW".includes(group(p.position))
-              : group(p.position) === kind,
-      ),
-    [board, kind],
-  );
+  const thin = useMemo(() => thinAt(needsOf(l, l.user)), [l]);
+  const kit: Kit<Row> = {
+    search: nameOfRow,
+    facets: [
+      bySpot,
+      byWord("nation", "Nation", "All nations", board, (r) => r.p.nation),
+      byCeiling,
+      byKnown,
+    ],
+    quick: [
+      {
+        key: "mine",
+        name: "Shortlist",
+        title: "Only the prospects on your shortlist, in your order",
+        fits: (r) => !!r.mine,
+      },
+      isNeeded(thin),
+    ],
+  };
+  const f = useFilter("Prospects", board, kit),
+    rows = f.rows,
+    own = f.picked.mine === "yes";
   const about = aboutCols(l, rows);
   // Beside the name, where a narrow window cannot hide it.
   if (draft) about.splice(1, 0, button("draft", draft));
   return (
     <div className="fx-fill">
-      <div className="fx-actions">
-        <Pick
-          label="Show"
-          value={kind}
-          list={kinds}
-          names={{ All: "Everyone", F: "Forwards", D: "Defensemen", G: "Goalies" }}
-          onChange={setKind}
-        />
-        {children}
-      </div>
+      <FilterBar of={f} what={["prospect", "prospects"]} hint="Find a prospect" end={children} />
       <Table
         wide
         // The shortlist opens in the user's own order.
-        key={kind === "Shortlist" ? "own" : "scouts"}
+        key={own ? "own" : "scouts"}
         label="Prospects"
         rows={rows}
         id={(r) => r.p.id}
-        sort={{ key: kind === "Shortlist" ? "mine" : "rank", dir: -1 }}
+        sort={{ key: own ? "mine" : "rank", dir: -1 }}
         cols={[
           rankCol,
           mineCol,
@@ -290,7 +331,8 @@ export function ProspectList({
           button("list", listButton),
           button("compare", compareButton),
         ]}
-        empty={board.length ? "No player fits." : "The next draft class arrives at training camp."}
+        filter={f.mark}
+        empty={<NoneLeft of={f} empty="The next draft class arrives at training camp." />}
       />
     </div>
   );

@@ -17,6 +17,8 @@ import { keep, openWorld, teamKey, useFranchise, worldKey } from "../ui/store";
 import { WorldClub } from "./WorldClub";
 import { Grid, Panel } from "../ui/Layout";
 import { Empty, Pick, Tabs } from "../ui/parts";
+import { byAge, byPosition } from "../franchise/filters.mts";
+import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { Table, type Col } from "../ui/Table";
 
 type R = { p: Player; s: WorldLine };
@@ -47,22 +49,35 @@ export function World({ l }: { l: League }) {
   const name = useFranchise((s) => s.tab[worldKey]) ?? "All leagues",
     team = useFranchise((s) => s.tab[teamKey]);
   const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
-  const [who, setWho] = useState<"Everyone" | "Draft prospects" | "Your picks">("Everyone");
   const league = worldLeagues.find((w) => w.name === name);
-  if (team && leagueOfTeam(team)) return <WorldClub l={l} team={team} />;
-  if (!l.world) return <Empty>Prospect leagues start with the next day you play.</Empty>;
-  const rows: R[] = Object.entries(l.world.stats)
+  const rows: R[] = Object.entries(l.world?.stats ?? {})
     .map(([id, s]) => ({ p: l.players[id], s }))
     .filter(
       ({ p, s }) =>
         p &&
         (p.position === "G") === (kind === "Goalies") &&
-        (!league || league.clubs.includes(s.team)) &&
-        (who === "Everyone" ||
-          (who === "Your picks"
-            ? p.status === "rights" && p.clubId === l.user
-            : p.status === "pool")),
+        (!league || league.clubs.includes(s.team)),
     );
+  const f = useFilter("Other leagues " + kind, rows, {
+    search: nameOfRow,
+    facets: [...(kind === "Goalies" ? [] : [byPosition<R>("skaters")]), byAge<R>(l)],
+    quick: [
+      {
+        key: "draft",
+        name: "Draft prospects",
+        title: "Can be drafted next",
+        fits: (r) => r.p.status === "pool",
+      },
+      {
+        key: "yours",
+        name: "Your picks",
+        title: "You hold their rights",
+        fits: (r) => r.p.status === "rights" && r.p.clubId === l.user,
+      },
+    ],
+  });
+  if (team && leagueOfTeam(team)) return <WorldClub l={l} team={team} />;
+  if (!l.world) return <Empty>Prospect leagues start with the next day you play.</Empty>;
   const cols: Col<R>[] = [
     nameCol(l),
     { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
@@ -108,18 +123,12 @@ export function World({ l }: { l: League }) {
         strengths, not on the game engine. Points also depend on ice time and linemates, so they are
         a clue about a player and not a rating.
       </p>
-      <div className="fx-actions">
+      <FilterBar of={f}>
         <Pick
           label="League"
           value={league ? name : "All leagues"}
           list={["All leagues", ...worldLeagues.map((w) => w.name)]}
           onChange={(v) => keep(worldKey, v)}
-        />
-        <Pick
-          label="Show"
-          value={who}
-          list={["Everyone", "Draft prospects", "Your picks"] as const}
-          onChange={setWho}
         />
         <Tabs
           label="Player type"
@@ -127,17 +136,18 @@ export function World({ l }: { l: League }) {
           value={kind}
           onChange={setKind}
         />
-      </div>
+      </FilterBar>
       <Grid cols="minmax(0,1.9fr) minmax(0,1fr)">
         <Table<R>
           wide
           key={kind}
           label="Prospect statistics"
-          rows={rows}
+          rows={f.rows}
           id={(r) => r.p.id}
           size={25}
           sort={{ key: kind === "Goalies" ? "sv" : "pts", dir: -1 }}
-          empty="Nobody here has played yet."
+          filter={f.mark}
+          empty={<NoneLeft of={f} empty="Nobody here has played yet." />}
           cols={cols}
         />
         <Panel title={league ? league.name : "Standings"}>

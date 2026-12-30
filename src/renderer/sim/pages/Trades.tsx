@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { matches } from "../ui/find";
 import { askToWaive, clauseStops } from "../franchise/clauses.mts";
 import {
   ageOf,
@@ -46,7 +45,19 @@ import {
   useTab,
 } from "../ui/store";
 import { atPosition, listedPositions } from "../franchise/positions.mts";
-import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
+import {
+  byAge,
+  byClub,
+  byContract,
+  byHit,
+  byPosition,
+  byRole,
+  byWord,
+  inBudget,
+  matches,
+  type Kit,
+} from "../franchise/filters.mts";
+import { FilterBar, FilterTable, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { Table } from "../ui/Table";
 
 import { tabsOf } from "../ui/pages.mts";
@@ -131,39 +142,53 @@ export function Trades({ l }: { l: League }) {
           ]}
         />
       )}
-      {tab === "Log" && (
-        <Table
-          label="Transaction log"
-          empty="No moves yet."
-          rows={l.moves.map((m, i) => ({ ...m, i }))}
-          id={(r) => String(r.i)}
-          cols={[
-            {
-              key: "date",
-              label: "Date",
-              text: true,
-              value: (r) => r.date,
-              show: (r) => shortDate(r.date),
-            },
-            { key: "kind", label: "Type", text: true, value: (r) => r.kind },
-            {
-              key: "clubs",
-              label: "Clubs",
-              text: true,
-              value: (r) => r.clubs.map((c) => clubOf(l, c).short).join(", "),
-              show: (r) => (
-                <span className="fx-pair">
-                  {r.clubs.map((c, i) => (
-                    <ClubCell key={i} l={l} id={c} />
-                  ))}
-                </span>
-              ),
-            },
-            { key: "text", label: "Details", text: true, value: (r) => r.text },
-          ]}
-        />
-      )}
+      {tab === "Log" && <Log l={l} />}
     </main>
+  );
+}
+/** Everything clubs did, by kind and club */
+function Log({ l }: { l: League }) {
+  const rows = l.moves.map((m, i) => ({ ...m, i }));
+  type R = (typeof rows)[number];
+  const f = useFilter<R>("Log", rows, {
+    search: (r) => r.text,
+    facets: [byWord("kind", "Type", "All moves", rows, (r) => r.kind), byClub(l, (r) => r.clubs)],
+  });
+  return (
+    <div className="fx-fill">
+      <FilterBar of={f} what={["move", "moves"]} hint="Find a name" />
+      <Table
+        label="Transaction log"
+        filter={f.mark}
+        empty={<NoneLeft of={f} empty="No moves yet." />}
+        rows={f.rows}
+        id={(r) => String(r.i)}
+        cols={[
+          {
+            key: "date",
+            label: "Date",
+            text: true,
+            value: (r) => r.date,
+            show: (r) => shortDate(r.date),
+          },
+          { key: "kind", label: "Type", text: true, value: (r) => r.kind },
+          {
+            key: "clubs",
+            label: "Clubs",
+            text: true,
+            value: (r) => r.clubs.map((c) => clubOf(l, c).short).join(", "),
+            show: (r) => (
+              <span className="fx-pair">
+                {r.clubs.map((c, i) => (
+                  <ClubCell key={i} l={l} id={c} />
+                ))}
+              </span>
+            ),
+          },
+          { key: "text", label: "Details", text: true, value: (r) => r.text },
+        ]}
+      />
+    </div>
   );
 }
 function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d: Deal) => void }) {
@@ -204,8 +229,40 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const verdict = judge(l, clean);
   const some = clean.players.flat().length + clean.picks.flat().length > 0;
   const [tip, setTip] = useState("");
-  const filters = [usePosition("Trade home"), usePosition("Trade away")];
-  const [find, setFind] = useState(["", ""]);
+  const offered = useMemo(() => new Set(tradeBlock(l).map((x) => x.p.id)), [l]);
+  const assets = (i: 0 | 1) =>
+    Object.values(l.players)
+      .filter((p) => p.clubId === clean.clubs[i] && ["club", "minors", "rights"].includes(p.status))
+      .map((p) => ({ p }));
+  const kitFor = (i: 0 | 1): Kit<{ p: Player }> => ({
+    search: nameOfRow,
+    facets: [byPosition(), byAge(l), byHit(), byContract()],
+    quick: [
+      i
+        ? {
+            key: "block",
+            name: "Available",
+            title: "Their club would trade them",
+            fits: (r) => offered.has(r.p.id),
+          }
+        : {
+            key: "block",
+            name: "On your block",
+            title: "Players you put on the trade block",
+            fits: (r) => l.block.includes(r.p.id),
+          },
+      {
+        key: "wants",
+        name: "Wants a trade",
+        title: "Asked to leave the club",
+        fits: (r) => !!r.p.request,
+      },
+    ],
+  });
+  const filters = [
+    useFilter("Trade home", assets(0), kitFor(0)),
+    useFilter("Trade away", assets(1), kitFor(1)),
+  ];
   /** The player under the pointer, whose card is shown */
   const [seen, setSeen] = useState("");
   const shown =
@@ -216,9 +273,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     ];
   /** Before a player is chosen, the best one they have */
   const best = roster(l, clean.clubs[1]).sort((a, b) => overall(b) - overall(a))[0];
-  const [more, setMore] = useState<More[]>([usual, usual]);
-  const refine = (i: 0 | 1, v: Partial<More>) =>
-    setMore((m) => m.map((x, k) => (k === i ? { ...x, ...v } : x)));
+  const [orderOf, setOrder] = useState<Order[]>(["Best first", "Best first"]);
   const [kind, setKind] = useState<Kind[]>(["Everything", "Everything"]);
   const fix = (f: Fix) => {
     if (f.kind === "move") return onChange({ ...clean, moves: { ...clean.moves, [f.id]: f.to } });
@@ -245,25 +300,24 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     const category = kind[i],
       rival = rivalOf(l, club.id);
     const { rows: pickRows, years } = draftInventory(l, club.id);
-    const eligible = (p: Player) =>
-      atPosition(p, filters[i].value) &&
-      ageFits(more[i].age, ageOf(l, p)) &&
-      dealFits(more[i].deal, p) &&
-      matches(p.name, find[i]) &&
-      (category === "Everything" ||
-        p.status ===
-          { Roster: "club", Affiliate: "minors", "Unsigned rights": "rights", Picks: "" }[
-            category
-          ]);
-    const list = Object.values(l.players)
-      .filter(
-        (p) =>
-          p.clubId === club.id &&
-          ["club", "minors", "rights"].includes(p.status) &&
-          (clean.players[i].includes(p.id) || eligible(p)),
-      )
-      .sort((a, b) => inOrder(l, more[i].by, a, b) || overall(b) - overall(a));
-    const matchesCount = list.filter(eligible).length;
+    const f = filters[i],
+      by = orderOf[i];
+    const place = { Roster: "club", Affiliate: "minors", "Unsigned rights": "rights" } as const;
+    const inPlace = (p: Player) =>
+      category === "Everything" || (category !== "Picks" && p.status === place[category]);
+    const fits = f.rows.map((r) => r.p).filter(inPlace);
+    // Whoever is in the trade stays in sight.
+    const list = [
+      ...fits,
+      ...clean.players[i].map((id) => l.players[id]).filter((p) => !fits.includes(p)),
+    ].sort((a, b) => inOrder(l, by, a, b) || overall(b) - overall(a));
+    const picks = pickRows.filter(
+      ({ k, label, reason }) =>
+        clean.picks[i].includes(k.id) ||
+        ((category === "Picks" ||
+          (category === "Everything" && !reason && f.active.every((a) => a.key === "search"))) &&
+          matches(label + " " + reason, f.picked.search ?? "")),
+    );
     return (
       <section key={i} className="fx-panel">
         <header>
@@ -291,14 +345,26 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             {rival && `. ${rivalText(rival)}.`}
           </span>
         </header>
-        <div className="fx-actions">
-          <input
-            type="search"
-            aria-label={`Search ${clubName(club)}`}
-            placeholder="Search"
-            value={find[i]}
-            onChange={(e) => setFind(i ? [find[0], e.target.value] : [e.target.value, find[1]])}
-          />
+        <FilterBar
+          of={
+            category === "Picks"
+              ? { ...f, kit: { search: f.kit.search }, rows: [], active: [], total: 0 }
+              : { ...f, rows: fits.map((p) => ({ p })), total: assets(i).length }
+          }
+          hint="Search"
+          label={`Filters for ${clubName(club)}`}
+          end={
+            category !== "Picks" && (
+              <Pick
+                label={`Order for ${clubName(club)}`}
+                hide
+                value={by}
+                list={orders}
+                onChange={(v) => setOrder(i ? [orderOf[0], v] : [v, orderOf[1]])}
+              />
+            )
+          }
+        >
           <Pick
             label={`Show for ${clubName(club)}`}
             hide
@@ -306,47 +372,18 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             list={kinds}
             onChange={(v) => setKind(i ? [kind[0], v] : [v, kind[1]])}
           />
-          {kind[i] !== "Picks" && (
-            <>
-              <PositionPick {...filters[i]} compact label={"Position for " + clubName(club)} />
-              <small aria-live="polite">
-                {matchesCount} {matchesCount === 1 ? "player" : "players"}
-              </small>
-            </>
-          )}
-          {kind[i] !== "Picks" && (
-            <>
-              <Pick
-                label={`Age for ${clubName(club)}`}
-                hide
-                value={more[i].age}
-                list={ages}
-                onChange={(age) => refine(i, { age })}
-              />
-              <Pick
-                label={`Contract for ${clubName(club)}`}
-                hide
-                value={more[i].deal}
-                list={deals}
-                onChange={(deal) => refine(i, { deal })}
-              />
-              <Pick
-                label={`Order for ${clubName(club)}`}
-                hide
-                value={more[i].by}
-                list={orders}
-                onChange={(by) => refine(i, { by })}
-              />
-            </>
-          )}
-        </div>
+        </FilterBar>
         <div
           className="fx-assets fx-panel-body"
           tabIndex={0}
           role="group"
           aria-label={`${clubName(club)} players and picks`}
         >
-          {!list.length && category !== "Picks" && <Empty>Nobody fits these filters.</Empty>}
+          {!list.length && !picks.length && category !== "Picks" && (
+            <Empty>
+              <NoneLeft of={f} empty="Nobody here." />
+            </Empty>
+          )}
           {list.map((p) => (
             <label
               key={p.id}
@@ -381,28 +418,20 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             </label>
           ))}
           {category === "Picks" && <p className="fx-muted">Drafts on file: {years.join(", ")}</p>}
-          {pickRows
-            .filter(
-              ({ k, label, reason }) =>
-                clean.picks[i].includes(k.id) ||
-                ((category === "Picks" ||
-                  (category === "Everything" && !reason && filters[i].value === "All")) &&
-                  matches(label + " " + reason, find[i])),
-            )
-            .map(({ k, label, reason }) => (
-              <label key={k.id}>
-                <input
-                  type="checkbox"
-                  disabled={!!reason && !clean.picks[i].includes(k.id)}
-                  checked={clean.picks[i].includes(k.id)}
-                  onChange={() => toggle("picks", i, k.id)}
-                />
-                <span>
-                  {label}
-                  {reason && <small> · {reason}</small>}
-                </span>
-              </label>
-            ))}
+          {picks.map(({ k, label, reason }) => (
+            <label key={k.id}>
+              <input
+                type="checkbox"
+                disabled={!!reason && !clean.picks[i].includes(k.id)}
+                checked={clean.picks[i].includes(k.id)}
+                onChange={() => toggle("picks", i, k.id)}
+              />
+              <span>
+                {label}
+                {reason && <small> · {reason}</small>}
+              </span>
+            </label>
+          ))}
         </div>
       </section>
     );
@@ -496,28 +525,9 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     </div>
   );
 }
-const ages = ["Any age", "23 or younger", "24 to 29", "30 or older"] as const;
-const deals = ["Any contract", "Last year", "Two years or more", "Unsigned"] as const;
 const orders = ["Best first", "Youngest first", "Cheapest first", "Most expensive first"] as const;
-type More = {
-  age: (typeof ages)[number];
-  deal: (typeof deals)[number];
-  by: (typeof orders)[number];
-};
-const usual: More = { age: "Any age", deal: "Any contract", by: "Best first" };
-const ageFits = (pick: More["age"], age: number) =>
-  pick === "Any age" ||
-  (pick === "23 or younger"
-    ? age <= 23
-    : pick === "30 or older"
-      ? age >= 30
-      : age > 23 && age < 30);
-const dealFits = (pick: More["deal"], p: Player) =>
-  pick === "Any contract" ||
-  (pick === "Unsigned"
-    ? !p.contract
-    : !!p.contract && (pick === "Last year" ? p.contract.years === 1 : p.contract.years > 1));
-const inOrder = (l: League, by: More["by"], a: Player, b: Player) =>
+type Order = (typeof orders)[number];
+const inOrder = (l: League, by: Order, a: Player, b: Player) =>
   by === "Youngest first"
     ? ageOf(l, a) - ageOf(l, b)
     : by === "Best first"
@@ -634,8 +644,13 @@ function Block({ l }: { l: League }) {
   const rows = tradeBlock(l);
   type R = (typeof rows)[number];
   return (
-    <PositionTable<R>
+    <FilterTable<R>
       label="Players clubs would trade"
+      kit={{
+        search: nameOfRow,
+        facets: [byPosition(), byAge(l), byHit(), byContract(), byRole(l)],
+        quick: [inBudget(l, (r) => hit(r.p))],
+      }}
       tight
       rows={rows}
       id={(r) => r.p.id}

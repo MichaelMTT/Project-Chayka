@@ -18,7 +18,15 @@ import { LineEditor } from "../ui/LineEditor";
 import { PeakTable } from "../ui/Peaks";
 import { Plans } from "../ui/Plans";
 import { Pick, Rating, Tabs } from "../ui/parts";
-import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
+import {
+  byAge,
+  byContract,
+  byPlace,
+  byPosition,
+  unhappy,
+  type Kit,
+} from "../franchise/filters.mts";
+import { FilterBar, FilterTable, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { atPosition } from "../franchise/positions.mts";
 import { heightText, sizeOf } from "../franchise/size.mts";
 import { act, keep, useFranchise, useTab } from "../ui/store";
@@ -99,12 +107,12 @@ export function Roster({ l }: { l: League }) {
     </main>
   );
 }
+const columns = ["Skaters", "Goalies", "Ratings"] as const;
 function Players({ l, list, minors }: { l: League; list: Player[]; minors?: boolean }) {
   const scope = minors ? "Affiliate" : "Roster";
-  const pos = usePosition(scope);
-  const view = "Ratings:" + scope;
-  const ratingsView = useFranchise((s) => s.tab[view] === "yes");
-  const kind = ratingsView ? "Ratings" : pos.value === "G" ? "Goalies" : "Skaters";
+  const view = "Columns:" + scope;
+  const saved = useFranchise((s) => s.tab[view]);
+  const kind = columns.find((k) => k === saved) ?? "Skaters";
   type Row = { p: Player; s: League["stats"][string] | undefined };
   const rows: Row[] = list.map((p) => ({
     p,
@@ -190,35 +198,54 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
       show: (r) => about(r.p) + sizeOf(l, r.p).weight,
     },
   ];
-  const shown = rows.filter(
-    (r) => atPosition(r.p, pos.value) && (kind !== "Skaters" || r.p.position !== "G"),
+  const listed = rows.filter(
+    (r) => kind === "Ratings" || (r.p.position === "G") === (kind === "Goalies"),
   );
+  const kit: Kit<Row> = {
+    search: nameOfRow,
+    facets: [
+      // Goalies have one position.
+      ...(kind === "Goalies" ? [] : [byPosition<Row>(kind === "Skaters" ? "skaters" : "all")]),
+      byAge(l),
+      byContract(),
+    ],
+    quick: [
+      unhappy(),
+      {
+        key: "waivers",
+        name: "No waivers",
+        title: "Can go to the affiliate and back without another club claiming them",
+        fits: (r) => !needsWaivers(l, r.p),
+      },
+      {
+        key: "hurt",
+        name: "Out",
+        title: "Hurt and not ready to play",
+        fits: (r) => !healthy(l, r.p),
+      },
+    ],
+  };
+  const f = useFilter(scope, listed, kit);
+  const onlyGoalies = f.rows.length > 0 && f.rows.every((r) => r.p.position === "G");
   const asked = useFranchise((s) => (minors ? s.tab[recallKey] : ""));
   return (
     <div className="fx-fill">
       {list.some((p) => p.id === asked) && <RecallAdvice l={l} id={asked} />}
-      <div className="fx-actions">
+      <FilterBar of={f}>
         <Tabs
           label="Player columns"
-          list={["Skaters", "Goalies", "Ratings"] as const}
+          list={columns}
           value={kind}
-          onChange={(next) => {
-            keep(view, next === "Ratings" ? "yes" : "no");
-            if (next === "Goalies") pos.onChange("G");
-            if (next === "Skaters" && pos.value === "G") pos.onChange("All");
-          }}
+          onChange={(next) => keep(view, next)}
         />
-        <PositionPick {...pos} skaters={kind === "Skaters"} />
-        <span aria-live="polite">
-          {shown.length} {shown.length === 1 ? "player" : "players"}
-        </span>
-      </div>
+      </FilterBar>
       <Table<Row>
         key={kind}
         label="Players"
         tight
-        rows={shown}
-        empty="No players at this position."
+        rows={f.rows}
+        filter={f.mark}
+        empty={<NoneLeft of={f} empty="Nobody is here." />}
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
         cols={[
@@ -229,7 +256,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
             ? [
                 // A goalie is not judged by shots or faceoffs.
                 ...ratings.filter(
-                  (c) => pos.value !== "G" || ["goaltending", "skating", "puck"].includes(c.key),
+                  (c) => !onlyGoalies || ["goaltending", "skating", "puck"].includes(c.key),
                 ),
                 {
                   key: "gifts",
@@ -306,8 +333,26 @@ function Development({ l }: { l: League }) {
         toward one skill. Staff review their projections at camp. Through age {JUDGED}, point at the
         Camp column to see what may move a player's potential.
       </p>
-      <PositionTable<Row>
+      <FilterTable<Row>
         label="Development"
+        kit={{
+          search: nameOfRow,
+          facets: [byPosition(), byAge(l), byPlace()],
+          quick: [
+            {
+              key: "room",
+              name: "Room to grow",
+              title: "Staff expect at least 3 more overall",
+              fits: (r) => project(r.p).middle - overall(r.p) >= 3,
+            },
+            {
+              key: "up",
+              name: "Better this season",
+              title: "A higher overall than when the season began",
+              fits: (r) => !!r.p.growth.length && overall(r.p) > r.p.growth.at(-1)!.overall,
+            },
+          ],
+        }}
         rows={list.map((p) => ({ p }))}
         id={(r) => r.p.id}
         sort={{ key: "pot", dir: -1 }}

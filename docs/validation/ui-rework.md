@@ -36,6 +36,15 @@ Branch `michael/ui-rework`, December 30, 2026. Not merged.
 - The ticker stands still with reduced motion and when it is switched off. Tab reaches its scores and every post on the page, and nothing hidden.
 - Not tried: a screen reader and the packaged app.
 
+## Fourth part: filters
+
+- New test: `filters.test.cjs`. It compares each count with the list that the choice gives.
+- `extensionOrder.cjs` and `sortedBack.cjs` pass in Electron. The first one had to learn the page for a big signing, and the second one to find the position menu by its name. The smoke test now opens the goalies with their tab.
+- Tried on a January career: three filters and a search, an empty list and its way out, removing one filter, clearing all, coming back from a player, leaving the page, page 2 going back to page 1, and where the keyboard focus goes.
+- 18 lists at 1024×768, 1280×720 without art, 1440×900 and 1920×1080. The draft room at 1280×720. No console errors.
+- On July 1, 399 free agents became 5 with three filters, and a restart kept them but not the typed search.
+- Not tried: a screen reader and the packaged app.
+
 ## Not done
 
 - Line presets and locks (#203) and line familiarity (#204) need rules in `franchise/` first.

@@ -13,7 +13,7 @@ import {
   seasonLabel,
   shortDate,
 } from "../franchise/core.mts";
-import { clauseNames, clauseText } from "../franchise/clauses.mts";
+import { activeClause, clauseNames, clauseText } from "../franchise/clauses.mts";
 import {
   affiliateSalary,
   twoWayEligible,
@@ -57,7 +57,8 @@ import {
   act,
   useTab,
 } from "../ui/store";
-import { PositionTable } from "../ui/PositionTable";
+import { byPlace, byPosition, byStatus, byWant, unhappy } from "../franchise/filters.mts";
+import { FilterTable, nameOfRow } from "../ui/Filters";
 import { Table } from "../ui/Table";
 import { tabsOf } from "../ui/pages.mts";
 import { UnsignedPicks } from "./Scouting";
@@ -160,8 +161,42 @@ export function Contracts({ l }: { l: League }) {
               </div>
             ))}
           </div>
-          <PositionTable<Row>
+          <FilterTable<Row>
             label="Payroll"
+            kit={{
+              search: nameOfRow,
+              facets: [
+                byPosition(),
+                {
+                  key: "ends",
+                  label: "Ends",
+                  any: "Ends in any year",
+                  choices: [...new Set(own.map((p) => endsIn(l, p)))]
+                    .sort((a, b) => a - b)
+                    .map((y) => ({
+                      id: String(y - l.season),
+                      name: `Ends in ${y}`,
+                      fits: (r) => endsIn(l, r.p) === y,
+                    })),
+                },
+                byPlace(),
+              ],
+              quick: [
+                {
+                  key: "free",
+                  name: "No clause",
+                  title: "You can trade them anywhere without asking",
+                  fits: (r) => !activeClause(l, r.p),
+                },
+                {
+                  key: "leaves",
+                  name: "Can leave",
+                  title: "Unrestricted when the contract ends",
+                  fits: (r) => ageOf(l, r.p) + endsIn(l, r.p) - l.season >= 27,
+                },
+                unhappy(),
+              ],
+            }}
             rows={own.map((p) => ({ p }))}
             id={(r) => r.p.id}
             sort={{ key: "salary", dir: -1 }}
@@ -250,9 +285,22 @@ export function Contracts({ l }: { l: League }) {
       )}
       {tab === "Extensions" && <Core l={l} />}
       {tab === "Extensions" && (
-        <PositionTable<Row>
+        <FilterTable<Row>
           label="Extensions"
           keepPlayerOrder
+          kit={{
+            search: nameOfRow,
+            facets: [byPosition(), byStatus(l), byWant(l)],
+            quick: [
+              {
+                key: "talk",
+                name: "Will talk",
+                title: "Leaves out players who asked for a trade or ended the talks",
+                fits: (r) => !canTalk(l, r.p, l.user),
+              },
+              unhappy(),
+            ],
+          }}
           rows={expiring(l).map((p) => ({ p }))}
           id={(r) => r.p.id}
           sort={{ key: "ovr", dir: -1 }}

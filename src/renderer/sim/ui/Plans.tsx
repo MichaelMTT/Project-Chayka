@@ -35,7 +35,8 @@ import { basicCols, nameCol } from "./bits";
 import { Panel } from "./Layout";
 import { Pick } from "./parts";
 import { act } from "./store";
-import { Table } from "./Table";
+import { byAge, byPlace, byPosition } from "../franchise/filters.mts";
+import { FilterTable, nameOfRow } from "./Filters";
 
 const skaterFocus = focuses.filter((f) => f !== "Goaltending");
 const leagues = ["club", "minors"] as const;
@@ -279,8 +280,20 @@ export function Plans({ l }: { l: League }) {
           />
         </Panel>
       )}
-      <Table<Row>
+      <FilterTable<Row>
         wide
+        kit={{
+          search: nameOfRow,
+          facets: [byPosition(), byAge(l), byPlace()],
+          quick: [
+            {
+              key: "none",
+              name: "No plan yet",
+              title: "Players you have not set a plan for",
+              fits: (r) => !r.plan,
+            },
+          ],
+        }}
         label="Development plans"
         empty="No players can have a development plan."
         rows={rows}

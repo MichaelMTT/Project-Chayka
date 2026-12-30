@@ -1,6 +1,6 @@
-import type { CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { clubName, clubOf, money, roster, shortDate } from "../franchise/core.mts";
-import { payroll } from "../franchise/market.mts";
+import { payroll, tradeBlock } from "../franchise/market.mts";
 import { recordText } from "../franchise/records.mts";
 import { rivalOf, rivalText, tradesWith } from "../franchise/rivals.mts";
 import { playerOf } from "../franchise/secondCareers.mts";
@@ -8,7 +8,8 @@ import type { League } from "../franchise/types.mts";
 import { basicCols, dealCols, nameCol, skaterCols } from "../ui/bits";
 import { Crest, Pick, StaffFace } from "../ui/parts";
 import { clubKey, keep, useFranchise } from "../ui/store";
-import { PositionTable } from "../ui/PositionTable";
+import { byAge, byContract, byHit, byPosition, clubsOf } from "../franchise/filters.mts";
+import { FilterTable, nameOfRow } from "../ui/Filters";
 import { rowOf } from "./text";
 
 /** Any club's roster, for scouting opponents and trades. */
@@ -24,6 +25,7 @@ export function Players({ l }: { l: League }) {
     row = rowOf(l, id);
   const rows = roster(l, id).map((p) => ({ p, s: l.stats[p.id] }));
   type R = (typeof rows)[number];
+  const offered = useMemo(() => new Set(tradeBlock(l).map((x) => x.p.id)), [l]);
   return (
     <div className="fx-fill">
       <div className="fx-champion fx-clubhead" style={{ "--spot": club.field } as CSSProperties}>
@@ -33,7 +35,7 @@ export function Players({ l }: { l: League }) {
             label="Club"
             hide
             value={id}
-            list={l.clubs.map((c) => c.id)}
+            list={clubsOf(l).map((c) => c.id)}
             names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
             onChange={(v) => keep(clubKey, v)}
           />
@@ -58,8 +60,20 @@ export function Players({ l }: { l: League }) {
         </div>
         {coach && <StaffFace s={coach} p={playerOf(l, coach)} size={110} />}
       </div>
-      <PositionTable<R>
+      <FilterTable<R>
         scope="Club players"
+        kit={{
+          search: nameOfRow,
+          facets: [byPosition(), byAge(l), byHit(), byContract()],
+          quick: [
+            {
+              key: "block",
+              name: "Available",
+              title: "The club would trade them",
+              fits: (r) => offered.has(r.p.id),
+            },
+          ],
+        }}
         label={clubName(club)}
         rows={rows}
         id={(r) => r.p.id}

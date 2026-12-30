@@ -10,13 +10,17 @@ export type Role = { unit: number; text: string };
  * Where a player would stand at a club among the players of the same position, by overall alone.
  * It is not a trade value, and the club's own lines and tactics may say something else.
  */
-export function roleAt(l: League, p: Player, clubId: string): Role {
+export const roleAt = (l: League, p: Player, clubId: string): Role => rolesAt(l, clubId)(p);
+/** The same for many players: the club's roster is read once */
+export function rolesAt(l: League, clubId: string) {
+  const own = roster(l, clubId).map((p) => ({ id: p.id, kind: kind(p), overall: overall(p) }));
+  return (p: Player) => roleAmong(own, p);
+}
+function roleAmong(own: { id: string; kind: string; overall: number }[], p: Player): Role {
   const k = kind(p),
     [size, dress] = units[k],
     mine = overall(p);
-  const better = roster(l, clubId).filter(
-    (x) => x.id !== p.id && kind(x) === k && overall(x) > mine,
-  ).length;
+  const better = own.filter((x) => x.id !== p.id && x.kind === k && x.overall > mine).length;
   const unit = Math.floor(better / size) + 1;
   if (unit > dress) return { unit, text: "Extra" };
   if (k === "G") return { unit, text: unit === 1 ? "Starter" : "Backup" };
