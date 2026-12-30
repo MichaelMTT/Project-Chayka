@@ -1,10 +1,8 @@
-# Pick valuation evidence and proposed checks (#198)
+# Draft pick trade valuation (#198)
 
-This checkpoint leaves trade rules unchanged. Both prices and conditional offers use `market.mts`, also edited in #210. #209 edits roster strength and creation. Base 89d9c72 includes #208.
+## Original reproduction on 89d9c72
 
-## Reproduce
-
-Run `node scripts/pick198.mjs` from the repository root. Append `--verify` to require all four open checks to pass. That mode intentionally fails on the baseline. The script uses seed 198, 32 generated clubs, 84 games, synthetic regulation scores and a prescribed legal lottery outcome. It calls the game's pick price, draft turns and trade judge directly. No saved game or career RNG is consumed by pricing.
+Run `node scripts/pick198.mjs` from the repository root. Append `--verify` to require all checks to pass. That mode intentionally fails on the baseline. The script uses seed 198, 32 generated clubs, 84 games, synthetic regulation scores and a prescribed legal lottery outcome. It calls the game's pick price, draft turns and trade judge directly. No saved game or career RNG is consumed by pricing.
 
 - Reversing the storage order of clubs with no results changes the identical first from 14.85 to 7.15.
 - At 4, 42, 80 and 84 games played, the winless and undefeated clubs' firsts stay at 14.85 and 7.15. A year later both cost 9.90. Current rank alone determines the spread.
@@ -23,11 +21,25 @@ Three 2024 known-slot trades give checks on the price of moving up. These are pa
 | [Montreal](https://www.nhl.com/canadiens/news/canadiens-acquire-first-round-pick-from-los-angeles-kings) | 21 | 26, 57, 198 |
 | [Chicago](https://www.nhl.com/blackhawks/news/release-blackhawks-acquire-draft-picks-from-new-york-islanders) | 18, 50 | 20, 54, 61 |
 
-## Proposed model for review
+## Implemented model
 
-1. Start with a first-round curve in neutral game units. Linearly interpolate the (slot, value) pairs (1, 45), (3, 31), (5, 24), (11, 16), (14, 12), (21, 9.5), (26, 7), (32, 6). These are tuning assumptions. Keep the existing later rounds for a first experiment. A known #11 versus #14 gap of 4 is close to a typical second (4.4). The #21 versus #26 gap of 2.5 is below the Montreal package, and the Chicago gap is also low. Record residuals before changing other rounds. Test franchise-player prices before accepting the top premium.
-2. For the active draft only, use the published original-team order from `turns` when revealed. Respect any unrevealed lottery UI state. Ignore standings then. Preserve original ownership identity, current holder, spent picks, old career trading restrictions and M51 locks in `draftInventory`. No new saved fields.
-3. Before the draw compute expected **value** across slots. For a reproducible initial trial, use observed regular-season points P and games g, total G, and league-standardized lineup strength z (zero for equal strengths). Set prior q = clamp(0.55 + 0.05z, 0.35, 0.75). Forecast final points as P + 2(G−g)(P/2 + 20q)/(g+20). The 20-game prior shrinks early points percentage. Give each club independent remaining-point noise with standard deviation sqrt(G−g). Use 256 fixed, paired positive/negative normal scenarios indexed by stable club ID, never the league RNG or future scores. Average ties symmetrically. Check convergence against 1,024 scenarios outside the trade loop.
-4. For each projected non-playoff field enumerate both weighted draws without replacement using the same lock, advancement and recent-win rules as `postseason.lottery`. Extract a shared pure transition before integration. Use actual qualifiers when settled, league tiebreaks and postseason tiers where known. Keep custom leagues on their own `scouting.openDraft` rules. Cache only within one evaluation, and benchmark before wider use.
-5. For d extra years blend the projected mean toward the league mean with weight 0.5^d on the projection, then multiply by 0.9^d. Apply club preferences once after neutral pricing. For protection, sum slot probabilities times slot values outside the protected range and substitute the discounted fallback for protected outcomes. Replace the current flat 0.85 adjustment for this branch only. Keep pending conditions, unresolved holds and offer sheets unavailable. Never count both picks as transferable.
-6. After #210, first test the revealed-order change through both trade directions, including adding low picks to buy #1. Then verify uneven schedules, tied starts, near-elimination, lottery eligibility, protections and future horizons. Check #147 planner and #148 club preferences against the same neutral basis. Track accepted trades and cycle exploits under #164. Recheck generated and supplied careers in Electron. No game change or calibration is claimed here.
+Use `node scripts/pick198.mjs --verify` to check the price gaps and both trade directions on the integrated #210 base a501535. The results below compare neutral prices. Club preferences and package discounts remain separate.
+
+| Games played | Bottom club | Contender | Bottom next year | Contender next year |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 25.68 | 6.83 | 18.22 | 9.74 |
+| 42 | 34.39 | 6.09 | 22.14 | 9.41 |
+| 80 | 35.78 | 6.00 | 22.77 | 9.37 |
+| 84 | 35.89 | 6.00 | 22.81 | 9.37 |
+
+Reversing club storage gives 16.85 both ways. The fifth seed before the draw is worth 26.04. After the draw, first overall costs 45, third 31 and last 6. The answering club declines third alone for first in both user and CPU proposals.
+
+1. Linearly interpolate the first-round (slot, value) pairs (1, 45), (3, 31), (5, 24), (11, 16), (14, 12), (21, 9.5), (26, 7), (32, 6). Normalize other league sizes to this span. Later rounds keep their original linear slot curve. These are tuning assumptions. The #11 versus #14 gap of 4 is close to the price of #42. The #21 versus #26 gap of 2.5 falls below the Montreal package. The Chicago gap is also low. Do not infer an observed #1 price from those trades.
+2. When the game has drawn the active draft, use the original team's actual index in the saved order. The optional animation tracks viewing progress separately on each machine. Only the active draft uses this order. The owner, spent picks, older career trading restrictions and M51 locks still come from the existing ledger.
+3. For regular-season points P, games played g, scheduled season length G and standardized lineup strength z, set prior q = clamp(0.55 + 0.05z, 0.35, 0.75). Forecast P + 2(G−g)(P/2 + 20q)/(g+20) final points. Use zero z when strengths are equal. The 20-game prior matters most early. Rank 16 fixed normal samples and their negatives per club with standard deviation sqrt(G−g). Samples use stable club IDs, never the career RNG or future results. Finished seasons use the standings tiebreak order. Actual playoff participants override the projected league cutoff once series exist.
+4. Each projected field uses all possible pairs of lottery draws with the game's combinations, eligibility and locked slots. Custom leagues use their declining weights on each remaining field. Sum probabilities times slot values. Cache only the rule-specific draw matrix across evaluations. The forecast is local to one appraisal.
+5. For d extra years mix the projected slot probabilities with a uniform distribution, retaining weight 0.5^d on the projection. Apply a 0.9^d discount to the resulting price. A future contender pick can therefore exceed today's known late first. Substitute the discounted fallback's value for protected outcomes only. Use the same neutral basis for both parties, then apply the existing club preferences.
+
+## Limits
+
+This is a bounded pricing change. The uncertainty model approximates qualification and does not simulate conference wild cards, future playoff rounds or injuries. Future drafts regress toward league-average slots instead of forecasting each future roster and eligibility window. Check convergence with more samples, accepted trade volume and package exploits across supplied and generated careers under #164. Revisit the curve against franchise-player trades and coordinate #147 and #148. No new save fields or engine changes.

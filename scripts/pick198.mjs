@@ -32,6 +32,7 @@ console.log(
 l.phase = "Regular season";
 // Controlled results. Every club plays once per cycle against a different opponent.
 l.schedule = [];
+let earlyGap;
 for (let gp = 1; gp <= l.config.games; gp++) {
   const ring = ids.slice(1),
     n = gp % ring.length;
@@ -45,7 +46,17 @@ for (let gp = 1; gp <= l.config.games; gp++) {
       result: { score: ids.indexOf(home) < ids.indexOf(away) ? [1, 3] : [3, 1], finish: "REG" },
     });
   }
-  if ([4, 42, 80, 84].includes(gp))
+  if ([4, 42, 80, 84].includes(gp)) {
+    const bottom = price(ids[0]),
+      top = price(ids.at(-1));
+    const gap = bottom - top;
+    if (gp === 4) earlyGap = gap;
+    check(
+      gap > 0 && (gp === 4 || gap > earlyGap),
+      "Expected a larger gap as records settle at " + gp,
+    );
+    check(price(ids[0], 1) - price(ids.at(-1), 1) < gap, "Future picks retain too much certainty");
+
     console.log(
       "GP, bottom, top, bottom next year, top next year",
       gp,
@@ -54,6 +65,7 @@ for (let gp = 1; gp <= l.config.games; gp++) {
       price(ids[0], 1),
       price(ids.at(-1), 1),
     );
+  }
 }
 const field = standing(l);
 const [third, second, , , winner] = field;
