@@ -21,7 +21,7 @@ Tag `baseline/blue-line-3ad6290` is branch `michael/standalone-app` with its ful
 | `archive/companion-uncommitted-wip` | a81278f | Uncommitted early prototype found in the main checkout | The baseline replaced it |
 | `archive/research-simlab` | efc71d4 | Early simulation research, 2 commits | The current labs replaced it |
 | `archive/release-v1.4.1` | 50ec0ab | Release branch, 2 merges | Same content is in the baseline |
-| `archive/jsim19-v130-testing-review` | 89b88b9 | jsim19's 1.3.0 test review | Its document is in the baseline as `docs/archive/jsim19-v1.3.0-testing-review.md` |
+| `archive/jsim19-v130-testing-review` | 89b88b9 | jsim19's 1.3.0 test review | [Archived review](https://github.com/MichaelMTT/Project-Chayka/blob/a205f4ab7e6f6e35fd5cc80f74ea97435935cbb6/docs/archive/jsim19-v1.3.0-testing-review.md) |
 
 ## Where things are now
 
@@ -32,7 +32,7 @@ Tag `baseline/blue-line-3ad6290` is branch `michael/standalone-app` with its ful
 | Earlier engines | `src/renderer/sim/engine/frozen` | Kept so old recordings open |
 | Older career page | `src/renderer/career`, `match.html` | Kept for its tests. Not in the package |
 | Labs | `scripts` | In use |
-| Session logs | `docs/archive` | History only |
+| Session logs | [Archive at beta.38](https://github.com/MichaelMTT/Project-Chayka/tree/a205f4ab7e6f6e35fd5cc80f74ea97435935cbb6/docs/archive) | History only |
 
 ## Blue Line history
 

@@ -23,7 +23,7 @@ Earlier versions belong to the Blue Line companion, which is no longer in this r
 
 ## 0.5.2, from 0.1.1
 
-Versions 0.1.1 to 0.5.2 were merged together on 2026-12-25. The details, by version and person, are in the [team plan](docs/archive/TEAM_PLAN_TO_0.5.4.md#changes-by-version).
+Versions 0.1.1 to 0.5.2 were merged together on 2026-12-25. The details, by version and person, are in the [team plan](https://github.com/MichaelMTT/Project-Chayka/blob/a205f4ab7e6f6e35fd5cc80f74ea97435935cbb6/docs/archive/TEAM_PLAN_TO_0.5.4.md#changes-by-version).
 
 **Opening an older career changes it.** Ratings move to the new scale, and retired players keep career totals instead of every season. The career as it was stays on the list of earlier copies.
 

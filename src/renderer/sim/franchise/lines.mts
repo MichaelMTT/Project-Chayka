@@ -39,6 +39,14 @@ export function fit(p: Player, slot: Position) {
     b = group(slot);
   return overallAs(p.ratings, slot) - (a === b ? 1 : (a === "D") !== (b === "D") ? 14 : 3);
 }
+// The centre rating already includes faceoffs. Penalize a weak draw by three points per
+// ten below that rating. Being able to take draws alone never promotes a fourth-liner.
+function selection(p: Player, slot: Position) {
+  const rating = fit(p, slot);
+  if (slot !== "C" || rating <= 0) return rating;
+  const short = Math.max(0, rating - p.ratings.faceoffs);
+  return Math.max(1, rating - 0.3 * short - Number(p.position !== "C"));
+}
 /** Forwards at forward, defensemen on defence and goalies in net */
 const sameSide = (p: Player, slot: Position) =>
   fit(p, slot) > 0 && (group(p.position) === "D") === (group(slot) === "D");
@@ -60,19 +68,35 @@ export function extraUnit(lines: Lines, players: Player[]): string[] {
 /** Lines from the best available players. Null when the club cannot dress a team. */
 export function autoLines(players: Player[]): Lines | null {
   const left = new Set(players);
-  const take = (slot: Position, anyone = false) => {
+  const centres = new Set(
+    players.filter((p) => p.position === "C" || (p.alternate === "C" && group(p.position) === "W")),
+  );
+  const take = (slot: Position, anyone = false, reserve = 0) => {
     let best: Player | undefined;
-    for (const p of left)
-      if ((anyone || sameSide(p, slot)) && fit(p, slot) > (best ? fit(best, slot) : 0)) best = p;
-    if (best) left.delete(best);
+    let score = 0;
+    for (const p of left) {
+      if (!anyone && !sameSide(p, slot)) continue;
+      if (reserve && centres.size <= reserve && centres.has(p)) continue;
+      const value = selection(p, slot);
+      if (value > score) {
+        best = p;
+        score = value;
+      }
+    }
+    if (best) {
+      left.delete(best);
+      centres.delete(best);
+    }
     return best;
   };
   const goalies = [take("G"), take("G")];
   const forwards = Array.from({ length: 4 }, () => [] as (Player | undefined)[]);
-  for (const line of forwards) {
+  for (const [i, line] of forwards.entries()) {
     line[1] = take("C");
-    line[0] = take("LW");
-    line[2] = take("RW");
+    // Keep enough listed centres for the lines below. Any surplus can still play wing.
+    const reserve = forwards.length - i - 1;
+    line[0] = take("LW", false, reserve);
+    line[2] = take("RW", false, reserve);
   }
   const defence = [0, 1, 2].map(() => slots.defence.map((s) => take(s)));
   // Only spots their own kind cannot fill go to somebody from the other side, after both are set.
@@ -317,9 +341,9 @@ export function lineProblems(l: League, clubId: string, lines: Lines): string[] 
   const known = new Map(Object.values(l.players).map((p) => [p.id, p]));
   return out.length ? [...new Set(out)] : checkLines(lines, known);
 }
-/** Saves the user's lines, or says what is wrong and changes nothing. */
-export function setLines(l: League, lines: Lines): League {
-  const wrong = lineProblems(l, l.user, lines);
+/** Null delegates to Best lines on every sheet. Editing a spot saves an explicit lineup. */
+export function setLines(l: League, lines: Lines | null): League {
+  const wrong = lines === null ? [] : lineProblems(l, l.user, lines);
   if (wrong.length) throw Error(wrong.join(" "));
   const n = structuredClone(l);
   clubOf(n, n.user).lines = structuredClone(lines);
@@ -336,9 +360,10 @@ function crossed(lines: Lines, ready: Player[]) {
 }
 /** Keeps the saved lines and fills only the spots that no longer have a healthy player. */
 export function repairLines(l: League, club: Club): { lines: Lines | null; changed: string[] } {
+  if (!club.lines) return { lines: bestLines(l, club), changed: [] };
   const ready = roster(l, club.id).filter((p) => available(l, p));
   // Nobody looks after the saved lines of the other clubs, so those are made again.
-  if (!club.lines || (club.id !== l.user && crossed(club.lines, ready)))
+  if (club.id !== l.user && crossed(club.lines, ready))
     return { lines: bestLines(l, club), changed: [] };
   const ok = new Map(ready.map((p) => [p.id, p]));
   // Special teams may only use skaters who are dressed, which checkLines does not look at.
@@ -380,7 +405,7 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
         (a, b) =>
           promisedTo(b, slot, kinds) - promisedTo(a, slot, kinds) ||
           Number(sameSide(b, slot)) - Number(sameSide(a, slot)) ||
-          fit(b, slot) - fit(a, slot),
+          selection(b, slot) - selection(a, slot),
       )[0];
     if (!best) return false;
     changed.push(best.id);
