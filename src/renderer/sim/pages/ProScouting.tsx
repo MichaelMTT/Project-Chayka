@@ -105,7 +105,7 @@ export function ProScouting({ l }: { l: League }) {
           id={(r) => r.id}
           filter={JSON.stringify([filters, saved, query])}
           selected={(r) => r === row}
-          empty="No matches. Reset the filters or check again after more games."
+          empty="No players fit these filters. Reset them or check again after more games."
           wide
           tight
           cols={[
