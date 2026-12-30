@@ -182,6 +182,10 @@
   object-view-box: inset(8% 28% 22%);
   vertical-align: middle;
 }
+/* Generated portraits are already framed by the studio camera. Leave photo crops alone. */
+#root canvas.fx-face {
+  object-view-box: none;
+}
 .fx-player .fx-face {
   object-view-box: none;
   align-self: end;

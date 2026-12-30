@@ -2,6 +2,27 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import type { Portrait } from "../franchise/people.mts";
 import { canDraw, face, keyOf, pose, ready, sizes, type Size } from "../heads/studio";
 
+// Electron can lose a canvas surface when the window resizes, even for
+// fixed-size pictures. Restore painted faces once, after the resize settles.
+const surfaces = new Set<() => void>();
+let settled = 0;
+function resized() {
+  window.clearTimeout(settled);
+  settled = window.setTimeout(() => surfaces.forEach((repaint) => repaint()), 120);
+}
+
+function onScale(repaint: () => void) {
+  if (!surfaces.size) window.addEventListener("resize", resized);
+  surfaces.add(repaint);
+  return () => {
+    surfaces.delete(repaint);
+    if (!surfaces.size) {
+      window.removeEventListener("resize", resized);
+      window.clearTimeout(settled);
+    }
+  };
+}
+
 /** A drawn face, in the same places and the same shape as a photo. It is drawn once it can be seen. */
 export function DrawnFace({
   of,
@@ -16,7 +37,8 @@ export function DrawnFace({
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
-    [ok, setOk] = useState(canDraw);
+    [ok, setOk] = useState(canDraw),
+    [surface, setSurface] = useState(0);
   const kind: Size = size > 90 ? "large" : "small",
     key = keyOf(of);
   useEffect(() => {
@@ -29,8 +51,14 @@ export function DrawnFace({
       g?.drawImage(b, 0, 0);
       c.dataset.drawn = "";
     };
+    const unsubscribe = onScale(() => {
+      if (c.hasAttribute("data-drawn") && ready(key, kind)) setSurface((revision) => revision + 1);
+    });
     const kept = ready(key, kind);
-    if (kept) return show(kept);
+    if (kept) {
+      show(kept);
+      return unsubscribe;
+    }
     c.getContext("2d")?.clearRect(0, 0, c.width, c.height);
     delete c.dataset.drawn;
     let stop: (() => void) | undefined;
@@ -43,14 +71,16 @@ export function DrawnFace({
     });
     eye.observe(c);
     return () => {
+      unsubscribe();
       eye.disconnect();
       stop?.();
     };
     // `of` is new on every render, and its key says when it is another face.
-  }, [key, kind]);
+  }, [key, kind, surface]);
   if (!ok) return children;
   return (
     <canvas
+      key={surface}
       ref={ref}
       className={className}
       width={sizes[kind].width}
@@ -86,7 +116,7 @@ export function CoachPortrait({ of }: { of: Portrait }) {
       {
         width: Math.round(w * k),
         height: Math.round(h * k),
-        close: Math.min(1.055, (w / h) * 1.59),
+        close: Math.min(0.92, (w / h) * 1.59),
       },
       (b) => {
         const c = ref.current;
