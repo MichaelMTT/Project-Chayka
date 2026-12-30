@@ -645,3 +645,25 @@ test("M44: injury relief expiring during camp triggers the CPU cap check on a da
   assert.ok(x.payroll(n, id).space >= 0);
   assert.ok(x.repairLines(n, x.clubOf(n, id)).lines);
 });
+
+test("#151: a full affiliate contract book does not strand a CPU club below the floor", async () => {
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  const spare = x.roster(l, id, "minors")[0];
+  while (x.payroll(l, id).contracts < x.contractLimit) {
+    const key = "depth-" + x.payroll(l, id).contracts;
+    l.players[key] = { ...spare, id: key, contract: { salary: l.config.minimum, years: 1 } };
+  }
+  l.config.floor = x.payroll(l, id).used + l.config.minimum;
+  const user = { ...structuredClone(l), user: id };
+  const before = JSON.stringify(user);
+  x.floorSignings(user, id);
+  same(user, before);
+  x.floorSignings(l, id);
+  const cap = x.payroll(l, id);
+  assert.equal(cap.floorShortfall, 0);
+  assert.equal(cap.contracts, x.contractLimit);
+  assert.ok(cap.count <= l.config.roster && cap.space >= 0);
+  assert.ok(x.repairLines(l, x.clubOf(l, id)).lines);
+});

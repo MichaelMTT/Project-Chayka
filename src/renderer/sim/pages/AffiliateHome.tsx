@@ -152,7 +152,7 @@ export function AffiliateHome({ l }: { l: League }) {
         <Leaders l={l} stats={stats} own={leaders} best={best.slice(0, 5)} />
         <Panel
           className="fx-home-club"
-          title="Affiliate"
+          title="Club"
           more={
             <>
               <button onClick={() => go("Coaching", "Lines")}>Lines</button>

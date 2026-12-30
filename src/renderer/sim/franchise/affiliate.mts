@@ -24,9 +24,9 @@ export function hash(s: string) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 }
-/** 72 games beside 82, and as many fewer in a shorter season */
+/** 72 games beside 82 or 84, scaled down for shorter seasons. */
 export const affiliateGames = (l: League) =>
-  Math.max(4, Math.round((l.config.games * (72 / 82)) / 2) * 2);
+  Math.min(72, Math.max(4, Math.round((l.config.games * (72 / 82)) / 2) * 2));
 export const noAffiliate = (): League["affiliate"] => ({
   benches: {},
   schedule: [],
@@ -180,7 +180,10 @@ export function viewOf(l: League): League {
     config: {
       ...l.config,
       name: "AHL",
-      games: affiliateGames(l),
+      // A migrated career finishes the shorter schedule it already has.
+      games:
+        farm.schedule.filter((g) => !g.series && (g.home === l.user || g.away === l.user)).length ||
+        affiliateGames(l),
       bestOf: Math.min(5, l.config.bestOf) as 3 | 5,
     },
     phase:

@@ -30,6 +30,15 @@ const small = (x, more = {}) =>
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const mine = (l) => l.affiliate.schedule.filter((g) => [g.home, g.away].includes(l.user));
 
+test("#151: the default NHL season gives all 32 affiliates 72 games", async () => {
+  const x = await load(),
+    l = x.createLeague({ ...x.defaultConfig(), seed: 3 });
+  assert.equal(l.clubs.length, 32);
+  for (const c of l.clubs)
+    assert.equal(l.affiliate.schedule.filter((g) => [g.home, g.away].includes(c.id)).length, 72);
+  assert.equal(x.viewOf(l).config.games, 72);
+});
+
 test("the AHL plays 72 games beside 82, and never twice in a day", async () => {
   const x = await load(),
     l = small(x),
