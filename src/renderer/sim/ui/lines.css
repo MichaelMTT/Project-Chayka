@@ -162,6 +162,10 @@
   font-size: 0.77rem;
   font-weight: 500;
 }
+.lineup-card[data-locked] .lineup-lock {
+  color: var(--bl-accent);
+  overflow-wrap: anywhere;
+}
 .lineup-card-meta [title="Out of position"] {
   color: #ffc199;
 }

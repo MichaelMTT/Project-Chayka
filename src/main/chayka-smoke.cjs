@@ -178,6 +178,17 @@ module.exports.play = async (win) => {
      const tactic=()=>document.querySelector(".mx-tactics select");
      await press("Lines & Systems");await press("Systems");const nhlTactic=tactic().value;
      await press("Lines");const nhlLines=lineup();
+     const checkLock=async label=>{
+       spots()[1].click();await wait(100);
+       await press(label);
+       if(document.activeElement!==spots()[1])throw Error("Lock did not return focus to the centre");
+     };
+     await checkLock("Lock");
+     if(!spots()[1].hasAttribute("data-locked"))throw Error("NHL slot not locked");
+     await level(1);
+     if(spots().some(s=>s.hasAttribute("data-locked")))throw Error("NHL lock leaked into the AHL");
+     await level(0);await checkLock("Unlock");
+     if(lineup()!==nhlLines)throw Error("Unlock changed the lineup");
      await level(1); const farm=team();
      if(farm===club)throw Error("The switch did not change the club");
      for(const [page,tabs] of [["Home",[]],["Schedule",[]],["Roster",["Players","Development","Injuries"]],

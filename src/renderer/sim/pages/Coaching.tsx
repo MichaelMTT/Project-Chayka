@@ -6,7 +6,13 @@ import { clubName, clubOf, available, healthy, roster, shortDate } from "../fran
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { shortText } from "../franchise/assistant.mts";
-import { repairLines, setLines, sittingOut } from "../franchise/lines.mts";
+import {
+  lineLockStatus,
+  repairLines,
+  setLineLock,
+  setLines,
+  sittingOut,
+} from "../franchise/lines.mts";
 import { payroll } from "../franchise/market.mts";
 import { listedPositions } from "../franchise/positions.mts";
 import { IceTime } from "./IceTime";
@@ -101,7 +107,7 @@ export function Coaching({ l }: { l: League }) {
                 <b>{club.lines ? "Manual lineup" : "Automatic lineup"}</b>
                 <span className="fx-muted">
                   {club.lines
-                    ? "Best lines resumes automatic adjustments."
+                    ? "Best lines adjusts unlocked spots automatically."
                     : "Edit any spot to set your own lineup."}
                 </span>
               </span>
@@ -113,6 +119,11 @@ export function Coaching({ l }: { l: League }) {
                   lines={lines}
                   players={fit.map((p) => ({ ...sheet(p), alternate: p.alternate }))}
                   unavailable={unavailable}
+                  locks={lineLockStatus(l, club).map((s) => ({
+                    ...s,
+                    name: l.players[s.playerId].name,
+                  }))}
+                  onLock={(spot, id) => coach(l, (n) => setLineLock(n, spot, id))}
                   onChange={(x) => coach(l, (n) => setLines(n, x))}
                   onPoint={setSeen}
                   picture={(id) => <Badge l={l} p={l.players[id]} size="big" />}

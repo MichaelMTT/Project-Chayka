@@ -1,5 +1,7 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Lines, PlayerSheet, Position } from "../engine/contract.mts";
+import type { LineSlot } from "../franchise/lines.mts";
+import { isTryout } from "../franchise/affiliate.mts";
 import { overallAs } from "../franchise/core.mts";
 import { atPosition, listedPositions } from "../franchise/positions.mts";
 import { Energy, Rating, Tabs } from "./parts";
@@ -65,6 +67,8 @@ export function LineEditor({
   onChange,
   onPoint,
   picture,
+  locks = [],
+  onLock,
   unavailable = [],
 }: {
   lines: Lines;
@@ -73,6 +77,8 @@ export function LineEditor({
   onChange: (l: Lines) => void;
   picture?: (id: string) => ReactNode;
   onPoint?: (id: string) => void;
+  locks?: readonly (LineSlot & { name: string; reason: string; playerId: string })[];
+  onLock?: (slot: LineSlot, id: string | null) => boolean;
   unavailable?: readonly { id: string; name: string; position: string; reason: string }[];
 }) {
   const [held, hold] = useState<Spot | null>(null);
@@ -86,6 +92,18 @@ export function LineEditor({
   const spare = players.filter((p) => !dressed.has(p.id));
   const chosen = held && by.get(unitOf(lines, held)[held.at]);
   const choosing = held ? slotName(held) : "";
+  const lockAt = (s: Spot) =>
+    locks.find((lock) => lock.unit === s.group && lock.row === s.unit && lock.slot === s.at);
+  const selectedLock = held && lockAt(held);
+  const selectedSlot: LineSlot | null =
+    held && (held.group === "forwards" || held.group === "defence")
+      ? { unit: held.group, row: held.unit, slot: held.at }
+      : null;
+  const canLock =
+    selectedSlot &&
+    chosen &&
+    !isTryout(chosen.id) &&
+    atPosition({ position: chosen.position }, selectedSlot.unit === "forwards" ? "F" : "D");
   const canPlay = (s: Spot, id: string) => {
     const p = by.get(id);
     return (
@@ -148,6 +166,12 @@ export function LineEditor({
   const renderSlot = (s: Spot, role: string) => {
     const p = by.get(unitOf(lines, s)[s.at]);
     const key = slotKey(s);
+    const lock = lockAt(s);
+    const lockText = !lock
+      ? ""
+      : lock.reason
+        ? `Covering for ${lock.name} (${lock.reason}). Spot locked.`
+        : "Locked";
     const slotPosition = positions.find((pos) => pos === role);
     const shifted = p && slotPosition && !atPosition(p, slotPosition);
     const native = p && listedPositions(p);
@@ -163,8 +187,9 @@ export function LineEditor({
         className="le-spot lineup-card"
         data-role={role}
         aria-pressed={held !== null && slotKey(held) === key}
-        aria-label={`${slotName(s)}: ${p?.name ?? "empty"}${native ? ", " + native : ""}${shifted ? ", out of position" : ""}${faceoffs ? ", faceoff rating " + p.ratings.faceoffs : ""}`}
+        aria-label={`${slotName(s)}: ${p?.name ?? "empty"}${native ? ", " + native : ""}${shifted ? ", out of position" : ""}${faceoffs ? ", faceoff rating " + p.ratings.faceoffs : ""}${lockText ? ", " + lockText : ""}`}
         title={p ? `${p.name} · ${native}${shifted ? " · Out of position" : ""}` : undefined}
+        data-locked={lock ? true : undefined}
         data-shifted={shifted || undefined}
         draggable={!!p}
         onDragStart={(e) => {
@@ -204,6 +229,7 @@ export function LineEditor({
             <Rating v={overallAs(p.ratings, p.position)} />
             <span className="lineup-card-meta">
               <b>{native}</b>
+              {lock && <strong className="lineup-lock">{lockText}</strong>}
               {shifted && <span title="Out of position">OOP</span>}
               {faceoffs && <span title="Faceoff rating">FO {p.ratings.faceoffs}</span>}
             </span>
@@ -276,6 +302,26 @@ export function LineEditor({
                   )}
                 </select>
               </label>
+              {onLock && selectedSlot && (selectedLock || canLock) && (
+                <button
+                  type="button"
+                  aria-label={`${selectedLock ? "Unlock" : "Lock"} ${selectedLock?.name ?? chosen?.name} at ${choosing}`}
+                  title={
+                    selectedLock
+                      ? "Release this spot for automatic changes"
+                      : "Keep this player here when you use Best lines"
+                  }
+                  onClick={() => {
+                    if (!onLock(selectedSlot, selectedLock ? null : chosen!.id)) return;
+                    announce(
+                      `${choosing} ${selectedLock ? "unlocked" : "locked for " + chosen?.name}.`,
+                    );
+                    close(held);
+                  }}
+                >
+                  {selectedLock ? "Unlock" : "Lock"}
+                </button>
+              )}
               <button
                 type="button"
                 disabled={!candidate}
@@ -289,7 +335,9 @@ export function LineEditor({
             </div>
           ) : (
             <p className="fx-muted">
-              Drag players to swap, or select a spot to choose a replacement.
+              {onLock && view === "Even strength"
+                ? "Select a skater to lock or replace. Drag to swap. Moving a locked player releases the spot."
+                : "Drag players to swap, or select a spot to choose a replacement."}
               {view !== "Even strength" && " Only dressed skaters are eligible."}
             </p>
           )}
