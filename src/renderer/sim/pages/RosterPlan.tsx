@@ -25,6 +25,29 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
   const flip = (id: string) =>
     setRefused((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
   const wire = plan.steps.filter((s) => s.kind === "waivers").map((s) => s.playerId);
+  const signings = plan.steps.filter((s) => s.kind === "sign");
+  const approval = plan.steps
+    .filter((s) => s.kind === "sign" || s.kind === "waivers")
+    .map((s) => s.playerId);
+  const question = [
+    ...signings.map(({ playerId }) => {
+      const player = plan.after.players[playerId];
+      return (
+        "Sign " +
+        player.name +
+        " for one year at $" +
+        player.contract!.salary.toLocaleString("en-US") +
+        "? This one-way contract pays the same salary in the NHL and AHL."
+      );
+    }),
+    ...(wire.length
+      ? [
+          "Put " +
+            wire.map((id) => plan.after.players[id].name).join(", ") +
+            " on waivers? Another team can claim them by tomorrow. You cannot undo this.",
+        ]
+      : []),
+  ].join(" ");
   return (
     <section className="fx-plan" aria-label="The assistant's plan">
       <h2>What the assistant would do</h2>
@@ -89,26 +112,27 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
       <div className="fx-actions">
         <Sure
           key={JSON.stringify([l.id, l.date, plan.steps, refused])}
-          disabled={!plan.steps.length}
-          when={wire.length > 0}
-          ask={
-            "Put " +
-            wire.map((id) => plan.after.players[id].name).join(", ") +
-            " on waivers? Another team can claim them by tomorrow. You cannot undo this."
-          }
+          disabled={!plan.steps.length || !!plan.blocked}
+          when={approval.length > 0}
+          ask={question}
           yes="Approve these moves once"
           run={() => {
             if (
-              act((n) => applyRosterPlan(n, refused, plan, wire), stepsText(plan.after, plan.steps))
+              act(
+                (n) => applyRosterPlan(n, refused, plan, approval),
+                stepsText(plan.after, plan.steps),
+              )
             )
               close();
           }}
         >
           {wire.length
             ? "Review waiver risk"
-            : plan.steps.length === 1
-              ? "Make this move"
-              : "Make these " + plan.steps.length + " moves"}
+            : signings.length
+              ? "Review emergency contract"
+              : plan.steps.length === 1
+                ? "Make this move"
+                : "Make these " + plan.steps.length + " moves"}
         </Sure>
         <button onClick={close}>Close</button>
       </div>
@@ -118,8 +142,8 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
           checked={!l.assistant?.off}
           onChange={(e) => act((n) => letAssistantRun(n, e.target.checked))}
         />{" "}
-        Let the assistant recall players, sign emergency replacements and make waiver-free
-        assignments when simulating a week or more. Waivers always need your approval.
+        Let the roster assistant recall players and make waiver-free assignments when simulating a
+        week or more. Contracts and waivers always need your approval.
       </label>
     </section>
   );

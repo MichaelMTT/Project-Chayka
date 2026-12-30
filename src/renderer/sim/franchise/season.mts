@@ -941,7 +941,13 @@ export function upkeep(l: League, clubId: string) {
 }
 const plays = (p: Player, kind: Kind) => (kind === "C" ? p.position === "C" : kindOf(p) === kind);
 /** Signs the best free player for the minimum, or brings in someone from a lower league. */
-export function signSomeone(l: League, clubId: string, kind: Kind, not = new Set<string>()) {
+export function signSomeone(
+  l: League,
+  clubId: string,
+  kind: Kind,
+  not = new Set<string>(),
+  contractType?: "one-way",
+) {
   if (fullBook(l, clubId)) {
     if (clubId === l.user)
       throw Error("Move a contract before signing another player. The limit is 50.");
@@ -962,7 +968,11 @@ export function signSomeone(l: League, clubId: string, kind: Kind, not = new Set
     free = makePlayer(l, position as Position, between(l, 60, 66), between(l, 22, 29), l.date);
     l.players[free.id] = free;
   }
-  sign(l, free, clubId, { salary: l.config.minimum, years: 1 });
+  sign(l, free, clubId, {
+    salary: l.config.minimum,
+    years: 1,
+    ...(contractType === "one-way" && { twoWay: false }),
+  });
   return free;
 }
 /** Headless careers delegate the GM's spending decision. Interactive play stops for it. */

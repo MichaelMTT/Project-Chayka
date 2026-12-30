@@ -91,3 +91,25 @@ test("reject missing, ambiguous, modified or expired terms even with the origina
   assert.equal(x.offersForClub(l).length, 0);
   assert.throws(() => x.reviewOffer(l, d)(l, "accept"), /no longer current/);
 });
+
+test("#155 interactive runs stop before an open decision expires, including after reload", async () => {
+  const { l, d, x, b } = await scenario();
+  const { managedAdvance } = await import("../../src/renderer/sim/franchise/managedAdvance.mts");
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  l.phase = "Regular season";
+  l.config.tradeDeadline = true;
+  const deadline = x.seasonDates(l.season).deadline;
+  d.date = l.date = x.addDays(deadline, -1);
+  const first = await managedAdvance(l, quickEngine, "week");
+  assert.equal(first.league.date, deadline);
+  assert.match(first.note, /last day to answer a trade offer/);
+  const n = x.checkLeague(JSON.parse(JSON.stringify(first.league)));
+  const repeat = await managedAdvance(n, quickEngine, "month");
+  assert.equal(repeat.league, n);
+  assert.match(repeat.note, /Inbox/);
+  assert.equal((await managedAdvance(n, quickEngine, "day")).league.date, x.addDays(deadline, 1));
+  const declined = x.reviewOffer(n, n.offers[0])(n, "decline");
+  assert.ok((await managedAdvance(declined, quickEngine, "week")).league.date > deadline);
+  const other = { ...n, offers: [{ ...d, clubs: [d.clubs[0], b] }] };
+  assert.ok((await managedAdvance(other, quickEngine, "week")).league.date > deadline);
+});
