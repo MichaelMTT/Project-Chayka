@@ -27,6 +27,7 @@ import {
   buyOut,
   committed,
   contractLimit,
+  assignmentSavings,
   recallCost,
   clubsShop,
   dressed,
@@ -468,7 +469,7 @@ export function floorSignings(l: League, id: string) {
           ? own.find((q) => group(q.position) === group(p.position))
           : undefined;
       if (cap.count >= l.config.roster && !cut) continue;
-      const saved = cut ? recallCost(l, cut) : 0;
+      const saved = cut ? assignmentSavings(l, cut) : 0;
       const salary = Math.min(
         Math.floor(l.config.cap * 0.2),
         cap.space + saved,
