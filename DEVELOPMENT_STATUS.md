@@ -5,9 +5,11 @@ December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is
 ## Next for jsim19
 
 1. Follow up on the five estimated opening balances and 263 active deals that still need independent evidence.
-2. M37 is next in the feature roadmap. M25 can reuse the validated affiliate rosters and J25 development plans.
+2. Review M37 and then use its planning model as input to M38. M25 can reuse the validated affiliate rosters and J25 development plans.
 
 ## Checked
+
+M37 adds a five-season projection to Contracts → Payroll. The preview tests compare move results with the live rules and match the first July rollover under fixed assumptions. See the [M37 validation and limits](docs/validation/M37.md).
 
 M51 seeds 91 opening transfers, seven protected obligations and 20 holds into new supplied careers. The [M51 audit](docs/validation/M51.md) covers all 896 picks. PR #208 merged after 771 local tests, Electron smoke, save compatibility and GitHub CI passed on the synced branch. The held-pick notice fit at 1024×768 and 1280×720. Utah used Toronto’s 2027 third after a save and reload with the supplied tables.
 
@@ -21,4 +23,4 @@ The owner review directs the player to the current staff budget (#143). The thre
 
 Cleanup passed typecheck, formatting, all 18 skill pairs, 614 tests and Electron smoke. The quick release check advanced careers from betas 32–34. A full-size live career passed 31 CPU opening checks. The beta.33 to beta.34 update index and all five changed files verified. See the audit for limits.
 
-Beta.38 is the latest tester release. The M51 and M24 work targets a later beta. The installer remains unsigned. [Artwork and data provenance](docs/ASSETS.md) still need review.
+Beta.39 is the latest tester release and includes M51 and M24. The installer remains unsigned. [Artwork and data provenance](docs/ASSETS.md) still need review.

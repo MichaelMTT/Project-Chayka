@@ -55,12 +55,14 @@ import {
 import { PositionTable } from "../ui/PositionTable";
 import { Table } from "../ui/Table";
 import { Agents } from "./Agents";
+import { PayrollPlanner } from "./PayrollPlanner";
 import { OwnRestricted } from "./Restricted";
 
 type Row = { p: Player };
 const tabs = ["Payroll", "Extensions", "Restricted", "Agents", "League caps"] as const;
 export function Contracts({ l }: { l: League }) {
   const [tab, setTab] = useTab("Contracts", tabs);
+  const [planner, setPlanner] = useState(false);
   // Back, sorting and position changes keep the same review. Leaving the tab or advancing ends it.
   useEffect(() => {
     if (tab !== "Extensions") return;
@@ -87,51 +89,60 @@ export function Contracts({ l }: { l: League }) {
                 ? `The cap is ${money(l.config.cap)}. The league gives a forecast for next season on January 15.`
                 : `The cap is ${money(l.config.cap)}.`
         }
-      />
-      <dl className="fx-facts fx-facts-row">
-        {(
-          [
-            ["Cap space", cap.space],
-            ["Cap used", cap.used],
-            ["Roster", cap.active],
-            ["Affiliate over the limit", cap.minors],
-            ["Buyouts", cap.dead],
-            ["Kept in trades", cap.retained],
-            ["Injury relief", -cap.relief],
-            ...(cap.openingAdjustment
-              ? [["Opening estimate", cap.openingAdjustment] as const]
-              : []),
-            ["Staff, not on the cap", cap.staff],
-          ] as const
-        ).map(([k, v]) => (
-          <div key={k}>
-            <dt
-              title={
-                k === "Injury relief"
-                  ? "Today's cap credit can change before a player is cleared. See the medical report for the estimated return."
-                  : k === "Opening estimate"
-                    ? "This estimate affects only the cap and ends on July 1."
-                    : undefined
-              }
-            >
-              {k}
-            </dt>
-            <dd data-bad={(k === "Cap space" && v < 0) || undefined}>{money(v)}</dd>
-          </div>
-        ))}
-        {l.config.nhlRules && (
-          <div title="Pending offer sheets and arbitration count too">
-            <dt>Contract slots</dt>
-            <dd>
-              {cap.contracts} of {contractLimit}
-            </dd>
-          </div>
+      >
+        {tab === "Payroll" && (
+          <button aria-pressed={planner} onClick={() => setPlanner(!planner)}>
+            {planner ? "Current payroll" : "Roster planner"}
+          </button>
         )}
-      </dl>
-      {cap.floorShortfall > 0 && (
+      </Top>
+      {tab === "Payroll" && planner && <PayrollPlanner key={l.id + l.user + l.date} l={l} />}
+      {!(tab === "Payroll" && planner) && (
+        <dl className="fx-facts fx-facts-row">
+          {(
+            [
+              ["Cap space", cap.space],
+              ["Cap used", cap.used],
+              ["Roster", cap.active],
+              ["Affiliate over the limit", cap.minors],
+              ["Buyouts", cap.dead],
+              ["Kept in trades", cap.retained],
+              ["Injury relief", -cap.relief],
+              ...(cap.openingAdjustment
+                ? [["Opening estimate", cap.openingAdjustment] as const]
+                : []),
+              ["Staff, not on the cap", cap.staff],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k}>
+              <dt
+                title={
+                  k === "Injury relief"
+                    ? "Today's cap credit can change before a player is cleared. See the medical report for the estimated return."
+                    : k === "Opening estimate"
+                      ? "This estimate affects only the cap and ends on July 1."
+                      : undefined
+                }
+              >
+                {k}
+              </dt>
+              <dd data-bad={(k === "Cap space" && v < 0) || undefined}>{money(v)}</dd>
+            </div>
+          ))}
+          {l.config.nhlRules && (
+            <div title="Pending offer sheets and arbitration count too">
+              <dt>Contract slots</dt>
+              <dd>
+                {cap.contracts} of {contractLimit}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {!(tab === "Payroll" && planner) && cap.floorShortfall > 0 && (
         <p className="fx-alert">You are {money(cap.floorShortfall)} under the cap floor.</p>
       )}
-      {tab === "Payroll" && (
+      {tab === "Payroll" && !planner && (
         <div className="fx-fill">
           <div
             className="fx-outlook"
@@ -221,7 +232,7 @@ export function Contracts({ l }: { l: League }) {
           />
         </div>
       )}
-      {tab === "Payroll" && keptBy(l, l.user).length > 0 && (
+      {tab === "Payroll" && !planner && keptBy(l, l.user).length > 0 && (
         <section className="fx-kept">
           <h2>Salary you still pay</h2>
           <ul className="fx-list">
