@@ -87,6 +87,15 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
   const state = match.state()!;
   const shot = match.shot();
   const events = match.events();
+  // A live scorer card already announces the goal. Preserve the text fallback
+  // for playback and for recordings without a matching scorer on the sheet.
+  const goal = match.goal?.event;
+  const announcedByCard =
+    goal &&
+    !match.recorded &&
+    !match.replay &&
+    match.time >= match.seen &&
+    setup.teams.some((team) => team.players.some((p) => p.id === goal.player));
   const setSpeed = (speed: number) => {
     match.setSpeed(speed);
     rememberPlayback({ speed });
@@ -392,7 +401,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
         </aside>
       </div>
       <span className="sr-only" aria-live="polite">
-        {match.goal ? match.goal.event.text : ""}
+        {goal && !announcedByCard ? goal.text : ""}
       </span>
     </main>
   );
