@@ -3,7 +3,7 @@ import type { Clause, Club, League, Player } from "./types.mts";
 import { overall, tell } from "./core.mts";
 import { converted, ratingFor } from "../../engine/curve.mts";
 
-export const SCHEMA = 13;
+export const SCHEMA = 14;
 /** A damaged player is left as he is. checkLeague refuses the career afterwards. */
 function spread(l: League) {
   if (!l.players || typeof l.players !== "object") return;
@@ -33,6 +33,8 @@ function spread(l: League) {
  */
 export function upgrade(v: unknown): unknown {
   const l = v as Omit<League, "schema"> & { schema: number };
+  // Opening pick holds only apply when starting a new supplied career.
+  if (l?.schema === 13) return { ...l, schema: SCHEMA };
   // Both schema 12 branches used optional fields. Preserve whichever terms were saved.
   if (l?.schema === 12) return { ...l, schema: SCHEMA };
   // Schema 12 keeps opening estimates on clubs. Older careers retain their negotiated amounts.

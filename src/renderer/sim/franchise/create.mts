@@ -2,6 +2,7 @@ import { ratingSummary } from "./localRatings.mts";
 import { shape } from "./ratingShape.mts";
 import { payroll } from "./market.mts";
 import { openingPoints } from "./opening2026.mts";
+import { seedOpeningPicks } from "./openingPicks2026.mts";
 import type { Identity, LocalTeam, OpeningPlayer } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
 import { scheduleAffiliates } from "./affiliate.mts";
@@ -372,7 +373,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 13,
+    schema: 14,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -723,6 +724,7 @@ export function finishLeague(l: League, supplied = false, current = false) {
     for (let i = 0; i < 3; i++) l.staff.push(makeStaff(l, role, null));
   for (let y = 1; y <= (config.draftHorizon ?? 3); y++)
     l.picks.push(...makePicks(l, config.startYear + y));
+  if (current) seedOpeningPicks(l);
   l.schedule = makeSchedule(
     l,
     l.clubs.map((c) => c.id),
