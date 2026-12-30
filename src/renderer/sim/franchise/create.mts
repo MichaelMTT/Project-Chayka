@@ -511,6 +511,7 @@ export function createLeague(
           salary,
           years,
           extension,
+          openingShare,
           ...bio
         } = identity as OpeningPlayer;
         Object.assign(p, bio, { real: true }, ratings && { ratings: { ...ratings } });
@@ -520,9 +521,18 @@ export function createLeague(
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
       if (current && identity) {
-        const { salary, years, extension } = identity as OpeningPlayer;
+        const { salary, years, extension, openingShare } = identity as OpeningPlayer;
         if (salary && years) {
           p.contract = { salary, years, entry: age <= 23 && salary <= 1_050_000 && years <= 3 };
+          if (openingShare) {
+            const payer = clubs.find((c) => c.short === openingShare.club);
+            if (payer && payer !== club) {
+              const { amount } = openingShare;
+              // Restore gross once. hit() deducts the share and payroll bills the payer.
+              p.contract.salary += amount;
+              p.contract.retained = [{ clubId: payer.id, amount, years }];
+            }
+          }
           // Only contiguous deals fit contract.next. Never shorten a running deal to fit one.
           if (extension && extension.startSeason === config.startYear + years)
             p.contract.next = { salary: extension.capHit, years: extension.years };

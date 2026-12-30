@@ -85,6 +85,9 @@ export const additions: [string, string, string, number, string][] = [
   ["8476822", "1989-04-28", "Luke Glendening", 23, "USA"],
   ["8484390", "2004-09-20", "Roman Kantserov", 80, "RUS"],
 ];
+// Net hits below already exclude the former club's share. Pittsburgh and Vegas
+// confirmed 50% retained on Wotherspoon's $1M deal on June 30, 2026.
+const retainedShares = new Map([["11521-1997-08-24", { club: "PIT", amount: 500_000 }]]);
 export const opening = new Map(
   `10-1988-09-10 CAR 0 C  2975000 1
 10021-1993-05-01 SEA 0 RW C 2100000 2
@@ -1648,6 +1651,7 @@ export const opening = new Map(
           position: position as Position,
           alternate: (alternate || undefined) as Position | undefined,
           salary: +salary,
+          openingShare: retainedShares.get(key),
           years: +years,
         },
       ] as const;
