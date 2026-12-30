@@ -6,7 +6,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const cases = ["power-play", "overtime", "shootout", "coached", "playoff", "divergence"];
 function fixture(kind) {
-  const suffix = kind === "divergence" ? "0.21.0-overtime" : "0.24.0-" + kind;
+  const suffix = kind === "divergence" ? "0.21.0-overtime" : "0.25.0-" + kind;
   const { setup, log } = require("../fixtures/engine/blue-line-live-" + suffix + ".json");
   return { setup, log };
 }
@@ -43,7 +43,7 @@ async function fingerprint(report, tape) {
 async function simulate(kind) {
   const { engineFor } = await import("../../src/renderer/sim/engine/registry.mts");
   const { digest } = await import("../../src/renderer/sim/engine/digest.mts");
-  const engine = engineFor({ id: "blue-line-live", version: "0.24.0" });
+  const engine = engineFor({ id: "blue-line-live", version: "0.25.0" });
   const { setup, log } = fixture(kind);
   const session = await engine.open(setup, log);
   const tape = await session.advance(Infinity),
@@ -123,13 +123,14 @@ async function native(dir, BrowserWindow) {
  tx.objectStore("games").add(${JSON.stringify(recording)});
  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
       await load();
+      const scoreId = JSON.stringify("home-score-" + g.id);
       const got =
-        await run(`await press("Continue");await until(()=>document.querySelector(".fx-scores button"));
+        await run(`await press("Continue");await until(()=>document.getElementById(${scoreId})?.offsetParent);
  const m=await window.testReopen(${JSON.stringify(g.id)},{mode:"Instant"});
  try{return await (${fingerprint.toString()})(m.report,m.tape)}finally{m.close()}`);
       assert.deepEqual(got, proof, kind + " bundled renderer");
       await run(
-        `document.querySelector(".fx-scores button").click();await press("Watch the game");await until(()=>document.body.innerText.includes("20:00"));await press("Back");await until(()=>button("Watch the game"))`,
+        `document.getElementById(${scoreId}).click();await press("Watch the game");await until(()=>document.body.innerText.includes("20:00"));await press("Back");await until(()=>button("Watch the game"))`,
       );
       assert.deepEqual(errors, []);
       console.log(

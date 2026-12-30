@@ -42,9 +42,7 @@ test("skaters on the way to the bench are told apart from those who play", async
         (id) => who.get(id).goalie,
       );
       going += real.length;
-      // With the away net empty nothing in the list says where the away club ends, so a few of its
-      // leaving skaters can pass for the sixth.
-      if (game.teams[1].pulled) continue;
+      assert.equal(f.activeCount, f.onIce.length - real.length);
       assert.deepEqual([...found].sort(), real.sort(), `seed ${seed} at ${game.time}`);
     }
   }

@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.24.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.25.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -68,13 +68,18 @@ Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joi
 - The strength of abilities is a design choice too. A whole team holding one at the top tier gained 0 to 0.7 goals a game in 220 games each (margin about 0.27), so one player moves a game only slightly. What the abilities of NHL 27 do inside its own engine is not known.
 - Changing how the engine plays needs a new version. First copy the released one into `sim/engine/frozen` and add it to `known` in `registry.mts`, or older recordings cannot be watched. `scripts/engine-fixtures.mjs` records reference games, and `tests/js/recordings.test.cjs` replays them.
 
+## Active players in a frame
+
+Since 0.25.0, the first `activeCount` IDs in `onIce` are the active participants across both teams, including goalies in play. Everyone after that index is departing. Each ID retains four motion values in the original order. The count is optional in contract 2. For older recordings the shared decoder still uses team order, goalie position in the list and the six-player limit. That fallback is ambiguous on short-handed goalie pulls. See [the paired replay check](validation/218-goalie-membership.md).
+
 ## Versions
 
 0.22.0 is reserved for a separate, unintegrated stoppage trial. 0.23.0 follows 0.21.0 on main and changes the arithmetic used for simulation. The 0.23.0 archive includes stableMath.mts. [0.24.0](validation/218-rush-window.md) changes solo approaches. See [runtime validation](validation/169-stable-math.md).
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.24.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.25.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.24.0 | `sim/engine/frozen/live-0.24.0` | 2 |
 | 0.23.0 | `sim/engine/frozen/live-0.23.0` | 2 |
 | 0.7.0 to 0.21.0 | `sim/engine/frozen/live-<version>` | 2 |
 | 0.6.0 | `sim/engine/frozen/live-0.6.0` | 2 |
