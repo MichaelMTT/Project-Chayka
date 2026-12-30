@@ -399,14 +399,27 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
     kinds: PromiseKind[] = [],
   ) => {
     if (ok.has(unit[i])) return true;
-    const best = ready
-      .filter((p) => !taken.has(p.id) && fit(p, slot) > 0)
-      .sort(
-        (a, b) =>
-          promisedTo(b, slot, kinds) - promisedTo(a, slot, kinds) ||
-          Number(sameSide(b, slot)) - Number(sameSide(a, slot)) ||
-          selection(b, slot) - selection(a, slot),
-      )[0];
+    const candidates = ready.filter((p) => !taken.has(p.id) && fit(p, slot) > 0);
+    // A wing vacancy can precede a centre vacancy. Recheck after each replacement
+    // because a promise may have taken precedence over the usual centre order.
+    const openings =
+      slot === "LW" || slot === "RW" ? lines.forwards.filter((line) => !ok.has(line[1])).length : 0;
+    const reserved = new Set(
+      openings
+        ? candidates
+            .filter((p) => sameSide(p, "C"))
+            .sort((a, b) => selection(b, "C") - selection(a, "C"))
+            .slice(0, openings)
+            .filter((p) => p.position === "C" || p.alternate === "C")
+        : [],
+    );
+    const best = candidates.sort(
+      (a, b) =>
+        promisedTo(b, slot, kinds) - promisedTo(a, slot, kinds) ||
+        Number(sameSide(b, slot)) - Number(sameSide(a, slot)) ||
+        Number(reserved.has(a)) - Number(reserved.has(b)) ||
+        selection(b, slot) - selection(a, slot),
+    )[0];
     if (!best) return false;
     changed.push(best.id);
     taken.add(best.id);
