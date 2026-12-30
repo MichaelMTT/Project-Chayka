@@ -28,6 +28,7 @@ import { isRestricted } from "../franchise/restricted.mts";
 import { onClock, turns } from "../franchise/scouting.mts";
 import { evenly } from "../franchise/scoutViews.mts";
 import { roundName } from "../franchise/season.mts";
+import { theClub } from "../franchise/stakes.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "./bits";
 import { Panel } from "./Layout";
@@ -69,9 +70,14 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
       round = roundName(l, Math.max(...l.series.map((x) => x.round)));
     title = `Playoffs, ${round.toLowerCase()}`;
     if (alive(l, l.user)) {
-      text = `${s ? seriesText(s, name) + ". " : ""}You wait for your next opponent.`;
+      if (s?.winner) {
+        const foe = s.clubs.find((c) => c !== l.user)!;
+        title = `You beat ${theClub(l, foe)}`;
+        text = `${Math.max(...s.wins)}–${Math.min(...s.wins)} in ${roundName(l, s.round).toLowerCase()}. You wait for your next opponent.`;
+      } else text = "You wait for your next opponent.";
       buttons = step("Go to your next game", () => void moveOn("game"));
     } else {
+      if (s) title = "Your season is over";
       text = `${s ? `You are out. ${seriesText(s, name)}.` : "You missed the playoffs."} The draft is on ${shortDate(d.draft)}.`;
       buttons = (
         <>
@@ -86,8 +92,10 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
     const clock = onClock(l);
     if (!l.draft) {
       const n = picksNow(l, l.user).length;
-      title = `The draft is in ${daysBetween(l.date, d.draft)} days`;
-      text = `${won}You have ${n} ${n === 1 ? "pick" : "picks"}.`;
+      const days = `The draft is in ${daysBetween(l.date, d.draft)} days`,
+        mine = last?.champion === l.user;
+      title = mine ? "You are champions" : days;
+      text = `${mine ? days + ". " : won}You have ${n} ${n === 1 ? "pick" : "picks"}.`;
       buttons = (
         <>
           {step("Go to draft day", () => void moveOn("phase"))}

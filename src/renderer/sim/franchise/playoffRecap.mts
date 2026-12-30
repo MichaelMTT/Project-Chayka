@@ -7,7 +7,7 @@ type SavedSeries = NonNullable<Season["series"]>[number];
 export function playoffMvpRule(name2?: string) {
   const rule = name2?.trim();
   if (rule === "playoff points for the champions, then goals, then player ID")
-    return "Most playoff points by a skater on the winning team, then goals, then player ID.";
+    return "Most playoff points by a skater on the winning team.";
   if (rule === "playoff points for the champions")
     return "Playoff points among players on the winning team.";
   return rule || "Selection criteria unavailable";

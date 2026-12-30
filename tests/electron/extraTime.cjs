@@ -68,7 +68,7 @@ return {heading:document.querySelector(".fx-final").innerText,rows:[...document.
   assert.ok(initial.heading.includes("(" + finish + ")"));
   const so = finish === "SO";
   assert.deepEqual(initial.winners, [so ? "Shootout winner" : "Game winner"]);
-  assert.deepEqual(initial.rows[0], ["Club", "1", "2", "3", "OT", ...(so ? ["SO"] : []), "Total"]);
+  assert.deepEqual(initial.rows[0], ["Team", "1", "2", "3", "OT", ...(so ? ["SO"] : []), "Total"]);
   for (const i of [0, 1]) {
     const row = initial.rows[2 - i];
     assert.equal(row[0], setup.teams[i].short);

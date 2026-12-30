@@ -43,6 +43,7 @@ import {
   watchGame,
 } from "../ui/store";
 import { Fit } from "../ui/Fit";
+import { Stakes } from "../ui/Stakes";
 import { AffiliateHome } from "./AffiliateHome";
 import { HomeInbox } from "./Inbox";
 import { RaceList } from "./Awards";
@@ -193,7 +194,14 @@ function MainHome({ l }: { l: League }) {
             {!shown.result && !today && <button onClick={() => openGame(shown.id)}>Preview</button>}
           </Matchup>
         )}
-        {quiet ? <Summer l={l} /> : <Strip l={l} />}
+        {quiet ? (
+          <Summer l={l} />
+        ) : (
+          <div className="fx-ahead">
+            <Stakes l={l} />
+            <Strip l={l} />
+          </div>
+        )}
         {["Camp", "Playoffs", "Draft", "Free agency"].includes(stage) ? (
           panel
         ) : (

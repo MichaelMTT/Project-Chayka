@@ -80,7 +80,8 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
   }));
   const move: Col<Row> = {
     key: "move",
-    label: "",
+    label: minors ? "To NHL" : "To AHL",
+    still: true,
     value: () => null,
     show: ({ p }) =>
       minors ? (
@@ -89,7 +90,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
             Ask
           </button>
           <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled to the NHL.`)}>
-            Recall to NHL
+            Recall<span className="sr-only"> to NHL</span>
           </button>
         </span>
       ) : (

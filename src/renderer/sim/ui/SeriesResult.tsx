@@ -7,6 +7,13 @@ import { go, openGame, watchGame, type Page } from "./store";
 export function SeriesResult({ l }: { l: League }) {
   const r = seriesOutcome(l);
   if (!r) return null;
+  // Once the next round is under way, this is old news. The recap still shows it on its day.
+  if (
+    l.schedule.some(
+      (g) => g.result && g.series && g.date > r.game.date && [g.home, g.away].includes(l.user),
+    )
+  )
+    return null;
   const name = (id: string) => clubName(clubOf(l, id));
   const watch = r.eliminated && l.schedule.find((g) => g.series && !g.result && g.date === l.date);
   const milestone = l.phase === "Playoffs" ? undefined : summer(l).find((m) => m.state === "now");

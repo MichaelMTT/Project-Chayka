@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { ArrowDownToLine } from "lucide-react";
 import { cannotMoveDown } from "../franchise/clauses.mts";
 import { healthy, onWaivers } from "../franchise/core.mts";
 import { needsWaivers, sendDown } from "../franchise/market.mts";
@@ -7,13 +6,12 @@ import type { League, Player } from "../franchise/types.mts";
 import { Sure } from "./Sure";
 import { act, useFranchise } from "./store";
 
-/** `compact` is for a row: an icon with its words in the title and for a screen reader */
+/** `compact` is for a row: the heading of the column already says where to */
 export function SendDown({ l, p, compact }: { l: League; p: Player; compact?: boolean }) {
   const reasonId = useId();
   const label = compact ? (
     <>
-      <ArrowDownToLine aria-hidden="true" size={17} />
-      <span className="sr-only">Assign to AHL</span>
+      Assign<span className="sr-only"> to AHL</span>
     </>
   ) : (
     "Assign to AHL"

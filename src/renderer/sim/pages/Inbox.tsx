@@ -21,6 +21,7 @@ import { ClubTag, Empty, Tabs } from "../ui/parts";
 import { feed } from "../franchise/social.mts";
 import { Avatar } from "../ui/Avatar";
 import { Fit } from "../ui/Fit";
+import { AbsencePlan } from "../ui/Absence";
 import { Answer } from "./Answer";
 import {
   act,
@@ -194,6 +195,7 @@ function Message({ l, n }: { l: League; n: News }) {
           <Linked l={l} text={n.body} players={players} clubs={clubs} />
         </p>
         {asks && <Answer key={asks.id} l={l} q={asks} />}
+        {n.kind === "Injury" && main && <AbsencePlan l={l} p={main} />}
         {(about.kind !== "player" || about.id !== main?.id) && (
           <div className="fx-actions">
             <button className="primary" onClick={() => openSubject(about)}>

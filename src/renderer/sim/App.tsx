@@ -125,6 +125,8 @@ const views = {
   Settings: SettingsPage,
 };
 
+/** A message about an answer that is due today, which stops the calendar */
+const waits = (note: string) => /last day to answer/.test(note);
 export function App() {
   const {
     league: l,
@@ -157,6 +159,8 @@ export function App() {
   // A good message leaves by itself. An error stays until it is read.
   useEffect(() => {
     if (!note || error) return;
+    // The calendar stands still for this one, so the reason stays in sight.
+    if (waits(note)) return;
     const t = setTimeout(() => useFranchise.setState({ note: "" }), 6000);
     return () => clearTimeout(t);
   }, [note, error]);
@@ -212,7 +216,7 @@ export function App() {
         </button>
       )}
       <Bar l={l} locked={!!open} onLeave={exit} />
-      {l && !open && !busy && !ask && !moment && !(recapped && news?.champion) && <Alerts l={l} />}
+      {l && !open && !busy && !ask && !moment && !recapped && <Alerts l={l} />}
       {l && !open && !moment && <Ticker l={l} busy={!!busy} />}
       {ask && <Confirmation request={ask} />}
       {(error || note) && (
@@ -222,6 +226,17 @@ export function App() {
           data-error={!!error || undefined}
         >
           <span>{error || note}</span>
+          {!error && waits(note) && (
+            <button
+              className="primary"
+              onClick={() => {
+                useFranchise.setState({ note: "" });
+                openPage("Inbox", "Decisions");
+              }}
+            >
+              Open decisions
+            </button>
+          )}
           <button onClick={() => useFranchise.setState({ error: "", note: "" })}>Dismiss</button>
         </div>
       )}

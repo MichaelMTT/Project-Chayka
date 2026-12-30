@@ -135,7 +135,7 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
             {r.finish !== "REG" && ` (${finishText(r.finish)})`}
           </span>
         }
-        note={`${longDate(game.date)}. ${r.preview ? `Played on the preview engine (${r.engine}).` : `Engine: ${r.engine}.`}`}
+        note={`${longDate(game.date)}. ${r.preview ? `Played on the preview engine (${r.engine}).` : ""}`}
         tabs={
           own &&
           match && (
