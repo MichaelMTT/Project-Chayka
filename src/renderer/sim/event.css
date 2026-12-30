@@ -890,8 +890,12 @@ ol.fx-fit {
   align-self: stretch;
   background: linear-gradient(90deg, #0b1420d9 10%, #0b142080 52%, transparent 78%);
 }
+.fx-spot-hero > div {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
 .fx-page .fx-spot-hero h2[data-long] {
-  font-size: 1.4rem;
+  font-size: clamp(1rem, 10cqi, 1.4rem);
 }
 #root .fx-core .fx-face {
   right: -10%;
