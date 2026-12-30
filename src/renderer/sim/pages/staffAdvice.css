@@ -1,0 +1,59 @@
+.staff-advice {
+  display: block;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  margin-top: 0.34rem;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.staff-advice b {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--bl-accent);
+  vertical-align: middle;
+}
+.staff-advice svg {
+  flex-shrink: 0;
+}
+.staff-advice button.staff-service {
+  padding: 0.12rem 0.22rem;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.staff-service-info {
+  margin: auto;
+  width: min(90vw, 28rem);
+  padding: 1rem;
+  background: var(--bl-base);
+  color: var(--bl-text);
+  border: 1px solid var(--bl-accent);
+  border-radius: 0.4rem;
+  box-shadow: 0 1rem 3rem #0009;
+  white-space: normal;
+  text-align: left;
+}
+.staff-service-info::backdrop {
+  background: #03091680;
+}
+.staff-service-info h3 {
+  margin: 0 0 0.7rem;
+}
+.staff-service-info button {
+  margin-top: 0.6rem;
+}
+.staff-advice-copy {
+  display: grid;
+  gap: 0.3rem;
+  margin-block: 0.24rem;
+  color: var(--bl-text);
+  font-weight: 400;
+}
+.fx-staff li > div.staff-advice {
+  grid-column: 1/-1;
+  border-left: 2px solid var(--bl-accent);
+  padding: 0.2rem 0.55rem;
+  background: var(--raised);
+}
