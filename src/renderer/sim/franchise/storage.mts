@@ -256,7 +256,35 @@ export function checkLeague(v: unknown): League {
     )
   )
     fail("A development plan is damaged.");
-  const { views, drafted, peaks, mocks } = l.scouting;
+  const { views, drafted, peaks, mocks, secondOpinionScout, secondOpinionActivity } = l.scouting;
+  if (
+    secondOpinionScout !== undefined &&
+    (!isRecord(secondOpinionScout) ||
+      !l.clubs.some((c) => c.id === secondOpinionScout.clubId) ||
+      typeof secondOpinionScout.scoutId !== "string" ||
+      !secondOpinionScout.scoutId)
+  )
+    fail("A scouting permission is damaged.");
+  if (
+    secondOpinionActivity !== undefined &&
+    (!isRecord(secondOpinionActivity) ||
+      !l.clubs.some((c) => c.id === secondOpinionActivity.clubId) ||
+      !Array.isArray(secondOpinionActivity.visits) ||
+      secondOpinionActivity.visits.length > 7 ||
+      secondOpinionActivity.visits.some(
+        (v) =>
+          !isRecord(v) ||
+          !validDate(v.date) ||
+          v.date > l.date ||
+          typeof v.scoutId !== "string" ||
+          !v.scoutId ||
+          typeof v.playerId !== "string" ||
+          !v.playerId,
+      ) ||
+      new Set(secondOpinionActivity.visits.map((v) => v.date)).size !==
+        secondOpinionActivity.visits.length)
+  )
+    fail("Delegated scouting activity is damaged.");
   if (mocks !== undefined && !validMocks(mocks, l)) fail("A mock draft is damaged.");
   if (
     views !== undefined &&

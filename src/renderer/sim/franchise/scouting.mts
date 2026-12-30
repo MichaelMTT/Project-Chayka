@@ -1,5 +1,6 @@
 import { settleConditions } from "./conditions.mts";
 import {
+  addDays,
   clamp,
   clubName,
   clubOf,
@@ -112,6 +113,68 @@ export const covered = (l: League, where: string, pool = prospects(l)) =>
     : where === "Everywhere"
       ? pool
       : pool.filter((p) => p.nation === where);
+/** The shortlist is in the user's order. A baseline estimate is not a scout's report. */
+function secondOpinionTarget(l: League, scoutId: string) {
+  return l.scouting.list
+    .map((id) => l.players[id])
+    .find((p) => {
+      if (p?.status !== "pool") return false;
+      const views = l.scouting.views?.[p.id];
+      return views && !Object.hasOwn(views, scoutId) && Object.keys(views).length === 1;
+    });
+}
+
+function recentSecondOpinions(l: League) {
+  const activity = l.scouting.secondOpinionActivity;
+  if (activity?.clubId !== l.user) return [];
+  const since = addDays(l.date, -6);
+  return activity.visits.filter(({ date }) => date >= since);
+}
+
+/** A manual assignment always takes priority, including an explicitly chosen Everywhere. */
+export function setScoutSecondOpinions(l: League, scoutId: string | null): League {
+  const { secondOpinionScout: current, ...scouting } = l.scouting;
+  if (scoutId === null) return current?.clubId === l.user ? { ...l, scouting } : l;
+  if (!l.staff.some((s) => s.id === scoutId && s.clubId === l.user && s.role === "Scout"))
+    throw Error("Choose a scout currently working for your club.");
+  if (Object.hasOwn(scouting.assigned, scoutId))
+    throw Error("Clear this scout's manual assignment before delegating second opinions.");
+  if (current?.clubId === l.user && current.scoutId === scoutId) return l;
+  return { ...l, scouting: { ...scouting, secondOpinionScout: { clubId: l.user, scoutId } } };
+}
+
+/** Preview the next target and show one consolidated report of completed visits. */
+export function scoutSecondOpinions(l: League) {
+  const current = l.scouting.secondOpinionScout;
+  const scout =
+    current?.clubId === l.user
+      ? l.staff.find((s) => s.id === current.scoutId && s.clubId === l.user && s.role === "Scout")
+      : undefined;
+  const visits = recentSecondOpinions(l).map((visit) => ({ ...visit }));
+  const status = { scoutId: scout?.id ?? null, nextPlayerId: null, visits };
+  if (!scout)
+    return {
+      ...status,
+      reason: "Choose a club scout to use one daily visit for a second opinion.",
+    };
+  if (legacyClass(l))
+    return { ...status, reason: "Second opinions start with the next draft class." };
+  if (Object.hasOwn(l.scouting.assigned, scout.id))
+    return { ...status, reason: "This scout is following your manual assignment." };
+  const target = secondOpinionTarget(l, scout.id);
+  if (!target)
+    return {
+      ...status,
+      reason: "Waiting for a shortlisted prospect with one report from another scout.",
+    };
+  return {
+    ...status,
+    nextPlayerId: target.id,
+    reason:
+      "The scout can use one daily visit to get another opinion on this shortlisted prospect.",
+  };
+}
+
 export function scoutDay(l: League) {
   const pool = prospects(l);
   if (!pool.length) return;
@@ -138,24 +201,50 @@ export function scoutDay(l: League) {
       followUp = list.length > 0;
     }
     if (!list.length) list = pool.filter(open);
+    const permission = l.scouting.secondOpinionScout;
+    const recent =
+      !legacy &&
+      permission?.clubId === l.user &&
+      permission.scoutId === s.id &&
+      !Object.hasOwn(l.scouting.assigned, s.id)
+        ? recentSecondOpinions(l)
+        : null;
+    const priority =
+      recent && !recent.some((v) => v.date === l.date) ? secondOpinionTarget(l, s.id) : undefined;
     for (let i = 0; i < 4; i++) {
       if (!legacy && !list.length) {
         list = pool.filter(open);
         followUp = !list.length;
         if (followUp) list = pool.filter(due);
       }
-      if (!list.length) break;
-      const p = pick(l, list);
+      // Use the usual draw if a normal visit was possible, even when a second opinion takes its slot.
+      const ordinary = list.length ? pick(l, list) : undefined;
+      const delegated = i === 0 ? priority : undefined;
+      const p = delegated ?? ordinary;
+      if (!p) break;
       visit(p, s);
+      if (delegated && recent)
+        l.scouting.secondOpinionActivity = {
+          clubId: l.user,
+          visits: [...recent, { date: l.date, scoutId: s.id, playerId: p.id }],
+        };
       if (followUp) list = list.filter((other) => other !== p);
     }
   }
 }
-export function assignScout(l: League, staffId: string, where: string): League {
-  return {
-    ...l,
-    scouting: { ...l.scouting, assigned: { ...l.scouting.assigned, [staffId]: where } },
-  };
+/** Null clears the manual assignment and resumes the ordinary Everywhere coverage. */
+export function assignScout(l: League, staffId: string, where: string | null): League {
+  const scouting = { ...l.scouting, assigned: { ...l.scouting.assigned } };
+  if (where === null) delete scouting.assigned[staffId];
+  else {
+    scouting.assigned[staffId] = where;
+    if (
+      scouting.secondOpinionScout?.clubId === l.user &&
+      scouting.secondOpinionScout.scoutId === staffId
+    )
+      delete scouting.secondOpinionScout;
+  }
+  return { ...l, scouting };
 }
 export function shortlist(l: League, playerId: string): League {
   const list = l.scouting.list.includes(playerId)
