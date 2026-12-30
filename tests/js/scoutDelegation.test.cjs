@@ -176,12 +176,14 @@ test("a quiet day can use a delegated visit without an RNG draw, even when the G
   assert.deepEqual(Object.keys(permitted.scouting.views[first.id]), [peer.id, scout.id]);
   assert.equal(x.scoutSecondOpinions(permitted).visits.length, 1);
   const repeat = reopen(x, x.setScoutSecondOpinions(permitted, peer.id));
-  assert.equal(x.scoutSecondOpinions(repeat).nextPlayerId, second.id);
+  assert.equal(x.scoutSecondOpinions(repeat).nextPlayerId, null);
+  assert.match(x.scoutSecondOpinions(repeat).reason, /already used today/);
   x.scoutDay(repeat);
   assert.equal(repeat.rng, l.rng);
   assert.equal(x.scoutSecondOpinions(repeat).visits.length, 1);
   assert.equal(repeat.scouting.views[second.id][peer.id], undefined);
   repeat.date = x.addDays(repeat.date, 1);
+  assert.equal(x.scoutSecondOpinions(repeat).nextPlayerId, second.id);
   x.scoutDay(repeat);
   assert.equal(x.scoutSecondOpinions(repeat).visits.length, 2);
   assert.equal(repeat.scouting.views[second.id][peer.id][0], repeat.date);
