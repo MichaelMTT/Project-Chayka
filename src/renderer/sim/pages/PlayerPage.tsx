@@ -29,7 +29,7 @@ import {
   natures,
 } from "../franchise/morale.mts";
 import { rumorOf } from "../franchise/rumors.mts";
-import { teamOf } from "../franchise/world.mts";
+import { inWorld, teamOf, worldLines } from "../franchise/world.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
 import { staffJob } from "../franchise/secondCareers.mts";
 import { backText } from "../franchise/medical.mts";
@@ -58,7 +58,7 @@ import { ClauseEditor } from "../ui/ClauseEditor";
 import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
 import { Person, span } from "../ui/bits";
-import { Outside } from "./World";
+import { WorldProgress } from "../ui/WorldProgress";
 import { Peers } from "./ProspectBoard";
 import { recallKey } from "./RecallAdvice";
 import { affiliateView } from "../franchise/affiliate.mts";
@@ -140,6 +140,8 @@ export function PlayerPage({
           clock(s.toi / s.gp),
         ]
     ).map((v, i) => <td key={i}>{v}</td>);
+  const juniorOnly =
+    !pool && !lines.length && !totals.length && (inWorld(l, p) || !!worldLines(l, p).length);
   const where = placeText(l, p);
   // A prospect or a retired player has too little for tabs.
   const signed = p.status === "club" || p.status === "minors";
@@ -410,7 +412,13 @@ export function PlayerPage({
         )}
       </header>
       <Grid
-        rows={pool || view !== "Overview" ? "minmax(0,1fr)" : "minmax(0,1fr) 7.6rem"}
+        rows={
+          pool || view !== "Overview"
+            ? "minmax(0,1fr)"
+            : juniorOnly
+              ? "minmax(0,1fr) min(13rem, 51%)"
+              : "minmax(0,1fr) 7.6rem"
+        }
         className={pool || view !== "Overview" ? "fx-onerow" : ""}
         cols={offers && view !== "Statistics" ? "minmax(0,1fr) minmax(18rem,26%)" : undefined}
       >
@@ -515,7 +523,7 @@ export function PlayerPage({
                 <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />
               </Panel>
             )}
-            {pool && <Outside l={l} p={p} />}
+            {pool && <WorldProgress l={l} p={p} />}
           </div>
         )}
         {!pool && view !== "Personality" && (
@@ -601,70 +609,76 @@ export function PlayerPage({
                 <PeakList l={l} p={p} />
               </Panel>
             )}
-            <Panel
-              title="Statistics"
-              className="fx-double"
-              more={
-                view === "Overview" &&
-                lines.length + totals.length > 1 && (
-                  <button onClick={() => show("Statistics")}>Every season</button>
-                )
-              }
-            >
-              {lines.length || totals.length ? (
-                <div className="sheet fx-sheet">
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "Season",
-                          "Club",
-                          "GP",
-                          ...(goalie
-                            ? ["Record", "SA", "GA", "SV%", "GAA", "GSAx", "SO"]
-                            : ["G", "A", "PTS", "+/-", "S", "xG", "HIT", "BLK", "PIM", "TOI/G"]),
-                        ].map((h) => (
-                          <th key={h} data-text={h === "Season" || h === "Club"}>
-                            {h}
-                          </th>
+            {!juniorOnly && (
+              <Panel
+                title="Statistics"
+                className="fx-double"
+                more={
+                  view === "Overview" &&
+                  lines.length + totals.length > 1 && (
+                    <button onClick={() => show("Statistics")}>Every season</button>
+                  )
+                }
+              >
+                {lines.length || totals.length ? (
+                  <div className="sheet fx-sheet">
+                    <table>
+                      <thead>
+                        <tr>
+                          {[
+                            "Season",
+                            "Club",
+                            "GP",
+                            ...(goalie
+                              ? ["Record", "SA", "GA", "SV%", "GAA", "GSAx", "SO"]
+                              : ["G", "A", "PTS", "+/-", "S", "xG", "HIT", "BLK", "PIM", "TOI/G"]),
+                          ].map((h) => (
+                            <th key={h} data-text={h === "Season" || h === "Club"}>
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(view === "Overview" ? lines.slice(0, 1) : lines).map(({ s, farm }) => (
+                          <tr key={s.season + String(s.playoffs) + farm}>
+                            <td>
+                              {seasonLabel(s.season)}
+                              {s.playoffs && " playoffs"}
+                              {farm && " AHL"}
+                            </td>
+                            <td data-text>
+                              {clubOf(farm ? affiliateView(l) : l, s.clubId)?.short}
+                            </td>
+                            <td>{s.gp}</td>
+                            {cells(s)}
+                          </tr>
                         ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(view === "Overview" ? lines.slice(0, 1) : lines).map(({ s, farm }) => (
-                        <tr key={s.season + String(s.playoffs) + farm}>
-                          <td>
-                            {seasonLabel(s.season)}
-                            {s.playoffs && " playoffs"}
-                            {farm && " AHL"}
-                          </td>
-                          <td data-text>{clubOf(farm ? affiliateView(l) : l, s.clubId)?.short}</td>
-                          <td>{s.gp}</td>
-                          {cells(s)}
-                        </tr>
-                      ))}
-                      {(view === "Overview" ? [] : totals).map(([label, t]) => (
-                        <tr key={label}>
-                          <td>
-                            {label}, {t.seasons} season{t.seasons > 1 && "s"}{" "}
-                            <span className="fx-muted">
-                              {seasonLabel(t.first)}
-                              {t.last > t.first && ` to ${seasonLabel(t.last)}`}
-                            </span>
-                          </td>
-                          <td data-text>{t.clubs.map((id) => clubOf(l, id)?.short).join(", ")}</td>
-                          <td>{t.gp}</td>
-                          {cells(t)}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <Empty>No games yet.</Empty>
-              )}
-            </Panel>
-            {(view === "Statistics" || !lines.length) && <Outside l={l} p={p} />}
+                        {(view === "Overview" ? [] : totals).map(([label, t]) => (
+                          <tr key={label}>
+                            <td>
+                              {label}, {t.seasons} season{t.seasons > 1 && "s"}{" "}
+                              <span className="fx-muted">
+                                {seasonLabel(t.first)}
+                                {t.last > t.first && ` to ${seasonLabel(t.last)}`}
+                              </span>
+                            </td>
+                            <td data-text>
+                              {t.clubs.map((id) => clubOf(l, id)?.short).join(", ")}
+                            </td>
+                            <td>{t.gp}</td>
+                            {cells(t)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <Empty>No games yet.</Empty>
+                )}
+              </Panel>
+            )}
+            {(view === "Statistics" || !lines.length) && <WorldProgress l={l} p={p} />}
           </div>
         )}
       </Grid>

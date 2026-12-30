@@ -1,0 +1,119 @@
+import { photoKey, plain, artRows as rows, type Tables } from "./art.mts";
+import type { League, Position } from "./types.mts";
+
+// Only regular competitions. Invitational rosters can repeat an entire team.
+// These are local label adapters. Missing leagues have no clubs or fixtures.
+const labels = [
+  "OHL",
+  "WHL",
+  "QMJHL",
+  "NCAA",
+  "USHL",
+  "SHL",
+  "Liiga",
+  "HockeyAllsvenskan",
+  "DEL",
+  "Extraliga ledniho hokeje",
+  "ICE Hockey League",
+  "National League",
+  "ECHL",
+  "PWHL",
+] as const;
+const allowed = new Map(labels.map((label) => [plain(label), label]));
+const slots: readonly Position[] = ["C", "LW", "RW", "LD", "RD", "G"];
+export type BackgroundPerson = { id: string; name: string; birth: string; position: Position };
+export type BackgroundClub = { id: string; name: string; players: BackgroundPerson[] };
+export type BackgroundLeague = { id: string; name: string; clubs: BackgroundClub[] };
+export type BackgroundSource = Pick<Tables, "teams" | "players">;
+
+function duplicateKeys(keys: string[]) {
+  const seen = new Set<string>(),
+    conflicts = new Set<string>();
+  for (const key of keys) {
+    if (seen.has(key)) conflicts.add(key);
+    seen.add(key);
+  }
+  return conflicts;
+}
+const validId = (v: string) => !!v && /^[a-zA-Z0-9_-]{1,40}$/.test(v);
+const usable = (s: string) => !!s && s.length <= 90 && !!plain(s);
+const clubKey = (league: string, name: string) => plain(league || "") + "/" + plain(name || "");
+const compare = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** Read opt-in local metadata, never pictures, skill estimates, rights or contracts.
+ * A source ID identifies one row only inside this folder. It is not a career player ID.
+ */
+export function backgroundIndex(source: BackgroundSource) {
+  const teams = rows(source.teams),
+    players = rows(source.players);
+  const ids = duplicateKeys(teams.map((r) => r.team_id)),
+    keys = duplicateKeys(teams.map((r) => clubKey(r.league, r.name)));
+  const clubs = new Map<string, BackgroundClub>();
+  const leagues = new Map<string, BackgroundLeague>();
+  for (const r of teams) {
+    const id = plain(r.league || ""),
+      name = allowed.get(id),
+      key = clubKey(r.league, r.name);
+    if (!name || !validId(r.team_id) || !usable(r.name) || keys.has(key) || ids.has(r.team_id))
+      continue;
+    const club: BackgroundClub = { id: "team/" + r.team_id, name: r.name, players: [] };
+    if (!leagues.has(id)) leagues.set(id, { id, name, clubs: [] });
+    leagues.get(id)!.clubs.push(club);
+    clubs.set(key, club);
+  }
+  const dupIds = duplicateKeys(players.map((r) => r.game_id)),
+    dupPeople = duplicateKeys(players.map((p) => photoKey(p) ?? ""));
+  let rejected = 0;
+  for (const r of players) {
+    if (!allowed.has(plain(r.league || "")) || r.legend === "1") continue;
+    const club = clubs.get(clubKey(r.league, r.team)),
+      bio = photoKey(r),
+      position = slots.find((slot) => slot === r.position);
+    if (
+      !club ||
+      !position ||
+      !bio ||
+      !validId(r.game_id) ||
+      dupIds.has(r.game_id) ||
+      dupPeople.has(bio) ||
+      !usable(r.first_name) ||
+      !usable(r.last_name) ||
+      (r.legend && r.legend !== "0")
+    ) {
+      rejected++;
+      continue;
+    }
+    club.players.push({
+      id: "person/" + r.game_id,
+      name: r.first_name + " " + r.last_name,
+      birth: r.birth_date,
+      position,
+    });
+  }
+  const list: BackgroundLeague[] = [];
+  for (const label of labels) {
+    const league = leagues.get(plain(label));
+    if (!league) continue;
+    league.clubs = league.clubs.filter((c) => c.players.length).sort(compare);
+    if (league.clubs.length < 2 || league.clubs.length > 64) {
+      rejected += league.clubs.reduce((n, c) => n + c.players.length, 0);
+      continue;
+    }
+    for (const c of league.clubs) c.players.sort(compare);
+    list.push(league);
+  }
+  return { leagues: list, rejected };
+}
+
+/** Career records win, including unsigned rights. Exclude exact biographical collisions
+ * without assigning the imported club to the career player. No name-only linking. */
+export function eligibleBackground(l: Pick<League, "players">, league: BackgroundLeague) {
+  const existing = new Set(Object.values(l.players).map((p) => plain(p.name) + p.birth));
+  let excluded = 0;
+  const clubs = league.clubs.map((c) => {
+    const players = c.players.filter((p) => !existing.has(plain(p.name) + p.birth));
+    excluded += c.players.length - players.length;
+    return { ...c, players };
+  });
+  return { ...league, clubs, excluded };
+}
