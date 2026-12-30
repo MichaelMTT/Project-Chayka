@@ -126,6 +126,10 @@ test("a traded pick leads to the player drafted with it, also when it was protec
   later.owner = other;
   deal.terms = { [theirs]: { kind: "lottery", subject: k.original, target: 5 } };
   x.swap(l, deal);
+  const { careerTradeHistory } = await import(f + "clubHistory.mts");
+  const before = careerTradeHistory(l);
+  assert.deepEqual(before[0].recordedReceivedPickIds, [theirs]);
+  assert.ok(Object.isFrozen(before[0].recordedReceivedPickIds));
   const picks = () => l.pastTrades[0].picks;
   const [a, b, c] = Object.keys(l.players);
   // The other club kept its pick, and mine was used by it.
@@ -149,6 +153,12 @@ test("a traded pick leads to the player drafted with it, also when it was protec
     clubId: l.user,
   });
   assert.equal(picks()[0][0].taken.id, b);
+  assert.deepEqual(before[0].recordedReceivedPickIds, [theirs]);
+  l.draft = null;
+  l.pastTrades[0].note = "Private reasoning";
+  const after = careerTradeHistory(x.checkLeague(JSON.parse(JSON.stringify(l))));
+  assert.deepEqual(after, [{ ...before[0], recordedReceivedPickIds: [later.id] }]);
+  assert.deepEqual(after[0].recordedSentPickIds, [mine]);
 });
 
 test("a reason can be written for 30 days, and other clubs' trades are not kept", async () => {
@@ -244,8 +254,8 @@ test("#157 private reports stay at the club while the GM keeps public history", 
     partnerId: other,
     sentPlayers: [mine],
     receivedPlayers: [theirs],
-    sentPicks: deal.picks[1],
-    receivedPicks: deal.picks[0],
+    recordedSentPickIds: deal.picks[1],
+    recordedReceivedPickIds: deal.picks[0],
   });
   assert.equal(history[1].managedClubId, b);
   assert.ok(Object.isFrozen(history) && Object.isFrozen(history[0]));

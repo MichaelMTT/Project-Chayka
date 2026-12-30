@@ -9,8 +9,9 @@ export const clubTradeReports = (l: League): PastTrade[] =>
   (l.pastTrades ?? []).filter((t) => t.clubs[0] === l.user);
 
 /**
- * Public record across GM jobs. Copy only the assets actually exchanged on the day.
- * Later pick resolutions, scout reports and private reasons belong to the full file.
+ * Public record across GM jobs. Player IDs describe the original exchange.
+ * Pick IDs reflect the saved record at snapshot time. If protection rolls a pick over,
+ * settlePicks replaces its ID and the original is no longer available.
  * This is historical evidence only, never an editable report or proof of authority.
  */
 export function careerTradeHistory(l: League) {
@@ -23,8 +24,8 @@ export function careerTradeHistory(l: League) {
         partnerId: t.clubs[1],
         sentPlayers: Object.freeze(t.players[0].map((p) => p.id)),
         receivedPlayers: Object.freeze(t.players[1].map((p) => p.id)),
-        sentPicks: Object.freeze(t.picks[0].map((p) => p.id)),
-        receivedPicks: Object.freeze(t.picks[1].map((p) => p.id)),
+        recordedSentPickIds: Object.freeze(t.picks[0].map((p) => p.id)),
+        recordedReceivedPickIds: Object.freeze(t.picks[1].map((p) => p.id)),
       }),
     ),
   );
