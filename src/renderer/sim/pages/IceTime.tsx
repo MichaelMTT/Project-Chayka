@@ -16,7 +16,7 @@ import { Spotlight } from "../ui/PlayerCard";
 import { Name } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
 
-const mmss = (minutes: number) => {
+export const mmss = (minutes: number) => {
   const s = Math.round(minutes * 60);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };

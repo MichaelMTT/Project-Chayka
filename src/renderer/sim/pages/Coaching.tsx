@@ -15,6 +15,7 @@ import {
 } from "../franchise/lines.mts";
 import { payroll } from "../franchise/market.mts";
 import { listedPositions } from "../franchise/positions.mts";
+import { LineupPresets } from "./LineupPresets";
 import { IceTime } from "./IceTime";
 import { Leaders } from "./Leaders";
 import { RosterPlan } from "./RosterPlan";
@@ -103,6 +104,7 @@ export function Coaching({ l }: { l: League }) {
               >
                 Best lines
               </button>
+              <LineupPresets l={l} key={l.level ?? "NHL"} />
               <span className="coaching-lineup-mode">
                 <b>{club.lines ? "Manual lineup" : "Automatic lineup"}</b>
                 <span className="fx-muted">

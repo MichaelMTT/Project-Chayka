@@ -183,6 +183,11 @@ module.exports.play = async (win) => {
        await press(label);
        if(document.activeElement!==spots()[1])throw Error("Lock did not return focus to the centre");
      };
+     await press("Lineup presets");await press("Spread Out Lines");
+     const preview=document.querySelector(".lineup-presets[open]");
+     if(!preview?.querySelector("tbody")||!preview.innerText.includes("Apply Spread Out Lines"))throw Error("Missing lineup review");
+     await press("Cancel");
+     if(lineup()!==nhlLines||document.activeElement.textContent!=="Lineup presets")throw Error("Closing a preview changed lines or lost focus");
      await checkLock("Lock");
      if(!spots()[1].hasAttribute("data-locked"))throw Error("NHL slot not locked");
      await level(1);
