@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   tacticChoices,
   type Tactics,
@@ -100,6 +100,17 @@ export function LineEditor({
   const [announcement, announce] = useState("");
   const drag = useRef<string | null>(null);
   const cards = useRef(new Map<string, HTMLButtonElement>());
+  // Restore focus after the picker has gone and before the next paint. A
+  // zoomed rink may have scrolled to the picker, away from the original skater.
+  const restore = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (held || !restore.current) return;
+    const button = cards.current.get(restore.current);
+    restore.current = null;
+    button?.focus({ preventScroll: true });
+    if (button?.classList.contains("unit-skater"))
+      button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [held]);
   const by = new Map(players.map((p) => [p.id, p]));
   const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
   const spare = players.filter((p) => !dressed.has(p.id));
@@ -127,18 +138,9 @@ export function LineEditor({
   };
 
   function close(spot?: Spot) {
+    restore.current = spot ? slotKey(spot) : null;
     hold(null);
     setCandidate("");
-    // A zoomed rink may have scrolled to the picker, leaving the original skater off screen.
-    if (spot) {
-      const button = cards.current.get(slotKey(spot));
-      button?.focus({ preventScroll: true });
-      if (marks && button)
-        requestAnimationFrame(() => {
-          if (button === document.activeElement)
-            button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-        });
-    }
   }
 
   function put(target: Spot, id: string, returnFocus = false) {
