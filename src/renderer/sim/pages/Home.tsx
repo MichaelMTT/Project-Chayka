@@ -32,6 +32,7 @@ import { Lottery, useLottery } from "../ui/Lottery";
 import { StageHero, StagePanel, Summer } from "../ui/SeasonStage";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
+import { Fit } from "../ui/Fit";
 import { HomeInbox } from "./Inbox";
 import { RaceList } from "./Awards";
 import { Matchup } from "./Preview";
@@ -91,23 +92,12 @@ export function Home({ l }: { l: League }) {
     0,
     Math.min(conference.length - 8, conference.findIndex((r) => r.clubId === l.user) - 3),
   );
-  const latest = l.schedule.filter(
-    (g) => g.result && g.date === [...l.schedule].reverse().find((x) => x.result)?.date,
-  );
   if (watching && picks)
     return <Lottery l={l} picks={picks} seen={seen} show={show} done={() => setWatching(false)} />;
   const panel = <StagePanel l={l} stage={stage} picks={picks} />;
   return (
     <main className="work fx-page fx-home">
       <h1 className="sr-only">{clubName(own)}</h1>
-      {latest.length > 0 && (
-        <div className="fx-scores" aria-label="Latest scores">
-          <b>{shortDate(latest[0].date)}</b>
-          {latest.map((g) => (
-            <Score key={g.id} l={l} g={g} />
-          ))}
-        </div>
-      )}
       {stop && stage !== "Draft" && (
         <p className="fx-alert" role="alert">
           {stop.text} <button onClick={() => go(stop.page as Page)}>Open {stop.page}</button>
@@ -209,39 +199,41 @@ export function Home({ l }: { l: League }) {
             title={own.conference}
             more={<button onClick={() => go("League", "Standings")}>Standings</button>}
           >
-            <table className="fx-table fx-spread">
-              <thead>
-                <tr>
-                  <th>Club</th>
-                  <th>GP</th>
-                  <th>W</th>
-                  <th>L</th>
-                  {otherColumns(l.config).map((c) => (
-                    <th key={c.key}>{c.label}</th>
-                  ))}
-                  <th>PTS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {conference.slice(place, place + 8).map((r, i) => (
-                  <tr key={r.clubId} data-mine={r.clubId === l.user || undefined}>
-                    <td>
-                      <span className="fx-rank">{place + i + 1}</span>
-                      <ClubCell l={l} id={r.clubId} />
-                    </td>
-                    <td>{r.gp}</td>
-                    <td>{r.w}</td>
-                    <td>{r.l}</td>
+            <Fit parts="tbody > tr">
+              <table className="fx-table">
+                <thead>
+                  <tr>
+                    <th>Club</th>
+                    <th>GP</th>
+                    <th>W</th>
+                    <th>L</th>
                     {otherColumns(l.config).map((c) => (
-                      <td key={c.key}>{r[c.key] ?? 0}</td>
+                      <th key={c.key}>{c.label}</th>
                     ))}
-                    <td>
-                      <b>{r.pts}</b>
-                    </td>
+                    <th>PTS</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {conference.slice(place, place + 8).map((r, i) => (
+                    <tr key={r.clubId} data-mine={r.clubId === l.user || undefined}>
+                      <td>
+                        <span className="fx-rank">{place + i + 1}</span>
+                        <ClubCell l={l} id={r.clubId} />
+                      </td>
+                      <td>{r.gp}</td>
+                      <td>{r.w}</td>
+                      <td>{r.l}</td>
+                      {otherColumns(l.config).map((c) => (
+                        <td key={c.key}>{r[c.key] ?? 0}</td>
+                      ))}
+                      <td>
+                        <b>{r.pts}</b>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Fit>
           </Panel>
         )}
         <HomeInbox l={l} />
@@ -257,46 +249,53 @@ export function Home({ l }: { l: League }) {
             </>
           }
         >
-          <dl className="fx-facts">
-            <div>
-              <dt>Cap space</dt>
-              <dd data-bad={cap.space < 0 || undefined}>{money(cap.space)}</dd>
-            </div>
-            <div>
-              <dt>Roster</dt>
-              <dd>
-                {cap.count} of {l.config.roster}
-              </dd>
-            </div>
-            <div>
-              <dt>Average overall</dt>
-              <dd>{averageOverall(l, l.user).toFixed(1)}</dd>
-            </div>
-            <div>
-              <dt>Expiring contracts</dt>
-              <dd>{expiringContracts(l, l.user)}</dd>
-            </div>
-            <div>
-              <dt>Trust of the owner</dt>
-              <dd>{officeOf(l).trust} of 100</dd>
-            </div>
-          </dl>
-          <h3>Unavailable</h3>
-          {mineOut.length ? (
-            <PlayerList
-              l={l}
-              list={mineOut}
-              about={(p) =>
-                p.injury
-                  ? `${p.injury.description}, back ${backText(l, p)}`
-                  : p.suspension
-                    ? `Suspended, ${p.suspension.games} left`
-                    : "On waivers"
-              }
-            />
-          ) : (
-            <Empty>Everyone can play.</Empty>
-          )}
+          <Fit parts=".fx-facts > div, h3, li">
+            <dl className="fx-facts">
+              <div>
+                <dt>Cap space</dt>
+                <dd data-bad={cap.space < 0 || undefined}>{money(cap.space)}</dd>
+              </div>
+              <div>
+                <dt>Roster</dt>
+                <dd>
+                  {cap.count} of {l.config.roster}
+                </dd>
+              </div>
+              <div>
+                <dt>Average overall</dt>
+                <dd>{averageOverall(l, l.user).toFixed(1)}</dd>
+              </div>
+              <div>
+                <dt>Expiring contracts</dt>
+                <dd>{expiringContracts(l, l.user)}</dd>
+              </div>
+              <div>
+                <dt>Trust of the owner</dt>
+                <dd>{officeOf(l).trust} of 100</dd>
+              </div>
+            </dl>
+            <h3>
+              <button className="fx-name" onClick={() => go("Roster", "Injuries")}>
+                Unavailable{" "}
+                {mineOut.length > 0 && <span className="fx-count">{mineOut.length}</span>}
+              </button>
+            </h3>
+            {mineOut.length ? (
+              <PlayerList
+                l={l}
+                list={mineOut}
+                about={(p) =>
+                  p.injury
+                    ? `${p.injury.description}, back ${backText(l, p)}`
+                    : p.suspension
+                      ? `Suspended, ${p.suspension.games} left`
+                      : "On waivers"
+                }
+              />
+            ) : (
+              <Empty>Everyone can play.</Empty>
+            )}
+          </Fit>
         </Panel>
       </Grid>
     </main>
@@ -370,30 +369,18 @@ function Leaders({
           <>
             <Star l={l} p={top} s={stats[top.id]} />
             <PlayerList
+              fit
               l={l}
               list={list.slice(1)}
               note={(p) => (p.position === "G" ? threes(savePct(stats[p.id])) : value(stats[p.id]))}
             />
           </>
         ) : by === "Club" ? (
-          <PlayerList l={l} list={best} />
+          <PlayerList l={l} list={best} fit />
         ) : (
           <Empty>No games played yet.</Empty>
         )}
       </div>
     </Panel>
-  );
-}
-function Score({ l, g }: { l: League; g: Game }) {
-  const r = g.result!;
-  return (
-    <button id={"home-score-" + g.id} onClick={() => openGame(g.id)}>
-      {[1, 0].map((i) => (
-        <span key={i} data-lost={r.score[i] < r.score[1 - i] || undefined}>
-          {clubOf(l, i ? g.away : g.home).short} <b>{r.score[i]}</b>
-        </span>
-      ))}
-      <small>{finishText(r.finish)}</small>
-    </button>
   );
 }

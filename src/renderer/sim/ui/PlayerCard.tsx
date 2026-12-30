@@ -618,9 +618,12 @@ export function PlayerList({
   note,
   about,
   spread,
+  fit,
 }: {
   l: League;
   list: Player[];
+  /** Show only the rows that fit. The box offers the way to the rest. */
+  fit?: boolean;
   note?: (p: Player) => ReactNode;
   /** The line under the name, instead of position and club */
   about?: (p: Player) => ReactNode;
@@ -628,8 +631,9 @@ export function PlayerList({
   spread?: boolean;
 }) {
   if (!list.length) return <Empty>Nobody.</Empty>;
+  const Tag = fit ? Fit : "ul";
   return (
-    <ul className={spread ? "fx-minis fx-spread" : "fx-minis"}>
+    <Tag {...(fit && { as: "ul" })} className={spread ? "fx-minis fx-spread" : "fx-minis"}>
       {list.map((p) => (
         <li key={p.id}>
           <button onClick={() => openPlayer(p.id)}>
@@ -645,7 +649,7 @@ export function PlayerList({
           </button>
         </li>
       ))}
-    </ul>
+    </Tag>
   );
 }
 /** The round picture in lists: the photo, or the club's crest */

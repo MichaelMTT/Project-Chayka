@@ -66,6 +66,7 @@ import {
   tend,
 } from "./assistant.mts";
 import { markRole, settleMorale } from "./morale.mts";
+import { whisper } from "./rumors.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
 import { setback } from "./injuries.mts";
 import { backText } from "./medical.mts";
@@ -358,6 +359,7 @@ function nextDay(l: League) {
     if (l.phase === "Regular season") judgePromises(l);
     settleLeaders(l);
     settleMorale(l);
+    whisper(l);
   }
   if (date === forecastDay(l.season)) {
     const cap = l.config.capGrowth ? capForecast(l) : null;

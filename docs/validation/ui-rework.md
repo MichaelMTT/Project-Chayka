@@ -26,7 +26,15 @@ Branch `michael/ui-rework`, December 30, 2026. Not merged.
 - Played through: the lottery with the user's club in and out of it, the draft up to a pick and to the end, a free agent signed, an extension signed, an offer over the cap refused, all seven awards.
 - Not tried: a screen reader, reduced motion on the new pages, a rejected offer that ends negotiations, the packaged app.
 - With another club's offer on the table at 1024×768, years and clause need a scroll in the offer panel.
-- The panels Details and Morale on a player page, and the inbox and club panels on Home, still scroll in smaller windows.
+- Details and Morale on a player page, and the inbox and club panels on Home, scrolled in smaller windows. The third part changed that.
+
+## Third part: Social, ticker and rumors
+
+- New tests: `social.test.cjs` and `rumors.test.cjs`.
+- Rumors in four careers of 32 clubs, one season each with `quickEngine`: 1, 2, 4 and 3.
+- Home, Social and the player page at 1024×768, 1280×720, 1440×900 and 1920×1080 with art, in January, on July 1 and in a later season's camp. No console errors.
+- The ticker stands still with reduced motion and when it is switched off. Tab reaches its scores and every post on the page, and nothing hidden.
+- Not tried: a screen reader and the packaged app.
 
 ## Not done
 

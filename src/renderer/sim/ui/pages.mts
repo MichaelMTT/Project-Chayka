@@ -5,6 +5,7 @@
 export const pages = [
   "Home",
   "Inbox",
+  "Social",
   "Calendar",
   "Roster",
   "Coaching",
@@ -19,6 +20,8 @@ export const pages = [
 ] as const;
 export type Page = (typeof pages)[number];
 export const tabsOf = {
+  /** What invented accounts say about the league */
+  Social: ["Everything", "Your club", "Insiders", "Hot takes", "Memes"],
   /** Who is in the organization */
   Roster: ["Players", "Affiliate", "Development", "Injuries"],
   /** How they play */

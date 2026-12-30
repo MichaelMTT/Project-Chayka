@@ -8,3 +8,8 @@
 - Pages are grouped by what you came to do. Lines and tactics are on Coaching, unsigned picks on Contracts, scouting on Draft, and the owner, finances and staff in the Front office. Trades and Free agents have a page each.
 - The card beside a list answers the question of that page, such as the price on Contracts or the return date on Injuries, and no longer scrolls.
 - The draft lottery, draft day, free agency, contract talks and awards night are events of their own. Big signings and your draft picks get a full page.
+- Scores, moves, leaders and standings run slowly along the bottom of the screen. Point at the line or press its button to stop it.
+- Social shows what insiders, fans, clubs and meme accounts say about your league. The accounts are parodies, and the scores, trades and contracts in the posts are the real ones of your career.
+- A few times a season an insider hears that a player is unhappy, or that a club takes calls about somebody who is not on the trade block. It is true when it is told. It may still lead nowhere.
+- A player page has tabs for the overview, statistics and personality.
+- The buttons of the sidebar are evenly spaced at every window size.

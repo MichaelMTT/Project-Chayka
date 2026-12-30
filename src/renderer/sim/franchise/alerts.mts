@@ -85,6 +85,22 @@ export function alertsOf(before: League, after: League): Alert[] {
       about: page("Roster", "Injuries"),
     });
   }
+  const heard = new Set((before.rumors ?? []).map((r) => r.date));
+  for (const r of after.rumors ?? []) {
+    const p = after.players[r.playerId];
+    if (!p || r.end || heard.has(r.date)) continue;
+    out.push({
+      id: "rumor-" + r.playerId,
+      tone: r.clubId === after.user ? "bad" : "good",
+      title: `A rumor about ${p.name}`,
+      text:
+        r.kind === "shopped"
+          ? `${clubOf(after, r.clubId).short} are said to take calls.`
+          : `Not happy with ${clubOf(after, r.clubId).short}, an insider hears.`,
+      playerId: p.id,
+      about: page("Social", "Insiders"),
+    });
+  }
   if (after.phase === "Regular season" && before.season === after.season) {
     const a = placeOf(before),
       b = placeOf(after);

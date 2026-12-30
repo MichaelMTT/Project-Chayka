@@ -42,6 +42,7 @@ import {
   sign,
   standing,
 } from "./market.mts";
+import { isShopped } from "./rumors.mts";
 import { gained, ratingOnly, strength } from "./lift.mts";
 import type { Deal, League, Player } from "./types.mts";
 import { rated, prospect } from "./scale.mts";
@@ -244,6 +245,7 @@ function tryTrade(l: League) {
       (!l.config.nhlRules ||
         !isStar(p) ||
         p.request ||
+        isShopped(l, p) ||
         (near && yearsLeft(p) === 1) ||
         (seller.plan === "Rebuilding" && ageOf(l, p) >= 30 && yearsLeft(p) <= 2)) &&
       !clauseStops(l, p, buyer.id) &&
@@ -251,13 +253,14 @@ function tryTrade(l: League) {
       (p.position !== "G" || goalies > 2) &&
       quality(p) - level[group(p.position)] >= (l.config.nhlRules ? 1 : 3) &&
       // Near the deadline, sellers move players whose contracts are about to end.
-      (near
-        ? yearsLeft(p) === 1 && !restricted(l, p)
-        : !!p.request || ageOf(l, p) > 22 || quality(p) < promise(p) - 8),
+      (isShopped(l, p) ||
+        (near
+          ? yearsLeft(p) === 1 && !restricted(l, p)
+          : !!p.request || ageOf(l, p) > 22 || quality(p) < promise(p) - 8)),
   );
   if (!choices.length) return false;
   // Players who asked to leave go first.
-  const unhappy = choices.filter((p) => p.request);
+  const unhappy = choices.filter((p) => p.request || isShopped(l, p));
   const depth = l.config.nhlRules
     ? choices.filter((p) => !isStar(p) && (yearsLeft(p) === 1 || quality(p) < rated.leading))
     : [];

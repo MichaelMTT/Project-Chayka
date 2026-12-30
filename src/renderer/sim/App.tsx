@@ -8,6 +8,7 @@ import {
   FastForward,
   House,
   Inbox as InboxIcon,
+  MessageCircle,
   Play,
   Save,
   Search,
@@ -18,8 +19,9 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { findPlayers } from "./ui/find";
+import { Ticker } from "./ui/Ticker";
 import { Alerts, Notices } from "./ui/Alerts";
 import { engine } from "./engine/registry.mts";
 import { briefing } from "./franchise/briefing.mts";
@@ -46,6 +48,7 @@ import { Roster } from "./pages/Roster";
 import { SettingsPage } from "./pages/SettingsPage";
 import { Statistics } from "./pages/Statistics";
 import { Trades } from "./pages/Trades";
+import { Social } from "./pages/Social";
 import { Start } from "./pages/Start";
 import { rowOf } from "./pages/text";
 import { Badge } from "./ui/PlayerCard";
@@ -69,6 +72,7 @@ import {
 const icons = {
   Home: House,
   Inbox: InboxIcon,
+  Social: MessageCircle,
   Calendar: CalendarDays,
   Roster: Users,
   Coaching: ClipboardList,
@@ -83,7 +87,7 @@ const icons = {
 };
 /** The pages by what the user comes to do. A line separates the groups. */
 const groups: Page[][] = [
-  ["Home", "Inbox", "Calendar"],
+  ["Home", "Inbox", "Social", "Calendar"],
   ["Roster", "Coaching", "Contracts"],
   ["Trades", "Free agents", "Draft"],
   ["League", "Statistics"],
@@ -92,6 +96,7 @@ const groups: Page[][] = [
 const views = {
   Home,
   Inbox,
+  Social,
   Calendar,
   Roster,
   Coaching,
@@ -167,6 +172,7 @@ export function App() {
       )}
       <Bar l={l} locked={!!open} onLeave={exit} />
       {l && !open && !busy && <Alerts l={l} />}
+      {l && !open && !moment && <Ticker l={l} busy={!!busy} />}
       {ask && (
         <div className="fx-message" role="alertdialog" aria-label={ask.text}>
           <span>{ask.text}</span>
@@ -262,7 +268,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
       {l && (
         <nav aria-label="Main">
           {groups.map((group) => (
-            <div key={group[0]}>
+            <div key={group[0]} style={{ "--n": group.length } as CSSProperties}>
               {group.map((name) => {
                 const Icon = icons[name];
                 const count = name === "Inbox" ? unread : 0;

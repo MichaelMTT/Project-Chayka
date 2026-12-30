@@ -248,7 +248,11 @@ export function StagePanel({
           ) : undefined
         }
       >
-        {best.length ? <PlayerList l={l} list={best} /> : <Empty>No free agents are left.</Empty>}
+        {best.length ? (
+          <PlayerList l={l} list={best} fit />
+        ) : (
+          <Empty>No free agents are left.</Empty>
+        )}
       </Panel>
     );
   }
@@ -307,7 +311,7 @@ export function StagePanel({
         )}
         <h3>Contracts that end this summer</h3>
         {ending(l).length ? (
-          <PlayerList l={l} list={ending(l)} />
+          <PlayerList l={l} list={ending(l)} fit />
         ) : (
           <Empty>None of your players.</Empty>
         )}

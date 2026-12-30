@@ -27,6 +27,15 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - `ui/Feature.tsx` is one player on a stage. Use it once on a page.
 - Draft day always opens Home, because the lottery is there.
 
+## Social and the ticker
+
+- `franchise/social.mts` writes the posts and `franchise/ticker.mts` the line at the bottom. Both read the career, save nothing and never draw from `l.rng`. The same career gives the same posts.
+- The regular accounts parody known insiders and hockey accounts: the format of the original, a name that is plainly a joke, a drawn sign from `ui/Avatar.tsx`. No photo, real handle or real quote. Joke about how an account posts or about a club, never about a person's life, an injury or a suspension.
+- A number in a post comes from the career, also in ragebait. Memes are drawn from numbers, not from pictures found online.
+- `turn(name, list)` rotates the texts. Give a new kind of post at least five, or a season repeats itself.
+- A rumor comes from `franchise/rumors.mts`. Do not write one in `social.mts`: it has to be true, rare and saved.
+- `Social.tsx` packs posts into pages by measured height, so nothing scrolls. The ticker is hidden during a game and an event page, stops under the pointer, on focus and with its button, and stands still with reduced motion.
+
 ## Cards, previews and questions
 
 - `ui/Table.tsx` shows a card beside every list whose rows have `p`, `playerId`, `clubId` or `c`. Nothing has to be added on the page. Rows with a `role` (staff) have none.

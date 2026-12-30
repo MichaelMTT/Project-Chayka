@@ -4,6 +4,9 @@ Newest first. Add one when a choice would otherwise be questioned again.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-30 | A rumor is always true when told, rare, and saved | A made-up rumor teaches the user to ignore them, and a common one is a second trade block |
+| 2026-12-30 | Social accounts parody known insiders and hockey accounts by name and format, without photos, real handles or real quotes | The user asked for names people recognize. The jokes are about how an account posts, not about the person |
+| 2026-12-30 | Posts and the ticker are read from the career each time and not saved | Nothing can disagree with the career, and saves do not grow |
 | 2026-12-30 | Pages are grouped by the job the user comes to do, listed once in `ui/pages.mts` | Lines were under Roster, unsigned picks under Scouting and leaders under League, so finding them meant knowing the program |
 | 2026-12-30 | Event pages only show results the career already has | A lottery or an award that was drawn again on the page could differ from the save |
 | 2026-12-30 | Only signings of top players and first-round picks get a full page | A page for every signing would soon be skipped, and the big ones with it |

@@ -97,6 +97,15 @@ Rules are in `morale.mts`. Morale moves every Monday, about two thirds of the wa
 - Late in a season the middle half of the players lies between about 47 and 75. Before J16 it was 58 to 67. Measured with seeds 1 to 3 on the stand-in.
 - Under 16, a player rated 76 or more may ask for a trade. That player will not discuss an extension, can be traded despite a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 42 or after a move.
 
+### Rumors
+
+`franchise/rumors.mts`, every Monday after morale has moved. A rumor is saved in `League.rumors` (optional, the last 12) and has to be true on its day.
+
+- Unhappy: morale under 30, good player, no trade request yet. The reason told is the strongest one in the morale list: losing, coaching, a broken promise, a trade, the room, the contract or the role.
+- Shopped: the club let its head coach go in the last 45 days, is rebuilding or is out of the race. The player is not on the trade block. While the rumor is open (6 weeks) the player is available, also a star, the club asks 8% less, and other clubs may trade for the player first.
+- Rare: 13% on a Monday, 50% in the three weeks before the deadline, 30% before the draft, at least 3 weeks apart, and nobody twice in a while. Four careers of one season each (`quickEngine`, 32 clubs) had 1, 2, 4 and 3 in the whole league. Of these 10, 3 ended in a trade and 1 in a trade request.
+- The draw uses the seed and the date, not `l.rng`.
+
 ## What changes the asking price
 The rating sets the price. These are added, and the contract page lists them:
 

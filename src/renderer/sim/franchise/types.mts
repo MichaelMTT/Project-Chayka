@@ -310,6 +310,15 @@ export type Config = {
   commissioner?: boolean;
   seed: number;
 };
+/** Something an insider heard. True on its day, and with an end once it is known what came of it. */
+export type Rumor = {
+  playerId: string;
+  clubId: string;
+  date: string;
+  kind: "unhappy" | "shopped";
+  why: string;
+  end?: { date: string; how: "traded" | "asked" | "over"; to?: string };
+};
 export type News = {
   id: number;
   date: string;
@@ -642,6 +651,8 @@ export type League = {
   >;
   /** Other clubs' offers to free agents the user is negotiating with. Left out means none. */
   bids?: Bid[];
+  /** What insiders told, oldest first. Left out until the first one. See rumors.mts. */
+  rumors?: Rumor[];
   /** What the agents remember about the user's club, oldest first */
   agents?: AgentNote[];
   /** The user's offers by player, oldest first */

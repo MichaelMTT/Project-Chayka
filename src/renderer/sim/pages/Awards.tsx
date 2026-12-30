@@ -1,3 +1,4 @@
+import { Fit } from "../ui/Fit";
 import { useMemo, useState, type CSSProperties } from "react";
 import { ageOf, clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import { points, recordText, savePct, standings, threes } from "../franchise/records.mts";
@@ -223,7 +224,7 @@ export function RaceList({ l }: { l: League }) {
   if (!races.some((r) => r.list.length))
     return <Empty>The races start with the first games.</Empty>;
   return (
-    <ul className="fx-minis fx-races">
+    <Fit as="ul" className="fx-minis fx-races">
       {races.map((r) => {
         const first = r.list[0];
         const p = first && l.players[first.playerId];
@@ -246,6 +247,6 @@ export function RaceList({ l }: { l: League }) {
           </li>
         );
       })}
-    </ul>
+    </Fit>
   );
 }

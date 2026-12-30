@@ -17,6 +17,9 @@ import type { Club, League, News, Player } from "../franchise/types.mts";
 import { Badge, ClubSpotlight, PlayerList, Spotlight } from "../ui/PlayerCard";
 import { Panel, Top } from "../ui/Layout";
 import { ClubTag, Empty, Tabs } from "../ui/parts";
+import { feed } from "../franchise/social.mts";
+import { Avatar } from "../ui/Avatar";
+import { Fit } from "../ui/Fit";
 import { Answer } from "./Answer";
 import {
   act,
@@ -246,7 +249,7 @@ function Message({ l, n }: { l: League; n: News }) {
   );
 }
 /** The text of a message, where every player and club it names can be opened */
-function Linked(o: { l: League; text: string; players: Player[]; clubs: Club[] }) {
+export function Linked(o: { l: League; text: string; players: Player[]; clubs: Club[] }) {
   const open = new Map<string, () => void>([
     ...o.clubs.flatMap((c): [string, () => void][] => [
       [clubName(c), () => openClub(c.id)],
@@ -274,14 +277,23 @@ function Linked(o: { l: League; text: string; players: Player[]; clubs: Club[] }
 export function HomeInbox({ l }: { l: League }) {
   const unread = l.news.filter((n) => !n.read).length,
     week = useMemo(() => briefing(l), [l]),
-    clubNews = useMemo(() => digest(l), [l]);
+    clubNews = useMemo(() => digest(l), [l]),
+    posts = useMemo(() => feed(l).slice(0, 6), [l]);
   // Calendar can open the trade desk. Other decisions need the controls or links in Inbox.
   const calendar = week.overflow.every((item) => item.id === "deadline");
   return (
     <Panel
       className="fx-homebox"
       title={<>Inbox {unread > 0 && <span className="fx-count">{unread}</span>}</>}
-      more={<button onClick={() => openPage("Inbox", "All")}>All messages</button>}
+      more={
+        week.items.length > 1 ? (
+          <button onClick={() => openPage("Inbox", "Decisions")}>
+            All {week.items.length + week.more} decisions
+          </button>
+        ) : (
+          <button onClick={() => openPage("Inbox", "All")}>All messages</button>
+        )
+      }
     >
       <section aria-labelledby="home-briefing">
         <h3 id="home-briefing">
@@ -307,12 +319,24 @@ export function HomeInbox({ l }: { l: League }) {
           list={clubNews}
           none="Nothing yet. News about your club arrives here."
         />
-        <Latest
-          l={l}
-          title="Around the league"
-          list={l.news.filter(aroundLeague)}
-          none="No league news yet."
-        />
+        {posts.length > 0 && (
+          <div className="fx-homesocial">
+            <h3>On Social</h3>
+            <Fit as="ul">
+              {posts.map((p) => (
+                <li key={p.id}>
+                  <button onClick={() => openPage("Social")}>
+                    <Avatar l={l} v={p.who} size={26} />
+                    <span>
+                      <strong>{p.who.name}</strong>
+                      <span>{p.text}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </Fit>
+          </div>
+        )}
       </div>
     </Panel>
   );
@@ -336,8 +360,10 @@ function BriefingList({
       </p>
     );
   const tomorrow = addDays(l.date, 1);
+  // On Home a decision that does not fit is behind the button of the box.
+  const Box = compact ? Fit : "div";
   return (
-    <div className="fx-answers">
+    <Box className="fx-answers">
       {items.map((item, i) => {
         const when = item.until === l.date ? "today" : item.until === tomorrow ? "tomorrow" : "";
         const note = (
@@ -349,6 +375,23 @@ function BriefingList({
             <Opinions list={opinions[i]} compact={compact} />
           </>
         );
+        if (compact && "question" in item) {
+          const q = item.question,
+            name = l.players[q.players[0]]?.name;
+          return (
+            <article className="fx-answer" key={item.id}>
+              <h3>
+                {q.kind === "offer"
+                  ? `${clubName(l.clubs.find((c) => c.id === q.deal.clubs[0])!)} offer a trade`
+                  : `${q.kind === "sheet" ? "Offer sheet for" : "Award for"} ${name}`}
+              </h3>
+              {note}
+              <div className="fx-actions">
+                <button onClick={() => openPage("Inbox", "Decisions")}>Answer</button>
+              </div>
+            </article>
+          );
+        }
         return "question" in item ? (
           <div className="fx-briefing-answer" key={item.id}>
             {note}
@@ -364,7 +407,7 @@ function BriefingList({
           </article>
         );
       })}
-    </div>
+    </Box>
   );
 }
 function Opinions({ list, compact }: { list: Opinion[]; compact: boolean }) {
@@ -395,7 +438,7 @@ function Latest(o: { l: League; title: string; list: ClubNews[]; none: string })
     <div>
       <h3>{o.title}</h3>
       {o.list.length ? (
-        <ul className="fx-news">
+        <Fit as="ul" className="fx-news">
           {o.list.slice(0, 12).map((n) => (
             <li key={n.id} data-new={!n.read || undefined}>
               <Sender l={o.l} n={n} />
@@ -418,7 +461,7 @@ function Latest(o: { l: League; title: string; list: ClubNews[]; none: string })
               <time dateTime={n.date}>{shortDate(n.date)}</time>
             </li>
           ))}
-        </ul>
+        </Fit>
       ) : (
         <Empty>{o.none}</Empty>
       )}
