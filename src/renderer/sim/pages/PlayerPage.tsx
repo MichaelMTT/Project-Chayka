@@ -1,3 +1,4 @@
+import { playingTeam } from "../franchise/people.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
@@ -150,6 +151,8 @@ export function PlayerPage({
   const [tab, show] = useState(first);
   const view = pool ? "Overview" : tab;
   const photo = useHasFace(l, p);
+  const team = playingTeam(l, p);
+  const badge = team ?? club;
   const bio: [string, ReactNode][] = [
     ["Born", `${shortDate(p.birth)} ${p.birth.slice(0, 4)}, age ${ageOf(l, p)}`],
     [
@@ -359,25 +362,28 @@ export function PlayerPage({
           />
         )}
       </div>
-      <header className="fx-card" style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}>
+      <header className="fx-card" style={{ "--spot": badge?.field ?? "#34343a" } as CSSProperties}>
         <div className="fx-card-hero">
-          {club && <Crest club={club} size={420} />}
+          {badge && <Crest club={badge} size={420} />}
           <div className="fx-card-art">
             <Portrait l={l} p={p} size={230} />
             {photo && (
               <Jersey
                 name={p.name}
                 number={p.number}
-                field={club?.field ?? "#3a3a40"}
-                trim={club?.trim ?? "#a8a8b0"}
+                field={team?.field ?? "#3a3a40"}
+                trim={team?.trim ?? "#a8a8b0"}
               />
             )}
           </div>
           <div className="fx-card-name">
             <p>
-              {club && (
-                <button className="fx-name" onClick={() => openClub(club.id)}>
-                  {clubName(club)}
+              {badge && (
+                <button
+                  className="fx-name"
+                  onClick={() => openClub(badge.id, team && p.status === "minors" ? "AHL" : "NHL")}
+                >
+                  {(badge.city + " " + badge.nickname).trim()}
                 </button>
               )}
               <span>{[p.position, p.alternate].filter(Boolean).join(" / ")}</span>

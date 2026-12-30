@@ -3,7 +3,7 @@ import { bands } from "../franchise/scale.mts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
 import { isYou } from "../franchise/coach.mts";
-import { portraitOf, staffPortrait } from "../franchise/people.mts";
+import { portraitOf, staffPortrait, type Sweater } from "../franchise/people.mts";
 import type { Club, League, Player, Staff } from "../franchise/types.mts";
 import { pictureUrl, useArt } from "./art";
 import { coachFace } from "./coaches.mts";
@@ -74,6 +74,7 @@ export function Face({
   p,
   size,
   l: given,
+  game,
   children = null,
   eager = false,
 }: {
@@ -81,6 +82,7 @@ export function Face({
   size: number;
   /** Only where it is not the open career */
   l?: League;
+  game?: Sweater;
   /** What to show for a real person without a photo */
   children?: ReactNode;
   /** Short highlights share the on-ice thumbnail cache and need the first paint. */
@@ -89,7 +91,7 @@ export function Face({
   const art = useArt((s) => s.art),
     open = useFranchise((s) => s.league),
     l = given ?? open;
-  const drawn = l && portraitOf(l, p);
+  const drawn = l && portraitOf(l, p, game);
   return (
     <Picture file={art ? faceOf(art, p) : undefined} size={size} className="fx-face" eager={eager}>
       {drawn ? (

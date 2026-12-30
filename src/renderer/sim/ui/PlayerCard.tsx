@@ -1,3 +1,4 @@
+import { playingTeam } from "../franchise/people.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { sizeOf, sizeText } from "../franchise/size.mts";
@@ -66,7 +67,7 @@ export const placeText = (l: League, p: Player) =>
   })[p.status];
 /** The photo or drawn face, or the sweater of a real player without a photo */
 export function Portrait({ l, p, size }: { l: League; p: Player; size: number }) {
-  const club = p.clubId ? clubOf(l, p.clubId) : null;
+  const club = playingTeam(l, p);
   return (
     <Face l={l} p={p} size={size}>
       <Jersey
