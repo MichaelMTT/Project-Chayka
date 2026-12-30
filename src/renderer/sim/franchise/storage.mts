@@ -1,3 +1,6 @@
+import { legacySlot } from "./careerIdentity.mts";
+import { careerSnapshot, isCareerSnapshot, type CareerSnapshot } from "./careerMetrics.mts";
+export { newCareer } from "./careerIdentity.mts";
 import { validLineLocks } from "./lineLocks.mts";
 import { validNotes } from "./agents.mts";
 import { validAffiliate } from "./affiliateCheck.mts";
@@ -36,15 +39,17 @@ const open = () =>
     r.onerror = () => fail(r.error);
   });
 let db: Promise<IDBDatabase> | undefined;
+const database = () =>
+  (db ??= open().catch((e) => {
+    db = undefined;
+    throw e;
+  }));
 async function run<T>(
   store: string,
   mode: IDBTransactionMode,
   work: (s: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
-  const d = await (db ??= open().catch((e) => {
-    db = undefined;
-    throw e;
-  }));
+  const d = await database();
   return new Promise((done, fail) => {
     const t = d.transaction(store, mode);
     const r = work(t.objectStore(store));
@@ -54,11 +59,166 @@ async function run<T>(
       fail(t.error ?? r.error ?? new Error("The storage transaction was interrupted."));
   });
 }
-export const saveLeague = (l: League) => run("careers", "readwrite", (s) => s.put(l));
+/** Only the opaque profile ID links careers. Never copy profile names or portraits. */
+const profileId = (id: unknown) =>
+  typeof id === "string" &&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)
+    ? id
+    : undefined;
+export type CareerEntry = {
+  gmId?: string;
+  id: string;
+  snapshot: CareerSnapshot;
+  status: "available" | "damaged" | "deleted";
+  legacy: boolean;
+};
+
+// Reserved range in the existing key store. Backup keys always start with "bl-".
+// Old builds can still open the same DB. No new store, backup scan or save migration.
+const board = "my-career:";
+const boardRange = () => IDBKeyRange.bound(board, board + "\uffff");
+type Row = { key: string; version: 1; gmId?: string; snapshot?: CareerSnapshot };
+const usable = (row: Row | undefined, id: string) =>
+  row?.version === 1 && isCareerSnapshot(row.snapshot) && row.snapshot.careerId === id
+    ? row.snapshot
+    : undefined;
+
+// A replacement file or rollback may tell a different story even at the same date.
+// Do not carry evidence over from the timeline it replaces.
+const replacements = new WeakSet<League>();
+export function importedCareer(l: League): League {
+  replacements.add(l);
+  return l;
+}
+
+/** Commit both stores together. Even synchronous clone errors must roll the transaction back. */
+async function editCareer(
+  id: string,
+  work: (slots: IDBObjectStore, index: IDBObjectStore, key: string) => void,
+) {
+  const d = await database();
+  return new Promise<string>((done, fail) => {
+    const t = d.transaction(["careers", "backups"], "readwrite");
+    t.onabort = () => fail(t.error ?? new Error("The storage transaction was interrupted."));
+    t.oncomplete = () => done(id);
+    try {
+      work(t.objectStore("careers"), t.objectStore("backups"), board + id);
+    } catch (e) {
+      t.abort();
+      fail(e);
+    }
+  });
+}
+
+function checkpoint(index: IDBObjectStore, key: string, l: League, prior?: CareerSnapshot) {
+  try {
+    const snapshot = careerSnapshot(l, prior);
+    index.put({ key, version: 1, gmId: profileId(l.gm?.id), snapshot } satisfies Row).onerror = (
+      event,
+    ) => {
+      event.preventDefault();
+      index.delete(key);
+    };
+  } catch {
+    // A broken summary must not block saving or leave stale results.
+    index.delete(key);
+  }
+}
+
+/** Replace one slot's summary, atomically with the save. Backups never add entries. */
+export async function saveLeague(l: League) {
+  const id = await editCareer(l.id, (slots, index, key) => {
+    const previous = index.get(key);
+    previous.onsuccess = () => {
+      slots.put(l);
+      const same = !replacements.has(l) && previous.result?.gmId === profileId(l.gm?.id);
+      checkpoint(index, key, l, same ? usable(previous.result, l.id) : undefined);
+    };
+  });
+  replacements.delete(l);
+  return id;
+}
+
+/** Called on board open with the menu's already loaded slots. Never reopen all careers. */
+export async function listCareerIndex(saved: Saved[]): Promise<CareerEntry[]> {
+  const rows = await run<Row[]>("backups", "readonly", (s) => s.getAll(boardRange()));
+  const slots = new Map(saved.map((s) => [s.id, s.league]));
+  const entries = new Map<string, CareerEntry>();
+  const hidden = new Set<string>();
+  let reset = false;
+  for (const row of rows) {
+    const id = row.key.slice(board.length);
+    if (!id) {
+      reset = true;
+      continue;
+    }
+    if (row.version === 1 && !("snapshot" in row)) {
+      hidden.add(id);
+      continue;
+    }
+    const snapshot = usable(row, id);
+    if (!snapshot) continue;
+    const status = !slots.has(id) ? "deleted" : slots.get(id) ? "available" : "damaged";
+    entries.set(id, { id, gmId: profileId(row.gmId), snapshot, status, legacy: legacySlot(id) });
+  }
+  for (const [id, l] of slots) {
+    if (!l || hidden.has(id)) continue;
+    const known = entries.get(id);
+    if (
+      known?.snapshot.date === l.date &&
+      known.snapshot.clubId === l.user &&
+      known.gmId === profileId(l.gm?.id)
+    )
+      continue;
+    if (!known && reset) continue;
+    // Older installations have no sidecar. Preview only, until the next actual save.
+    entries.set(id, {
+      id,
+      gmId: profileId(l.gm?.id),
+      snapshot: careerSnapshot(l),
+      status: "available",
+      legacy: legacySlot(id),
+    });
+  }
+  return [...entries.values()];
+}
+
+/** A tombstone suppresses legacy backfill until the next successful save of this slot. */
+export async function forgetCareer(id: string) {
+  if (!/^bl-[\w-]+$/.test(id)) throw Error("Invalid career ID.");
+  await run("backups", "readwrite", (s) => s.put({ key: board + id, version: 1 }));
+}
+export async function resetCareerIndex() {
+  await run("backups", "readwrite", (s) => {
+    s.delete(boardRange());
+    return s.put({ key: board, version: 1 });
+  });
+}
 export const deleteLeague = async (id: string) => {
   for (const g of await listGames(id)) await run("games", "readwrite", (s) => s.delete(g.key));
   for (const b of await listBackups(id)) await run("backups", "readwrite", (s) => s.delete(b.key));
-  await run("careers", "readwrite", (s) => s.delete(id));
+  await editCareer(id, (slots, index, key) => {
+    const known = index.get(key);
+    const reset = index.get(board);
+    reset.onsuccess = () => {
+      if (known.result || reset.result) {
+        slots.delete(id);
+        return;
+      }
+      // A legacy slot can be deleted before its first save or board visit.
+      const old = slots.get(id);
+      old.onsuccess = () => {
+        if (old.result) {
+          try {
+            checkpoint(index, key, checkLeague(old.result));
+          } catch {
+            // A damaged slot can still be deleted.
+          }
+        }
+        slots.delete(id);
+      };
+    };
+  });
 };
 export type Saved = { id: string; league: League | null; error: string };
 /** Every stored career. A damaged one is listed with its error, so its backups can be reached. */
@@ -127,7 +287,7 @@ export async function restore(key: string): Promise<League> {
       );
     }
   }
-  await saveLeague(league);
+  await saveLeague(importedCareer(league));
   return league;
 }
 
@@ -429,7 +589,7 @@ export function checkLeague(v: unknown): League {
     };
   if (l.pastOffers !== undefined && !validOffers(l.pastOffers, l.date))
     fail("The past contract offers are damaged.");
-  if (!validCoach(l)) fail("Your coach is damaged.");
+  if (!validCoach(l)) fail("The manager or legacy coach profile is damaged.");
   if (
     [...Object.values(l.players), ...l.staff].some((x) => x?.real !== undefined && x.real !== true)
   )

@@ -56,8 +56,8 @@ module.exports.play = async (win) => {
   );
   await step(
     "new career",
-    `await press("New career"); await press("Next");
-     await until("coach editor", () => document.querySelector(".ce-stage"));
+    `await press("Create GM");
+     await until("GM editor", () => document.querySelector(".ce-stage"));
      await press("Head"); await press("Head 3");
      await press("Identity");
      const name = document.querySelector(".ce-form input");
@@ -65,7 +65,7 @@ module.exports.play = async (win) => {
      name.dispatchEvent(new Event("input",{bubbles:true}));
      await press("Head"); await press("Head 1");
      if(document.querySelector(".ce-plate strong").textContent !== "Morgan Test")throw Error("Custom name lost");
-     await press("Next");
+     await press("Save GM"); await press("New career"); await press("Next");
      const defaults = ["Salary cap","Cap floor"].map(label=>document.querySelector('input[aria-label="'+label+'"]').value);
      const limit = async (label, amount, side) => {
        const field = document.querySelector('input[aria-label="' + label + '"]').parentElement;
@@ -333,7 +333,7 @@ module.exports.play = async (win) => {
   await run(helpers);
   await step(
     "reload and continue",
-    `await until("custom coach saved", () => document.body.innerText.includes("Morgan Test"));
+    `await until("GM profile saved", () => document.body.innerText.includes("Morgan Test"));
      await press("Continue"); await until("home", head);
      if (head() !== window.name) throw Error("The career changed: " + head() + " was " + window.name);
      return head()`,

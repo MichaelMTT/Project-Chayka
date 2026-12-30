@@ -132,7 +132,8 @@ export function CoachPortrait({ of }: { of: Portrait }) {
       {
         width: Math.round(w * k),
         height: Math.round(h * k),
-        close: Math.min(0.92, (w / h) * 1.59),
+        // Leave space above the hair and frame the suit, including in narrow windows.
+        close: Math.min(0.84, (w / h) * 1.12),
       },
       (b) => {
         const c = ref.current;
@@ -149,7 +150,7 @@ export function CoachPortrait({ of }: { of: Portrait }) {
   return (
     <div className="ce-head" ref={box}>
       {ok ? (
-        <canvas ref={ref} role="img" aria-label="Coach portrait" />
+        <canvas ref={ref} role="img" aria-label="GM portrait" />
       ) : (
         <p className="fx-empty">This computer cannot draw the head. Your choices are still kept.</p>
       )}
