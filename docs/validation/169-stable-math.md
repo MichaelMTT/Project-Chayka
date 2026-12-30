@@ -44,3 +44,9 @@ Run node scripts/runtime-math-sample.mjs. League 100, schedule indices 0-511, se
 The candidate exceeds the [project bands](../SIMULATION_REALISM.md) of 5.9-6.2 goals, 54-58 shots and 20.5-22.5% PP. Paired differences in goals (+0.104) and shots (-0.152) are smaller than their estimated standard errors (0.145 and 0.471). Mean time increased 0.90 ms (0.93%, paired standard error 0.59 ms). These are descriptive results from one schedule. Run independent league calibration before promotion. No threshold or scoring changes were made to fit this sample.
 
 Next check parity on additional supported platforms and keep historical replay failures visible. Leave #169 and #218 open.
+
+## Independent check
+
+Reused the same benchmark with league seed 2026 and match seeds 17001 plus index, another 512 pairs. Parent versus candidate yielded 5.879 versus 5.869 goals, 58.47 versus 57.75 shots, 631/2979 (21.18%) versus 613/2886 (21.24%) PP, 78.82% versus 78.76% implied PK and 76.26 versus 78.03 ms per game. The paired standard errors were 0.143 goals, 0.478 shots and 0.266 ms. Across both samples the candidate averaged 6.075 goals, 58.091 shots, 21.89% PP and 78.11% implied PK. Shots remain just above 58. Performance overhead was 0.93% and 2.32% on the two runs.
+
+The uninstrumented npm run build:game output also reopened the OT and SO recordings using a temporary copy of extraTime.cjs targeting 0.23.0 in a hidden window. The first immediate Back focus assertion failed after OT. Repeating with one second before checking the same focus assertion passed both games. No focus changes here. npm run check and all 822 JavaScript tests passed.
