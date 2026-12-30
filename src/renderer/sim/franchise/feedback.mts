@@ -1,3 +1,4 @@
+import { clock } from "./records.mts";
 import { isShot, unitRows } from "../analytics/derive.mts";
 import {
   sideIndex,
@@ -37,6 +38,32 @@ const UNUSUAL = 0.8,
   PAIR = 420;
 const times = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const pct = (v: number) => Math.round(v * 100) + "%";
+
+// Use only a change the bench actually announced. The late-game pressure plan
+// isn't recorded. A team's opening system can also differ from later manual orders.
+function systemContext(setup: MatchSetup, events: MatchEvent[], side: Side, period: number) {
+  const benches: Side[] = [side, side === "home" ? "away" : "home"];
+  for (const who of benches) {
+    const i = sideIndex(who);
+    const sheet = setup.teams[i];
+    const prefix = sheet.name + " change their system: ";
+    const event = events.find(
+      (e) =>
+        e.period === period &&
+        e.type === "coaching" &&
+        e.side === who &&
+        e.text.startsWith(prefix) &&
+        e.text.slice(prefix.length).includes(" forecheck"),
+    );
+    if (!event) continue;
+    const [ours, theirs] = [event.score[i], event.score[1 - i]];
+    const bench = who === side ? "Your bench" : "Their bench";
+    const change = event.text.slice(prefix.length);
+    const situation = ours === theirs ? "Tied" : ours > theirs ? "Leading" : "Trailing";
+    return ` ${bench} planned a ${sheet.tactics.forecheck} forecheck. ${situation} ${ours}-${theirs} with ${clock(event.clock)} left, they switched to a ${change}`;
+  }
+  return "";
+}
 
 /** Every measure of a finished game for one bench. Above usual is always better. */
 export function measures(
@@ -81,7 +108,8 @@ export function measures(
       add(
         "period",
         p.for - p.against,
-        `Period ${p.period}: your chances were worth ${p.for.toFixed(1)} goals, theirs ${p.against.toFixed(1)}.`,
+        `Period ${p.period}: your chances were worth ${p.for.toFixed(1)} goals, theirs ${p.against.toFixed(1)}.` +
+          systemContext(setup, events, side, p.period),
       );
   }
   const keepers = setup.teams[i].players
@@ -142,7 +170,9 @@ export function measures(
     "Instructions",
   );
   // Units are counted by their place in the lines, so new lines would mix up who was out.
-  const changed = events.find((e) => e.type === "coaching" && e.side === side)?.t ?? Infinity;
+  const changed =
+    events.find((e) => e.type === "coaching" && e.side === side && e.text === "New lines are out.")
+      ?.t ?? Infinity;
   const until = <T extends { t: number }>(list: T[]) => list.filter((x) => x.t < changed);
   for (const [unit, key, least] of [
     ["forwards", "line", LINE],

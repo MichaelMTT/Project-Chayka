@@ -501,13 +501,23 @@ export function watchPlans(
     if (learning && toi > 0 && heldLearningSlot(lines, p.id, learning.slot)) {
       learning.games++;
       if (learning.games === learningGames) {
+        // Even strength includes temporary slots. Report time without awarding credit from it.
+        const slots = report.slotTime;
+        const index = [...forwardSlots, ...defenceSlots].findIndex(
+          (slot) => slot === learning.slot,
+        );
+        const seconds = slots?.version === 1 ? slots.players[p.id]?.even[index] : undefined;
+        const evidence =
+          seconds !== undefined && Number.isFinite(seconds) && seconds >= 0 && seconds <= toi + 1e-6
+            ? ` In the final qualifying game, they spent ${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")} in the ${learning.slot} slot at even strength.`
+            : "";
         p.alternate = learning.slot;
         delete plan.learning;
         planLetter(
           l,
           p,
           `${p.name} can now play ${p.alternate}`,
-          `They learned ${p.alternate} in ${learningGames} regular-season games.`,
+          `They learned ${p.alternate} in ${learningGames} regular-season games.${evidence}`,
         );
       }
     }
