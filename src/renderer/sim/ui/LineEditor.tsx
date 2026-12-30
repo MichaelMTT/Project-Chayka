@@ -303,7 +303,13 @@ export function LineEditor({
           const g = groups[group];
           const units = group === "goalies" || group === "extra" ? 1 : lines[group].length;
           return (
-            <section key={group} className="lineup-unit-group" data-group={group}>
+            <div
+              key={group}
+              role="group"
+              aria-label={g.title}
+              className="lineup-unit-group"
+              data-group={group}
+            >
               <h2>{g.title}</h2>
               {Array.from({ length: units }, (_, unit) => (
                 <div
@@ -328,7 +334,7 @@ export function LineEditor({
                   </div>
                 </div>
               ))}
-            </section>
+            </div>
           );
         })}
       </div>

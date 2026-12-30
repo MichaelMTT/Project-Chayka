@@ -364,3 +364,44 @@
     min-height: 16rem;
   }
 }
+
+@container (max-width: 26rem) {
+  .lineup-board[data-even] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "forwards" "defence" "goalies";
+  }
+  .lineup-board[data-even] .lineup-unit-cards,
+  .lineup-unit-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lineup-editor .lineup-card {
+    grid-template-columns: minmax(2.2rem, auto) minmax(0, 1fr) auto;
+    min-height: 2.65rem;
+  }
+  .lineup-editor .lineup-card .lineup-card-role {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .lineup-editor .lineup-card .lineup-player-name {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .lineup-editor .lineup-card .fx-rating {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .lineup-editor .lineup-card .lineup-card-meta {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .lineup-editor .lineup-card .fx-energy {
+    grid-column: 2 / -1;
+  }
+  .lineup-picker {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .lineup-picker-label {
+    grid-column: 1 / -1;
+  }
+}
