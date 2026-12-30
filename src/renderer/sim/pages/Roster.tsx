@@ -18,7 +18,7 @@ import { moraleOf } from "../franchise/morale.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { shortText } from "../franchise/assistant.mts";
-import { bestLines, repairLines, setLines, sittingOut } from "../franchise/lines.mts";
+import { repairLines, setLines, sittingOut } from "../franchise/lines.mts";
 import { callUp, needsWaivers, payroll, sendDown } from "../franchise/market.mts";
 import { IceTime } from "./IceTime";
 import { Leaders } from "./Leaders";
@@ -157,11 +157,16 @@ export function Roster({ l }: { l: League }) {
         (lines ? (
           <>
             <div className="fx-actions">
-              <button onClick={() => edit((c, n) => (c.lines = bestLines(n, c)))}>
+              <button
+                aria-pressed={club.lines === null}
+                onClick={() => act((n) => setLines(n, null))}
+              >
                 Best lines
               </button>
               <span className="fx-muted">
-                Select a spot, then the player who takes it. Every change saves at once.
+                {club.lines
+                  ? "Saved lines. Choose Best lines to adjust automatically as players return."
+                  : "Automatic lines. Edit a spot to save your own lineup."}
                 {promisesNow(l).length > 0 && " Best lines keeps your promises."}
               </span>
             </div>
