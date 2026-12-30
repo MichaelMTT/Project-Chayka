@@ -1,3 +1,5 @@
+import { mainOf, isTryout } from "./affiliate.mts";
+import { affiliateIdentity } from "./affiliateClubs.mts";
 import { ageOf, clubOf } from "./core.mts";
 import { isYou, ageAt } from "./coach.mts";
 import { trait } from "./form.mts";
@@ -44,12 +46,39 @@ const colours = (l: League, clubId: string | null) => {
 };
 const key = (l: League, id: string) => `${l.config.seed} ${id}`;
 
-/** Generated players keep their portrait on becoming a pro, changing clubs or joining staff. */
-export function portraitOf(l: League, p: Player): Portrait | null {
+export type Sweater = Pick<Portrait, "field" | "trim">;
+
+/** The AHL view swaps the roster statuses. Read the actual assignment from the main career.
+ * Draft rights and Alpine placements without a recorded palette are not a team uniform. */
+export function playingTeam(l: League, p: Player) {
+  const main = mainOf(l);
+  if (l.level && isTryout(p.id) && p.status === "club") {
+    const team = l.clubs.find((c) => c.id === p.clubId);
+    return team ?? null;
+  }
+  const player = l.level ? main.players[p.id] : p;
+  if (!player?.contract || (player.status !== "club" && player.status !== "minors")) return null;
+  const club = main.clubs.find((c) => c.id === player.clubId);
+  if (!club) return null;
+  return player.status === "minors" ? { id: club.id, ...affiliateIdentity(main, club) } : club;
+}
+
+export function playerLook(
+  seed: string,
+  age: number,
+  colours: Sweater | null,
+  face: Look,
+): Portrait {
+  const look: Look = { ...face, wears: colours ? "Team sweater" : "Suit" };
+  return { look, age, ...(colours ? { field: colours.field, trim: colours.trim } : suitFor(seed)) };
+}
+
+/** Recorded games supply their own colours even when the player has since moved. */
+export function portraitOf(l: League, p: Player, game?: Sweater | null): Portrait | null {
   if (p.real || !says(l)) return null;
   const k = key(l, p.id),
     age = ageOf(l, p);
-  return { look: aged(lookOf(k), age, k), age, ...suitFor(k) };
+  return playerLook(k, age, game === undefined ? playingTeam(l, p) : game, aged(lookOf(k), age, k));
 }
 export function staffPortrait(l: League, s: Staff): Portrait | null {
   if (isYou(s) && l.coach)
@@ -59,7 +88,7 @@ export function staffPortrait(l: League, s: Staff): Portrait | null {
       ...colours(l, l.user),
     };
   const was = s.playerId ? l.players[s.playerId] : undefined;
-  if (was) return portraitOf(l, was);
+  if (was) return portraitOf(l, was, null);
   // Real head coaches came with their name in careers that do not say who is real.
   if (s.real || !says(l)) return null;
   const k = key(l, s.id),
