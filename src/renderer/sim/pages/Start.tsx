@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clubName, recordText2 } from "./text";
 import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
 import { ratingSummary } from "../franchise/localRatings.mts";
@@ -18,9 +18,8 @@ import { variations, type Variation } from "../franchise/variation.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import type { Config } from "../franchise/types.mts";
 import { longDate, clubOf, overall, roster, seasonLabel } from "../franchise/core.mts";
-import { canUseArt, useArt } from "../ui/art";
+import { useArt } from "../ui/art";
 import { Grid, Panel, Top } from "../ui/Layout";
-import { ArtFolder } from "../ui/ArtFolder";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Crest, Pick, Tabs } from "../ui/parts";
 import { Badge } from "../ui/PlayerCard";
@@ -29,12 +28,16 @@ import { Backups } from "../ui/Backups";
 import { askFirst, demo, enter, fail, remove, useFranchise } from "../ui/store";
 import { ownRules, ScenarioStart, starts } from "./Scenarios";
 import { BetaUpdates } from "../ui/BetaUpdates";
+import { SettingsPage } from "./SettingsPage";
 
 export function Start() {
   const art = useArt((s) => s.art);
   /** The start chosen for a new career, or null while the careers are listed */
   const [making, setMaking] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
   const [saved, setSaved] = useState<Saved[] | null>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const returningFromSettings = useRef(false);
   const importButton = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const read = () =>
@@ -47,7 +50,22 @@ export function Start() {
         fail(Error("Saved careers could not be read. " + String(e)));
       });
   useEffect(() => void read(), []);
+  useLayoutEffect(() => {
+    if (!settings && returningFromSettings.current) {
+      settingsButton.current?.focus({ preventScroll: true });
+      returningFromSettings.current = false;
+    }
+  }, [settings]);
   if (making) return <Create first={making} onBack={() => setMaking(null)} />;
+  if (settings)
+    return (
+      <SettingsPage
+        onBack={() => {
+          returningFromSettings.current = true;
+          setSettings(false);
+        }}
+      />
+    );
   return (
     <main className="work fx-page fx-start">
       <Top title="Project Chayka" note="Your careers are on this computer.">
@@ -68,6 +86,9 @@ export function Start() {
           }}
         >
           Play an exhibition
+        </button>
+        <button ref={settingsButton} onClick={() => setSettings(true)}>
+          Settings
         </button>
         <input
           ref={file}
@@ -157,10 +178,13 @@ export function Start() {
             )}
           </ul>
         </Panel>
-        <Grid rows="max-content minmax(0,1fr) max-content" className="fx-startside">
+        <Grid rows="max-content minmax(0,1fr)" className="fx-startside">
           <Panel title="What a career is">
             <ul className="fx-notes">
-              <li>Pick a club and run it: roster, lines, contracts, trades, scouting and staff.</li>
+              <li>
+                Choose a team to manage. Set its lineup, negotiate contracts and trades, and oversee
+                scouting and staff.
+              </li>
               <li>Simulate to the next game, or watch your games from the bench.</li>
               <li>An exhibition is one game to watch. Nothing is saved.</li>
             </ul>
@@ -179,11 +203,6 @@ export function Start() {
               ))}
             </ul>
           </Panel>
-          {canUseArt && (
-            <Panel title="Your own pictures">
-              <ArtFolder />
-            </Panel>
-          )}
         </Grid>
       </Grid>
     </main>
@@ -306,7 +325,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
         </p>
       )}
       <Grid cols="minmax(0,1.7fr) minmax(0,1.35fr)">
-        <Panel title="Choose your club">
+        <Panel title="Choose your team">
           <div className="fx-pickclub">
             {[0, 1, 2, 3].map((d) => (
               <fieldset key={d}>
@@ -339,7 +358,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
               </label>
               {!data && (
                 <Pick
-                  label="Clubs"
+                  label="Teams"
                   value={String(c.clubs)}
                   list={["8", "16", "24", "32"]}
                   onChange={(v) =>
@@ -366,12 +385,12 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                         });
                     }}
                   />{" "}
-                  Use the clubs and available players from my art folder
+                  Use the teams and available players from my artwork folder
                 </label>
               )}
-              {number("games", "Games per club")}
+              {number("games", "Games per team")}
               <Pick
-                label="Playoff clubs"
+                label="Playoff teams"
                 value={String(c.playoffClubs)}
                 list={["4", "8", "16"].filter((x) => +x <= config.clubs)}
                 onChange={(v) => put({ playoffClubs: +v })}
@@ -432,7 +451,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
             <div className="fx-form">
               <p className="fx-muted">
                 {data
-                  ? `${data.file.name}: ${data.file.clubs.length} clubs, ${data.file.players.length} players`
+                  ? `${data.file.name}: ${data.file.clubs.length} teams, ${data.file.players.length} players`
                   : teams
                     ? teams.length === 32 &&
                       teams.every((t) => t.current) &&
@@ -440,8 +459,8 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                       ? "NHL and AHL · Dec 27, 2026. PuckPedia cap hits and verified extensions where available. Opening cap gaps are club estimates. Missing deals, clauses and unrated players are simulated."
                       : `NHL, ${teams.length} teams, ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
                     : own && looks
-                      ? "Folder clubs with generated players."
-                      : "Original Project Chayka clubs and players."}
+                      ? "Teams from the artwork folder with generated players."
+                      : "Original Project Chayka teams and players."}
               </p>
               {teams && (
                 <>
