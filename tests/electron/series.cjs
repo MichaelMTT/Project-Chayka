@@ -57,6 +57,8 @@ localStorage.setItem("blue-line-match-playback",JSON.stringify({mode:"Instant"})
         await run(
           `const s=document.querySelector('select[aria-label="Advance the calendar"]');s.value="day";s.dispatchEvent(new Event("change",{bubbles:true}))`,
         );
+      // With recaps on, the champions page comes first.
+      if (recaps === "on") await run('await press("What happened to your club")');
       const read = () => run(`await until(()=>result().length===1);return result()[0].innerText`);
       const text = await read();
       assert.match(text, /Champions|Lost the final/);

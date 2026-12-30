@@ -33,6 +33,8 @@ Any game can be watched and coached from the bench, or simulated.
 
 ## Pages today
 
-Home, Inbox, Calendar, Roster (lines, tactics, instructions, matchups, affiliate, development, injuries), Contracts, Transactions, Scouting, Draft, League (standings, playoffs, statistics, affiliates, prospects, world juniors, clubs, history), Analytics, Staff, [Finances and Owner](FINANCES.md), Settings.
+Home, Inbox, Social (posts about the league by parody accounts), Calendar, Roster (players, development, injuries), Coaching (lines, ice time, tactics, instructions, captains), Contracts (payroll, extensions, restricted, unsigned picks, agents, league caps), Trades, Free agents (available, everyone, offer sheets, waivers), Draft (the class and scouts before it, the draft room during it), League (standings, playoffs, awards, clubs, other leagues, history), Statistics, Front office ([owner, finances](FINANCES.md) and staff), Settings. The list is `ui/pages.mts`.
+
+The NHL/AHL switch changes Home, Calendar, Roster, Coaching, League and Statistics. Each club keeps its own lines, results, playoff bracket and player statistics. The affiliate follows its parent’s tactics until you set its own. Contracts and trades cover the whole organization.
 
 What players of other games like and dislike is in [PLAYER_FEEDBACK](PLAYER_FEEDBACK.md), and the words we use in [HOCKEY_TERMS](HOCKEY_TERMS.md).

@@ -40,7 +40,7 @@ test("every club gets a captain and two alternates, never a goalie, and the user
       if (p.position !== "G") assert.ok(x.leadership(l, p).score <= best);
   }
   const told = l.news.find((n) => n.title === "Your staff named a captain");
-  assert.deepEqual(x.subjectOf(l, told).tab, "Leaders");
+  assert.deepEqual(x.subjectOf(l, told).tab, "Captains");
   assert.equal(x.letterOf(l, l.players[mine(x, l).captain]), "C");
   // Nothing changes while everybody stays.
   const before = JSON.stringify(l.clubs.map((c) => c.leaders));

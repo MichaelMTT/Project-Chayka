@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   ageOf,
   clubName,
@@ -28,6 +28,7 @@ import {
   natureOf,
   natures,
 } from "../franchise/morale.mts";
+import { rumorOf } from "../franchise/rumors.mts";
 import { teamOf } from "../franchise/world.mts";
 import { faceOf } from "../franchise/art.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
@@ -37,7 +38,7 @@ import type { CareerTotal, League, Player, SeasonLine } from "../franchise/types
 import { useArt } from "../ui/art";
 import { Grid, Panel } from "../ui/Layout";
 import { Jersey } from "../ui/Jersey";
-import { Crest, Empty, Flag, Points } from "../ui/parts";
+import { Crest, Empty, Flag, Points, Tabs } from "../ui/parts";
 import { known, placeText, Portrait, Radar, Ring, Skills } from "../ui/PlayerCard";
 import { peakYears } from "../franchise/peaks.mts";
 import { PeakList } from "../ui/Peaks";
@@ -61,8 +62,19 @@ import { Person, span } from "../ui/bits";
 import { Outside } from "./World";
 import { Peers } from "./ProspectBoard";
 import { recallKey } from "./RecallAdvice";
+import { affiliateView } from "../franchise/affiliate.mts";
 
-export function PlayerPage({ l, p }: { l: League; p: Player }) {
+const views = ["Overview", "Statistics", "Personality"] as const;
+
+export function PlayerPage({
+  l,
+  p,
+  first = "Overview",
+}: {
+  l: League;
+  p: Player;
+  first?: (typeof views)[number];
+}) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   const pool = p.status === "pool";
   const { seen, now, ceiling, peak, confidence } = known(l, p);
@@ -88,7 +100,11 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       s,
       farm: false,
     })),
-    ...[l.affiliate.stats[p.id], ...[...(p.minors ?? [])].reverse()].map((s) => ({
+    ...[
+      l.affiliate.playoffStats[p.id],
+      l.affiliate.stats[p.id],
+      ...[...(p.minors ?? [])].reverse(),
+    ].map((s) => ({
       s,
       farm: true,
     })),
@@ -97,7 +113,8 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     [
       ["Career", p.totals?.regular],
       ["Career playoffs", p.totals?.playoffs],
-      ["Career affiliate", p.totals?.affiliate],
+      ["Career AHL", p.totals?.affiliate],
+      ["Career AHL playoffs", p.totals?.affiliatePlayoffs],
     ] as [string, CareerTotal | undefined][]
   ).filter((x): x is [string, CareerTotal] => !!x[1]);
   const cells = (s: SeasonLine | CareerTotal) =>
@@ -125,6 +142,10 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         ]
     ).map((v, i) => <td key={i}>{v}</td>);
   const where = placeText(l, p);
+  // A prospect or a retired player has too little for tabs.
+  const signed = p.status === "club" || p.status === "minors";
+  const [tab, show] = useState(first);
+  const view = pool ? "Overview" : tab;
   const art = useArt((s) => s.art);
   const photo = !!art && !!faceOf(art, p);
   const bio: [string, ReactNode][] = [
@@ -172,7 +193,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   if (p.estimatedRating) facts.push(["Starting ratings", "Estimated from age and roster role"]);
   if (p.contract?.openingHit !== undefined)
     facts.push([
-      "Dec 27, 2026",
+      "Real contract",
       p.contract.openingHit === 0
         ? "Simulated contract"
         : "PuckPedia $" +
@@ -220,6 +241,12 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
     facts.unshift([
       letter === "C" ? "Captain" : "Alternate captain",
       `${leadership(l, p).word} leader${letter === "C" && club?.leaders?.since ? `, since ${shortDate(club.leaders.since)} ${club.leaders.since.slice(0, 4)}` : ""}`,
+    ]);
+  const rumor = rumorOf(l, p);
+  if (rumor && !p.request)
+    facts.unshift([
+      "Rumor",
+      `${rumor.kind === "shopped" ? "The club takes calls, insiders say" : `The player ${rumor.why}, insiders say`}, ${shortDate(rumor.date)}`,
     ]);
   if (p.request)
     facts.unshift(["Trade request", `${p.request.reason}, ${shortDate(p.request.date)}`]);
@@ -289,7 +316,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
             </button>
             <button
               onClick={() => {
-                openPage("Roster", "Affiliate");
+                openPage("Roster", "Players", "AHL");
                 keep(recallKey, p.id);
               }}
             >
@@ -321,6 +348,14 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           >
             Renounce rights
           </Sure>
+        )}
+        {!pool && (
+          <Tabs
+            label="Player"
+            list={signed ? views : views.slice(0, 2)}
+            value={view}
+            onChange={show}
+          />
         )}
       </div>
       <header className="fx-card" style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}>
@@ -379,111 +414,117 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         )}
       </header>
       <Grid
-        rows={pool ? "minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)"}
-        cols={offers ? "minmax(0,1fr) minmax(17rem,22%)" : undefined}
+        rows={pool || view !== "Overview" ? "minmax(0,1fr)" : "minmax(0,1fr) 7.6rem"}
+        className={pool || view !== "Overview" ? "fx-onerow" : ""}
+        cols={offers && view !== "Statistics" ? "minmax(0,1fr) minmax(18rem,26%)" : undefined}
       >
-        {offers && (
+        {offers && view !== "Statistics" && (
           <Panel label="Contract negotiations" className="fx-offerbox">
             <Talks key={p.id + p.contract?.years} l={l} p={p} />
             <PlayerPlan key={p.id} l={l} p={p} />
           </Panel>
         )}
-        <div className="fx-grid fx-flowcols">
-          {(facts.length > 0 || (!pool && p.status !== "retired")) && (
-            <Panel title="Details">
-              <dl className="fx-facts">
-                {facts.map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              {!pool && p.status !== "retired" && (
-                <>
-                  <h3>Abilities</h3>
-                  {p.abilities?.length ? (
-                    <dl className="fx-facts fx-gifts">
-                      {p.abilities.map((a) => (
-                        <div key={a.key}>
-                          <dt>
-                            <b>{abilities[a.key].name}</b>
-                            {abilities[a.key].about}
-                          </dt>
-                          <dd data-tier={a.tier}>{tierNames[a.tier]}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : (
-                    <Empty>None yet. A strong season or an award can earn one.</Empty>
-                  )}
-                </>
-              )}
-            </Panel>
-          )}
-          <Panel
-            title={pool ? "Beside the prospects ranked around them" : "Ratings"}
-            className={pool ? undefined : goalie ? undefined : "fx-ratingbox fx-double"}
+        {view !== "Statistics" && (
+          <div
+            className={view === "Overview" && !pool ? "fx-grid fx-about" : "fx-grid fx-flowcols"}
           >
-            {pool ? (
-              <Peers l={l} p={p} />
-            ) : (
-              <div className="fx-ratings">
-                {!goalie && <Radar p={p} />}
-                <Skills p={p} />
-              </div>
+            {view === "Overview" && facts.length > 0 && (
+              <Panel title="Details">
+                <dl className="fx-facts">
+                  {facts.map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Panel>
             )}
-          </Panel>
+            {view === "Overview" && (
+              <Panel
+                title={pool ? "Beside the prospects ranked around them" : "Ratings"}
+                className={pool ? undefined : goalie ? undefined : "fx-ratingbox fx-double"}
+              >
+                {pool ? (
+                  <Peers l={l} p={p} />
+                ) : (
+                  <div className="fx-ratings">
+                    {!goalie && <Radar p={p} />}
+                    <Skills p={p} />
+                  </div>
+                )}
+              </Panel>
+            )}
 
-          {(p.status === "club" || p.status === "minors") && (
-            <Panel title="Morale">
-              <p>
-                <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100, heading for{" "}
-                {moraleGoal(mood)}. It changes every Monday.
-              </p>
-              <p className="fx-muted">
-                {natureOf(p)}: {natures[natureOf(p)]}
-              </p>
-              <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
-              {mood.map(
-                (r) =>
-                  r.note && (
-                    <p key={r.label} className="fx-muted">
-                      {r.note}
-                    </p>
-                  ),
-              )}
-              {mine && mood.some((r) => r.help) && (
-                <p className="fx-muted">
-                  What helps: {[...new Set(mood.flatMap((r) => r.help ?? []))].join(" ")}
+            {view === "Personality" && (
+              <Panel title="Morale">
+                <p>
+                  <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100, heading for{" "}
+                  {moraleGoal(mood)}. It changes every Monday.
                 </p>
-              )}
-              {close.length > 0 && (
-                <>
-                  <h3>Closest teammates</h3>
-                  <ul className="fx-close">
-                    {close.map((f) => (
-                      <li key={f.id}>
-                        <Person l={l} id={f.id} />
-                        <span className="fx-muted">{f.why.join(", ")}</span>
-                      </li>
+                <p className="fx-muted">
+                  {natureOf(p)}: {natures[natureOf(p)]}
+                </p>
+                <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
+                {mood.map(
+                  (r) =>
+                    r.note && (
+                      <p key={r.label} className="fx-muted">
+                        {r.note}
+                      </p>
+                    ),
+                )}
+                {mine && mood.some((r) => r.help) && (
+                  <p className="fx-muted">
+                    What helps: {[...new Set(mood.flatMap((r) => r.help ?? []))].join(" ")}
+                  </p>
+                )}
+              </Panel>
+            )}
+            {view === "Personality" && (
+              <Panel title="Abilities">
+                {p.abilities?.length ? (
+                  <dl className="fx-facts fx-gifts">
+                    {p.abilities.map((a) => (
+                      <div key={a.key}>
+                        <dt>
+                          <b>{abilities[a.key].name}</b>
+                          {abilities[a.key].about}
+                        </dt>
+                        <dd data-tier={a.tier}>{tierNames[a.tier]}</dd>
+                      </div>
                     ))}
-                  </ul>
-                </>
-              )}
-            </Panel>
-          )}
+                  </dl>
+                ) : (
+                  <Empty>None yet. A strong season or an award can earn one.</Empty>
+                )}
+                {close.length > 0 && (
+                  <>
+                    <h3>Closest teammates</h3>
+                    <ul className="fx-close">
+                      {close.map((f) => (
+                        <li key={f.id}>
+                          <Person l={l} id={f.id} />
+                          <span className="fx-muted">{f.why.join(", ")}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </Panel>
+            )}
 
-          {l.config.commissioner && p.contract && (
-            <Panel label="Clause">
-              <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />
-            </Panel>
-          )}
-          {pool && <Outside l={l} p={p} />}
-        </div>
-        {!pool && (
-          <div className="fx-grid fx-flowcols">
-            {!pool && (
+            {view === "Personality" && l.config.commissioner && p.contract && (
+              <Panel label="Clause">
+                <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />
+              </Panel>
+            )}
+            {pool && <Outside l={l} p={p} />}
+          </div>
+        )}
+        {!pool && view !== "Personality" && (
+          <div className="fx-grid fx-flowcols fx-numbers">
+            {view === "Statistics" && (
               <Panel title="Development" className="fx-devbox">
                 <svg
                   viewBox="0 0 300 130"
@@ -559,12 +600,21 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                 </svg>
               </Panel>
             )}
-            {(l.scouting.peaks?.[p.id] || drafted) && (
+            {view === "Statistics" && (l.scouting.peaks?.[p.id] || drafted) && (
               <Panel title="Staff estimates" className="fx-peakbox">
                 <PeakList l={l} p={p} />
               </Panel>
             )}
-            <Panel title="Statistics" className="fx-double">
+            <Panel
+              title="Statistics"
+              className="fx-double"
+              more={
+                view === "Overview" &&
+                lines.length + totals.length > 1 && (
+                  <button onClick={() => show("Statistics")}>Every season</button>
+                )
+              }
+            >
               {lines.length || totals.length ? (
                 <div className="sheet fx-sheet">
                   <table>
@@ -585,19 +635,19 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {lines.map(({ s, farm }) => (
+                      {(view === "Overview" ? lines.slice(0, 1) : lines).map(({ s, farm }) => (
                         <tr key={s.season + String(s.playoffs) + farm}>
                           <td>
                             {seasonLabel(s.season)}
                             {s.playoffs && " playoffs"}
-                            {farm && " affiliate"}
+                            {farm && " AHL"}
                           </td>
-                          <td data-text>{clubOf(l, s.clubId)?.short}</td>
+                          <td data-text>{clubOf(farm ? affiliateView(l) : l, s.clubId)?.short}</td>
                           <td>{s.gp}</td>
                           {cells(s)}
                         </tr>
                       ))}
-                      {totals.map(([label, t]) => (
+                      {(view === "Overview" ? [] : totals).map(([label, t]) => (
                         <tr key={label}>
                           <td>
                             {label}, {t.seasons} season{t.seasons > 1 && "s"}{" "}
@@ -618,7 +668,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
                 <Empty>No games yet.</Empty>
               )}
             </Panel>
-            <Outside l={l} p={p} />
+            {(view === "Statistics" || !lines.length) && <Outside l={l} p={p} />}
           </div>
         )}
       </Grid>

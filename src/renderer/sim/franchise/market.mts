@@ -46,6 +46,7 @@ import {
 import { feelTrade, recentlyTraded } from "./friends.mts";
 import { awardsOf, form, service, titles, trait } from "./form.mts";
 import { newStart } from "./morale.mts";
+import { isShopped, rumorRules } from "./rumors.mts";
 import {
   addCondition,
   badTerms,
@@ -635,6 +636,8 @@ export function callUp(l: League, playerId: string) {
   const p = l.players[playerId];
   if (p.clubId !== l.user || p.status !== "minors")
     throw Error("That player is not with your affiliate.");
+  if (!healthy(l, p))
+    throw Error(`${p.name} is hurt. An injured player stays with the affiliate until healthy.`);
   const cap = payroll(l, l.user);
   if (cap.count >= l.config.roster) throw Error("Your roster is full.");
   if (hit(p) > cap.space + Math.max(0, hit(p) - buried))
@@ -727,6 +730,8 @@ export function youthBias(l: League, id: string) {
 /** Whether a GM shops the player voluntarily. Unsolicited offers always get a price. */
 export function availableForTrade(l: League, p: Player) {
   if (!l.config.nhlRules || p.clubId === l.user || p.request || !p.clubId) return true;
+  // A club that quietly takes calls does so for anyone, also for a star.
+  if (isShopped(l, p)) return true;
   if (l.config.clubIdentity) {
     const age = ageOf(l, p);
     if (age <= 24 && (overall(p) >= 84 || p.potential >= 87 - 2 * youthBias(l, p.clubId)))
@@ -764,6 +769,7 @@ export function playerValue(l: League, p: Player, forClub: string | null, cost =
     }
   }
   if (forClub !== null && p.request) value *= 0.85;
+  else if (forClub !== null && p.clubId === forClub && isShopped(l, p)) value *= rumorRules.price;
   return Math.max(0, value);
 }
 function pickPreference(l: League, forClub: string | null) {

@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { matches } from "../ui/find";
 import { askToWaive, clauseStops } from "../franchise/clauses.mts";
 import {
   ageOf,
@@ -14,8 +13,6 @@ import {
 import { termChoices, termsText } from "../franchise/conditions.mts";
 import {
   draftInventory,
-  talksWith,
-  claim,
   counter,
   dealText,
   judge,
@@ -24,25 +21,18 @@ import {
   trade,
   tradeBlock,
   toggleBlock,
-  needsWaivers,
   type Fix,
   type Verdict,
 } from "../franchise/market.mts";
 import { rivalOf, rivalText } from "../franchise/rivals.mts";
+import { roleAt } from "../franchise/tradeRole.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
-import {
-  basicCols,
-  ClubCell,
-  clubCol,
-  dealCols,
-  nameCol,
-  potentialCol,
-  TalkButton,
-} from "../ui/bits";
+import { basicCols, ClubCell, clubCol, nameCol } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Room } from "../ui/Room";
-import { Crest, Empty, Face, Pick, Rating, Tabs } from "../ui/parts";
-import { Badge, PlayerList, Spotlight } from "../ui/PlayerCard";
+import { ClubMenu } from "../ui/ClubMenu";
+import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
+import { Badge, Spotlight } from "../ui/PlayerCard";
 import {
   act,
   fail,
@@ -55,25 +45,36 @@ import {
   useTab,
 } from "../ui/store";
 import { atPosition, listedPositions } from "../franchise/positions.mts";
-import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
+import {
+  byAge,
+  byClub,
+  byContract,
+  byHit,
+  byPosition,
+  byRole,
+  byWord,
+  inBudget,
+  matches,
+  type Kit,
+} from "../franchise/filters.mts";
+import { FilterBar, FilterTable, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { Table } from "../ui/Table";
-import { OfferSheets } from "./Restricted";
 
-const tabs = ["Trade", "Offers", "Free agents", "Offer sheets", "Waivers", "Log"] as const;
-type Row = { p: Player };
-export function Transactions({ l }: { l: League }) {
-  const [tab, setTab] = useTab("Transactions", tabs);
+import { tabsOf } from "../ui/pages.mts";
+const tabs = tabsOf.Trades;
+export function Trades({ l }: { l: League }) {
+  const [tab, setTab] = useTab("Trades", tabs);
   const saved = useFranchise((s) => s.draft);
   const draft = useMemo(() => saved ?? freshDeal(l), [saved, l]);
   return (
     <main className="work fx-page">
       <Top
-        title="Transactions"
+        title="Trades"
         note={`${money(payroll(l, l.user).space)} cap space, ${payroll(l, l.user).count} of ${l.config.roster} players`}
         tabs={
           <Tabs
-            label="Transactions"
-            list={tabs}
+            label="Trades"
+            list={l.conditions.length ? tabs : tabs.filter((t) => t !== "Conditional picks")}
             value={tab}
             onChange={setTab}
             names={l.offers.length ? { Offers: `Offers (${l.offers.length})` } : undefined}
@@ -106,103 +107,88 @@ export function Transactions({ l }: { l: League }) {
           </Panel>
         </Grid>
       )}
-      {tab === "Free agents" && <FreeAgents l={l} />}
-      {tab === "Offer sheets" && <OfferSheets l={l} />}
-      {tab === "Waivers" && (
-        <Grid
-          cols="minmax(0,1fr)"
-          rows={l.waivers.length ? "minmax(0,1fr) minmax(0,1.15fr)" : "7rem minmax(0,1fr)"}
-        >
-          <Panel title="On waivers today">
-            <Table
-              label="Waivers"
-              rows={l.waivers.map((w) => ({ p: l.players[w.playerId], w }))}
-              id={(r) => r.p.id}
-              empty="Nobody is on waivers today."
-              cols={[
-                nameCol(l),
-                clubCol(l),
-                ...basicCols<Row & { w: League["waivers"][number] }>(l),
-                ...dealCols<Row & { w: League["waivers"][number] }>(),
-                {
-                  key: "claim",
-                  label: "",
-                  value: () => null,
-                  show: (r) =>
-                    r.w.clubId === l.user ? (
-                      <span className="fx-muted">Yours. Settles tomorrow</span>
-                    ) : (
-                      <button onClick={() => act((x) => claim(x, r.p.id))}>
-                        {r.w.claims.includes(l.user) ? "Withdraw claim" : "Claim"}
-                      </button>
-                    ),
-                },
-              ]}
-            />
-          </Panel>
-          <Grid cols="minmax(0,1.6fr) minmax(0,1fr)">
-            <Panel title="Your players another club could claim">
-              <Exposed l={l} />
-            </Panel>
-            <Panel title="Latest on the wire">
-              <Wire l={l} />
-            </Panel>
-          </Grid>
-        </Grid>
-      )}
-      {tab === "Trade" && l.conditions.length > 0 && (
-        <section className="fx-kept">
-          <h2>Conditional picks</h2>
-          <ul className="fx-list">
-            {l.conditions.map((c) => (
-              <li key={c.id}>
-                <span>
-                  {pickLabel(
-                    l,
-                    l.picks.find((k) => k.id === c.pick)!,
-                  )}
-                </span>
-                <span>
-                  {clubOf(l, c.from).short} to {clubOf(l, c.to).short}, {termsText(l, c)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {tab === "Log" && (
+      {tab === "Conditional picks" && (
         <Table
-          label="Transaction log"
-          empty="No moves yet."
-          rows={l.moves.map((m, i) => ({ ...m, i }))}
-          id={(r) => String(r.i)}
+          label="Conditional picks"
+          empty="No pick depends on anything now."
+          rows={l.conditions}
+          id={(c) => c.id}
           cols={[
             {
-              key: "date",
-              label: "Date",
+              key: "pick",
+              label: "Pick",
               text: true,
-              value: (r) => r.date,
-              show: (r) => shortDate(r.date),
+              value: (c) =>
+                pickLabel(
+                  l,
+                  l.picks.find((k) => k.id === c.pick)!,
+                ),
             },
-            { key: "kind", label: "Type", text: true, value: (r) => r.kind },
             {
-              key: "clubs",
-              label: "Clubs",
+              key: "from",
+              label: "From",
               text: true,
-              value: (r) => r.clubs.map((c) => clubOf(l, c).short).join(", "),
-              show: (r) => (
-                <span className="fx-pair">
-                  {r.clubs.map((c, i) => (
-                    <ClubCell key={i} l={l} id={c} />
-                  ))}
-                </span>
-              ),
+              value: (c) => clubOf(l, c.from).short,
+              show: (c) => <ClubCell l={l} id={c.from} full />,
             },
-            { key: "text", label: "Details", text: true, value: (r) => r.text },
+            {
+              key: "to",
+              label: "To",
+              text: true,
+              value: (c) => clubOf(l, c.to).short,
+              show: (c) => <ClubCell l={l} id={c.to} full />,
+            },
+            { key: "terms", label: "Condition", text: true, value: (c) => termsText(l, c) },
           ]}
         />
       )}
+      {tab === "Log" && <Log l={l} />}
     </main>
+  );
+}
+/** Everything clubs did, by kind and club */
+function Log({ l }: { l: League }) {
+  const rows = l.moves.map((m, i) => ({ ...m, i }));
+  type R = (typeof rows)[number];
+  const f = useFilter<R>("Log", rows, {
+    search: (r) => r.text,
+    facets: [byWord("kind", "Type", "All moves", rows, (r) => r.kind), byClub(l, (r) => r.clubs)],
+  });
+  return (
+    <div className="fx-fill">
+      <FilterBar of={f} what={["move", "moves"]} hint="Find a name" />
+      <Table
+        label="Transaction log"
+        filter={f.mark}
+        empty={<NoneLeft of={f} empty="No moves yet." />}
+        rows={f.rows}
+        id={(r) => String(r.i)}
+        cols={[
+          {
+            key: "date",
+            label: "Date",
+            text: true,
+            value: (r) => r.date,
+            show: (r) => shortDate(r.date),
+          },
+          { key: "kind", label: "Type", text: true, value: (r) => r.kind },
+          {
+            key: "clubs",
+            label: "Clubs",
+            text: true,
+            value: (r) => r.clubs.map((c) => clubOf(l, c).short).join(", "),
+            show: (r) => (
+              <span className="fx-pair">
+                {r.clubs.map((c, i) => (
+                  <ClubCell key={i} l={l} id={c} />
+                ))}
+              </span>
+            ),
+          },
+          { key: "text", label: "Details", text: true, value: (r) => r.text },
+        ]}
+      />
+    </div>
   );
 }
 function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d: Deal) => void }) {
@@ -243,8 +229,40 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const verdict = judge(l, clean);
   const some = clean.players.flat().length + clean.picks.flat().length > 0;
   const [tip, setTip] = useState("");
-  const filters = [usePosition("Trade home"), usePosition("Trade away")];
-  const [find, setFind] = useState(["", ""]);
+  const offered = useMemo(() => new Set(tradeBlock(l).map((x) => x.p.id)), [l]);
+  const assets = (i: 0 | 1) =>
+    Object.values(l.players)
+      .filter((p) => p.clubId === clean.clubs[i] && ["club", "minors", "rights"].includes(p.status))
+      .map((p) => ({ p }));
+  const kitFor = (i: 0 | 1): Kit<{ p: Player }> => ({
+    search: nameOfRow,
+    facets: [byPosition(), byAge(l), byHit(), byContract()],
+    quick: [
+      i
+        ? {
+            key: "block",
+            name: "Available",
+            title: "Their club would trade them",
+            fits: (r) => offered.has(r.p.id),
+          }
+        : {
+            key: "block",
+            name: "On your block",
+            title: "Players you put on the trade block",
+            fits: (r) => l.block.includes(r.p.id),
+          },
+      {
+        key: "wants",
+        name: "Wants a trade",
+        title: "Asked to leave the club",
+        fits: (r) => !!r.p.request,
+      },
+    ],
+  });
+  const filters = [
+    useFilter("Trade home", assets(0), kitFor(0)),
+    useFilter("Trade away", assets(1), kitFor(1)),
+  ];
   /** The player under the pointer, whose card is shown */
   const [seen, setSeen] = useState("");
   const shown =
@@ -255,6 +273,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     ];
   /** Before a player is chosen, the best one they have */
   const best = roster(l, clean.clubs[1]).sort((a, b) => overall(b) - overall(a))[0];
+  const [orderOf, setOrder] = useState<Order[]>(["Best first", "Best first"]);
   const [kind, setKind] = useState<Kind[]>(["Everything", "Everything"]);
   const fix = (f: Fix) => {
     if (f.kind === "move") return onChange({ ...clean, moves: { ...clean.moves, [f.id]: f.to } });
@@ -275,156 +294,162 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     setTip("");
     onChange(next);
   };
+  const side = (i: 0 | 1) => {
+    const club = clubOf(l, clean.clubs[i]),
+      cap = payroll(l, club.id);
+    const category = kind[i],
+      rival = rivalOf(l, club.id);
+    const { rows: pickRows, years } = draftInventory(l, club.id);
+    const f = filters[i],
+      by = orderOf[i];
+    const place = { Roster: "club", Affiliate: "minors", "Unsigned rights": "rights" } as const;
+    const inPlace = (p: Player) =>
+      category === "Everything" || (category !== "Picks" && p.status === place[category]);
+    const fits = f.rows.map((r) => r.p).filter(inPlace);
+    // Whoever is in the trade stays in sight.
+    const list = [
+      ...fits,
+      ...clean.players[i].map((id) => l.players[id]).filter((p) => !fits.includes(p)),
+    ].sort((a, b) => inOrder(l, by, a, b) || overall(b) - overall(a));
+    const picks = pickRows.filter(
+      ({ k, label, reason }) =>
+        clean.picks[i].includes(k.id) ||
+        ((category === "Picks" ||
+          (category === "Everything" && !reason && f.active.every((a) => a.key === "search"))) &&
+          matches(label + " " + reason, f.picked.search ?? "")),
+    );
+    return (
+      <section key={i} className="fx-panel">
+        <header>
+          <Crest club={club} size={64} />
+          {i ? (
+            <ClubMenu
+              l={l}
+              value={club.id}
+              onChange={(id) => {
+                setSeen("");
+                setTip("");
+                onChange({
+                  ...clean,
+                  clubs: [l.user, id],
+                  players: [clean.players[0], []],
+                  picks: [clean.picks[0], []],
+                });
+              }}
+            />
+          ) : (
+            <h2>{clubName(club)}</h2>
+          )}
+          <span className="fx-muted">
+            {club.plan}. {money(cap.space)} space, {cap.count} players
+            {rival && `. ${rivalText(rival)}.`}
+          </span>
+        </header>
+        <FilterBar
+          of={
+            category === "Picks"
+              ? { ...f, kit: { search: f.kit.search }, rows: [], active: [], total: 0 }
+              : { ...f, rows: fits.map((p) => ({ p })), total: assets(i).length }
+          }
+          hint="Search"
+          label={`Filters for ${clubName(club)}`}
+          end={
+            category !== "Picks" && (
+              <Pick
+                label={`Order for ${clubName(club)}`}
+                hide
+                value={by}
+                list={orders}
+                onChange={(v) => setOrder(i ? [orderOf[0], v] : [v, orderOf[1]])}
+              />
+            )
+          }
+        >
+          <Pick
+            label={`Show for ${clubName(club)}`}
+            hide
+            value={kind[i]}
+            list={kinds}
+            onChange={(v) => setKind(i ? [kind[0], v] : [v, kind[1]])}
+          />
+        </FilterBar>
+        <div
+          className="fx-assets fx-panel-body"
+          tabIndex={0}
+          role="group"
+          aria-label={`${clubName(club)} players and picks`}
+        >
+          {!list.length && !picks.length && category !== "Picks" && (
+            <Empty>
+              <NoneLeft of={f} empty="Nobody here." />
+            </Empty>
+          )}
+          {list.map((p) => (
+            <label
+              key={p.id}
+              title={dealText(l, p)}
+              onMouseEnter={() => !clean.players.flat().length && setSeen(p.id)}
+              onFocus={() => setSeen(p.id)}
+            >
+              <input
+                type="checkbox"
+                checked={clean.players[i].includes(p.id)}
+                onChange={() => toggle("players", i, p.id)}
+              />
+              <Rating v={overall(p)} />
+              <Badge l={l} p={p} size="big" />
+              <span>{p.name}</span>
+              <em
+                title={`Where ${p.name} would rank by overall at ${clubName(clubOf(l, clean.clubs[1 - i]))}. It is not a trade value.`}
+              >
+                {roleAt(l, p, clean.clubs[1 - i]).text}
+              </em>
+              <small>
+                {listedPositions(p)}, {ageOf(l, p)}
+                {p.contract ? `, ${money(hit(p))} × ${p.contract.years}` : ", unsigned"}
+                {p.request
+                  ? ", wants a trade"
+                  : clauseStops(l, p, clean.clubs[1 - i])
+                    ? ", must agree"
+                    : p.status === "minors"
+                      ? ", affiliate"
+                      : ""}
+              </small>
+            </label>
+          ))}
+          {category === "Picks" && <p className="fx-muted">Drafts on file: {years.join(", ")}</p>}
+          {picks.map(({ k, label, reason }) => (
+            <label key={k.id}>
+              <input
+                type="checkbox"
+                disabled={!!reason && !clean.picks[i].includes(k.id)}
+                checked={clean.picks[i].includes(k.id)}
+                onChange={() => toggle("picks", i, k.id)}
+              />
+              <span>
+                {label}
+                {reason && <small> · {reason}</small>}
+              </span>
+            </label>
+          ))}
+        </div>
+      </section>
+    );
+  };
   return (
     <div className="fx-trade">
-      {([0, 1] as const).map((i) => {
-        const club = clubOf(l, clean.clubs[i]),
-          cap = payroll(l, club.id);
-        const category = kind[i],
-          rival = rivalOf(l, club.id);
-        const { rows: pickRows, years } = draftInventory(l, club.id);
-        const eligible = (p: Player) =>
-          atPosition(p, filters[i].value) &&
-          matches(p.name, find[i]) &&
-          (category === "Everything" ||
-            p.status ===
-              { Roster: "club", Affiliate: "minors", "Unsigned rights": "rights", Picks: "" }[
-                category
-              ]);
-        const list = Object.values(l.players)
-          .filter(
-            (p) =>
-              p.clubId === club.id &&
-              ["club", "minors", "rights"].includes(p.status) &&
-              (clean.players[i].includes(p.id) || eligible(p)),
-          )
-          .sort((a, b) => overall(b) - overall(a));
-        const matchesCount = list.filter(eligible).length;
-        return (
-          <section key={i} className="fx-panel">
-            <header>
-              <Crest club={club} size={40} />
-              {i ? (
-                <Pick
-                  label="Trade with"
-                  hide
-                  value={club.id}
-                  list={l.clubs.filter((c) => c.id !== l.user).map((c) => c.id)}
-                  names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
-                  onChange={(id) => {
-                    setSeen("");
-                    setTip("");
-                    onChange({
-                      ...clean,
-                      clubs: [l.user, id],
-                      players: [clean.players[0], []],
-                      picks: [clean.picks[0], []],
-                    });
-                  }}
-                />
-              ) : (
-                <h2>{clubName(club)}</h2>
-              )}
-              <span className="fx-muted">
-                {club.plan}. {money(cap.space)} space, {cap.count} players
-                {rival && `. ${rivalText(rival)}.`}
-              </span>
-            </header>
-            <div className="fx-actions">
-              <input
-                type="search"
-                aria-label={`Search ${clubName(club)}`}
-                placeholder="Search"
-                value={find[i]}
-                onChange={(e) => setFind(i ? [find[0], e.target.value] : [e.target.value, find[1]])}
-              />
-              <Pick
-                label={`Show for ${clubName(club)}`}
-                hide
-                value={kind[i]}
-                list={kinds}
-                onChange={(v) => setKind(i ? [kind[0], v] : [v, kind[1]])}
-              />
-              {kind[i] !== "Picks" && (
-                <>
-                  <PositionPick {...filters[i]} compact label={"Position for " + clubName(club)} />
-                  <small aria-live="polite">
-                    {matchesCount} {matchesCount === 1 ? "player" : "players"}
-                  </small>
-                </>
-              )}
-            </div>
-            <div
-              className="fx-assets fx-panel-body"
-              tabIndex={0}
-              role="group"
-              aria-label={`${clubName(club)} players and picks`}
-            >
-              {list.map((p) => (
-                <label
-                  key={p.id}
-                  title={dealText(l, p)}
-                  onMouseEnter={() => !clean.players.flat().length && setSeen(p.id)}
-                  onFocus={() => setSeen(p.id)}
-                >
-                  <input
-                    type="checkbox"
-                    checked={clean.players[i].includes(p.id)}
-                    onChange={() => toggle("players", i, p.id)}
-                  />
-                  <Rating v={overall(p)} />
-                  <span>
-                    <Face p={p} size={40} />
-                    {p.name}
-                  </span>
-                  <small>
-                    {listedPositions(p)}, {ageOf(l, p)}
-                    {p.contract ? `, ${money(hit(p))} × ${p.contract.years}` : ", unsigned"}
-                    {p.request
-                      ? ", wants a trade"
-                      : clauseStops(l, p, clean.clubs[1 - i])
-                        ? ", must agree"
-                        : p.status === "minors"
-                          ? ", affiliate"
-                          : ""}
-                  </small>
-                </label>
-              ))}
-              {category === "Picks" && (
-                <p className="fx-muted">Drafts on file · {years.join(" · ")}</p>
-              )}
-              {pickRows
-                .filter(
-                  ({ k, label, reason }) =>
-                    clean.picks[i].includes(k.id) ||
-                    ((category === "Picks" ||
-                      (category === "Everything" && !reason && filters[i].value === "All")) &&
-                      matches(label + " " + reason, find[i])),
-                )
-                .map(({ k, label, reason }) => (
-                  <label key={k.id}>
-                    <input
-                      type="checkbox"
-                      disabled={!!reason && !clean.picks[i].includes(k.id)}
-                      checked={clean.picks[i].includes(k.id)}
-                      onChange={() => toggle("picks", i, k.id)}
-                    />
-                    <span>
-                      {label}
-                      {reason && <small> · {reason}</small>}
-                    </span>
-                  </label>
-                ))}
-            </div>
-          </section>
-        );
-      })}
+      {side(0)}
       <div className="fx-fill">
         <section className="fx-panel fx-verdict-box">
           <h2>Proposal</h2>
           <div className="fx-panel-body fx-verdict">
             <Terms l={l} d={clean} onChange={onChange} />
-            {!some && <Empty>Tick players and picks on both sides to build a trade.</Empty>}
+            {!some && (
+              <Empty>
+                Choose players and picks on both sides. The words beside a name say where the player
+                would rank at the other club.
+              </Empty>
+            )}
             {some && (
               <>
                 <div className="fx-interest">
@@ -472,6 +497,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             >
               Complete trade
             </button>
+            {!verdict.ok && some && <span className="fx-why">{verdict.text}</span>}
             <button
               disabled={!some || verdict.ok || verdict.problems.length > 0}
               onClick={() => {
@@ -495,9 +521,18 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
         </section>
         {(shown ?? best) && <Spotlight l={l} p={shown ?? best} />}
       </div>
+      {side(1)}
     </div>
   );
 }
+const orders = ["Best first", "Youngest first", "Cheapest first", "Most expensive first"] as const;
+type Order = (typeof orders)[number];
+const inOrder = (l: League, by: Order, a: Player, b: Player) =>
+  by === "Youngest first"
+    ? ageOf(l, a) - ageOf(l, b)
+    : by === "Best first"
+      ? 0
+      : (hit(a) - hit(b)) * (by === "Cheapest first" ? 1 : -1);
 const kinds = ["Everything", "Roster", "Affiliate", "Unsigned rights", "Picks"] as const;
 type Kind = (typeof kinds)[number];
 /** Recalls and assignments that happen together with the trade */
@@ -577,42 +612,6 @@ function Caps({ l, d, caps }: { l: League; d: Deal; caps: Verdict["caps"] }) {
   );
 }
 /** Who another club could take if they were sent down now */
-function Exposed({ l }: { l: League }) {
-  const list = roster(l, l.user)
-    .filter((p) => needsWaivers(l, p))
-    .sort((a, b) => overall(a) - overall(b));
-  return (
-    <>
-      <p className="fx-muted">
-        These players have to clear waivers when you send them down. The lowest rated come first.
-      </p>
-      {list.length ? (
-        <div className="fx-tiles">
-          <PlayerList l={l} list={list} about={(p) => `${p.position}, ${dealText(l, p)}`} />
-        </div>
-      ) : (
-        <Empty>Everyone on your roster can go down without waivers.</Empty>
-      )}
-    </>
-  );
-}
-function Wire({ l }: { l: League }) {
-  const list = l.moves.filter((m) => m.kind === "Waivers").slice(0, 30);
-  if (!list.length) return <Empty>Nobody has been on waivers yet.</Empty>;
-  return (
-    <ul className="fx-list">
-      {list.map((m, i) => (
-        <li key={i}>
-          <time className="fx-muted" dateTime={m.date}>
-            {shortDate(m.date)}
-          </time>
-          <Crest club={clubOf(l, m.clubs.at(-1)!)} size={30} />
-          <span>{m.text}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 function OwnBlock({ l }: { l: League }) {
   const own = l.block.filter((id) => l.players[id]?.clubId === l.user).map((id) => l.players[id]);
   return (
@@ -645,8 +644,13 @@ function Block({ l }: { l: League }) {
   const rows = tradeBlock(l);
   type R = (typeof rows)[number];
   return (
-    <PositionTable<R>
+    <FilterTable<R>
       label="Players clubs would trade"
+      kit={{
+        search: nameOfRow,
+        facets: [byPosition(), byAge(l), byHit(), byContract(), byRole(l)],
+        quick: [inBudget(l, (r) => hit(r.p))],
+      }}
       tight
       rows={rows}
       id={(r) => r.p.id}
@@ -801,46 +805,5 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
         })}
       </div>
     </Panel>
-  );
-}
-function FreeAgents({ l }: { l: League }) {
-  const pos = usePosition("Free agents");
-  const rows = Object.values(l.players)
-    .filter((p) => p.status === "free" && atPosition(p, pos.value))
-    .map((p) => ({ p, ask: talksWith(l, p).demand }));
-  type R = (typeof rows)[number];
-  return (
-    <div className="fx-fill">
-      <div className="fx-actions">
-        <PositionPick {...pos} />
-        <span aria-live="polite">
-          {rows.length} {rows.length === 1 ? "player" : "players"}
-        </span>
-      </div>
-      <Table<R>
-        label="Free agents"
-        rows={rows}
-        id={(r) => r.p.id}
-        sort={{ key: "ovr", dir: -1 }}
-        cols={[
-          nameCol(l),
-          ...basicCols<R>(l),
-          potentialCol(l),
-          {
-            key: "ask",
-            label: "Asking",
-            value: (r) => r.ask.salary,
-            show: (r) => money(r.ask.salary),
-          },
-          { key: "yrs", label: "Years", value: (r) => r.ask.years },
-          {
-            key: "go",
-            label: "",
-            value: () => null,
-            show: (r) => <TalkButton l={l} p={r.p} />,
-          },
-        ]}
-      />
-    </div>
   );
 }

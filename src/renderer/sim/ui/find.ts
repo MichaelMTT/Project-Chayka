@@ -1,15 +1,6 @@
 import { overall } from "../franchise/core.mts";
+import { matches } from "../franchise/filters.mts";
 import type { League } from "../franchise/types.mts";
-
-const plain = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-
-/** Whether a name contains what was typed, whatever the accents and capitals */
-export const matches = (s: string, q: string) => plain(s).includes(plain(q));
 
 /** Players whose name fits, the best first. Prospects follow by name, so the order tells nothing. */
 export function findPlayers(l: League, q: string, most = 7) {

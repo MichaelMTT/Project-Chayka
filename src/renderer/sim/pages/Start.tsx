@@ -43,7 +43,7 @@ export function Start() {
   if (making) return <Create first={making} onBack={() => setMaking(null)} />;
   return (
     <main className="work fx-page fx-start">
-      <Top title="Franchise">
+      <Top title="Project Chayka" note="Your careers are on this computer.">
         <button className="primary" onClick={() => setMaking(ownRules)}>
           New career
         </button>

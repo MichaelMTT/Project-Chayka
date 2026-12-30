@@ -135,7 +135,10 @@ export function recapOf(before: League, after: League): Recap {
       .slice(-3)
       .reverse();
   }
-  const own = Object.values(after.players).filter((p) => p.clubId === user);
+  // Whoever is with the other team is in the recap of that league.
+  const own = Object.values(after.players).filter(
+    (p) => p.clubId === user && p.status !== "minors",
+  );
   const out = (l: League, id: string) => l.players[id]?.injury;
   const told = new Set(
     after.news

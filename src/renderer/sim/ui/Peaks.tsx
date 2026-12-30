@@ -2,7 +2,7 @@ import { ageOf, overall, seasonLabel, shortDate } from "../franchise/core.mts";
 import { draftDay, movedInAll, peakYears, type PeakYear } from "../franchise/peaks.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { nameCol, span } from "./bits";
-import { PositionTable } from "./PositionTable";
+import { FilterTable } from "./Filters";
 import type { Col } from "./Table";
 
 const by = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
@@ -112,7 +112,7 @@ export function PeakTable({ l, list }: { l: League; list: Player[] }) {
     },
   ];
   return (
-    <PositionTable<Line>
+    <FilterTable<Line>
       label="Development history"
       rows={rows}
       id={(r) => r.p.id}

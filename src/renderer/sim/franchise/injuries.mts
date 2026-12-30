@@ -1,4 +1,5 @@
 import { addDays } from "./core.mts";
+import { skillAt } from "./specialities.mts";
 import type { League, Player } from "./types.mts";
 
 /**
@@ -21,6 +22,9 @@ export function fragility(l: League, p: Pick<Player, "id">) {
   const bell = (at(1) + at(2) + at(3)) / 1.5 - 1;
   return Math.round(100 * Math.min(1.8, Math.max(0.55, Math.exp(bell * 0.75)))) / 100;
 }
+/** Days an injury from a game takes with the club's trainer, in the NHL and the AHL */
+export const daysOut = (l: League, clubId: string | null, days: number) =>
+  Math.max(1, Math.round(days * (1.2 - skillAt(l, clubId, "Trainer", ["recovery"]) / 250)));
 /** Injuries shorter than this keep their date */
 const SHORT = 6;
 /**

@@ -12,6 +12,8 @@ import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Flag, Pick, Tabs } from "../ui/parts";
 import { act, go, openPlayer, use, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
+import { tabsOf } from "../ui/pages.mts";
+import { DraftOverview } from "./DraftOverview";
 import { Boards } from "./DraftRoom";
 import { MockDraft } from "./MockDraft";
 import {
@@ -27,15 +29,7 @@ import { ProspectCompare, span, type Row } from "./ProspectCompare";
 
 export { span };
 
-const tabs = [
-  "Prospects",
-  "Boards",
-  "Mocks",
-  "Shortlist",
-  "Compare",
-  "Scouts",
-  "Unsigned picks",
-] as const;
+const tabs = tabsOf.Draft;
 /** How much is known on average of the prospects an assignment covers */
 const progress = (l: League, where: string) => {
   const list = covered(l, where);
@@ -44,7 +38,7 @@ const progress = (l: League, where: string) => {
     : null;
 };
 export function Scouting({ l }: { l: League }) {
-  const [tab, setTab] = useTab("Scouting", tabs);
+  const [tab, setTab] = useTab("Draft", tabs);
   const of = useBoard(l);
   const { own, compared, compare, listButton, compareButton } = of;
   // Unsigned picks remain after the prospect pool closes in July.
@@ -92,14 +86,14 @@ export function Scouting({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Scouting"
+        title="Draft"
         note={
           view &&
           `${l.season + 1} draft, ${shortDate(seasonDates(l.season).draft)}. ${classText(view)}`
         }
         tabs={
           <Tabs
-            label="Scouting"
+            label="Draft"
             list={tabs}
             value={tab}
             onChange={setTab}
@@ -110,6 +104,7 @@ export function Scouting({ l }: { l: League }) {
           />
         }
       />
+      {tab === "Overview" && <DraftOverview l={l} of={of} />}
       {tab === "Prospects" && (
         <ProspectList l={l} of={of}>
           <span className="fx-muted">
@@ -200,7 +195,7 @@ export function Scouting({ l }: { l: League }) {
               label="Scouts"
               rows={l.staff.filter((s) => s.clubId === l.user && s.role === "Scout")}
               id={(s) => s.id}
-              empty="You have no scouts. Hire one on the Staff page."
+              empty="You have no scouts. Hire one in the Front office, under Staff."
               cols={[
                 { key: "name", label: "Scout", text: true, value: (s) => s.name },
                 { key: "rating", label: "Rating", value: (s) => s.rating },
@@ -257,11 +252,10 @@ export function Scouting({ l }: { l: League }) {
           </Panel>
         </Grid>
       )}
-      {tab === "Unsigned picks" && <UnsignedPicks l={l} />}
     </main>
   );
 }
-function UnsignedPicks({ l }: { l: League }) {
+export function UnsignedPicks({ l }: { l: League }) {
   const { own, acquired, other, hasRestricted } = unsignedPicks(l);
   const groups = [
     { title: "Own picks", rows: own },

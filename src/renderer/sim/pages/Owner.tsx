@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import {
@@ -18,7 +19,7 @@ import { Ring } from "../ui/PlayerCard";
 import { Empty, Points } from "../ui/parts";
 import { act, go } from "../ui/store";
 
-export function Owner({ l }: { l: League }) {
+export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
   const o = officeOf(l),
     a = o.owner,
     m = o.mandate,
@@ -27,7 +28,8 @@ export function Owner({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Owner"
+        title="Front office"
+        tabs={tabs}
         note={
           m
             ? m.plan +
@@ -49,7 +51,7 @@ export function Owner({ l }: { l: League }) {
               <span className="fx-muted">{o.trust} of 100</span>
             </div>
             <h3>
-              Staff budget <button onClick={() => go("Staff")}>Staff</button>
+              Staff budget <button onClick={() => go("Front office", "Staff")}>Staff</button>
             </h3>
             <ul className="fx-bars">
               <li>
@@ -95,7 +97,7 @@ export function Owner({ l }: { l: League }) {
             {m && a ? (
               <Panel title="Owner agreement">
                 <p>
-                  {m.plan} for {m.years} seasons. {a.priority} comes first.
+                  {m.plan} for {m.years} seasons. First priority: {a.priority.toLowerCase()}.
                 </p>
                 <p>
                   Patience {a.patience}/3 · Ambition {a.ambition}/3 · Spending {a.spending}/3 ·

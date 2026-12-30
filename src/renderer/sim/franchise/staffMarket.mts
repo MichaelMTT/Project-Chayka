@@ -249,7 +249,7 @@ export function staffDay(l: League, make: Make) {
         l,
         "Club",
         "Staff contracts run out",
-        `${ends.map((s) => `${s.name} (${s.role.toLowerCase()})`).join(", ")}. Extend them on the Staff page before July 1, or other clubs can hire them.`,
+        `${ends.map((s) => `${s.name} (${s.role.toLowerCase()})`).join(", ")}. Extend them in the Front office, under Staff, before July 1, or other clubs can hire them.`,
       );
   }
   const has = new Map<string, StaffRole[]>(l.clubs.map((c) => [c.id, []]));
@@ -315,7 +315,7 @@ export function staffYears(l: League) {
         l,
         "Club",
         `${s.name}'s contract is over`,
-        `${s.role}. Offer a new one on the Staff page, or hire a replacement.`,
+        `${s.role}. Offer a new one in the Front office, under Staff, or hire a replacement.`,
       );
       leave(l, s);
       continue;

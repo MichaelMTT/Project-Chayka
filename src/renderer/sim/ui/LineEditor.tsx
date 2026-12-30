@@ -130,7 +130,9 @@ export function LineEditor({
         {picture && p && picture(p.id)}
         <small>
           {title}
-          {p && /^[LR]?[WCD]$/.test(title) && p.position !== title && `, plays ${p.position}`}
+          {p && /^[LR]?[WCD]$/.test(title) && p.position !== title && (
+            <i title={`${p.name} is a ${p.position}`}>, plays {p.position}</i>
+          )}
         </small>
         <span>{p ? p.name.replace(/^(\S)\S* (?=\S)/, "$1. ") : "Empty"}</span>
         {p && <Rating v={overallAs(p.ratings, p.position)} />}

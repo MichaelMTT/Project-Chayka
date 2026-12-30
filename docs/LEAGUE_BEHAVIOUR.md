@@ -29,7 +29,7 @@ Rules are in `growth.mts`.
 - Defensemen are offensive, defensive or two-way, compared with the other defensemen in the league. Supplied and invented lineups place the skills of defensemen differently, so a fixed measure called every NHL defenseman offensive.
 - Defensemen come along slower before 22 and are level with forwards by 28. In the supplied NHL lineups 9% of the best quarter of defensemen are under 25, against 20% of the forwards, and they are 0.8 ± 0.7 years older. That is weak evidence, so the step is small. Defensive defensemen decline latest.
 - A skater's focus gives one skill 2.2 times its share and leaves the overall alone. Other clubs choose one for skaters under 28 at camp, three times in four for the weak side. When they mostly trained strengths, the gap between offensive and defensive skills grew to 10 points for defensemen, against 3 to 4 in the NHL lineups. Now it is about 6 after ten years.
-- A skater's ice time counts up to 25. For a forward 20 minutes a night give 25% more growth than 10. A defenseman needs 4.5 minutes more for the same. Regular games with the affiliate lie in between.
+- A skater's ice time counts up to 25. For a forward 20 minutes a night give 25% more growth than 10. A defenseman needs 4.5 minutes more for the same. After five AHL appearances, affiliate development reflects average minutes for skaters and the share of games played for goalies.
 - Goalies have one skill, so they differ in when they arrive and how steady they are. Three in ten are late: well behind at 23 and still improving until 31. Three in ten are streaky: a season can lie up to 3 points of quality above or below the usual level, and the ceiling moves along. The rest are steady. The kind is fixed for each goalie, not saved, and shown on the Development tab from 23 on. On average no kind ends higher. **This is our own design.** The NHL lineups only show that goalies are the oldest group: 10% are under 25, and none is under 21.
 - A young goalie learns by playing. A backup with every seventh game learns less than with the affiliate.
 - The yearly review takes 0.68 off a goalie's ceiling on average, against 0.6 for skaters. Until J25 it was 0.5 and 0.55. Measured over 21 seasons in four leagues (seeds 101 to 104, 24 games a season, stand-in), averages of the last ten years before and after J25: all players 82.6 and 82.7, first line 88.7 and 88.9, fourth line 79.4 and 79.5, first pair 87.2 and 87.3, third pair 79.6 and 79.3, starters 87.7 and 87.7, backups 82.7 and 82.8, players rated 90 or more 69 and 74, roster places from rounds 3 to 7 27.4% and 26.8%. The goalie number was 0.6 until J14, which stopped older goalies from breaking out without a limit. Measured over 30 seasons in six leagues (seeds 101 to 106, 24 games a season, stand-in), starters average 86.9 and backups 82.1, against 87.2 and 82.4 before J14. With J14 and 0.6 they were 86.7 and 81.8.
@@ -61,7 +61,7 @@ At training camp new people join the free staff. Up to three of them are players
 
 Other clubs go through the same rules. From December to March a head coach of the weakest five can be fired each month (12%), and on July 1 one in the lower half (20%). Empty posts are filled within days or weeks. Clubs misjudge ratings, so the average stays near 66. About one in 25 stops working each summer.
 
-Rules are in `staff.mts`. All effects are compared with a rating of 66, which is the average on clubs' staffs, so the league as a whole neither gains nor loses. An empty post counts as 45. The Staff page shows the effect of each person, and for those available the difference to the one in that post.
+Rules are in `staff.mts`. All effects are compared with a rating of 66, which is the average on clubs' staffs, so the league as a whole neither gains nor loses. An empty post counts as 45. The Front office page, under Staff, shows the effect of each person, and for those available the difference to the one in that post.
 
 | Role | Effect of 20 points above average | Pay at 86 |
 | --- | --- | --- |
@@ -96,6 +96,15 @@ Rules are in `morale.mts`. Morale moves every Monday, about two thirds of the wa
 - A regular who was dressed for less than half of the last five to seven club games complains at once, with a message, and loses six points on top.
 - Late in a season the middle half of the players lies between about 47 and 75. Before J16 it was 58 to 67. Measured with seeds 1 to 3 on the stand-in.
 - Under 16, a player rated 76 or more may ask for a trade. That player will not discuss an extension, can be traded despite a no-trade clause, and is worth 15% less in talks. The request ends when morale is back at 42 or after a move.
+
+### Rumors
+
+`franchise/rumors.mts`, every Monday after morale has moved. A rumor is saved in `League.rumors` (optional, the last 12) and has to be true on its day.
+
+- Unhappy: morale under 30, good player, no trade request yet. The reason told is the strongest one in the morale list: losing, coaching, a broken promise, a trade, the room, the contract or the role.
+- Shopped: the club let its head coach go in the last 45 days, is rebuilding or is out of the race. The player is not on the trade block. While the rumor is open (6 weeks) the player is available, also a star, the club asks 8% less, and other clubs may trade for the player first.
+- Rare: 13% on a Monday, 50% in the three weeks before the deadline, 30% before the draft, at least 3 weeks apart, and nobody twice in a while. Four careers of one season each (`quickEngine`, 32 clubs) had 1, 2, 4 and 3 in the whole league. Of these 10, 3 ended in a trade and 1 in a trade request.
+- The draw uses the seed and the date, not `l.rng`.
 
 ## What changes the asking price
 The rating sets the price. These are added, and the contract page lists them:
@@ -135,7 +144,7 @@ A class that is strong at one position is weaker at others. Each number below is
 | Centres with 82 or more | 3 to 10 | 2 to 12 |
 | Defensemen with 82 or more | 6 to 15 | 5 to 17 |
 
-The Scouting page and a message at camp say in words how strong a class is at the top, how deep it is and which positions stand out (`draftClass.mts`). They give no ratings and name nobody. "Strong" and "weak" are each said of an eighth to a fifth of all classes.
+The Draft page and a message at camp say in words how strong a class is at the top, how deep it is and which positions stand out (`draftClass.mts`). They give no ratings and name nobody. "Strong" and "weak" are each said of an eighth to a fifth of all classes.
 
 Measured over 30 seasons in four leagues, averages of the last ten years, against the same run before J8: line averages differ by up to 0.6, players rated 90 or more are 57 in both, and rounds 3 to 7 hold 29% of roster places in both.
 

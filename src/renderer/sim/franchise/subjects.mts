@@ -12,19 +12,19 @@ const page = (name: string, tab?: string): Subject => ({
 });
 /** Titles of messages without a player, or with something to decide. The first match counts. */
 const titles: [RegExp, (l: League) => Subject][] = [
-  [/^(The owner|Owner agreement|Owner review)/, () => page("Owner")],
+  [/^(The owner|Owner agreement|Owner review)/, () => page("Front office", "Owner")],
   [
     /('s contract is over| joins .+|^Staff contracts run out|^Former players look for staff jobs)$/,
-    () => page("Staff"),
+    () => page("Front office", "Staff"),
   ],
   [
     /^(Player development|Player abilities|Surprises at camp)$/,
     () => page("Roster", "Development"),
   ],
   [/^(Training camp|Ratings are spread wider)$/, () => page("Roster", "Players")],
-  [/^(Trade completed|A condition is settled)$/, () => page("Transactions", "Log")],
-  [/^Free agency is open$/, () => page("Transactions", "Free agents")],
-  [/^Trade deadline$/, () => page("Transactions", "Offers")],
+  [/^(Trade completed|A condition is settled)$/, () => page("Trades", "Log")],
+  [/^Free agency is open$/, () => page("Free agents", "Available")],
+  [/^Trade deadline$/, () => page("Trades", "Offers")],
   [/^New salary cap$/, () => page("Contracts", "League caps")],
   [/^Opening night$/, () => page("Calendar")],
   // The bracket is cleared at camp. After that the season is in the history.
@@ -35,30 +35,30 @@ const titles: [RegExp, (l: League) => Subject][] = [
   [/( are champions|^Award winners improve)$/, () => page("League", "History")],
   [/^Retire number \d+\?$/, () => page("League", "History")],
   [/^Breakout players$/, () => page("League", "Clubs")],
-  [/^Retirements$/, () => page("League", "Statistics")],
-  [/^(You have no captain|Your staff named a captain)$/, () => page("Roster", "Leaders")],
+  [/^Retirements$/, () => page("Statistics", "Leaders")],
+  [/^(You have no captain|Your staff named a captain)$/, () => page("Coaching", "Captains")],
   [/^How the team takes the trade$/, () => page("Roster", "Players")],
-  [/^New mock drafts$/, () => page("Scouting", "Mocks")],
-  [/^Draft day$/, (l) => (l.draft ? page("Draft") : page("Scouting", "Unsigned picks"))],
+  [/^New mock drafts$/, () => page("Draft", "Mocks")],
+  [/^Draft day$/, (l) => (l.draft ? page("Draft") : page("Contracts", "Unsigned picks"))],
 ];
 /** For a message nobody thought of yet */
 const usual: Record<News["kind"], Subject> = {
   Club: page("Roster"),
   League: page("League"),
-  Trade: page("Transactions"),
+  Trade: page("Trades"),
   Injury: page("Roster", "Injuries"),
   Contract: page("Contracts"),
-  Scouting: page("Scouting"),
+  Scouting: page("Draft"),
 };
 
 export function subjectOf(l: League, n: News): Subject {
   const p = n.playerId ? l.players[n.playerId] : undefined;
   // The message about the winners carries the top scorer, but it is about the tournament.
-  if (/world juniors( begin)?$/.test(n.title)) return page("League", "World juniors");
+  if (/world juniors( begin)?$/.test(n.title)) return page("League", "Other leagues/World juniors");
   if (p) {
     // While there is something to answer, the message opens the place to answer it.
     if (l.offers.some((o) => o.players[1].includes(p.id)) && / make an offer$/.test(n.title))
-      return page("Transactions", "Offers");
+      return page("Trades", "Offers");
     if (
       (l.sheets.some((s) => s.playerId === p.id && s.from === l.user) ||
         l.hearings.some((h) => h.playerId === p.id && h.clubId === l.user)) &&

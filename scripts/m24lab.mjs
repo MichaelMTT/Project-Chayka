@@ -7,9 +7,10 @@ import { pathToFileURL } from "node:url";
 import { parseCsv } from "../src/renderer/sim/franchise/importer.mts";
 import { plain } from "../src/renderer/sim/franchise/art.mts";
 import { birthdays, opening } from "../src/renderer/sim/franchise/opening2026.mts";
-import { affiliateLineup, validAffiliateLines } from "../src/renderer/sim/franchise/affiliate.mts";
-import { available, roster } from "../src/renderer/sim/franchise/core.mts";
-import { lineProblems } from "../src/renderer/sim/franchise/lines.mts";
+import { viewOf } from "../src/renderer/sim/franchise/affiliate.mts";
+import { validBenchLines } from "../src/renderer/sim/franchise/affiliateCheck.mts";
+import { available, clubOf, roster } from "../src/renderer/sim/franchise/core.mts";
+import { lineProblems, repairLines } from "../src/renderer/sim/franchise/lines.mts";
 import { shortOf } from "../src/renderer/sim/franchise/market.mts";
 import { checkLeague } from "../src/renderer/sim/franchise/storage.mts";
 
@@ -97,6 +98,7 @@ for (const seed of seeds) {
   const l = checkLeague(JSON.parse(JSON.stringify(current.start({ seed }))));
   const own = Object.values(l.players).filter((p) => p.clubId);
   assert.equal(new Set(own.map(key)).size, own.length);
+  const farm = viewOf(l);
   for (const club of l.clubs) {
     const active = roster(l, club.id),
       minors = roster(l, club.id, "minors");
@@ -107,8 +109,8 @@ for (const seed of seeds) {
     for (const list of [active, minors])
       assert.equal(shortOf(list.filter((p) => available(l, p))), null, club.short);
     assert.deepEqual(lineProblems(l, club.id, club.lines), []);
-    const lines = affiliateLineup(l, club.id).lines;
-    assert.ok(validAffiliateLines(lines));
+    const lines = repairLines(farm, clubOf(farm, club.id)).lines;
+    assert.ok(validBenchLines(lines));
     const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
     assert.equal(dressed.size, 20);
     for (const id of dressed)

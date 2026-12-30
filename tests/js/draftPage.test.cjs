@@ -97,10 +97,10 @@ test("a whole draft can be done on the draft page", async () => {
 test("Scouting works before, during and after the draft, and no longer drafts", async () => {
   const x = await load();
   let l = league(x);
+  x.tab("Prospects");
   const see = () => {
     const html = x.scouting(l);
     assert.match(html, /aria-label="Prospects"/);
-    assert.match(html, /Unsigned picks/);
     assert.equal(count(html, ">Draft</button>"), 0);
     return html;
   };

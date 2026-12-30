@@ -196,11 +196,15 @@ test("the profile, spotlight and roster development table show the projection", 
       assert.ok(html.includes(`<dt>Confidence</dt><dd>${confidence}</dd>`));
       assert.ok(!html.includes(truth(p)));
     }
-    assert.ok(page.includes(`Projected peak ${shown}`));
+    // The graph is on the Statistics tab of the page.
+    assert.ok(draw(PlayerPage, { l, p, first: "Statistics" }).includes(`Projected peak ${shown}`));
     const settled = Object.values(l.players).find(
       (p) => p.status === "club" && !project(p).confidence,
     );
-    assert.doesNotMatch(draw(PlayerPage, { l, p: settled }), /Projected peak|<dt>Confidence<\/dt>/);
+    assert.doesNotMatch(
+      draw(PlayerPage, { l, p: settled, first: "Statistics" }),
+      /Projected peak|<dt>Confidence<\/dt>/,
+    );
 
     const roster = draw(Roster, { l });
     const table = roster.match(/aria-label="Development".*?<tbody>(.*?)<\/tbody>/)[1];

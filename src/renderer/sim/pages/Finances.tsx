@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { clubOf, dollars, longDate, money, shortDate } from "../franchise/core.mts";
 import {
   balance,
@@ -44,7 +44,7 @@ const percent = (v: number) => Math.round(v * 100) + "%";
 const crowd = (b: Ledger) => (b.gates ? Math.round(b.crowd / b.gates) : 0);
 const season = (y: number) => `${y}–${String(y + 1).slice(2)}`;
 
-export function Finances({ l }: { l: League }) {
+export function Finances({ l, tabs }: { l: League; tabs?: ReactNode }) {
   const o = officeOf(l),
     now = o.book,
     end = forecast(l),
@@ -69,7 +69,8 @@ export function Finances({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Finances"
+        title="Front office"
+        tabs={tabs}
         note={
           season(now.season) +
           (now.since ? `. The books were opened on ${longDate(now.since)}` : "")

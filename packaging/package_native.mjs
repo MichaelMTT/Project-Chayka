@@ -57,7 +57,8 @@ for (const f of [
 ])
   cpSync(`src/main/${f}`, path.join(app, "src/main", f));
 cpSync("dist/franchise", path.join(app, "dist/franchise"), { recursive: true });
-cpSync("public/barlow-condensed-LICENSE.txt", path.join(app, "barlow-condensed-LICENSE.txt"));
+for (const f of ["barlow-condensed-LICENSE.txt", "archivo-LICENSE.txt"])
+  cpSync(`public/${f}`, path.join(app, f));
 
 // Keep the asset folder beside the executable, where chayka-art.cjs discovers it.
 const destination = path.join(root, assets);
@@ -74,7 +75,7 @@ const home = process.env.USERPROFILE?.replaceAll("\\", "/").toLowerCase();
 for (const f of files) {
   const rel = path.relative(app, f).replaceAll("\\", "/");
   if (
-    !/^(package\.json|src\/main\/chayka(-smoke|-art|-preload|-update|-files|-github|-cleanup)?\.cjs|barlow-condensed-LICENSE\.txt|dist\/franchise\/.+\.(html|js|css|woff2?|svg|png))$/.test(
+    !/^(package\.json|src\/main\/chayka(-smoke|-art|-preload|-update|-files|-github|-cleanup)?\.cjs|(barlow-condensed|archivo)-LICENSE\.txt|dist\/franchise\/.+\.(html|js|css|woff2?|svg|png))$/.test(
       rel,
     )
   )

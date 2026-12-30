@@ -1,34 +1,27 @@
 import { atPosition, listedPositions } from "../franchise/positions.mts";
-import { PositionPick, usePosition } from "../ui/PositionTable";
+import { byAge, byClub, byPosition } from "../franchise/filters.mts";
+import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { useMemo, useState } from "react";
-import { clubName, clubOf, longDate, seasonLabel } from "../franchise/core.mts";
-import { affiliateTable } from "../franchise/affiliate.mts";
+import { clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import { conferenceOf, recordText, standings, type Row } from "../franchise/records.mts";
 import { roundName } from "../franchise/season.mts";
-import { finishText, otherColumns } from "../franchise/eras.mts";
+import { otherColumns } from "../franchise/eras.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
-import { Crest, Empty, Pick, Tabs } from "../ui/parts";
-import { openClub, openPlayer, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
+import { Crest, Pick, Tabs } from "../ui/parts";
+import { openClub, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
+import { tabsAt, tabsOf } from "../ui/pages.mts";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 import { World } from "./World";
 import { Cup } from "./Cup";
+import { Awards } from "./Awards";
 import { History } from "./History";
 import { SeriesPage } from "./SeriesPage";
 
-const tabs = [
-  "Standings",
-  "Playoffs",
-  "Statistics",
-  "Affiliates",
-  "Prospects",
-  "World juniors",
-  "Clubs",
-  "History",
-] as const;
 export function LeaguePage({ l }: { l: League }) {
+  const tabs = tabsAt(tabsOf.League, l.level);
   const [tab, setTab] = useTab("League", tabs);
   return (
     <main className="work fx-page">
@@ -38,13 +31,22 @@ export function LeaguePage({ l }: { l: League }) {
       />
       {tab === "Standings" && <Standings l={l} />}
       {tab === "Playoffs" && <Playoffs l={l} />}
-      {tab === "Statistics" && <Leaders l={l} />}
-      {tab === "Affiliates" && <Affiliates l={l} />}
-      {tab === "Prospects" && <World l={l} />}
-      {tab === "World juniors" && <Cup l={l} />}
+      {tab === "Awards" && <Awards l={l} />}
+      {tab === "Other leagues" && <OtherLeagues l={l} />}
       {tab === "Clubs" && <ClubPlayers l={l} />}
       {tab === "History" && <History l={l} />}
     </main>
+  );
+}
+/** Everything played outside the user's own league */
+function OtherLeagues({ l }: { l: League }) {
+  const [tab, setTab] = useTab("Other leagues", tabsOf["Other leagues"]);
+  return (
+    <div className="fx-fill">
+      <Tabs label="Other leagues" list={tabsOf["Other leagues"]} value={tab} onChange={setTab} />
+      {tab === "Prospect leagues" && <World l={l} />}
+      {tab === "World juniors" && <Cup l={l} />}
+    </div>
   );
 }
 const cols = (l: League): Col<Row & { rank: number }>[] => [
@@ -108,7 +110,7 @@ function Standings({ l }: { l: League }) {
       ? [""]
       : [...new Set(l.clubs.map((c) => (by === "Division" ? c.division : c.conference)))];
   // Two or four tables beside each other show what decides a place. The whole league shows the rest.
-  const less = by === "League" ? [] : ["gf", "ga", "home", "away", "pct"];
+  const less = by === "League" ? [] : ["gf", "ga", "home", "away", "pct", "rw"];
   const across = Math.min(2, names.length);
   return (
     <div className="fx-fill">
@@ -128,7 +130,7 @@ function Standings({ l }: { l: League }) {
         rows={`repeat(${Math.ceil(names.length / across)},minmax(0,1fr))`}
       >
         {names.map((name) => (
-          <Panel key={name} title={name || undefined} label={name || "League"}>
+          <Panel key={name} className="fx-ranks" title={name || undefined} label={name || "League"}>
             <Table
               label={name || "League"}
               rows={all
@@ -140,6 +142,7 @@ function Standings({ l }: { l: League }) {
                 .map((r, i) => ({ ...r, rank: i + 1 }))}
               id={(r) => r.clubId}
               selected={(r) => r.clubId === l.user}
+              cut={by === "Conference" ? (r) => r.rank === l.config.playoffClubs / 2 : undefined}
               cols={cols(l).filter((c) => !less.includes(c.key))}
             />
           </Panel>
@@ -198,6 +201,7 @@ function Bracket({ l }: { l: League }) {
       </div>
     );
   const total = Math.log2(l.config.playoffClubs);
+  const over = l.history.find((h) => h.year === l.season);
   return (
     <div className="fx-fill fx-bracket">
       {Array.from({ length: total }, (_, k) => k + 1).map((n) => {
@@ -236,16 +240,25 @@ function Bracket({ l }: { l: League }) {
           </section>
         );
       })}
+      {over && (
+        <button className="fx-bracket-cup" onClick={() => openClub(over.champion)}>
+          <Crest club={clubOf(l, over.champion)} size={64} />
+          <span>
+            <strong>{clubName(clubOf(l, over.champion))}</strong>
+            <small>Champions</small>
+          </span>
+        </button>
+      )}
     </div>
   );
 }
-function Leaders({ l }: { l: League }) {
+const types = ["Skaters", "Goalies"] as const;
+type Kind = (typeof types)[number];
+export function Leaders({ l }: { l: League }) {
   const seasons = [l.season, ...l.history.map((h) => h.year).filter((y) => y !== l.season)];
   const [year, setYear] = useState(String(l.season));
-  const pos = usePosition("League stats");
-  const kind = pos.value === "G" ? "Goalies" : "Skaters";
+  const [kind, setKind] = useState<Kind>("Skaters");
   const [part, setPart] = useState<"Regular season" | "Playoffs">("Regular season");
-  const [club, setClub] = useState("");
   type R = { p: Player; s: SeasonLine };
   const rows = useMemo(() => {
     const playoffs = part === "Playoffs";
@@ -257,16 +270,23 @@ function Leaders({ l }: { l: League }) {
           : p.career.find((x) => x.season === +year && x.playoffs === playoffs);
       return s ? [{ p, s }] : [];
     });
-    return list.filter(
-      (r) => (r.p.position === "G") === (kind === "Goalies") && (!club || r.s.clubId === club),
-    );
-  }, [l, year, kind, part, club]);
+    return list.filter((r) => (r.p.position === "G") === (kind === "Goalies"));
+  }, [l, year, kind, part]);
+  const f = useFilter("League " + kind, rows, {
+    search: nameOfRow,
+    facets: [
+      ...(kind === "Goalies" ? [] : [byPosition<R>("skaters")]),
+      byClub<R>(l, (r) => r.s.clubId),
+      byAge<R>(l),
+    ],
+  });
   return (
     <div className="fx-fill">
-      <div className="fx-actions">
-        <PositionPick {...pos} skaters={kind === "Skaters"} />
+      <FilterBar of={f}>
+        <Tabs label="Player type" list={types} value={kind} onChange={setKind} />
         <Pick
           label="Season"
+          hide
           value={year}
           list={seasons.map(String)}
           names={Object.fromEntries(seasons.map((y) => [y, seasonLabel(y)]))}
@@ -274,21 +294,12 @@ function Leaders({ l }: { l: League }) {
         />
         <Pick
           label="Games"
+          hide
           value={part}
           list={["Regular season", "Playoffs"] as const}
           onChange={setPart}
         />
-        <Pick
-          label="Club"
-          value={club}
-          list={["", ...l.clubs.map((c) => c.id)]}
-          names={{
-            "": "All clubs",
-            ...Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)])),
-          }}
-          onChange={setClub}
-        />
-      </div>
+      </FilterBar>
       {+year !== l.season && (
         <p className="fx-muted">
           Players who have retired since are not listed. The game keeps their career totals, not
@@ -298,11 +309,12 @@ function Leaders({ l }: { l: League }) {
       <Table<R>
         key={kind}
         label="Statistics"
-        rows={rows.filter((r) => atPosition(r.p, pos.value))}
+        rows={f.rows}
+        filter={f.mark}
         id={(r) => r.p.id}
         sort={{ key: kind === "Goalies" ? "gp" : "pts", dir: -1 }}
-        selected={(r) => r.p.clubId === l.user && !club}
-        empty="No games in this selection."
+        selected={(r) => r.p.clubId === l.user && f.picked.club !== l.user}
+        empty={<NoneLeft of={f} empty="No games were played here." />}
         cols={[
           nameCol(l),
           clubCol(l),
@@ -310,85 +322,6 @@ function Leaders({ l }: { l: League }) {
           ...(kind === "Goalies" ? goalieCols<R>() : skaterCols<R>()),
         ]}
       />
-    </div>
-  );
-}
-function Affiliates({ l }: { l: League }) {
-  const pos = usePosition("Affiliate stats");
-  const kind = pos.value === "G" ? "Goalies" : "Skaters";
-  const [all, setAll] = useState(false);
-  type R = { p: Player; s: SeasonLine };
-  const { schedule } = l.affiliate;
-  if (!schedule.length)
-    return <Empty>Affiliates start playing in the next season of this career.</Empty>;
-  const rows: R[] = Object.entries(l.affiliate.stats)
-    .map(([id, s]) => ({ p: l.players[id], s }))
-    .filter(
-      (r) =>
-        r.p && (r.p.position === "G") === (kind === "Goalies") && (all || r.s.clubId === l.user),
-    );
-  const mine = schedule.filter((g) => [g.home, g.away].includes(l.user));
-  const at = mine.findIndex((g) => !g.score),
-    from = Math.max(0, (at < 0 ? mine.length : at) - 5);
-  return (
-    <div className="fx-fill">
-      <p className="fx-muted">
-        Affiliates play {mine.length} games on the same engine. Clubs fill empty spots with players
-        on tryouts, who are not listed here. Nobody gets hurt in these games.
-      </p>
-      <div className="fx-actions">
-        <PositionPick {...pos} skaters={kind === "Skaters"} />
-        <label className="fx-check">
-          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Every
-          club
-        </label>
-      </div>
-      <Grid cols="minmax(0,1.5fr) minmax(0,1fr)">
-        <Table<R>
-          label="Affiliate statistics"
-          rows={rows.filter((r) => atPosition(r.p, pos.value))}
-          id={(r) => r.p.id}
-          sort={{ key: kind === "Goalies" ? "gp" : "pts", dir: -1 }}
-          empty="No affiliate games in this selection."
-          cols={[
-            nameCol(l),
-            clubCol(l),
-            { key: "pos", label: "Pos", text: true, value: (r) => listedPositions(r.p) },
-            ...(kind === "Goalies"
-              ? goalieCols<R>()
-              : skaterCols<R>().filter((c) => !["sp", "xg", "blocks", "drawn"].includes(c.key))),
-          ]}
-        />
-        <Grid rows="minmax(0,1fr) minmax(0,1.5fr)">
-          <Panel title="Your affiliate's games">
-            <ul className="fx-list fx-spread">
-              {mine.slice(from, from + 10).map((g) => (
-                <li key={g.id}>
-                  <span>{longDate(g.date)}</span>
-                  <Crest club={clubOf(l, g.away)} size={28} />
-                  <Crest club={clubOf(l, g.home)} size={28} />
-                  <span>
-                    {clubOf(l, g.away).short} at {clubOf(l, g.home).short}
-                    {g.score &&
-                      `, ${g.score[1]}-${g.score[0]}${g.finish === "REG" ? "" : ` (${finishText(g.finish!)})`}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-          <Panel title="Affiliate standings">
-            <Table
-              label="Affiliate standings"
-              rows={affiliateTable(l).map((r, i) => ({ ...r, rank: i + 1 }))}
-              id={(r) => r.clubId}
-              selected={(r) => r.clubId === l.user}
-              cols={cols(l).filter((c) =>
-                ["rank", "club", "gp", "w", "l", "otl", "t", "pts"].includes(c.key),
-              )}
-            />
-          </Panel>
-        </Grid>
-      </Grid>
     </div>
   );
 }

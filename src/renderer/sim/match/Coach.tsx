@@ -105,7 +105,9 @@ export function InstructionTable({
                     }
                   >
                     {instructionChoices[k].map((v) => (
-                      <option key={v}>{v}</option>
+                      <option key={v} value={v}>
+                        {v === "Team default" ? "Normal" : v}
+                      </option>
                     ))}
                   </select>
                 </td>

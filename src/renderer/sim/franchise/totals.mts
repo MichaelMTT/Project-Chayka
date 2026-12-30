@@ -35,7 +35,10 @@ export function keepTotals(p: Player) {
     const kind = s.playoffs ? "playoffs" : "regular";
     totals[kind] = addLine(totals[kind], s);
   }
-  for (const s of p.minors ?? []) totals.affiliate = addLine(totals.affiliate, s);
+  for (const s of p.minors ?? []) {
+    const kind = s.playoffs ? "affiliatePlayoffs" : "affiliate";
+    totals[kind] = addLine(totals[kind], s);
+  }
   p.career = [];
   delete p.minors;
   if (Object.keys(totals).length) p.totals = totals;

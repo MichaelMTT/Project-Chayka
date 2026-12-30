@@ -55,7 +55,7 @@ tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
   const finish = played.finish;
   assert.equal(
     await run(
-      'await press("Continue");window.score=document.querySelector(".fx-scores button");score.focus();return score.querySelector("small").innerText',
+      'await press("Continue");window.score=document.querySelector(".fx-ticker [id^=home-score]");score.focus();return score.querySelector("small").innerText',
     ),
     finish,
   );
@@ -86,10 +86,12 @@ return {heading:document.querySelector(".fx-final").innerText,rows:[...document.
   );
   assert.deepEqual(await summary(), initial);
   await run(
-    'await press("Back");await until(()=>document.querySelector(".fx-scores button")?.offsetParent)',
+    'await press("Back");await until(()=>document.querySelector(".fx-ticker [id^=home-score]")?.offsetParent)',
   );
   assert.equal(
-    await run('return document.activeElement===document.querySelector(".fx-scores button")'),
+    await run(
+      'return document.activeElement===document.querySelector(".fx-ticker [id^=home-score]")',
+    ),
     true,
     "Back restores focus to the score after replay",
   );

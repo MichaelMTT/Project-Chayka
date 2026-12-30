@@ -127,6 +127,9 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
       await until(() => rows().length === 1);
       const goalie = await open(0);
       await press("Send offer");
+      // A big signing gets a page of its own first.
+      await until(() => !goalie.isConnected || button("Continue"));
+      if (button("Continue")) await press("Continue");
       await until(() => !goalie.isConnected);
       await press("Back");
       await until(() => !button("Back"));

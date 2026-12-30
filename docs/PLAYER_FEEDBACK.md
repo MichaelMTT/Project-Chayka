@@ -44,6 +44,15 @@ These are mistakes to avoid. FM26 has the [lowest Metacritic score of its series
 | The home screen is mostly the schedule | [Fuller FM](https://fullerfm.com/2025/11/14/my-thoughts-on-football-manager-26/) | Home puts first what needs an answer today |
 | A long career leaves few records behind | [FM Projects](https://fmprojects.substack.com/p/my-football-manager-christmas-wish) | J19 |
 
+## Filters and search
+
+| What people say | Source | Rule for Chayka |
+| --- | --- | --- |
+| Filters cannot be kept, so the same search is built again and again | [FM26 bug tracker](https://community.sports-interactive.com/bugtracker/1644_football-manager-26-bugs-tracker/1883_transfer-scouting-contracts-intermediaries/no-option-to-save-or-import-search-filters-on-player-databaseshortlists-r39089/), [request](https://community.sports-interactive.com/forums/topic/594224-player-search-filters/) | A list keeps its filters, also after the game closes |
+| A filter stays on after it was cleared | [FM bug tracker](https://community.sports-interactive.com/bugtracker/previous-versions/1644_football-manager-26-bugs-tracker/user-interface/2170_recruitment-ui-issues/find-similar-players-filter-persists-in-player-database-even-after-clearing-filters-r40930/) | What is on is lit, and one button clears everything |
+| Free agents over 30 or restricted ones cannot be left out, and nothing says what a player looks for | [EA forums, NHL 24](https://forums.ea.com/discussions/nhl-24-general-discussion-en/franchise-wish-listchanges-needed/9590083) | Filters for age, what they look for, your cap space and your lineup. Restricted players have a list of their own |
+| Cap sites sort players by position, age, cap hit, term, expiry and expiry status | [PuckPedia](https://puckpedia.com/players/search) | The same words on Contracts, Trades and Free agents |
+
 ## What this changed in the plan
 
 - **New:** M22, scoring at NHL levels, J18 hockey wording in the game, J19 career history.

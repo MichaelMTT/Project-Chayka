@@ -291,7 +291,7 @@ export function lineProblems(l: League, clubId: string, lines: Lines): string[] 
     if (!p) return void out.push(`${spot} is empty. Choose a player.`);
     if (p.clubId !== clubId || p.status !== "club")
       out.push(
-        `${spot}: ${p.name} is ${p.clubId === clubId ? "not on the roster. Call the player up first" : "no longer with the club. Choose someone else"}.`,
+        `${spot}: ${p.name} is ${p.clubId !== clubId ? "no longer with the club. Choose someone else" : l.level ? "with the NHL club. Send the player down first" : "not on the roster. Call the player up first"}.`,
       );
     else if (onWaivers(l, p)) out.push(`${spot}: ${p.name} is on waivers. Choose someone else.`);
     else if (!healthy(l, p))

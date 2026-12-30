@@ -9,9 +9,13 @@ December 30. The [solo approach candidate](docs/validation/218-rush-window.md) o
 ## Next for jsim19
 
 1. Follow up on the five estimated opening balances and 263 active deals that still need independent evidence.
-2. M37 is next in the feature roadmap. M25 can reuse the validated affiliate rosters and J25 development plans.
+2. M37 is next in the feature roadmap. M25 uses the affiliate rosters and J25 development plans. Keep the separate character creator changes for a coordinated integration.
 
 ## Checked
+
+M25 (#151) adds an NHL/AHL switch, affiliate coaching and playoff history. The schema 14 import preserved scores and lines from a generated career on main at 2c2cd1f. Schema 15 reopened after another month. A 32-club seed 3 run with the quick engine completed 1,152 affiliate games and 63 playoff games, reopening through each round. Electron exercised both benches, trade filters, game reports and event cards with generated players. Supplied rosters and a packaged build remain unverified.
+
+The UI rework with M25 has one filter bar for every long list (`franchise/filters.mts`, `ui/Filters.tsx`). It gives the game a dark ice look, one typeface in three widths, a grouped icon navigation, a next game hero, an awards race page, alerts after simulating and a champions page. It covers the centre-ice logo (#200), the playoffs recap (#201) and the trade desk with the proposal in the middle, a logo menu, more filters and lineup roles (#202). The second part regroups the pages (Coaching, Trades, Free agents, Statistics and Front office are new; Transactions, Scouting, Analytics, Staff, Finances and Owner are now tabs), gives the preview card the content its page needs without scrolling, and turns the lottery, draft, free agency, extensions, big signings and awards into events. The third part adds a league ticker, a Social page with parody accounts, rare insider rumors that affect trades, and tabs on the player page. The latest part adds player cards for goals, penalties and other moments in the viewer (`match/cards.mts`, `match/EventCard.tsx`), scores that open their game, and a limit to the width on very wide screens. The branch carries the main replay engine unchanged. Not done: line presets and locks (#203), line familiarity (#204), and any fit with a role or system in trades, which need rules first. See the [validation](docs/validation/ui-rework.md).
 
 M51 seeds 91 opening transfers, seven protected obligations and 20 holds into new supplied careers. The [M51 audit](docs/validation/M51.md) covers all 896 picks. PR #208 merged after 771 local tests, Electron smoke, save compatibility and GitHub CI passed on the synced branch. The held-pick notice fit at 1024×768 and 1280×720. Utah used Toronto’s 2027 third after a save and reload with the supplied tables.
 

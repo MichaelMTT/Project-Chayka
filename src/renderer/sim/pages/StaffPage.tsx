@@ -1,5 +1,5 @@
 import { UserRound } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { staffBudget } from "../franchise/office.mts";
@@ -25,6 +25,8 @@ import { MoneyInput } from "../ui/MoneyInput";
 import { Empty, Pick, Points, Rating, StaffFace } from "../ui/parts";
 import { Sure } from "../ui/Sure";
 import { act } from "../ui/store";
+import { byWord } from "../franchise/filters.mts";
+import { FilterBar, NoneLeft, useFilter } from "../ui/Filters";
 import { Table, type Col } from "../ui/Table";
 import { Person } from "../ui/bits";
 
@@ -136,7 +138,7 @@ function Talks({
     </Panel>
   );
 }
-export function StaffPage({ l }: { l: League }) {
+export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
   const [open, show] = useState<string | null>(null),
     [signed, setSigned] = useState("");
   // Extend is remounted when the staff list replaces the negotiation panel.
@@ -237,10 +239,40 @@ export function StaffPage({ l }: { l: League }) {
     s.talks?.until && s.talks.until > l.date
       ? "Ended the talks"
       : moods[interest(s, l.user, place)];
+  const free = l.staff.filter((s) => !s.clubId);
+  const budget = staffBudget(l);
+  const f = useFilter("Staff", free, {
+    search: (s) => s.name,
+    facets: [byWord("role", "Role", "All roles", free, (s) => s.role)],
+    quick: [
+      {
+        key: "better",
+        name: "Better than yours",
+        title: "Rated above the person you have in that post, or you have nobody",
+        fits: (s) => {
+          const own = mine.filter((x) => x.role === s.role);
+          return !own.length || own.some((x) => x.rating < s.rating);
+        },
+      },
+      {
+        key: "budget",
+        name: "Fits the budget",
+        title: "Asks for no more than the owner still allows. Whoever you release adds to that.",
+        fits: (s) => payroll(l, l.user).staff + asks(s).salary <= budget,
+      },
+      {
+        key: "come",
+        name: "Would come",
+        title: "Would sign for what they ask",
+        fits: (s) => mood(s) === moods.Signs,
+      },
+    ],
+  });
   return (
     <main className="work fx-page">
       <Top
-        title="Staff"
+        title="Front office"
+        tabs={tabs}
         note={`${money(payroll(l, l.user).staff)} of the ${money(staffBudget(l))} a season the owner allows. Staff do not count against the cap.`}
       />
       {signed && <p role="status">{signed}</p>}
@@ -300,12 +332,14 @@ export function StaffPage({ l }: { l: League }) {
         )}
         <Grid rows="minmax(0,3.4fr) minmax(0,1fr)">
           <Panel title="Available" className="fx-available">
+            <FilterBar of={f} what={["person", "people"]} hint="Find a person" />
             <Table
               label="Available staff"
-              rows={l.staff.filter((s) => !s.clubId)}
+              rows={f.rows}
+              filter={f.mark}
               id={(s) => s.id}
               sort={{ key: "rating", dir: -1 }}
-              empty="Nobody is available."
+              empty={<NoneLeft of={f} empty="Nobody is available." />}
               cols={[
                 ...cols,
                 {

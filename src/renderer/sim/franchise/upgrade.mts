@@ -1,9 +1,55 @@
 import { keepTotals } from "./totals.mts";
-import type { Clause, Club, League, Player } from "./types.mts";
+import type { Finish, Lines } from "../engine/contract.mts";
+import type { Clause, Club, Game, League, Player } from "./types.mts";
+import { noAffiliate } from "./affiliate.mts";
 import { overall, tell } from "./core.mts";
 import { converted, ratingFor } from "../../engine/curve.mts";
 
-export const SCHEMA = 14;
+export const SCHEMA = 15;
+/** The last format before the AHL was played like the NHL. Everything older is brought to it first. */
+const BEFORE = 14;
+/**
+ * Schema 15: AHL games keep a whole result, and the user's lines are part of a bench. A result from
+ * before has only its score. Damaged data is left as it is, and checkLeague refuses it.
+ */
+function wholeAffiliate(l: Omit<League, "schema">): unknown {
+  type Old = { lines?: Lines; schedule: (Game & { score?: [number, number]; finish?: Finish })[] };
+  const { lines, ...farm } = l.affiliate as unknown as Old & League["affiliate"];
+  if (farm.schedule.some((g) => !g || (g.score === undefined) !== (g.finish === undefined)))
+    throw Error("The AHL season is damaged.");
+  return {
+    ...l,
+    schema: SCHEMA,
+    affiliate: {
+      ...farm,
+      benches: farm.benches ?? (lines ? { [l.user]: { lines } } : {}),
+      playoffStats: farm.playoffStats ?? {},
+      series: farm.series ?? [],
+      past: farm.past ?? [],
+      schedule: farm.schedule.map(({ score, finish, ...g }) =>
+        score !== undefined && finish !== undefined
+          ? {
+              ...g,
+              result: {
+                score,
+                finish,
+                shots: [0, 0],
+                engine: "an earlier version",
+                preview: false,
+                goals: [],
+                stars: [],
+                byPeriod: [[], []],
+              },
+            }
+          : g,
+      ),
+    },
+  };
+}
+export function upgrade(v: unknown): unknown {
+  const l = older(v) as Omit<League, "schema"> & { schema: number };
+  return l?.schema === BEFORE && Array.isArray(l.affiliate?.schedule) ? wholeAffiliate(l) : l;
+}
 /** A damaged player is left as he is. checkLeague refuses the career afterwards. */
 function spread(l: League) {
   if (!l.players || typeof l.players !== "object") return;
@@ -31,23 +77,23 @@ function spread(l: League) {
  * shown changes: 76 became 77, 80 became 84 and 90 became 91.
  * A career that is up to date comes back unchanged.
  */
-export function upgrade(v: unknown): unknown {
+function older(v: unknown): unknown {
   const l = v as Omit<League, "schema"> & { schema: number };
   // Opening pick holds only apply when starting a new supplied career.
-  if (l?.schema === 13) return { ...l, schema: SCHEMA };
+  if (l?.schema === 13) return { ...l, schema: BEFORE };
   // Both schema 12 branches used optional fields. Preserve whichever terms were saved.
-  if (l?.schema === 12) return { ...l, schema: SCHEMA };
+  if (l?.schema === 12) return { ...l, schema: BEFORE };
   // Schema 12 keeps opening estimates on clubs. Older careers retain their negotiated amounts.
-  if (l?.schema === 11) return { ...l, schema: SCHEMA };
-  if (l?.schema === 10) return { ...l, schema: SCHEMA };
-  if (l?.schema === 9) return { ...l, schema: SCHEMA };
-  if (l?.schema === 8) return { ...l, schema: SCHEMA };
-  if (l?.schema === 7) return { ...l, schema: SCHEMA };
+  if (l?.schema === 11) return { ...l, schema: BEFORE };
+  if (l?.schema === 10) return { ...l, schema: BEFORE };
+  if (l?.schema === 9) return { ...l, schema: BEFORE };
+  if (l?.schema === 8) return { ...l, schema: BEFORE };
+  if (l?.schema === 7) return { ...l, schema: BEFORE };
   if (l?.schema === 6)
-    return { ...l, schema: SCHEMA, config: l.config && { ...l.config, clubIdentity: false } };
+    return { ...l, schema: BEFORE, config: l.config && { ...l.config, clubIdentity: false } };
   // Schema 6 opts in at creation only. Never spread schema 5 ratings twice.
   if (l?.schema === 5)
-    return { ...l, schema: SCHEMA, config: l.config && { ...l.config, nhlRules: false } };
+    return { ...l, schema: BEFORE, config: l.config && { ...l.config, nhlRules: false } };
   if (!l || typeof l !== "object" || ![1, 2, 3, 4].includes(l.schema)) return v;
   const next = structuredClone(l);
   if (next.players && typeof next.players === "object")
@@ -56,7 +102,7 @@ export function upgrade(v: unknown): unknown {
   next.hearings ??= [];
   next.sheets ??= [];
   next.conditions ??= [];
-  next.affiliate ??= { schedule: [], stats: {} };
+  next.affiliate ??= noAffiliate();
   if (next.players && typeof next.players === "object")
     for (const p of Object.values(next.players) as Player[]) {
       const c = p?.contract as (Player["contract"] & { noTrade?: boolean }) | null;
@@ -71,6 +117,6 @@ export function upgrade(v: unknown): unknown {
     for (const p of Object.values(next.players) as Player[]) if (p) keepTotals(p);
   spread(next as unknown as League);
   if (next.config) next.config.nhlRules = false;
-  next.schema = SCHEMA;
+  next.schema = BEFORE;
   return next;
 }

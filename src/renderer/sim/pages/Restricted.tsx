@@ -32,7 +32,8 @@ import { Badge } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
 import { act, fail, openPlayer, use, useFranchise } from "../ui/store";
 import { MoneyInput } from "../ui/MoneyInput";
-import { Table } from "../ui/Table";
+import { byAge, byPosition, byPrice, byRole, inBudget, unhappy } from "../franchise/filters.mts";
+import { FilterTable, nameOfRow } from "../ui/Filters";
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const terms = (salary: number, years: number) =>
@@ -117,8 +118,18 @@ function Upcoming({ l, own }: { l: League; own?: boolean }) {
     .map((p) => ({ p, ask: own ? talksWith(l, p).demand : asks(l, p, p.clubId!) }));
   type R = (typeof rows)[number];
   return (
-    <Table<R>
+    <FilterTable<R>
       label="Restricted on July 1"
+      scope={own ? "Own restricted" : "Restricted on July 1"}
+      kit={{
+        search: nameOfRow,
+        facets: [
+          byPosition(),
+          ...(own ? [] : [byRole<R>(l)]),
+          byPrice("Asking", (r) => r.ask.salary),
+        ],
+        quick: own ? [unhappy()] : [inBudget(l, (r) => r.ask.salary)],
+      }}
       rows={rows}
       id={(r) => r.p.id}
       sort={{ key: "ovr", dir: -1 }}
@@ -302,9 +313,14 @@ export function OfferSheets({ l }: { l: League }) {
         </section>
       )}
       {p && <SheetForm key={p.id} l={l} p={p} onDone={() => setId("")} />}
-      <Table
+      <FilterTable<{ p: Player; ask: ReturnType<typeof asks> }>
         label="Restricted free agents"
         rows={list.map((x) => ({ p: x, ask: asks(l, x, l.user) }))}
+        kit={{
+          search: nameOfRow,
+          facets: [byPosition(), byAge(l), byPrice("Asking", (r) => r.ask.salary), byRole(l)],
+          quick: [inBudget(l, (r) => r.ask.salary)],
+        }}
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
         empty={

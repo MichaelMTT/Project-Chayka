@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { mainOf } from "../franchise/affiliate.mts";
 import { healthy, shortDate } from "../franchise/core.mts";
 import { medical, talk, windowText, type Medical, type Opinion } from "../franchise/medical.mts";
 import { specialOf } from "../franchise/specialities.mts";
@@ -8,7 +9,7 @@ import { basicCols, clubCol, nameCol } from "./bits";
 import { Grid, Panel } from "./Layout";
 import { Badge } from "./PlayerCard";
 import { Empty } from "./parts";
-import { openPlayer } from "./store";
+import { openPlayer, setLevel } from "./store";
 import { Table } from "./Table";
 
 type Row = { p: Player; m: Medical };
@@ -56,15 +57,28 @@ function Report({ l, p, m }: Row & { l: League }) {
   );
 }
 /** The user's injured players with a report, and everyone else who is hurt */
-export function Injuries({ l }: { l: League }) {
+export function Injuries({ l: shown }: { l: League }) {
   const [picked, setPicked] = useState("");
-  const all = Object.values(l.players)
-    .filter((p) => p.clubId && !healthy(l, p))
+  // The staff treat everyone in the organization, so reports come from the career itself.
+  const l = mainOf(shown),
+    farm = !!shown.level;
+  const hurt = Object.values(l.players).filter((p) => p.clubId && !healthy(l, p));
+  const there = hurt.filter((p) => p.clubId === l.user && (p.status === "minors") !== farm).length;
+  const all = hurt
+    .filter((p) => (p.status === "minors") === farm)
     .map((p): Row => ({ p, m: medical(l, p)! }));
   const own = all
     .filter((r) => r.p.clubId === l.user)
     .sort((a, b) => a.m.main.days - b.m.main.days);
   const row = own.find((r) => r.p.id === picked) ?? own[0];
+  const team = farm ? "affiliate" : "club";
+  const elsewhere = there > 0 && (
+    <p className="fx-muted">
+      {there} more {there > 1 ? "players are" : "player is"} hurt {farm ? "on" : "with"}{" "}
+      {farm ? "your NHL club" : "your affiliate"}.{" "}
+      <button onClick={() => setLevel(farm ? "NHL" : "AHL")}>Show them</button>
+    </p>
+  );
   const others = (
     <Table
       label="Injuries around the league"
@@ -74,7 +88,7 @@ export function Injuries({ l }: { l: League }) {
       empty="Every other club is healthy."
       cols={[
         nameCol(l),
-        clubCol(l),
+        clubCol(shown),
         ...basicCols<Row>(l),
         { key: "what", label: "Injury", text: true, value: (r) => r.p.injury!.description },
         {
@@ -90,7 +104,10 @@ export function Injuries({ l }: { l: League }) {
   if (!row)
     return (
       <Grid>
-        <Panel title="Nobody on your club is hurt. Around the league">{others}</Panel>
+        <Panel title={`Nobody on your ${team} is hurt. Around the league`}>
+          {elsewhere}
+          {others}
+        </Panel>
       </Grid>
     );
   return (
@@ -113,6 +130,7 @@ export function Injuries({ l }: { l: League }) {
               </li>
             ))}
           </ul>
+          {elsewhere}
           <p className="fx-muted">
             Return dates are estimates and can be wrong. A better trainer gives a narrower one.
             Injured players sit out until they are healed.

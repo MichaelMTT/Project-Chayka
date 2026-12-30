@@ -1,5 +1,7 @@
+import { clubsOf } from "../franchise/filters.mts";
 import { useMemo, useState } from "react";
 import { agenda, type Entry } from "../franchise/agenda.mts";
+import { mainOf } from "../franchise/affiliate.mts";
 import { addDays, clubName, clubOf, longDate, shortDate } from "../franchise/core.mts";
 import { gamesOn } from "../franchise/season.mts";
 import { finishText, outcome } from "../franchise/eras.mts";
@@ -16,7 +18,8 @@ export function Calendar({ l }: { l: League }) {
   const saved = useFranchise((s) => s.tab[chosen])?.split(" ");
   const date = saved?.[1] === l.date ? saved[0] : l.date;
   const setDate = (day: string) => keep(chosen, `${day} ${l.date}`);
-  const plans = useMemo(() => agenda(l), [l]);
+  // Deadlines and other plans are the same whichever league the page shows.
+  const plans = useMemo(() => agenda(mainOf(l)), [l]);
   const today = plans.filter((e) => e.date === date);
   const next = plans.filter((e) => e.date > l.date).slice(0, 12);
   const [club, setClub] = useState(l.user);
@@ -49,7 +52,7 @@ export function Calendar({ l }: { l: League }) {
         <Pick
           label="Club"
           value={club}
-          list={l.clubs.map((c) => c.id)}
+          list={clubsOf(l).map((c) => c.id)}
           names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}
           onChange={setClub}
         />
@@ -69,41 +72,50 @@ export function Calendar({ l }: { l: League }) {
               const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
               const plan = plans.filter((e) => e.date === day);
               return (
-                <button
+                <div
                   key={day}
+                  className="fx-date"
                   style={i ? undefined : { gridColumnStart: first + 1 }}
-                  aria-pressed={day === date}
-                  aria-label={[
-                    longDate(day),
-                    foe && `${home ? "against" : "at"} ${clubName(foe)}`,
-                    ...plan.map((e) => e.short),
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                  data-today={day === l.date || undefined}
-                  onClick={() => setDate(day)}
                 >
-                  <span>{i + 1}</span>
-                  {foe && (
-                    <em>
-                      <Crest club={foe} size={48} />
-                      <span>
-                        {home ? "vs" : "at"} {foe.short}
-                      </span>
-                    </em>
-                  )}
+                  <button
+                    aria-pressed={day === date}
+                    aria-label={[
+                      longDate(day),
+                      foe && `${home ? "against" : "at"} ${clubName(foe)}`,
+                      ...plan.map((e) => e.short),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                    data-today={day === l.date || undefined}
+                    onClick={() => setDate(day)}
+                  >
+                    <span>{i + 1}</span>
+                    {foe && (
+                      <em>
+                        <Crest club={foe} size={48} />
+                        <span>
+                          {home ? "vs" : "at"} {foe.short}
+                        </span>
+                      </em>
+                    )}
+                    {plan.length > 0 && (
+                      <small>
+                        {plan[0].short}
+                        {plan.length > 1 && ` +${plan.length - 1}`}
+                      </small>
+                    )}
+                  </button>
                   {r && (
-                    <strong data-outcome={outcome(l.config, us, them, r.finish)}>
+                    <button
+                      className="fx-score"
+                      data-outcome={outcome(l.config, us, them, r.finish)}
+                      aria-label={`${outcome(l.config, us, them, r.finish)} ${us} to ${them} ${home ? "against" : "at"} ${clubName(foe!)}. Open the report`}
+                      onClick={() => openGame(g.id)}
+                    >
                       {outcome(l.config, us, them, r.finish)} {us}–{them}
-                    </strong>
+                    </button>
                   )}
-                  {plan.length > 0 && (
-                    <small>
-                      {plan[0].short}
-                      {plan.length > 1 && ` +${plan.length - 1}`}
-                    </small>
-                  )}
-                </button>
+                </div>
               );
             })}
           </div>
@@ -133,7 +145,19 @@ export function Calendar({ l }: { l: League }) {
                       <td>
                         <ClubCell l={l} id={g.away} />
                       </td>
-                      <td>{g.result ? `${g.result.score[1]}–${g.result.score[0]}` : "at"}</td>
+                      <td>
+                        {g.result ? (
+                          <button
+                            className="fx-score"
+                            aria-label={`${clubOf(l, g.away).short} ${g.result.score[1]}, ${clubOf(l, g.home).short} ${g.result.score[0]}. Open the report`}
+                            onClick={() => openGame(g.id)}
+                          >
+                            {g.result.score[1]}–{g.result.score[0]}
+                          </button>
+                        ) : (
+                          "at"
+                        )}
+                      </td>
                       <td>
                         <ClubCell l={l} id={g.home} />
                       </td>

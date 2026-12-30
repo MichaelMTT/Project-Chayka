@@ -123,13 +123,14 @@ async function native(dir, BrowserWindow) {
  tx.objectStore("games").add(${JSON.stringify(recording)});
  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
       await load();
+      const scoreId = JSON.stringify("home-score-" + g.id);
       const got =
-        await run(`await press("Continue");await until(()=>document.querySelector(".fx-scores button"));
+        await run(`await press("Continue");await until(()=>document.getElementById(${scoreId})?.offsetParent);
  const m=await window.testReopen(${JSON.stringify(g.id)},{mode:"Instant"});
  try{return await (${fingerprint.toString()})(m.report,m.tape)}finally{m.close()}`);
       assert.deepEqual(got, proof, kind + " bundled renderer");
       await run(
-        `document.querySelector(".fx-scores button").click();await press("Watch the game");await until(()=>document.body.innerText.includes("20:00"));await press("Back");await until(()=>button("Watch the game"))`,
+        `document.getElementById(${scoreId}).click();await press("Watch the game");await until(()=>document.body.innerText.includes("20:00"));await press("Back");await until(()=>button("Watch the game"))`,
       );
       assert.deepEqual(errors, []);
       console.log(
