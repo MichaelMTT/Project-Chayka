@@ -46,8 +46,8 @@ Rules are in `growth.mts`.
 - Recent play (`form.mts`) compares points per game, or save percentage, with players of the same rating and position. It needs 20 games.
 
 ## Abilities
-Rules are in `abilities.mts`. There are 16, in three tiers, and a player holds at most three.
-- How many a player has for a given rating roughly follows NHL 27. The abilities themselves and their names are the project's, and imported saves are mapped to the closest one.
+Rules are in `abilities.mts`. There are 16 abilities in three tiers. A player can hold every distinct ability available to their position. Rating, fit and individual variation determine the starting set.
+- JSON roster imports keep eligible abilities in first-valid order, with the highest valid tier for each. Import notes flag duplicates and invalid entries. An empty list gives no abilities. Omitted lists, including CSV rosters, use the normal starting rules.
 - Which one a player gets depends on what stands out in the player's own ratings, on the position and on a little luck. The best tier goes to what suits best. A faceoff rating from 84 up helps a centre become a Faceoff ace, the same in every league.
 - With the real lineups 8% of the abilities build on ratings below the middle for the position, 26% before J2. With invented lineups it is 12%, 13% before.
 - They are reviewed every June 20. A strong season or an award can earn one or raise a tier. A player whose level has dropped slowly loses them.

@@ -2,13 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 async function game() {
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const { createLeague, defaultConfig } =
-    await import("../../src/renderer/sim/franchise/create.mts");
-  const { setupFor } = await import("../../src/renderer/sim/franchise/lines.mts");
-  const league = createLeague({ ...defaultConfig(), seed: 100 });
-  const setup = setupFor(league, league.schedule[0]);
-  setup.seed = 7001;
-  for (const t of setup.teams) t.adapts = false;
+  const setup = require("./replayLineup.cjs")();
   const m = new LiveMatch(setup, true);
   m.setTactics(0, { ...setup.teams[0].tactics, entry: "Carry in" });
   // Preserve the original lead-in through earlier power plays. Exercise the current

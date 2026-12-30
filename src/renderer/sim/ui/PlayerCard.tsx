@@ -1,5 +1,4 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import { abilities, tierNames } from "../franchise/abilities.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
 import {
   ageOf,
@@ -537,6 +536,11 @@ export function Spotlight({
           <button className="primary" onClick={() => openPlayer(p.id)}>
             Full profile
           </button>
+          {!seen && !!p.abilities?.length && (
+            <span className="fx-muted">
+              {p.abilities.length} {p.abilities.length === 1 ? "ability" : "abilities"}
+            </span>
+          )}
           {seen && <button onClick={() => openTeam(teamOf(p))}>{teamOf(p)}</button>}
           {children}
         </div>
@@ -552,15 +556,6 @@ export function Spotlight({
           ))}
         </dl>
         {topic !== "coaching" && topic !== "player" && skills}
-        {!seen && !!p.abilities?.length && (
-          <ul className="fx-spot-gifts">
-            {p.abilities.map((a) => (
-              <li key={a.key} data-tier={a.tier} title={abilities[a.key].about}>
-                {abilities[a.key].name} <small>{tierNames[a.tier]}</small>
-              </li>
-            ))}
-          </ul>
-        )}
         {!seen && p.position !== "G" && <Radar p={p} />}
       </Fit>
     </aside>
