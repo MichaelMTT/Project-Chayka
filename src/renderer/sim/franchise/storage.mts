@@ -443,6 +443,16 @@ export function checkLeague(v: unknown): League {
       (p.clubId !== null && !clubs.has(p.clubId))
     )
       fail("A player record is damaged.");
+  if (
+    l.clubs.some(
+      (c) =>
+        c.prospectReviewSeason !== undefined &&
+        (!Number.isSafeInteger(c.prospectReviewSeason) ||
+          c.prospectReviewSeason < l.config.startYear ||
+          c.prospectReviewSeason > l.season),
+    )
+  )
+    fail("The assistant review season is damaged.");
   if (l.clubs.some((c) => !validLineLocks(l, c))) fail("The line locks are damaged.");
   if (l.level !== undefined || !validAffiliate(l, isRecord)) fail("The AHL season is damaged.");
   if (l.schedule.some((g) => !clubs.has(g.home) || !clubs.has(g.away)))

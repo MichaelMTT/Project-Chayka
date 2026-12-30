@@ -71,7 +71,8 @@ export function extraUnit(lines: Lines, players: Player[]): string[] {
 export function autoLines(players: Player[]): Lines | null {
   return selectLines(players, []);
 }
-function selectLines(players: Player[], locks: LineLock[]): Lines | null {
+type Preference = (p: Player, slot: Position) => number;
+function selectLines(players: Player[], locks: LineLock[], preference?: Preference): Lines | null {
   const pinned = locks.map((s) => ({ ...s, p: players.find((p) => p.id === s.playerId)! }));
   const left = new Set(players);
   for (const { p } of pinned) left.delete(p);
@@ -86,7 +87,9 @@ function selectLines(players: Player[], locks: LineLock[]): Lines | null {
     for (const p of left) {
       if (!anyone && !sameSide(p, slot)) continue;
       if (reserve && centres.size <= reserve && centres.has(p)) continue;
-      const value = selection(p, slot);
+      const base = selection(p, slot);
+      if (base <= 0) continue;
+      const value = base + (preference?.(p, slot) ?? 0);
       if (value > score) {
         best = p;
         score = value;
@@ -238,10 +241,10 @@ function keepPromises(l: League, club: Club, from: Lines, ready: Player[]): Line
   return { ...lines, extra: extraUnit(lines, ready) };
 }
 /** The assistant's lines for a club: the best players, and for the user what was promised to them */
-export function bestLines(l: League, club: Club): Lines | null {
+export function bestLines(l: League, club: Club, preference?: Preference): Lines | null {
   const ready = roster(l, club.id).filter((p) => available(l, p));
   const locks = club.id === l.user ? lineLockStatus(l, club).filter((s) => !s.reason) : [];
-  const lines = selectLines(ready, locks);
+  const lines = selectLines(ready, locks, preference);
   return lines && club.id === l.user ? keepPromises(l, club, lines, ready) : lines;
 }
 /** Points a player who sits out has to be better by before the user hears about it */

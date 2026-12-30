@@ -239,6 +239,8 @@ export type Club = {
   conference: string;
   lines: Lines | null;
   lineLocks?: LineLock[];
+  /** The NHL assistant's late-season development suggestion was addressed. */
+  prospectReviewSeason?: number;
   tactics: Tactics;
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
