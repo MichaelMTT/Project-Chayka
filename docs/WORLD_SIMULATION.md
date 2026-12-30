@@ -2,23 +2,23 @@
 
 The hockey world around the main league. Rules: `src/renderer/sim/franchise/world.mts`. Leagues and clubs, all invented: `worldClubs.mts`.
 
-| League | Detail | Since |
-| --- | --- | --- |
-| Main league | Every game on the live engine | 0.1 |
-| Affiliates | Every game on the live engine, no recordings or injuries | 0.1 |
-| World juniors | Every game on the live engine, with recordings, no injuries | 0.5.1 |
-| Prospect leagues | Score, scorers and goalies, worked out from strengths | 0.5.0 |
+| League           | Detail                                                      | Since |
+| ---------------- | ----------------------------------------------------------- | ----- |
+| Main league      | Every game on the live engine                               | 0.1   |
+| Affiliates       | Every game on the live engine, no recordings or injuries    | 0.1   |
+| World juniors    | Every game on the live engine, with recordings, no injuries | 0.5.1 |
+| Prospect leagues | Score, scorers and goalies, worked out from strengths       | 0.5.0 |
 
 ## Prospect leagues
 
 Draft prospects, unsigned picks and undrafted players up to 21 play in one of four leagues until they sign. Where a player comes from decides the league, and he stays with one club.
 
-| League | Clubs | Games | Players from |
-| --- | --- | --- | --- |
-| Northland Junior League | 20 | 60 | Canada |
-| United College Association | 14 | 36 | United States |
-| Nordic Junior League | 10 | 44 | Sweden, Finland |
-| Central Junior League | 8 | 40 | Czechia, Slovakia |
+| League                     | Clubs | Games | Players from      |
+| -------------------------- | ----- | ----- | ----------------- |
+| Northland Junior League    | 20    | 60    | Canada            |
+| United College Association | 14    | 36    | United States     |
+| Nordic Junior League       | 10    | 44    | Sweden, Finland   |
+| Central Junior League      | 8     | 40    | Czechia, Slovakia |
 
 - **Only prospects have names.** Each club fills up with teammates who score goals but are not listed.
 - **Points are a clue, not a rating.** Ice time and linemates are drawn once a season. In the test season, quality and points per game of forwards correlated between 0.49 and 0.82 by league.
@@ -39,4 +39,4 @@ Rules: `cup.mts`. Six nations play from December 26 to January 5: one group, sem
 
 ## Planned
 
-Real names in the AHL and a full season there (M24, M25). Other professional leagues, and players who move there and back (M14, M15).
+The supplied December roster supports 32 affiliate lineups with real players ([M24 validation](validation/M24.md)). The full affiliate season and development integration are planned under M25. M14 and M15 cover other professional leagues and player movement.

@@ -42,7 +42,7 @@ import {
   usualClause,
   willing,
 } from "./clauses.mts";
-import { feelTrade } from "./friends.mts";
+import { feelTrade, recentlyTraded } from "./friends.mts";
 import { awardsOf, form, service, titles, trait } from "./form.mts";
 import { newStart } from "./morale.mts";
 import {
@@ -1229,6 +1229,25 @@ export function swap(l: League, d: Deal) {
   l.block = l.block.filter((id) => !moved.has(id));
   l.offers = l.offers.filter((o) => o.id !== d.id && !o.players.flat().some((id) => moved.has(id)));
 }
+/** Only automatic listings and offers. A human can still ask about anyone. */
+function canShop(l: League, p: Player, recent: Set<string>, cap?: ReturnType<typeof payroll>) {
+  if (!availableForTrade(l, p)) return false;
+  if (!recent.has(p.id) || p.request || !p.clubId || p.clubId === l.user) return true;
+  const deadline = seasonDates(l.season).deadline;
+  if (
+    l.config.tradeDeadline &&
+    l.phase === "Regular season" &&
+    l.date > addDays(deadline, -21) &&
+    l.date <= deadline &&
+    clubOf(l, p.clubId).plan === "Rebuilding" &&
+    yearsLeft(p) === 1 &&
+    !restricted(l, p)
+  )
+    return true;
+  const { space, count } = cap ?? payroll(l, p.clubId);
+  return space < 0 || count > l.config.roster;
+}
+
 /** Now and then another club asks about someone on the user's roster. */
 export function incomingOffer(l: League) {
   const them = pick(
@@ -1240,12 +1259,13 @@ export function incomingOffer(l: League) {
   // Clubs ask about players they know are available first.
   const wants = pick(l, offered.length && roll(l) < 0.7 ? offered : open);
   if (!wants) return;
+  const recent = recentlyTraded(l);
   const value = playerValue(l, wants, l.user);
   const options = [
     ...roster(l, them.id)
       .filter(
         (p) =>
-          availableForTrade(l, p) &&
+          canShop(l, p, recent) &&
           !clauseStops(l, p, l.user) &&
           Math.abs(hit(p) - hit(wants)) < l.config.cap * 0.05,
       )
@@ -1443,6 +1463,7 @@ export function clubsShop(l: League, tries: number, only?: string) {
 /** Players other clubs would listen to offers for, and why */
 export function tradeBlock(l: League): { p: Player; reason: string }[] {
   if (l.phase === "Playoffs") return [];
+  const recent = recentlyTraded(l);
   if (l.config.nhlRules && l.config.clubIdentity) {
     return l.clubs
       .filter((c) => c.id !== l.user)
@@ -1450,7 +1471,7 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
         const own = roster(l, c.id).sort((a, b) => quality(b) - quality(a));
         const cap = payroll(l, c.id);
         const candidates = own.flatMap((p) => {
-          if (!p.contract || !availableForTrade(l, p)) return [];
+          if (!p.contract || !canShop(l, p, recent, cap)) return [];
           if (p.request) return [{ p, reason: "Asked for a trade", priority: 10 }];
           if (
             isStar(p) ||
@@ -1516,7 +1537,7 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
         p.status === "club" &&
         p.contract &&
         p.clubId !== l.user &&
-        availableForTrade(l, p) &&
+        canShop(l, p, recent) &&
         quality(p) >= rated.useful,
     )
     .flatMap((p) => {

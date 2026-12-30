@@ -8,15 +8,20 @@ Read [current status](../DEVELOPMENT_STATUS.md), check open branches and PRs, th
 
 | Order | jsim19 work | Exit or dependency |
 | --- | --- | --- |
-| 1 | M31 cleanup on main. M33 integration in PR #188. | Measure CI cost on the next planned run. PR #194 reconciles both schema 12 save formats under #141. Finish the M33 supplied-roster checks before including M33 in a tester beta. |
-| 2 | M53 staff budget, M54 rapid retrades, M51 pick ownership, M24 roster validation | M53 and M54 can proceed while external roster evidence is pending. Verify M51 conditions before enabling affected picks. |
-| 3 | M37 planner → M38 club identity → M39 pro scouting → J32 needs integration | Use J26 confidence and audit for hidden ratings. J32 needs the planning and team needs inputs. |
-| 4 | M25 affiliates → M47 playing hurt | M25 needs M24 and J25. M47 starts with J34 clearance. J28 builds on promises and talks. |
-| 5 | M10 adaptive coaches → M40 delegation → M41 GM careers → J30 history across jobs | Use J22 tactics and J27 authority. Preserve decisions and history across jobs. |
-| 6 | M13 durability → M28 wording → M9 abilities → M14 leagues → M15 movement | Track M13 throughout. M28 may ship early as a small fix. Complete roster and affiliate work before foreign leagues. |
+| 1 | [M33 opening contract evidence](https://github.com/MichaelMTT/Project-Chayka/issues/142) | Supplied seed 26 passed. Verify five estimated balances and 263 active deals. Track CI cost under M31 when a beta is next authorized. |
+| 2 | M37 planner → M38 club identity → M39 pro scouting → J32 needs integration | M37 is the next feature in the existing roadmap. Use J26 confidence and keep forecasts separate from actual outcomes. |
+| 3 | M25 affiliates → M47 playing hurt | M24 and J25 are complete. Reuse affiliate lines and verify recalls, development and playoffs through reload. M47 starts with J34 clearance. J28 builds on promises and talks. |
+| 4 | M10 adaptive coaches → M40 delegation → M41 GM careers → J30 history across jobs | Use J22 tactics and J27 authority. Preserve decisions and history across jobs. |
+| 5 | M13 durability → M28 wording → M9 abilities → M14 leagues → M15 movement | Track M13 throughout. M28 may ship early as a small fix. Complete roster and affiliate work before foreign leagues. |
 | Held | M48 alternate timelines | Needs a design decision. Preserve deterministic copies and replays. |
 
 J24–J30 and J31–J36 are built through beta.36 except for the remaining links to M37–M41. M52 is built. Carry their remaining verification into the dependent work. Avoid duplicate implementations. Use the NHL scoring target in [realism evidence](REALISM_PLAN.md).
+
+## Completed and adjacent work
+
+M53 and M54 are closed under #143 and #144. [M51](validation/M51.md) seeds verified opening picks and records unresolved holds. [M24](validation/M24.md) verifies affiliate depth, strength and creation time. PR #194 reconciled the two schema 12 save formats.
+
+The [tester queue](https://github.com/MichaelMTT/Project-Chayka/issues/205) tracks the December 29 feedback. #195 and #196 are merged. #197 covers automatic shopping of recent acquisitions, with #198–204 covering pick valuation, playoffs, the viewer, trades and lines.
 
 ## Spot fixes and releases
 
