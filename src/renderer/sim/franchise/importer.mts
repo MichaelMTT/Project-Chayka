@@ -1,5 +1,6 @@
 import { abilityList, type Ability } from "../engine/contract.mts";
 import type { Position } from "../engine/contract.mts";
+import { abilities } from "./abilities.mts";
 import { activeClause } from "./clauses.mts";
 import { ageOf, ageOn, clamp, group, overallAs } from "./core.mts";
 import {
@@ -168,6 +169,50 @@ const text = (v: unknown, max: number) =>
         .trim()
         .slice(0, max)
     : "";
+
+// Only fresh roster imports pass through here. An omitted list lets finishLeague supply
+// abilities, while an explicit list (even an empty one) replaces the generated set.
+function importedAbilities(
+  raw: Ability[] | undefined,
+  position: Position,
+  row: string,
+  notes: string[],
+): Ability[] | undefined {
+  if (raw === undefined || !positions.includes(position)) return undefined;
+  if (!Array.isArray(raw)) {
+    notes.push(`${row}: expected an ability list. No abilities imported.`);
+    return [];
+  }
+  const best = new Map<Ability["key"], Ability["tier"]>();
+  let invalid = 0,
+    ineligible = 0,
+    duplicates = 0;
+  for (const a of raw) {
+    if (!abilityList.includes(a?.key) || ![1, 2, 3].includes(a.tier)) {
+      invalid++;
+      continue;
+    }
+    if (!abilities[a.key].who.includes(group(position))) {
+      ineligible++;
+      continue;
+    }
+    const tier = best.get(a.key);
+    if (tier !== undefined) {
+      duplicates++;
+      if (tier >= a.tier) continue;
+    }
+    // Replacing a tier preserves the first valid occurrence's place in the file.
+    best.set(a.key, a.tier);
+  }
+  const changes = [
+    invalid && `Skipped ${invalid} invalid ability or tier entries`,
+    ineligible && `Skipped ${ineligible} unavailable for ${position}`,
+    duplicates && `Combined ${duplicates} duplicate entries using the highest valid tier`,
+  ].filter(Boolean);
+  if (changes.length) notes.push(`${row}: Ability adjustments. ${changes.join(". ")}.`);
+  return [...best].map(([key, tier]) => ({ key, tier }));
+}
+
 export function readRosterFile(raw: string, filename: string): Checked {
   if (raw.length > 12_000_000) throw Error("The file is larger than 12 MB.");
   const label = filename.replace(/\.[^.]+$/, "");
@@ -286,12 +331,7 @@ export function readRosterFile(raw: string, filename: string): Checked {
             }
           : undefined,
       home: typeof p?.home === "string" ? p.home : undefined,
-      abilities: Array.isArray(p?.abilities)
-        ? p.abilities
-            .filter((a) => abilityList.includes(a?.key) && [1, 2, 3].includes(a.tier))
-            .slice(0, 3)
-            .map(({ key, tier }) => ({ key, tier }))
-        : undefined,
+      abilities: importedAbilities(p?.abilities, p?.position, `Row ${i + 1}, ${at}`, notes),
       ...(p?.club && p.rights
         ? {
             rights: {

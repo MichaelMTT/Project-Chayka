@@ -147,6 +147,7 @@ test("camp changes the review and learning estimate while the same blind spot ca
 test("the camp review gives the same players and RNG digest (new rules in J27)", async () => {
   const x = await load();
   const l = league(x);
+  await require("./legacyAbilityInputs.cjs")(l);
   l.date = `${l.season}-09-10`;
   x.reconsider(l);
   assert.equal(
