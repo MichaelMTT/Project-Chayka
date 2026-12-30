@@ -94,11 +94,13 @@ const Helper = ({
   p,
   team,
   note,
+  total,
   drawn = false,
 }: {
   p: PlayerSheet;
   team: Team;
   note: string;
+  total?: string;
   drawn?: boolean;
 }) => (
   <div className="ev-helper">
@@ -112,6 +114,7 @@ const Helper = ({
         <span aria-hidden="true">{last(p.name)}</span>
       </b>
       {!drawn && <small>{note}</small>}
+      {total && <small className="ev-total">{total}</small>}
     </div>
   </div>
 );
@@ -176,11 +179,11 @@ export function EventCard({
   const live = !match.recorded && !replay && match.time >= match.seen;
   const frame = { kind: c.kind, team, free: c.free, live };
   // The season so far is only known while the game is new. A recording is older than the statistics.
-  const season = (id: string) => {
+  const season = (id: string, stat: "g" | "a") => {
     if (match.recorded || !league?.players[id]) return null;
     const books = isAffiliateGame(setup.matchId) ? league.affiliate : league;
     const line = (setup.rules.playoff ? books.playoffStats : books.stats)[id];
-    return line?.g ?? 0;
+    return line?.[stat] ?? 0;
   };
   const during = setup.rules.playoff ? "of the playoffs" : "of the season";
 
@@ -244,7 +247,7 @@ export function EventCard({
   const photo = <Shot p={main.p} team={team} size={420} />;
   if (c.kind === "goal" || c.kind === "hat-trick") {
     const throwCaps = c.kind === "hat-trick" && live && match.goal?.event.id === e.id;
-    const before = season(main.p.id);
+    const before = season(main.p.id, "g");
     // The engine records the last two teammates to touch the puck, newest first.
     // Resolve each slot independently so an unknown primary never promotes the secondary.
     const helpers = e.assists;
@@ -268,7 +271,19 @@ export function EventCard({
                   slot === 0 ? "Primary assist" : slot === 1 ? "Secondary assist" : "Assist";
                 if (!helper || helper.t !== team || id === e.player || helpers.indexOf(id) !== slot)
                   return <p key={slot}>{role} unavailable</p>;
-                return <Helper key={slot} p={helper.p} team={helper.t} note={role} />;
+                const prior = season(id, "a");
+                const total =
+                  prior === null
+                    ? undefined
+                    : nth(
+                        prior +
+                          events.filter(
+                            (x) => x.type === "goal" && x.id <= e.id && x.assists?.includes(id),
+                          ).length,
+                      ) +
+                      " " +
+                      during;
+                return <Helper key={slot} p={helper.p} team={helper.t} note={role} total={total} />;
               })}
               {!helpers && <p>Assists unavailable</p>}
               {helpers?.length === 0 && <p>Unassisted</p>}
