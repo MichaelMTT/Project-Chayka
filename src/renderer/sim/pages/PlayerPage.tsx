@@ -47,6 +47,7 @@ import {
   act,
   back,
   keep,
+  markExtensionReviewed,
   openClub,
   openPage,
   propose,
@@ -73,10 +74,15 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const goalie = p.position === "G";
   // Opened from the extension list, the page moves straight on to the next player.
   const working = useFranchise((s) => s.page === "Contracts" && s.tab.Contracts === "Extensions");
-  const queue = working ? expiring(l) : [],
-    at = queue.findIndex((q) => q.id === p.id);
-  const before = queue[at - 1],
-    after = queue[at + 1];
+  const order = useFranchise((s) => s.trail.at(-1)?.playerOrder);
+  const eligible = new Set(working ? expiring(l).map((q) => q.id) : []);
+  // A signed player leaves the table. Keep their place until we move on.
+  const queue = (order ?? [...eligible]).filter((id) => id === p.id || eligible.has(id));
+  const at = queue.indexOf(p.id);
+  const reviewed = useFranchise((s) => s.reviewedExtensions);
+  const before = l.players[queue[at - 1]];
+  const nextId = queue.slice(at + 1).find((id) => !reviewed?.has(id));
+  const after = nextId ? l.players[nextId] : undefined;
   const lines = [
     ...[l.playoffStats[p.id], l.stats[p.id], ...[...p.career].reverse()].map((s) => ({
       s,
@@ -249,17 +255,17 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
         </button>
         {working && (
           <>
-            <button disabled={!before} onClick={() => switchPlayer(before!.id)}>
+            <button disabled={!before} onClick={(e) => switchPlayer(before!.id, e.detail)}>
               Previous extension
             </button>
             <button
-              className={at < 0 ? "primary" : undefined}
+              className={!eligible.has(p.id) ? "primary" : undefined}
               disabled={!after}
-              onClick={() => switchPlayer(after!.id)}
+              onClick={(e) => switchPlayer(after!.id, e.detail)}
             >
-              Next extension{after ? `: ${after.name}` : ""}
+              {after ? `Next unreviewed: ${after.name}` : "No more unreviewed players ahead"}
             </button>
-            <span className="fx-muted">{queue.length} left to sign</span>
+            <span className="fx-muted">{eligible.size} left to sign</span>
           </>
         )}
         {p.clubId && ["club", "minors", "rights"].includes(p.status) && (
@@ -268,7 +274,11 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
           </button>
         )}
         {mine && p.contract && (
-          <button onClick={() => act((n) => toggleBlock(n, p.id))}>
+          <button
+            onClick={() => {
+              if (act((n) => toggleBlock(n, p.id))) markExtensionReviewed(p.id);
+            }}
+          >
             {l.block.includes(p.id) ? "Take off the trade block" : "Put on the trade block"}
           </button>
         )}
