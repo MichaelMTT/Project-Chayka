@@ -170,7 +170,7 @@ export function ProScouting({ l }: { l: League }) {
                 );
               },
             },
-            { key: "team", label: "Club", text: true, value: (r) => clubOf(l, r.teamId).short },
+            { key: "team", label: "Team", text: true, value: (r) => clubOf(l, r.teamId).short },
             { key: "pos", label: "Pos", text: true, value: (r) => r.position + " " + r.shot },
             { key: "cost", label: "Hit", value: (r) => r.cost, show: (r) => money(r.cost) },
             { key: "years", label: "Yrs", value: (r) => r.years },
@@ -242,7 +242,7 @@ export function ProScouting({ l }: { l: League }) {
                   </p>
                   <dl className="fx-facts">
                     <div>
-                      <dt>Club scouts</dt>
+                      <dt>Last scouted</dt>
                       <dd>
                         {shortDate(report.watched)} · {report.looks}{" "}
                         {report.looks === 1 ? "look" : "looks"}

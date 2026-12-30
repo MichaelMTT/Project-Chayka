@@ -180,7 +180,7 @@ function Log({ l }: { l: League }) {
           { key: "kind", label: "Type", text: true, value: (r) => r.kind },
           {
             key: "clubs",
-            label: "Clubs",
+            label: "Teams",
             text: true,
             value: (r) => r.clubs.map((c) => clubOf(l, c).short).join(", "),
             show: (r) => (
@@ -293,7 +293,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
       {
         key: "wants",
         name: "Wants a trade",
-        title: "Asked to leave the club",
+        title: "Player has requested a trade",
         fits: (r) => !!r.p.request,
       },
     ],
@@ -808,7 +808,7 @@ function Block({ l }: { l: League }) {
   type R = (typeof rows)[number];
   return (
     <FilterTable<R>
-      label="Players clubs would trade"
+      label="Players other teams will consider offers for"
       kit={{
         search: nameOfRow,
         facets: [byPosition(), byAge(l), byHit(), byContract(), byRole(l)],
