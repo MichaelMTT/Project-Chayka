@@ -80,6 +80,21 @@ test("M11: a rental cannot turn a second into a first by passing through the use
     players: [[p.id], []],
     picks: [[], ["2028-1-ced"]],
   };
+  assert.equal(
+    x.judge(l, buy).ok && x.judge(x.trade(l, buy), sell).ok,
+    false,
+    "no opening-day flip for a future first",
+  );
+  // Give the user the earliest second and the contender the last first explicitly.
+  // Opening roster storage order no longer grants the user the best pick.
+  l.phase = "Draft";
+  l.date = x.seasonDates(l.season).draft;
+  l.draft = {
+    order: [l.user, ...l.clubs.map((c) => c.id).filter((id) => id !== l.user && id !== b.id), b.id],
+    made: [],
+  };
+  buy.date = sell.date = l.date;
+  sell.picks[1] = ["2027-1-ced"];
   l.config.nhlRules = false;
   const after = x.trade(l, buy);
   assert.ok(x.judge(after, sell).ok, "the former rules accept both trades");

@@ -34,7 +34,7 @@ import {
   payroll,
   toMinors,
   fullBook,
-  pickValue,
+  pickPrices,
   playerValue,
   project,
   release,
@@ -280,10 +280,11 @@ function tryTrade(l: League) {
   };
   const price = playerValue(l, target, seller.id);
   const locked = lockedPicks(l);
+  const pricePick = pickPrices(l);
   const pieces = [
     ...l.picks
       .filter((k) => k.owner === buyer.id && !locked.has(k.id))
-      .map((k) => ({ pick: true, id: k.id, v: pickValue(l, k, seller.id, table) })),
+      .map((k) => ({ pick: true, id: k.id, v: pricePick(k, seller.id) })),
     ...Object.values(l.players)
       .filter(
         (p) =>

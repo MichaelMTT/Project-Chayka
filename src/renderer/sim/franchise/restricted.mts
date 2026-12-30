@@ -24,7 +24,7 @@ import {
   payroll,
   sheetTerm,
   fullBook,
-  pickValue,
+  sheetPickValue,
   playerValue,
   release,
   restricted,
@@ -275,7 +275,7 @@ const cost = (l: League, picks: string[], clubId: string) =>
   picks.reduce(
     (n, id) =>
       n +
-      pickValue(
+      sheetPickValue(
         l,
         l.picks.find((k) => k.id === id)!,
         clubId,

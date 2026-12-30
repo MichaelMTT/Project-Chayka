@@ -22,6 +22,15 @@ export function divisionPairs(l: League, ranked: string[]) {
 
 // NHL 2026 combinations, in reverse standings order. Scale to the field in custom leagues.
 export const combinations = [185, 135, 115, 95, 85, 75, 65, 60, 50, 35, 30, 25, 20, 15, 5, 5];
+export function placeWinner<T>(order: T[], locked: Set<T>, id: T, i: number, draw: number) {
+  const target = Math.max(draw, i - 10);
+  const open = order.filter((team) => !locked.has(team) && team !== id);
+  const slot = Math.max(0, order.slice(0, target).filter((team) => !locked.has(team)).length);
+  open.splice(slot, 0, id);
+  for (let k = 0; k < order.length; k++) if (!locked.has(order[k])) order[k] = open.shift()!;
+  locked.add(id);
+  locked.add(order[draw]);
+}
 export function lottery(l: League, out: string[]) {
   const history = (l.lotteryWins = (l.lotteryWins ?? []).filter((w) => w.year > l.season - 5));
   const order = [...out];
@@ -33,14 +42,8 @@ export function lottery(l: League, out: string[]) {
     if (!hat.length) break;
     let n = roll(l) * hat.reduce((sum, a) => sum + a.weight, 0);
     const { id, i } = hat.find((a) => (n -= a.weight) < 0)!;
-    const target = Math.max(draw, i - 10);
-    const open = order.filter((team) => !locked.has(team) && team !== id);
-    const slot = Math.max(0, order.slice(0, target).filter((team) => !locked.has(team)).length);
-    open.splice(slot, 0, id);
-    for (let k = 0; k < order.length; k++) if (!locked.has(order[k])) order[k] = open.shift()!;
+    placeWinner(order, locked, id, i, draw);
     if (order.indexOf(id) < i) history.push({ id, year: l.season });
-    locked.add(id);
-    locked.add(order[draw]);
   }
   return order;
 }
