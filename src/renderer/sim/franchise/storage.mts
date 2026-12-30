@@ -1,3 +1,4 @@
+import { validLineLocks } from "./lineLocks.mts";
 import { validNotes } from "./agents.mts";
 import { validAffiliate } from "./affiliateCheck.mts";
 import { validCoach } from "./coach.mts";
@@ -174,7 +175,7 @@ const validDraftView = (v: unknown, today: string) => {
 
 /** Refuses anything that is not a complete career, so a bad file never replaces a good one. */
 export function checkLeague(v: unknown): League {
-  const l = upgrade(v) as League;
+  let l = upgrade(v) as League;
   const fail = (m: string): never => {
     throw Error("This is not a usable Project Chayka career. " + m);
   };
@@ -418,8 +419,14 @@ export function checkLeague(v: unknown): League {
     fail("The captains are damaged.");
   if (l.clubs.some((c) => c.trades !== undefined && !validTrades(c.trades, l.date)))
     fail("What the teams think of trades is damaged.");
-  if (l.agents !== undefined && !validNotes(l.agents, l.date))
+  if (l.agents !== undefined && !validNotes(l.agents, l.date, clubs))
     fail("What the agents remember is damaged.");
+  // Legacy notes had no source. Only the saved controlled club is known, even if the player moved.
+  if (l.agents?.some((n) => n.clubId === undefined))
+    l = {
+      ...l,
+      agents: l.agents.map((n) => (n.clubId === undefined ? { ...n, clubId: l.user } : n)),
+    };
   if (l.pastOffers !== undefined && !validOffers(l.pastOffers, l.date))
     fail("The past contract offers are damaged.");
   if (!validCoach(l)) fail("Your coach is damaged.");
@@ -454,6 +461,7 @@ export function checkLeague(v: unknown): League {
       (p.clubId !== null && !clubs.has(p.clubId))
     )
       fail("A player record is damaged.");
+  if (l.clubs.some((c) => !validLineLocks(l, c))) fail("The line locks are damaged.");
   if (l.level !== undefined || !validAffiliate(l, isRecord)) fail("The AHL season is damaged.");
   if (l.schedule.some((g) => !clubs.has(g.home) || !clubs.has(g.away)))
     fail("The schedule names an unknown club.");

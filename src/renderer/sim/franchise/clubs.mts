@@ -1,3 +1,4 @@
+import { storeLocks } from "./lineLocks.mts";
 import { recentlyTraded } from "./friends.mts";
 import {
   addDays,
@@ -81,6 +82,12 @@ export function retirements(l: League) {
 }
 const seasons = (p: Player) => p.career.filter((s) => !s.playoffs).length;
 export function retire(l: League, p: Player) {
+  for (const bench of [...l.clubs, ...Object.values(l.affiliate.benches)])
+    if (bench.lineLocks?.some((x) => x.playerId === p.id))
+      storeLocks(
+        bench,
+        bench.lineLocks.filter((x) => x.playerId !== p.id),
+      );
   if (p.career.length || l.stats[p.id])
     Object.assign(p, { status: "retired", clubId: null, contract: null });
   else delete l.players[p.id];
