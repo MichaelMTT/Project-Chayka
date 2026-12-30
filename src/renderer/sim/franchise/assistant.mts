@@ -1,8 +1,11 @@
 import { cannotMoveDown } from "./clauses.mts";
 import { available, clubOf, hit, logMove, overall, quality, roster } from "./core.mts";
+import { promisesNow } from "./promises.mts";
 import { planOf } from "./plans.mts";
 import {
   buried,
+  canTalk,
+  fullBook,
   type Kind,
   kindOf,
   needsWaivers,
@@ -18,7 +21,7 @@ import type { League, Player } from "./types.mts";
 /**
  * The assistant who keeps the user's roster legal and able to play. It proposes moves the user can
  * refuse one by one. While the calendar runs for a week or more it makes them itself, and then it
- * never puts anyone on waivers, including its own emergency recalls.
+ * never signs players or puts anyone on waivers, including its own emergency recalls.
  */
 export type Step = {
   kind: "recall" | "sign" | "down" | "waivers";
@@ -30,6 +33,7 @@ export type Plan = {
   /** What is still wrong, when the assistant has nobody left to move */
   left: string;
   after: League;
+  blocked?: string;
 };
 const word: Record<Kind, string> = { G: "goalies", D: "defensemen", F: "forwards", C: "centres" };
 /** Which players the user is short of to dress a team, or an empty text */
@@ -58,7 +62,9 @@ function assignment(l: League, keep: Set<string>, alone: boolean) {
   return safe ?? (alone ? undefined : list[0]);
 }
 export function rosterAdvice(l: League) {
-  const p = assignment(l, new Set(l.assistant?.keep), false);
+  const keep = new Set(l.assistant?.keep);
+  for (const p of promisesNow(l)) keep.add(p.id);
+  const p = assignment(l, keep, false);
   return p && needsWaivers(l, p)
     ? p.name +
         " needs waivers to go down. Another club could claim this player. Open Roster and choose Ask the assistant to review alternatives."
@@ -68,6 +74,8 @@ export function rosterAdvice(l: League) {
 function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "after"> {
   const steps: Step[] = [],
     keep = new Set([...(l.assistant?.keep ?? []), ...refused]);
+  // An assignment can break the promised role even without waiver exposure.
+  for (const p of promisesNow(l)) keep.add(p.id);
   const mine = (p?: Player) => p?.clubId === l.user && p.status === "club";
   const called = new Set((l.assistant?.called ?? []).filter((id) => mine(l.players[id])));
   const ready = () => roster(l, l.user).filter((p) => available(l, p));
@@ -82,9 +90,9 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
     // A player whose plan is the affiliate only comes up when nobody else can.
     const others = all.filter((p) => !staysDown(l, p)),
       farm = others.length ? others : all;
-    // Somebody has to play, so an emergency goes before the cap. The page then says what is over.
+    // A preview can show a shortfall. Automatic recalls must fit immediately.
     const fits = farm.filter((p) => Math.min(hit(p), buried) <= space);
-    const list = fits.length ? fits : farm;
+    const list = fits.length || alone ? fits : farm;
     const best =
       list.find((p) => !needsWaivers(l, p) && quality(p) >= quality(list[0]) - close) ?? list[0];
     if (best) {
@@ -93,11 +101,34 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
       steps.push({ kind: "recall", playerId: best.id, reason });
       called.add(best.id);
     } else {
-      const p = signSomeone(l, l.user, kind, refused);
+      // A standing roster preference is never authority to spend.
+      if (alone) break;
+      if (fullBook(l, l.user)) {
+        const blocked = "Move a contract before signing another player. The limit is 50.";
+        return { steps, left: blocked, blocked };
+      }
+      const unavailable = new Set(refused);
+      for (const candidate of Object.values(l.players))
+        if (
+          candidate.status === "free" &&
+          (candidate.abroad ||
+            candidate.contract ||
+            l.talks[candidate.id] ||
+            l.bids?.some((b) => b.playerId === candidate.id) ||
+            canTalk(l, candidate, l.user))
+        )
+          unavailable.add(candidate.id);
+      const p = signSomeone(l, l.user, kind, unavailable);
       steps.push({
         kind: "sign",
         playerId: p.id,
-        reason: reason + " Nobody at the affiliate can help.",
+        reason:
+          reason +
+          " No available call-up in this plan. " +
+          p.name +
+          " would sign for one year at $" +
+          l.config.minimum.toLocaleString("en-US") +
+          ".",
       });
       called.add(p.id);
     }
@@ -140,7 +171,7 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
     steps,
     left: !over
       ? ""
-      : `The roster is still ${over} over the limit. Send someone down yourself, or let the assistant move a player you kept.`,
+      : `The roster is still ${over} over the limit. Review assignments in Roster. The assistant keeps players with promised roles up.`,
   };
 }
 const surplusKind = (p: Player, kind: Kind) =>
@@ -150,6 +181,12 @@ const surplusKind = (p: Player, kind: Kind) =>
 export function rosterPlan(l: League, refused: string[] = []): Plan {
   const after = structuredClone(l);
   const done = work(after, new Set(refused), false);
+  if (
+    done.steps.some((s) => s.kind === "sign" || s.kind === "recall") &&
+    payroll(after, after.user).space < 0
+  ) {
+    done.left = done.blocked = "Make room under the salary cap before approving this plan.";
+  }
   // Roster moves must not turn a temporary injury replacement into a saved lineup.
   return { ...done, after };
 }
@@ -161,13 +198,17 @@ export function applyRosterPlan(
   approved: string[] = [],
 ): League {
   const fresh = rosterPlan(l, refused);
-  const wire = fresh.steps.filter((s) => s.kind === "waivers").map((s) => s.playerId);
+  const required = fresh.steps
+    .filter((s) => s.kind === "waivers" || s.kind === "sign")
+    .map((s) => s.playerId);
   if (
+    fresh.blocked ||
+    reviewed.blocked ||
     l.date !== reviewed.after.date ||
     l.user !== reviewed.after.user ||
     l.id !== reviewed.after.id ||
     JSON.stringify(fresh.steps) !== JSON.stringify(reviewed.steps) ||
-    JSON.stringify(wire) !== JSON.stringify(approved)
+    JSON.stringify(required) !== JSON.stringify(approved)
   )
     throw Error("Review the current roster plan before making these moves.");
   return fresh.after;

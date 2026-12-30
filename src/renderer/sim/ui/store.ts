@@ -6,7 +6,8 @@ import { engine, engineFor } from "../engine/registry.mts";
 import { alertsOf, type Alert } from "../franchise/alerts.mts";
 import { recapOf, type Recap } from "../franchise/recap.mts";
 import type { Moment } from "../franchise/moments.mts";
-import { recordWatched, advance, type Target } from "../franchise/season.mts";
+import { managedAdvance as advance } from "../franchise/managedAdvance.mts";
+import { recordWatched, type Target } from "../franchise/season.mts";
 import { coached } from "../franchise/plans.mts";
 import { longDate } from "../franchise/core.mts";
 import {

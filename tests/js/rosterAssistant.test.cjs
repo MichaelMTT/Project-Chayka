@@ -445,3 +445,18 @@ test("#155 an exempt return goes through before the remaining waiver decision", 
   assert.deepEqual(league.waivers, []);
   assert.match(note, /sent down Evan Desrosiers.*waivers/);
 });
+
+test("#155 an active NHL role blocks automatic assignment even with a waiver exemption", async () => {
+  const x = await load(),
+    l = recovered(x),
+    p = l.players.p24;
+  p.birth = l.season - 20 + "-01-01";
+  p.firstDeal = { age: 19, season: l.season };
+  p.contract.entry = true;
+  p.promise = { kind: "line", clubId: l.user, season: l.season, log: [] };
+  const n = x.checkLeague(reopen155(l));
+  assert.deepEqual(x.tend(n), []);
+  assert.equal(n.players[p.id].status, "club");
+  assert.ok(!x.rosterPlan(n).steps.some((step) => step.playerId === p.id));
+  assert.deepEqual(n.players[p.id].promise, p.promise);
+});
