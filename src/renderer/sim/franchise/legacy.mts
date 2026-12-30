@@ -61,15 +61,19 @@ function place(list: RecordMark[], mark: RecordMark, once: boolean) {
   const next = [...(once ? list.filter((m) => m.id !== mark.id) : list), mark];
   return next.sort((a, b) => b.value - a.value || a.to - b.to).slice(0, KEPT);
 }
-/** When a season is over: its series and scorers go into the history, and the records are looked at again. */
-export function fileSeason(l: League) {
-  const season = l.history[0];
-  season.series = l.series.map(({ round, clubs, wins }) => ({ round, clubs, wins }));
-  season.leaders = Object.entries(l.stats)
+/** Snapshot regular-season scoring from the league that played those games. */
+export function seasonLeaders(l: League) {
+  return Object.entries(l.stats)
     .filter(([id]) => l.players[id])
     .sort(([, a], [, b]) => points(b) - points(a) || b.g - a.g)
     .slice(0, 10)
     .map(([id, s]) => ({ id, name: l.players[id].name, clubId: s.clubId, g: s.g, a: s.a }));
+}
+/** When a season is over: its series and scorers go into the history, and the records are looked at again. */
+export function fileSeason(l: League) {
+  const season = l.history[0];
+  season.series = l.series.map(({ round, clubs, wins }) => ({ round, clubs, wins }));
+  season.leaders = seasonLeaders(l);
   const books = (l.legacy ??= { records: {}, numbers: [] }).records,
     done = byClub(l);
   for (const p of Object.values(l.players))

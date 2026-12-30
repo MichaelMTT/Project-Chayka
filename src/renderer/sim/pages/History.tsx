@@ -143,7 +143,7 @@ function OneSeason({ l, h }: { l: League; h: Season }) {
         </Panel>
         <Panel title="Leading scorers">
           {h.leaders ? (
-            <table className="fx-table fx-spread">
+            <table className="fx-table fx-spread fx-season-scorers">
               <tbody>
                 {h.leaders.map((p) => (
                   <tr key={p.id}>
@@ -154,7 +154,7 @@ function OneSeason({ l, h }: { l: League; h: Season }) {
                       <ClubCell l={l} id={p.clubId} />
                     </td>
                     <td>
-                      {p.g} G, {p.a} A, {p.g + p.a} points
+                      {p.g}&nbsp;G, {p.a}&nbsp;A, {p.g + p.a}&nbsp;points
                     </td>
                   </tr>
                 ))}

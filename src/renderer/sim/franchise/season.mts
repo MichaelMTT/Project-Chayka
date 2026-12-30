@@ -109,7 +109,7 @@ import { settleLeaders } from "./leaders.mts";
 import { writeMocks } from "./mocks.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
-import { fileSeason, honour, keepNumbers } from "./legacy.mts";
+import { fileSeason, honour, keepNumbers, seasonLeaders } from "./legacy.mts";
 import { keepTotals } from "./totals.mts";
 import type { Focus, Game, League, Player, Position, Ratings, Season, Series } from "./types.mts";
 import { rated } from "./scale.mts";
@@ -222,6 +222,7 @@ export function recordFarm(
   if (!champion) return;
   l.affiliate.past.unshift({
     ...seasonRecord(v, champion, s),
+    leaders: seasonLeaders(v),
     series: l.affiliate.series.map(({ round, clubs, wins }) => ({ round, clubs, wins })),
   });
   tell(
