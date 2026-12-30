@@ -143,6 +143,8 @@ export type Player = {
   contract: Contract | null;
   /** `days` is what was expected at first. `slipped` is set when the date has moved once. */
   injury: (InjuryEpisode & { overlapping?: InjuryEpisode[] }) | null;
+  /** The club following medical updates and the report it last reviewed. Never changes eligibility. */
+  recoveryWatch?: { clubId: string; checked: string; window: [string, string] };
   /** Days of this regular season lost to injury, until the next camp */
   away?: number;
   /** Club games still to sit out */
