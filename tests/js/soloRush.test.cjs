@@ -1,18 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const sim = "../../src/renderer/sim/";
-async function setup() {
-  const { createLeague, defaultConfig } = await import(sim + "franchise/create.mts");
-  const { setupFor } = await import(sim + "franchise/lines.mts");
-  const league = createLeague({ ...defaultConfig(), seed: 100 });
-  const input = setupFor(league, league.schedule[0]);
-  for (const team of input.teams) team.adapts = false;
-  return input;
-}
+const setup = require("./replayLineup.cjs");
 test("compare the same solo rush decisions before seeded games diverge", async () => {
   const { LiveMatch: Prior } = await import(sim + "engine/frozen/live-0.18.0/live.mts");
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const input = await setup();
+  const input = setup();
 
   for (const [seed, entry, tick, id, expected] of [
     [7001, "Carry in", 3543, "p710", "pass"], // moving wide
@@ -43,7 +36,7 @@ test("compare the same solo rush decisions before seeded games diverge", async (
 });
 test("an arriving support skater or closing defender keeps the pass available", async () => {
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const match = new LiveMatch(await setup(), false);
+  const match = new LiveMatch(setup(), false);
   const [t, foe] = match.teams;
   const [p, support] = t.ice;
   for (const q of [...t.ice, ...foe.ice]) Object.assign(q, { x: 45, vx: 16 });
@@ -59,7 +52,7 @@ test("an arriving support skater or closing defender keeps the pass available", 
 test("#218 solo drives reassess in front of the goalie in both directions", async () => {
   const { LiveMatch: Prior } = await import(sim + "engine/frozen/live-0.23.0/live.mts");
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const input = await setup();
+  const input = setup();
   for (const [seed, entry, tick, id, solo] of [
     [7001, "Carry in", 34785, "p709", true],
     [7003, "Dump and chase", 24749, "p701", false],

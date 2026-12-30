@@ -26,12 +26,12 @@ test("a new league is spread like NHL 27 rosters", async () => {
   assert.ok(stars > 80 && stars < 145, `${stars} players at 88 or more`);
 });
 
-test("abilities follow the rating, the position and the limits", async () => {
+test("abilities follow the rating, the position and the tier range", async () => {
   const x = await load(),
     l = league(x);
   const own = regulars(l);
   for (const p of own) {
-    assert.ok(p.abilities.length <= 3);
+    assert.ok(p.abilities.every((a) => [1, 2, 3].includes(a.tier)));
     assert.equal(new Set(p.abilities.map((a) => a.key)).size, p.abilities.length);
     for (const a of p.abilities)
       assert.ok(x.abilities[a.key].who.includes(x.group(p.position)), `${p.position} ${a.key}`);

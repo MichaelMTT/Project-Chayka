@@ -130,7 +130,7 @@ test("the yearly review still gives and takes abilities", async () => {
     lost = 0;
   for (const p of regulars(l)) {
     const now = new Set(p.abilities.map((a) => a.key));
-    assert.ok(now.size <= 3 && now.size === p.abilities.length);
+    assert.equal(now.size, p.abilities.length);
     won += [...now].filter((k) => !was.get(p.id).has(k)).length;
     lost += [...was.get(p.id)].filter((k) => !now.has(k)).length;
   }
