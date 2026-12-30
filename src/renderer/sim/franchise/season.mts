@@ -1,3 +1,4 @@
+import { reviewClubs } from "./clubDirection.mts";
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
 import {
   affiliateSetup,
@@ -661,6 +662,7 @@ function closeSeason(l: League, champion: string, final: Series) {
   judgeScenario(l, champion);
   l.phase = "Draft";
   l.history.unshift(seasonRecord(l, champion, final));
+  reviewClubs(l);
   tell(
     l,
     "League",
@@ -814,9 +816,12 @@ function openCamp(l: League) {
     trimClub(l, club.id);
     camp(l, club.id);
     club.lines = null;
+    if (l.config.nhlRules && l.config.clubIdentity) continue;
     const rank = l.history[0].standings.findIndex((r) => r.clubId === club.id) / l.clubs.length;
     club.plan = rank < 0.3 ? "Contending" : rank > 0.75 ? "Rebuilding" : "Building";
   }
+  // Also handle careers saved mid-summer before the end-of-playoffs review existed.
+  reviewClubs(l);
   reachFloor(l);
   // Camp cuts leave good players without a club, and several clubs with room.
   clubsShop(l, l.clubs.length * 2);
