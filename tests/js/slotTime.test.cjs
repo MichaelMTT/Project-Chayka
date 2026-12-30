@@ -72,8 +72,9 @@ test("0.31 accounts for every active slot without changing 0.29 playback", async
     }
     const prev = old.report(engineFor(fixture.engine).info, log);
     const now = game.report(engine().info, log);
-    const { slotTime, engine: info, ...rest } = now;
-    assert.equal(info.version, "0.31.0");
+    const { pressureTrace, slotTime, engine: info, ...rest } = now;
+    assert.equal(pressureTrace.version, 1);
+    assert.equal(info.version, "0.32.0");
     assert.equal(slotTime.version, 1);
     assert.deepEqual({ ...rest, engine: prev.engine }, prev);
     assert.equal(digest(now), digest(prev));
@@ -128,6 +129,6 @@ test("coached result, tracked replay and saved slot time agree, old archives sta
   assert.equal("slotTime" in old, false);
   assert.equal(current.digest, old.digest);
   assert.deepEqual(current.slotTime, quick.slotTime);
-  assert.equal((await verify(current, engineFor)).info.version, "0.31.0");
+  assert.equal((await verify(current, engineFor)).info.version, "0.32.0");
   assert.equal((await verify(old, engineFor)).info.version, "0.29.0");
 });

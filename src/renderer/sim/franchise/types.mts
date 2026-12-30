@@ -9,6 +9,7 @@ import type {
   MatchRule,
   MatchSetup,
   SlotTime,
+  PressureTrace,
   Position,
   Ratings,
   StatLine,
@@ -796,4 +797,5 @@ export type Archive = {
   /** Fingerprint of the whole game, from engine/digest.mts. Older recordings have none. */
   digest?: string;
   slotTime?: SlotTime;
+  pressureTrace?: PressureTrace;
 };

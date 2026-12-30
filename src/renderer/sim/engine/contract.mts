@@ -375,7 +375,26 @@ export type SlotTime = {
   players: Record<string, { even: SlotSeconds; pp: SlotSeconds; pk: SlotSeconds }>;
 };
 
+/** First extra checker actually directed at a carrier per side at five on five.
+ * The forecheck order itself stays in force. Absence on older reports is unknown. */
+export type PressureTrace = {
+  version: 1;
+  assignments: {
+    side: Side;
+    t: number;
+    period: 3;
+    clock: number;
+    score: [home: number, away: number];
+    requested: Tactics["forecheck"];
+    system: Tactics["forecheck"];
+    reason: "trailing-late";
+    checker: string;
+    carrier: string;
+  }[];
+};
+
 export type MatchReport = {
+  pressureTrace?: PressureTrace;
   slotTime?: SlotTime;
   matchId: string;
   engine: EngineInfo;
