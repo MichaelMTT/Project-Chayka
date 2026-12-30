@@ -1,5 +1,7 @@
+import { TrophyArt } from "../ui/Trophy";
 import { seriesOutcome } from "../franchise/events.mts";
 import { Crown } from "./Crown";
+import { CupScene } from "./CupScene";
 import { SeriesResult } from "../ui/SeriesResult";
 import { GamePage } from "./GamePage";
 import { useState, useEffect, useRef } from "react";
@@ -34,6 +36,7 @@ export const hasNews = (r: Data) =>
 export function Recap({ l, r }: { l: League; r: Data }) {
   const [news, setNews] = useState(false);
   const [crown, setCrown] = useState(!!r.champion);
+  const [scene, setScene] = useState(!l.level && r.champion === l.user);
   const single = r.games.length === 1;
   const recaps = useFranchise((s) => s.recaps);
   const head = useRef<HTMLHeadingElement>(null);
@@ -43,7 +46,8 @@ export function Recap({ l, r }: { l: League; r: Data }) {
   const banner =
     result && r.games.some((g) => g.id === result.game.id) ? <SeriesResult l={l} /> : null;
   if (crown && l.history[0]?.champion === r.champion)
-    return <Crown l={l} close={closeRecap} more={() => setCrown(false)} />;
+    if (scene) return <CupScene l={l} done={() => setScene(false)} />;
+    else return <Crown l={l} close={closeRecap} more={() => setCrown(false)} />;
   if (single && !news)
     return (
       <>
@@ -164,6 +168,7 @@ function Headline({ l, r }: { l: League; r: Data }) {
   return (
     <div className="fx-verdict-head" data-tone={v.tone}>
       <strong>{record}</strong>
+      {v.trophy && <TrophyArt l={l} trophy={v.trophy} />}
       <div>
         <h3>{v.title}</h3>
         {v.text && <p>{v.text}</p>}

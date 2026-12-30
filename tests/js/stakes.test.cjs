@@ -142,7 +142,12 @@ test("winning or losing a series is the headline of the recap", async () => {
   const told = (user) =>
     x.verdictOf({ ...l, user }, { games, playoffs: [0, 0], best: [], worst: [] });
   const loser = s.clubs.find((c) => c !== s.winner);
-  assert.equal(told(s.winner).title, `You beat ${x.theClub(l, loser)}`);
+  // With four clubs in the playoffs, the first round is the conference final.
+  const { conference } = x.clubOf(l, s.winner);
+  assert.equal(told(s.winner).title, `You are ${conference} Conference champions`);
+  assert.equal(told(s.winner).trophy.kind, conference === "Western" ? "west" : "east");
+  assert.equal(told(loser).trophy, undefined);
+  assert.ok(told(s.winner).text.startsWith(`You beat ${x.theClub(l, loser)}.`));
   assert.equal(told(s.winner).tone, "great");
   assert.equal(told(loser).series, [...s.wins].sort().join("–"));
   assert.equal(told(loser).title, "Your season is over");

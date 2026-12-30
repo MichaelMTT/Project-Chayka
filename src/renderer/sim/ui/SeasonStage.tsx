@@ -29,8 +29,10 @@ import { onClock, turns } from "../franchise/scouting.mts";
 import { evenly } from "../franchise/scoutViews.mts";
 import { roundName } from "../franchise/season.mts";
 import { theClub } from "../franchise/stakes.mts";
+import { trophyWon, wonTitle, type Trophy } from "../franchise/trophies.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "./bits";
+import { TrophyArt } from "./Trophy";
 import { Panel } from "./Layout";
 import { LotteryOdds, LotteryOrder } from "./Lottery";
 import { Crest, Empty } from "./parts";
@@ -64,6 +66,7 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
   );
   let title = "",
     text = "",
+    trophy: Trophy | null = null,
     buttons: ReactNode = null;
   if (stage === "Playoffs") {
     const s = seriesOf(l, l.user),
@@ -72,8 +75,9 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
     if (alive(l, l.user)) {
       if (s?.winner) {
         const foe = s.clubs.find((c) => c !== l.user)!;
-        title = `You beat ${theClub(l, foe)}`;
-        text = `${Math.max(...s.wins)}–${Math.min(...s.wins)} in ${roundName(l, s.round).toLowerCase()}. You wait for your next opponent.`;
+        title = wonTitle(l, s, theClub(l, foe));
+        trophy = trophyWon(l);
+        text = `${trophy ? `You beat ${theClub(l, foe)} ` : ""}${Math.max(...s.wins)}–${Math.min(...s.wins)} in ${trophy ? "the " : ""}${roundName(l, s.round).toLowerCase()}. You wait for your next opponent.`;
       } else text = "You wait for your next opponent.";
       buttons = step("Go to your next game", () => void moveOn("game"));
     } else {
@@ -95,6 +99,7 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
       const days = `The draft is in ${daysBetween(l.date, d.draft)} days`,
         mine = last?.champion === l.user;
       title = mine ? "You are champions" : days;
+      if (mine) trophy = trophyWon(l);
       text = `${mine ? days + ". " : won}You have ${n} ${n === 1 ? "pick" : "picks"}.`;
       buttons = (
         <>
@@ -149,6 +154,7 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
         <h2>{title}</h2>
         <p>{text}</p>
       </div>
+      {trophy && <TrophyArt l={l} trophy={trophy} />}
       <div className="fx-event-do">{buttons}</div>
     </section>
   );

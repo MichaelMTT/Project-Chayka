@@ -13,3 +13,8 @@
 - Chosen rows and buttons have the same steel color for every team, with the team's own color at the edge.
 - Winning or losing a playoff series is the headline of the recap and Home. The old series result leaves once the next round starts.
 - Pop-ups wait until the recap is closed. When an answer due today stops the calendar, the message stays and opens your decisions.
+- A game opens with the matchup: both clubs, their records, the starting goalies, the leading scorers and what is at stake. Drop the puck starts it.
+- The final horn leads with the result, what it does to your record or series, the three stars and the winning goal.
+- Winning your conference or the championship puts the trophy in the banner on Home, in the recap and at the final horn. It is seen close and through, with every winner of the career engraved: the year, the club and, on the championship trophy, the players.
+- Your championship opens with a short scene of the trophy. Skip ends it.
+- The first star of a game carries one star, the second two and the third three.

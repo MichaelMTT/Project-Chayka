@@ -5,6 +5,7 @@ import type { Recap } from "./recap.mts";
 import { points } from "./records.mts";
 import { roundName } from "./season.mts";
 import { nth, theClub } from "./stakes.mts";
+import { trophyWon, wonTitle, type Trophy } from "./trophies.mts";
 import type { League } from "./types.mts";
 
 /** How a stretch of games went, in a headline and a line below it */
@@ -16,6 +17,8 @@ export type Verdict = {
   star?: string;
   /** The score of a series that ended, in place of the record of these days */
   series?: string;
+  /** What the series won */
+  trophy?: Trophy;
 };
 const numbers = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 const word = (n: number) => numbers[n] ?? String(n);
@@ -70,20 +73,19 @@ export function verdictOf(l: League, r: Recap): Verdict | null {
   if (end && r.games.some((g) => g.id === end.game.id)) {
     const won = end.tally[0] > end.tally[1],
       foe = theClub(l, end.opponent),
-      score = `${Math.max(...end.tally)}–${Math.min(...end.tally)}`;
+      trophy = trophyWon(l);
     return {
       tone: won ? "great" : "awful",
       series: end.tally.join("–"),
       title: won
-        ? end.title === "Champions"
-          ? "You are champions"
-          : `You beat ${foe}`
+        ? wonTitle(l, { clubs: [l.user, end.opponent], round: end.round }, foe)
         : "Your season is over",
       text: won
         ? end.title === "Champions"
-          ? `${score} over ${foe} in the final.`
-          : `On to ${nextRound(l, end.round)}.`
+          ? `You beat ${foe} in the final.`
+          : `${trophy ? `You beat ${foe}. ` : ""}On to ${nextRound(l, end.round)}.`
         : `${foe[0].toUpperCase() + foe.slice(1)} win the series.`,
+      ...(trophy && { trophy }),
       ...(star && { star: star.id }),
     };
   }

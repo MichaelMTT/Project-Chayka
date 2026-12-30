@@ -2469,3 +2469,439 @@ html[data-match="yes"] #root > .fx-message:not(dialog) {
   padding: 0 0.5rem;
   font-size: 0.86rem;
 }
+
+/* Trophies and stars. A trophy is seen close and through, between the words and the buttons. */
+.fx-trophy {
+  align-self: stretch;
+  width: clamp(15rem, 27vw, 30rem);
+  height: 100%;
+  min-height: 0;
+  opacity: 0.74;
+  font-family: var(--bl-font, sans-serif);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent);
+}
+.fx-trophy text {
+  letter-spacing: 0.02em;
+  white-space: pre;
+}
+#root .fx-event:has(.fx-trophy) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr);
+}
+#root .fx-event > .fx-trophy {
+  position: relative;
+  height: calc(100% + 3rem);
+  margin-block: -1.5rem;
+}
+#root .fx-page section.fx-crown-hero:has(.fx-trophy) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr);
+}
+.fx-page .fx-crown-hero > .fx-trophy {
+  order: 1;
+  height: calc(100% + 6rem);
+  margin-block: -3rem;
+  width: clamp(11rem, 20vw, 30rem);
+}
+.fx-crown-hero > .fx-crown-mvp {
+  order: 2;
+}
+#root .fx-verdict-head:has(.fx-trophy) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  height: 7rem;
+}
+.fx-verdict-head > .fx-trophy {
+  order: 1;
+  width: 24rem;
+  height: 7rem;
+}
+.fx-verdict-head > button {
+  order: 2;
+}
+.fx-gamestars {
+  display: inline-flex;
+  flex: none;
+  gap: 0.15rem;
+}
+#root .fx-gamestars svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: #ffc84a;
+}
+#root .fx-starred {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+#root .fx-starred > .fx-gamestars {
+  width: 3.8rem;
+}
+#root .fx-starred > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Before the puck drops, and the final horn */
+.mx .mx-pregame {
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: stretch;
+  gap: 0;
+  padding: 0;
+}
+.mx-pre-clubs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+}
+.mx-pre-clubs > section {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 1rem clamp(1rem, 3vw, 3rem);
+  background: linear-gradient(200deg, var(--club), color-mix(in srgb, var(--club) 35%, #0b1420));
+}
+.mx-pre-clubs > [data-side="home"] {
+  align-items: flex-end;
+  text-align: right;
+  background: linear-gradient(160deg, var(--club), color-mix(in srgb, var(--club) 35%, #0b1420));
+}
+#root .mx-pre-clubs .fx-crest {
+  width: min(9rem, 17vh);
+  height: auto;
+  filter: drop-shadow(0 10px 22px #0008);
+}
+#root .mx-pregame h2 {
+  margin: 0.7rem 0 0.2rem;
+  color: #fff;
+  font: 850 clamp(1.4rem, 2.3vw, 2.8rem) / 1 var(--bl-wide);
+}
+.mx-pregame section > p {
+  margin: 0 0 0.9rem;
+  color: #fff;
+  font: 700 1.3rem/1 var(--bl-display);
+}
+.mx-pregame ul {
+  display: grid;
+  gap: 0.5rem;
+}
+.mx-pregame li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #fff;
+}
+[data-side="home"] li {
+  flex-direction: row-reverse;
+}
+#root .mx-pregame .fx-face {
+  width: 3.2rem;
+  height: 3.2rem;
+}
+.mx-pregame li small,
+.mx-final small {
+  display: block;
+  color: #dbe5ee;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.mx-pre-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.9rem clamp(1rem, 3vw, 3rem);
+  background: #0b1420;
+}
+.mx-pre-start h3 {
+  margin: 0 0 0.3rem;
+}
+.mx-pre-start p {
+  margin: 0;
+  font-size: 1.02rem;
+}
+.mx-pre-start .mx-break-actions {
+  flex: none;
+}
+.mx-pre-start .primary {
+  font-size: 1.15rem;
+}
+.mx .mx-final {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding: 0 0 1rem;
+}
+.mx-final > :not(header) {
+  overflow: visible;
+  margin-inline: clamp(1rem, 2.4vw, 3rem);
+}
+#root .mx-final > header[data-tone] {
+  overflow: hidden;
+  justify-content: flex-start;
+  gap: 1.5rem;
+  min-height: 9rem;
+  padding: 1rem clamp(1rem, 2.4vw, 3rem);
+  background: linear-gradient(100deg, var(--club, #22384d) 10%, #0b1420 115%);
+}
+/* A loss keeps the club's colors, with the light turned down. */
+#root .mx-final > header[data-tone="loss"] {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--club) 38%, #0b1420), #0b1420);
+}
+#root .mx-final > header[data-tone="loss"] .fx-crest {
+  filter: grayscale(0.7) brightness(0.75);
+}
+#root .mx-final > header > .fx-crest {
+  flex: none;
+  width: 6.5rem;
+  height: auto;
+}
+.mx-final > header > .fx-trophy {
+  order: 1;
+  width: clamp(14rem, 25vw, 27rem);
+  height: 13rem;
+  margin-block: -1rem;
+}
+.mx-final > header > .primary {
+  order: 2;
+}
+.mx-final > header > div {
+  flex: 1;
+  min-width: 0;
+}
+#root .mx-final > header h2 {
+  color: #fff;
+  font: 850 clamp(1.8rem, 3.2vw, 3.8rem) / 1 var(--bl-wide);
+}
+.mx-final > header p {
+  margin: 0.5rem 0 0;
+  color: #fff;
+  font-size: 1.1rem;
+}
+.mx-final > header .primary {
+  flex: none;
+}
+#root .mx-final .mx-stars li {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  text-align: left;
+}
+.mx-final .mx-stars li > span:not(.fx-gamestars) {
+  flex: 1;
+  min-width: 0;
+}
+#root .mx-final .mx-stars .fx-face {
+  flex: none;
+  display: block;
+  width: 5rem;
+  height: 5rem;
+}
+#root .mx-final .mx-stars b {
+  color: #fff;
+  font-size: 1.05rem;
+}
+.mx .mx-decided {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+  text-align: left;
+}
+#root .mx-decided .fx-face {
+  width: 4.4rem;
+  height: 4.4rem;
+}
+.mx-decided b {
+  font-size: 1.15rem;
+}
+.mx-decided em {
+  color: var(--bl-accent);
+  font-style: normal;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mx-final > header h2 {
+    animation: fx-crowned 700ms var(--ease) both;
+  }
+}
+
+@media (max-width: 1300px) {
+  #root .mx-final > header[data-tone] {
+    gap: 1rem;
+  }
+  #root .mx-final > header > .fx-crest {
+    width: 5rem;
+  }
+  .mx-final > header > .fx-trophy {
+    width: 11rem;
+  }
+  #root .mx-final > header:has(.fx-trophy) h2 {
+    font-size: 1.5rem;
+  }
+  #root .mx-final .mx-stars li {
+    flex-wrap: wrap;
+  }
+  .mx-final .mx-stars li > span:not(.fx-gamestars) {
+    flex: 1 1 calc(100% - 6rem);
+  }
+  .mx-final .mx-stars .fx-gamestars {
+    margin-left: 5.9rem;
+  }
+}
+
+#root .fx-crown-hero:has(.fx-trophy) p {
+  color: #fff;
+}
+/* Four things share the champions' banner, so the crest gives way first and then the trophy. */
+@media (max-width: 1700px) {
+  #root .fx-crown-hero:has(.fx-trophy) > .fx-crest {
+    width: 8rem;
+    height: auto;
+  }
+  #root .fx-page section.fx-crown-hero:has(.fx-trophy) {
+    gap: 1.6rem;
+  }
+}
+@media (max-width: 1250px) {
+  .fx-page .fx-crown-hero > .fx-trophy {
+    display: none;
+  }
+}
+
+/* The championship: close shots of the trophy in the dark, then the club beside it */
+#root .fx-cupscene {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  background: radial-gradient(
+    ellipse 70% 90% at 62% 45%,
+    color-mix(in srgb, var(--spot) 75%, #0b1420),
+    #05080c
+  );
+}
+.fx-cupscene-shot {
+  position: absolute;
+  inset: 0;
+}
+#root .fx-cupscene .fx-trophy {
+  width: 100%;
+  height: 100%;
+  opacity: 0.92;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.fx-cupscene-shot::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, transparent 35%, #05080cd9);
+  content: "";
+}
+.fx-cupscene[data-shot="end"] .fx-cupscene-shot {
+  left: 42%;
+}
+.fx-cupscene[data-shot="end"] .fx-cupscene-shot::after {
+  content: none;
+}
+#root .fx-cupscene[data-shot="end"] .fx-trophy {
+  opacity: 0.85;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%);
+  mask-image: linear-gradient(90deg, transparent, #000 34%);
+}
+.fx-cupscene > button {
+  position: absolute;
+  right: 1.2rem;
+  bottom: 1.2rem;
+  z-index: 2;
+}
+.fx-cupscene-words {
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  max-width: 50%;
+  padding-left: clamp(1.5rem, 5vw, 6rem);
+}
+#root .fx-cupscene-words .fx-crest {
+  width: min(12rem, 24vh);
+  height: auto;
+  filter: drop-shadow(0 14px 34px #000a);
+}
+#root .fx-cupscene h1 {
+  margin: 1.4rem 0 0.5rem;
+  color: #fff;
+  font: 850 clamp(2.2rem, 4.6vw, 6.4rem) / 0.95 var(--bl-wide);
+  letter-spacing: -0.05em;
+}
+.fx-cupscene-words p {
+  margin: 0 0 1.6rem;
+  color: #fff;
+  font: 700 1.7rem/1 var(--bl-display);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fx-cupscene-shot {
+    animation: fx-shot-down 3s linear both;
+  }
+  .fx-cupscene[data-shot="1"] .fx-cupscene-shot {
+    animation-name: fx-shot-in;
+  }
+  .fx-cupscene[data-shot="2"] .fx-cupscene-shot {
+    animation: fx-shot-across 3.4s linear both;
+  }
+  .fx-cupscene[data-shot="end"] .fx-cupscene-shot {
+    animation: fx-shot-out 1.6s var(--ease) both;
+  }
+  .fx-cupscene-words {
+    animation: fx-shot-words 700ms 500ms var(--ease) both;
+  }
+}
+@keyframes fx-shot-down {
+  from {
+    transform: scale(1.14) translateY(5%);
+  }
+  to {
+    transform: scale(1.14) translateY(-5%);
+  }
+}
+@keyframes fx-shot-in {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+@keyframes fx-shot-across {
+  from {
+    transform: scale(1.3) translateX(10%);
+  }
+  to {
+    transform: scale(1.3) translateX(-10%);
+  }
+}
+@keyframes fx-shot-out {
+  from {
+    transform: scale(1.5);
+  }
+}
+@keyframes fx-shot-words {
+  from {
+    opacity: 0;
+  }
+}

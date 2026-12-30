@@ -81,6 +81,7 @@ import {
   useFranchise,
   useLevel,
   watchGame,
+  aboutGame,
 } from "./ui/store";
 import { levelled, levels, type Level } from "./ui/pages.mts";
 
@@ -246,6 +247,7 @@ export function App() {
           match={open.match}
           title={open.title}
           side={open.side}
+          about={open.game && l ? aboutGame(l, open.game) : undefined}
           onBack={exit}
           onFinish={open.game ? () => void finishGame() : undefined}
         />

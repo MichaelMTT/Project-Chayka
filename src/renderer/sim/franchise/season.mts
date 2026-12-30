@@ -1,3 +1,4 @@
+import { championNames } from "./engraving.mts";
 import { beforeRecords } from "./recordBook.mts";
 import { reviewClubs } from "./clubDirection.mts";
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
@@ -648,6 +649,7 @@ function seasonRecord(l: League, champion: string, final: Series): Season {
   return {
     year: l.season,
     champion,
+    names: championNames(l, l.season, champion),
     runnerUp: final.clubs.find((c) => c !== champion)!,
     best: { clubId: table[0].clubId, pts: table[0].pts },
     awards: awardsNow(l, champion),

@@ -1,6 +1,7 @@
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { seriesOutcome, summer } from "../franchise/events.mts";
 import { roundName } from "../franchise/season.mts";
+import { trophyWon } from "../franchise/trophies.mts";
 import type { League } from "../franchise/types.mts";
 import { go, openGame, watchGame, type Page } from "./store";
 
@@ -14,13 +15,15 @@ export function SeriesResult({ l }: { l: League }) {
     )
   )
     return null;
+  const trophy = trophyWon(l);
   const name = (id: string) => clubName(clubOf(l, id));
   const watch = r.eliminated && l.schedule.find((g) => g.series && !g.result && g.date === l.date);
   const milestone = l.phase === "Playoffs" ? undefined : summer(l).find((m) => m.state === "now");
   return (
     <section className="fx-alert fx-actions" aria-label="Series result">
       <strong>
-        {r.title} · {roundName(l, r.round)} vs {name(r.opponent)} · {r.tally.join("–")}
+        {trophy && r.title !== "Champions" ? trophy.name : r.title} · {roundName(l, r.round)} vs{" "}
+        {name(r.opponent)} · {r.tally.join("–")}
       </strong>
       <button onClick={() => openGame(r.game.id)}>
         Game {r.tally[0] + r.tally[1]} · {shortDate(r.game.date)} · {r.score.join("–")}
