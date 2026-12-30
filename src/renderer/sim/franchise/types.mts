@@ -543,6 +543,8 @@ export type Mock = {
 };
 /** Something the user's club did that a player's agent remembers. See agents.mts. */
 export type AgentNote = {
+  /** The club that negotiated or made the promise, even when the player has moved. */
+  clubId: string;
   date: string;
   kind: "kept" | "deal" | "insult" | "failed" | "broken";
   playerId: string;
