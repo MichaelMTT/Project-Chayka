@@ -73,10 +73,13 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   const goalie = p.position === "G";
   // Opened from the extension list, the page moves straight on to the next player.
   const working = useFranchise((s) => s.page === "Contracts" && s.tab.Contracts === "Extensions");
-  const queue = working ? expiring(l) : [],
-    at = queue.findIndex((q) => q.id === p.id);
-  const before = queue[at - 1],
-    after = queue[at + 1];
+  const order = useFranchise((s) => s.trail.at(-1)?.playerOrder);
+  const eligible = new Set(working ? expiring(l).map((q) => q.id) : []);
+  // A signed player leaves the table. Keep their place until we move on.
+  const queue = (order ?? [...eligible]).filter((id) => id === p.id || eligible.has(id));
+  const at = queue.indexOf(p.id);
+  const before = l.players[queue[at - 1]],
+    after = l.players[queue[at + 1]];
   const lines = [
     ...[l.playoffStats[p.id], l.stats[p.id], ...[...p.career].reverse()].map((s) => ({
       s,
@@ -253,13 +256,13 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
               Previous extension
             </button>
             <button
-              className={at < 0 ? "primary" : undefined}
+              className={!eligible.has(p.id) ? "primary" : undefined}
               disabled={!after}
               onClick={() => switchPlayer(after!.id)}
             >
               Next extension{after ? `: ${after.name}` : ""}
             </button>
-            <span className="fx-muted">{queue.length} left to sign</span>
+            <span className="fx-muted">{eligible.size} left to sign</span>
           </>
         )}
         {p.clubId && ["club", "minors", "rights"].includes(p.status) && (

@@ -44,6 +44,7 @@ export type Page = (typeof pages)[number];
 type Stop = {
   origin?: WeakRef<Element>;
   originId?: string;
+  playerOrder?: string[];
   page: Page;
   player: string | null;
   game: string | null;
@@ -186,6 +187,12 @@ export const openPlayerFromButton = (id: string, detail: number) => {
       document.querySelector<HTMLButtonElement>(".fx-playerpage [data-player-back]")?.focus();
     });
 };
+/** Keep the originating table's order only for this visit, including switches between players. */
+export function rememberPlayerOrder(id: string, playerOrder: string[]) {
+  const { player, trail } = get();
+  const last = trail.at(-1);
+  if (player === id && last) set({ trail: [...trail.slice(0, -1), { ...last, playerOrder }] });
+}
 export const openGame = (id: string) => visit(null, id);
 /** Opens a page from another one, such as the inbox. Back returns to where the user was. */
 export const openPage = (page: Page, tab?: string) =>

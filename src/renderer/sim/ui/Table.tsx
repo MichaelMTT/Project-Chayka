@@ -10,7 +10,7 @@ import type { Player } from "../franchise/types.mts";
 import { ClubSpotlight, Spotlight } from "./PlayerCard";
 import { useSort, type Column, type Sort } from "./SortHeading";
 import { Empty } from "./parts";
-import { openClub, openPlayer, useFranchise } from "./store";
+import { openClub, openPlayer, rememberPlayerOrder, useFranchise } from "./store";
 
 export type Col<T> = Column<T> & { show?: (row: T) => ReactNode };
 type Subject = { player?: Player; club?: string };
@@ -42,6 +42,7 @@ export function Table<T>({
   label,
   wide,
   tight,
+  keepPlayerOrder,
 }: {
   rows: T[];
   cols: Col<T>[];
@@ -55,6 +56,8 @@ export function Table<T>({
   wide?: boolean;
   /** Many short columns: less room between them, so a row fits beside the card */
   tight?: boolean;
+  /** Use this filter and sort for Previous and Next on the player page. */
+  keepPlayerOrder?: boolean;
 }) {
   const t = useSort(rows, cols, sort);
   const l = useFranchise((s) => s.league);
@@ -111,7 +114,14 @@ export function Table<T>({
               onMouseEnter={card ? () => point(id(r)) : undefined}
               onMouseLeave={() => clearTimeout(wait.current)}
               onFocus={card ? () => setLit(id(r)) : undefined}
-              onClick={card ? (e) => open(e, r) : undefined}
+              onClick={
+                card
+                  ? (e) => {
+                      open(e, r);
+                      if (keepPlayerOrder) rememberPlayerOrder(id(r), t.rows.map(id));
+                    }
+                  : undefined
+              }
             >
               {cols.map((c) => (
                 <td key={c.key} data-text={c.text}>

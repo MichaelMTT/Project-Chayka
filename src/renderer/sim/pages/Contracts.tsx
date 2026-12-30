@@ -228,6 +228,7 @@ export function Contracts({ l }: { l: League }) {
       {tab === "Extensions" && (
         <PositionTable<Row>
           label="Extensions"
+          keepPlayerOrder
           rows={expiring(l).map((p) => ({ p }))}
           id={(r) => r.p.id}
           sort={{ key: "ovr", dir: -1 }}
