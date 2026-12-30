@@ -6,6 +6,8 @@ import {
   canAgree,
   counterRoom,
   economy,
+  earnedStaff,
+  staffReward,
   fallCost,
   goalNow,
   goalText,
@@ -24,7 +26,10 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
     a = o.owner,
     m = o.mandate,
     used = payroll(l, l.user).staff,
-    budget = staffBudget(l);
+    budget = staffBudget(l),
+    earned = earnedStaff(l),
+    final = o.reviews.find((r) => r.season === l.season)?.staffReward,
+    reward = final ?? staffReward(l);
   return (
     <main className="work fx-page">
       <Top
@@ -61,23 +66,44 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                 </i>
                 <b>{money(used)}</b>
                 <small className="fx-muted">
-                  of {money(budget)} a season. More trust means a higher budget.
+                  of {money(budget)} this season.
+                  {earned > 0 && " Includes " + money(earned) + " earned last season."}
+                  {!!o.sales?.approved && " Includes " + money(o.sales.approved) + " by request."}
                 </small>
               </li>
             </ul>
+            {reward && (
+              <div>
+                <h3>Next season’s staff increase</h3>
+                <strong>
+                  {final ? "Earned" : "Projected"} +{money(reward.amount)}
+                </strong>
+                <p>
+                  Goals worth more trust earn a larger share. Close finishes count toward the 0.5%
+                  cap limit.
+                </p>
+                <p className="fx-muted">
+                  {reward.reserveLimited ? "Cash limits this award. " : ""}Each extra dollar needs
+                  four in reserve. Only salaries use cash.
+                </p>
+              </div>
+            )}
           </div>
         </Panel>
         <Grid rows="minmax(0,1fr) minmax(0,1fr)">
           <Panel title={a ? "Season goals · " + a.priority + " first" : "Goals for this season"}>
             {o.goals.length ? (
               <ul className="fx-goals fx-spread">
-                {o.goals.map((g) => {
+                {o.goals.map((g, i) => {
                   const now = goalNow(l, g);
                   return (
                     <li key={g.kind}>
                       <div>
                         <strong>{goalText(g)}</strong>
-                        <span>{now.text}</span>
+                        <span>
+                          {now.text}
+                          {reward && " · Staff forecast +" + money(reward.contributions[i])}
+                        </span>
                       </div>
                       <b data-good={now.met}>{now.met ? "On course" : "Not yet"}</b>
                       <small>
@@ -90,7 +116,11 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                 })}
               </ul>
             ) : (
-              <Empty>No goals now. The owner sets them at the next training camp.</Empty>
+              <Empty>
+                {final
+                  ? "Final review complete. See the goals and staff award below."
+                  : "No goals now. The owner sets them at the next training camp."}
+              </Empty>
             )}
           </Panel>
           <Grid cols="minmax(0,1fr) minmax(0,1fr)">
@@ -172,10 +202,19 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                         {r.season}–{String(r.season + 1).slice(2)}: trust {r.trust}
                         {r.champion && ", champions"}
                       </h3>
+                      {r.staffReward && (
+                        <p>
+                          Earned +{money(r.staffReward.amount)} for staff in {r.season + 1}.
+                        </p>
+                      )}
                       {r.goals.length ? (
                         <Points
-                          rows={r.goals.map((g) => [
-                            goalText(g) + (g.change !== undefined ? " · " + g.text : ""),
+                          rows={r.goals.map((g, i) => [
+                            goalText(g) +
+                              (g.change !== undefined ? " · " + g.text : "") +
+                              (r.staffReward
+                                ? " · Staff +" + money(r.staffReward.contributions[i])
+                                : ""),
                             g.change ?? (g.met ? 1 : -1),
                             g.change !== undefined
                               ? (g.change > 0 ? "+" : "") + g.change

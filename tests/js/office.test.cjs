@@ -433,3 +433,125 @@ test("the owner review leaves the next staff budget to Owner after a cap change 
   assert.match(l.news[0].body, /Trust went from/);
   assert.match(l.news[0].body, /See Owner for the current staff budget/);
 });
+
+test("#231 goal weights, partial credit and reserves set next season's staff award once", async () => {
+  const x = await load();
+  const l = fullSeason(x);
+  l.phase = "Playoffs";
+  const o = l.office;
+  const max = Math.floor(l.config.cap * 0.005);
+  o.goals = [
+    { kind: "young", target: 10, worth: 3 },
+    { kind: "crowd", target: 0.9, worth: 1 },
+  ];
+  o.book.gates = 1;
+  o.book.crowd = 0;
+  o.youthGames = 0;
+  assert.equal(x.staffReward(l).amount, 0);
+  o.youthGames = 5;
+  o.book.crowd = x.economy.arena;
+  const partial = x.staffReward(l);
+  assert.deepEqual(partial.contributions, [(max * 3) / 8, max / 4]);
+  assert.equal(partial.amount, (max * 5) / 8);
+  o.youthGames = 10;
+  assert.equal(x.staffReward(l).amount, max);
+  o.book.open = 400000;
+  assert.deepEqual(x.staffReward(l), {
+    amount: 100000,
+    contributions: [75000, 25000],
+    reserveLimited: true,
+  });
+  o.book.open = -10;
+  assert.equal(x.staffReward(l).amount, 0);
+  o.book.open = 20000000;
+  o.youthGames = 5;
+  x.ownerUpdate(l, "Midseason");
+  assert.equal(x.earnedStaff(l), 0);
+  x.reviewSeason(l, l.user);
+  assert.deepEqual(o.reviews[0].staffReward, partial);
+  assert.equal(x.earnedStaff(l), 0);
+  const n = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  const before = JSON.stringify(n);
+  x.reviewSeason(n, n.user);
+  assert.equal(JSON.stringify(n), before);
+  n.season++;
+  x.newBooks(n);
+  assert.equal(x.earnedStaff(n), partial.amount);
+  const legacy = structuredClone(n);
+  delete legacy.office.reviews[0].staffReward;
+  assert.equal(x.staffBudget(n) - x.staffBudget(x.checkLeague(legacy)), partial.amount);
+  n.config.cap = 50000000;
+  assert.equal(x.earnedStaff(n), 250000);
+  n.season++;
+  x.newBooks(n);
+  assert.equal(x.earnedStaff(n), 0);
+  assert.equal(x.staffReward(league(x)), undefined);
+});
+
+test("#231 the earned limit funds a real staff offer independently of the player cap and request", async () => {
+  const x = await load();
+  const { payroll } = await import(f + "market.mts");
+  const l = fullSeason(x);
+  l.office.goals = [{ kind: "young", target: 10, worth: 7 }];
+  l.office.youthGames = 10;
+  x.reviewSeason(l, "other");
+  l.season++;
+  x.newBooks(l);
+  const budget = x.staffBudget(l),
+    award = x.earnedStaff(l),
+    cap = payroll(l, l.user);
+  assert.ok(award > 0);
+  const member = l.staff.find((s) => s.clubId === l.user && s.role === "Head coach");
+  member.years = 1;
+  const terms = { role: member.role, years: 3, salary: budget - cap.staff + member.salary };
+  assert.match(x.hindered(l, member, { ...terms, salary: terms.salary + 1 }), /owner allows/);
+  const old = structuredClone(l);
+  delete old.office.reviews[0].staffReward;
+  assert.match(
+    x.hindered(
+      old,
+      old.staff.find((s) => s.id === member.id),
+      terms,
+    ),
+    /owner allows/,
+  );
+  const cash = x.balance(l.office.book);
+  const signed = x.approach(l, member.id, terms);
+  assert.equal(signed.answer.kind, "Signs");
+  const after = payroll(signed.league, l.user);
+  assert.equal(after.staff, budget);
+  assert.equal(after.space, cap.space);
+  assert.equal(x.balance(signed.league.office.book), cash);
+  signed.league.season++;
+  signed.league.office.trust = 0;
+  x.newBooks(signed.league);
+  assert.equal(x.earnedStaff(signed.league), 0);
+  assert.ok(x.staffBudget(signed.league) >= budget);
+  const requested = x.requestInvestment(l);
+  assert.equal(x.staffBudget(requested), budget + x.investment(l).amount);
+  assert.equal(x.earnedStaff(requested), award);
+  assert.throws(() => x.requestInvestment(requested));
+  l.office.book.open = 4 * award;
+  assert.throws(() => x.requestInvestment(l), /reserve/);
+});
+
+test("#231 ticket policy stays optional through reload and camp", async () => {
+  const x = await load();
+  for (const commissioner of [false, true]) {
+    const l = fullSeason(x);
+    l.config.commissioner = commissioner;
+    for (const mode of x.policies) {
+      const n = x.checkLeague(JSON.parse(JSON.stringify(x.setPolicy(l, mode))));
+      n.season++;
+      x.newBooks(n);
+      assert.equal(n.office.sales.mode, mode);
+      const delegated = x.setPolicy(n, "Delegated");
+      assert.equal(delegated.office.sales.mode, "Delegated");
+      assert.equal(
+        delegated.office.price,
+        x.setPolicy(n, x.policyFor(n, "Delegated")).office.price,
+      );
+      assert.throws(() => x.setPrice(n, 1), /policy/);
+    }
+  }
+});

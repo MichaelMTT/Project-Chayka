@@ -3,6 +3,8 @@ import { clubOf, dollars, longDate, money, shortDate } from "../franchise/core.m
 import {
   balance,
   investment,
+  earnedStaff,
+  staffReward,
   policies,
   policyFor,
   requestInvestment,
@@ -226,7 +228,9 @@ function Business({ l, running }: { l: League; running: boolean }) {
     policy = policyFor(l, s.mode),
     gate = gateAt(l, o.price),
     cap = payroll(l, l.user),
-    ask = investment(l);
+    ask = investment(l),
+    earned = earnedStaff(l),
+    reward = staffReward(l);
   return (
     <Panel title="Business operations">
       <div className="fx-actions">
@@ -248,7 +252,9 @@ function Business({ l, running }: { l: League; running: boolean }) {
           : policy === "Access"
             ? "Lower prices encourage attendance and renewals."
             : "Steady prices balance income and renewals."}{" "}
-        {s.mode === "Delegated" && "Staff review demand after each game."}
+        {s.mode === "Delegated"
+          ? "Staff adjust prices after each game. No action needed."
+          : "Your policy stays in place across seasons. Choose Delegated to hand pricing back to staff."}
       </p>
       <table className="fx-table">
         <thead>
@@ -281,6 +287,13 @@ function Business({ l, running }: { l: League; running: boolean }) {
       <p>
         Staff {money(cap.staff)} of {money(staffBudget(l))} · Player cap space {money(cap.space)}
       </p>
+      {earned > 0 && <p>Includes {money(earned)} earned from last season’s goals.</p>}
+      {reward && (
+        <p>
+          Current goals project +{money(reward.amount)} for next season’s staff budget. This
+          season’s request is separate.
+        </p>
+      )}
       {ask.reason ? (
         <p className="fx-muted">{ask.reason}</p>
       ) : (
@@ -290,7 +303,7 @@ function Business({ l, running }: { l: League; running: boolean }) {
           Request {money(ask.amount)} for staff
         </button>
       )}
-      <p>Staff salaries use cash. A higher hiring limit leaves the player cap unchanged.</p>
+      <p>Only signed staff salaries use cash. The player cap stays the same.</p>
     </Panel>
   );
 }

@@ -525,6 +525,8 @@ export type Office = {
   goals: Goal[];
   reviews: {
     season: number;
+    /** Staffing authority for the following season, in review goal order. */
+    staffReward?: { amount: number; contributions: number[]; reserveLimited: boolean };
     goals: (Goal & { met: boolean; text: string; change?: number })[];
     trust: number;
     champion: boolean;

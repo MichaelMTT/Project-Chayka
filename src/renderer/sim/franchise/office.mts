@@ -136,7 +136,8 @@ export function setPolicy(l: League, mode: Policy) {
 }
 export function investment(l: League) {
   const o = officeOf(l),
-    amount = Math.round(l.config.cap * 0.005);
+    amount = Math.round(l.config.cap * 0.005),
+    reserve = (amount + earnedStaff(l)) * 4;
   const reason =
     !o.sales || !["Regular season", "Training camp"].includes(l.phase)
       ? "Requests open at camp."
@@ -144,8 +145,8 @@ export function investment(l: League) {
         ? "This season’s increase is already included."
         : o.trust < 45
           ? "The owner requires 45 trust."
-          : balance(o.book) < amount * 4
-            ? "The owner requires " + money(amount * 4) + " in reserve."
+          : balance(o.book) < reserve
+            ? "The owner requires " + money(reserve) + " in reserve."
             : "";
   return { amount, reason };
 }
@@ -420,6 +421,12 @@ export function reviewChange(l: League, g: Goal) {
     now = goalNow(l, g);
   if (now.met) return g.worth;
   if (!o.owner) return -g.worth;
+  const credit = goalCredit(l, g, now);
+  const loss = g.worth * (1 - (o.owner.patience - 1) * 0.1);
+  return Math.min(g.worth - 1, Math.round((g.worth + loss) * credit - loss));
+}
+function goalCredit(l: League, g: Goal, now: ReturnType<typeof goalNow>) {
+  if (now.met) return 1;
   let credit = 0;
   switch (g.kind) {
     case "place":
@@ -441,8 +448,39 @@ export function reviewChange(l: League, g: Goal) {
       credit = now.value / g.target;
       break;
   }
-  const loss = g.worth * (1 - (o.owner.patience - 1) * 0.1);
-  return Math.min(g.worth - 1, Math.round((g.worth + loss) * clamp(credit, 0, 1) - loss));
+  return clamp(credit, 0, 1);
+}
+/** A final review locks in dollar amounts for the following season only.
+ * Use the same close-finish scale as trust, before owner patience softens losses. */
+export function staffReward(l: League, closingCash?: number) {
+  const o = officeOf(l);
+  if (!o.sales || !o.owner || !o.goals.length) return;
+  const cash = closingCash ?? balance(forecast(l));
+  const weight = o.goals.reduce((sum, g) => sum + g.worth, 0);
+  if (!weight) return;
+  const shares = o.goals.map((g) => g.worth * goalCredit(l, g, goalNow(l, g)));
+  const score = shares.reduce((sum, v) => sum + v, 0);
+  const earned = Math.floor(l.config.cap * 0.005 * (score / weight));
+  const amount = Math.min(earned, Math.max(0, Math.floor(cash / 4)));
+  // Round cumulative shares so the displayed contributions add up to the award.
+  let total = 0,
+    allocated = 0;
+  const contributions = shares.map((v) => {
+    total += v;
+    const next = score ? Math.round((amount * total) / score) : 0;
+    const part = next - allocated;
+    allocated = next;
+    return part;
+  });
+  return { amount, contributions, reserveLimited: amount < earned };
+}
+
+export function earnedStaff(l: League) {
+  const last = l.office?.reviews.find((r) => r.season === l.season - 1);
+  const amount = last?.staffReward?.amount ?? 0;
+  return l.office?.sales && Number.isSafeInteger(amount) && amount > 0
+    ? Math.min(amount, Math.floor(l.config.cap * 0.005))
+    : 0;
 }
 
 /** Three goals for a season, from what the club looks able to do on the day they are set */
@@ -649,6 +687,8 @@ export function goalNow(l: League, g: Goal): { value: number; text: string; met:
 export function reviewSeason(l: League, champion: string) {
   const o = (l.office ??= officeOf(l)),
     before = o.trust;
+  if (o.reviews.some((r) => r.season === l.season)) return;
+  const reward = staffReward(l, balance(o.book));
   ownerUpdate(l, "Final");
   const goals = o.goals.map((g) => {
     const { met, text } = goalNow(l, g);
@@ -678,7 +718,14 @@ export function reviewSeason(l: League, champion: string) {
   o.trust =
     goals.length || champion === l.user || now < 0 ? Math.round(clamp(trust, 0, 100)) : before;
   o.goals = [];
-  o.reviews.unshift({ season: l.season, goals, trust: o.trust, champion: champion === l.user });
+  o.reviews.unshift({
+    season: l.season,
+    goals,
+    ...(reward && { staffReward: reward }),
+    trust: o.trust,
+    champion: champion === l.user,
+  });
+  if (reward) settled += ` Goals earned ${money(reward.amount)} in staff spending at next camp.`;
   const met = goals.filter((g) => g.met).length;
   tell(
     l,
@@ -720,7 +767,9 @@ const baseBudget = (l: League) =>
       50_000,
   ) * 50_000;
 export const staffBudget = (l: League) =>
-  Math.max(baseBudget(l), l.office?.sales?.protectedStaff ?? 0) + (l.office?.sales?.approved ?? 0);
+  Math.max(baseBudget(l), l.office?.sales?.protectedStaff ?? 0) +
+  earnedStaff(l) +
+  (l.office?.sales?.approved ?? 0);
 export const trustText = (v: number) =>
   v >= 80
     ? "Full support"
