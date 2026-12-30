@@ -46,7 +46,7 @@ function original(l: League): EmploymentFile | undefined {
   return { version: 1, jobs, starts: [start], files: [] };
 }
 const dateFor = (season: number) => addDays(seasonDates(season).camp, -1);
-// One hiring rule for this prototype. Only the last-place owner after a missed
+// Only the last-place owner after a missed
 // postseason, inviting a GM who reached the final. No financial or ratings input.
 function invitation(l: League, state: EmploymentFile): Invitation | undefined {
   const last = l.history[0],
@@ -143,7 +143,7 @@ export function validEmploymentFile(l: League) {
   return !!planEmployment({ ...l, date: offer.issued }, state.jobs, offer, offer.id);
 }
 
-// Opt-in entry point only. A caller cannot nominate a club or trigger a dismissal.
+// A caller cannot nominate a club or trigger a dismissal.
 export function issueInvitation(l: League): League {
   if (!validEmploymentFile(l)) return l;
   const state = l.employment ?? original(l);

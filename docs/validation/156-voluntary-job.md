@@ -1,6 +1,6 @@
-# Voluntary GM employment prototype (#156 and #157)
+# Voluntary GM employment (#156 and #157)
 
-This is a domain transaction with generated fixtures. No automatic invitation, dismissal, menu entry or renderer command is wired. Single-club saves omit the optional version 1 file. The preview planner can represent unemployment, but a persisted career must always have a valid current club. No scenario, guest, legacy slot, coaching identity or AHL view can initiate an appointment.
+A qualifying invitation pauses the calendar once and appears in the Inbox and Front Office under Owner goals. Advance to stay, decline immediately or review and confirm the move. Single-club saves omit the optional version 1 file. The preview planner can represent unemployment, but a persisted career must always have a valid current club. No scenario, guest, legacy slot, coaching identity or AHL view can initiate an appointment.
 
 ## One testable hiring policy
 
@@ -14,4 +14,17 @@ The club file retains its office, prior contract offers and historical scouting 
 
 Run node tests/validation/voluntaryJob.cjs for an opt-in generated calendar with the quick engine. The seed verifies real standings and an unmodified playoff outcome on this balance. If future balance changes affect the result, inspect the qualifier before updating the fixture. The targeted jobTransfer, tenureCredit, employment and offerReview tests cover synthetic returns, invalid offers, stale authority, club reports and save compatibility.
 
-Before a live entry point, guard all renderer edits and asynchronous saves by appointment, drain pending saves, reject stale slot replacements and atomically publish the checked slot with its career summary. Clear pending UI state and private navigation. The career board still needs a filter that selects historical tenures instead of matching only the current club. Confirm the vacancy policy, review what information returns after an absence, and define a safe fallback before supporting dismissal. No real career needs conversion for these fixtures.
+The renderer freezes before the first asynchronous step, drains the current save queue and checks the exact saved source. IndexedDB writes the prior backup, new appointment, career summary and save guard in one transaction. Failure keeps the old job. Success clears private views and reloads the main menu. Continue starts in the new appointment. Former callbacks never receive the new club. A board reset cannot lift the save guard. Import and explicit restoration can replace the timeline.
+
+My Career filters seasons by the club managed at the time. A return does not credit results from the intervening absence.
+
+Native checks use disposable profiles with generated clubs. From the project root run these commands with local Electron and Vite on PATH.
+
+    node tests/validation/buildJobGuard.mjs
+    electron tests/electron/jobGuard.cjs
+    vite build
+    electron tests/electron/jobOffer.cjs
+
+The guard fixture exercises stale confirmations, simultaneous saves, storage conflicts, an aborted summary write, both transfers, board reset and restoration. The app fixture exercises the actual controls, reload and club filters with two synthetic summers.
+
+Only the voluntary owner invitation above is supported. Dismissal and unemployment remain disabled until the game can provide a playable fallback and reliable vacancy rules. Returning clubs preserve recorded history without simulating missing private office activity during the absence.

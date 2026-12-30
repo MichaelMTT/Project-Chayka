@@ -49,10 +49,14 @@ const assert = require("node:assert/strict");
   assert.equal(last.champion, l.user);
   const original = JSON.stringify(l),
     prior = x.careerSnapshot(l);
-  const offer = x.issueInvitation(l),
+  const offer = l,
     owner = last.standings.at(-1).clubId;
   assert.equal(offer.employment?.offer?.clubId, owner);
   assert.equal(x.transferBlocker(offer, offer.employment.offer.id), null);
+  assert.equal(l.news.filter((n) => n.title === "GM invitation").length, 1);
+  const stayed = (await x.advance(l, quickEngine, "day")).league;
+  assert.equal(stayed.user, l.user);
+  assert.throws(() => x.acceptInvitation(stayed, offer.employment.offer.id));
   const accepted = x.reviewInvitation(offer)(offer);
   assert.equal(JSON.stringify(l), original);
   const next = x.checkLeague(JSON.parse(JSON.stringify(accepted)));

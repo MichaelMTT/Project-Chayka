@@ -7,7 +7,7 @@ import {
   scheduleAffiliates,
   viewOf,
 } from "./affiliate.mts";
-import { campHandoff } from "./jobTransfer.mts";
+import { campHandoff, issueInvitation } from "./jobTransfer.mts";
 import { cupDays, cupGames, cupSetup, fileCup, openCup } from "./cup.mts";
 import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
@@ -291,6 +291,24 @@ export async function advance(
     if (target === "farm" && affiliateToday(n)) break;
     await playGames(n, engine, played);
     nextDay(n);
+    if (n.phase === "Free agency" && addDays(n.date, 1) === seasonDates(n.season).camp) {
+      const offered = issueInvitation(n);
+      if (offered !== n) {
+        n.employment = offered.employment;
+        note =
+          "A GM offer is waiting in Front Office > Owner. Advance to stay with your current club.";
+        n.news.unshift({
+          id: Math.max(n.serial, n.news[0]?.id ?? 0) + 1 / 65536,
+          date: n.date,
+          kind: "Club",
+          title: "GM invitation",
+          body: note,
+        });
+        n.news.length = Math.min(n.news.length, 250);
+        progress?.(n);
+        break;
+      }
+    }
     progress?.(n);
     // Nobody should lose a player because the calendar ran past the last day.
     const asked = waiting(n).filter((x) => !known.has(x.id));
@@ -364,8 +382,7 @@ export function reviewInvitation(shown: League) {
     return acceptInvitation(current, id);
   };
 }
-/** Domain transaction for a checked, isolated career. No UI entry until
- * renderer commands and outstanding saves are appointment-scoped. */
+/** Run camp on a private clone. Only publish through the guarded save transaction. */
 export function acceptInvitation(l: League, id: string): League {
   const handoff = campHandoff(l, id);
   const n = structuredClone(l);

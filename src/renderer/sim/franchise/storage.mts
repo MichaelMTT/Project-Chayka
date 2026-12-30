@@ -1,3 +1,4 @@
+import { acceptInvitation } from "./season.mts";
 import { validEmploymentFile } from "./jobTransfer.mts";
 import { validPlacement } from "./abroad.mts";
 import { legacySlot } from "./careerIdentity.mts";
@@ -127,11 +128,65 @@ function checkpoint(index: IDBObjectStore, key: string, l: League, prior?: Caree
   }
 }
 
+/** Only the transfer transaction or an explicit import/restore may move a slot
+ * between appointments. Keep this fence separate from resettable board entries. */
+const fenceKey = (id: string) => "appointment:" + id;
+export function appointment(l: League) {
+  return JSON.stringify([
+    l.id,
+    l.gm?.id,
+    l.user,
+    l.employment?.jobs.appointments.at(-1)?.id ?? "initial-" + l.user,
+  ]);
+}
+
+/** A strict transaction. A failed checkpoint, backup or stale invitation leaves
+ * the original career in place. Nothing is published to the previous renderer. */
+export async function commitInvitation(shown: League, offerId: string) {
+  const source = JSON.stringify(shown);
+  const next = checkLeague(acceptInvitation(shown, offerId));
+  const id = shown.id;
+  await editCareer(id, (slots, index, key) => {
+    const stored = slots.get(id),
+      old = index.get(key);
+    old.onsuccess = () => {
+      if (
+        !stored.result ||
+        JSON.stringify(stored.result) !== source ||
+        JSON.stringify(shown) !== source
+      ) {
+        slots.transaction.abort();
+        return;
+      }
+      const prior =
+        old.result?.gmId === profileId(shown.gm?.id) ? usable(old.result, id) : undefined;
+      const snapshot = careerSnapshot(next, prior);
+      if (!isCareerSnapshot(snapshot) || snapshot.tenures == null) {
+        slots.transaction.abort();
+        return;
+      }
+      index.add(makeBackup(stored.result, "appointment", Date.now()));
+      slots.put(next);
+      index.put({ key, version: 1, gmId: profileId(next.gm?.id), snapshot } satisfies Row);
+      index.put({ key: fenceKey(id), post: appointment(next) });
+    };
+  });
+}
+
 /** Replace one slot's summary, atomically with the save. Backups never add entries. */
 export async function saveLeague(l: League) {
   const id = await editCareer(l.id, (slots, index, key) => {
+    const fence = index.get(fenceKey(l.id));
     const previous = index.get(key);
     previous.onsuccess = () => {
+      if (replacements.has(l)) index.put({ key: fenceKey(l.id), post: appointment(l) });
+      else if (
+        (fence.result && fence.result.post !== appointment(l)) ||
+        (!fence.result && (l.employment?.starts.length ?? 0) > 1)
+      ) {
+        slots.transaction.abort();
+        return;
+      }
       slots.put(l);
       const same = !replacements.has(l) && previous.result?.gmId === profileId(l.gm?.id);
       checkpoint(index, key, l, same ? usable(previous.result, l.id) : undefined);
@@ -200,6 +255,7 @@ export const deleteLeague = async (id: string) => {
   for (const g of await listGames(id)) await run("games", "readwrite", (s) => s.delete(g.key));
   for (const b of await listBackups(id)) await run("backups", "readwrite", (s) => s.delete(b.key));
   await editCareer(id, (slots, index, key) => {
+    index.delete(fenceKey(id));
     const known = index.get(key);
     const reset = index.get(board);
     reset.onsuccess = () => {
