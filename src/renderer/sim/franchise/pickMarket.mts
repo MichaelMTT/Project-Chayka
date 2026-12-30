@@ -59,8 +59,11 @@ export function firstRoundCost(
   const direction = plan === "Rebuilding" ? 1.25 : plan === "Contending" ? 0.8 : 1;
   // Slot is zero-based. Only evaluate opportunities that can actually convey.
   return (pick: Pick, slot: number) => {
-    const leverage = Math.max(0, 1 - (slot * 31) / Math.max(1, l.clubs.length - 1) / 10);
-    if (!leverage) return 1;
+    // Early access fades continuously. A return within the same public tier
+    // has the most room to replace an option around mid-round.
+    const progress = slot / Math.max(1, l.clubs.length - 1);
+    const leverage = (1 - progress) ** 3;
+    let flexibility = 0;
     const wait = Math.max(0, pick.year - l.season - 1);
     const own = pick.original === owner;
     const scarce = !l.picks.some(
@@ -86,8 +89,15 @@ export function firstRoundCost(
         const fit = Math.max(...tier.map((p) => priority(p.spot, "Low"))) * 4;
         const alternative = board[index + 5];
         const back = board[index + fallback - slot];
-        if (back && fallback > slot && fallback - slot <= 3 && target.grade - back.grade <= 1.5)
-          loss = (fallback - slot) / 4;
+        if (back && fallback > slot) {
+          // Wide public projections support a range of substitutes. Moving
+          // farther or leaving a position of need still carries a cost.
+          const gap = target.grade - back.grade;
+          const overlap = clamp(1 - gap / 3, 0, 1);
+          const distance = (fallback - slot) / Math.max(1, l.clubs.length - 1);
+          loss = 1 - overlap * (1 - distance);
+          flexibility = 0.12 * 4 * progress * (1 - progress) * overlap * (1 - fit) * (1 - distance);
+        }
         const drop = alternative ? clamp((target.grade - alternative.grade) / 5, 0, 1) : 0;
         const strength = clamp((target.grade - 79) / 6, -1, 1);
         context = 0.07 * fit + 0.1 * drop + 0.08 * strength;
@@ -96,7 +106,9 @@ export function firstRoundCost(
     // No current-class grades on future picks. Before the draw, integrate
     // over the existing standings forecast and regress uncertain upside.
     const certainty = wait ? 0.5 ** wait : l.draft ? 1 : 0.7;
-    return 1 + leverage * direction * certainty * loss * Math.max(0, option + context);
+    return (
+      1 + leverage * direction * certainty * loss * Math.max(0, option + context) - flexibility
+    );
   };
 }
 

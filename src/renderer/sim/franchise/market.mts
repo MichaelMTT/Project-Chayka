@@ -1223,9 +1223,11 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
   const price = pickPrices(l);
   const costOfSlot = firstRoundCost(l, d, locked, read);
   let valuesEarly = false;
+  let tradesDown = false;
   const reserve = (k: Pick, slot: number) => {
     const factor = costOfSlot(k, slot);
     if (factor > 1) valuesEarly = true;
+    if (factor < 1) tradesDown = true;
     return factor;
   };
   const value = (i: number, forClub: string | null, firstAsked = 0) => {
@@ -1290,7 +1292,8 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
   // from one club and immediately sell it to another for more. Use the same
   // undiscounted price on both legs, independent of who currently holds it.
   const need =
-    l.config.nhlRules && a === l.user
+    // A flexible seller must still receive fair neutral value from a CPU bidder.
+    l.config.nhlRules && (a === l.user || tradesDown)
       ? Math.max(asking, get + value(1, null).total - value(0, null).total)
       : asking;
   const gap = need - get;

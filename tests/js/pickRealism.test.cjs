@@ -219,3 +219,50 @@ test("an already used first does not count as a second chance to select", () => 
   d.picks[0].push(k.id);
   assert.match(x.judge(l, d).problems.join(" "), /already been used/);
 });
+test("public tier gaps and shortages influence early and middle firsts", async () => {
+  const { firstRoundCost } = await import(root + "pickMarket.mts");
+  for (const slot of [9, 11, 15, 19]) {
+    const { l, d } = fixture([slot + 3, 42], [slot]);
+    const k = l.picks.find((p) => p.id === d.picks[1][0]);
+    const ask = (gap, need) =>
+      firstRoundCost(l, d, new Set(), () => ({
+        board: Array.from({ length: 32 }, (_, i) => ({
+          spot: "D",
+          grade: i < slot ? 80 : 80 - gap,
+        })),
+        priority: () => (need ? 0.25 : 0),
+      }))(k, slot - 1);
+    assert.ok(ask(0, false) < 1);
+    assert.ok(ask(0, true) > ask(0, false));
+    assert.ok(ask(3, false) > ask(1, false) && ask(1, false) > ask(0, false));
+  }
+});
+test("public boards vary on a trade down, but neither side can move up for free", () => {
+  const answers = [];
+  for (const seed of [4, 161, 198]) {
+    const { l, d } = fixture([14, 42], [11]);
+    const generated = x.createLeague({ ...x.defaultConfig(), seed });
+    generated.phase = l.phase;
+    generated.date = l.date;
+    generated.draft = l.draft;
+    generated.picks = l.picks;
+    const results = [d.clubs[0], l.draft.order[31]].map((user) => {
+      generated.user = user;
+      const v = x.judge(generated, d);
+      assert.deepEqual(v.problems, []);
+      return v.ok;
+    });
+    assert.equal(results[0], results[1]);
+    answers.push(results[0]);
+  }
+  assert.ok(answers.includes(true));
+  for (const slot of [11, 16, 21, 24]) {
+    const { l, d } = fixture([slot + 1], [slot]);
+    for (const user of [d.clubs[0], l.draft.order[31]]) {
+      l.user = user;
+      const v = x.judge(l, d);
+      assert.deepEqual(v.problems, []);
+      assert.equal(v.ok, false);
+    }
+  }
+});
