@@ -19,7 +19,7 @@ type Look = {
   name?: string;
 };
 /** A picture from the user's folder, or what the game draws itself when there is none. */
-function Picture({
+export function Picture({
   file,
   size,
   className,

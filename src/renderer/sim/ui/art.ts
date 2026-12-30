@@ -14,6 +14,8 @@ export const canUseArt = !!bridge;
 /** `turn` changes with the folder, so the page does not show pictures of the one before. */
 export const useArt = create<{
   art: Art | null;
+  /** Only parse this pair for local leagues on explicit request. Cleared with the folder. */
+  background?: Pick<Tables, "players" | "teams">;
   /** Photos of head coaches */
   coaches: Map<string, string>;
   name: string;
@@ -27,6 +29,10 @@ export const useArt = create<{
 const show = (f: Folder | null) =>
   useArt.setState((s) => ({
     art: f && artFrom(f.tables),
+    background:
+      f?.tables.players && f.tables.teams
+        ? { players: f.tables.players, teams: f.tables.teams }
+        : undefined,
     coaches: coachFaces(f?.tables.coaches),
     name: f?.name ?? "",
     turn: s.turn + 1,
