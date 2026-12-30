@@ -118,6 +118,12 @@ export function Coaching({ l }: { l: League }) {
             <div className="fx-fill coaching-lineup">
               <div className="coaching-lineup-main">
                 <LineEditor
+                  key={l.level ?? "NHL"}
+                  systems={{
+                    tactics: club.tactics,
+                    change: (t) => edit((c) => Object.assign(c.tactics, t)),
+                    following: farm && !mainOf(l).affiliate.benches[l.user]?.tactics,
+                  }}
                   lines={lines}
                   players={fit.map((p) => ({ ...sheet(p), alternate: p.alternate }))}
                   unavailable={unavailable}

@@ -239,7 +239,26 @@ module.exports.play = async (win) => {
      hover(document.querySelectorAll(".le-spot")[3]); await wait(140);
      if (!held || held !== hero()) throw Error("Hover changed the player being moved");
      if(!stable())throw Error("The selected line moved");
-     await press("Cancel");await press("Power play");
+     await press("Cancel");
+     for(const [tab,count,choices] of [["Penalty kill",8,4],["Power play",10,3]]){
+       await press(tab);
+       const system=document.querySelector(".unit-settings select");
+       if(!system||system.options.length!==choices||document.querySelectorAll(".unit-ice canvas").length!==2)throw Error(tab+" units missing");
+       const people=()=>slots().map(b=>b.ariaLabel).join("|"), original=people();
+       const order=Array.from(system.options,o=>o.value), first=system.value, shapes=new Set();
+       for(const value of [...order.filter(v=>v!==first),first]){
+         system.value=value;system.dispatchEvent(new Event("change",{bubbles:true}));await wait(90);
+         if(slots().length!==count||people()!==original||slots().some(b=>!b.ariaLabel||!b.querySelector(".unit-surname")?.textContent||!b.style.top||!b.style.left))
+           throw Error(tab+" lost a skater on "+value);
+         shapes.add(slots().map(b=>b.style.left+","+b.style.top).join("|"));
+       }
+       if(shapes.size!==choices)throw Error(tab+" failed to reposition skaters");
+       slots()[0].click();await wait(100);await press("Cancel");
+       if(document.activeElement!==slots()[0]||people()!==original)throw Error(tab+" lost focus or changed on cancel");
+       await press("List view");
+       if(people()!==original)throw Error(tab+" list differs from rink");
+       if(count===8)await press("Rink view");
+     }
      if(slots().length!==10||slots().some(el=>{const name=el.querySelector(".lineup-player-name");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
      await press("Even strength");
      await press("Trades");
