@@ -128,6 +128,21 @@ function start(win, electron, opts = {}) {
         ". Open Releases and extract the matching portable ZIP into a new folder. Keep your current folder."
       : "All " + files.length + " listed files match " + target + ". Extra files were not checked.";
   }
+  function protectedPaths() {
+    try {
+      const paths = [dir];
+      if (fs.lstatSync(shortcut, { throwIfNoEntry: false }))
+        paths.push(shell.readShortcutLink(shortcut).target);
+      const settings = path.join(dir, "art.json");
+      if (fs.lstatSync(settings, { throwIfNoEntry: false })) {
+        const { folder } = JSON.parse(fs.readFileSync(settings, "utf8"));
+        if (folder !== null) paths.push(folder);
+      }
+      return paths;
+    } catch {
+      return null; // Cannot establish which folders are in use.
+    }
+  }
   async function update() {
     const target = tag;
     const version = target.slice(1);
@@ -138,6 +153,7 @@ function start(win, electron, opts = {}) {
     const range = (start, length) => client.range(asset, start, length, transfer.add);
     message = "Comparing local game files…";
     const staged = await stageUpdate({
+      protectedPaths: protectedPaths(),
       root: path.dirname(app.getPath("exe")),
       parent,
       version,
