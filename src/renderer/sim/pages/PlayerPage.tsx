@@ -1,3 +1,4 @@
+import { positionSummary } from "../franchise/familiarity.mts";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   ageOf,
@@ -185,6 +186,11 @@ export function PlayerPage({
     ] as [string, ReactNode][]
   ).filter(([, v]) => v);
   const facts: [string, string][] = pool ? [] : [["Contract", dealText(l, p)]];
+  if (!pool && !goalie) {
+    const position = positionSummary(l, p);
+    facts.push(["Positions", position.listed]);
+    if (position.progress) facts.push(["Training", position.progress]);
+  }
   if (p.estimatedRating) facts.push(["Starting ratings", "Estimated from age and roster role"]);
   if (p.contract?.openingHit !== undefined)
     facts.push([

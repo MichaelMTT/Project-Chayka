@@ -1,3 +1,4 @@
+import { positionSummary, milestones } from "../franchise/familiarity.mts";
 import { useEffect, useRef, useState } from "react";
 import { ageOf, shortDate } from "../franchise/core.mts";
 import { leadership } from "../franchise/leaders.mts";
@@ -6,7 +7,6 @@ import {
   canPlan,
   endPlan,
   learningChoices,
-  learningText,
   mentorChoices,
   mentorText,
   nextPlanReview,
@@ -138,8 +138,10 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
             </select>
           </label>
           <small className="fx-muted">
-            They learn by playing there at even strength in regular-season games. Affiliate games do
-            not count.
+            Keep the even-strength slot for at least half the game and record ice time. Only
+            main-club regular-season games count. Learning starts at {milestones.learning} games,
+            practised at {milestones.practised} and alternate at {milestones.alternate}. Changing
+            positions resets progress.
           </small>
         </div>
       )}
@@ -207,6 +209,7 @@ function PlanNotes({ l, p }: { l: League; p: Player }) {
   const plan = planOf(l, p);
   if (!plan) return null;
   const next = nextPlanReview(l, p, plan);
+  const position = positionSummary(l, p);
   const mentoring = mentorText(l, p, plan);
   return (
     <>
@@ -214,7 +217,14 @@ function PlanNotes({ l, p }: { l: League; p: Player }) {
         {planText(p, plan)}. {planProgress(p, plan)}.{" "}
         {next ? `Next review expected ${shortDate(next)}.` : "No review expected this season."}
       </p>
-      {plan.learning && <p>{learningText(plan.learning)}</p>}
+      {position.progress && (
+        <p>
+          <b>{position.progress}</b>
+          <br />
+          {position.grade}. {p.status === "minors" && "Training pauses in the affiliate. "}
+          {plan.learning?.slot === "C" && "Faceoff skill stays separate."}
+        </p>
+      )}
       {mentoring && <p>{mentoring}</p>}
       {plan.last && (
         <p className="fx-muted">
@@ -329,7 +339,9 @@ export function Plans({ l }: { l: League }) {
               return (
                 <>
                   {planProgress(p, plan)}
-                  {plan.learning && <div className="fx-muted">{learningText(plan.learning)}</div>}
+                  {plan.learning && (
+                    <div className="fx-muted">{positionSummary(l, p).progress}</div>
+                  )}
                   {mentoring && <div className="fx-muted">{mentoring}</div>}
                 </>
               );

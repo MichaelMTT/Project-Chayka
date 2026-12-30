@@ -1,0 +1,1 @@
+Lines and player profiles show progress toward a second position. The development plan compares current lineup fit with the qualified grade at today's ratings. The existing 40-game rule, slot locks and match behavior are unchanged.
