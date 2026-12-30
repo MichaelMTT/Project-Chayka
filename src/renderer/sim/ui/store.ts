@@ -67,7 +67,7 @@ type State = {
   error: string;
   note: string;
   /** A question for the bar at the top, when there is no button to ask beside */
-  ask: Ask | null;
+  ask: (Ask & { origin: HTMLElement | null }) | null;
   open: Open | null;
   /**
    * What the last simulation brought in each league, until the user moves on. The switch moves
@@ -138,8 +138,11 @@ export const useFranchise = create<State>(() => ({
 const set = useFranchise.setState,
   get = useFranchise.getState;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-export const askFirst = (ask: Ask) => {
-  set({ ask, error: "", note: "" });
+export const askFirst = (
+  ask: Ask,
+  origin = document.activeElement instanceof HTMLElement ? document.activeElement : null,
+) => {
+  set({ ask: { ...ask, origin }, error: "", note: "" });
   window.scrollTo(0, 0);
 };
 export const fail = (e: unknown) => set({ error: message(e) });

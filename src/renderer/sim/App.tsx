@@ -29,6 +29,7 @@ import {
 import { findPlayers } from "./ui/find";
 import { Ticker } from "./ui/Ticker";
 import { Alerts, Notices } from "./ui/Alerts";
+import { Confirmation } from "./ui/Confirmation";
 import { engine } from "./engine/registry.mts";
 import { briefing } from "./franchise/briefing.mts";
 import { clubName, clubOf, longDate, overall } from "./franchise/core.mts";
@@ -63,7 +64,6 @@ import {
   askFirst,
   back,
   closeMatch,
-  fail,
   finishGame,
   go,
   type Page,
@@ -188,22 +188,7 @@ export function App() {
       <Bar l={l} locked={!!open} onLeave={exit} />
       {l && !open && !busy && !ask && !moment && !(recapped && news?.champion) && <Alerts l={l} />}
       {l && !open && !moment && <Ticker l={l} busy={!!busy} />}
-      {ask && (
-        <div className="fx-message" role="alertdialog" aria-label={ask.text}>
-          <span>{ask.text}</span>
-          <button
-            onClick={() => {
-              useFranchise.setState({ ask: null });
-              void Promise.resolve(ask.run()).catch(fail);
-            }}
-          >
-            {ask.yes}
-          </button>
-          <button autoFocus onClick={() => useFranchise.setState({ ask: null })}>
-            Cancel
-          </button>
-        </div>
-      )}
+      {ask && <Confirmation request={ask} />}
       {(error || note) && (
         <div
           className="fx-message"

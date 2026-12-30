@@ -35,6 +35,7 @@ export function Start() {
   /** The start chosen for a new career, or null while the careers are listed */
   const [making, setMaking] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved[] | null>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const read = () =>
     listLeagues()
@@ -53,7 +54,9 @@ export function Start() {
         <button className="primary" onClick={() => setMaking(ownRules)}>
           New career
         </button>
-        <button onClick={() => file.current?.click()}>Import a career</button>
+        <button ref={importButton} onClick={() => file.current?.click()}>
+          Import a career
+        </button>
         <button
           onClick={() => {
             const looks = art && looksFor(art, 32);
@@ -77,16 +80,19 @@ export function Start() {
             if (!f) return;
             try {
               const l = checkLeague(JSON.parse(await f.text()));
-              const same = saved?.find((s) => s.id === l.id);
+              const same = (await listLeagues()).find((s) => s.id === l.id);
               if (same)
-                askFirst({
-                  text: "You already have this career. Replace it with the file? A copy of yours is kept.",
-                  yes: "Replace it",
-                  run: async () => {
-                    if (same.league) await backUp(same.league, "replaced");
-                    enter(l);
+                askFirst(
+                  {
+                    text: "You already have this career. Replace it with the file? A copy of yours is kept.",
+                    yes: "Replace it",
+                    run: async () => {
+                      if (same.league) await backUp(same.league, "replaced");
+                      enter(l);
+                    },
                   },
-                });
+                  importButton.current,
+                );
               else enter(l);
             } catch (x) {
               fail(x);

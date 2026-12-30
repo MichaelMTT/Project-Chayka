@@ -458,6 +458,18 @@ html[data-match="yes"] #root .management .toolbar {
   background: #8e1f1a;
   color: #fff;
 }
+#root > dialog.fx-message {
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  border: 0;
+}
+#root > dialog.fx-message:not([open]) {
+  display: none;
+}
+#root > dialog.fx-message::backdrop {
+  background: #0006;
+}
 #root > .fx-message button {
   border-radius: 5px;
 }
