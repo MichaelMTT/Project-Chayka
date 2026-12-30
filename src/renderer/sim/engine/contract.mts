@@ -216,6 +216,9 @@ export type Frame = {
   running: boolean;
   /** Everyone on the ice, including players still leaving on a change */
   onIce: string[];
+  /** First N entries are active across both teams. Remaining bodies are skating off.
+   * Older engines omit the boundary. Motion always covers the whole list. */
+  activeCount?: number;
   /** x, y, vx, vy for each id in onIce. Feet and feet per second. */
   motion: Float32Array;
   puck: { x: number; y: number; z: number };

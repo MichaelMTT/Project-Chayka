@@ -3587,6 +3587,7 @@ export class LiveMatch {
       list.push(...t.ice);
       if (!t.pulled && (this.phase !== "shootout" || this.so.by?.i !== t.i)) list.push(t.goalie);
     }
+    const activeCount = list.length;
     for (const p of this.leaving.keys()) if (!list.includes(p)) list.push(p);
     const motion = new Float32Array(list.length * 4);
     for (let k = 0; k < list.length; k++) {
@@ -3603,6 +3604,7 @@ export class LiveMatch {
       clock: this.clock / TICKS,
       running: this.phase === "play" && !this.done,
       onIce: ids,
+      activeCount,
       motion,
       puck: { x: this.puck.x, y: this.puck.y, z: this.puck.z },
       carrier: this.holder?.id ?? null,

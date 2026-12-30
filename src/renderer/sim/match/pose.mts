@@ -50,10 +50,17 @@ export function turnTo(from: number, to: number, step: number) {
  * goalie last, and after them whoever is leaving.
  */
 export function leaving(
-  frame: Pick<Frame, "onIce">,
+  frame: Pick<Frame, "onIce" | "activeCount">,
   side: (id: string) => number,
   goalie: (id: string) => boolean,
 ): Set<string> {
+  // An empty net and a penalty can leave five active skaters without a goalie
+  // to mark the boundary. Prefer the engine's active prefix when available.
+  const n = frame.activeCount;
+  if (n !== undefined && Number.isInteger(n) && n >= 0 && n <= frame.onIce.length)
+    return new Set(frame.onIce.slice(n));
+
+  // Legacy frames only carry the ordered list of bodies.
   const out = new Set<string>();
   let now = 0,
     count = 0,
