@@ -24,3 +24,20 @@ A synthetic final free-agency day exercises actual camp rollover in both directi
 TypeScript and changed-file formatting passed. All 77 tests passed across m38, friends, clubs, m11, m32, testerMarket, rumors, payrollPlanner, openingPayroll, deals, m33Extensions, rosterRules and rivals. Integration still needs the combined gate.
 
 Broader M38 work remains open for separate owner and coach preferences, turnover, rejection memory and budget parity pending #171. Reuse the existing scouting visibility rules for M39. No private potential or internal trade prices are added to replies.
+
+## Follow-up on 012f1cba8d3eb0d9cd4ec50f531e4e6926a4e559
+
+Previously only camp refreshed the CPU plan, leaving trades and signings in the draft and free agency on last year's plan. The new review runs after the final before any offseason moves, then recomputes from the same completed standings at camp for saves already in summer. A pre-change mid-summer save retains its stored plan until camp. The user's mandate and the legacy camp policy when club identity or NHL rules are off remain untouched.
+
+- A finalist contends. Otherwise compare the club's points per game to the league median. Require at least 0.10 points per game and at least four points over its schedule in separation, plus a top 30% or bottom 25% finish. Use the middle rank of tied teams. These are design choices, without a claim of predictive accuracy.
+- A middle finish or consecutive finishes at opposite extremes means Building (retooling). A new finalist takes precedence. An absent or unusable record leaves the plan intact. No in-season streak checks or hidden player forecasts. The pure directionReview helper explains the latest completed season. It does not track historical owner or GM changes.
+- The existing trade desk consumes judge(l, deal).text in Trades.tsx. The verdict shape and prices for a fixed plan are unchanged from 012f1cb. Surface the text and legality problems to scouting clients. Keep underlying ratings, potential, numerical valuations and internal price components private.
+- The short bracket uses the quick engine through the actual final. Both CPU finalists changed direction before the draft. A save round-trip and a date jump to June 30 exercise July 1 market opening, with a separate camp fixture. The tests include tied and opposite finishes, single-game stability, public explanations, signed salary and reload. These are focused scenarios, without long-run calibration.
+
+### Rejected trades need a separate decision record
+
+Club.trades holds sentiment from completed transactions. League.pastTrades tracks completed user deals and pastOffers records player contract negotiations. The league office belongs to the controlled club. Neither decline handler (Answer.tsx and Trades.tsx) keeps the declined deal. Disappearance could also mean expiry, a roster move or inbox eviction. An interactive judge preview is never a rejection.
+
+This slice suppresses an identical CPU proposal while the original is pending, preserving a changed pick, condition or retained share. For explicit declines, propose one optional league list of the last 16 date-stamped proposal keys, default empty. Include controlled club, counterparty, assets on each side, salary shares, assignments and pick conditions in a normalized key. Both decline handlers should call one action that checks the live proposal ID and records it once. Suppress the identical proposal for 14 calendar days, independent of expiry. Validate shape, dates and bounds on load. Test both handlers, double click, old saves, reload, changed terms, other clubs, day 13 versus 14, accepted and expired offers, and zero extra random draws. No decline history or schema change is included here. CPU ownership, staff turnover and budget parity remain separate decisions.
+
+TypeScript, formatting and all 126 tests across the earlier 13 files plus seriesOutcome, office, salaryCap, briefing and draftAssets passed. Combined integration checks remain pending.

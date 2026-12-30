@@ -1184,6 +1184,38 @@ export function judge(l: League, d: Deal): Verdict {
       : asking;
   const gap = need - get;
   const hole = gap > 0 && -swing * care > gap * 0.5;
+  // The trade desk already shows Verdict.text. Describe the considerations
+  // behind the bid without exposing private ratings or internal prices.
+  const plan = clubOf(l, b).plan;
+  const explanation = () => {
+    if (
+      problems.length ||
+      !l.config.nhlRules ||
+      !l.config.clubIdentity ||
+      b === l.user ||
+      ratingOnly.has(b)
+    )
+      return "";
+    if (gap > 0) {
+      if (direction.reason) return direction.reason;
+      if (hole) return "It would weaken their lineup too much.";
+      if (core.length) return gap > need * 0.12 ? "" : "They want a premium for a core player.";
+      if (burden > 0) return "They want compensation for keeping salary.";
+      if (need > asking) return "They need a better return for the assets they give up.";
+      return plan === "Rebuilding"
+        ? "They put more weight on future value."
+        : plan === "Contending"
+          ? "They give more weight to the current lineup."
+          : "They weigh the current lineup and future value together.";
+    }
+    if (core.length) return "The return covers their price for a core player.";
+    if (direction.price > 0) return "The return covers their extra asking price.";
+    if (swing > 0 && care > 0) return "The deal improves their current lineup.";
+    if (plan === "Rebuilding" && d.picks[0].length)
+      return "They value draft picks more while rebuilding.";
+    if (burden > 0) return "The return covers the salary they would keep.";
+    return "The package meets their asking price.";
+  };
   const text = problems.length
     ? problems[0]
     : core.length && gap > need * 0.12
@@ -1195,6 +1227,7 @@ export function judge(l: League, d: Deal): Verdict {
           : gap < need * 0.4
             ? `${clubName(clubOf(l, b))} want clearly more for this.`
             : `${clubName(clubOf(l, b))} are not interested at this price.`;
+  const reason = explanation();
   return {
     ok: !problems.length && gap <= 0,
     problems: [...new Set(problems)],
@@ -1204,12 +1237,11 @@ export function judge(l: League, d: Deal): Verdict {
     give,
     get,
     need,
-    text:
-      !problems.length && gap > 0 && direction.reason
-        ? text + " " + direction.reason
-        : hole && !problems.length
-          ? `${text} It would weaken their lineup too much.`
-          : text,
+    text: reason
+      ? text + " " + reason
+      : hole && !problems.length
+        ? `${text} It would weaken their lineup too much.`
+        : text,
   };
 }
 /** The smallest single addition that would make the other club say yes. */
@@ -1358,6 +1390,21 @@ function canShop(l: League, p: Player, recent: Set<string>, cap?: ReturnType<typ
   return space < 0 || count > l.config.roster;
 }
 
+/** Pending CPU proposals contain at most one player per side and one pick.
+ * Ignore the serial and date, but a different condition or salary share matters. */
+function proposalKey(d: Deal) {
+  return JSON.stringify([
+    d.clubs,
+    d.players,
+    d.picks,
+    d.players.flat().map((id) => d.retain?.[id] ?? 0),
+    d.picks.flat().map((id) => {
+      const term = d.terms?.[id];
+      return term && [term.kind, term.subject, term.target];
+    }),
+  ]);
+}
+
 /** Now and then another club asks about someone on the user's roster. */
 export function incomingOffer(l: League) {
   const them = pick(
@@ -1425,6 +1472,10 @@ export function incomingOffer(l: League) {
     }).ok
   )
     return;
+  if (l.config.nhlRules && l.config.clubIdentity) {
+    const key = proposalKey(deal);
+    if (l.offers.some((o) => proposalKey(o) === key)) return;
+  }
   l.offers.unshift(deal);
   l.offers.length = Math.min(l.offers.length, 8);
   tell(

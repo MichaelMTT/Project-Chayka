@@ -70,6 +70,8 @@ for (const real of [false, true])
         answers.map((v) => v.ok),
         [true, true, false],
       );
+      assert.match(answers[0].text, /improves their current lineup/);
+      assert.match(answers[1].text, /improves their current lineup/);
       assert.match(answers[2].text, /longer control/);
       assert.deepEqual(answers[0].caps, answers[2].caps);
       const regular = x.addDays(l.date, -22);
@@ -190,4 +192,112 @@ test("M38 deadline changes the actual decision and distinguishes control from a 
   assert.doesNotMatch(x.judge(l, d).text, /would not improve/);
   l.date = d.date = x.addDays(deadline, 1);
   assert.match(x.judge(l, d).text, /deadline has passed/);
+});
+
+test("M38 actual final sets draft direction before free agency, including after reload", async () => {
+  const { x: z, l: start } = await require("../fixtures/shortBracket.cjs")();
+  const { x } = await setup();
+  let l = start;
+  for (const c of l.clubs) c.plan = "Rebuilding";
+  for (let i = 0; i < 24 && l.phase === "Playoffs"; i++) {
+    l = (await z.advance(l, z.quickEngine, "day")).league;
+    if (l.phase === "Playoffs") assert.ok(l.clubs.every((c) => c.plan === "Rebuilding"));
+  }
+  assert.equal(l.phase, "Draft");
+  const finalist = [l.history[0].champion, l.history[0].runnerUp].find((id) => id !== l.user);
+  assert.equal(x.clubOf(l, finalist).plan, "Contending");
+  assert.equal(x.clubOf(l, l.user).plan, "Rebuilding");
+  assert.equal(x.nextLineupCost(l, finalist).forecast, null);
+  const plans = l.clubs.map((c) => c.plan);
+  l = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.deepEqual(
+    l.clubs.map((c) => c.plan),
+    plans,
+  );
+  l.date = x.addDays(x.seasonDates(l.season).market, -1);
+  const summer = (await z.advance(l, z.quickEngine, "day")).league;
+  assert.equal(summer.phase, "Free agency");
+  assert.deepEqual(
+    summer.clubs.map((c) => c.plan),
+    plans,
+  );
+  assert.deepEqual(
+    x.checkLeague(JSON.parse(JSON.stringify(summer))).clubs.map((c) => c.plan),
+    plans,
+  );
+});
+
+test("M38 completed seasons distinguish a retool from sustained decline without table-order or single-game signals", async () => {
+  const { x, l, b } = await setup();
+  const { reviewClubs, directionReview } =
+    await import("../../src/renderer/sim/franchise/clubDirection.mts");
+  const season = (year, pts) => ({
+    year,
+    champion: l.user,
+    runnerUp: l.clubs[2].id,
+    standings: l.clubs.map((c) => ({ clubId: c.id, gp: 28, pts: c === b ? pts : 28 })),
+  });
+  const rng = l.rng;
+  b.plan = "Contending";
+  l.schedule[0].result = { score: [0, 5], finish: "Regulation" };
+  reviewClubs(l);
+  assert.equal(b.plan, "Contending");
+  l.history = [season(2026, 12), season(2025, 43)];
+  reviewClubs(l);
+  assert.equal(b.plan, "Building");
+  assert.match(directionReview(l, b.id).reason, /retool/);
+  assert.equal(directionReview(l, l.user), null);
+  l.history.unshift(season(2027, 13));
+  reviewClubs(l);
+  assert.equal(b.plan, "Rebuilding");
+  reviewClubs(l);
+  assert.equal(b.plan, "Rebuilding");
+  l.history = [season(2028, 26)];
+  reviewClubs(l);
+  assert.equal(b.plan, "Building");
+  l.history = [season(2029, 28)];
+  l.history[0].standings.reverse();
+  reviewClubs(l);
+  assert.equal(b.plan, "Building");
+  l.history = [season(2030, 43)];
+  l.config.clubIdentity = false;
+  reviewClubs(l);
+  assert.equal(b.plan, "Building");
+  assert.equal(l.rng, rng);
+});
+
+test("M38 reasons respect legality, core players and neutral preview", async () => {
+  const { x, l, b, d } = await setup();
+  l.date = d.date = x.seasonDates(l.season).deadline;
+  b.plan = "Rebuilding";
+  d.players[1] = ["p52"];
+  d.picks[1] = [];
+  const v = x.judge(l, d);
+  assert.deepEqual(v.problems, []);
+  assert.ok(v.text.includes(l.players.p52.name));
+  assert.match(v.text, /build around/);
+  assert.doesNotMatch(v.text, /potential|rating|[0-9]/i);
+  l.date = x.addDays(l.date, 1);
+  const shut = x.judge(l, d);
+  assert.equal(shut.text, shut.problems[0]);
+});
+
+test("M38 identical active proposals do not repeat after reload, changed terms still matter", async () => {
+  const { x } = await setup();
+  const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, seed: 12 });
+  l.date = "2027-01-10";
+  x.clubOf(l, l.players.p78.clubId).plan = "Rebuilding";
+  l.rng = 3662734236;
+  x.incomingOffer(l);
+  assert.equal(l.offers.length, 1);
+  const copy = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  copy.rng = 3662734236;
+  x.incomingOffer(copy);
+  assert.deepEqual(copy.offers, l.offers);
+  assert.equal(copy.rng, l.rng);
+  copy.offers[0].retain = { p78: 0.25 };
+  copy.rng = 3662734236;
+  x.incomingOffer(copy);
+  assert.equal(copy.offers.length, 2);
+  assert.equal(copy.rng, l.rng);
 });
