@@ -36,7 +36,9 @@ export function Crown({ l, close, more }: { l: League; close: () => void; more: 
       >
         <Crest club={club} size={340} />
         <div>
-          <span>{seasonLabel(h.year)} champions</span>
+          <span>
+            {seasonLabel(h.year)} {l.level && "AHL "}champions
+          </span>
           <h1 ref={head} tabIndex={-1}>
             {clubName(club)}
           </h1>
@@ -46,7 +48,7 @@ export function Crown({ l, close, more }: { l: League; close: () => void; more: 
               : `Beat ${clubName(clubOf(l, h.runnerUp))} in the final.`}
           </p>
           <div className="fx-actions">
-            {h.awards.length > 0 && (
+            {h.awards.length > 0 && !l.level && (
               <button
                 className="primary"
                 onClick={() => {
@@ -159,7 +161,11 @@ function Own({ l, h }: { l: League; h: Season }) {
             })}
           </div>
         ) : (
-          <Empty>Your club missed the playoffs. The draft comes next.</Empty>
+          <Empty>
+            {l.level
+              ? "Your affiliate missed the playoffs."
+              : "Your club missed the playoffs. The draft comes next."}
+          </Empty>
         )}
       </Panel>
       <Panel title="Your playoff scorers">

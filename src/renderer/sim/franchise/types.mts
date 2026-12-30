@@ -143,7 +143,12 @@ export type Player = {
   /** Seasons with the affiliate, kept apart from league totals */
   minors?: SeasonLine[];
   /** Retired players only */
-  totals?: { regular?: CareerTotal; playoffs?: CareerTotal; affiliate?: CareerTotal };
+  totals?: {
+    regular?: CareerTotal;
+    playoffs?: CareerTotal;
+    affiliate?: CareerTotal;
+    affiliatePlayoffs?: CareerTotal;
+  };
   /** Seasons in the leagues prospects play in, oldest first */
   world?: WorldLine[];
   abilities?: Ability[];
@@ -432,13 +437,20 @@ export type Condition = PickTerms & {
   /** Moves instead when the condition is not met */
   otherwise?: string;
 };
-export type AffiliateGame = {
-  id: string;
-  date: string;
-  home: string;
-  away: string;
-  score?: [number, number];
-  finish?: Finish;
+/** How a club's affiliate plays. What is left out is as usual, and the tactics are the club's own. */
+export type Bench = {
+  [
+    K in
+      | "lines"
+      | "tactics"
+      | "matching"
+      | "instructions"
+      | "iceTime"
+      | "recentIce"
+      | "workload"
+      | "start"
+      | "together"
+  ]?: Club[K];
 };
 /** A game of the world juniors, between nations */
 export type CupGame = {
@@ -591,7 +603,9 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
-  schema: 14;
+  schema: 15;
+  /** Only in the view of the AHL that affiliate.mts makes. Never saved. */
+  level?: "AHL";
   id: string;
   config: Config;
   /** Where the roster came from */
@@ -616,8 +630,16 @@ export type League = {
   hearings: Hearing[];
   sheets: Sheet[];
   conditions: Condition[];
-  /** Clubs' affiliates play each other under their club's id */
-  affiliate: { lines?: Lines; schedule: AffiliateGame[]; stats: Record<string, SeasonLine> };
+  /** The AHL. Clubs' affiliates play each other under their club's id. See affiliate.mts. */
+  affiliate: {
+    benches: Record<string, Bench>;
+    schedule: Game[];
+    stats: Record<string, SeasonLine>;
+    playoffStats: Record<string, SeasonLine>;
+    series: Series[];
+    /** Finished AHL seasons, newest first */
+    past: Season[];
+  };
   waivers: { playerId: string; clubId: string; date: string; claims: string[] }[];
   /** Offers waiting for the user */
   offers: Deal[];

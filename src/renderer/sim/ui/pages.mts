@@ -23,7 +23,7 @@ export const tabsOf = {
   /** What invented accounts say about the league */
   Social: ["Everything", "Your club", "Insiders", "Hot takes", "Memes"],
   /** Who is in the organization */
-  Roster: ["Players", "Affiliate", "Development", "Injuries"],
+  Roster: ["Players", "Development", "Injuries"],
   /** How they play */
   Coaching: ["Lines", "Ice time", "Tactics", "Instructions", "Captains"],
   /** What they cost, and who has to sign */
@@ -33,13 +33,33 @@ export const tabsOf = {
   "Free agents": ["Available", "Everyone", "Offer sheets", "Waivers"],
   Draft: ["Overview", "Prospects", "Shortlist", "Compare", "Boards", "Mocks", "Scouts"],
   League: ["Standings", "Playoffs", "Awards", "Clubs", "Other leagues", "History"],
-  "Other leagues": ["Prospect leagues", "World juniors", "Affiliate league"],
+  "Other leagues": ["Prospect leagues", "World juniors"],
   Statistics: ["Leaders", "Skaters", "Goalies", "Value", "Clubs", "Games"],
   "Front office": ["Owner", "Finances", "Staff"],
 } as const;
 /** The draft room has tabs of its own while the draft is held, and fewer once it is over. */
 export const draftTabs = ["Board", "Prospects", "Boards", "Mocks", "Compare", "Picks"] as const;
 export const afterDraft = ["Board", "Picks", "Mocks"] as const;
+/**
+ * The switch beside the club's name. In the AHL the pages below show the affiliate instead of the NHL
+ * club. Everything else, such as contracts and trades, is about the whole organization.
+ */
+export const levels = ["NHL", "AHL"] as const;
+export type Level = (typeof levels)[number];
+/** Where the switch is kept among the tabs, so Back finds it */
+export const levelKey = "Level";
+export const levelled: readonly Page[] = [
+  "Home",
+  "Calendar",
+  "Roster",
+  "Coaching",
+  "League",
+  "Statistics",
+];
+/** Letters and the other leagues have no counterpart in the AHL. */
+const onlyMain: readonly string[] = ["Captains", "Other leagues"];
+export const tabsAt = <T extends string>(list: readonly T[], level?: Level): readonly T[] =>
+  level === "AHL" ? list.filter((t) => !onlyMain.includes(t)) : list;
 /** "Other leagues/World juniors" is a tab and the tab inside it. */
 export function tabState(page: string, tab?: string): Record<string, string> {
   if (!tab) return {};
@@ -60,7 +80,9 @@ const topics: Record<string, Topic> = {
   League: "numbers",
   "Roster/Development": "growth",
   "Roster/Injuries": "health",
-  "Roster/Affiliate": "growth",
 };
-export const topicOf = (page: string, tab?: string): Topic =>
-  topics[`${page}/${tab}`] ?? topics[page] ?? "player";
+export const topicOf = (page: string, tab?: string, level?: string): Topic =>
+  topics[`${page}/${tab}`] ??
+  topics[page] ??
+  // Players of the affiliate are there to become better.
+  (page === "Roster" && level === "AHL" ? "growth" : "player");

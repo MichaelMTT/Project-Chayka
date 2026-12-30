@@ -1,5 +1,11 @@
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
-import { affiliateSetup, fileAffiliate, scheduleAffiliates } from "./affiliate.mts";
+import {
+  affiliateSetup,
+  affiliateToday,
+  fileAffiliate,
+  scheduleAffiliates,
+  viewOf,
+} from "./affiliate.mts";
 import { cupDays, cupGames, cupSetup, fileCup, openCup } from "./cup.mts";
 import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
@@ -56,7 +62,6 @@ import { awardsOf } from "./form.mts";
 import { develop, reconsider } from "./growth.mts";
 import { followTrades, settlePicks } from "./pastTrades.mts";
 import { keepPeaks, seasonNotes } from "./peaks.mts";
-import { skillAt } from "./specialities.mts";
 import { tidyPlans, watchPlans } from "./plans.mts";
 import {
   assistantRoster as arrangeRoster,
@@ -68,7 +73,7 @@ import {
 import { markRole, settleMorale } from "./morale.mts";
 import { whisper } from "./rumors.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
-import { setback } from "./injuries.mts";
+import { daysOut, setback } from "./injuries.mts";
 import { backText } from "./medical.mts";
 import { capForecast, forecastDay, forecastText, moveCap } from "./salaryCap.mts";
 import { repairLines, setupFor } from "./lines.mts";
@@ -94,17 +99,19 @@ import {
   contractLimit,
   sign,
 } from "./market.mts";
-import { conferenceOf, fileGame, points, savePct, standings } from "./records.mts";
+import { fileGame, points, savePct, standings } from "./records.mts";
 import { lastCall, restrictedDay, waiting } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
-import { divisionPairs, leagueDraft } from "./postseason.mts";
+import { leagueDraft } from "./postseason.mts";
+import { openSeries, playSeries, scheduleSeries } from "./series.mts";
+export { homeIce } from "./series.mts";
 import { settleLeaders } from "./leaders.mts";
 import { writeMocks } from "./mocks.mts";
 import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
 import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
 import { fileSeason, honour, keepNumbers } from "./legacy.mts";
 import { keepTotals } from "./totals.mts";
-import type { Focus, Game, League, Player, Position, Ratings, Series } from "./types.mts";
+import type { Focus, Game, League, Player, Position, Ratings, Season, Series } from "./types.mts";
 import { rated } from "./scale.mts";
 import { playWorld } from "./world.mts";
 
@@ -178,10 +185,7 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   for (const x of r.injuries) {
     const p = l.players[x.player];
     if (!l.config.injuries || !p?.injury) continue;
-    const days = Math.max(
-      1,
-      Math.round(x.days * (1.2 - skillAt(l, p.clubId, "Trainer", ["recovery"]) / 250)),
-    );
+    const days = daysOut(l, p.clubId, x.days);
     p.injury.until = addDays(l.date, days);
     p.injury.days = days;
     if (p.clubId === user)
@@ -196,6 +200,37 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   if (game.series) settleSeries(l, game);
   l.engine = r.engine.id;
 }
+/** Files a finished AHL game, and moves its series on. `v` is the view, when the caller has one. */
+export function recordFarm(
+  l: League,
+  game: Game,
+  r: MatchReport,
+  setup?: MatchSetup,
+  v = viewOf(l),
+) {
+  fileAffiliate(l, game, r, setup, v);
+  watchPlans(l, "minors", game, r, setup);
+  if (!game.series) return;
+  const { series: s, champion } = playSeries(v, game);
+  if (s.winner && s.clubs.includes(l.user))
+    tell(
+      l,
+      "Club",
+      s.winner === l.user ? "AHL series won" : "Out of the AHL playoffs",
+      `${clubName(clubOf(v, s.winner))} win ${Math.max(...s.wins)}-${Math.min(...s.wins)}.`,
+    );
+  if (!champion) return;
+  l.affiliate.past.unshift({
+    ...seasonRecord(v, champion, s),
+    series: l.affiliate.series.map(({ round, clubs, wins }) => ({ round, clubs, wins })),
+  });
+  tell(
+    l,
+    "League",
+    `${clubName(clubOf(v, champion))} win the AHL`,
+    `They beat ${clubName(clubOf(v, l.affiliate.past[0].runnerUp))} in the final.`,
+  );
+}
 /** Files a game the user watched. */
 export function recordWatched(
   l: League,
@@ -204,13 +239,19 @@ export function recordWatched(
   setup?: MatchSetup,
 ): League {
   const n = structuredClone(l);
+  const farm = n.affiliate.schedule.find((g) => g.id === gameId);
+  if (farm) {
+    recordFarm(n, farm, r, setup);
+    return n;
+  }
   const game = n.schedule.find((g) => g.id === gameId);
   if (!game) throw Error("That game is not on the schedule.");
   recordGame(n, game, r, setup);
   return n;
 }
 
-export type Target = "day" | "game" | "week" | "month" | "phase";
+/** "farm" goes to the next game of the user's affiliate. */
+export type Target = "day" | "game" | "farm" | "week" | "month" | "phase";
 export async function advance(
   l: League,
   engine: SimulationEngine,
@@ -240,6 +281,7 @@ export async function advance(
     }
     // Going to the next game must not play today's without the user.
     if (target === "game" && userGame(n)) break;
+    if (target === "farm" && affiliateToday(n)) break;
     await playGames(n, engine, played);
     nextDay(n);
     progress?.(n);
@@ -252,10 +294,11 @@ export async function advance(
       (end && n.date >= end) ||
       (target === "phase" && n.phase !== phase) ||
       (target === "game" && userGame(n)) ||
+      (target === "farm" && affiliateToday(n)) ||
       stopped()
     )
       break;
-    if (target === "game" && n.phase !== phase) break;
+    if ((target === "game" || target === "farm") && n.phase !== phase) break;
     // Let the page draw. Timers are slow, so not after every day.
     if (performance.now() - drawn > 60) {
       await new Promise((done) => setTimeout(done));
@@ -266,7 +309,7 @@ export async function advance(
   if (long && userGame(n)) helped.push(...tend(n));
   return { league: n, note: [stepsText(n, helped), note].filter(Boolean).join(" ") };
 }
-/** Called for the user's games and the world juniors, so the interface can keep what a replay needs. */
+/** Called for the user's games in both leagues and the world juniors, so the interface can keep what a replay needs. */
 export type Played = (
   l: League,
   game: Pick<Game, "id" | "date">,
@@ -280,8 +323,9 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
     for (const id of [g.home, g.away]) if (id !== l.user) fitCap(l, id, (p) => waive(l, p));
     return setupFor(l, g);
   });
-  const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.score),
-    farmSetups = farm.map((g) => affiliateSetup(l, g));
+  const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.result),
+    view = farm.length ? viewOf(l) : l,
+    farmSetups = farm.map((g) => affiliateSetup(l, g, view));
   const cup = cupGames(l),
     cupSetups = cup.map((g) => cupSetup(l, g));
   const [reports, farmReports, cupReports] = await Promise.all([
@@ -290,8 +334,8 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
     Promise.all(cupSetups.map((s) => engine.result(s))),
   ]);
   farm.forEach((g, i) => {
-    fileAffiliate(l, g, farmReports[i]);
-    watchPlans(l, "minors", g, farmReports[i], farmSetups[i]);
+    recordFarm(l, g, farmReports[i], farmSetups[i], view);
+    if ([g.home, g.away].includes(l.user)) played?.(l, g, farmSetups[i], farmReports[i]);
   });
   cup.forEach((g, i) => {
     fileCup(l, g, cupReports[i]);
@@ -373,6 +417,7 @@ function nextDay(l: League) {
       tell(l, "League", "Trade deadline", "Trades close at the end of today.");
     if (date >= dates.playoffs && l.schedule.every((g) => g.result)) openPlayoffs(l);
   } else if (l.phase === "Playoffs") scheduleSeries(l);
+  affiliateDay(l);
   if (l.phase === "Draft" && date === dates.draft) (l.config.nhlRules ? leagueDraft : openDraft)(l);
   if (writeMocks(l))
     tell(
@@ -419,24 +464,9 @@ function nextDay(l: League) {
 }
 
 // Playoffs
-const pairUp = (l: League, round: number, seeds: string[], conference: string, offset = 0) => {
-  for (let i = 0; i < seeds.length / 2; i++)
-    l.series.push({
-      id: `${l.season}-r${round}-${conference}-${i + offset}`,
-      round,
-      clubs: [seeds[i], seeds[seeds.length - 1 - i]],
-      wins: [0, 0],
-      conference,
-    });
-};
 export function openPlayoffs(l: League) {
   l.phase = "Playoffs";
-  for (const name of new Set(l.clubs.map((c) => c.conference))) {
-    const ranked = conferenceOf(l, name).map((r) => r.clubId);
-    const pairs = divisionPairs(l, ranked);
-    if (pairs) pairs.forEach((pair, i) => pairUp(l, 1, pair, name, i));
-    else pairUp(l, 1, ranked.slice(0, l.config.playoffClubs / 2), name);
-  }
+  openSeries(l);
   settleConditions(l, "playoffs");
   settlePromises(l);
   const mine = l.series.find((s) => s.clubs.includes(l.user));
@@ -455,25 +485,35 @@ export function openPlayoffs(l: League) {
   );
   scheduleSeries(l);
 }
-/** Which club of a series is at home in each game */
-export const homeIce: Record<number, number[]> = {
-  3: [0, 1, 0],
-  5: [0, 0, 1, 1, 0],
-  7: [0, 0, 1, 1, 0, 1, 0],
-};
-function scheduleSeries(l: League) {
-  for (const s of l.series) {
-    if (s.winner || l.schedule.some((g) => g.series === s.id && !g.result)) continue;
-    const n = s.wins[0] + s.wins[1];
-    const at = homeIce[l.config.bestOf][n];
-    l.schedule.push({
-      id: `${s.id}-g${n + 1}`,
-      series: s.id,
-      date: addDays(l.date, n ? 1 : 1 + (l.series.indexOf(s) % 2)),
-      home: s.clubs[at],
-      away: s.clubs[1 - at],
-    });
+/** The AHL playoffs start with the NHL's and go on by themselves until somebody has won them. */
+function affiliateDay(l: League) {
+  const farm = l.affiliate;
+  if (!farm.schedule.length || farm.past[0]?.year === l.season) return;
+  if (!farm.series.length) {
+    if (
+      !["Regular season", "Playoffs"].includes(l.phase) ||
+      l.date < seasonDates(l.season).playoffs ||
+      farm.schedule.some((g) => !g.result)
+    )
+      return;
+    const v = viewOf(l);
+    openSeries(v);
+    const mine = farm.series.find((s) => s.clubs.includes(l.user));
+    tell(
+      l,
+      "Club",
+      "The AHL playoffs are set",
+      mine
+        ? `${clubName(clubOf(v, l.user))} play ${clubName(
+            clubOf(
+              v,
+              mine.clubs.find((c) => c !== l.user)!,
+            ),
+          )} in round 1.`
+        : `${clubName(clubOf(v, l.user))} did not get in.`,
+    );
   }
+  scheduleSeries(viewOf(l));
 }
 export const roundName = (l: League, round: number) => {
   const total = Math.log2(l.config.playoffClubs);
@@ -491,46 +531,15 @@ export const linesNow = (l: League, clubId: string) =>
     ? l.playoffStats
     : l.stats;
 function settleSeries(l: League, game: Game) {
-  const s = l.series.find((x) => x.id === game.series)!;
-  const [h, a] = game.result!.score;
-  const winner = h > a ? game.home : game.away;
-  s.wins[s.clubs.indexOf(winner)]++;
-  if (Math.max(...s.wins) <= l.config.bestOf / 2) return;
-  s.winner = winner;
-  if (s.clubs.includes(l.user))
+  const { series: s, champion } = playSeries(l, game);
+  if (s.winner && s.clubs.includes(l.user))
     tell(
       l,
       "Club",
-      winner === l.user ? "Series won" : "Out of the playoffs",
-      `${clubName(clubOf(l, winner))} win ${Math.max(...s.wins)}-${Math.min(...s.wins)}.`,
+      s.winner === l.user ? "Series won" : "Out of the playoffs",
+      `${clubName(clubOf(l, s.winner))} win ${Math.max(...s.wins)}-${Math.min(...s.wins)}.`,
     );
-  const current = l.series.filter((x) => x.round === s.round);
-  if (current.some((x) => !x.winner)) return;
-  const rank = standings(l).map((r) => r.clubId);
-  const alive = current.map((x) => x.winner!).sort((x, y) => rank.indexOf(x) - rank.indexOf(y));
-  if (alive.length === 1) return closeSeason(l, alive[0], s);
-  if (
-    s.round === 1 &&
-    divisionPairs(
-      l,
-      rank.filter((id) => clubOf(l, id).conference === s.conference),
-    )
-  ) {
-    for (let i = 0; i < current.length; i += 2) {
-      const pair = current.slice(i, i + 2).map((x) => x.winner!);
-      pair.sort((a, b) => rank.indexOf(a) - rank.indexOf(b));
-      pairUp(l, 2, pair, current[i].conference, i / 2);
-    }
-    return;
-  }
-  if (alive.length === 2) return pairUp(l, s.round + 1, alive, "Final");
-  for (const name of new Set(l.clubs.map((c) => c.conference)))
-    pairUp(
-      l,
-      s.round + 1,
-      alive.filter((id) => clubOf(l, id).conference === name),
-      name,
-    );
+  if (champion) closeSeason(l, champion, s);
 }
 export type AwardRace = {
   name: string;
@@ -618,13 +627,10 @@ export const awardsNow = (l: League, champion?: string) =>
   awardRaces(l, champion).flatMap(({ name, name2, list: [top] }) =>
     top ? [{ name, name2, playerId: top.playerId, value: top.value }] : [],
   );
-function closeSeason(l: League, champion: string, final: Series) {
-  settleConditions(l, "season");
-  reviewSeason(l, champion);
-  judgeScenario(l, champion);
-  l.phase = "Draft";
+/** A finished season for the history, of the NHL or of the view of the AHL */
+function seasonRecord(l: League, champion: string, final: Series): Season {
   const table = standings(l);
-  l.history.unshift({
+  return {
     year: l.season,
     champion,
     runnerUp: final.clubs.find((c) => c !== champion)!,
@@ -641,7 +647,14 @@ function closeSeason(l: League, champion: string, final: Series) {
       gf,
       ga,
     })),
-  });
+  };
+}
+function closeSeason(l: League, champion: string, final: Series) {
+  settleConditions(l, "season");
+  reviewSeason(l, champion);
+  judgeScenario(l, champion);
+  l.phase = "Draft";
+  l.history.unshift(seasonRecord(l, champion, final));
   tell(
     l,
     "League",
@@ -742,8 +755,9 @@ function openCamp(l: League) {
   for (const p of Object.values(l.players)) delete p.away;
   for (const book of [l.stats, l.playoffStats])
     for (const [id, line] of Object.entries(book)) l.players[id]?.career.push(line);
-  for (const [id, line] of Object.entries(l.affiliate.stats))
-    if (l.players[id]) (l.players[id].minors ??= []).push(line);
+  for (const book of [l.affiliate.stats, l.affiliate.playoffStats])
+    for (const [id, line] of Object.entries(book))
+      if (l.players[id]) (l.players[id].minors ??= []).push(line);
   l.stats = {};
   l.playoffStats = {};
   l.series = [];

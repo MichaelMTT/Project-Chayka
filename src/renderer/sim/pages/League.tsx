@@ -2,17 +2,16 @@ import { atPosition, listedPositions } from "../franchise/positions.mts";
 import { byAge, byClub, byPosition } from "../franchise/filters.mts";
 import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { useMemo, useState } from "react";
-import { clubName, clubOf, longDate, seasonLabel } from "../franchise/core.mts";
-import { affiliateTable } from "../franchise/affiliate.mts";
+import { clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import { conferenceOf, recordText, standings, type Row } from "../franchise/records.mts";
 import { roundName } from "../franchise/season.mts";
-import { finishText, otherColumns } from "../franchise/eras.mts";
+import { otherColumns } from "../franchise/eras.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
-import { Crest, Empty, Pick, Tabs } from "../ui/parts";
+import { Crest, Pick, Tabs } from "../ui/parts";
 import { openClub, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
-import { tabsOf } from "../ui/pages.mts";
+import { tabsAt, tabsOf } from "../ui/pages.mts";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 import { World } from "./World";
@@ -21,8 +20,8 @@ import { Awards } from "./Awards";
 import { History } from "./History";
 import { SeriesPage } from "./SeriesPage";
 
-const tabs = tabsOf.League;
 export function LeaguePage({ l }: { l: League }) {
+  const tabs = tabsAt(tabsOf.League, l.level);
   const [tab, setTab] = useTab("League", tabs);
   return (
     <main className="work fx-page">
@@ -47,7 +46,6 @@ function OtherLeagues({ l }: { l: League }) {
       <Tabs label="Other leagues" list={tabsOf["Other leagues"]} value={tab} onChange={setTab} />
       {tab === "Prospect leagues" && <World l={l} />}
       {tab === "World juniors" && <Cup l={l} />}
-      {tab === "Affiliate league" && <Affiliates l={l} />}
     </div>
   );
 }
@@ -324,85 +322,6 @@ export function Leaders({ l }: { l: League }) {
           ...(kind === "Goalies" ? goalieCols<R>() : skaterCols<R>()),
         ]}
       />
-    </div>
-  );
-}
-function Affiliates({ l }: { l: League }) {
-  const [kind, setKind] = useState<Kind>("Skaters");
-  type R = { p: Player; s: SeasonLine };
-  const { schedule } = l.affiliate;
-  const rows: R[] = Object.entries(l.affiliate.stats)
-    .map(([id, s]) => ({ p: l.players[id], s }))
-    .filter((r) => r.p && (r.p.position === "G") === (kind === "Goalies"));
-  const f = useFilter("Affiliate " + kind, rows, {
-    search: nameOfRow,
-    facets: [
-      ...(kind === "Goalies" ? [] : [byPosition<R>("skaters")]),
-      { ...byClub<R>(l, (r) => r.s.clubId), usual: l.user },
-      byAge<R>(l),
-    ],
-  });
-  if (!schedule.length)
-    return <Empty>Affiliates start playing in the next season of this career.</Empty>;
-  const mine = schedule.filter((g) => [g.home, g.away].includes(l.user));
-  const at = mine.findIndex((g) => !g.score),
-    from = Math.max(0, (at < 0 ? mine.length : at) - 5);
-  return (
-    <div className="fx-fill">
-      <p className="fx-muted">
-        Affiliates play {mine.length} games on the same engine. Clubs fill empty spots with players
-        on tryouts, who are not listed here. Nobody gets hurt in these games.
-      </p>
-      <FilterBar of={f}>
-        <Tabs label="Player type" list={types} value={kind} onChange={setKind} />
-      </FilterBar>
-      <Grid cols="minmax(0,1.5fr) minmax(0,1fr)">
-        <Table<R>
-          label="Affiliate statistics"
-          rows={f.rows}
-          filter={f.mark}
-          id={(r) => r.p.id}
-          sort={{ key: kind === "Goalies" ? "gp" : "pts", dir: -1 }}
-          empty={<NoneLeft of={f} empty="No affiliate games yet." />}
-          cols={[
-            nameCol(l),
-            clubCol(l),
-            { key: "pos", label: "Pos", text: true, value: (r) => listedPositions(r.p) },
-            ...(kind === "Goalies"
-              ? goalieCols<R>()
-              : skaterCols<R>().filter((c) => !["sp", "xg", "blocks", "drawn"].includes(c.key))),
-          ]}
-        />
-        <Grid rows="minmax(0,1fr) minmax(0,1.5fr)">
-          <Panel title="Your affiliate's games">
-            <ul className="fx-list fx-spread">
-              {mine.slice(from, from + 10).map((g) => (
-                <li key={g.id}>
-                  <span>{longDate(g.date)}</span>
-                  <Crest club={clubOf(l, g.away)} size={28} />
-                  <Crest club={clubOf(l, g.home)} size={28} />
-                  <span>
-                    {clubOf(l, g.away).short} at {clubOf(l, g.home).short}
-                    {g.score &&
-                      `, ${g.score[1]}-${g.score[0]}${g.finish === "REG" ? "" : ` (${finishText(g.finish!)})`}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-          <Panel title="Affiliate standings">
-            <Table
-              label="Affiliate standings"
-              rows={affiliateTable(l).map((r, i) => ({ ...r, rank: i + 1 }))}
-              id={(r) => r.clubId}
-              selected={(r) => r.clubId === l.user}
-              cols={cols(l).filter((c) =>
-                ["rank", "club", "gp", "w", "l", "otl", "t", "pts"].includes(c.key),
-              )}
-            />
-          </Panel>
-        </Grid>
-      </Grid>
     </div>
   );
 }

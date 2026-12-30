@@ -54,6 +54,7 @@ export function Recap({ l, r }: { l: League; r: Data }) {
     <section className="work fx-page fx-recap" aria-label="Recap">
       <div className="fx-head">
         <h2 ref={head} tabIndex={-1}>
+          {l.level && "AHL "}
           {single ? "Club news" : "Recap"}, {span(r)}
         </h2>
         <label className="fx-check">
@@ -72,7 +73,7 @@ export function Recap({ l, r }: { l: League; r: Data }) {
           <Games l={l} r={r} />
         ) : (
           <Panel title="Games">
-            <Empty>Your club did not play.</Empty>
+            <Empty>Your {l.level ? "affiliate" : "club"} did not play.</Empty>
           </Panel>
         )}
         {(r.best.length > 0 || r.worst.length > 0) && (

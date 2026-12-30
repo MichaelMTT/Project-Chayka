@@ -3,6 +3,7 @@ import { listedPositions } from "../franchise/positions.mts";
 import { FilterBar, nameOfRow, NoneLeft, useFilter, type Filter } from "../ui/Filters";
 import { useEffect, useState } from "react";
 import { Reports } from "../analytics/charts";
+import { isAffiliateGame } from "../franchise/affiliate.mts";
 import { clubName, clubOf, seasonLabel, shortDate } from "../franchise/core.mts";
 import { num, percent, savePct, share } from "../franchise/records.mts";
 import { listGames } from "../franchise/storage.mts";
@@ -56,7 +57,7 @@ export function Statistics({ l }: { l: League }) {
         title="Statistics"
         note={
           ["Skaters", "Goalies", "Value"].includes(tab)
-            ? `${seasonLabel(l.season)} regular season`
+            ? `${l.level ?? ""} ${seasonLabel(l.season)} regular season`.trim()
             : undefined
         }
         tabs={<Tabs label="Statistics" list={tabs} value={tab} onChange={setTab} />}
@@ -127,9 +128,10 @@ function ValueTable({ l, of: f, mine }: { l: League; of: Filter<R>; mine: (r: R)
   return (
     <>
       <p className="fx-muted">
-        An estimate of the goals a player added over a replacement from the affiliate, from ice time
-        and events only. It does not read ratings. {perWin.toFixed(1)} goals are worth one win this
-        season. The ± is one standard deviation, so close players cannot be told apart.
+        An estimate of the goals a player added over a replacement
+        {l.level ? " for a depth role" : " from the affiliate"}, from ice time and events only. It
+        does not read ratings. {perWin.toFixed(1)} goals are worth one win this season. The ± is one
+        standard deviation, so close players cannot be told apart.
       </p>
       <Table<V>
         label="Goals and wins above replacement"
@@ -199,7 +201,9 @@ function Games({ l }: { l: League }) {
     listGames(l.id)
       .then((x) =>
         setList(
-          x.filter((a) => a.season === l.season).sort((a, b) => b.date.localeCompare(a.date)),
+          x
+            .filter((a) => a.season === l.season && isAffiliateGame(a.gameId) === !!l.level)
+            .sort((a, b) => b.date.localeCompare(a.date)),
         ),
       )
       .catch((e) => {
@@ -213,7 +217,8 @@ function Games({ l }: { l: League }) {
   if (!chosen)
     return (
       <Empty>
-        Play or simulate a game with your club to see its shot map, heatmap and passing network.
+        Play or simulate a game with your {l.level ? "affiliate" : "club"} to see its shot map,
+        heatmap and passing network.
       </Empty>
     );
   const name = (a: Archive) =>

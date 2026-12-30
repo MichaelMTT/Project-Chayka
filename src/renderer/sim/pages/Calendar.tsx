@@ -1,6 +1,7 @@
 import { clubsOf } from "../franchise/filters.mts";
 import { useMemo, useState } from "react";
 import { agenda, type Entry } from "../franchise/agenda.mts";
+import { mainOf } from "../franchise/affiliate.mts";
 import { addDays, clubName, clubOf, longDate, shortDate } from "../franchise/core.mts";
 import { gamesOn } from "../franchise/season.mts";
 import { finishText, outcome } from "../franchise/eras.mts";
@@ -17,7 +18,8 @@ export function Calendar({ l }: { l: League }) {
   const saved = useFranchise((s) => s.tab[chosen])?.split(" ");
   const date = saved?.[1] === l.date ? saved[0] : l.date;
   const setDate = (day: string) => keep(chosen, `${day} ${l.date}`);
-  const plans = useMemo(() => agenda(l), [l]);
+  // Deadlines and other plans are the same whichever league the page shows.
+  const plans = useMemo(() => agenda(mainOf(l)), [l]);
   const today = plans.filter((e) => e.date === date);
   const next = plans.filter((e) => e.date > l.date).slice(0, 12);
   const [club, setClub] = useState(l.user);

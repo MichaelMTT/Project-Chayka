@@ -1,5 +1,12 @@
 import { markRole } from "./morale.mts";
-import type { BenchStaff, Lines, MatchReport, MatchSetup, TeamSheet } from "../engine/contract.mts";
+import {
+  neutralStaff,
+  type BenchStaff,
+  type Lines,
+  type MatchReport,
+  type MatchSetup,
+  type TeamSheet,
+} from "../engine/contract.mts";
 import { addDays, clubOf } from "./core.mts";
 import type { Club, Game, League, StaffRole } from "./types.mts";
 
@@ -14,6 +21,8 @@ const role: Record<keyof BenchStaff, StaffRole> = {
   trainer: "Trainer",
 };
 export function benchStaff(l: League, clubId: string): BenchStaff {
+  // Nobody hires the coaches of an affiliate, so every AHL bench is the same.
+  if (l.level) return { ...neutralStaff };
   const of = (r: StaffRole) =>
     l.staff.find((s) => s.clubId === clubId && s.role === r)?.rating ?? 45;
   return {
@@ -62,11 +71,19 @@ export function playedTogether(club: Club, lines: Lines) {
   club.together = next;
 }
 
-/** Counts a game for everyone sitting out at the two clubs, then adds the new suspensions. */
+/**
+ * Counts a game for everyone sitting out at the two clubs, then adds the new suspensions. A player
+ * sits out the games of the team the player is with, so NHL games do not count for the affiliate.
+ */
 export function serveSuspensions(l: League, game: Game, r: MatchReport): string[] {
   const added: string[] = [];
   for (const p of Object.values(l.players))
-    if (p.suspension && p.clubId && [game.home, game.away].includes(p.clubId))
+    if (
+      p.suspension &&
+      p.status !== "minors" &&
+      p.clubId &&
+      [game.home, game.away].includes(p.clubId)
+    )
       if (--p.suspension.games < 1) {
         p.suspension = null;
         // Games missed through a suspension are not the coach's choice.

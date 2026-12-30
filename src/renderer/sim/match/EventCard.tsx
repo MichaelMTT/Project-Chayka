@@ -5,6 +5,7 @@ import { clock } from "../franchise/records.mts";
 import { nth } from "../ui/PlayerCard";
 import { Jersey } from "../ui/Jersey";
 import { Crest, Face } from "../ui/parts";
+import { isAffiliateGame } from "../franchise/affiliate.mts";
 import { useFranchise } from "../ui/store";
 import type { MatchController } from "./controller.mts";
 import { cardAt, goalsBy, manpower, type CardKind } from "./cards.mts";
@@ -161,7 +162,8 @@ export function EventCard({
   // The season so far is only known while the game is new. A recording is older than the statistics.
   const season = (id: string, what: "g" | "a") => {
     if (match.recorded || !league?.players[id]) return null;
-    const line = (setup.rules.playoff ? league.playoffStats : league.stats)[id];
+    const books = isAffiliateGame(setup.matchId) ? league.affiliate : league;
+    const line = (setup.rules.playoff ? books.playoffStats : books.stats)[id];
     return line?.[what] ?? 0;
   };
   const during = setup.rules.playoff ? "of the playoffs" : "of the season";

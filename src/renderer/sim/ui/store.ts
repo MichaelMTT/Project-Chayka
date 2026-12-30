@@ -8,6 +8,13 @@ import type { Moment } from "../franchise/moments.mts";
 import { recordWatched, advance, type Target } from "../franchise/season.mts";
 import { coached } from "../franchise/plans.mts";
 import { longDate } from "../franchise/core.mts";
+import {
+  affiliateView,
+  isAffiliateGame,
+  isTryout,
+  throughAffiliate,
+  viewOf,
+} from "../franchise/affiliate.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { archive, verify } from "../franchise/replay.mts";
 import { backupDue, type BackupInfo } from "../franchise/backups.mts";
@@ -25,7 +32,7 @@ import { MatchController } from "../match/controller.mts";
 import { playbackOptions } from "../match/preferences.mts";
 import type { Mode } from "../match/playback.mts";
 
-import { tabState, type Page } from "./pages.mts";
+import { levelKey, levelled, tabState, type Level, type Page } from "./pages.mts";
 export { pages, type Page } from "./pages.mts";
 /** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
 type Stop = {
@@ -62,8 +69,11 @@ type State = {
   /** A question for the bar at the top, when there is no button to ask beside */
   ask: Ask | null;
   open: Open | null;
-  /** What the last simulation brought, until the user moves on. Nothing of it is saved. */
-  recap: Recap | null;
+  /**
+   * What the last simulation brought in each league, until the user moves on. The switch moves
+   * between the two. Nothing of it is saved.
+   */
+  recap: Record<Level, Recap> | null;
   /** Something worth a page of its own, such as a big signing. It leaves with the next step. */
   moment: Moment | null;
   /** The user's choice on this computer, for every career */
@@ -156,15 +166,20 @@ function recapped(before: League, after: League) {
   set({ alerts: alertsOf(before, after) });
   if (get().league !== after) return;
   // Draft day starts with the lottery, which is on Home.
-  if (!before.draft && after.draft) set({ page: "Home", player: null, game: null, trail: [] });
+  if (!before.draft && after.draft) {
+    keep(levelKey, "NHL");
+    set({ page: "Home", player: null, game: null, trail: [] });
+  }
+  const farm = [affiliateView(before), affiliateView(after)] as const;
   if (!get().recaps) {
-    if (newSeriesOutcome(before, after)) set({ page: "Home", player: null, game: null, trail: [] });
+    const news = levelOf() === "AHL" ? newSeriesOutcome(...farm) : newSeriesOutcome(before, after);
+    if (news) set({ page: "Home", player: null, game: null, trail: [] });
     return;
   }
-  set({ recap: recapOf(before, after) });
+  set({ recap: { NHL: recapOf(before, after), AHL: recapOf(...farm) } });
   window.scrollTo(0, 0);
 }
-export const go = (page: Page, tab?: string) => {
+export const go = (page: Page, tab?: string, level?: Level) => {
   set((s) => ({
     page,
     player: null,
@@ -175,7 +190,13 @@ export const go = (page: Page, tab?: string) => {
     recap: null,
     moment: null,
     ask: null,
-    tab: { ...s.tab, ...tabState(page, tab), [teamKey]: "", [seriesKey]: "" },
+    tab: {
+      ...s.tab,
+      ...tabState(page, tab),
+      ...(level && { [levelKey]: level }),
+      [teamKey]: "",
+      [seriesKey]: "",
+    },
   }));
   window.scrollTo(0, 0);
 };
@@ -210,11 +231,18 @@ const visit = (
   }));
   window.scrollTo(0, 0);
 };
+/** Players on tryouts are not part of the career, so there is no page about them. */
+const onTryout = (id: string) => {
+  if (!isTryout(id)) return false;
+  set({ error: "", note: "This player is only on a tryout, to fill the affiliate's lineup." });
+  return true;
+};
 export const openPlayer = (id: string) => {
+  if (onTryout(id)) return;
   if (id !== get().player) visit(id, null);
 };
 export const openPlayerFromButton = (id: string, detail: number) => {
-  if (id === get().player) return;
+  if (id === get().player || onTryout(id)) return;
   const origin = window.document?.activeElement;
   // Keyboard activation produces a click with zero detail, even after a mouse click.
   visit(id, null);
@@ -290,14 +318,36 @@ export function markExtensionReviewed(id: string) {
   if (!trail.at(-1)?.playerOrder?.includes(id) || reviewedExtensions?.has(id)) return;
   set({ reviewedExtensions: new Set(reviewedExtensions).add(id) });
 }
-export const openGame = (id: string) => visit(null, id);
+/** Which league the pages show */
+export const levelOf = (s = get()): Level => (s.tab[levelKey] === "AHL" ? "AHL" : "NHL");
+export const useLevel = () => useFranchise(levelOf);
+/** The switch. A game or series belongs to one league, so it closes. */
+export function setLevel(level: Level) {
+  const { game, tab, trail } = get();
+  set({
+    tab: { ...tab, [levelKey]: level, [seriesKey]: "" },
+    error: "",
+    note: "",
+    ...(game && { game: null, player: null, trail: [] }),
+  });
+}
+const leagueOf = (id: string) => ({ [levelKey]: isAffiliateGame(id) ? "AHL" : "NHL" });
+export const openGame = (id: string) => visit(null, id, undefined, leagueOf(id));
 /** Opens a page from another one, such as the inbox. Back returns to where the user was. */
-export const openPage = (page: Page, tab?: string) => visit(null, null, page, tabState(page, tab));
-export const openClub = (id: string) =>
-  visit(null, null, "League", { League: "Clubs", [clubKey]: id });
+export const openPage = (page: Page, tab?: string, level: Level = "NHL") =>
+  visit(null, null, page, {
+    ...tabState(page, tab),
+    ...(levelled.includes(page) && { [levelKey]: level }),
+  });
+export const openClub = (id: string) => {
+  const { page, player } = get();
+  // Only pages that follow the switch can mean the club's affiliate.
+  const level = levelled.includes(page) && !player ? levelOf() : "NHL";
+  visit(null, null, "League", { League: "Clubs", [clubKey]: id, [levelKey]: level });
+};
 export const openSeries = (id: string) =>
-  visit(null, null, "League", { League: "Playoffs", [seriesKey]: id });
-const inLeagues = tabState("League", "Other leagues/Prospect leagues");
+  visit(null, null, "League", { League: "Playoffs", [seriesKey]: id, ...leagueOf(id) });
+const inLeagues = { ...tabState("League", "Other leagues/Prospect leagues"), [levelKey]: "NHL" };
 export const openTeam = (team: string) =>
   visit(null, null, "League", { ...inLeagues, [teamKey]: team });
 export const openWorld = (league: string) =>
@@ -431,6 +481,9 @@ export function act(edit: (l: League) => League, note = "") {
     return false;
   }
 }
+/** A change to lines, tactics or ice time of the club a page shows: the user's own or its affiliate */
+export const coach = (l: League, edit: (l: League) => League, note = "") =>
+  act((n) => (l.level ? throughAffiliate(n, edit) : edit(n)), note);
 export function enter(l: League) {
   use(l);
   set({
@@ -536,7 +589,8 @@ const titleOf = (l: League, g: Game) =>
   (g.series ? "Playoffs" : l.config.name) + ", " + longDate(g.date);
 export const watchGame = (game: Game) =>
   start(async () => {
-    const l = get().league!;
+    const main = get().league!,
+      l = isAffiliateGame(game.id) ? viewOf(main) : main;
     const side: Side | null = game.home === l.user ? "home" : game.away === l.user ? "away" : null;
     const match = await MatchController.open(engine(), setupFor(l, game), playbackOptions());
     return { match, title: titleOf(l, game), side, game };

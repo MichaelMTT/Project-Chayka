@@ -4,7 +4,7 @@ import { combinations } from "./postseason.mts";
 import { standings } from "./records.mts";
 import { onClock, turns, type Turn } from "./scouting.mts";
 import { evenly } from "./scoutViews.mts";
-import { homeIce } from "./season.mts";
+import { homeIce } from "./series.mts";
 import type { Game, League, Player, Series } from "./types.mts";
 
 /*

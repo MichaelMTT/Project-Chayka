@@ -51,7 +51,8 @@ export function Awards({ l }: { l: League }) {
             }}
             onChange={setYear}
           />
-          {season && (
+          {/* Awards night is about the NHL. */}
+          {season && !l.level && (
             <button onClick={() => celebrate({ kind: "awards", year: season.year })}>
               Awards night
             </button>
@@ -231,7 +232,7 @@ export function RaceList({ l }: { l: League }) {
         const mine = r.list.find((x) => l.players[x.playerId].clubId === l.user);
         return (
           <li key={r.name} data-mine={(p && p.clubId === l.user) || undefined}>
-            <button onClick={() => openPage("League", "Awards")}>
+            <button onClick={() => openPage("League", "Awards", l.level)}>
               {p ? <Badge l={l} p={p} /> : <span className="fx-badge" />}
               <span>
                 <strong>{p ? p.name : "Not enough games yet"}</strong>

@@ -46,7 +46,8 @@ import { Jersey } from "./Jersey";
 import { Crest, Empty, Face, Flag, Rating } from "./parts";
 import { corners, skillNames, skillsOf } from "./skills";
 import { Fit } from "./Fit";
-import { topicOf, type Topic } from "./pages.mts";
+import { mainOf } from "../franchise/affiliate.mts";
+import { levelKey, topicOf, type Topic } from "./pages.mts";
 import { openClub, openGame, openPlayer, openTeam, useFranchise } from "./store";
 
 export const nth = (n: number) =>
@@ -442,8 +443,8 @@ function answers(
  * what fits whole, and has the way to the rest.
  */
 export function Spotlight({
-  l,
-  p,
+  l: shown,
+  p: person,
   topic: given,
   children,
 }: {
@@ -454,7 +455,12 @@ export function Spotlight({
   /** More buttons, such as a trade */
   children?: ReactNode;
 }) {
-  const page = useFranchise((s) => topicOf(s.page, s.tab[s.page]));
+  // The card is about the player, not about the league a page shows. Only tryouts live in the view.
+  const main = mainOf(shown),
+    own = main.players[person.id],
+    l = own ? main : shown,
+    p = own ?? person;
+  const page = useFranchise((s) => topicOf(s.page, s.tab[s.page], s.tab[levelKey]));
   const topic = given ?? page;
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   const { seen, now } = known(l, p);

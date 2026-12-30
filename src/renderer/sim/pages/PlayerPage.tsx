@@ -62,6 +62,7 @@ import { Person, span } from "../ui/bits";
 import { Outside } from "./World";
 import { Peers } from "./ProspectBoard";
 import { recallKey } from "./RecallAdvice";
+import { affiliateView } from "../franchise/affiliate.mts";
 
 const views = ["Overview", "Statistics", "Personality"] as const;
 
@@ -99,7 +100,11 @@ export function PlayerPage({
       s,
       farm: false,
     })),
-    ...[l.affiliate.stats[p.id], ...[...(p.minors ?? [])].reverse()].map((s) => ({
+    ...[
+      l.affiliate.playoffStats[p.id],
+      l.affiliate.stats[p.id],
+      ...[...(p.minors ?? [])].reverse(),
+    ].map((s) => ({
       s,
       farm: true,
     })),
@@ -108,7 +113,8 @@ export function PlayerPage({
     [
       ["Career", p.totals?.regular],
       ["Career playoffs", p.totals?.playoffs],
-      ["Career affiliate", p.totals?.affiliate],
+      ["Career AHL", p.totals?.affiliate],
+      ["Career AHL playoffs", p.totals?.affiliatePlayoffs],
     ] as [string, CareerTotal | undefined][]
   ).filter((x): x is [string, CareerTotal] => !!x[1]);
   const cells = (s: SeasonLine | CareerTotal) =>
@@ -310,7 +316,7 @@ export function PlayerPage({
             </button>
             <button
               onClick={() => {
-                openPage("Roster", "Affiliate");
+                openPage("Roster", "Players", "AHL");
                 keep(recallKey, p.id);
               }}
             >
@@ -634,9 +640,9 @@ export function PlayerPage({
                           <td>
                             {seasonLabel(s.season)}
                             {s.playoffs && " playoffs"}
-                            {farm && " affiliate"}
+                            {farm && " AHL"}
                           </td>
-                          <td data-text>{clubOf(l, s.clubId)?.short}</td>
+                          <td data-text>{clubOf(farm ? affiliateView(l) : l, s.clubId)?.short}</td>
                           <td>{s.gp}</td>
                           {cells(s)}
                         </tr>

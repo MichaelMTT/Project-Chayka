@@ -32,11 +32,12 @@ const views = [
 ] as const;
 export function History({ l }: { l: League }) {
   const [view, setView] = useState<(typeof views)[number]>(
-    l.legacy?.numbers.some((n) => n.open) ? "Retired numbers" : "Seasons",
+    !l.level && l.legacy?.numbers.some((n) => n.open) ? "Retired numbers" : "Seasons",
   );
   return (
     <div className="fx-fill">
-      <Tabs label="History" list={views} value={view} onChange={setView} />
+      {/* The other books are kept for the NHL only. */}
+      {!l.level && <Tabs label="History" list={views} value={view} onChange={setView} />}
       {view === "Seasons" && <Seasons l={l} />}
       {view === "Trades" && <PastTrades l={l} />}
       {view === "Records" && <Records l={l} />}

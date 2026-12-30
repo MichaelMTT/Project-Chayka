@@ -20,6 +20,12 @@ import {
   Wallet,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  affiliateToday,
+  affiliateView,
+  isAffiliateGame,
+  nextAffiliateGame,
+} from "./franchise/affiliate.mts";
 import { findPlayers } from "./ui/find";
 import { Ticker } from "./ui/Ticker";
 import { Alerts, Notices } from "./ui/Alerts";
@@ -65,9 +71,12 @@ import {
   moveOn,
   openPlayer,
   saveNow,
+  setLevel,
   useFranchise,
+  useLevel,
   watchGame,
 } from "./ui/store";
+import { levelled, levels, type Level } from "./ui/pages.mts";
 
 const icons = {
   Home: House,
@@ -125,7 +134,10 @@ export function App() {
     recap,
     moment,
   } = useFranchise();
-  const club = l ? clubOf(l, l.user) : null;
+  const level = useLevel();
+  // The AHL as a career of its own, for the pages that follow the switch
+  const farm = l && level === "AHL" ? affiliateView(l) : null;
+  const club = l ? clubOf(farm ?? l, l.user) : null;
   useEffect(() => {
     const root = document.documentElement.style;
     root.setProperty("--club-accent", club?.trim ?? "#d6d6da");
@@ -143,8 +155,11 @@ export function App() {
     return () => clearTimeout(t);
   }, [note, error]);
   const View = views[page];
-  const seen = l && game ? l.schedule.find((g) => g.id === game) : undefined;
-  const recapped = !!recap && !trail.length && hasNews(recap);
+  // A game knows its league, whatever the switch says.
+  const inside = l && game && isAffiliateGame(game) ? affiliateView(l) : l;
+  const seen = inside && game ? inside.schedule.find((g) => g.id === game) : undefined;
+  const news = recap?.[level];
+  const recapped = !!news && !trail.length && hasNews(news);
   const watching = open && !open.match.over && !!open.game;
   const exit = () => {
     if (!watching) return closeMatch();
@@ -219,9 +234,9 @@ export function App() {
           ) : (
             seen &&
             (seen.result ? (
-              <GamePage key={seen.id} l={l} game={seen} />
+              <GamePage key={seen.id} l={inside!} game={seen} />
             ) : (
-              <PreviewPage key={seen.id} l={l} game={seen} />
+              <PreviewPage key={seen.id} l={inside!} game={seen} />
             ))
           )}
           {/* The page stays open under a player or game, so Back finds its filters and lists. */}
@@ -232,9 +247,14 @@ export function App() {
               </div>
             )}
             {/* Kept under a player or page opened from it, so Back finds it. */}
-            {recapped && <Recap key={recap.games[0]?.id ?? recap.to} l={l} r={recap} />}
+            {recapped && (
+              <Recap key={level + (news.games[0]?.id ?? news.to)} l={farm ?? l} r={news} />
+            )}
             <div className="fx-under" hidden={recapped}>
-              <View l={l} />
+              <View
+                key={levelled.includes(page) ? level : ""}
+                l={(levelled.includes(page) && farm) || l}
+              />
             </div>
           </div>
         </div>
@@ -251,17 +271,19 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
   const { page, player, game, busy, open } = useFranchise();
   // A replay may come from another engine than the one new games use.
   const info = open?.match.engine ?? engine().info;
-  const row = l && rowOf(l, l.user);
-  const club = l && clubOf(l, l.user);
+  const level = useLevel();
+  const v = l && level === "AHL" ? affiliateView(l) : l;
+  const row = v && rowOf(v, v.user);
+  const club = v && clubOf(v, v.user);
   const unread = useMemo(() => l?.news.filter((n) => !n.read).length ?? 0, [l?.news]);
   const week = useMemo(() => (l ? briefing(l) : null), [l]);
   const decisions = week ? week.items.length + week.more : 0;
   const place = useMemo(
     () =>
-      l && club && row?.gp
-        ? conferenceOf(l, club.conference).findIndex((r) => r.clubId === l.user) + 1
+      v && club && row?.gp
+        ? conferenceOf(v, club.conference).findIndex((r) => r.clubId === v.user) + 1
         : 0,
-    [l],
+    [v],
   );
   return (
     <header className="management">
@@ -307,9 +329,10 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
               </span>
             </div>
           </div>
+          <LevelSwitch l={l} level={level} />
           <div className="crumb" data-busy={!!busy || undefined}>
             <time dateTime={l.date}>{longDate(busy && /^\d/.test(busy) ? busy : l.date)}</time>
-            <span>{l.phase}</span>
+            <span>{v!.phase}</span>
           </div>
           {info.preview && <Preview />}
           <Finder l={l} />
@@ -317,7 +340,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
           <button className="fx-save" disabled={!!busy} onClick={saveNow} title="Save this career">
             <Save size={16} aria-hidden="true" /> Save
           </button>
-          <Advance l={l} />
+          <Advance l={l} level={level} />
         </div>
       )}
       {(!l || locked) && info.preview && (
@@ -326,6 +349,36 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
         </div>
       )}
     </header>
+  );
+}
+/** Moves every page about a team between the NHL club and its affiliate. */
+function LevelSwitch({ l, level }: { l: League; level: Level }) {
+  const busy = useFranchise((s) => s.busy);
+  const v = affiliateView(l);
+  const about = {
+    NHL: { name: clubName(clubOf(l, l.user)), tonight: !!userGame(l) },
+    AHL: { name: clubName(clubOf(v, l.user)), tonight: !!affiliateToday(l) },
+  };
+  return (
+    <div className="fx-level" role="group" aria-label="Team to manage" data-level={level}>
+      {levels.map((x) => {
+        const { name, tonight } = about[x],
+          text = `${name}, ${x}${tonight ? ", plays tonight" : ""}`;
+        return (
+          <button
+            key={x}
+            aria-pressed={x === level}
+            aria-label={text}
+            title={text}
+            disabled={!!busy}
+            onClick={() => setLevel(x)}
+          >
+            {x}
+            {tonight && <i aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 const Preview = () => (
@@ -394,7 +447,7 @@ function Finder({ l }: { l: League }) {
     </div>
   );
 }
-function Advance({ l }: { l: League }) {
+function Advance({ l, level }: { l: League; level: Level }) {
   const busy = useFranchise((s) => s.busy);
   const calendar = useRef<HTMLSelectElement>(null);
   const returnToCalendar = useRef(false);
@@ -405,9 +458,12 @@ function Advance({ l }: { l: League }) {
     if (document.activeElement === document.body && !calendar.current?.disabled)
       calendar.current?.focus({ preventScroll: true });
   }, [busy, l]);
+  const farm = level === "AHL",
+    v = farm ? affiliateView(l) : l;
+  // What stops the calendar is always about the NHL club.
   const stop = blocker(l),
-    today = userGame(l),
-    next = nextUserGame(l),
+    today = farm ? affiliateToday(l) : userGame(l),
+    next = farm ? nextAffiliateGame(l) : nextUserGame(l),
     // Over a week or more the assistant looks after the roster before each game.
     long = stop && (stop.page !== "Roster" || !!l.assistant?.off);
   if (busy)
@@ -424,11 +480,11 @@ function Advance({ l }: { l: League }) {
       {next && (
         <span className="fx-advance-next">
           {today ? "Tonight" : "Next"}
-          <Crest club={clubOf(l, next.home === l.user ? next.away : next.home)} size={30} />
+          <Crest club={clubOf(v, next.home === l.user ? next.away : next.home)} size={30} />
         </span>
       )}
       {stop ? (
-        <button className="primary" onClick={() => go(stop.page as Page)}>
+        <button className="primary" onClick={() => go(stop.page as Page, undefined, "NHL")}>
           Open {stop.page}
         </button>
       ) : today ? (
@@ -436,9 +492,9 @@ function Advance({ l }: { l: League }) {
           <Play size={18} aria-hidden="true" /> Watch game
         </button>
       ) : (
-        <button className="primary" onClick={() => void moveOn("game")}>
+        <button className="primary" onClick={() => void moveOn(farm ? "farm" : "game")}>
           <FastForward size={18} aria-hidden="true" />{" "}
-          {l.phase === "Regular season" || l.phase === "Playoffs" ? "Next game" : "Continue"}
+          {v.phase === "Regular season" || v.phase === "Playoffs" ? "Next game" : "Continue"}
         </button>
       )}
       <select

@@ -2037,3 +2037,55 @@ body:has(.management) #root button.primary:hover:not(:disabled) {
 #root .fx-trade > .fx-panel > .fx-filters .fx-choice[data-on] select {
   padding-right: 1.5rem;
 }
+
+/* The switch between the NHL club and its affiliate */
+#root .fx-level {
+  --at: 0;
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  padding: 0.2rem;
+  border: 1px solid var(--bl-line);
+  border-radius: 999px;
+  background: #0b142080;
+}
+#root .fx-level[data-level="AHL"] {
+  --at: 1;
+}
+.fx-level::before {
+  position: absolute;
+  inset: 0.2rem 50% 0.2rem 0.2rem;
+  border-radius: 999px;
+  background: var(--bl-accent);
+  content: "";
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 180ms var(--ease);
+}
+#root .toolbar .fx-level button {
+  position: relative;
+  min-width: 3.4rem;
+  min-height: 2.1rem;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--bl-soft);
+  font: 800 0.88rem/1 var(--bl-wide);
+}
+#root .toolbar .fx-level button:hover:not(:disabled) {
+  color: #fff;
+}
+#root .toolbar .fx-level button[aria-pressed="true"] {
+  color: #0b1420;
+}
+/* That team plays tonight */
+.fx-level i {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.35rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--lamp);
+}

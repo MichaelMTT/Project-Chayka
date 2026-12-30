@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties } from "react";
+import { isTryout, mainOf } from "../franchise/affiliate.mts";
 import { clubName, clubOf, money, roster, shortDate } from "../franchise/core.mts";
 import { payroll, tradeBlock } from "../franchise/market.mts";
 import { recordText } from "../franchise/records.mts";
@@ -21,11 +22,14 @@ export function Players({ l }: { l: League }) {
     past = tradesWith(l, id),
     last = past.at(-1)?.date;
   const club = clubOf(l, id),
-    cap = payroll(l, id),
+    main = mainOf(l),
+    cap = payroll(main, id),
     row = rowOf(l, id);
-  const rows = roster(l, id).map((p) => ({ p, s: l.stats[p.id] }));
+  const rows = roster(l, id)
+    .filter((p) => !isTryout(p.id))
+    .map((p) => ({ p, s: l.stats[p.id] }));
   type R = (typeof rows)[number];
-  const offered = useMemo(() => new Set(tradeBlock(l).map((x) => x.p.id)), [l]);
+  const offered = useMemo(() => new Set(tradeBlock(main).map((x) => x.p.id)), [l]);
   return (
     <div className="fx-fill">
       <div className="fx-champion fx-clubhead" style={{ "--spot": club.field } as CSSProperties}>
@@ -42,15 +46,17 @@ export function Players({ l }: { l: League }) {
           <span>
             {recordText(row)}, {row.pts} points. {club.division}.{" "}
             <span className="fx-muted">
-              {club.plan}. {money(cap.space)} cap space
+              {l.level
+                ? `Affiliate of the ${clubName(clubOf(main, id))}`
+                : `${club.plan}. ${money(cap.space)} cap space`}
             </span>
           </span>
-          {coach && (
+          {coach && !l.level && (
             <span>
               Head coach {coach.name}, rated {coach.rating}
             </span>
           )}
-          {rival && (
+          {rival && !l.level && (
             <span>
               {rivalText(rival)}.{" "}
               {last &&
@@ -58,7 +64,7 @@ export function Players({ l }: { l: League }) {
             </span>
           )}
         </div>
-        {coach && <StaffFace s={coach} p={playerOf(l, coach)} size={110} />}
+        {coach && !l.level && <StaffFace s={coach} p={playerOf(l, coach)} size={110} />}
       </div>
       <FilterTable<R>
         scope="Club players"

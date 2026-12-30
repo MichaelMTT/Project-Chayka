@@ -104,10 +104,31 @@ module.exports.play = async (win) => {
      await choose(menu()[0],"");await choose(menu()[1],"");await press("Clear");await press("Home");return "ok"`,
   );
   await step(
-    "affiliate roster and lines",
-    `await press("Roster");await press("Affiliate");await press("Edit affiliate lines");
+    "the affiliate has the same pages",
+    `const team=()=>document.querySelector(".club-wire strong").textContent, club=team();
+     const level=async n=>{document.querySelectorAll(".fx-level button")[n].click();await wait(250)};
+     await level(1); const farm=team();
+     if(farm===club)throw Error("The switch did not change the club");
+     for(const [page,tabs] of [["Home",[]],["Calendar",[]],["Roster",["Players","Development","Injuries"]],
+       ["Coaching",["Lines","Ice time","Tactics","Instructions"]],
+       ["League",["Standings","Playoffs","Awards","Clubs","History"]],
+       ["Statistics",["Leaders","Skaters","Goalies","Value","Clubs","Games"]]]){
+       await press(page);
+       for(const tab of tabs)await press(tab);
+       if(team()!==farm||!document.querySelector("main.work"))throw Error(page+" lost the affiliate");
+     }
+     await press("Coaching");await press("Lines");
      if(document.querySelectorAll(".le-spot").length<20)throw Error("Missing affiliate slots");
-     await press("Best lines");await press("Affiliate roster");await press("Home");return "ok"`,
+     const spots=()=>[...document.querySelectorAll(".le-spot")];
+     spots()[0].click();await wait(90);spots()[3].click();await wait(250);
+     const saved=()=>document.querySelector('.fx-actions [aria-pressed]').getAttribute("aria-pressed");
+     if(saved()!=="false")throw Error("Affiliate lines were not saved");
+     await level(0);
+     if(saved()!=="true")throw Error("Affiliate lines changed the NHL club");
+     await level(1);await press("Best lines");
+     if(saved()!=="true")throw Error("Best lines");
+     await level(0);await press("Home");
+     if(team()!==club)throw Error("The NHL club did not come back");return "ok"`,
   );
   await step(
     "hold a player and build a large trade",

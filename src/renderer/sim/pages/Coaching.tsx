@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
+import { followTactics, isTryout, mainOf } from "../franchise/affiliate.mts";
 import { clubName, clubOf, available, roster, shortDate } from "../franchise/core.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
@@ -17,11 +18,10 @@ import { Badge, Spotlight } from "../ui/PlayerCard";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { LineEditor } from "../ui/LineEditor";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
-import { act, useTab } from "../ui/store";
+import { act, coach, useTab } from "../ui/store";
 
-import { tabsOf } from "../ui/pages.mts";
+import { tabsAt, tabsOf } from "../ui/pages.mts";
 
-const tabs = tabsOf.Coaching;
 export const sheet = (p: Player): PlayerSheet => ({
   id: p.id,
   name: p.name,
@@ -31,13 +31,15 @@ export const sheet = (p: Player): PlayerSheet => ({
   ratings: p.ratings,
 });
 export function Coaching({ l }: { l: League }) {
+  const farm = !!l.level,
+    tabs = tabsAt(tabsOf.Coaching, l.level);
   const [tab, setTab] = useTab("Coaching", tabs);
   const [asking, setAsking] = useState(false);
   const [seen, setSeen] = useState("");
   const club = clubOf(l, l.user);
   const own = useMemo(() => roster(l, l.user), [l]);
   const edit = (f: (c: typeof club, n: League) => void) =>
-    act((x) => {
+    coach(l, (x) => {
       const n = structuredClone(x);
       f(clubOf(n, n.user), n);
       return n;
@@ -45,7 +47,8 @@ export function Coaching({ l }: { l: League }) {
   const { lines } = repairLines(l, club);
   const fit = own.filter((p) => available(l, p));
   // Players out for a week or more do not count against the limit. Home leaves them out too.
-  const { count } = payroll(l, l.user);
+  const { count } = payroll(mainOf(l), l.user);
+  const fill = own.filter((p) => isTryout(p.id)).length;
   const short = shortText(l) || "You need 18 skaters and 2 goalies who can play.";
   const names = (id: string) => l.players[id]?.name.split(" ").slice(1).join(" ") ?? "";
   const next = nextUserGame(l);
@@ -54,14 +57,20 @@ export function Coaching({ l }: { l: League }) {
     <main className="work fx-page">
       <Top
         title="Coaching"
-        note={`${count} of ${l.config.roster} players${own.length > count ? `, ${own.length - count} more hurt or on waivers` : ""}`}
+        note={
+          farm
+            ? `${clubName(club)}, ${own.length - fill} players${fill ? ` and ${fill} on tryouts` : ""}`
+            : `${count} of ${l.config.roster} players${own.length > count ? `, ${own.length - count} more hurt or on waivers` : ""}`
+        }
         tabs={<Tabs label="Coaching" list={tabs} value={tab} onChange={setTab} />}
       >
-        <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
-          Ask the assistant
-        </button>
+        {!farm && (
+          <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
+            Ask the assistant
+          </button>
+        )}
       </Top>
-      {asking && <RosterPlan l={l} close={() => setAsking(false)} />}
+      {asking && !farm && <RosterPlan l={l} close={() => setAsking(false)} />}
       {tab === "Captains" && <Leaders l={l} />}
       {tab === "Lines" &&
         (lines ? (
@@ -69,7 +78,7 @@ export function Coaching({ l }: { l: League }) {
             <div className="fx-actions">
               <button
                 aria-pressed={club.lines === null}
-                onClick={() => act((n) => setLines(n, null))}
+                onClick={() => coach(l, (n) => setLines(n, null))}
               >
                 Best lines
               </button>
@@ -87,7 +96,7 @@ export function Coaching({ l }: { l: League }) {
               <LineEditor
                 lines={lines}
                 players={fit.map(sheet)}
-                onChange={(x) => act((n) => setLines(n, x))}
+                onChange={(x) => coach(l, (n) => setLines(n, x))}
                 onPoint={setSeen}
                 picture={(id) => <Badge l={l} p={l.players[id]} size="big" />}
               />
@@ -114,6 +123,20 @@ export function Coaching({ l }: { l: League }) {
                 These go to the simulation engine at the start of every game. You can change them
                 from the bench during a game.
               </p>
+              {farm && (
+                <p>
+                  <button
+                    aria-pressed={!mainOf(l).affiliate.benches[l.user]?.tactics}
+                    onClick={() => act(followTactics, "The affiliate plays like the NHL club.")}
+                  >
+                    Same as the NHL club
+                  </button>{" "}
+                  <span className="fx-muted">
+                    Players who are called up already know the system. Change anything below to give
+                    the affiliate its own.
+                  </span>
+                </p>
+              )}
               <TacticsForm
                 value={club.tactics}
                 onChange={(t) => edit((c) => Object.assign(c.tactics, t))}

@@ -636,6 +636,8 @@ export function callUp(l: League, playerId: string) {
   const p = l.players[playerId];
   if (p.clubId !== l.user || p.status !== "minors")
     throw Error("That player is not with your affiliate.");
+  if (!healthy(l, p))
+    throw Error(`${p.name} is hurt. An injured player stays with the affiliate until healthy.`);
   const cap = payroll(l, l.user);
   if (cap.count >= l.config.roster) throw Error("Your roster is full.");
   if (hit(p) > cap.space + Math.max(0, hit(p) - buried))

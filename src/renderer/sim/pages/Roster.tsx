@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { affiliateLineup, affiliateTable, setAffiliateLines } from "../franchise/affiliate.mts";
-import { ageOf, healthy, overall, roster } from "../franchise/core.mts";
+import { isTryout, mainOf } from "../franchise/affiliate.mts";
+import { ageOf, clubName, clubOf, healthy, overall, roster } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { GOALIE_KNOWN, goalieKind, JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
 import { projections } from "../franchise/projections.mts";
@@ -11,10 +11,9 @@ import { RosterPlan } from "./RosterPlan";
 import { coaching } from "../franchise/season.mts";
 import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
 import { basicCols, goalieCols, nameCol, potentialCol, skaterCols } from "../ui/bits";
-import { Grid, Top } from "../ui/Layout";
+import { Top } from "../ui/Layout";
 import { Sure } from "../ui/Sure";
 import { Injuries } from "../ui/Medical";
-import { LineEditor } from "../ui/LineEditor";
 import { PeakTable } from "../ui/Peaks";
 import { Plans } from "../ui/Plans";
 import { Pick, Rating, Tabs } from "../ui/parts";
@@ -33,77 +32,38 @@ import { act, keep, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
 import { tabsOf } from "../ui/pages.mts";
-import { sheet } from "./Coaching";
 const tabs = tabsOf.Roster;
-function Affiliate({ l }: { l: League }) {
-  const [editing, setEditing] = useState(false);
-  const table = affiliateTable(l);
-  const record = table.find((r) => r.clubId === l.user)!;
-  const { players, lines, missing } = affiliateLineup(l, l.user);
-  const signed = players.filter((p) => l.players[p.id]);
-  const dressed = [...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies];
-  const fill = dressed.filter((id) => !l.players[id]).length;
-  return (
-    <>
-      <div className="fx-actions">
-        <button onClick={() => setEditing(!editing)}>
-          {editing ? "Affiliate roster" : "Edit affiliate lines"}
-        </button>
-        {editing && <button onClick={() => act((n) => setAffiliateLines(n))}>Best lines</button>}
-        <span>
-          <b>
-            {[record.w, record.l, ...(record.t === undefined ? [] : [record.t]), record.otl].join(
-              "-",
-            )}
-          </b>
-          , {record.pts} points
-        </span>
-        <span className="fx-muted">
-          {signed.length} available
-          {fill > 0 && `, ${fill} ${fill === 1 ? "tryout" : "tryouts"} dressed`}
-        </span>
-      </div>
-      {missing && (
-        <p className="fx-muted">
-          A player is unavailable. Best lines are in use until you edit them or the player returns.
-        </p>
-      )}
-      {editing ? (
-        <Grid cols="minmax(0,1fr)">
-          <LineEditor
-            lines={lines}
-            players={players.map(sheet)}
-            onChange={(x) => act((n) => setAffiliateLines(n, x))}
-          />
-        </Grid>
-      ) : (
-        <Players l={l} list={roster(l, l.user, "minors")} minors />
-      )}
-    </>
-  );
-}
-export function Roster({ l }: { l: League }) {
+export function Roster({ l: shown }: { l: League }) {
+  // Contracts, waivers and call-ups are rules of the career, so only the choice of players changes.
+  const l = mainOf(shown),
+    farm = !!shown.level;
   const [tab, setTab] = useTab("Roster", tabs);
   const [asking, setAsking] = useState(false);
-  const own = useMemo(() => roster(l, l.user), [l]);
+  const own = useMemo(() => roster(l, l.user, farm ? "minors" : "club"), [l, farm]);
+  const fill = roster(shown, l.user).filter((p) => isTryout(p.id)).length;
   // Players out for a week or more do not count against the limit. Home leaves them out too.
   const { count } = payroll(l, l.user);
   return (
     <main className="work fx-page">
       <Top
         title="Roster"
-        note={`${count} of ${l.config.roster} players${own.length > count ? `, ${own.length - count} more hurt or on waivers` : ""}`}
+        note={
+          farm
+            ? `${clubName(clubOf(shown, l.user))}, ${own.length} players${fill ? ` and ${fill} on tryouts to fill the lineup` : ""}`
+            : `${count} of ${l.config.roster} players${own.length > count ? `, ${own.length - count} more hurt or on waivers` : ""}`
+        }
         tabs={<Tabs label="Roster" list={tabs} value={tab} onChange={setTab} />}
       >
-        <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
-          Ask the assistant
-        </button>
+        {!farm && (
+          <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
+            Ask the assistant
+          </button>
+        )}
       </Top>
-      {asking && <RosterPlan l={l} close={() => setAsking(false)} />}
-      {tab === "Players" && <Players l={l} list={own} />}
-      {tab === "Affiliate" && <Affiliate l={l} />}
-      {tab === "Development" && <Development l={l} />}
-      {tab === "Injuries" && <Injuries l={l} />}
+      {asking && !farm && <RosterPlan l={l} close={() => setAsking(false)} />}
+      {tab === "Players" && <Players l={l} list={own} minors={farm} />}
+      {tab === "Development" && <Development l={l} minors={farm} />}
+      {tab === "Injuries" && <Injuries l={shown} />}
     </main>
   );
 }
@@ -288,7 +248,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
   );
 }
 const shows = ["This season", "History", "Plans"] as const;
-function Development({ l }: { l: League }) {
+function Development({ l, minors }: { l: League; minors: boolean }) {
   const [show, setShow] = useState<(typeof shows)[number]>("This season");
   const pick = <Pick label="Show" value={show} list={shows} onChange={setShow} />;
   if (show === "Plans")
@@ -299,7 +259,9 @@ function Development({ l }: { l: League }) {
       </>
     );
   const list = Object.values(l.players).filter(
-    (p) => p.clubId === l.user && ["club", "minors", "rights"].includes(p.status),
+    (p) =>
+      p.clubId === l.user &&
+      (minors ? p.status === "minors" : ["club", "minors", "rights"].includes(p.status)),
   );
   const kindIn = kinds(l),
     project = projections(l),

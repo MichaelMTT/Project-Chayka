@@ -33,6 +33,7 @@ import { StageHero, StagePanel, Summer } from "../ui/SeasonStage";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
 import { Fit } from "../ui/Fit";
+import { AffiliateHome } from "./AffiliateHome";
 import { HomeInbox } from "./Inbox";
 import { RaceList } from "./Awards";
 import { Matchup } from "./Preview";
@@ -40,6 +41,9 @@ import { ScenarioStatus } from "./Scenarios";
 import { finishText, otherColumns, outcome } from "../franchise/eras.mts";
 
 export function Home({ l }: { l: League }) {
+  return l.level ? <AffiliateHome l={l} /> : <MainHome l={l} />;
+}
+function MainHome({ l }: { l: League }) {
   const { busy } = useFranchise();
   const stage = stageNow(l),
     { picks, seen, show } = useLottery(l);
@@ -52,16 +56,10 @@ export function Home({ l }: { l: League }) {
     setDrawn(l.draft);
     setWatching(!!picks && seen < picks.length && !l.draft?.made.length);
   }
-  const table = useMemo(() => standings(l), [l]);
   const game = nextUserGame(l),
     today = userGame(l),
     stop = blocker(l);
   const mine = l.schedule.filter((g) => [g.home, g.away].includes(l.user));
-  const at = mine.findIndex((g) => !g.result);
-  const strip = mine.slice(
-    Math.max(0, (at < 0 ? mine.length : at) - 4),
-    (at < 0 ? mine.length : at) + 5,
-  );
   const own = clubOf(l, l.user);
   const cap = payroll(l, l.user);
   // Between seasons and after the last game there is no opponent to show.
@@ -87,11 +85,6 @@ export function Home({ l }: { l: League }) {
   const best = roster(l, l.user)
     .sort((a, b) => overall(b) - overall(a))
     .slice(0, 5);
-  const conference = conferenceOf(l, own.conference);
-  const place = Math.max(
-    0,
-    Math.min(conference.length - 8, conference.findIndex((r) => r.clubId === l.user) - 3),
-  );
   if (watching && picks)
     return <Lottery l={l} picks={picks} seen={seen} show={show} done={() => setWatching(false)} />;
   const panel = <StagePanel l={l} stage={stage} picks={picks} />;
@@ -170,79 +163,11 @@ export function Home({ l }: { l: League }) {
             {!shown.result && !today && <button onClick={() => openGame(shown.id)}>Preview</button>}
           </Matchup>
         )}
-        {quiet ? (
-          <Summer l={l} />
-        ) : (
-          <div className="fx-strip" aria-label="Schedule">
-            {strip.map((g) => {
-              const home = g.home === l.user,
-                foe = home ? g.away : g.home;
-              const r = g.result;
-              const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
-              const mark = r ? outcome(l.config, us, them, r.finish) : "";
-              return (
-                <button
-                  key={g.id}
-                  onClick={() => openGame(g.id)}
-                  data-now={g === today || undefined}
-                >
-                  <time>{shortDate(g.date)}</time>
-                  <span>
-                    <Crest club={clubOf(l, foe)} size={30} /> {home ? "vs" : "at"}{" "}
-                    {clubOf(l, foe).short}
-                  </span>
-                  <strong data-outcome={mark}>
-                    {r ? `${mark} ${us}–${them}` : recordText(table.find((x) => x.clubId === foe)!)}
-                  </strong>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {quiet ? <Summer l={l} /> : <Strip l={l} />}
         {["Camp", "Playoffs", "Draft", "Free agency"].includes(stage) ? (
           panel
         ) : (
-          <Panel
-            className="fx-home-table"
-            title={own.conference}
-            more={<button onClick={() => go("League", "Standings")}>Standings</button>}
-          >
-            <Fit parts="tbody > tr">
-              <table className="fx-table">
-                <thead>
-                  <tr>
-                    <th>Club</th>
-                    <th>GP</th>
-                    <th>W</th>
-                    <th>L</th>
-                    {otherColumns(l.config).map((c) => (
-                      <th key={c.key}>{c.label}</th>
-                    ))}
-                    <th>PTS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {conference.slice(place, place + 8).map((r, i) => (
-                    <tr key={r.clubId} data-mine={r.clubId === l.user || undefined}>
-                      <td>
-                        <span className="fx-rank">{place + i + 1}</span>
-                        <ClubCell l={l} id={r.clubId} />
-                      </td>
-                      <td>{r.gp}</td>
-                      <td>{r.w}</td>
-                      <td>{r.l}</td>
-                      {otherColumns(l.config).map((c) => (
-                        <td key={c.key}>{r[c.key] ?? 0}</td>
-                      ))}
-                      <td>
-                        <b>{r.pts}</b>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Fit>
-          </Panel>
+          <ConferenceTable l={l} />
         )}
         <HomeInbox l={l} />
         {stage === "Deadline" && panel}
@@ -309,6 +234,89 @@ export function Home({ l }: { l: League }) {
     </main>
   );
 }
+/** The last games and the next ones */
+export function Strip({ l }: { l: League }) {
+  const table = useMemo(() => standings(l), [l]),
+    today = userGame(l);
+  const mine = l.schedule.filter((g) => [g.home, g.away].includes(l.user));
+  const next = mine.findIndex((g) => !g.result),
+    at = next < 0 ? mine.length : next;
+  const strip = mine.slice(Math.max(0, at - 4), at + 5);
+  return (
+    <div className="fx-strip" aria-label="Schedule">
+      {strip.map((g) => {
+        const home = g.home === l.user,
+          foe = home ? g.away : g.home;
+        const r = g.result;
+        const [us, them] = r ? (home ? r.score : [r.score[1], r.score[0]]) : [0, 0];
+        const mark = r ? outcome(l.config, us, them, r.finish) : "";
+        return (
+          <button key={g.id} onClick={() => openGame(g.id)} data-now={g === today || undefined}>
+            <time>{shortDate(g.date)}</time>
+            <span>
+              <Crest club={clubOf(l, foe)} size={30} /> {home ? "vs" : "at"} {clubOf(l, foe).short}
+            </span>
+            <strong data-outcome={mark}>
+              {r ? `${mark} ${us}–${them}` : recordText(table.find((x) => x.clubId === foe)!)}
+            </strong>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+/** The user's part of the conference */
+export function ConferenceTable({ l }: { l: League }) {
+  const own = clubOf(l, l.user),
+    conference = conferenceOf(l, own.conference);
+  const place = Math.max(
+    0,
+    Math.min(conference.length - 8, conference.findIndex((r) => r.clubId === l.user) - 3),
+  );
+  return (
+    <Panel
+      className="fx-home-table"
+      title={own.conference}
+      more={<button onClick={() => go("League", "Standings")}>Standings</button>}
+    >
+      <Fit parts="tbody > tr">
+        <table className="fx-table">
+          <thead>
+            <tr>
+              <th>Club</th>
+              <th>GP</th>
+              <th>W</th>
+              <th>L</th>
+              {otherColumns(l.config).map((c) => (
+                <th key={c.key}>{c.label}</th>
+              ))}
+              <th>PTS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {conference.slice(place, place + 8).map((r, i) => (
+              <tr key={r.clubId} data-mine={r.clubId === l.user || undefined}>
+                <td>
+                  <span className="fx-rank">{place + i + 1}</span>
+                  <ClubCell l={l} id={r.clubId} />
+                </td>
+                <td>{r.gp}</td>
+                <td>{r.w}</td>
+                <td>{r.l}</td>
+                {otherColumns(l.config).map((c) => (
+                  <td key={c.key}>{r[c.key] ?? 0}</td>
+                ))}
+                <td>
+                  <b>{r.pts}</b>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Fit>
+    </Panel>
+  );
+}
 /** The club's leading scorer, with a photo when there is one */
 function Star({ l, p, s }: { l: League; p: Player; s: SeasonLine }) {
   return (
@@ -328,7 +336,7 @@ function Star({ l, p, s }: { l: League; p: Player; s: SeasonLine }) {
   );
 }
 /** Who leads the club and the league */
-function Leaders({
+export function Leaders({
   l,
   stats,
   own,
