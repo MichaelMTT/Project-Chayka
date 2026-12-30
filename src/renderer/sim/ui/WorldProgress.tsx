@@ -1,6 +1,9 @@
 import { clubName, seasonLabel } from "../franchise/core.mts";
 import { threes } from "../franchise/records.mts";
 import type { League, Player } from "../franchise/types.mts";
+import { alpine, offerAbroad, placeAbroad } from "../franchise/abroad.mts";
+import { Sure } from "./Sure";
+import { act } from "./store";
 import { inWorld, leagueOf, leagueOfTeam, teamOf, worldLines } from "../franchise/world.mts";
 import { observedRate, seasonAge, worldProgress } from "../franchise/worldProgress.mts";
 import { Team } from "./bits";
@@ -22,7 +25,8 @@ function Badge({ name }: { name: string }) {
 export function WorldClubs({ l, p }: { l: League; p: Player }) {
   const source = useArt((s) => s.background);
   if (!inWorld(l, p)) return null;
-  const local = affiliation(l, p, source);
+  const local = !p.abroad && affiliation(l, p, source);
+  const offer = offerAbroad(l, p);
   const rights =
     p.status === "rights" && !p.contract && p.clubId
       ? l.clubs.find((c) => c.id === p.clubId)
@@ -43,6 +47,22 @@ export function WorldClubs({ l, p }: { l: League; p: Player }) {
           {leagueOf(p).name}
         </button>
       </div>
+      {p.abroad && <p>One season abroad. An NHL signing ends the agreement immediately.</p>}
+      {offer && (
+        <Sure
+          ask={
+            "Join " +
+            offer +
+            " in the fictional Alpine Pro League for this season? You keep signing rights. An NHL contract ends the stay."
+          }
+          yes="Accept offer"
+          run={() =>
+            act((o) => placeAbroad(o, p.id, offer), "Joined " + offer + " for one season.")
+          }
+        >
+          Offer abroad · {offer}
+        </Sure>
+      )}
       {rights && (
         <div className="fx-actions">
           Rights belong to{" "}
@@ -116,7 +136,13 @@ export function WorldProgress({ l, p }: { l: League; p: Player }) {
   if (!lines.length && !now) return null;
   const goalie = p.position === "G";
   return (
-    <Panel title="Junior and college">
+    <Panel
+      title={
+        p.abroad || lines.some((s) => alpine.clubs.includes(s.team))
+          ? "Outside leagues"
+          : "Junior and college"
+      }
+    >
       <WorldClubs l={l} p={p} />
       {lines.length ? (
         <div data-world-progress>

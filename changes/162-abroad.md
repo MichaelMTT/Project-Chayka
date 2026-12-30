@@ -1,0 +1,1 @@
+At training camp, eligible unsigned picks can accept a one-season offer in the fictional Alpine Pro League. Follow their games on the player profile, trade or release their NHL rights, or sign them to bring them back early.

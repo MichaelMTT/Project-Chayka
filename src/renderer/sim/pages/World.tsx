@@ -6,7 +6,7 @@ import { ageOf, clubOf } from "../franchise/core.mts";
 import { threes } from "../franchise/records.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { leagueOfTeam, worldTable, type WorldStanding } from "../franchise/world.mts";
-import { worldLeagues } from "../franchise/worldClubs.mts";
+import { competitions } from "../franchise/world.mts";
 import { ClubCell, nameCol, Team } from "../ui/bits";
 import { keep, teamKey, useFranchise, worldKey } from "../ui/store";
 import { WorldClub } from "./WorldClub";
@@ -46,6 +46,7 @@ export function World({ l }: { l: League }) {
   const name = useFranchise((s) => s.tab[worldKey]) ?? "All leagues",
     team = useFranchise((s) => s.tab[teamKey]);
   const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
+  const worldLeagues = competitions(l);
   const league = worldLeagues.find((w) => w.name === name);
   const rows: R[] = Object.entries(l.world?.stats ?? {})
     .map(([id, s]) => ({ p: l.players[id], s }))
