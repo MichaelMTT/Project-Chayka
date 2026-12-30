@@ -4,6 +4,7 @@ import type { MatchSetup, Side } from "../engine/contract.mts";
 import { engine, engineFor } from "../engine/registry.mts";
 import { alertsOf, type Alert } from "../franchise/alerts.mts";
 import { recapOf, type Recap } from "../franchise/recap.mts";
+import type { Moment } from "../franchise/moments.mts";
 import { recordWatched, advance, type Target } from "../franchise/season.mts";
 import { coached } from "../franchise/plans.mts";
 import { longDate } from "../franchise/core.mts";
@@ -24,23 +25,8 @@ import { MatchController } from "../match/controller.mts";
 import { playbackOptions } from "../match/preferences.mts";
 import type { Mode } from "../match/playback.mts";
 
-export const pages = [
-  "Home",
-  "Inbox",
-  "Calendar",
-  "Roster",
-  "Contracts",
-  "Transactions",
-  "Scouting",
-  "Draft",
-  "League",
-  "Analytics",
-  "Staff",
-  "Finances",
-  "Owner",
-  "Settings",
-] as const;
-export type Page = (typeof pages)[number];
+import { tabState, type Page } from "./pages.mts";
+export { pages, type Page } from "./pages.mts";
 /** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
 type Stop = {
   origin?: WeakRef<Element>;
@@ -78,6 +64,8 @@ type State = {
   open: Open | null;
   /** What the last simulation brought, until the user moves on. Nothing of it is saved. */
   recap: Recap | null;
+  /** Something worth a page of its own, such as a big signing. It leaves with the next step. */
+  moment: Moment | null;
   /** The user's choice on this computer, for every career */
   recaps: boolean;
   /** What needs a word after time has passed. They leave by themselves, and nothing is saved. */
@@ -105,6 +93,7 @@ export const useFranchise = create<State>(() => ({
   ask: null,
   open: null,
   recap: null,
+  moment: null,
   recaps: wantsRecap(),
   alerts: [],
 }));
@@ -122,6 +111,8 @@ export const teamKey = "Prospect club",
   worldKey = "Prospect league",
   clubKey = "League club",
   seriesKey = "Playoff series";
+export const celebrate = (moment: Moment) => set({ moment, note: "" });
+export const closeMoment = () => set({ moment: null });
 export const closeRecap = () => set({ recap: null });
 export const dropAlert = (id: string) =>
   set((s) => ({ alerts: s.alerts.filter((a) => a.id !== id) }));
@@ -136,6 +127,8 @@ export function showRecaps(on: boolean) {
 function recapped(before: League, after: League) {
   set({ alerts: alertsOf(before, after) });
   if (get().league !== after) return;
+  // Draft day starts with the lottery, which is on Home.
+  if (!before.draft && after.draft) set({ page: "Home", player: null, game: null, trail: [] });
   if (!get().recaps) {
     if (newSeriesOutcome(before, after)) set({ page: "Home", player: null, game: null, trail: [] });
     return;
@@ -152,8 +145,9 @@ export const go = (page: Page, tab?: string) => {
     error: "",
     note: "",
     recap: null,
+    moment: null,
     ask: null,
-    tab: { ...s.tab, ...(tab && { [page]: tab }), [teamKey]: "", [seriesKey]: "" },
+    tab: { ...s.tab, ...tabState(page, tab), [teamKey]: "", [seriesKey]: "" },
   }));
   window.scrollTo(0, 0);
 };
@@ -168,6 +162,7 @@ const visit = (
     tab: { ...s.tab, ...tab },
     player,
     game,
+    moment: null,
     error: "",
     note: "",
     trail: [
@@ -269,16 +264,16 @@ export function markExtensionReviewed(id: string) {
 }
 export const openGame = (id: string) => visit(null, id);
 /** Opens a page from another one, such as the inbox. Back returns to where the user was. */
-export const openPage = (page: Page, tab?: string) =>
-  visit(null, null, page, tab ? { [page]: tab } : {});
+export const openPage = (page: Page, tab?: string) => visit(null, null, page, tabState(page, tab));
 export const openClub = (id: string) =>
   visit(null, null, "League", { League: "Clubs", [clubKey]: id });
 export const openSeries = (id: string) =>
   visit(null, null, "League", { League: "Playoffs", [seriesKey]: id });
+const inLeagues = tabState("League", "Other leagues/Prospect leagues");
 export const openTeam = (team: string) =>
-  visit(null, null, "League", { League: "Prospects", [teamKey]: team });
+  visit(null, null, "League", { ...inLeagues, [teamKey]: team });
 export const openWorld = (league: string) =>
-  visit(null, null, "League", { League: "Prospects", [teamKey]: "", [worldKey]: league });
+  visit(null, null, "League", { ...inLeagues, [teamKey]: "", [worldKey]: league });
 /** Something a page has to find again when the user comes back to it */
 export const keep = (key: string, value: string) =>
   set((s) => ({ tab: { ...s.tab, [key]: value } }));
@@ -336,10 +331,10 @@ export function propose(id: string) {
       : freshDeal(l, own ? undefined : p.clubId);
   const side = d.players[own ? 0 : 1];
   if (!side.includes(id)) side.push(id);
-  go("Transactions", "Trade");
+  go("Trades", "Trade");
   setDraft(d);
 }
-export const useTab = <T extends string>(page: Page, list: readonly T[]) => {
+export const useTab = <T extends string>(page: string, list: readonly T[]) => {
   const v = useFranchise((s) => s.tab[page]) as T;
   return [
     list.includes(v) ? v : list[0],

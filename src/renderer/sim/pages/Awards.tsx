@@ -3,11 +3,11 @@ import { ageOf, clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import { points, recordText, savePct, standings, threes } from "../franchise/records.mts";
 import { awardRaces, type AwardRace } from "../franchise/season.mts";
 import type { League, Player } from "../franchise/types.mts";
-import { ClubCell, Person } from "../ui/bits";
+import { Person } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
 import { Badge, Portrait } from "../ui/PlayerCard";
 import { Crest, Empty, Pick } from "../ui/parts";
-import { openPlayer, openPage } from "../ui/store";
+import { celebrate, openPlayer, openPage } from "../ui/store";
 
 /** The races that can have a leader before there is a champion, the biggest award first */
 export const racesNow = (l: League) => {
@@ -50,6 +50,11 @@ export function Awards({ l }: { l: League }) {
             }}
             onChange={setYear}
           />
+          {season && (
+            <button onClick={() => celebrate({ kind: "awards", year: season.year })}>
+              Awards night
+            </button>
+          )}
         </div>
       )}
       {season ? (

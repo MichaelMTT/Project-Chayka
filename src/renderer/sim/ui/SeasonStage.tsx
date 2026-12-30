@@ -33,7 +33,7 @@ import { Panel } from "./Layout";
 import { LotteryOdds, LotteryOrder } from "./Lottery";
 import { Crest, Empty } from "./parts";
 import { PlayerList } from "./PlayerCard";
-import { go, moveOn, openSeries, useFranchise, type Page } from "./store";
+import { celebrate, go, moveOn, openSeries, useFranchise, type Page } from "./store";
 
 const Facts = ({ rows }: { rows: [string, ReactNode, boolean?][] }) => (
   <dl className="fx-facts">
@@ -75,7 +75,7 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
       buttons = (
         <>
           {step("Simulate to the end of the playoffs", () => void moveOn("phase"))}
-          {step("Scouting", () => go("Scouting"), false)}
+          {step("The prospects", () => go("Draft"), false)}
         </>
       );
     }
@@ -90,7 +90,9 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
       buttons = (
         <>
           {step("Go to draft day", () => void moveOn("phase"))}
-          {step("Scouting", () => go("Scouting"), false)}
+          {!!last?.awards.length &&
+            step("Awards night", () => celebrate({ kind: "awards", year: last.year }), false)}
+          {step("The prospects", () => go("Draft"), false)}
         </>
       );
     } else if (clock) {
@@ -122,7 +124,7 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
     text = `Training camp opens on ${shortDate(d.camp)}.`;
     buttons = (
       <>
-        {step("See the free agents", () => go("Transactions", "Free agents"))}
+        {step("See the free agents", () => go("Free agents", "Available"))}
         {step("Go to training camp", () => void moveOn("phase"), false)}
       </>
     );
@@ -276,7 +278,7 @@ export function StagePanel({
                 : "Your roster fits the limits. Set your lines before your first game."}
         </p>
         <div className="fx-actions">
-          <button onClick={() => go("Roster", "Lines")}>Lines</button>
+          <button onClick={() => go("Coaching", "Lines")}>Lines</button>
           <button onClick={() => go("Contracts")}>Contracts</button>
         </div>
       </Panel>
@@ -287,7 +289,7 @@ export function StagePanel({
     return (
       <Panel
         title="Trade deadline"
-        more={<button onClick={() => go("Transactions", "Trade")}>Trade</button>}
+        more={<button onClick={() => go("Trades", "Trade")}>Trade</button>}
       >
         <Facts
           rows={[
@@ -300,7 +302,7 @@ export function StagePanel({
         />
         {n > 0 && (
           <div className="fx-actions">
-            <button onClick={() => go("Transactions", "Offers")}>See the offers</button>
+            <button onClick={() => go("Trades", "Offers")}>See the offers</button>
           </div>
         )}
         <h3>Contracts that end this summer</h3>

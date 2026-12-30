@@ -94,21 +94,21 @@ test("the lists of the leagues open their clubs", () => {
 });
 test("Back undoes each step, also between two clubs on the same page", () => {
   const [a, b] = x.worldLeagues[0].clubs;
-  x.go("League", "Prospects");
+  x.go("League", "Other leagues");
   x.keep(x.worldKey, x.worldLeagues[0].name);
   const list = now();
   window.scrollY = 300;
   x.openTeam(a);
   const first = now();
-  assert.deepEqual(first.slice(2, 4), ["Prospects", a]);
+  assert.deepEqual(first.slice(2, 4), ["Other leagues", a]);
   x.openTeam(b);
   x.openPlayer("p1");
   x.openWorld(x.worldLeagues[1].name);
-  assert.deepEqual(now(), ["League", null, "Prospects", "", x.worldLeagues[1].name, 4]);
+  assert.deepEqual(now(), ["League", null, "Other leagues", "", x.worldLeagues[1].name, 4]);
   x.back();
-  assert.deepEqual(now().slice(0, 4), ["League", "p1", "Prospects", b]);
+  assert.deepEqual(now().slice(0, 4), ["League", "p1", "Other leagues", b]);
   x.back();
-  assert.deepEqual(now().slice(1, 4), [null, "Prospects", b]);
+  assert.deepEqual(now().slice(1, 4), [null, "Other leagues", b]);
   x.back();
   assert.deepEqual(now(), first);
   x.back();

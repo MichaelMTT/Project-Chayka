@@ -380,7 +380,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
       </header>
       <Grid
         rows={pool ? "minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)"}
-        cols={offers ? "minmax(0,1fr) minmax(17rem,22%)" : undefined}
+        cols={offers ? "minmax(0,1fr) minmax(18rem,26%)" : undefined}
       >
         {offers && (
           <Panel label="Contract negotiations" className="fx-offerbox">

@@ -190,7 +190,7 @@ export function settleLeaders(l: League) {
           l,
           "Club",
           "You have no captain",
-          `${p?.name ?? "Your captain"} is no longer on the roster. Name another on the Roster page, under Leaders. ${season ? "In two weeks" : "When the season starts"} your staff do it for you.`,
+          `${p?.name ?? "Your captain"} is no longer on the roster. Name another on the Coaching page, under Captains. ${season ? "In two weeks" : "When the season starts"} your staff do it for you.`,
         );
     }
     const lostA = leaders.alternates.length - now.alternates.length;
@@ -216,7 +216,7 @@ export function settleLeaders(l: League) {
         l,
         "Club",
         "Your staff named a captain",
-        `${l.players[pick.captain].name} wears the C. You can choose someone else on the Roster page, under Leaders.`,
+        `${l.players[pick.captain].name} wears the C. You can choose someone else on the Coaching page, under Captains.`,
       );
   }
 }

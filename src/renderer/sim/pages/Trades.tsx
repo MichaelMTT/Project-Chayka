@@ -14,8 +14,6 @@ import {
 import { termChoices, termsText } from "../franchise/conditions.mts";
 import {
   draftInventory,
-  talksWith,
-  claim,
   counter,
   dealText,
   judge,
@@ -24,27 +22,18 @@ import {
   trade,
   tradeBlock,
   toggleBlock,
-  needsWaivers,
   type Fix,
   type Verdict,
 } from "../franchise/market.mts";
 import { rivalOf, rivalText } from "../franchise/rivals.mts";
 import { roleAt } from "../franchise/tradeRole.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
-import {
-  basicCols,
-  ClubCell,
-  clubCol,
-  dealCols,
-  nameCol,
-  potentialCol,
-  TalkButton,
-} from "../ui/bits";
+import { basicCols, ClubCell, clubCol, nameCol } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Room } from "../ui/Room";
 import { ClubMenu } from "../ui/ClubMenu";
 import { Crest, Empty, Pick, Rating, Tabs } from "../ui/parts";
-import { Badge, PlayerList, Spotlight } from "../ui/PlayerCard";
+import { Badge, Spotlight } from "../ui/PlayerCard";
 import {
   act,
   fail,
@@ -59,30 +48,21 @@ import {
 import { atPosition, listedPositions } from "../franchise/positions.mts";
 import { PositionTable, PositionPick, usePosition } from "../ui/PositionTable";
 import { Table } from "../ui/Table";
-import { OfferSheets } from "./Restricted";
 
-const tabs = [
-  "Trade",
-  "Offers",
-  "Free agents",
-  "Offer sheets",
-  "Waivers",
-  "Conditional picks",
-  "Log",
-] as const;
-type Row = { p: Player };
-export function Transactions({ l }: { l: League }) {
-  const [tab, setTab] = useTab("Transactions", tabs);
+import { tabsOf } from "../ui/pages.mts";
+const tabs = tabsOf.Trades;
+export function Trades({ l }: { l: League }) {
+  const [tab, setTab] = useTab("Trades", tabs);
   const saved = useFranchise((s) => s.draft);
   const draft = useMemo(() => saved ?? freshDeal(l), [saved, l]);
   return (
     <main className="work fx-page">
       <Top
-        title="Transactions"
+        title="Trades"
         note={`${money(payroll(l, l.user).space)} cap space, ${payroll(l, l.user).count} of ${l.config.roster} players`}
         tabs={
           <Tabs
-            label="Transactions"
+            label="Trades"
             list={l.conditions.length ? tabs : tabs.filter((t) => t !== "Conditional picks")}
             value={tab}
             onChange={setTab}
@@ -114,50 +94,6 @@ export function Transactions({ l }: { l: League }) {
           <Panel title="On the block around the league">
             <Block l={l} />
           </Panel>
-        </Grid>
-      )}
-      {tab === "Free agents" && <FreeAgents l={l} />}
-      {tab === "Offer sheets" && <OfferSheets l={l} />}
-      {tab === "Waivers" && (
-        <Grid
-          cols="minmax(0,1fr)"
-          rows={l.waivers.length ? "minmax(0,1fr) minmax(0,1.15fr)" : "7rem minmax(0,1fr)"}
-        >
-          <Panel title="On waivers today">
-            <Table
-              label="Waivers"
-              rows={l.waivers.map((w) => ({ p: l.players[w.playerId], w }))}
-              id={(r) => r.p.id}
-              empty="Nobody is on waivers today."
-              cols={[
-                nameCol(l),
-                clubCol(l),
-                ...basicCols<Row & { w: League["waivers"][number] }>(l),
-                ...dealCols<Row & { w: League["waivers"][number] }>(),
-                {
-                  key: "claim",
-                  label: "",
-                  value: () => null,
-                  show: (r) =>
-                    r.w.clubId === l.user ? (
-                      <span className="fx-muted">Yours. Settles tomorrow</span>
-                    ) : (
-                      <button onClick={() => act((x) => claim(x, r.p.id))}>
-                        {r.w.claims.includes(l.user) ? "Withdraw claim" : "Claim"}
-                      </button>
-                    ),
-                },
-              ]}
-            />
-          </Panel>
-          <Grid cols="minmax(0,1.6fr) minmax(0,1fr)">
-            <Panel title="Your players another club could claim">
-              <Exposed l={l} />
-            </Panel>
-            <Panel title="Latest on the wire">
-              <Wire l={l} />
-            </Panel>
-          </Grid>
         </Grid>
       )}
       {tab === "Conditional picks" && (
@@ -666,42 +602,6 @@ function Caps({ l, d, caps }: { l: League; d: Deal; caps: Verdict["caps"] }) {
   );
 }
 /** Who another club could take if they were sent down now */
-function Exposed({ l }: { l: League }) {
-  const list = roster(l, l.user)
-    .filter((p) => needsWaivers(l, p))
-    .sort((a, b) => overall(a) - overall(b));
-  return (
-    <>
-      <p className="fx-muted">
-        These players have to clear waivers when you send them down. The lowest rated come first.
-      </p>
-      {list.length ? (
-        <div className="fx-tiles">
-          <PlayerList l={l} list={list} about={(p) => `${p.position}, ${dealText(l, p)}`} />
-        </div>
-      ) : (
-        <Empty>Everyone on your roster can go down without waivers.</Empty>
-      )}
-    </>
-  );
-}
-function Wire({ l }: { l: League }) {
-  const list = l.moves.filter((m) => m.kind === "Waivers").slice(0, 30);
-  if (!list.length) return <Empty>Nobody has been on waivers yet.</Empty>;
-  return (
-    <ul className="fx-list">
-      {list.map((m, i) => (
-        <li key={i}>
-          <time className="fx-muted" dateTime={m.date}>
-            {shortDate(m.date)}
-          </time>
-          <Crest club={clubOf(l, m.clubs.at(-1)!)} size={30} />
-          <span>{m.text}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 function OwnBlock({ l }: { l: League }) {
   const own = l.block.filter((id) => l.players[id]?.clubId === l.user).map((id) => l.players[id]);
   return (
@@ -890,46 +790,5 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
         })}
       </div>
     </Panel>
-  );
-}
-function FreeAgents({ l }: { l: League }) {
-  const pos = usePosition("Free agents");
-  const rows = Object.values(l.players)
-    .filter((p) => p.status === "free" && atPosition(p, pos.value))
-    .map((p) => ({ p, ask: talksWith(l, p).demand }));
-  type R = (typeof rows)[number];
-  return (
-    <div className="fx-fill">
-      <div className="fx-actions">
-        <PositionPick {...pos} />
-        <span aria-live="polite">
-          {rows.length} {rows.length === 1 ? "player" : "players"}
-        </span>
-      </div>
-      <Table<R>
-        label="Free agents"
-        rows={rows}
-        id={(r) => r.p.id}
-        sort={{ key: "ovr", dir: -1 }}
-        cols={[
-          nameCol(l),
-          ...basicCols<R>(l),
-          potentialCol(l),
-          {
-            key: "ask",
-            label: "Asking",
-            value: (r) => r.ask.salary,
-            show: (r) => money(r.ask.salary),
-          },
-          { key: "yrs", label: "Years", value: (r) => r.ask.years },
-          {
-            key: "go",
-            label: "",
-            value: () => null,
-            show: (r) => <TalkButton l={l} p={r.p} />,
-          },
-        ]}
-      />
-    </div>
   );
 }

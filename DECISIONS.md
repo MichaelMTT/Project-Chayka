@@ -4,7 +4,10 @@ Newest first. Add one when a choice would otherwise be questioned again.
 
 | Date | Decision | Why |
 | --- | --- | --- |
-| 2026-12-30 | The look is one last stylesheet, `night.css`, over the older ones | Rewriting every older rule at once would have hidden which change broke a page |
+| 2026-12-30 | Pages are grouped by the job the user comes to do, listed once in `ui/pages.mts` | Lines were under Roster, unsigned picks under Scouting and leaders under League, so finding them meant knowing the program |
+| 2026-12-30 | Event pages only show results the career already has | A lottery or an award that was drawn again on the page could differ from the save |
+| 2026-12-30 | Only signings of top players and first-round picks get a full page | A page for every signing would soon be skipped, and the big ones with it |
+| 2026-12-30 | The look is one last stylesheet, `night.css`, over the older ones (`event.css` came later for the event pages) | Rewriting every older rule at once would have hidden which change broke a page |
 | 2026-12-30 | Trades show a rank by overall at the other club, not a fit | No rule says yet how a player fits a system, and a guess would read as a trade value |
 | 2026-12-24 | Ratings calibration (BL-001) waits for 0.2 | Lineup ratings feed salaries, trades, growth and scoring. Moving them alone would break results already matched to real totals |
 | 2026-12-24 | The value model adds up to club results instead of using shift regression | Shifts are not stored in a career. Credit shares can be explained and checked today |

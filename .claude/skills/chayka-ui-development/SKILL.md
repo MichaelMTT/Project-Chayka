@@ -8,7 +8,7 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - All UI state is in `src/renderer/sim/ui/store.ts`. Change the career only through `act()`.
 - `openPlayer` and `openGame` leave the page under them mounted. `back()` returns to it. `propose(id)` opens the trade desk. Do not set `player` or `game` by hand.
 - Reuse `Table`, `Tabs`, `Pick`, `Rating`, `Points` and `Crest` from `ui/`, `MoneyInput` for money, `dealText` for contracts.
-- Styles load in the order of `sim/entry.tsx`: `sim.css`, `layout.css`, and `night.css` last, which holds the look (colours, type, navigation, hero areas, motion). Change the look there. Tokens are at the top of `styles/blue-line-design.css`. Club colours are `--club-accent` and `--club-field`.
+- Styles load in the order of `sim/entry.tsx`: `sim.css`, `layout.css`, then `night.css`, which holds the look (colours, type, navigation, hero areas, motion), and `event.css` last, for the event pages and the preview card. Change the look there. Tokens are at the top of `styles/blue-line-design.css`. Club colours are `--club-accent` and `--club-field`.
 - Older style files have heavy selectors. When a rule in `night.css` does nothing, raise its weight with `#root` instead of adding `!important`.
 - Show the reason when something is refused, and an empty state when there is nothing.
 - **A page never scrolls. Boxes do.** Every page is `main.work.fx-page` with `Top` (title, tabs, note) and `Grid` and `Panel` from `ui/Layout.tsx`, which share the height of the window. A long list, a table or a message scrolls inside its own panel. Styles are in `layout.css`. The smoke test opens every page and fails when one is taller than the window.
@@ -16,6 +16,16 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - Give each tab one purpose and fill the space beside a short list with something the user needs there. Show an empty list as one line and put the next useful thing in its place.
 - `Table` shows the player card beside it when there is room. Pass `wide` when a table has many columns, so it keeps the full width for longer.
 - Check at 1024×768, 1280×720, 1440×900 and 1920×1080, with and without the art folder, with the keyboard, and look at the console.
+
+## Pages and events
+
+- `ui/pages.mts` is the only list of pages and tabs. Links in `franchise/` name a page and a tab ("Other leagues/World juniors" is a tab inside a tab), and tests compare them with it. Add a tab there first.
+- A page is a job: Roster is who, Coaching is how they play, Contracts is what they cost, Free agents is who can join, Draft is the class and the draft room.
+- `topicOf` in the same file says what the preview card answers on a page (contract, trade, coaching, growth, health, numbers). `answers()` in `PlayerCard.tsx` has the content. Pass `topic` only where the page cannot tell, such as in a message.
+- `ui/Fit.tsx` shows as many whole parts as fit and hides the rest, so a card or summary never scrolls. The full list must be one click away.
+- `celebrate(moment)` opens a page for something rare: a big signing, the user's own draft pick, the awards. `franchise/moments.mts` decides what is big and only reads the career. Do not add small events, or the big ones stop counting.
+- `ui/Feature.tsx` is one player on a stage. Use it once on a page.
+- Draft day always opens Home, because the lottery is there.
 
 ## Cards, previews and questions
 

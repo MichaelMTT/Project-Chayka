@@ -61,7 +61,7 @@ At training camp new people join the free staff. Up to three of them are players
 
 Other clubs go through the same rules. From December to March a head coach of the weakest five can be fired each month (12%), and on July 1 one in the lower half (20%). Empty posts are filled within days or weeks. Clubs misjudge ratings, so the average stays near 66. About one in 25 stops working each summer.
 
-Rules are in `staff.mts`. All effects are compared with a rating of 66, which is the average on clubs' staffs, so the league as a whole neither gains nor loses. An empty post counts as 45. The Staff page shows the effect of each person, and for those available the difference to the one in that post.
+Rules are in `staff.mts`. All effects are compared with a rating of 66, which is the average on clubs' staffs, so the league as a whole neither gains nor loses. An empty post counts as 45. The Front office page, under Staff, shows the effect of each person, and for those available the difference to the one in that post.
 
 | Role | Effect of 20 points above average | Pay at 86 |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ A class that is strong at one position is weaker at others. Each number below is
 | Centres with 82 or more | 3 to 10 | 2 to 12 |
 | Defensemen with 82 or more | 6 to 15 | 5 to 17 |
 
-The Scouting page and a message at camp say in words how strong a class is at the top, how deep it is and which positions stand out (`draftClass.mts`). They give no ratings and name nobody. "Strong" and "weak" are each said of an eighth to a fifth of all classes.
+The Draft page and a message at camp say in words how strong a class is at the top, how deep it is and which positions stand out (`draftClass.mts`). They give no ratings and name nobody. "Strong" and "weak" are each said of an eighth to a fifth of all classes.
 
 Measured over 30 seasons in four leagues, averages of the last ten years, against the same run before J8: line averages differ by up to 0.6, players rated 90 or more are 57 in both, and rounds 3 to 7 hold 29% of roster places in both.
 

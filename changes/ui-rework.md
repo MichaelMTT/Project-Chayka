@@ -5,3 +5,6 @@
 - The champions get their own page after the final, with every series and the leading scorers.
 - The trade desk has the proposal in the middle, club logos to choose from, more filters, and the line a player would be on at the other club.
 - The home club's logo is at centre ice.
+- Pages are grouped by what you came to do. Lines and tactics are on Coaching, unsigned picks on Contracts, scouting on Draft, and the owner, finances and staff in the Front office. Trades and Free agents have a page each.
+- The card beside a list answers the question of that page, such as the price on Contracts or the return date on Injuries, and no longer scrolls.
+- The draft lottery, draft day, free agency, contract talks and awards night are events of their own. Big signings and your draft picks get a full page.

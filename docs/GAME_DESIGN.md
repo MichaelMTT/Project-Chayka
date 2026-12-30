@@ -33,6 +33,6 @@ Any game can be watched and coached from the bench, or simulated.
 
 ## Pages today
 
-Home, Inbox, Calendar, Roster (lines, tactics, instructions, matchups, affiliate, development, injuries), Contracts, Transactions, Scouting, Draft, League (standings, playoffs, statistics, affiliates, prospects, world juniors, clubs, history), Analytics, Staff, [Finances and Owner](FINANCES.md), Settings.
+Home, Inbox, Calendar, Roster (players, affiliate, development, injuries), Coaching (lines, ice time, tactics, instructions, captains), Contracts (payroll, extensions, restricted, unsigned picks, agents, league caps), Trades, Free agents (available, everyone, offer sheets, waivers), Draft (the class and scouts before it, the draft room during it), League (standings, playoffs, awards, clubs, other leagues, history), Statistics, Front office ([owner, finances](FINANCES.md) and staff), Settings. The list is `ui/pages.mts`.
 
 What players of other games like and dislike is in [PLAYER_FEEDBACK](PLAYER_FEEDBACK.md), and the words we use in [HOCKEY_TERMS](HOCKEY_TERMS.md).

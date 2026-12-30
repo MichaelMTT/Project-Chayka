@@ -1,21 +1,20 @@
 import {
   ArrowLeftRight,
-  Banknote,
   Bell,
+  Building2,
   CalendarDays,
   ChartNoAxesCombined,
+  ClipboardList,
   FastForward,
-  Handshake,
   House,
   Inbox as InboxIcon,
-  ListOrdered,
   Play,
   Save,
   Search,
   Settings2,
   Telescope,
   Trophy,
-  UserCog,
+  UserPlus,
   Users,
   Wallet,
 } from "lucide-react";
@@ -29,25 +28,25 @@ import { conferenceOf, recordText } from "./franchise/records.mts";
 import { blocker, nextUserGame, userGame } from "./franchise/season.mts";
 import type { League } from "./franchise/types.mts";
 import { MatchCentre } from "./match/MatchCentre";
-import { Analytics } from "./pages/Analytics";
 import { Calendar } from "./pages/Calendar";
+import { Coaching } from "./pages/Coaching";
 import { Contracts } from "./pages/Contracts";
 import { Draft } from "./pages/Draft";
-import { Finances } from "./pages/Finances";
+import { FreeAgents } from "./pages/FreeAgents";
+import { FrontOffice } from "./pages/FrontOffice";
 import { GamePage } from "./pages/GamePage";
 import { Home } from "./pages/Home";
 import { Inbox } from "./pages/Inbox";
 import { LeaguePage } from "./pages/League";
-import { Owner } from "./pages/Owner";
+import { Moments } from "./pages/Moments";
 import { PreviewPage } from "./pages/Preview";
 import { hasNews, Recap } from "./pages/Recap";
 import { PlayerPage } from "./pages/PlayerPage";
 import { Roster } from "./pages/Roster";
-import { Scouting } from "./pages/Scouting";
 import { SettingsPage } from "./pages/SettingsPage";
-import { StaffPage } from "./pages/StaffPage";
+import { Statistics } from "./pages/Statistics";
+import { Trades } from "./pages/Trades";
 import { Start } from "./pages/Start";
-import { Transactions } from "./pages/Transactions";
 import { rowOf } from "./pages/text";
 import { Badge } from "./ui/PlayerCard";
 import { Crest, Rating } from "./ui/parts";
@@ -62,7 +61,6 @@ import {
   halt,
   moveOn,
   openPlayer,
-  pages,
   saveNow,
   useFranchise,
   watchGame,
@@ -73,39 +71,37 @@ const icons = {
   Inbox: InboxIcon,
   Calendar: CalendarDays,
   Roster: Users,
+  Coaching: ClipboardList,
   Contracts: Wallet,
-  Transactions: ArrowLeftRight,
-  Scouting: Telescope,
-  Draft: ListOrdered,
+  Trades: ArrowLeftRight,
+  "Free agents": UserPlus,
+  Draft: Telescope,
   League: Trophy,
-  Analytics: ChartNoAxesCombined,
-  Staff: UserCog,
-  Finances: Banknote,
-  Owner: Handshake,
+  Statistics: ChartNoAxesCombined,
+  "Front office": Building2,
   Settings: Settings2,
 };
 /** The pages by what the user comes to do. A line separates the groups. */
 const groups: Page[][] = [
   ["Home", "Inbox", "Calendar"],
-  ["Roster", "Contracts", "Staff"],
-  ["Transactions", "Scouting", "Draft"],
-  ["League", "Analytics"],
-  ["Finances", "Owner", "Settings"],
+  ["Roster", "Coaching", "Contracts"],
+  ["Trades", "Free agents", "Draft"],
+  ["League", "Statistics"],
+  ["Front office", "Settings"],
 ];
 const views = {
   Home,
   Inbox,
   Calendar,
   Roster,
+  Coaching,
   Contracts,
-  Transactions,
-  Scouting,
+  Trades,
+  "Free agents": FreeAgents,
   Draft,
   League: LeaguePage,
-  Analytics,
-  Staff: StaffPage,
-  Finances,
-  Owner,
+  Statistics,
+  "Front office": FrontOffice,
   Settings: SettingsPage,
 };
 
@@ -122,6 +118,7 @@ export function App() {
     busy,
     trail,
     recap,
+    moment,
   } = useFranchise();
   const club = l ? clubOf(l, l.user) : null;
   useEffect(() => {
@@ -209,7 +206,9 @@ export function App() {
         <Start />
       ) : (
         <div inert={busy ? true : undefined} data-busy={!!busy || undefined} className="fx-body">
-          {player && l.players[player] ? (
+          {moment ? (
+            <Moments l={l} m={moment} />
+          ) : player && l.players[player] ? (
             <PlayerPage key={player} l={l} p={l.players[player]} />
           ) : (
             seen &&
@@ -220,7 +219,7 @@ export function App() {
             ))
           )}
           {/* The page stays open under a player or game, so Back finds its filters and lists. */}
-          <div className="fx-under" hidden={!!(player && l.players[player]) || !!seen}>
+          <div className="fx-under" hidden={!!moment || !!(player && l.players[player]) || !!seen}>
             {trail.length > 0 && (
               <div className="fx-return">
                 <button onClick={back}>Back to {placeOf(l, trail.at(-1)!)}</button>

@@ -19,9 +19,18 @@ Branch `michael/ui-rework`, December 30, 2026. Not merged.
 - Tab order, visible focus, and Ctrl K on Home and Roster.
 - New tests in `tests/js/alerts.test.cjs`. The other test files are unchanged.
 
+## Second part: pages, card and events
+
+- 787 JavaScript tests, typecheck, formatting and Electron smoke passed. New: `tests/js/moments.test.cjs`. The career fingerprint in `mentors.test.cjs` is the same once two renamed pages in the news text are put back.
+- All 72 page and tab views at 1024×768 without art, 1280×720, 1440×900 and 1920×1080 from a January save: no console errors, and no page taller than the window. At 1024×768 six wide tables still scroll sideways.
+- Played through: the lottery with the user's club in and out of it, the draft up to a pick and to the end, a free agent signed, an extension signed, an offer over the cap refused, all seven awards.
+- Not tried: a screen reader, reduced motion on the new pages, a rejected offer that ends negotiations, the packaged app.
+- With another club's offer on the table at 1024×768, years and clause need a scroll in the offer panel.
+- The panels Details and Morale on a player page, and the inbox and club panels on Home, still scroll in smaller windows.
+
 ## Not done
 
 - Line presets and locks (#203) and line familiarity (#204) need rules in `franchise/` first.
 - Trades show a rank by overall. They do not say how a player fits a role or a system.
 - Not tried with a screen reader, on a real tester's computer, or in the packaged app.
-- The Analytics charts and the text on Staff and Owner keep their earlier layout.
+- The Statistics charts and the text on Staff and Owner keep their earlier layout.

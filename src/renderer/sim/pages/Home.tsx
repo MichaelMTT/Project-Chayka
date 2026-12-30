@@ -252,8 +252,8 @@ export function Home({ l }: { l: League }) {
           title="Club"
           more={
             <>
-              <button onClick={() => go("Finances")}>Finances</button>
-              <button onClick={() => go("Owner")}>Owner</button>
+              <button onClick={() => go("Front office", "Finances")}>Finances</button>
+              <button onClick={() => go("Front office", "Owner")}>Owner</button>
             </>
           }
         >
@@ -349,7 +349,9 @@ function Leaders({
     <Panel
       title={by === "Awards" ? "Awards race" : "Leaders"}
       more={
-        <button onClick={() => go("League", by === "Awards" ? "Awards" : "Statistics")}>
+        <button
+          onClick={() => (by === "Awards" ? go("League", "Awards") : go("Statistics", "Leaders"))}
+        >
           {by === "Awards" ? "All races" : "Statistics"}
         </button>
       }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { clubName, clubOf } from "../franchise/core.mts";
 import {
   lotteryField,
@@ -7,9 +7,10 @@ import {
   nameOf,
   type LotteryPick,
 } from "../franchise/events.mts";
+import { seasonDates } from "../franchise/create.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "./bits";
-import { Grid, Panel, Top } from "./Layout";
+import { Top } from "./Layout";
 import { Crest, Empty } from "./parts";
 
 /*
@@ -115,10 +116,16 @@ export function Lottery({
 }) {
   const hidden = picks.length - seen,
     last = seen ? picks[hidden] : undefined;
-  const club = last && clubOf(l, last.clubId);
+  const club = last && clubOf(l, last.clubId),
+    own = picks.find((x) => x.clubId === l.user);
+  // Clubs whose place is not known yet. The order is the one before the draw, so it tells nothing.
+  const left = lotteryField(l).filter(
+    (c) => !picks.slice(hidden).some((x) => x.clubId === c.clubId),
+  );
+  const waiting = !!own && left.some((c) => c.clubId === l.user);
   return (
     <main className="work fx-page fx-lottery">
-      <Top title="Draft lottery" note="The draw is already part of your career.">
+      <Top title="Draft lottery" note={`${seasonDates(l.season).draft.slice(0, 4)} draft`}>
         {hidden > 0 && <button onClick={() => show(picks.length)}>Show all</button>}
         <button
           key={hidden ? "next" : "done"}
@@ -129,59 +136,88 @@ export function Lottery({
           {hidden ? `Show pick ${hidden}` : "Continue"}
         </button>
       </Top>
-      <Grid cols="minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr)">
-        <Panel title="Before the draw">
-          <LotteryOdds l={l} />
-        </Panel>
-        <Panel title={last ? `Pick ${last.place}` : "The first picks"}>
+      <div className="fx-draw">
+        <section
+          className="fx-draw-stage"
+          style={{ "--spot": club?.field ?? "#2c4a68" } as CSSProperties}
+          data-last={(seen > 0 && hidden === 0) || undefined}
+          aria-label="The draw"
+        >
           <div className="fx-drawn" role="status" key={seen}>
             {last && club ? (
               <>
-                <Crest club={club} size={190} />
-                <strong>{clubName(club)}</strong>
-                <span>
-                  {movedText(last)}. They had place {last.before} before the draw.
-                </span>
-                {held(l, last) && <span>{held(l, last)}</span>}
+                <b>{last.place}</b>
+                <Crest club={club} size={300} />
+                <div>
+                  <h2>{hidden ? clubName(club) : `${clubName(club)} pick first`}</h2>
+                  <p>
+                    {movedText(last)}. Place {last.before} before the draw
+                    {last.share > 0 &&
+                      `, with a ${percent(last.share)} chance in the first one`}.{" "}
+                    {held(l, last) && `${held(l, last)}.`}
+                  </p>
+                </div>
               </>
             ) : (
-              <p>
-                {picks.length} clubs missed the playoffs. Two draws decide who moves up. The order
-                is shown from pick {picks.length} to the first.
-              </p>
+              <div>
+                <h2>Who picks first?</h2>
+                <p>
+                  {picks.length} clubs missed the playoffs. Two draws decide who moves up. You see
+                  the order from pick {picks.length} to the first.
+                </p>
+              </div>
             )}
           </div>
-        </Panel>
-        <Panel title="Draft order">
-          <table className="fx-table fx-spread">
-            <thead>
-              <tr>
-                <th>Pick</th>
-                <th data-text>Club</th>
-                <th data-text>Lottery</th>
-              </tr>
-            </thead>
-            <tbody>
-              {picks.map((x, i) => {
-                const open = i >= hidden;
-                return (
-                  <tr key={x.place} data-mine={(open && x.clubId === l.user) || undefined}>
-                    <td>{x.place}</td>
-                    <td data-text>
-                      {open ? (
-                        <ClubCell l={l} id={x.clubId} />
-                      ) : (
-                        <span className="fx-muted">—</span>
-                      )}
-                    </td>
-                    <td data-text>{open && movedText(x)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Panel>
-      </Grid>
+          <div className="fx-draw-left" aria-label="Clubs still in the draw">
+            {hidden > 0 ? (
+              left.map((c) => (
+                <span
+                  key={c.clubId}
+                  data-mine={c.clubId === l.user || undefined}
+                  title={`${clubName(clubOf(l, c.clubId))}, ${percent(c.share)}`}
+                >
+                  <Crest club={clubOf(l, c.clubId)} size={64} />
+                </span>
+              ))
+            ) : (
+              <p>That is the order of the first round.</p>
+            )}
+          </div>
+          {own && (
+            <p className="fx-draw-own" data-in={waiting || undefined}>
+              {waiting
+                ? seen
+                  ? `${clubOf(l, l.user).nickname} are still in it. ${left.length} ${left.length === 1 ? "club is" : "clubs are"} left.`
+                  : `${clubOf(l, l.user).nickname} have a ${percent(lotteryField(l).find((c) => c.clubId === l.user)!.share)} chance in the first draw.`
+                : `${clubOf(l, l.user).nickname} are in place ${own.place}. ${movedText(own)}.`}
+            </p>
+          )}
+        </section>
+        <ol className="fx-draw-order" aria-label="Draft order">
+          {picks.map((x, i) => {
+            const open = i >= hidden;
+            return (
+              <li
+                key={x.place}
+                data-open={open || undefined}
+                data-now={(seen > 0 && i === hidden) || undefined}
+                data-mine={(open && x.clubId === l.user) || undefined}
+              >
+                <b>{x.place}</b>
+                {open ? (
+                  <>
+                    <Crest club={clubOf(l, x.clubId)} size={34} />
+                    <span>{clubOf(l, x.clubId).nickname}</span>
+                    <small>{movedText(x)}</small>
+                  </>
+                ) : (
+                  <span aria-label="Not shown yet" />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </main>
   );
 }

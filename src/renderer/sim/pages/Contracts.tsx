@@ -1,10 +1,11 @@
 import { contractLimit, maxTerm } from "../franchise/market.mts";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   ageOf,
   clubName,
   clubOf,
   contractSeason,
+  daysBetween,
   endsIn,
   money,
   overall,
@@ -14,7 +15,6 @@ import {
 } from "../franchise/core.mts";
 import { clauseNames, clauseText } from "../franchise/clauses.mts";
 import {
-  asks,
   affiliateSalary,
   twoWayEligible,
   bidFor,
@@ -30,6 +30,7 @@ import {
   talksWith,
   type Reply,
 } from "../franchise/market.mts";
+import { bigSigning } from "../franchise/moments.mts";
 import { capForecast, forecastText } from "../franchise/salaryCap.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import { promiseKinds, promiseText } from "../franchise/promises.mts";
@@ -41,9 +42,13 @@ import { styles, wantsOf, wantText } from "../franchise/wants.mts";
 import { basicCols, ClubCell, dealCols, nameCol, TalkButton } from "../ui/bits";
 import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
-import { Grid, Panel, Top } from "../ui/Layout";
+import { seasonDates } from "../franchise/create.mts";
+import { roleAt } from "../franchise/tradeRole.mts";
+import { Portrait } from "../ui/PlayerCard";
+import { Top } from "../ui/Layout";
 import { Pick, Points, Tabs } from "../ui/parts";
 import {
+  celebrate,
   fail,
   markExtensionReviewed,
   openPlayer,
@@ -54,11 +59,13 @@ import {
 } from "../ui/store";
 import { PositionTable } from "../ui/PositionTable";
 import { Table } from "../ui/Table";
+import { tabsOf } from "../ui/pages.mts";
+import { UnsignedPicks } from "./Scouting";
 import { Agents } from "./Agents";
 import { OwnRestricted } from "./Restricted";
 
 type Row = { p: Player };
-const tabs = ["Payroll", "Extensions", "Restricted", "Agents", "League caps"] as const;
+const tabs = tabsOf.Contracts;
 export function Contracts({ l }: { l: League }) {
   const [tab, setTab] = useTab("Contracts", tabs);
   // Back, sorting and position changes keep the same review. Leaving the tab or advancing ends it.
@@ -93,15 +100,18 @@ export function Contracts({ l }: { l: League }) {
           [
             ["Cap space", cap.space],
             ["Cap used", cap.used],
-            ["Roster", cap.active],
-            ["Affiliate over the limit", cap.minors],
-            ["Buyouts", cap.dead],
-            ["Kept in trades", cap.retained],
-            ["Injury relief", -cap.relief],
+            // What else is in the total, and only when it costs something.
+            ...(
+              [
+                ["Affiliate over the limit", cap.minors],
+                ["Buyouts", cap.dead],
+                ["Kept in trades", cap.retained],
+                ["Injury relief", -cap.relief],
+              ] as const
+            ).filter(([, v]) => v),
             ...(cap.openingAdjustment
               ? [["Opening estimate", cap.openingAdjustment] as const]
               : []),
-            ["Staff, not on the cap", cap.staff],
           ] as const
         ).map(([k, v]) => (
           <div key={k}>
@@ -238,6 +248,7 @@ export function Contracts({ l }: { l: League }) {
           </ul>
         </section>
       )}
+      {tab === "Extensions" && <Core l={l} />}
       {tab === "Extensions" && (
         <PositionTable<Row>
           label="Extensions"
@@ -281,6 +292,7 @@ export function Contracts({ l }: { l: League }) {
         />
       )}
       {tab === "Restricted" && <OwnRestricted l={l} />}
+      {tab === "Unsigned picks" && <UnsignedPicks l={l} />}
       {tab === "Agents" && <Agents l={l} />}
       {tab === "League caps" && (
         <Table
@@ -334,6 +346,52 @@ export function Contracts({ l }: { l: League }) {
     </main>
   );
 }
+/** The best players whose contracts end, and how long the user has to keep them */
+function Core({ l }: { l: League }) {
+  const list = expiring(l).slice(0, 4);
+  if (!list.length) return null;
+  const until = seasonDates(l.phase === "Free agency" ? l.season + 1 : l.season).market,
+    days = daysBetween(l.date, until);
+  return (
+    <section className="fx-core" aria-label="Who stays">
+      <div>
+        <strong>{days}</strong>
+        <span>{days === 1 ? "day" : "days"} until their contracts end</span>
+      </div>
+      <ul>
+        {list.map((p) => {
+          const { demand } = talksWith(l, p),
+            { on, failed } = l.talks[p.id] ?? {};
+          return (
+            <li key={p.id} style={{ "--spot": clubOf(l, l.user).field } as CSSProperties}>
+              <button onClick={() => openPlayer(p.id)}>
+                <Portrait l={l} p={p} size={150} />
+                <span>
+                  <small>
+                    {roleAt(l, p, l.user).text}, {overall(p)}
+                  </small>
+                  <strong>{p.name}</strong>
+                  <b>
+                    {money(demand.salary)} × {demand.years}
+                  </b>
+                  <small>
+                    {p.request
+                      ? "Wants a trade"
+                      : failed
+                        ? "Talks broke down"
+                        : on
+                          ? "Talks are open"
+                          : `Morale: ${moodText(moraleOf(p)).toLowerCase()}`}
+                  </small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 /** The user's players in the last season of a contract who have no new one, best first */
 export const expiring = (l: League) =>
   Object.values(l.players)
@@ -371,20 +429,21 @@ export function Talks({ l, p }: { l: League; p: Player }) {
     ...(promise !== "none" && { promise }),
   };
   const worth = promise === "none" ? 0 : (ask.lean?.promises?.[promise] ?? 0);
-  const { mood, gap, ends } = talksWith(l, p, offer);
+  const { mood, gap, ends, patience: left } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
   const entry = entryDeal(p),
     rival = bidFor(l, p.id),
     agent = agentFor(l, p),
     { by, rounds, why } = swayOn(l, p),
-    patience = patienceOf(p, rounds) - patienceOf(p),
+    full = patienceOf(p, rounds),
+    patience = full - patienceOf(p),
     past = offersTo(l, p.id);
   return (
     <section className="fx-talks">
       <h2>{extension ? "Extension" : "Contract offer"}</h2>
       {!entry && (
-        <p>
+        <p className="fx-agent">
           Looks for{" "}
           <b>
             {wantsOf(l, p)
@@ -401,7 +460,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
         </p>
       )}
       {reply && (
-        <div role="status" className="fx-alert">
+        <div role="status" className="fx-reply" key={past.length} data-answer={reply.answer}>
           <p>{reply.text}</p>
           {!stop &&
             reply.options?.map((o) => (
@@ -429,6 +488,15 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               const r = offerContract(l, p.id, { ...offer, salary: Math.round(salary) });
               use(r.league);
               markExtensionReviewed(p.id);
+              const signed = r.league.players[p.id];
+              if (r.reply.answer === "accept" && bigSigning(r.league, signed))
+                return celebrate({
+                  kind: "signed",
+                  id: p.id,
+                  how: extension ? "stays" : entry ? "starts" : "joins",
+                  salary: Math.round(salary),
+                  years,
+                });
               setReply(r.reply);
               // Signing changes the form, so the answer also goes in the message bar.
               useFranchise.setState({
@@ -440,11 +508,33 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             }
           }}
         >
-          <p>
-            Asking {money(demand.salary)} for {ask.years} year{ask.years > 1 ? "s" : ""}.{" "}
-            {ask.reason}.{extension && " The new deal starts when this one ends."}
-            {!!l.talks[p.id]?.failed && " Negotiations failed before, so the price is higher."}
-          </p>
+          <div className="fx-table2">
+            <div>
+              <small>They ask</small>
+              <strong>{money(demand.salary)}</strong>
+              <span>
+                {ask.years} year{ask.years > 1 ? "s" : ""}
+              </span>
+            </div>
+            <div data-ok={mood === "yes" || undefined}>
+              <small>You offer</small>
+              <strong>{money(salary)}</strong>
+              <span>
+                {years} year{years > 1 ? "s" : ""}
+              </span>
+            </div>
+          </div>
+          <div className="fx-patience">
+            <span>Patience</span>
+            <span role="img" aria-label={left === 1 ? "One more offer" : `${left} more offers`}>
+              {Array.from({ length: Math.max(left, full) }, (_, i) => (
+                <i key={i} data-on={i < left || undefined} />
+              ))}
+            </span>
+            <b data-low={left <= 1 || undefined}>
+              {left === 1 ? "Last offer" : `${left} offers left`}
+            </b>
+          </div>
           <div className="fx-field">
             <span>Salary a season</span>
             <MoneyInput
@@ -455,12 +545,23 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               onChange={setSalary}
             />
           </div>
-          <Pick
-            label="Years"
-            value={String(years)}
-            list={Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))}
-            onChange={(v) => setYears(+v)}
-          />
+          <div className="fx-pair">
+            <Pick
+              label="Years"
+              value={String(years)}
+              list={Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))}
+              onChange={(v) => setYears(+v)}
+            />
+            {!entry && !twoWay && (
+              <Pick
+                label="Clause"
+                value={clause}
+                list={["none", "M-NTC", "NTC", "NMC"] as const}
+                names={{ none: "No clause", ...clauseNames }}
+                onChange={setClause}
+              />
+            )}
+          </div>
           {twoWayEligible(l, p) && (
             <>
               <Pick
@@ -480,15 +581,6 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                 </p>
               )}
             </>
-          )}
-          {!entry && !twoWay && (
-            <Pick
-              label="Clause"
-              value={clause}
-              list={["none", "M-NTC", "NTC", "NMC"] as const}
-              names={{ none: "No clause", ...clauseNames }}
-              onChange={setClause}
-            />
           )}
           {!entry && !twoWay && (
             <Pick
@@ -522,10 +614,14 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                 : "This player does not care about that, but you would still have to keep it."}
             </p>
           )}
+          <p>
+            {ask.reason}.{extension && " The new deal starts when this one ends."}
+            {!!l.talks[p.id]?.failed && " Negotiations failed before, so the price is higher."}
+          </p>
           {!entry && (
             <p className="fx-muted">
-              Agent: {agent.name}, {agent.style.toLowerCase()}. {styles[agent.style].about} View of
-              you: {viewOf(l, agent).word.toLowerCase()}.
+              {agent.name} is the agent. {styles[agent.style].about} View of you:{" "}
+              {viewOf(l, agent).word.toLowerCase()}.
             </p>
           )}
           {!entry && why && (

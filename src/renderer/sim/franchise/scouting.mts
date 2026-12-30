@@ -331,7 +331,7 @@ export function draftPlayer(l: League, playerId: string): League {
     `${pickLabel(
       n,
       n.picks.find((k) => k.id === t.pickId)!,
-    )}, ${t.overall} overall. Sign them on the Scouting page, under Unsigned picks.`,
+    )}, ${t.overall} overall. Sign them on the Contracts page, under Unsigned picks.`,
     playerId,
   );
   return n;

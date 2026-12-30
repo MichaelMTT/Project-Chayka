@@ -10,7 +10,8 @@ import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
-import { openClub, openPlayer, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
+import { openClub, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
+import { tabsOf } from "../ui/pages.mts";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 import { World } from "./World";
@@ -19,17 +20,7 @@ import { Awards } from "./Awards";
 import { History } from "./History";
 import { SeriesPage } from "./SeriesPage";
 
-const tabs = [
-  "Standings",
-  "Playoffs",
-  "Statistics",
-  "Awards",
-  "Affiliates",
-  "Prospects",
-  "World juniors",
-  "Clubs",
-  "History",
-] as const;
+const tabs = tabsOf.League;
 export function LeaguePage({ l }: { l: League }) {
   const [tab, setTab] = useTab("League", tabs);
   return (
@@ -40,14 +31,23 @@ export function LeaguePage({ l }: { l: League }) {
       />
       {tab === "Standings" && <Standings l={l} />}
       {tab === "Playoffs" && <Playoffs l={l} />}
-      {tab === "Statistics" && <Leaders l={l} />}
       {tab === "Awards" && <Awards l={l} />}
-      {tab === "Affiliates" && <Affiliates l={l} />}
-      {tab === "Prospects" && <World l={l} />}
-      {tab === "World juniors" && <Cup l={l} />}
+      {tab === "Other leagues" && <OtherLeagues l={l} />}
       {tab === "Clubs" && <ClubPlayers l={l} />}
       {tab === "History" && <History l={l} />}
     </main>
+  );
+}
+/** Everything played outside the user's own league */
+function OtherLeagues({ l }: { l: League }) {
+  const [tab, setTab] = useTab("Other leagues", tabsOf["Other leagues"]);
+  return (
+    <div className="fx-fill">
+      <Tabs label="Other leagues" list={tabsOf["Other leagues"]} value={tab} onChange={setTab} />
+      {tab === "Prospect leagues" && <World l={l} />}
+      {tab === "World juniors" && <Cup l={l} />}
+      {tab === "Affiliate league" && <Affiliates l={l} />}
+    </div>
   );
 }
 const cols = (l: League): Col<Row & { rank: number }>[] => [
@@ -253,7 +253,7 @@ function Bracket({ l }: { l: League }) {
     </div>
   );
 }
-function Leaders({ l }: { l: League }) {
+export function Leaders({ l }: { l: League }) {
   const seasons = [l.season, ...l.history.map((h) => h.year).filter((y) => y !== l.season)];
   const [year, setYear] = useState(String(l.season));
   const pos = usePosition("League stats");

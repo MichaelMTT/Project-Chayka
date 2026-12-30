@@ -59,7 +59,7 @@ module.exports.play = async (win) => {
   await step(
     "every page opens",
     `const seen = [];
-     for (const p of ["Inbox","Calendar","Roster","Contracts","Transactions","Scouting","Draft","League","Analytics","Staff","Finances","Owner","Settings","Home"]) {
+     for (const p of ["Inbox","Calendar","Roster","Coaching","Contracts","Trades","Free agents","Draft","League","Statistics","Front office","Settings","Home"]) {
        await press(p); seen.push((await until(p, () => document.querySelector("h1")?.textContent, 5000)));
      }
      return seen`,
@@ -67,7 +67,7 @@ module.exports.play = async (win) => {
   await step(
     "every page fits the window",
     `const seen = [];
-     for (const p of ["Home","Inbox","Calendar","Roster","Contracts","Transactions","Scouting","Draft","League","Analytics","Staff","Finances","Owner","Settings"]) {
+     for (const p of ["Inbox","Calendar","Roster","Coaching","Contracts","Trades","Free agents","Draft","League","Statistics","Front office","Settings","Home"]) {
        await press(p); await wait(250);
        const over = Math.max(...[document.scrollingElement, document.querySelector("main")].map((x) => x.scrollHeight - x.clientHeight));
        if (over > 2) throw Error(p + " is " + over + " pixels taller than the window");
@@ -95,7 +95,7 @@ module.exports.play = async (win) => {
      if(!positions().length||positions().some(row=>row[0]!=="G")) throw Error("Goalies");
      await choose(menu()[0],"All");
      if(positions().length!==before.length) throw Error("Reset positions");
-     await press("Transactions"); await press("Trade");
+     await press("Trades"); await press("Trade");
      const assets=()=>document.querySelectorAll(".fx-assets");
      assets()[0].querySelector("input").click();await wait(90);
      await choose(menu()[0],"D");await choose(menu()[1],"G");
@@ -111,7 +111,7 @@ module.exports.play = async (win) => {
   );
   await step(
     "hold a player and build a large trade",
-    `await press("Roster"); await press("Lines");
+    `await press("Coaching"); await press("Lines");
      const hero = () => document.querySelector(".fx-spot-hero")?.innerText;
      const hover = el => el.dispatchEvent(new MouseEvent("mouseover", {bubbles:true}));
      const slots=()=>[...document.querySelectorAll(".le-spot")];
@@ -129,7 +129,7 @@ module.exports.play = async (win) => {
      await press("Cancel");await press("Power play");
      if(slots().length!==10||slots().some(el=>{const name=el.querySelector("small + span");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
      await press("Even strength");
-     await press("Transactions");
+     await press("Trades");
      for (let side of [0,1]) for (let j of [0,1,2,3,-1,-2,-3,-4]) {
        [...document.querySelectorAll(".fx-assets")[side].querySelectorAll("input")].at(j).click();
        await wait(40);

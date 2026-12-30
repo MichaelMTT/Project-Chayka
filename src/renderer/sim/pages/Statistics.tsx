@@ -12,13 +12,15 @@ import { Empty, Pick, Tabs } from "../ui/parts";
 import { fail, replayGame, useTab } from "../ui/store";
 import { leagueValues, type Value } from "../analytics/value.mts";
 import { Table, type Col } from "../ui/Table";
+import { tabsOf } from "../ui/pages.mts";
+import { Leaders } from "./League";
 import { useFinishedGame } from "./GamePage";
 
-const tabs = ["Games", "Value", "Players", "Goalies", "Clubs"] as const;
+const tabs = tabsOf.Statistics;
 type R = { p: Player; s: SeasonLine };
-export function Analytics({ l }: { l: League }) {
-  const [tab, setTab] = useTab("Analytics", tabs);
-  const pos = usePosition("Analytics " + tab);
+export function Statistics({ l }: { l: League }) {
+  const [tab, setTab] = useTab("Statistics", tabs);
+  const pos = usePosition("Statistics " + tab);
   const [club, setClub] = useState(l.user);
   // A club has two goalies, so theirs are compared across the league first.
   const [goalieClub, setGoalieClub] = useState("");
@@ -49,7 +51,7 @@ export function Analytics({ l }: { l: League }) {
         onChange={setLeast}
       />
       {tab !== "Goalies" && (
-        <PositionPick {...pos} skaters={tab === "Players"} omitGoalies={tab === "Players"} />
+        <PositionPick {...pos} skaters={tab === "Skaters"} omitGoalies={tab === "Skaters"} />
       )}
       <span className="fx-muted">{seasonLabel(l.season)} regular season</span>
     </div>
@@ -57,9 +59,10 @@ export function Analytics({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Analytics"
-        tabs={<Tabs label="Analytics" list={tabs} value={tab} onChange={setTab} />}
+        title="Statistics"
+        tabs={<Tabs label="Statistics" list={tabs} value={tab} onChange={setTab} />}
       />
+      {tab === "Leaders" && <Leaders l={l} />}
       {tab === "Games" && <Games l={l} />}
       {tab === "Value" && (
         <div className="fx-fill">
@@ -67,7 +70,7 @@ export function Analytics({ l }: { l: League }) {
           <ValueTable l={l} rows={rows.filter((r) => atPosition(r.p, pos.value))} />
         </div>
       )}
-      {tab === "Players" && (
+      {tab === "Skaters" && (
         <div className="fx-fill">
           {filter}
           <Table<R>

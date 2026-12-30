@@ -34,7 +34,7 @@ export function summer(l: League): Milestone[] {
   const list = [
     { name: "Playoffs", date: d.playoffs, page: "League", tab: "Playoffs" },
     { name: "Draft", date: d.draft, page: "Draft" },
-    { name: "Free agency", date: d.market, page: "Transactions", tab: "Free agents" },
+    { name: "Free agency", date: d.market, page: "Free agents", tab: "Available" },
     { name: "Training camp", date: d.camp, page: "Roster", tab: "Players" },
     { name: "Opening night", date: seasonDates(l.season + 1).open, page: "Calendar" },
   ];

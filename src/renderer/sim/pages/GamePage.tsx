@@ -61,7 +61,7 @@ function Feedback({ match, side }: { match: MatchController; side: "home" | "awa
             <li key={n.key}>
               {n.text}
               {n.look && notes === bad && (
-                <button className="fx-name" onClick={() => go("Roster", n.look)}>
+                <button className="fx-name" onClick={() => go("Coaching", n.look)}>
                   Open {n.look.toLowerCase()}
                 </button>
               )}

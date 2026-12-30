@@ -94,7 +94,7 @@ function Offer({ l, d, until }: { l: League; d: Deal; until: string }) {
               players: [d.players[1], d.players[0]],
               picks: [d.picks[1], d.picks[0]],
             });
-            openPage("Transactions", "Trade");
+            openPage("Trades", "Trade");
           }}
         >
           Change it

@@ -7,7 +7,7 @@ import { ClubCell } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
 import { PlayerList, Portrait } from "../ui/PlayerCard";
 import { Crest, Empty, Tabs } from "../ui/parts";
-import { openClub, openPlayer } from "../ui/store";
+import { celebrate, openClub, openPlayer } from "../ui/store";
 
 const views = ["The league", "Your club"] as const;
 const nth = (n: number) =>
@@ -46,9 +46,18 @@ export function Crown({ l, close, more }: { l: League; close: () => void; more: 
               : `Beat ${clubName(clubOf(l, h.runnerUp))} in the final.`}
           </p>
           <div className="fx-actions">
-            <button className="primary" onClick={close}>
-              Close
-            </button>
+            {h.awards.length > 0 && (
+              <button
+                className="primary"
+                onClick={() => {
+                  close();
+                  celebrate({ kind: "awards", year: h.year });
+                }}
+              >
+                Awards night
+              </button>
+            )}
+            <button onClick={close}>Close</button>
             <button onClick={more}>What happened to your club</button>
             <button onClick={() => openClub(club.id)}>Open {club.nickname}</button>
           </div>

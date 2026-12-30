@@ -111,7 +111,7 @@ export function alertsOf(before: League, after: League): Alert[] {
           n > 0
             ? "The room is flying. Keep the lines together."
             : "Look at your lines and tactics.",
-        about: n > 0 ? page("Calendar") : page("Roster", "Lines"),
+        about: n > 0 ? page("Calendar") : page("Coaching", "Lines"),
       });
     // Before a quarter of the season a lead changes hands almost every night.
     if (b.gp >= after.config.games / 4) {

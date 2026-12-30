@@ -1,5 +1,5 @@
 import { UserRound } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { staffBudget } from "../franchise/office.mts";
@@ -136,7 +136,7 @@ function Talks({
     </Panel>
   );
 }
-export function StaffPage({ l }: { l: League }) {
+export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
   const [open, show] = useState<string | null>(null),
     [signed, setSigned] = useState("");
   // Extend is remounted when the staff list replaces the negotiation panel.
@@ -240,7 +240,8 @@ export function StaffPage({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Staff"
+        title="Front office"
+        tabs={tabs}
         note={`${money(payroll(l, l.user).staff)} of the ${money(staffBudget(l))} a season the owner allows. Staff do not count against the cap.`}
       />
       {signed && <p role="status">{signed}</p>}

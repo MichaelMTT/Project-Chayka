@@ -1,3 +1,4 @@
+import type { Topic } from "../ui/pages.mts";
 import { ArrowLeftRight, Binoculars, FileText, HeartPulse, Shield, Trophy } from "lucide-react";
 import { useMemo } from "react";
 import { addDays, clubName, longDate, shortDate } from "../franchise/core.mts";
@@ -147,6 +148,12 @@ const signs = {
   Contract: FileText,
   Scouting: Binoculars,
 };
+/** The card answers what the message is about */
+const topics: Partial<Record<News["kind"], Topic>> = {
+  Contract: "contract",
+  Trade: "trade",
+  Injury: "health",
+};
 const openMessage = (n: News) => {
   keep(open, String(n.id));
   if (!n.read) act((x) => read(x, (m) => m.id === n.id));
@@ -225,7 +232,7 @@ function Message({ l, n }: { l: League; n: News }) {
         )}
       </div>
       {main ? (
-        <Spotlight l={l} p={main}>
+        <Spotlight l={l} p={main} topic={topics[n.kind]}>
           {main.clubId && ["club", "minors", "rights"].includes(main.status) && (
             <button onClick={() => propose(main.id)}>
               {main.clubId === l.user ? "Offer in a trade" : "Propose a trade"}
