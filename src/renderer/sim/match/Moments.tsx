@@ -5,7 +5,7 @@ import { periodName } from "../analytics/charts";
 import { clock } from "../franchise/records.mts";
 import { Empty, Pick } from "../ui/parts";
 import type { MatchController } from "./controller.mts";
-import { playText } from "./MatchCentre";
+import { EventCard, playText } from "./MatchCentre";
 import { kinds, moments, type Kind } from "./playback.mts";
 import { defaultView, Rink } from "./Rink";
 
@@ -40,6 +40,7 @@ export function Moments({ match, user }: { match: MatchController; user: string 
       <section>
         <div className="mx-rink">
           <Rink match={match} view={{ ...defaultView, names: true }} />
+          {now && <EventCard match={match} setup={setup} events={match.events()} />}
           {!now && <p className="fx-moments-hint">Choose a moment to watch it.</p>}
         </div>
         <div className="fx-actions">

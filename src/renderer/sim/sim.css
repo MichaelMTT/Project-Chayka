@@ -1403,31 +1403,66 @@ ol.fx-list li:not(:has(*))::before {
   color: #000;
   font: 800 1.2rem/1.2 var(--bl-display);
 }
-.mx-goal {
+.mx-goal,
+.mx-called {
   position: absolute;
   left: 50%;
   bottom: 7%;
   translate: -50% 0;
   display: flex;
   align-items: center;
-  gap: 1.3rem;
-  padding: 0.7rem 1.6rem;
+  gap: clamp(0.45rem, 1vw, 1rem);
+  padding: 0.5rem 0.8rem;
   border-block: 3px solid;
+  width: max-content;
+  max-width: 96%;
+  box-sizing: border-box;
+  color: #fff;
+  background-image: linear-gradient(#0009, #0009);
   white-space: nowrap;
 }
-.mx-goal strong {
-  font: 800 3rem/1 var(--bl-display);
+.mx-called:not([data-replay]) {
+  top: 0.6rem;
+  bottom: auto;
+}
+.mx-goal strong,
+.mx-called strong {
+  font: 800 clamp(1.25rem, 2.4vw, 2rem)/1 var(--bl-display);
   text-transform: uppercase;
 }
-.mx-goal b {
+.mx-goal[data-hat-trick] strong {
+  color: #ffdc77;
+}
+.mx-event-player {
+  min-width: 0;
+}
+.mx-event-player b,
+.mx-event-player span {
   display: block;
-  font: 700 1.5rem/1.1 var(--bl-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mx-event-player b {
+  font: 700 1.25rem/1.15 var(--bl-display);
+}
+.mx-event-player span {
+  font-size: 0.9rem;
 }
 .mx-goal em {
-  font: 700 1.5rem/1 var(--bl-display);
+  font: 700 1.15rem/1 var(--bl-display);
+}
+.mx-goal .fx-face,
+.mx-called .fx-face {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0;
+  background: none;
+  object-fit: contain;
+  object-view-box: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mx-goal {
+  .mx-goal:not([data-replay]) {
     animation: mx-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
   }
 }
@@ -1666,32 +1701,6 @@ ol.fx-list li:not(:has(*))::before {
   font-size: 0.95rem;
   text-shadow: 0 0 3px #000;
 }
-.mx-goal .fx-face {
-  align-self: end;
-  width: 4.6rem;
-  height: 4.6rem;
-  margin: -0.7rem 0;
-  border-radius: 0;
-  background: none;
-  object-fit: contain;
-  object-view-box: none;
-}
-.mx-called {
-  position: absolute;
-  top: 0.6rem;
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: baseline;
-  gap: 0.8rem;
-  padding: 0.3rem 1rem;
-  border-block: 2px solid;
-  white-space: nowrap;
-}
-.mx-called strong {
-  font: 800 1.5rem/1 var(--bl-display);
-}
-
 .mx-now section + section {
   margin-top: 0.9rem;
 }
@@ -2389,10 +2398,6 @@ ol.fx-list li:not(:has(*))::before {
 }
 .fx-page section > p + .fx-actions {
   margin: 0.6rem 0;
-}
-.mx-goal {
-  width: max-content;
-  max-width: 96%;
 }
 .mx-break ul {
   margin: 0;

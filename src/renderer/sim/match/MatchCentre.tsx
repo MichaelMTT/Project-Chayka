@@ -27,7 +27,7 @@ import { Bench } from "./Bench";
 import { changesOf, say, sheetNow, unitOn } from "./orders.mts";
 import { Coach } from "./Coach";
 import type { MatchController } from "./controller.mts";
-import { modeNames, modes, speeds, stepSpeed } from "./playback.mts";
+import { goalNumber, modeNames, modes, speeds, stepSpeed } from "./playback.mts";
 import { rememberPlayback } from "./preferences.mts";
 import { leaving } from "./pose.mts";
 import { cameras, defaultView, Rink, type View } from "./Rink";
@@ -166,8 +166,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
             <Rink match={match} view={view} />
             {match.replay && <div className="mx-tag">Replay</div>}
             {match.waiting && <div className="mx-tag">Simulating</div>}
-            {match.goal && !match.replay && <Goal event={match.goal.event} setup={setup} />}
-            {!match.goal && <Called events={events} setup={setup} match={match} />}
+            <EventCard events={events} setup={setup} match={match} />
             {match.intermission && (
               <Break
                 match={match}
@@ -408,26 +407,61 @@ function Timeline({
     </div>
   );
 }
-function Goal({ event, setup }: { event: MatchEvent; setup: MatchSetup }) {
-  const t = setup.teams[event.side === "home" ? 0 : 1];
-  const name = (id: string) => t.players.find((p) => p.id === id);
-  const p = name(event.player!);
+/** Use only events visible at the playhead, even when the tape is buffered ahead. */
+export function EventCard({
+  events,
+  setup,
+  match,
+}: {
+  events: MatchEvent[];
+  setup: MatchSetup;
+  match: MatchController;
+}) {
   const face = useFace();
+  const replay = match.replay;
+  const event = replay
+    ? events.find((e) => e.id === replay.event.id)
+    : (match.goal?.event ?? events.filter((e) => e.type === "penalty" || e.type === "goal").at(-1));
+  if (!event?.side || event.t > match.time) return null;
+  const goal = event.type === "goal";
+  if (
+    goal
+      ? !replay && !match.goal
+      : event.type !== "penalty" || event.t < match.time - 3 * (replay?.speed ?? match.speed)
+  )
+    return null;
+  const team = setup.teams[event.side === "home" ? 0 : 1];
+  const find = (id: string) => team.players.find((p) => p.id === id);
+  const player = event.player ? find(event.player) : undefined;
+  const count = goal ? goalNumber(events, event) : 0;
+  const action = goal ? (count === 3 ? "Hat trick" : "Goal") : "Penalty";
+  const detail = goal
+    ? event.assists?.length
+      ? "From " + event.assists.map((id) => last(find(id)?.name) || "Unknown").join(" and ")
+      : "Unassisted"
+    : [event.infraction, event.minutes && `${event.minutes} min`].filter(Boolean).join(" · ");
   return (
-    <div className="mx-goal" style={{ background: t.colors.field, borderColor: t.colors.trim }}>
-      {p && face(p, 64)}
-      <strong>Goal</strong>
-      <div>
+    <div
+      className={goal ? "mx-goal" : "mx-called"}
+      data-hat-trick={count === 3 || undefined}
+      data-replay={replay ? "yes" : undefined}
+      style={{ backgroundColor: team.colors.field, borderColor: team.colors.trim }}
+      role={replay ? undefined : "status"}
+      aria-atomic="true"
+    >
+      {player && face(player, 48)}
+      <strong>{action}</strong>
+      <div className="mx-event-player">
         <b>
-          {p?.number} {p?.name}
+          {team.short}
+          {player && ` #${player.number} ${player.name}`}
         </b>
         <span>
-          {event.assists?.length
-            ? "From " + event.assists.map((a) => last(name(a)?.name)).join(" and ")
-            : "Unassisted"}
+          {count > 1 && `${count} goals · `}
+          {detail}
         </span>
       </div>
-      <em>{skaters(event.strength ?? "")}</em>
+      {goal && event.strength && <em>{skaters(event.strength)}</em>}
     </div>
   );
 }
@@ -438,35 +472,6 @@ function useFace() {
     const who = people?.[p.id];
     return who?.name === p.name ? <Face p={who} size={size} /> : null;
   };
-}
-/** A penalty, for about three seconds at any speed */
-function Called({
-  events,
-  setup,
-  match,
-}: {
-  events: MatchEvent[];
-  setup: MatchSetup;
-  match: MatchController;
-}) {
-  const from = match.time - 3 * (match.replay?.speed ?? match.speed);
-  const e = events.filter((x) => x.type === "penalty" || x.type === "goal").at(-1);
-  // Play has moved on once a goal came after it.
-  if (!e?.side || e.type !== "penalty" || e.t < from) return null;
-  const t = setup.teams[e.side === "home" ? 0 : 1];
-  return (
-    <div
-      className="mx-called"
-      style={{ background: t.colors.field, borderColor: t.colors.trim }}
-      role="status"
-    >
-      <strong>Penalty</strong>
-      <span>
-        {t.short} {last(t.players.find((p) => p.id === e.player)?.name)}, {e.infraction}
-        {e.minutes ? `, ${e.minutes} minutes` : ""}
-      </span>
-    </div>
-  );
 }
 function Penalties({
   state,
