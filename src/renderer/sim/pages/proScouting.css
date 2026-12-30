@@ -48,21 +48,21 @@
 #root .pro-face .fx-face {
   display: block;
 }
-#root .pro-face > small {
+#root .pro-avatar {
   display: none;
 }
-#root .pro-face:has(canvas[data-drawn]) > small {
+#root .pro-face:has(canvas),
+#root .pro-face :is(.fx-badge:has(canvas), canvas) {
+  border-radius: 0.6rem;
+}
+#root .pro-summary:has(canvas[data-drawn]) .pro-avatar {
+  display: inline;
+}
+#root .pro-detail:has(canvas[data-drawn]) .pro-avatar {
   display: block;
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 0.03rem 0 0.18rem;
-  text-align: center;
-  font-size: 0.65rem;
-  line-height: 1.05;
-  color: white;
-  background: #0b1d30e8;
+  font-size: 0.84rem;
+  font-weight: 450;
+  margin-top: 0.25rem;
 }
 #root button.pro-detail {
   font-size: 1.25rem;

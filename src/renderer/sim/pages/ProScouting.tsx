@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ageOf, clubOf, money, shortDate } from "../franchise/core.mts";
 import { clock } from "../franchise/records.mts";
 import {
@@ -17,7 +17,7 @@ import { act, openPlayer, propose, useFranchise } from "../ui/store";
 import { Table } from "../ui/Table";
 import { Badge } from "../ui/PlayerCard";
 import { DrawnFace } from "../ui/DrawnFace";
-import { portraitOf } from "../franchise/people.mts";
+import { portraitOf, suitFor } from "../franchise/people.mts";
 import { lookOf } from "../franchise/look.mts";
 import "./proScouting.css";
 
@@ -25,43 +25,20 @@ import "./proScouting.css";
  * real photo, visibly label a synthetic placeholder. Never treat it as a match. */
 function ScoutFace({ l, p }: { l: League; p: Player }) {
   const club = clubOf(l, p.clubId!);
-  // Repaint cached thumbnails when the game scales the row. Electron can
-  // otherwise present a blank canvas after changing the UI scale.
-  const box = useRef<HTMLSpanElement>(null);
-  const [size, setSize] = useState(0);
-  useLayoutEffect(() => {
-    const el = box.current!;
-    let width = el.clientWidth;
-    const resize = new ResizeObserver(() => {
-      if (el.clientWidth === width) return;
-      width = el.clientWidth;
-      if (el.querySelector("canvas")) setSize(width);
-    });
-    resize.observe(el);
-    return () => resize.disconnect();
-  }, []);
+  const seed = "pro avatar " + l.config.seed + " " + p.id;
   return (
-    <span className="pro-face" ref={box}>
-      <span className="pro-crop" key={size}>
+    <span className="pro-face">
+      <span className="pro-crop">
         {portraitOf(l, p) ? (
           <Badge l={l} p={p} />
         ) : (
           <Face l={l} p={p} size={64}>
-            <DrawnFace
-              of={{
-                look: lookOf("pro avatar " + l.config.seed + " " + p.id, "Team sweater"),
-                age: ageOf(l, p),
-                field: club.field,
-                trim: club.trim,
-              }}
-              size={64}
-            >
+            <DrawnFace of={{ look: lookOf(seed), age: ageOf(l, p), ...suitFor(seed) }} size={64}>
               <Crest club={club} size={40} />
             </DrawnFace>
           </Face>
         )}
       </span>
-      <small title="Generated placeholder, not a photograph">Avatar</small>
     </span>
   );
 }
@@ -179,6 +156,7 @@ export function ProScouting({ l }: { l: League }) {
                       <strong title={p.name}>{p.name}</strong>
                       <small>
                         Age {ageOf(l, p)} · {r.games} GP
+                        <span className="pro-avatar"> · Avatar</span>
                       </small>
                       <small>
                         {seen
@@ -238,7 +216,10 @@ export function ProScouting({ l }: { l: League }) {
               title={"Open profile of " + row.name}
             >
               <ScoutFace l={l} p={l.players[row.id]} />
-              <strong>{row.name}</strong>
+              <strong>
+                {row.name}
+                <small className="pro-avatar">Generated avatar</small>
+              </strong>
             </button>
             <p>
               {clubOf(l, row.teamId).short} · {row.position} · {row.shot === "R" ? "Right" : "Left"}{" "}
