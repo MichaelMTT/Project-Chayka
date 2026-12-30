@@ -162,3 +162,56 @@ test("season resets, career carries forward and milestones never repeat", async 
     l.recordBook.events.some((e) => e.text.includes("single-season") && e.kind === "broken"),
   );
 });
+test("499 plus two goals clears a 500 franchise and league high in one official story on this timeline", async () => {
+  const { l, x, p, q, play, home, away, marks } = await fixture();
+  const { feed } = await import(root + "franchise/social.mts");
+  for (const [player, g] of [
+    [p, 499],
+    [q, 500],
+  ]) {
+    player.career.push({ ...x.blank(l.season - 1, false, home), gp: 750, g, a: 80 });
+    player.served = { [home]: { from: l.season - 10, n: 10, g, a: 80, w: 0, no: player.number } };
+  }
+  l.legacy = {
+    numbers: [],
+    records: {
+      [home]: {
+        season: {},
+        career: {
+          g: [{ id: q.id, name: q.name, value: 500, from: l.season - 10, to: l.season - 1 }],
+        },
+      },
+    },
+  };
+  const backup = JSON.stringify(l);
+  const g = play(p, 2);
+  const facts = l.recordBook.events.filter((e) => e.gameId === g.id);
+  assert.equal(
+    facts.filter((e) => e.kind === "milestone" && e.text.includes("500 regular-season goals"))
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    facts
+      .filter((e) => e.kind === "broken" && e.text.includes("for goals"))
+      .map((e) => e.scope)
+      .sort(),
+    ["club", "league"],
+  );
+  assert.equal(marks(home, "career", "g")[0].value, 501);
+  const get = (state) => feed(state).filter((e) => e.id === "records-" + g.id);
+  const posts = get(l);
+  assert.equal(posts.length, 1);
+  assert.match(posts[0].text, /500 regular-season goals/);
+  assert.match(posts[0].text, /501/);
+  assert.match(posts[0].text, /franchise/);
+  assert.ok(feed(l).filter((e) => e.gameId === g.id).length <= 2);
+  assert.deepEqual(get(x.checkLeague(JSON.parse(JSON.stringify(l)))), posts);
+  assert.deepEqual(get(x.checkLeague(JSON.parse(backup))), []);
+  p.clubId = away;
+  assert.deepEqual(get(l)[0].clubs, [home]);
+  assert.deepEqual(get(l)[0].text, posts[0].text);
+  const damaged = structuredClone(l);
+  damaged.recordBook.current = { bad: null };
+  assert.throws(() => x.checkLeague(damaged), /record book/);
+});

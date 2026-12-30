@@ -1,7 +1,7 @@
 import { addDays, clubName, clubOf, daysBetween, money, parseMoney } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { trait } from "./form.mts";
-import type { RecordEvent } from "./recordBook.mts";
+import { headlines, type RecordEvent } from "./recordBook.mts";
 import { tabulate } from "./records.mts";
 import type { Subject } from "./subjects.mts";
 import type { Club, Game, League, Player, Rumor } from "./types.mts";
@@ -1607,6 +1607,7 @@ function recordPosts(l: League, since: string, add: (d: Draft) => void) {
   }
   for (const [gameId, events] of grouped) {
     events.sort((a, b) => recordWeight(b) - recordWeight(a) || a.id.localeCompare(b.id));
+    const lines = [...new Set(headlines(events).map((e) => e.text))];
     const first = events[0];
     const teams = [...new Set(events.map((e) => e.clubId))];
     const league = teams.length > 1 || events.some((e) => e.scope === "league");
@@ -1619,7 +1620,11 @@ function recordPosts(l: League, since: string, add: (d: Draft) => void) {
       playerId: first.playerId,
       who: league ? office : clubVoice(clubs.get(first.clubId)!),
       weight: recordWeight(first),
-      text: [...new Set(events.map((e) => e.text))].join(" "),
+      text:
+        lines.slice(0, 3).join(" ") +
+        (lines.length > 3
+          ? " Find " + (lines.length - 3) + " more highlights in the record book."
+          : ""),
       thread: [
         {
           who: archive,

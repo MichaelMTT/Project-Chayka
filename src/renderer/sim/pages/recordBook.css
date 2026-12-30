@@ -41,6 +41,8 @@
   padding: 0.8rem;
 }
 #root .record-category ol {
+  max-height: 21rem;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;

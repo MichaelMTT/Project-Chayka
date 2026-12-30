@@ -29,6 +29,7 @@ export type RecordEvent = {
   scope: "league" | "club";
   kind: "milestone" | "broken" | "tied";
   text: string;
+  performance?: string;
 };
 type Counts = { from: number; g: number; a: number; w: number; gp: number; so: number };
 type Table = Record<string, Counts>;
@@ -107,7 +108,10 @@ function seed(l: League): RecordLedger {
     partial: !!(
       l.history.length ||
       Object.keys(l.stats).length ||
-      Object.keys(l.playoffStats).length
+      Object.keys(l.playoffStats).length ||
+      Object.values(l.players).some(
+        (p) => p.career.length || p.totals?.regular || p.totals?.playoffs,
+      )
     ),
     season: l.season,
     current: {},
@@ -202,8 +206,10 @@ export function beforeRecords(l: League, game: Game, r: MatchReport) {
   const before = new Map<string, number>();
   for (const id of Object.keys(r.final.players))
     if (l.players[id]?.position === "G") before.set(id, stats[id]?.so ?? 0);
+  let filed = false;
   return () => {
-    if (!game.result || l.level) return;
+    if (filed || !game.result || l.level) return;
+    filed = true;
     l.recordBook = b;
     if (l.season !== b.season) {
       b.current = {};
@@ -283,7 +289,7 @@ export function beforeRecords(l: League, game: Game, r: MatchReport) {
                   playoffs: po,
                   scope: "league",
                   kind: "milestone",
-                  text: `${p.name} (${short}) reached ${threshold} regular-season ${labels[k].toLowerCase()} in this career.`,
+                  text: `${p.name} (${short}) reached ${threshold} regular-season ${k === "gp" ? "games" : labels[k].toLowerCase()}.`,
                 });
               }
           }
@@ -300,7 +306,7 @@ export function beforeRecords(l: League, game: Game, r: MatchReport) {
       const short = l.clubs.find((c) => c.id === clubId)!.short;
       const category =
         span === "game" ? "single-game" : span === "season" ? "single-season" : "career";
-      const subject = team ? short : "league";
+      const subject = team ? "franchise" : "league";
       events.push({
         id: [l.season, game.id, m.id, span, k, team ? clubId : "league"].join("-"),
         date: game.date,
@@ -310,13 +316,14 @@ export function beforeRecords(l: League, game: Game, r: MatchReport) {
         playoffs: po,
         scope: team ? "club" : "league",
         kind,
-        text: `${m.name} (${short}) ${kind === "tied" ? "tied" : "broke"} the ${subject} ${po ? "playoff" : "regular-season"} ${category} record for ${labels[k].toLowerCase()} on file with ${m.value}${kind === "broken" ? " (previously " + old.value + ")" : ""}.`,
+        performance: [m.id, span, k].join("-"),
+        text: `${m.name} (${short}) ${kind === "tied" ? "tied" : "broke"} the ${subject} ${po ? "playoff" : "regular-season"} ${category} record for ${labels[k].toLowerCase()} with ${m.value}${kind === "broken" ? " (previously " + old.value + ")" : ""}.`,
       });
     }
     if (!events.length) return;
     b.events.unshift(...events);
     b.events.length = Math.min(b.events.length, 256);
-    const mine = events.filter((e) => e.clubId === l.user);
+    const mine = headlines(events.filter((e) => e.clubId === l.user));
     if (mine.length) {
       // As for development letters, leave serial (future player and trade IDs) untouched.
       l.news.unshift({
@@ -329,12 +336,32 @@ export function beforeRecords(l: League, game: Game, r: MatchReport) {
             .slice(0, 3)
             .map((e) => e.text)
             .join(" ") +
-          (mine.length > 3 ? " See History → Records for all " + mine.length + " highlights." : ""),
+          (mine.length > 3 ? " See History > Records for all " + mine.length + " highlights." : ""),
         playerId: mine[0].playerId,
       });
       l.news.length = Math.min(l.news.length, 250);
     }
   };
+}
+/** A league and club high for the same performance need only one headline. */
+export function headlines(events: RecordEvent[]) {
+  const pair = (e: RecordEvent) => [e.performance, e.kind].join("/");
+  const clubs = new Set(events.filter((e) => e.performance && e.scope === "club").map(pair));
+  const league = new Set(events.filter((e) => e.performance && e.scope === "league").map(pair));
+  return events.flatMap((e) => {
+    if (!e.performance) return [e];
+    if (e.scope === "club") return league.has(pair(e)) ? [] : [e];
+    if (!clubs.has(pair(e))) return [e];
+    return [
+      {
+        ...e,
+        text: e.text
+          .replace("the league ", "the league and franchise ")
+          .replace(/record for/, "records for")
+          .replace(/ \(previously [0-9]+\)/, ""),
+      },
+    ];
+  });
 }
 export function recordBook(l: League, clubId: string | null, span: Span, playoffs: boolean) {
   const b = l.recordBook ?? seed(l),
@@ -352,7 +379,17 @@ export function recordBook(l: League, clubId: string | null, span: Span, playoff
       (e) =>
         e.date <= l.date &&
         e.playoffs === playoffs &&
-        (clubId === null ? e.scope === "league" : e.clubId === clubId),
+        (clubId === null
+          ? e.scope === "league"
+          : e.clubId === clubId &&
+            (e.scope === "club" ||
+              !e.performance ||
+              !b.events.some(
+                (other) =>
+                  other.scope === "club" &&
+                  other.gameId === e.gameId &&
+                  other.performance === e.performance,
+              ))),
     ),
   };
 }
