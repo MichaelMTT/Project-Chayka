@@ -1,12 +1,8 @@
 import { seasonDates } from "./create.mts";
-import { jobScope, type Employment } from "./employment.mts";
+import { jobScope } from "./employment.mts";
 import type { League } from "./types.mts";
 
 export type CareerTenure = Readonly<{ clubId: string; fromSeason: number }>;
-
-type TenuredLeague = League & {
-  employment?: { jobs: Employment; starts: readonly number[] };
-};
 
 export const earliestCreditSeason = (l: League) =>
   l.history.reduce((year, h) => Math.min(year, h.year), l.config.startYear);
@@ -18,7 +14,7 @@ export function tenureAt(tenures: readonly CareerTenure[], season: number) {
 }
 
 /** Undefined preserves single-club careers. Null means the saved timeline cannot support credit. */
-export function careerTenures(l: TenuredLeague): CareerTenure[] | null | undefined {
+export function careerTenures(l: League): CareerTenure[] | null | undefined {
   const employment = l.employment;
   if (employment === undefined) return undefined;
   if (!employment || !Array.isArray(employment.starts) || !jobScope(l, employment.jobs))

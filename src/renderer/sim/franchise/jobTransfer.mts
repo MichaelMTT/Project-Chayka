@@ -1,3 +1,4 @@
+import { careerTenures, earliestCreditSeason } from "./tenureCredit.mts";
 import { validOffers } from "./offers.mts";
 import { legacySlot } from "./careerIdentity.mts";
 import { seasonDates } from "./create.mts";
@@ -35,7 +36,7 @@ const appointmentId = (l: League, revision: number, season: number, clubId: stri
   [l.id, l.gm!.id, revision, season, clubId].join("/");
 function original(l: League): EmploymentFile | undefined {
   if (l.level || l.coach || l.scenario || legacySlot(l.id) || !validGM(l.gm)) return;
-  const start = Math.min(l.config.startYear, ...l.history.map((s) => s.year));
+  const start = earliestCreditSeason(l);
   const jobs: Employment = {
     version: 1,
     careerId: l.id,
@@ -86,26 +87,20 @@ export function validEmploymentFile(l: League) {
   if (
     !state ||
     state.version !== 1 ||
-    !jobScope(l, state.jobs)?.clubId ||
+    !careerTenures(l) ||
     l.scenario ||
     !Array.isArray(state.starts) ||
     !Array.isArray(state.files)
   )
     return false;
   const a = state.jobs.appointments;
-  const initial = original(l);
   if (
-    !initial ||
-    state.starts.length !== a.length ||
-    state.starts[0] !== initial.starts[0] ||
-    state.starts.some(
-      (year, i) =>
-        !Number.isInteger(year) ||
-        year > l.season ||
-        !a[i].clubId ||
-        a[i].id !== (i ? appointmentId(l, i, year - 1, a[i].clubId) : "initial-" + a[i].clubId) ||
-        (i > 0 && year <= state.starts[i - 1]) ||
-        a[i].date !== (i ? seasonDates(year - 1).camp : seasonDates(year).open),
+    a.some(
+      (appointment, i) =>
+        appointment.id !==
+        (i
+          ? appointmentId(l, i, state.starts[i] - 1, appointment.clubId)
+          : "initial-" + appointment.clubId),
     )
   )
     return false;

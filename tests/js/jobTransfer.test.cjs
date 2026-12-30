@@ -147,6 +147,11 @@ test("A to B to A across camp, reload and fresh permission boundaries", async ()
   const invited = x.issueInvitation(l),
     first = invited.employment.offer;
   const before = structuredClone(invited);
+  const signed = l.staff
+    .filter((s) => s.clubId === b)
+    .map((s) => [s.id, s.salary, s.years, s.role]);
+  const { careerSnapshot, isCareerSnapshot } = await import(root + "careerMetrics.mts");
+  const original = careerSnapshot(invited);
   const accept = x.reviewInvitation(invited);
   assert.throws(() => accept(reopen(x, invited)), /current owner/);
   const next = accept(invited);
@@ -168,7 +173,16 @@ test("A to B to A across camp, reload and fresh permission boundaries", async ()
   assert.ok(!next.news.some((n) => n.title === "A only"));
   assert.equal(x.clubOf(next, a).goalieRest, undefined);
   assert.ok(!x.holdsPost(next, next.employment.jobs, first.scope, a));
+  for (const [id, pay, years, role] of signed) {
+    const staff = next.staff.find((s) => s.id === id);
+    assert.deepEqual([staff.clubId, staff.salary, staff.years, staff.role], [b, pay, years, role]);
+  }
   const saved = reopen(x, next);
+  const board = careerSnapshot(saved, original);
+  assert.ok(isCareerSnapshot(board));
+  assert.equal(board.seasons[1].clubId, a);
+  assert.equal(board.seasons[1].champion, true);
+  assert.equal(board.seasons[0].clubId, b);
   assert.throws(() => x.acceptInvitation(saved, first.id));
   summer(saved, a);
   saved.office.trust = 37;
@@ -176,6 +190,16 @@ test("A to B to A across camp, reload and fresh permission boundaries", async ()
   const second = back.employment.offer;
   const again = reopen(x, x.acceptInvitation(back, second.id));
   assert.equal(again.user, a);
+  const returned = careerSnapshot(again, board);
+  assert.ok(isCareerSnapshot(returned));
+  assert.deepEqual(
+    returned.seasons.map((s) => [s.clubId, s.champion]),
+    [
+      [a, false],
+      [b, true],
+      [a, true],
+    ],
+  );
   assert.ok(!x.holdsPost(again, invited.employment.jobs, first.scope, a));
   assert.deepEqual(x.privateTradeReports(again, invited.employment.jobs, first.scope), []);
   assert.throws(() => accept(again), /current owner/);
