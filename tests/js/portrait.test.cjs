@@ -51,10 +51,11 @@ test("#222 prospects keep their faces through reload, promotion and staff servic
   assert.deepEqual(x.staffPortrait(l, { ...member, playerId: p.id }), photo);
   const palette = Object.values(l.players).map((q) => {
     const portrait = x.portraitOf(l, q);
-    assert.equal(portrait.look.wears, "Suit");
+    const wears = q.contract && ["club", "minors"].includes(q.status) ? "Team sweater" : "Suit";
+    assert.equal(portrait.look.wears, wears);
     const seed = l.config.seed + " " + q.id;
     const old = x.aged(x.lookOf(seed, "Team sweater"), portrait.age, seed);
-    assert.deepEqual(portrait.look, { ...old, wears: "Suit" });
+    assert.deepEqual(portrait.look, { ...old, wears });
     return [portrait.field, portrait.shirt, portrait.trim];
   });
   for (const column of [0, 1, 2]) assert.ok(new Set(palette.map((p) => p[column])).size >= 3);
@@ -62,6 +63,40 @@ test("#222 prospects keep their faces through reload, promotion and staff servic
   assert.equal(x.staffPortrait(l, { ...member, real: true }), null);
   assert.equal(x.portraitOf({ ...l, source: { kind: "import" } }, p), null);
   assert.equal(l.rng, copy.rng);
+});
+test("player sweaters follow pro assignments, not rights, staff jobs or subsequent trades", async () => {
+  const x = await load(),
+    l = make(x),
+    [club, other] = l.clubs;
+  Object.assign(club, { city: "Anaheim", nickname: "Ducks", field: "#ab1234", trim: "#ffcc11" });
+  const p = Object.values(l.players).find(
+    (p) => p.status === "club" && p.contract && p.clubId === club.id,
+  );
+  const nhl = x.portraitOf(l, p);
+  assert.equal(nhl.field, club.field);
+  assert.equal(nhl.trim, club.trim);
+  const farm = { ...p, status: "minors" };
+  const assigned = { ...l, players: { ...l.players, [p.id]: farm } };
+  const ahl = x.portraitOf(assigned, farm);
+  assert.equal(ahl.field, "#244aac");
+  assert.equal(ahl.trim, "#f47a38");
+  assert.deepEqual(ahl.look, nhl.look);
+  const v = x.affiliateView(assigned);
+  assert.deepEqual(x.portraitOf(v, v.players[p.id]), ahl);
+  const moved = { ...p, clubId: other.id };
+  assert.equal(x.portraitOf(l, moved).field, other.field);
+  assert.deepEqual(x.portraitOf(l, moved, { field: club.field, trim: club.trim }), nhl);
+  for (const status of ["rights", "pool", "retired", "free"]) {
+    const off = x.portraitOf(l, {
+      ...p,
+      status,
+      abroad: { team: "Bergtal Falcons", season: l.season, version: 1 },
+    });
+    assert.deepEqual(off.look, { ...nhl.look, wears: "Suit" });
+  }
+  assert.equal(x.staffPortrait(l, { ...l.staff[0], playerId: p.id }).look.wears, "Suit");
+  assert.equal(x.portraitOf(l, { ...p, real: true }, ahl), null);
+  assert.deepEqual(x.portraitOf(l, p), nhl);
 });
 test("#222 creator restores the custom look, observes birthdays and rejects damaged edits", async () => {
   const x = await load(),

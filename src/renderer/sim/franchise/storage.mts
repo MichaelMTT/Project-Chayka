@@ -605,6 +605,42 @@ export function checkLeague(v: unknown): League {
       ![o.past, o.goals, o.reviews, o.home].every(Array.isArray))
   )
     fail("The finances are damaged.");
+  if (l.recordBook) {
+    const b = l.recordBook;
+    const table = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x);
+    if (
+      !table(b.current) ||
+      !table(b.career) ||
+      !table(b.lists) ||
+      [b.current, b.career].some((rows) =>
+        Object.values(rows).some(
+          (r) => !r || ![r.from, r.g, r.a, r.gp, r.so, r.w].every(Number.isInteger),
+        ),
+      ) ||
+      !Number.isInteger(b.season) ||
+      typeof b.start !== "string" ||
+      !Array.isArray(b.events) ||
+      b.events.some(
+        (e) =>
+          !e ||
+          typeof e.text !== "string" ||
+          !["club", "league"].includes(e.scope) ||
+          !["broken", "tied", "milestone"].includes(e.kind) ||
+          typeof e.playoffs !== "boolean" ||
+          typeof e.gameId !== "string" ||
+          typeof e.clubId !== "string" ||
+          typeof e.playerId !== "string" ||
+          typeof e.id !== "string" ||
+          typeof e.date !== "string",
+      ) ||
+      Object.values(b.lists).some(
+        (a) =>
+          !Array.isArray(a) ||
+          a.some((m) => !m || typeof m.id !== "string" || !Number.isFinite(m.value)),
+      )
+    )
+      fail("The record book is damaged.");
+  }
   if (l.legacy && (!l.legacy.records || !Array.isArray(l.legacy.numbers)))
     fail("The records are damaged.");
   if (
