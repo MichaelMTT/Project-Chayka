@@ -21,6 +21,8 @@ import { setupFor } from "../franchise/lines.mts";
 import { archive, verify } from "../franchise/replay.mts";
 import { backupDue, type BackupInfo } from "../franchise/backups.mts";
 import {
+  appointment,
+  commitInvitation,
   backUp,
   deleteLeague,
   listBackups,
@@ -147,7 +149,19 @@ export const askFirst = (
   ask: Ask,
   origin = document.activeElement instanceof HTMLElement ? document.activeElement : null,
 ) => {
-  set({ ask: { ...ask, origin }, error: "", note: "" });
+  if (changing) return;
+  const shown = get().league;
+  set({
+    ask: {
+      ...ask,
+      origin,
+      run: () => {
+        if (!changing && get().league === shown) return ask.run();
+      },
+    },
+    error: "",
+    note: "",
+  });
   window.scrollTo(0, 0);
 };
 export const fail = (e: unknown) => set({ error: message(e) });
@@ -442,6 +456,57 @@ export const useTab = <T extends string>(page: string, list: readonly T[]) => {
   ] as const;
 };
 
+// A transfer owns the renderer from the first click to the next boot. The
+// incoming club is never passed to callbacks mounted for the previous club.
+let changing = false;
+export async function changeClub(shown: League, id: string) {
+  const state = get();
+  if (
+    changing ||
+    state.league !== shown ||
+    state.busy ||
+    state.open ||
+    state.ask ||
+    opening ||
+    shown.employment?.offer?.id !== id
+  )
+    return false;
+  changing = true;
+  set({ busy: "Changing clubs", error: "", note: "" });
+  try {
+    if ((saving && !(await saving)) || get().saveStatus !== "Saved" || get().league !== shown)
+      throw Error("Save this career successfully before changing clubs.");
+    await commitInvitation(shown, id);
+  } catch (e) {
+    changing = false;
+    set({
+      busy: "",
+      error: "The change was cancelled. Your current job is unchanged. " + message(e),
+    });
+    return false;
+  }
+  // Deliberately do not unfreeze here. Even if navigation fails, no pending
+  // command can reach or overwrite the new appointment.
+  set({
+    league: null,
+    open: null,
+    player: null,
+    game: null,
+    trail: [],
+    draft: null,
+    ask: null,
+    alerts: [],
+    moment: null,
+    recap: null,
+    tab: {},
+    restoring: undefined,
+    reviewedExtensions: undefined,
+    busy: "Returning to menu",
+  });
+  window.location.reload();
+  return true;
+}
+
 // Saves run one after another, and only the newest waiting one is kept.
 let saving: Promise<boolean> | null = null,
   waiting: League | null = null;
@@ -454,6 +519,7 @@ async function keepCopy(l: League) {
   newest.set(l.id, l);
 }
 function store(l: League) {
+  if (changing || get().league !== l) return Promise.resolve(false);
   waiting = l;
   set({ saveStatus: "Saving" });
   saving ??= (async () => {
@@ -463,10 +529,13 @@ function store(l: League) {
       waiting = null;
       try {
         ok = false;
+        if (get().league !== next) continue;
         await saveLeague(next);
+        if (get().league !== next) continue;
         ok = true;
         await keepCopy(next).catch((e) => console.warn("No backup was made.", e));
       } catch (e) {
+        if (get().league !== next) continue;
         set({
           error:
             "The career could not be saved. Export it from Settings to keep your progress. " +
@@ -487,15 +556,22 @@ export async function saveNow() {
   if (ok && get().league === league) set({ error: "", note: "Career saved." });
 }
 export function use(l: League) {
+  return !get().busy && publish(l);
+}
+function publish(l: League) {
+  const current = get().league;
+  if (changing || !current || l.level || appointment(l) !== appointment(current)) return false;
   set({ league: l });
-  store(l);
+  void store(l);
+  return true;
 }
 /** Runs one change to the career. Shows the reason when it is not allowed. */
 export function act(edit: (l: League) => League, note = "") {
   const { league, busy } = get();
-  if (!league || busy) return false;
+  if (changing || !league || busy) return false;
   try {
-    use(edit(league));
+    const n = edit(league);
+    if (get().league !== league || !use(n)) return false;
     set({ error: "", note });
     return true;
   } catch (e) {
@@ -505,10 +581,18 @@ export function act(edit: (l: League) => League, note = "") {
 }
 /** A change to lines, tactics or ice time of the club a page shows: the user's own or its affiliate */
 export const coach = (l: League, edit: (l: League) => League, note = "") =>
+  !!get().league &&
+  appointment(l) === appointment(get().league!) &&
   act((n) => (l.level ? throughAffiliate(n, edit) : edit(n)), note);
 export function enter(l: League) {
-  use(l);
+  if (changing || get().league) return;
   set({
+    league: l,
+    ask: null,
+    alerts: [],
+    reviewedExtensions: undefined,
+    restoring: undefined,
+    moment: null,
     page: "Home",
     player: null,
     game: null,
@@ -520,11 +604,21 @@ export function enter(l: League) {
     note: "",
     open: null,
   });
+  void store(l);
 }
 export async function leave() {
+  if (changing || get().busy) return;
+  const shown = get().league;
   await saving;
+  if (changing || get().league !== shown) return;
   set({
     league: null,
+    ask: null,
+    alerts: [],
+    reviewedExtensions: undefined,
+    restoring: undefined,
+    moment: null,
+    tab: {},
     player: null,
     game: null,
     trail: [],
@@ -537,19 +631,31 @@ export async function leave() {
 }
 /** Goes back to an earlier copy. The career as it was before is kept as a backup too. */
 export async function goBackTo(key: string) {
-  await saving;
+  if (changing || get().busy) return;
+  const previous = get().league;
+  set({ busy: "Restoring" });
   try {
+    if (saving && !(await saving)) throw Error("Save before restoring.");
     const l = await restore(key);
+    if (previous && appointment(previous) !== appointment(l)) {
+      changing = true;
+      window.location.reload();
+      return;
+    }
+    set({ league: null });
     newest.set(l.id, l);
     enter(l);
     set({ note: `Restored from ${longDate(l.date)}.` });
   } catch (e) {
     fail(e);
+  } finally {
+    if (!changing) set({ busy: "" });
   }
 }
 export async function remove(id: string) {
+  if (changing || get().league) return;
   await saving;
-  await deleteLeague(id);
+  if (!changing && !get().league) await deleteLeague(id);
 }
 
 let stop = false;
@@ -574,7 +680,7 @@ export async function moveOn(target: Target) {
       () => stop,
       (l, game, setup, report) => kept.push(archive(l, game, setup, [], report)),
     );
-    use(r.league);
+    if (changing || get().league !== league || !publish(r.league)) return;
     set({ note: r.note });
     try {
       for (const a of kept) await saveGame(a);
@@ -589,7 +695,7 @@ export async function moveOn(target: Target) {
 }
 let opening = false;
 async function start(make: () => Promise<Open>) {
-  if (opening) return;
+  if (changing || opening || get().busy) return;
   opening = true;
   set({ busy: "Opening the game", error: "" });
   try {
@@ -635,7 +741,7 @@ export async function finishGame() {
   } catch (e) {
     set({ error: "The result is saved, but not the replay. " + message(e) });
   } finally {
-    recapped(league, next!);
+    if (!changing && get().league === next) recapped(league, next!);
   }
 }
 /** Runs a stored game again, and refuses to show it unless it is the same game. */

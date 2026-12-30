@@ -3,7 +3,7 @@ import { clubTradeReports } from "./clubHistory.mts";
 import { validGM } from "./managers.mts";
 import type { League } from "./types.mts";
 
-// Proposed facts for a future transition transaction. Never attached to a live League.
+// Voluntary camp appointments may be persisted. A dismissal is still preview-only.
 // A null appointment records dismissal. The event order disambiguates same-day changes.
 type Appointment = Readonly<{ id: string; date: string; clubId: string | null }>;
 export type Employment = Readonly<{
@@ -46,6 +46,7 @@ const key = (id: string) => typeof id === "string" && !!id.trim();
 export function jobScope(l: League, jobs: Employment): JobScope | null {
   if (
     !jobs ||
+    (l.employment !== undefined && (l.employment?.version !== 1 || l.employment.jobs !== jobs)) ||
     jobs.version !== 1 ||
     !Array.isArray(jobs.appointments) ||
     !jobs.appointments.length ||
