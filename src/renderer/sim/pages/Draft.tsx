@@ -29,7 +29,7 @@ export function Draft({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Draft"
+        title="Scouting & Draft"
         note={
           clock && l.picks.find((k) => k.id === clock.pickId)?.openingHold
             ? openingHoldNote

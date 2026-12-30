@@ -36,7 +36,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Front office"
+        title="Front Office"
         tabs={tabs}
         note={
           m
@@ -168,8 +168,8 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                   </p>
                 )}
                 <p>
-                  Ambition sets the sporting goal. Patience softens losses. Spending sets the base
-                  staff budget. Involvement sets the cost of a counter.
+                  Ambition sets the team's performance goal. Patience softens losses. Spending sets
+                  the base staff budget. Involvement sets the cost of a counter.
                 </p>
                 <p>
                   Close finishes earn partial credit. Winning the championship adds 20 trust. Your

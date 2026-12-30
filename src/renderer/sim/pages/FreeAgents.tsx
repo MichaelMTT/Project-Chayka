@@ -32,7 +32,7 @@ export function FreeAgents({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Free agents"
+        title="Free Agents & Waivers"
         note={`${money(cap.space)} cap space, ${cap.count} of ${l.config.roster} players`}
         tabs={
           <Tabs

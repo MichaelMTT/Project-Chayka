@@ -111,7 +111,7 @@ function Talks({
             />
             {posts(s).length > 1 && (
               <Pick
-                label="Post"
+                label="Role"
                 value={terms.role}
                 list={posts(s)}
                 onChange={(role) => setTerms(asks(s, role))}
@@ -232,7 +232,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
     {
       key: "does",
       label: "Against the one you have",
-      title: `What changes if this person takes over. An empty post counts as a rating of ${STAND_IN}.`,
+      title: `What changes if this person takes over. A vacant role counts as a rating of ${STAND_IN}.`,
       text: true,
       value: change,
       show: (s) => <span className="fx-wrap">{change(s)}</span>,
@@ -251,7 +251,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
       {
         key: "better",
         name: "Better than yours",
-        title: "Rated above the person you have in that post, or you have nobody",
+        title: "Rated above the person you have in that role, or you have nobody",
         fits: (s) => {
           const own = mine.filter((x) => x.role === s.role);
           return !own.length || own.some((x) => x.rating < s.rating);
@@ -301,7 +301,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Front office"
+        title="Front Office"
         tabs={tabs}
         note={`${money(payroll(l, l.user).staff)} of the ${money(staffBudget(l))} a season the owner allows. Staff do not count against the cap.`}
       />
@@ -417,7 +417,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
               ]}
             />
           </Panel>
-          <Panel title="What each post does">
+          <Panel title="Staff responsibilities">
             <ul className="fx-notes">
               <li>
                 The head coach and the assistant coach help skaters grow and move their potential
@@ -433,7 +433,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
                 Your list compares each person with an average club, a rating of {AVERAGE}. Goals
                 against are for one game, measured in simulated games.
               </li>
-              <li>An empty post counts as a rating of {STAND_IN}.</li>
+              <li>A vacant role counts as a rating of {STAND_IN}.</li>
             </ul>
             <p className="fx-muted">
               Choose Talk or Extend to make an offer. It opens here with what the person thinks.

@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clubName, recordText2 } from "./text";
 import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
 import { ratingSummary } from "../franchise/localRatings.mts";
 import { conferences } from "../franchise/names.mts";
-import { challengeConfig, checkConfig, createLeague, defaultConfig } from "../franchise/create.mts";
+import {
+  challengeConfig,
+  salaryLimits,
+  checkConfig,
+  createLeague,
+  defaultConfig,
+} from "../franchise/create.mts";
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
@@ -15,7 +21,6 @@ import { ageAt, beCoach, coachProblem, isYou } from "../franchise/coach.mts";
 import { longDate, clubOf, money, overall, roster, seasonLabel } from "../franchise/core.mts";
 import { canUseArt, useArt } from "../ui/art";
 import { Grid, Panel, Top } from "../ui/Layout";
-import { ArtFolder } from "../ui/ArtFolder";
 import { MoneyInput } from "../ui/MoneyInput";
 import { CoachEditor, newCoach } from "../ui/CoachEditor";
 import { DrawnFace } from "../ui/DrawnFace";
@@ -26,12 +31,17 @@ import { Backups } from "../ui/Backups";
 import { askFirst, demo, enter, fail, remove, useFranchise } from "../ui/store";
 import { ownRules, ScenarioStart } from "./Scenarios";
 import { BetaUpdates } from "../ui/BetaUpdates";
+import { SettingsPage } from "./SettingsPage";
 
 export function Start() {
   const art = useArt((s) => s.art);
   /** The start chosen for a new career, or null while the careers are listed */
   const [making, setMaking] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
   const [saved, setSaved] = useState<Saved[] | null>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const returningFromSettings = useRef(false);
+  const importButton = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const read = () =>
     listLeagues()
@@ -43,14 +53,31 @@ export function Start() {
         fail(Error("Saved careers could not be read. " + String(e)));
       });
   useEffect(() => void read(), []);
+  useLayoutEffect(() => {
+    if (!settings && returningFromSettings.current) {
+      settingsButton.current?.focus({ preventScroll: true });
+      returningFromSettings.current = false;
+    }
+  }, [settings]);
   if (making) return <Create first={making} onBack={() => setMaking(null)} />;
+  if (settings)
+    return (
+      <SettingsPage
+        onBack={() => {
+          returningFromSettings.current = true;
+          setSettings(false);
+        }}
+      />
+    );
   return (
     <main className="work fx-page fx-start">
       <Top title="Project Chayka" note="Your careers are on this computer.">
         <button className="primary" onClick={() => setMaking(ownRules)}>
           New career
         </button>
-        <button onClick={() => file.current?.click()}>Import a career</button>
+        <button ref={importButton} onClick={() => file.current?.click()}>
+          Import a career
+        </button>
         <button
           onClick={() => {
             const looks = art && looksFor(art, 32);
@@ -63,6 +90,9 @@ export function Start() {
         >
           Play an exhibition
         </button>
+        <button ref={settingsButton} onClick={() => setSettings(true)}>
+          Settings
+        </button>
         <input
           ref={file}
           hidden
@@ -74,16 +104,19 @@ export function Start() {
             if (!f) return;
             try {
               const l = checkLeague(JSON.parse(await f.text()));
-              const same = saved?.find((s) => s.id === l.id);
+              const same = (await listLeagues()).find((s) => s.id === l.id);
               if (same)
-                askFirst({
-                  text: "You already have this career. Replace it with the file? A copy of yours is kept.",
-                  yes: "Replace it",
-                  run: async () => {
-                    if (same.league) await backUp(same.league, "replaced");
-                    enter(l);
+                askFirst(
+                  {
+                    text: "You already have this career. Replace it with the file? A copy of yours is kept.",
+                    yes: "Replace it",
+                    run: async () => {
+                      if (same.league) await backUp(same.league, "replaced");
+                      enter(l);
+                    },
                   },
-                });
+                  importButton.current,
+                );
               else enter(l);
             } catch (x) {
               fail(x);
@@ -150,10 +183,13 @@ export function Start() {
             )}
           </ul>
         </Panel>
-        <Grid rows="max-content minmax(0,1fr) max-content" className="fx-startside">
+        <Grid rows="max-content minmax(0,1fr)" className="fx-startside">
           <Panel title="What a career is">
             <ul className="fx-notes">
-              <li>Pick a club and run it: roster, lines, contracts, trades, scouting and staff.</li>
+              <li>
+                Choose a team to manage. Set its lineup, negotiate contracts and trades, and oversee
+                scouting and staff.
+              </li>
               <li>Simulate to the next game, or watch your games from the bench.</li>
               <li>An exhibition is one game to watch. Nothing is saved.</li>
             </ul>
@@ -172,11 +208,6 @@ export function Start() {
               ))}
             </ul>
           </Panel>
-          {canUseArt && (
-            <Panel title="Your own pictures">
-              <ArtFolder />
-            </Panel>
-          )}
         </Grid>
       </Grid>
     </main>
@@ -226,8 +257,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
       <span>{label}</span>
       <MoneyInput
         label={label}
-        min={k === "minimum" ? 100_000 : 1_000_000}
-        max={k === "minimum" ? 5_000_000 : 500_000_000}
+        {...salaryLimits(c.cap)[k]}
         value={c[k]}
         onChange={(v) => put({ [k]: v })}
       />
@@ -309,7 +339,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                   onClick={() => setStep(s)}
                 >
                   <i>{i + 1}</i>
-                  {s}
+                  {s === "Club" ? "Team" : s}
                 </button>
               </li>
             ))}
@@ -337,8 +367,8 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
           <Panel title="How you start">
             <div className="nc-starts">
               <button aria-pressed={!scenario} onClick={() => setStart(ownRules)}>
-                <b>Any club</b>
-                <small>Choose your club and your own rules.</small>
+                <b>Any team</b>
+                <small>Choose your team and your own rules.</small>
               </button>
               {scenarios.map((s) => (
                 <button
@@ -364,7 +394,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
             />
           ) : (
             <Grid cols="minmax(0,2.3fr) minmax(0,1fr)">
-              <Panel title="Choose your club">
+              <Panel title="Choose your team">
                 <div className="fx-pickclub">
                   {[0, 1, 2, 3].map((d) => (
                     <fieldset key={d}>
@@ -391,7 +421,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
               <Grid rows="max-content minmax(0,1fr)">
                 <section
                   className="nc-chosen"
-                  aria-label="Your club"
+                  aria-label="Your team"
                   style={{ backgroundColor: club.field }}
                 >
                   <Crest club={club} size={150} />
@@ -401,11 +431,11 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                     <small>{club.division}</small>
                   </div>
                 </section>
-                <Panel title="Clubs and players">
+                <Panel title="Teams and players">
                   <div className="fx-form nc-players">
                     {!data && (
                       <Pick
-                        label="Clubs"
+                        label="Teams"
                         value={String(c.clubs)}
                         list={["8", "16", "24", "32"]}
                         onChange={(v) =>
@@ -432,21 +462,21 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                               });
                           }}
                         />{" "}
-                        Use the clubs and available players from my art folder
+                        Use the teams and available players from my art folder
                       </label>
                     )}
                     <p className="fx-muted">
                       {data
-                        ? `${data.file.name}: ${data.file.clubs.length} clubs, ${data.file.players.length} players`
+                        ? `${data.file.name}: ${data.file.clubs.length} teams, ${data.file.players.length} players`
                         : teams
                           ? teams.length === 32 &&
                             teams.every((t) => t.current) &&
                             config.startYear === 2026
-                            ? "NHL and AHL · Dec 27, 2026. PuckPedia cap hits and verified extensions where available. Opening cap gaps are club estimates. Missing deals, clauses and unrated players are simulated."
+                            ? "NHL and AHL · Dec 27, 2026. PuckPedia cap hits and verified extensions where available. Opening cap gaps are team estimates. Missing deals, clauses and unrated players are simulated."
                             : `NHL, ${teams.length} teams, ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
                           : own && looks
-                            ? "Folder clubs with generated players."
-                            : "Original Project Chayka clubs and players."}
+                            ? "Teams from the artwork folder with generated players."
+                            : "Original Project Chayka teams and players."}
                     </p>
                     {teams && (
                       <>
@@ -517,9 +547,9 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                   onChange={(e) => put({ name: e.target.value })}
                 />
               </label>
-              {number("games", "Games per club")}
+              {number("games", "Games per team")}
               <Pick
-                label="Playoff clubs"
+                label="Playoff teams"
                 value={String(c.playoffClubs)}
                 list={["4", "8", "16"].filter((x) => +x <= config.clubs)}
                 onChange={(v) => put({ playoffClubs: +v })}
@@ -601,7 +631,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                 <div>
                   <dt>League</dt>
                   <dd>
-                    {c.name}, {config.clubs} clubs
+                    {c.name}, {config.clubs} teams
                   </dd>
                 </div>
                 <div>
@@ -613,7 +643,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                 <div>
                   <dt>Playoffs</dt>
                   <dd>
-                    {c.playoffClubs} clubs, best of {c.bestOf}
+                    {c.playoffClubs} teams, best of {c.bestOf}
                   </dd>
                 </div>
                 <div>

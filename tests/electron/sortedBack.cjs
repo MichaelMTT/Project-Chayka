@@ -37,13 +37,13 @@ req.onerror=()=>reject(req.error);
 req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").add(${JSON.stringify(l)});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
   await load();
   await run(
-    'await press("Continue");await press("Save");await until(()=>document.body.innerText.includes("Career saved."))',
+    'await press("Continue");await press("Saved");await until(()=>document.body.innerText.includes("Career saved."))',
   );
   await load();
   win.setContentSize(1024, 768);
   await run(`
 await until(()=>innerWidth===1024&&innerHeight===768);
-await press("Continue");await press("League");await press("Statistics");
+await press("Continue");await press("League");await press("Stats");
 window.sheet=()=>document.querySelector('.fx-sheet[aria-label="Statistics"]');
 window.position=()=>document.querySelector("main .fx-actions select[aria-label=Position]");
 position().value="W";position().dispatchEvent(new Event("change",{bubbles:true}));

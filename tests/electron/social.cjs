@@ -91,7 +91,7 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
   ]) {
     win.setContentSize(width, height);
     await run(`await until(()=>innerWidth===${width}&&innerHeight===${height});await wait(500)`);
-    for (const tab of ["Everything", "Your club", "Hot takes", "Insiders", "Memes"]) {
+    for (const tab of ["Everything", "Your team", "Hot takes", "Insiders", "Memes"]) {
       await run(`await until(()=>button("${tab}"));button("${tab}").click();await wait(400)`);
       const check = await run(`
  const cards=visibleCards(),root=document.querySelector("main");
@@ -101,7 +101,7 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
       console.log(width, tab, check.count, check.art, check.overflow);
       if ([1024, 1920, 2560].includes(width)) await snap(width + "-" + tab);
       assert.deepEqual(check.overflow, []);
-      if (tab === "Your club") assert.ok(check.mine);
+      if (tab === "Your team") assert.ok(check.mine);
       if (tab === "Hot takes") assert.ok(check.kinds.every((k) => ["Bait", "Analyst"].includes(k)));
       if (tab === "Insiders") assert.ok(check.kinds.every((k) => k === "Insider"));
       if (tab === "Everything" || tab === "Memes") assert.ok(check.count);

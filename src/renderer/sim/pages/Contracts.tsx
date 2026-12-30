@@ -39,7 +39,7 @@ import { agentFor, swayOn, viewOf } from "../franchise/agents.mts";
 import { patienceOf } from "../franchise/negotiate.mts";
 import { offersTo } from "../franchise/offers.mts";
 import { styles, wantsOf, wantText } from "../franchise/wants.mts";
-import { basicCols, ClubCell, dealCols, nameCol, TalkButton } from "../ui/bits";
+import { basicCols, TeamLink, dealCols, nameCol, TalkButton } from "../ui/bits";
 import { Sure } from "../ui/Sure";
 import { MoneyInput } from "../ui/MoneyInput";
 import { seasonDates } from "../franchise/create.mts";
@@ -86,7 +86,7 @@ export function Contracts({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Contracts"
+        title="Contracts & Cap"
         tabs={<Tabs label="Contracts" list={tabs} value={tab} onChange={setTab} />}
         note={
           !l.config.capGrowth
@@ -372,7 +372,7 @@ export function Contracts({ l }: { l: League }) {
               label: "Club",
               text: true,
               value: (r) => clubOf(l, r.c.id).city + " " + r.c.nickname,
-              show: (r) => <ClubCell l={l} id={r.c.id} full />,
+              show: (r) => <TeamLink l={l} id={r.c.id} full />,
             },
             { key: "count", label: "Players", value: (r) => r.cap.count },
             {

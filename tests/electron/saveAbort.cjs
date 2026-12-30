@@ -35,7 +35,7 @@ req.onerror=()=>reject(req.error);
 req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").add(${JSON.stringify(l)});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
   await load();
   await run(
-    'await press("Continue");await press("Save");await until(()=>document.body.innerText.includes("Career saved."))',
+    'await press("Continue");await press("Saved");await until(()=>document.body.innerText.includes("Career saved."))',
   );
   const snapshot = () =>
     run(`return new Promise((resolve,reject)=>{
@@ -53,7 +53,7 @@ tx.onabort=()=>reject(tx.error);
   assert.equal(career.date, l.date);
   assert.deepEqual(copy.league, career);
   const result = await run(`
-await press("Calendar");
+await press("Schedule");
 const put=IDBObjectStore.prototype.put;
 IDBObjectStore.prototype.put=function(...args){
 const request=put.apply(this,args);

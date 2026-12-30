@@ -46,7 +46,14 @@ import { corners, skillNames, skillsOf } from "./skills";
 import { Fit } from "./Fit";
 import { mainOf } from "../franchise/affiliate.mts";
 import { levelKey, topicOf, type Topic } from "./pages.mts";
-import { openClub, openGame, openPlayer, openTeam, useFranchise } from "./store";
+import {
+  openClub,
+  openGame,
+  openPlayer,
+  openPlayerFromButton,
+  openTeam,
+  useFranchise,
+} from "./store";
 
 export const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
@@ -489,8 +496,24 @@ export function Spotlight({
           {club && <Crest club={club} size={220} />}
           <Portrait l={l} p={p} size={150} />
           <div>
-            <span>{club ? clubName(club) : placeText(l, p)}</span>
-            <h2 data-long={p.name.split(" ").some((w) => w.length > 8) || undefined}>{p.name}</h2>
+            <span>
+              {club ? (
+                <button className="fx-name spot-team" onClick={() => openClub(club.id)}>
+                  {clubName(club)}
+                </button>
+              ) : (
+                placeText(l, p)
+              )}
+            </span>
+            <h2 data-long={p.name.split(" ").some((w) => w.length > 8) || undefined}>
+              <button
+                className="fx-name"
+                title={"Open profile of " + p.name}
+                onClick={(e) => openPlayerFromButton(p.id, e.detail)}
+              >
+                {p.name}
+              </button>
+            </h2>
             <p>
               <Flag nation={p.nation} size={20} />
               {listedPositions(p)}
@@ -563,7 +586,15 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
           <Crest club={club} size={220} />
           <div>
             <span>{club.city}</span>
-            <h2>{club.nickname}</h2>
+            <h2>
+              <button
+                className="fx-name"
+                aria-label={"Open " + clubName(club)}
+                onClick={() => openClub(id)}
+              >
+                {club.nickname}
+              </button>
+            </h2>
             <p>{club.division}</p>
           </div>
         </div>
@@ -588,7 +619,7 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
         </p>
         <div className="fx-actions">
           <button className="primary" onClick={() => openClub(id)}>
-            Open club
+            Open team
           </button>
         </div>
         <dl className="fx-facts">

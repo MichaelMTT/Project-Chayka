@@ -124,9 +124,7 @@ export function alertsOf(before: League, after: League): Alert[] {
         tone: n > 0 ? "good" : "bad",
         title: n > 0 ? `${n} wins in a row` : `${-n} losses in a row`,
         text:
-          n > 0
-            ? "The room is flying. Keep the lines together."
-            : "Look at your lines and tactics.",
+          n > 0 ? "The room is flying. Keep the lines together." : "Review your lines and systems.",
         about: n > 0 ? page("Calendar") : page("Coaching", "Lines"),
       });
     // Before a quarter of the season a lead changes hands almost every night.
