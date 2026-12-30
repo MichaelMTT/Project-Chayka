@@ -1,4 +1,4 @@
-import { addDays, clubName, clubOf, daysBetween, money, overall, parseMoney } from "./core.mts";
+import { addDays, clubName, clubOf, daysBetween, money, parseMoney } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { trait } from "./form.mts";
 import { tabulate } from "./records.mts";
@@ -19,6 +19,12 @@ export type Voice = {
   /** A fan or a club's own account */
   clubId?: string;
 };
+export type Graphic =
+  | { kind: "final"; rows: { clubId: string; goals: number; shots: number }[]; finish: string }
+  | { kind: "wall"; shots: number; goals: number; clubId: string }
+  | { kind: "lead"; clubId: string; peak: number; final: number }
+  | { kind: "press"; headline: string; kicker: string }
+  | { kind: "table"; rows: [string, number][] };
 export type Meme =
   /** A poster for something a club lost last night */
   | { kind: "missing"; clubId: string; what: string; seen: string }
@@ -42,6 +48,7 @@ export type Post = {
   playerId?: string;
   gameId?: string;
   about?: Subject;
+  graphic?: Graphic;
   meme?: Meme;
   likes: number;
   shares: number;
@@ -120,7 +127,91 @@ const grandpa = voice(
 );
 const barup = voice("BarUp", "@BarUp", "Memes", "Off the bar and out. Posts it anyway.");
 const office = voice("League Office", "@LeagueOffice", "League", "Official news of the league.");
+const beat = voice(
+  "Nora at the Rail",
+  "@RailNotebook",
+  "Insider",
+  "Game sheets, lineup moves and the last train home.",
+);
+const radio = voice(
+  "The Midnight Change",
+  "@MidnightChange",
+  "Bait",
+  "Local phone lines open until the ice melts.",
+);
+const sample = voice(
+  "Ellis Counts",
+  "@EllisCounts",
+  "Analyst",
+  "Keeps the denominator in the picture.",
+);
+const crease = voice(
+  "Blue Paint Union",
+  "@BluePaintUnion",
+  "Analyst",
+  "A goalie's view from inside the posts.",
+);
+const scout = voice(
+  "Coach Seat 14",
+  "@CoachSeat14",
+  "Analyst",
+  "Watching the affiliate from the cheap seats.",
+);
+const cap = voice(
+  "Terms & Conditions",
+  "@TermSheetIce",
+  "Analyst",
+  "Counts seasons before dollars.",
+);
+const paper = voice(
+  "The Daily Deflection",
+  "@DailyDeflection",
+  "Memes",
+  "Satirical late edition. Printed on discarded lineup cards.",
+);
+const lucky = voice(
+  "Jo, Still Standing",
+  "@DontMoveJo",
+  "Fan",
+  "Won once standing up. Still standing.",
+);
+const sour = voice("Exit Ramp Ed", "@RampAfterIce", "Fan", "Already in the parking lot.");
+const hope = voice("June in October", "@JuneInOctober", "Fan", "Always has a parade route handy.");
+const rebuild = voice(
+  "Next Year Club",
+  "@YearAfterNext",
+  "Fan",
+  "Collects draft picks and patience.",
+);
+const chalk = voice(
+  "The Spare Magnet",
+  "@SpareMagnet",
+  "Analyst",
+  "Asks where the weak-side winger went.",
+);
+const archive = voice(
+  "The Ticket Drawer",
+  "@TicketDrawer",
+  "Analyst",
+  "Keeps every stub. Remembers the last meeting.",
+);
+export const originalVoices = [
+  beat,
+  radio,
+  sample,
+  crease,
+  scout,
+  cap,
+  paper,
+  lucky,
+  sour,
+  hope,
+  rebuild,
+  chalk,
+  archive,
+];
 export const regulars = [
+  ...originalVoices,
   baked,
   burn,
   weekdays,
@@ -148,10 +239,11 @@ const places = [
 
 const nick = (c: Club) => c.nickname || c.city;
 const the = (c: Club) => "the " + nick(c);
-const handleOf = (text: string) => "@" + text.normalize("NFD").replace(/[^A-Za-z0-9]/g, "");
+// Local addresses distinguish clubs in the same city and avoid posing as their real feeds.
+const handleOf = (c: Club, tag: string) => `@${c.short}.${tag}`;
 export const clubVoice = (c: Club): Voice => ({
   name: clubName(c),
-  handle: handleOf(clubName(c)),
+  handle: handleOf(c, "club"),
   kind: "Club",
   about: `The account of ${the(c)}.`,
   clubId: c.id,
@@ -172,7 +264,7 @@ export const fanVoice = (c: Club, n: number): Voice => {
   const name = fanNames[n % fanNames.length](c);
   return {
     name,
-    handle: handleOf(name),
+    handle: handleOf(c, "fan" + ((n % fanNames.length) + 1)),
     kind: "Fan",
     about: `Lives and dies with ${the(c)}.`,
     clubId: c.id,
@@ -226,6 +318,7 @@ const shrug = [
 ];
 
 type Draft = Omit<Post, "likes" | "shares" | "replies"> & {
+  thread?: Reply[];
   weight: number;
   mood?: [Club, "glad" | "upset" | "rival"][];
 };
@@ -252,42 +345,69 @@ export function feed(l: League): Post[] {
       return list[(day + Math.floor(day / list.length) + n) % list.length];
     };
   const add = (d: Draft) => {
+    if (d.date > l.date || d.date < since) return;
     // The user's own club is talked about first, as their own timeline would.
     drafts.push({ ...d, weight: d.weight + (d.clubs.includes(l.user) ? 4 : 0) });
   };
   games(l, since, turnOn, add);
+  if (!l.level) milestones(l, since, turnOn, add);
   moves(l, since, turnOn, add);
   talk(l, since, turnOn, add);
 
   const byDay = new Map<string, Draft[]>();
+  const recent = new Set<string>();
+  const replied = new Set<string>();
   for (const d of drafts) byDay.set(d.date, [...(byDay.get(d.date) ?? []), d]);
   return [...byDay.entries()]
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .flatMap(([, list]) =>
-      mix(list.sort((a, b) => b.weight - a.weight || (a.id < b.id ? -1 : 1))).slice(0, perDay),
+      mix(
+        list.sort((a, b) => b.weight - a.weight || (a.id < b.id ? -1 : 1)),
+        recent,
+      ),
     )
     .slice(0, most)
-    .map((d) => finish(d));
+    .map((d) => {
+      const post = finish(d);
+      post.replies = post.replies.filter((r) => {
+        if (replied.has(r.text)) return false;
+        replied.add(r.text);
+        return true;
+      });
+      return post;
+    });
 }
 /** No account talks all day, and a joke is told once a day. */
-function mix(list: Draft[]) {
+function mix(list: Draft[], recent: Set<string>) {
   const said = new Map<string, number>();
-  const room = (key: string, n: number) => {
-    const now = said.get(key) ?? 0;
-    said.set(key, now + 1);
-    return now < n;
-  };
-  return list.filter((d) => (!d.meme || room(d.meme.kind, 1)) && room(d.who.handle, 3));
+  const selected: Draft[] = [];
+  for (const d of list) {
+    if (d.who === radio && said.has(radio.handle)) continue;
+    const format = d.graphic?.kind ?? d.meme?.kind;
+    const keys = [d.who.handle, ...(d.gameId ? ["game:" + d.gameId] : [])];
+    if ((format && said.has(format)) || keys.some((k) => (said.get(k) ?? 0) >= 2)) continue;
+    // Keep the newest copy of a caption. Protect distinct official notices.
+    const key = d.who.kind === "League" ? d.id : d.text;
+    if (recent.has(key)) continue;
+    recent.add(key);
+    if (format) said.set(format, 1);
+    for (const k of keys) said.set(k, (said.get(k) ?? 0) + 1);
+    selected.push(d);
+    if (selected.length === perDay) break;
+  }
+  return selected;
 }
-function finish({ weight, mood = [], ...d }: Draft): Post {
+function finish({ weight, thread, mood = [], ...d }: Draft): Post {
   const reach = { Insider: 9, League: 5, Memes: 7, Bait: 8, Analyst: 3, Club: 4, Fan: 1 }[
     d.who.kind
   ];
   const likes = Math.round((40 + 900 * trait(d.id, 301)) * reach * (0.4 + weight / 6));
-  const replies: Reply[] = mood.map(([c, how], i) => ({
-    who: fanVoice(c, Math.floor(trait(d.id, 310 + i) * fanNames.length)),
-    text: pickBy({ glad, upset, rival }[how], how + i + d.id, 320),
-  }));
+  const replies: Reply[] =
+    thread ??
+    mood.map(([c, how], i) => ({
+      who: fanVoice(c, Math.floor(trait(d.id, 310 + i) * fanNames.length)),
+      text: pickBy({ glad, upset, rival }[how], how + i + d.id, 320),
+    }));
   if (d.rumour && replies.length < 2 && d.clubs[0])
     replies.push({
       who: voice("Rink Side Rick", "@RinkSideRick", "Fan", ""),
@@ -300,12 +420,20 @@ const pickBy = <T,>(list: readonly T[], id: string, salt: number) =>
 
 /* Last nights */
 function games(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Draft) => void) {
+  const meetings = new Map<string, Game>();
   const runs = new Map<string, number[]>();
   const played = l.schedule
-    .filter((g) => g.result)
+    .filter((g) => g.result && g.date <= l.date)
     .sort((a, b) => (a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? -1 : 1));
   for (const g of played) {
     const [home, away] = g.result!.score;
+    if (home === away && !g.series) {
+      runs.delete(g.home);
+      runs.delete(g.away);
+    }
+    const key = [g.home, g.away].sort().join("/");
+    if (g.date >= since && home !== away) desk(l, g, meetings.get(key), turnOn(g.date), add);
+    meetings.set(key, g);
     if (home !== away && !g.series)
       for (const [id, won] of [
         [g.home, home > away],
@@ -480,7 +608,7 @@ function gamePost(l: League, g: Game, turn: Turn, add: (d: Draft) => void) {
       text: blowout[1],
       mood: [[lost, "upset"]],
     });
-  } else if (lo === 0 && r.goalies) {
+  } else if (lo === 0 && r.goalies && r.finish !== "SO") {
     const goalie = l.players[r.goalies[w]];
     if (goalie)
       add({
@@ -490,11 +618,11 @@ function gamePost(l: League, g: Game, turn: Turn, add: (d: Draft) => void) {
         weight: 3,
         playerId: goalie.id,
         text: turn("7", [
-          `Nothing gets by ${goalie.name}. ${score}, and a shutout to go with it.`,
+          `${goalie.name} gets the decision. ${score}, a team shutout.`,
           `🧱 ${goalie.name}. That is the post.`,
-          `${goalie.name} saw ${r.shots[1 - w]} shots and liked none of them. ${score}.`,
+          `${goalie.name} gets the win. ${r.shots[1 - w]} shots against the club. ${score}.`,
           `Closed: the net. Open: never. Thank you, ${goalie.name}.`,
-          `Shots against ${goalie.name}: ${r.shots[1 - w]}. Goals: we checked twice. None.`,
+          `Shots against ${the(won)}: ${r.shots[1 - w]}. Goals: we checked twice. None.`,
         ]),
         mood: [[won, "glad"]],
       });
@@ -599,7 +727,7 @@ function moves(l: League, since: string, turnOn: (d: string) => Turn, add: (d: D
   for (const p of Object.values(l.players)) names.set(p.name, names.has(p.name) ? null : p);
   const same = new Map<string, number>();
   // The oldest first, so a move made later today does not change what was said this morning.
-  for (const m of l.moves.filter((m) => m.date >= since).reverse()) {
+  for (const m of l.moves.filter((m) => m.date >= since && m.date <= l.date).reverse()) {
     const clubs = m.clubs.filter((id) => clubOf(l, id));
     const c = clubs[0] ? clubOf(l, clubs[0]) : undefined;
     if (!c) continue;
@@ -608,14 +736,41 @@ function moves(l: League, since: string, turnOn: (d: string) => Turn, add: (d: D
     same.set(key, again + 1);
     const base = { id: again ? key + again : key, date: m.date, clubs },
       turn = turnOn(m.date);
-    if (m.kind === "Trade" && clubs[1]) {
+    if (m.kind === "Recall" && m.text.endsWith(" recalled")) {
+      const name = m.text.slice(0, -9);
+      add({
+        ...base,
+        who: beat,
+        weight: 3,
+        playerId: names.get(name)?.id,
+        text: turn("recall", [
+          `Roster note from ${c.city}. ${name} recalled.`,
+          `${clubName(c)} recall ${name}. Watch the warmup lines.`,
+          `On the wire today, ${name} up for ${the(c)}.`,
+          `One more stall to set up in ${c.city}. ${name} recalled.`,
+          `${name} gets the call from ${the(c)}. No line guesses from me.`,
+        ]),
+        thread: [
+          {
+            who: scout,
+            text: turn("scout", [
+              "Give the new arrival a shift with the puck.",
+              "I want to see the first change on the fly.",
+              "A call-up is a chance. Ice time is the next question.",
+              "Do they get a look on special teams?",
+              "I’ll be watching the first shift after a mistake.",
+            ]),
+          },
+        ],
+      });
+    } else if (m.kind === "Trade" && clubs[1]) {
       const to = clubOf(l, clubs[1]);
       const [sent = "", back = ""] = m.text.replace(/^.+? send /, "").split(` for `);
       const big = [...names]
         .filter(([name, p]) => p && m.text.includes(name))
         .map(([, p]) => p!)
-        .sort((a, b) => overall(b) - overall(a) || (a.id < b.id ? -1 : 1))[0];
-      const size = big ? Math.max(0, (overall(big) - 74) / 3) : 0;
+        .sort((a, b) => m.text.indexOf(a.name) - m.text.indexOf(b.name))[0];
+      const size = big ? 2 : 0;
       const goes = sent.replace(/ to \S+$/, "");
       const for_ = back ? ` for ${back}` : "";
       const [who, text] = turn<[Voice, string]>("trade", [
@@ -648,13 +803,24 @@ function moves(l: League, since: string, turnOn: (d: string) => Turn, add: (d: D
         ...base,
         who,
         weight: 3 + size,
+        thread:
+          big &&
+          sent.includes(big.name) &&
+          big.career.some((line) => line.clubId === to.id && line.season < l.season && line.gp > 0)
+            ? [
+                {
+                  who: archive,
+                  text: `Welcome back, ${big.name}. I still have the old ${to.short} sweater.`,
+                },
+              ]
+            : undefined,
         playerId: big?.id,
         about: { kind: "page", page: "Trades", tab: "Log" },
         text,
         mood: big
           ? [
-              [big.clubId === to.id ? to : c, "glad"],
-              [big.clubId === to.id ? c : to, "upset"],
+              [sent.includes(big.name) ? to : c, "glad"],
+              [sent.includes(big.name) ? c : to, "upset"],
             ]
           : [],
       });
@@ -666,12 +832,25 @@ function moves(l: League, since: string, turnOn: (d: string) => Turn, add: (d: D
       const stays = m.kind === "Extension",
         n = Number(years);
       const term = `${n} year${n > 1 ? "s" : ""}`;
+      const thread = [
+        {
+          who: cap,
+          text: turn("cap", [
+            `${price} per season. I’m looking at year ${n}.`,
+            `Budget for ${price} each year. Which slot gets squeezed?`,
+            `My question for ${c.city} is what the next renewal costs.`,
+            `Put ${money(salary * n)} on the ledger over ${term} at that rate.`,
+            `Fine with the annual number. Would you give them ${term}?`,
+          ]),
+        },
+      ];
       if (salary >= 9_000_000)
         add({
           ...base,
           who: barup,
           weight: 5 + salary / 3_000_000,
           playerId: p?.id,
+          thread,
           text: turn("14", [
             "Keep your receipt. Returns are not accepted.",
             "Would you like a bag for that?",
@@ -720,6 +899,7 @@ function moves(l: League, since: string, turnOn: (d: string) => Turn, add: (d: D
           who,
           weight: 1 + salary / 2_000_000,
           playerId: p?.id,
+          thread,
           text,
           mood: [[c, "glad"]],
         });
@@ -786,12 +966,13 @@ const teller = (r: Rumor) =>
 /* Rumours, rankings and the days everybody waits for */
 function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Draft) => void) {
   for (const r of l.rumors ?? []) {
+    if (r.date > l.date) continue;
     const p = l.players[r.playerId],
       c = clubOf(l, r.clubId);
     if (!p || !c) continue;
     const base = { clubs: [c.id], playerId: p.id },
       id = `${r.playerId}-${r.date}`;
-    if (r.date >= since)
+    if (r.date >= since && r.date <= l.date)
       add({
         ...base,
         id: "whisper-" + id,
@@ -813,7 +994,7 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
       });
     // A day later somebody else has the quote, without the careful part.
     const echo = addDays(r.date, 1);
-    if (echo >= since && echo <= l.date)
+    if (echo >= since && echo <= l.date && (!r.end || echo < r.end.date))
       add({
         ...base,
         id: "echo-" + id,
@@ -827,7 +1008,7 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
             : `${teller(r).name} on ${p.name}: “trade request”. (He said there is no trade request. We ran out of room.)`,
         mood: [[c, "upset"]],
       });
-    if (!r.end || r.end.date < since || r.end.how === "over") continue;
+    if (!r.end || r.end.date > l.date || r.end.date < since || r.end.how === "over") continue;
     const to = r.end.to ? clubOf(l, r.end.to) : undefined;
     add({
       ...base,
@@ -837,17 +1018,29 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
       who: teller(r),
       weight: 9,
       text: to
-        ? `About ${p.name}, now with ${clubName(to)}: ${daysBetween(r.date, r.end.date)} days ago some of you told me to log off. I did not log off.`
+        ? `About ${p.name}, traded to ${clubName(to)}: ${daysBetween(r.date, r.end.date)} days ago some of you told me to log off. I did not log off.`
         : `There it is. ${p.name} has asked ${the(c)} for a trade. You read it here ${daysBetween(r.date, r.end.date)} days ago, between two ads for my podcast.`,
       mood: to ? [[to, "glad"]] : [[c, "upset"]],
     });
   }
   // Requests of the best players are league news. The others stay between the player and the club.
   for (const n of l.news) {
-    if (n.date < since || !n.playerId || !/ asks .+ for a trade$/.test(n.title)) continue;
+    if (
+      n.kind !== "Trade" ||
+      n.date < since ||
+      n.date > l.date ||
+      !n.playerId ||
+      !/ asks .+ for a trade$/.test(n.title)
+    )
+      continue;
     const p = l.players[n.playerId],
-      c = l.clubs.find((x) => n.title.includes(` asks ${x.short} `));
-    if (!p || !c || l.rumors?.some((r) => r.playerId === p.id && r.end?.how === "asked")) continue;
+      c = p && l.clubs.find((x) => n.title === `${p.name} asks ${x.short} for a trade`);
+    if (
+      !p ||
+      !c ||
+      l.rumors?.some((r) => r.playerId === p.id && r.end?.how === "asked" && r.end.date <= l.date)
+    )
+      continue;
     add({
       id: `asks-${p.id}-${n.date}`,
       date: n.date,
@@ -859,26 +1052,62 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
       mood: [[c, "upset"]],
     });
   }
+  for (const n of l.news) {
+    if (n.title === "The playoffs are set" && n.kind === "League") {
+      const series = l.series.find((s) => s.round === 1 && s.clubs.includes(l.user));
+      if (series) {
+        const [a, b] = series.clubs.map((id) => clubOf(l, id));
+        add({
+          id: "bracket-" + n.date,
+          who: beat,
+          clubs: [...series.clubs],
+          date: n.date,
+          weight: 9,
+          text: `Playoff field confirmed. ${clubName(a)} and ${clubName(b)} meet in round one.`,
+          about: { kind: "page", page: "League", tab: "Playoffs" },
+          thread: [{ who: hope, text: "I’ve cleared the calendar." }],
+        });
+      }
+    }
+    if (
+      n.title === "Draft day" &&
+      n.kind === "Scouting" &&
+      l.draft?.order[0] &&
+      n.date === seasonDates(l.season).draft
+    ) {
+      const club = clubOf(l, l.draft.order[0]);
+      add({
+        id: "draw-" + n.date,
+        who: office,
+        clubs: [club.id],
+        date: n.date,
+        weight: 9,
+        text: `Lottery results are in. The first slot belongs to the original ${club.short} pick. Check the draft order for its current owner.`,
+        about: { kind: "page", page: "Draft" },
+        thread: [{ who: rebuild, text: "Finally, a reason to put the mock drafts side by side." }],
+      });
+    }
+  }
   const monday = lastMonday(l.date);
   const regular = l.phase === "Regular season";
-  // The trade block is public. One player on it is talked about, and only once a month.
-  const month = firstMonday(l.date);
+  // The public block has no timestamp. Show only a current snapshot.
+  const snapshot = l.date;
   for (const id of l.block.slice(0, 1)) {
     const p = l.players[id];
     if (!p || p.clubId !== l.user || !["Regular season", "Free agency", "Draft"].includes(l.phase))
       continue;
     const c = clubOf(l, l.user);
     add({
-      id: `block-${id}-${month}`,
-      date: month,
+      id: `block-${id}-${snapshot}`,
+      date: snapshot,
       who: baked,
       weight: 5,
       rumour: true,
       clubs: [c.id],
       playerId: id,
-      text: turnOn(month)("18", [
+      text: turnOn(snapshot)("18", [
         `${nick(c)} are listening on ${p.name}. Listening is not talking. Talking is not dealing. But it is listening.`,
-        `Teams have called ${the(c)} about ${p.name}. Or texted. Somebody used a phone.`,
+        `${p.name} is on the public block in ${c.city}. Who should call?`,
         `Hunch number 7: ${p.name} is in play. ${nick(c)} have not hung up on anybody yet.`,
       ]),
       mood: [[c, "upset"]],
@@ -904,6 +1133,10 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
       const end = clubOf(l, rows.at(-1)!.clubId);
       add({
         id: "rank-" + day,
+        graphic: {
+          kind: "table",
+          rows: rows.slice(0, 4).map((r) => [clubOf(l, r.clubId).short, r.pts]),
+        },
         date: day,
         who: stale,
         weight: 4,
@@ -1050,7 +1283,7 @@ function bait(
     ...(a?.p && b?.p
       ? [
           {
-            text: `${a.p.name}: ${a.n} goals. ${b.p.name}: ${b.n} goals. One of them is OVERRATED and you know which one. Like for the first, share for the second.`,
+            text: `Through Sunday, ${a.p.name}: ${a.n} goals. ${b.p.name}: ${b.n} goals. Who gets the puck with an empty net?`,
             clubs: [],
           },
         ]
@@ -1075,12 +1308,7 @@ function bait(
     about: { kind: "page", page: "League", tab: "Standings" },
   });
 }
-/** The last first Monday of a month, on or before a day */
-const firstMonday = (date: string) => {
-  const of = (month: string) => lastMonday(month + "-07"),
-    now = of(date.slice(0, 7));
-  return now <= date ? now : of(addDays(date.slice(0, 7) + "-01", -1).slice(0, 7));
-};
+
 /** The Monday on or before a day */
 export const lastMonday = (date: string) =>
   addDays(date, -((new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7));
@@ -1104,3 +1332,298 @@ export function trending(l: League, posts: Post[], n = 6) {
 /** 940, 12.4K */
 export const countText = (n: number) =>
   n < 1000 ? String(n) : (n / 1000).toFixed(n < 99_950 ? 1 : 0).replace(/\.0$/, "") + "K";
+
+// The two sides of a result. Only the last completed meeting is available to the writer.
+function desk(l: League, g: Game, previous: Game | undefined, turn: Turn, add: (d: Draft) => void) {
+  const r = g.result!,
+    w = r.score[0] > r.score[1] ? 0 : 1;
+  const clubs = w ? [g.away, g.home] : [g.home, g.away];
+  const [win, loss] = clubs.map((id) => clubOf(l, id));
+  const a = nick(win),
+    b = nick(loss),
+    hi = r.score[w],
+    lo = r.score[1 - w],
+    score = `${hi}–${lo}`;
+  const shots = r.shots[1 - w],
+    own = r.shots[w],
+    finish = r.finish === "REG" ? "Final" : r.finish === "SO" ? "Shootout" : "Overtime";
+  const base = { date: g.date, clubs, gameId: g.id };
+  const post = (kind: string, body: Omit<Draft, "date" | "clubs" | "gameId" | "id">) =>
+    add({ ...base, id: kind + "-" + g.id, ...body });
+  const style = trait(g.id + l.config.seed, 401);
+  // Count goals in the log. A shootout decision isn't a shot or a goal against.
+  const against = r.goals.filter((x) => x.clubId === loss.id).length;
+  if (shots >= 40 && lo <= 2 && against === lo && shots > own) {
+    post("crease", {
+      who: crease,
+      weight: shots >= 50 ? 10 : 6,
+      text: turn("crease", [
+        `${shots} on target for ${b}. ${a} win ${score}. I need a lie down and I was only counting.`,
+        `Final, ${a} ${score}. Someone get the crease crew a chair. ${shots} shots against.`,
+        `${b} put ${shots} on goal. ${a} leave with the win. Send the game puck to the blue paint.`,
+        `How to win while outshot by ${shots - own}? Start with the net. ${a}, ${score}.`,
+        `${own} shots for ${a}, ${shots} for ${b}. Volume alone won’t do it. ${a} win ${score}.`,
+      ]),
+      graphic: { kind: "wall", shots, goals: against, clubId: win.id },
+      thread: [
+        {
+          who: sample,
+          text: `${shots - against} stops on ${shots} shots for ${win.short}. That’s ${(((shots - against) * 100) / shots).toFixed(1)}% tonight. One game, folks.`,
+        },
+      ],
+    });
+    return;
+  }
+  let lead = 0,
+    peak = 0;
+  for (const x of r.goals) {
+    lead += x.clubId === loss.id ? 1 : -1;
+    peak = Math.max(lead, peak);
+  }
+  if (peak === 2 && (style < 0.55 || clubs.includes(l.user))) {
+    post("lead", {
+      who: paper,
+      weight: 5,
+      text: turn("lead", [
+        `${b} discover a two-goal lead does not come with a warranty.`,
+        `Lost property in ${loss.city}. Two goals of breathing room.`,
+        `${b} put a lead in storage. Forgot which locker.`,
+        `A comfortable evening for ${b}, until the rest of the evening.`,
+        `${a} read the score. Asked for a second opinion.`,
+      ]),
+      graphic: { kind: "lead", clubId: loss.id, peak, final: lo - hi },
+      thread: [
+        {
+          who: chalk,
+          text:
+            `${a} win ${score}. ` +
+            turn("protect", [
+              "Up two, would you still send two in on the forecheck?",
+              "Is this where you shorten the bench?",
+              "Protect the middle or pressure the point?",
+              "I’d keep a forward high with a lead like that.",
+              "When do you switch to a safer breakout?",
+            ]),
+        },
+      ],
+    });
+    return;
+  }
+  if (r.finish !== "REG" || style < 0.29) {
+    post("final", {
+      who: clubVoice(win),
+      weight: r.finish === "REG" ? 2.1 : 4,
+      text:
+        r.finish === "REG"
+          ? turn("final", [
+              `That’s the horn! ${a} take it ${score} over ${b}.`,
+              `In the books. ${score} against ${the(loss)}. Take a bow, ${win.city}.`,
+              `Final against ${the(loss)}. ${score} for the good guys.`,
+              `${a} ${hi}, ${b} ${lo}. Save this one for the fridge.`,
+              `That’ll do it. ${score} over ${the(loss)}. Thanks for riding with us.`,
+            ])
+          : turn("extra", [
+              `${finish}! ${a} win ${score}. You can breathe now.`,
+              `Needed a little longer. Got it done. ${score} over ${b}!`,
+              `${finish} belongs to ${win.city}. ${score}!`,
+              `Past regulation and worth the wait. ${a} take it ${score}.`,
+              `${finish}. One goal between us and ${the(loss)}. That goal is ours.`,
+            ]),
+      graphic: {
+        kind: "final",
+        finish,
+        rows: [win, loss].map((c, i) => ({
+          clubId: c.id,
+          goals: i ? lo : hi,
+          shots: i ? shots : own,
+        })),
+      },
+      thread:
+        r.finish === "REG"
+          ? [
+              {
+                who: lucky,
+                text: turn("luck", [
+                  "Nobody wash that jersey.",
+                  "We scored while I was making tea. I live in the kitchen now.",
+                  "Same chair next game. I’ve put a note on it.",
+                  "Keeping these socks in the rotation.",
+                  "I missed the puck drop. Apparently that's my job now.",
+                ]),
+              },
+            ]
+          : [
+              {
+                who: fanVoice(loss, 1),
+                text: turn("rivals", [
+                  "Can we go back to when the clock said zero?",
+                  "Extra hockey sounded better an hour ago.",
+                  "I stayed up for THAT ending?",
+                  "I had a perfectly good victory post saved.",
+                  "The part after regulation was a mistake.",
+                ]),
+              },
+            ],
+    });
+    return;
+  }
+  if (previous && previous.date < g.date && style < 0.58) {
+    const old = previous.result!,
+      i = previous.home === win.id ? 0 : 1;
+    post("stub", {
+      who: archive,
+      weight: 3.4,
+      text:
+        `${a} beat ${b} ${score}. Last meeting, ${previous.date.slice(5).replace("-", "/")}, from ${win.short}’s side: ${old.score[i]}–${old.score[1 - i]}. ` +
+        turn("stub", [
+          "Found the ticket in my coat.",
+          "Same two names on the stub.",
+          "Both going in the binder.",
+          "Kept the program for this.",
+          "Filing these two together.",
+        ]),
+      thread: [
+        {
+          who: sample,
+          text: `${hi + old.score[i]} to ${lo + old.score[1 - i]} on the scoreboard over those two games. Small sample.`,
+        },
+      ],
+    });
+    return;
+  }
+  if (style > 0.93) {
+    post("press", {
+      who: paper,
+      weight: 2.6,
+      text: `Late edition • ${a} beat ${b} ${score}.`,
+      graphic: {
+        kind: "press",
+        headline: turn("press", [
+          `${b} demand recount of good intentions`,
+          `${a} retain exclusive rights to last laugh`,
+          `${b} launch search for alternate ending`,
+          `${a} declare tomorrow a great day to wear a jersey`,
+          `${b} petition for best of three evenings`,
+        ]),
+        kicker: `${loss.city} • Sports satire`,
+      },
+      thread: [{ who: sour, text: `Already halfway home. Still ${score}?` }],
+    });
+    return;
+  }
+  if (style > 0.78) {
+    const who = fanVoice(loss, 1);
+    post("ride", {
+      who,
+      weight: 2.2,
+      text: turn("ride", [
+        `${b} lose ${lo}–${hi}. I’ve spent the walk home arguing with a perfectly innocent mailbox.`,
+        `Checked the score again on the bus. Still ${lo}–${hi} for ${b}. I admire my optimism.`,
+        `${a} win ${score}. I’m putting the ${loss.short} mug at the back of the cupboard for a bit.`,
+        `${b} lose ${lo}–${hi}. The dog brought me the leash at the final horn. Good read.`,
+        `${lo}–${hi}. Excellent night to take the long route home from the ${b} game.`,
+      ]),
+      thread: [
+        {
+          who: fanVoice(win, 2),
+          text: turn("away", [
+            "Want my spare ticket for the rematch?",
+            "I was hoping for a longer postgame show.",
+            "Saving this one for the next group chat.",
+            "You can borrow my scarf if you want.",
+            "Same time next meeting?",
+          ]),
+        },
+      ],
+    });
+    return;
+  }
+  post("desk", {
+    who: radio,
+    weight: 2.3,
+    text:
+      `${a} win ${score}. Shots: ${win.short} ${own}, ${loss.short} ${shots}. ` +
+      turn("lines", [
+        "Phone lines open. How do you get inside on that defense?",
+        "Would you trade a point shot for another pass?",
+        "Who gets the next offensive-zone start?",
+        "Where would you put the extra attacker?",
+        "Do you chase the hit or cut off the outlet?",
+      ]),
+    thread: [
+      {
+        who: chalk,
+        text: turn("board", [
+          "Start by getting a stick to the back post.",
+          "One forward high, please. Give the defense an outlet.",
+          "I want a screen before the shot.",
+          "Try a low cycle and make them turn.",
+          "Win the wall first. Then find the middle.",
+        ]),
+      },
+    ],
+  });
+}
+
+// Season firsts only. Imported players may have played before this career began.
+function milestones(
+  l: League,
+  since: string,
+  turnOn: (date: string) => Turn,
+  add: (d: Draft) => void,
+) {
+  for (const [level, schedule] of [
+    ["League", l.schedule],
+    ["AHL", l.affiliate.schedule],
+  ] as const) {
+    const scored = new Set<string>();
+    for (const g of schedule
+      .filter((g) => g.result && !g.series && g.date <= l.date)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))) {
+      let posted = false;
+      for (const goal of g.result!.goals) {
+        if (scored.has(goal.player)) continue;
+        scored.add(goal.player);
+        const p = l.players[goal.player];
+        if (
+          posted ||
+          !p ||
+          g.date < since ||
+          goal.clubId !== l.user ||
+          (p.drafted ? p.drafted.year < l.season - 3 : l.season - Number(p.birth.slice(0, 4)) > 21)
+        )
+          continue;
+        const c = clubOf(l, goal.clubId),
+          where = level === "AHL" ? "AHL" : "league";
+        add({
+          id: `first${level}-${g.id}-${p.id}`,
+          date: g.date,
+          clubs: [c.id],
+          playerId: p.id,
+          gameId: g.id,
+          weight: 4.4,
+          who: level === "AHL" ? scout : clubVoice(c),
+          text:
+            `${c.short} • First ${where} goal of the season for ${p.name}. ` +
+            turnOn(g.date)("first", [
+              "Keep that puck.",
+              "A good night to call home.",
+              "Get the tape and a marker.",
+              "One for the scrapbook.",
+              "Here’s to the next one.",
+            ]),
+          thread: [
+            { who: hope, text: `Putting ${p.name} on my watch list.` },
+            {
+              who: rebuild,
+              text: p.drafted
+                ? `Remember the ${p.drafted.year} draft? This is why I keep those notes.`
+                : `Let the kids play. I can wait for the standings.`,
+            },
+          ],
+        });
+        posted = true;
+      }
+    }
+  }
+}

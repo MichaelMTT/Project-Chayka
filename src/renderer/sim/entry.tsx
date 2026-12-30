@@ -13,8 +13,11 @@ import "./layout.css";
 import "./night.css";
 import "./event.css";
 import "./game.css";
+import "./coach.css";
 import { App } from "./App";
 import { readArt } from "./ui/art";
+import { restWhile } from "./heads/studio";
+import { useFranchise } from "./ui/store";
 import { pooled } from "./engine/pool.mts";
 import { engine, registerEngine } from "./engine/registry.mts";
 
@@ -25,6 +28,8 @@ registerEngine(
   ),
 );
 
+// A live game comes first.
+restWhile(() => !!useFranchise.getState().open);
 readArt()
   .catch((e) => console.warn("The art folder could not be read.", e))
   .finally(() => createRoot(document.getElementById("root")!).render(<App />));
