@@ -1,5 +1,5 @@
-### Owner goals and staff spending (#231)
+### Hockey goals and staff spending (#231)
 
-- In careers with ticket policies, the final review awards up to 0.5% of the cap for staff next season. Each goal contributes according to its trust weight and progress. The club needs four dollars in reserve per dollar awarded.
-- Compare the forecast on Owner with Finances. Leave pricing delegated or choose a policy that stays in place across seasons. The separate staff request checks reserves for both increases.
-- Try a reload after the final and check the hiring limit at camp. Earlier reviews have no retroactive award. Short schedules and older careers with a price slider keep their current rules.
+- Season reviews now judge hockey only. Aim for a finish or playoff milestone, win games or address a scoring weakness, and give ready young skaters meaningful ice time. Long-term club direction appears separately.
+- In careers with ticket policies, goals can earn up to 0.5% of the cap for next season’s staff. The full award stays visible if reserves limit hiring. Ticket pricing stays delegated unless you choose a policy.
+- Load an older career and check that active business targets retire. Review the goal breakdown at the final and the hiring limit at the next camp. No retroactive awards.

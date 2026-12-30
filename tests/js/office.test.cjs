@@ -84,7 +84,7 @@ test("goals move the owner's trust, and debt is paid by the owner", async () => 
   assert.equal(review(missed, 1e6).office.trust, 44);
   assert.equal(review(met, 1e6, league(x).user).office.trust, 76);
   const poor = review(met, -5e6);
-  assert.equal(poor.office.trust, 48);
+  assert.equal(poor.office.trust, 56);
   assert.equal(poor.office.book.in.owner, 5e6);
   assert.equal(x.balance(poor.office.book), 0);
   assert.equal(x.result(poor.office.book), 0, "the owner's money is not a result");
@@ -174,7 +174,7 @@ test("a career from before opens its books on its next day and gets goals at cam
   assert.deepEqual(l.office.goals, []);
   assert.ok(l.office.book.out.players > 0);
   x.newBooks(Object.assign(l, { season: l.season + 1 }));
-  assert.equal(l.office.goals.length, 3);
+  assert.ok(l.office.goals.length >= 2);
   assert.equal(l.office.book.since, undefined);
   assert.equal(l.office.book.open, x.balance(l.office.past[0]));
   l.office.book.open = NaN;
@@ -186,7 +186,7 @@ test("every goal can be read, and the same career gets the same ones", async () 
   for (let seed = 1; seed < 9; seed++) {
     const l = league(x, seed),
       { goals } = l.office;
-    assert.equal(goals.length, 3);
+    assert.ok([2, 3].includes(goals.length));
     assert.deepEqual(goals, league(x, seed).office.goals);
     for (const g of goals) {
       assert.doesNotMatch(x.goalText(g), /undefined|NaN/);
@@ -195,7 +195,7 @@ test("every goal can be read, and the same career gets the same ones", async () 
   }
 });
 
-test("M34: the supplied club's goals use the same market as the first forecast", async () => {
+test("M34: goals for a supplied roster are stable", async () => {
   const x = await load(),
     sample = league(x);
   const teams = sample.clubs.map(({ city, nickname, field, trim, short, division, id }) => ({
@@ -434,7 +434,7 @@ test("the owner review leaves the next staff budget to Owner after a cap change 
   assert.match(l.news[0].body, /See Owner for the current staff budget/);
 });
 
-test("#231 goal weights, partial credit and reserves set next season's staff award once", async () => {
+test("#231 goal weights and partial credit set next season's staff award once", async () => {
   const x = await load();
   const l = fullSeason(x);
   l.phase = "Playoffs";
@@ -442,27 +442,23 @@ test("#231 goal weights, partial credit and reserves set next season's staff awa
   const max = Math.floor(l.config.cap * 0.005);
   o.goals = [
     { kind: "young", target: 10, worth: 3 },
-    { kind: "crowd", target: 0.9, worth: 1 },
+    { kind: "playoffs", target: 1, worth: 1 },
   ];
   o.book.gates = 1;
   o.book.crowd = 0;
   o.youthGames = 0;
   assert.equal(x.staffReward(l).amount, 0);
   o.youthGames = 5;
-  o.book.crowd = x.economy.arena;
+  l.series = [{ round: 1, clubs: [l.user, l.clubs[1].id], wins: [0, 0] }];
   const partial = x.staffReward(l);
   assert.deepEqual(partial.contributions, [(max * 3) / 8, max / 4]);
   assert.equal(partial.amount, (max * 5) / 8);
   o.youthGames = 10;
   assert.equal(x.staffReward(l).amount, max);
   o.book.open = 400000;
-  assert.deepEqual(x.staffReward(l), {
-    amount: 100000,
-    contributions: [75000, 25000],
-    reserveLimited: true,
-  });
+  assert.equal(x.staffReward(l).amount, max);
   o.book.open = -10;
-  assert.equal(x.staffReward(l).amount, 0);
+  assert.equal(x.staffReward(l).amount, max);
   o.book.open = 20000000;
   o.youthGames = 5;
   x.ownerUpdate(l, "Midseason");
@@ -481,7 +477,8 @@ test("#231 goal weights, partial credit and reserves set next season's staff awa
   delete legacy.office.reviews[0].staffReward;
   assert.equal(x.staffBudget(n) - x.staffBudget(x.checkLeague(legacy)), partial.amount);
   n.config.cap = 50000000;
-  assert.equal(x.earnedStaff(n), 250000);
+  assert.equal(x.earnedStaff(n), partial.amount);
+  assert.equal(x.usableStaff(n), 250000);
   n.season++;
   x.newBooks(n);
   assert.equal(x.earnedStaff(n), 0);
@@ -522,6 +519,8 @@ test("#231 the earned limit funds a real staff offer independently of the player
   assert.equal(after.staff, budget);
   assert.equal(after.space, cap.space);
   assert.equal(x.balance(signed.league.office.book), cash);
+  signed.league.office.book.open = 0;
+  assert.equal(x.staffBudget(signed.league), budget);
   signed.league.season++;
   signed.league.office.trust = 0;
   x.newBooks(signed.league);
@@ -554,4 +553,150 @@ test("#231 ticket policy stays optional through reload and camp", async () => {
       assert.throws(() => x.setPrice(n, 1), /policy/);
     }
   }
+});
+
+test("#231 legacy financial targets retire on load, preserving hockey goals and paid reviews", async () => {
+  const x = await load();
+  const l = fullSeason(x),
+    o = l.office;
+  o.owner.priority = "Attendance";
+  const hockey = { kind: "young", target: 10, worth: 6 };
+  o.goals = [
+    hockey,
+    { kind: "result", target: 1e6, worth: 9 },
+    { kind: "crowd", target: 0.87, worth: 10 },
+  ];
+  o.mandate.choice = "Countered";
+  o.updates = [{ season: l.season, stage: "Game 20", text: "Fill seats" }];
+  o.reviews = [
+    {
+      season: l.season - 1,
+      goals: [],
+      trust: 50,
+      champion: false,
+      staffReward: { amount: 250000, contributions: [250000] },
+    },
+  ];
+  const n = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.deepEqual(n.office.goals, [hockey]);
+  assert.equal(n.office.updates.length, 1);
+  assert.doesNotMatch(n.office.updates[0].text, /seats/);
+  assert.equal(n.office.trust, o.trust + o.mandate.cost);
+  assert.notEqual(n.office.owner.priority, "Attendance");
+  assert.equal(x.earnedStaff(n), 250000);
+  assert.deepEqual(x.checkLeague(structuredClone(n)), n);
+  n.office.youthGames = 10;
+  const broke = structuredClone(n);
+  broke.office.book.open = -500000;
+  broke.office.book.crowd = 0;
+  for (const club of [broke, n]) {
+    x.reviewSeason(club, "other");
+    assert.equal(club.office.reviews[0].staffReward.amount, Math.floor(n.config.cap * 0.005));
+  }
+  assert.equal(broke.office.trust, n.office.trust);
+  broke.season++;
+  x.newBooks(broke);
+  assert.equal(x.usableStaff(broke), 0);
+  assert.ok(x.earnedStaff(broke) > 0);
+  broke.office.book.open = 400000;
+  assert.equal(x.usableStaff(broke), 100000);
+});
+
+test("#231 hockey goals follow club direction, previous scoring and schedule length", async () => {
+  const x = await load();
+  for (const plan of ["Rebuilding", "Building", "Contending"]) {
+    const l = fullSeason(x),
+      o = l.office;
+    o.mandate.plan = plan;
+    for (const priority of ["Development", "Results"]) {
+      o.owner.priority = priority;
+      for (const kind of ["offence", "defence", "wins"]) {
+        l.history = [
+          {
+            standings: l.clubs.map((c) => ({
+              clubId: c.id,
+              gp: 84,
+              gf: c.id === l.user && kind === "offence" ? 180 : 252,
+              ga: c.id === l.user && kind === "defence" ? 310 : 252,
+            })),
+          },
+        ];
+        x.setGoals(l);
+        assert.equal(o.goals[1].kind, kind);
+        if (plan === "Rebuilding") assert.equal(o.goals[0].kind, "place");
+        if (plan === "Contending") assert.ok(["playoffs", "rounds"].includes(o.goals[0].kind));
+        assert.ok(!o.goals.some((g) => ["crowd", "result"].includes(g.kind)));
+        assert.equal(x.goalNow(l, o.goals[1]).met, false);
+        const lower = x.counterGoal(l);
+        assert.ok(
+          kind === "defence" ? lower.target > o.goals[1].target : lower.target < o.goals[1].target,
+        );
+        const goals = structuredClone(o.goals);
+        o.book.open = -1e7;
+        o.interest = 0;
+        o.owner.spending = 1;
+        x.setGoals(l);
+        assert.deepEqual(o.goals, goals);
+      }
+    }
+  }
+  const s = league(x);
+  assert.equal(s.office.goals[1].kind, "wins");
+  assert.ok(s.office.goals[1].target <= Math.ceil(s.config.games * 0.55));
+});
+
+test("#231 meaningful youth ice time excludes cameos and playoffs and adjusts for injuries", async () => {
+  const x = await load(),
+    l = fullSeason(x);
+  const players = x.roster(l, l.user);
+  for (const p of players) p.birth = "1997-01-01";
+  x.setGoals(l);
+  assert.ok(!l.office.goals.some((g) => g.kind === "usage"));
+  const p = players
+    .filter((p) => p.position === "C")
+    .sort((a, b) => x.quality(b) - x.quality(a))[0];
+  p.birth = "2006-01-01";
+  x.setGoals(l);
+  const goal = l.office.goals.find((g) => g.kind === "usage");
+  assert.deepEqual(goal.cohort, [p.id]);
+  const game = {
+    home: l.user,
+    away: l.clubs[1].id,
+    date: l.date,
+    id: "g",
+    result: { score: [1, 0] },
+  };
+  x.clubGame(l, game, { [p.id]: { toi: 599 } });
+  x.clubGame(l, { ...game, series: "s" }, { [p.id]: { toi: 1000 } });
+  assert.equal(goal.used, 0);
+  x.clubGame(l, game, { [p.id]: { toi: 600 } });
+  assert.equal(goal.used, 1);
+  p.injury = { until: x.addDays(l.date, 30), description: "Knee" };
+  for (let i = 0; i < 10; i++) x.clubGame(l, game, {});
+  assert.equal(goal.missed, 10);
+  assert.match(x.goalNow(l, goal).text, /injury relief/);
+  assert.equal(
+    x.checkLeague(JSON.parse(JSON.stringify(l))).office.goals.find((g) => g.kind === "usage").used,
+    1,
+  );
+});
+
+test("#231 all injured opportunities waive a youth target without free trust or penalty", async () => {
+  const x = await load(),
+    l = fullSeason(x);
+  const g = {
+    kind: "usage",
+    cohort: ["p1"],
+    used: 0,
+    missed: l.config.games,
+    target: 34,
+    worth: 8,
+  };
+  l.office.goals = [g];
+  assert.match(x.goalNow(l, g).text, /Waived/);
+  assert.equal(x.reviewChange(l, g), 0);
+  assert.equal(x.staffReward(l), undefined);
+  const trust = l.office.trust;
+  x.reviewSeason(l, "elsewhere");
+  assert.equal(l.office.trust, trust);
 });

@@ -4,6 +4,7 @@ import {
   balance,
   investment,
   earnedStaff,
+  usableStaff,
   staffReward,
   policies,
   policyFor,
@@ -287,11 +288,15 @@ function Business({ l, running }: { l: League; running: boolean }) {
       <p>
         Staff {money(cap.staff)} of {money(staffBudget(l))} · Player cap space {money(cap.space)}
       </p>
-      {earned > 0 && <p>Includes {money(earned)} earned from last season’s goals.</p>}
+      {earned > 0 && (
+        <p>
+          Earned {money(earned)} last season. Available for hiring now {money(usableStaff(l))}.
+        </p>
+      )}
       {reward && (
         <p>
-          Current goals project +{money(reward.amount)} for next season’s staff budget. This
-          season’s request is separate.
+          Hockey goals project +{money(reward.amount)} for next season’s staff budget. This season’s
+          request is separate.
         </p>
       )}
       {ask.reason ? (
