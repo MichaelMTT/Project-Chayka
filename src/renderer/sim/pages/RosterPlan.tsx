@@ -37,7 +37,7 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
         player.name +
         " for one year at $" +
         player.contract!.salary.toLocaleString("en-US") +
-        "? This commits salary."
+        "? This one-way contract pays the same salary in the NHL and AHL."
       );
     }),
     ...(wire.length

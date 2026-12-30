@@ -37,6 +37,8 @@ test("emergency contracts require a current one-time review after reload", async
   assert.equal(done.players[id].status, "club");
   assert.equal(done.players[id].contract.salary, l.config.minimum);
   assert.equal(done.players[id].contract.years, 1);
+  assert.equal(done.players[id].contract.oneWay, true);
+  assert.equal(done.players[id].contract.minorSalary, undefined);
   assert.equal(x.blocker(done), null);
   assert.deepEqual(x.tend(done), []);
   assert.throws(() => x.applyRosterPlan(done, [], plan, [id]), /review/i);
@@ -67,4 +69,20 @@ test("full contract book and insufficient cap give a reason without adding a con
     );
     assert.deepEqual(x.tend(n), []);
   }
+});
+
+test("an automatic recall must fit the negotiated NHL charge after affiliate relief", async () => {
+  const { x, l } = await fixture();
+  const goalie = x.roster(l, l.user, "minors").find((p) => p.position === "G");
+  goalie.injury = null;
+  goalie.contract = { salary: 1700000, minorSalary: 175000, years: 2 };
+  const cost = x.recallCost(l, goalie);
+  assert.equal(cost, 1700000);
+  l.config.cap += cost - 1 - x.payroll(l, l.user).space;
+  assert.deepEqual(x.tend(l), []);
+  assert.equal(l.players[goalie.id].status, "minors");
+  assert.match(x.rosterPlan(l).blocked, /salary cap/);
+  l.config.cap++;
+  assert.equal(x.tend(l)[0].playerId, goalie.id);
+  assert.equal(x.payroll(l, l.user).space, 0);
 });

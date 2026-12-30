@@ -91,6 +91,7 @@ async function test() {
   await proof("155-contract");
   const text = await run('return document.querySelector(".fx-sure").innerText');
   assert.ok(text.includes(plan.after.players[id].name));
+  assert.match(text, /one-way contract pays the same salary in the NHL and AHL/);
   assert.match(text, /one year at \$850,000/);
   await run('await press("Cancel");await wait(200)');
   assert.equal((await saved()).players[id].status, "free");
@@ -103,6 +104,8 @@ async function test() {
   const reopened = await saved();
   assert.equal(reopened.players[id].contract.salary, l.config.minimum);
   assert.equal(reopened.players[id].contract.years, 1);
+  assert.equal(reopened.players[id].contract.oneWay, true);
+  assert.equal(reopened.players[id].contract.minorSalary, undefined);
   assert.equal(
     reopened.moves.filter((m) => m.kind === "Signing" && m.text.includes(l.players[id].name))
       .length,
