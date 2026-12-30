@@ -69,7 +69,7 @@ export function Trades({ l }: { l: League }) {
   const saved = useFranchise((s) => s.draft);
   const draft = useMemo(() => saved ?? freshDeal(l), [saved, l]);
   return (
-    <main className="work fx-page">
+    <main className="work fx-page fx-trades">
       <Top
         title="Trades"
         note={`${money(payroll(l, l.user).space)} cap space, ${payroll(l, l.user).count} of ${l.config.roster} players`}
