@@ -760,6 +760,23 @@ export class LiveMatch {
             p,
           );
       }
+    // Keep the carrier's shift alive. Other slots can still change on the fly.
+    const carrier = this.holder;
+    if (
+      !whistle &&
+      carrier &&
+      t.ice.includes(carrier) &&
+      this.ready(t, carrier) &&
+      !next.includes(carrier)
+    ) {
+      // A special-team rotation can change the slots in use.
+      let index = next.findIndex((p) => p.slot === carrier.slot);
+      if (index < 0) index = next.findIndex((p) => !p.on);
+      if (index >= 0) {
+        carrier.slot = next[index].slot;
+        next[index] = carrier;
+      }
+    }
     for (const p of t.ice)
       if (!next.includes(p)) {
         p.on = false;
@@ -916,7 +933,18 @@ export class LiveMatch {
     } else {
       if (!this.leaving.delete(t.goalie))
         Object.assign(t.goalie, { x: t.i ? 18 : -18, y: BENCH_Y, vx: 0, vy: 0 });
-      const extra = t.ice.find((p) => p.slot === 5);
+      let extra = t.ice.find((p) => p.slot === 5);
+      if (!whistle && extra && extra === this.holder && this.ready(t, extra)) {
+        // Return the goalie on time. A different skater leaves in the carrier's place.
+        const off = t.ice.find((p) => p !== extra && p.slot < 3) ?? t.ice.find((p) => p !== extra);
+        if (off) {
+          extra.slot = off.slot;
+          extra.fit = t.special || this.threes ? 1 : fit(extra.sheet.position, extra.slot);
+          off.slot = 5;
+          extra = off;
+          t.ice.sort((a, b) => a.slot - b.slot);
+        }
+      }
       if (extra) {
         t.ice = t.ice.filter((p) => p !== extra);
         extra.on = false;

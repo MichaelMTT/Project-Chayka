@@ -1,4 +1,4 @@
-// #218. Standalone Node process only. Observe 0.17.0 internal decisions without changing RNG or saves.
+// #218. Standalone Node process only. Observe current internal decisions without changing RNG or saves.
 import { LiveMatch } from "../src/renderer/engine/live.mts";
 import { createLeague, defaultConfig } from "../src/renderer/sim/franchise/create.mts";
 import { setupFor } from "../src/renderer/sim/franchise/lines.mts";
@@ -12,7 +12,6 @@ const g = l.schedule[0],
   s = setupFor(l, g);
 s.teams.forEach((t) => (t.adapts = false));
 
-assert.equal(engine().info.version, "0.17.0");
 import { leaving } from "../src/renderer/sim/match/pose.mts";
 const side = new Map(s.teams.flatMap((team, i) => team.players.map((p) => [p.id, i])));
 const goalies = new Set(
@@ -139,6 +138,8 @@ for (const seed of [7001, 7002, 7003])
     };
     const { frames, events, states } = await game.advance(Infinity);
     const row = run;
+    assert.equal(row.lost, 0);
+    assert.equal(row.illegal, 0);
     run = null;
     const report = game.report();
     const entries = events.filter((e) => e.type === "entry" && e.side === "home");
