@@ -194,6 +194,7 @@ export type PeakView = [
   notes: string[],
 ];
 export type DraftView = [date: string, low: number, high: number, confidence: Confidence];
+export type ScoutSecondOpinion = { date: string; scoutId: string; playerId: string };
 export type Staff = {
   id: string;
   name: string;
@@ -730,6 +731,10 @@ export type League = {
     knowledge: Record<string, number>;
     assigned: Record<string, string>;
     list: string[];
+    /** One named scout may use one daily visit to give a shortlisted prospect a second opinion. */
+    secondOpinionScout?: { clubId: string; scoutId: string };
+    /** At most seven days of delegated visits. Ordinary scouting is not recorded here. */
+    secondOpinionActivity?: { clubId: string; visits: ScoutSecondOpinion[] };
     views?: Record<string, Record<string, ScoutView>>;
     drafted?: Record<string, DraftView>;
     /** The user's players only, oldest first. Kept as they were written. */
