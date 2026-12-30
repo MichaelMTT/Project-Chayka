@@ -1,0 +1,124 @@
+import { hash } from "./affiliate.mts";
+import { addDays, between, daysBetween, pick, roll } from "./core.mts";
+import type { League, Position, WorldLine } from "./types.mts";
+import type { WorldStanding } from "./world.mts";
+
+type Club = { id: string; name: string; players: readonly { id: string; position: Position }[] };
+type Side = { row: WorldStanding; skaters: WorldLine[]; goalies: WorldLine[] };
+type Box = { rng: number };
+const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+function poisson(box: Box, mean: number) {
+  const stop = Math.exp(-mean);
+  let n = 0;
+  for (let p = roll(box); p > stop; p *= roll(box)) n++;
+  return n;
+}
+
+function record(box: Box, side: Side, gf: number, ga: number, late: boolean) {
+  const { row, skaters, goalies } = side;
+  row.gp++;
+  row.gf += gf;
+  row.ga += ga;
+  row[gf > ga ? "w" : late ? "otl" : "l"]++;
+  row.pts = row.w * 2 + row.otl;
+
+  if (goalies.length) {
+    const goalie = pick(box, goalies);
+    goalie.gp++;
+    goalie.w = (goalie.w ?? 0) + Number(gf > ga);
+    goalie.ga = (goalie.ga ?? 0) + ga;
+    goalie.sa = (goalie.sa ?? 0) + ga + poisson(box, 26);
+  }
+
+  // Sample without replacement. Vacant slots can score without inventing named players.
+  const dressed = skaters.slice();
+  for (let i = 0; i < Math.min(18, dressed.length); i++) {
+    const j = between(box, i, dressed.length - 1);
+    [dressed[i], dressed[j]] = [dressed[j], dressed[i]];
+    dressed[i].gp++;
+  }
+  dressed.length = 18;
+  for (let k = 0; k < gf; k++) {
+    const pool = dressed.slice();
+    const draw = () => pool.splice(between(box, 0, pool.length - 1), 1)[0];
+    const scorer = draw();
+    if (scorer) scorer.g++;
+    const helped = roll(box);
+    for (const chance of [0.93, 0.72]) {
+      if (helped >= chance) break;
+      const helper = draw();
+      if (helper) helper.a++;
+    }
+  }
+}
+
+/** Rebuild only the selected competition through the career date. No player ratings or save state. */
+export function backgroundSeason(
+  l: Pick<League, "season" | "date" | "config">,
+  league: { id: string; clubs: readonly Club[] },
+): { games: number; table: WorldStanding[]; stats: Map<string, WorldLine> } {
+  const stats = new Map<string, WorldLine>();
+  const sides = [...league.clubs].sort(byId).map((club): Side => {
+    const team = club.id;
+    const row = { team, gp: 0, w: 0, l: 0, otl: 0, pts: 0, gf: 0, ga: 0 };
+    const skaters: WorldLine[] = [],
+      goalies: WorldLine[] = [];
+    for (const p of [...club.players].sort(
+      (a, b) => byId(a, b) || (a.position < b.position ? -1 : Number(a.position > b.position)),
+    )) {
+      if (stats.has(p.id)) continue;
+      const line = { season: l.season, team, gp: 0, g: 0, a: 0 };
+      stats.set(p.id, line);
+      (p.position === "G" ? goalies : skaters).push(line);
+    }
+    return { row, skaters, goalies };
+  });
+  const games = Math.max(0, 2 * (sides.length - 1));
+  // Fix one club, rotate the rest, then repeat with venues reversed. Odd fields rotate a bye.
+  const ring: (Side | undefined)[] = [...sides];
+  if (ring.length % 2) ring.push(undefined);
+  const leg = ring.length - 1;
+  const start = l.season + "-10-07";
+  const span = daysBetween(start, l.season + 1 + "-03-28");
+  for (let round = 0; games && round < 2 * leg; round++) {
+    const date = addDays(start, Math.floor((span * round) / (2 * leg - 1)));
+    if (date > l.date) break;
+    for (let i = 0; i < ring.length / 2; i++) {
+      const a = ring[i],
+        b = ring[ring.length - 1 - i];
+      if (!a || !b) continue;
+      const [home, away] = round % 2 === 0 ? [a, b] : [b, a];
+      const box = {
+        rng: hash(
+          [
+            "background",
+            l.config.seed,
+            l.season,
+            league.id,
+            date,
+            home.row.team,
+            away.row.team,
+          ].join("/"),
+        ),
+      };
+      let h = poisson(box, 3.25),
+        v = poisson(box, 3.1);
+      const late = h === v;
+      if (late) {
+        if (roll(box) < 0.52) h++;
+        else v++;
+      }
+      record(box, home, h, v, late);
+      record(box, away, v, h, late);
+    }
+    ring.splice(1, 0, ring.pop());
+  }
+  const table = sides
+    .map((s) => s.row)
+    .sort(
+      (a, b) =>
+        b.pts - a.pts || b.w - a.w || b.gf - b.ga - (a.gf - a.ga) || (a.team < b.team ? -1 : 1),
+    );
+  return { games, table, stats };
+}
