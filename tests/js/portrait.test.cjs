@@ -44,8 +44,20 @@ test("#222 prospects keep their faces through reload, promotion and staff servic
     potential: 99,
     name: "Renamed",
   };
-  assert.deepEqual(x.portraitOf(l, altered).look, { ...photo.look, wears: "Team sweater" });
-  assert.deepEqual(x.staffPortrait(l, { ...member, playerId: p.id }).look, photo.look);
+  assert.equal(photo.look.wears, "Suit");
+  assert.equal(staff.look.wears, "Suit");
+  assert.deepEqual(x.portraitOf(l, altered), photo);
+  assert.deepEqual(x.portraitOf(l, { ...altered, status: "minors" }), photo);
+  assert.deepEqual(x.staffPortrait(l, { ...member, playerId: p.id }), photo);
+  const palette = Object.values(l.players).map((q) => {
+    const portrait = x.portraitOf(l, q);
+    assert.equal(portrait.look.wears, "Suit");
+    const seed = l.config.seed + " " + q.id;
+    const old = x.aged(x.lookOf(seed, "Team sweater"), portrait.age, seed);
+    assert.deepEqual(portrait.look, { ...old, wears: "Suit" });
+    return [portrait.field, portrait.shirt, portrait.trim];
+  });
+  for (const column of [0, 1, 2]) assert.ok(new Set(palette.map((p) => p[column])).size >= 3);
   assert.equal(x.portraitOf(l, { ...p, real: true }), null);
   assert.equal(x.staffPortrait(l, { ...member, real: true }), null);
   assert.equal(x.portraitOf({ ...l, source: { kind: "import" } }, p), null);
@@ -59,7 +71,7 @@ test("#222 creator restores the custom look, observes birthdays and rejects dama
     nation: "CAN",
     birth: "1985-11-13",
     past: "junior",
-    look: x.presets[2].look,
+    look: { ...x.presets[2].look, wears: "Team sweater" },
   };
   const made = x.beCoach(l, coach);
   const copy = x.checkLeague(JSON.parse(JSON.stringify(made)));
@@ -73,6 +85,7 @@ test("#222 creator restores the custom look, observes birthdays and rejects dama
   const edit = x.beCoach(copy, { ...coach, look: x.presets[6].look });
   assert.equal(edit.staff.filter(x.isYou).length, 1);
   assert.equal(x.staffPortrait(edit, s).look.beard, "Full beard");
+  assert.equal(x.staffPortrait(edit, s).look.wears, "Suit");
   edit.coach.look.width = 6;
   assert.throws(() => x.checkLeague(edit), /coach/);
 });
@@ -160,7 +173,7 @@ test("#222 schema 14 creator and AHL bench survive migration, switches and later
     birth: "1988-03-01",
     past: "defenseman",
     nation: "CAN",
-    look: x.presets[2].look,
+    look: { ...x.presets[2].look, wears: "Team sweater" },
   });
   const v = x.affiliateView(l),
     lines = x.repairLines(v, x.clubOf(v, l.user)).lines;

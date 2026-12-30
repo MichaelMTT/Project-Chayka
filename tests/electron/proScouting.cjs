@@ -135,7 +135,7 @@ async function test() {
   if (!folder)
     assert.ok(
       await run(
-        'const f=rowFaces()[2];await until(()=>f.querySelector("canvas[data-drawn]"));return f.innerText.includes("Avatar")',
+        'const f=rowFaces()[2];await until(()=>f.querySelector("canvas[data-drawn]"));return f.closest("button").innerText.includes("Avatar")',
       ),
     );
   for (const [id, src] of result.rows)
@@ -218,6 +218,37 @@ async function test() {
   );
   assert.ok(reloaded.includes(matches[0].name));
   sameFace(await run("await until(printFace);return printFace()"));
+
+  const show = async (page, selector, n = 1) => {
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 768],
+    ]) {
+      win.setContentSize(width, height);
+      const result =
+        await run(`await until(()=>innerWidth===${width} && document.querySelectorAll("${selector}").length>=${n});await wait(1500);
+    return [document.querySelector('main')?.scrollWidth,document.querySelector('main')?.clientWidth,document.querySelectorAll("${selector}").length]`);
+      console.log(page, width, result);
+      assert.ok(result[0] <= result[1] + 2);
+      const pic = await wc.capturePage({ stayHidden: true });
+      if (page === "player") {
+        const face = await run(
+          `const b=document.querySelector("${selector}").getBoundingClientRect();return {x:Math.round(b.left+b.width*.45),y:Math.round(b.top+b.height*.28),width:Math.round(b.width*.1),height:Math.round(b.height*.26)}`,
+        );
+        const pixels = pic.crop(face).toBitmap(),
+          colors = new Set();
+        for (let i = 0; i < pixels.length; i += 4) colors.add(pixels.readUInt32LE(i));
+        assert.ok(colors.size > 100, "Blank player profile at " + width);
+      }
+      fs.writeFileSync(path.join(dir, page + width + ".png"), pic.toPNG());
+      fs.writeFileSync(
+        path.join(dir, page + width + "-check.png"),
+        pic.resize({ width: 740 }).toPNG(),
+      );
+    }
+    win.setContentSize(1440, 900);
+    await run("await wait(250)");
+  };
   await run(
     'await press("Add to trade");await until(()=>!button("Request report")&&!button("Review again"))',
   );
@@ -226,8 +257,20 @@ async function test() {
       `return document.querySelector("main").innerText.includes(${JSON.stringify(matches[0].name)})`,
     ),
   );
+  await run(
+    'await press("Pro scouting");await until(()=>document.querySelector(".pro-detail"));const saved=document.querySelector(\'main .fx-actions input[type="checkbox"]\');if(!saved.checked)saved.click();await until(()=>button("Review again")?.disabled);document.querySelector(".pro-detail").click()',
+  );
+  await show("player", folder ? ".fx-card-art img.fx-face" : ".fx-card-art canvas[data-drawn]");
+  if (!folder) {
+    await run(
+      'await press("Front Office"); await press("Staff");await until(()=>button("Create your coach"))',
+    );
+    await show("staff", ".fx-staff canvas[data-drawn]", 2);
+    await run('await press("Create your coach")');
+    await show("coach", ".ce-head canvas[data-drawn]");
+  }
   assert.deepEqual(errors, []);
-  console.log("Reports persisted, trade opened, no renderer errors", count);
+  console.log("Profiles verified");
 }
 app
   .whenReady()
