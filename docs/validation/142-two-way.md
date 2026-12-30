@@ -1,0 +1,19 @@
+# Negotiating two-way pay (#142)
+
+## In the game
+
+Open Free Agents & Waivers, select a healthy adult free agent, then Make an offer. On the player page choose the term and Contract type. Two-way opens an editable AHL salary. The separate initial assignment selects the NHL roster or requests the AHL through normal waivers. An extension leaves the current assignment and salary intact until July. First entry-level offers are two-way. Offers with promises or movement clauses use the one-way path in this version.
+
+One-way pays the NHL salary at either level. With two-way terms, assigned players receive the AHL salary until recall. Players awaiting clearance keep receiving NHL pay. The cash forecast annualizes the current assignment and apportions retained cash between the clubs, rounding the retained shares to dollars. The original NHL rate remains the basis of the NHL cap hit and retention slot. For explicit terms under NHL rules, the charge on loan is the applicable rate above the league minimum plus $375,000, bounded by the club's net charge. Current settings apply to projections. Contracts without known pay structure retain the existing $1.15M deduction and wage estimate. A pay choice never grants waiver exemption.
+
+## Basis and limits
+
+- [NHLPA agreement](https://www.nhlpa.com/cba/) and [full text](https://cdn.sanity.io/files/zkpnl5e1/production/e0beecfb9c4bc4ea7bfa2f14e9457be2ef4b2e0a.pdf). Articles 9.4, 11.12, 13 and 50.5 cover entry deals, minimum salary, waivers and cap charges. For 2026–27 the NHL minimum is $850,000 and loan threshold $1,225,000. Article 9.4 sets the minor compensation maximum at $87,500 for draft classes 2026 and 2027. The game uses the draft-year schedule through 2030, holding the final ceiling constant thereafter.
+- Article 11.12 sets a minor floor of the greater of $35,000 and the relevant minor league minimum. The game uses a conservative $60,000 offer floor as a design assumption. The actual minor league minimum has not been independently validated for every season. NHL pay follows the configured league minimum and existing simulated growth. No claim of exact historical or future payroll compliance.
+- [Carolina's announcement](https://www.nhl.com/hurricanes/news/canes-sign-givani-smith-to-one-year-contract) illustrates that a guarantee can be separate from both rates. Here each contract has flat annual rates. Separate guarantees, bonuses, split years, daily accrual, and different NHL base salary versus AAV schedules are outside this change. No new cash figure was assigned to a real opening deal.
+- The older shorthand offer without an explicit rate remains compatible with callers. The interactive form always shows and submits an editable amount on two-way offers. Its starting suggestion is the previous rate or one quarter of NHL salary, constrained to the allowed range. A negotiated two-way discount in player interest is a game assumption of up to 8%, decreasing with improved AHL salary. Entry deals have no discount.
+- Career saves keep current terms, signed extensions and offer history. Roster JSON exports the active deal only, as before. Roster JSON and CSV accept optional minorSalary in whole dollars below salary or oneWay set to true for signed players. Leave both blank if unknown. The separate minors field records assignment. Existing schema 15 saves remain readable.
+
+## Verification
+
+Run node --test tests/js/twoWay.test.cjs tests/js/testerMarket.test.cjs tests/js/m33Extensions.test.cjs tests/js/draftEntry.test.cjs tests/js/importAbilities.test.cjs. The tests cover counteroffers, validation, assignments, recalls, retained cash, waiver eligibility, JSON round trips, extension transfer, July activation and entry limits. A disposable Electron career signed a fictional free agent through the player page at $975,000 NHL and $175,000 AHL, displayed both rates, saved, reloaded and resumed. The opening-data audit remains separate.

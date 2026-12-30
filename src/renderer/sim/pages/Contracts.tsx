@@ -2,6 +2,7 @@ import { contractLimit, maxTerm } from "../franchise/market.mts";
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   ageOf,
+  dollars,
   clubName,
   clubOf,
   contractSeason,
@@ -16,6 +17,9 @@ import {
 import { activeClause, clauseNames, clauseText } from "../franchise/clauses.mts";
 import {
   affiliateSalary,
+  affiliateMinimum,
+  affiliateMaximum,
+  payText,
   twoWayEligible,
   bidFor,
   buyout,
@@ -473,8 +477,18 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const first = talksWith(l, p);
   const { ask, demand } = first;
   const [salary, setSalary] = useState(demand.salary);
-  const [affiliate, setAffiliate] = useState(false);
-  const twoWay = affiliate && twoWayEligible(l, p);
+  const [affiliate, setAffiliate] = useState(!!p.contract?.minorSalary);
+  const entry = entryDeal(p);
+  const twoWay = entry || (affiliate && twoWayEligible(l, p));
+  const [rate, setRate] = useState<number | null>(null);
+  const [assign, setAssign] = useState(false);
+  const maximum = affiliateMaximum(p, salary);
+  const minorSalary =
+    rate ??
+    Math.min(
+      maximum,
+      Math.max(affiliateMinimum, p.contract?.minorSalary ?? affiliateSalary(salary)),
+    );
   const [years, setYears] = useState(ask.years);
   const [clause, setClause] = useState<ClauseKind | "none">("none");
   const [promise, setPromise] = useState<PromiseKind | "none">("none");
@@ -483,7 +497,8 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const offer = {
     salary,
     years,
-    ...(twoWay && { twoWay: true }),
+    twoWay,
+    ...(twoWay && { minorSalary, assign: assign && p.status === "free" }),
     ...(clause !== "none" && { clause }),
     ...(promise !== "none" && { promise }),
   };
@@ -491,8 +506,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { mood, gap, ends, patience: left } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
-  const entry = entryDeal(p),
-    rival = bidFor(l, p.id),
+  const rival = bidFor(l, p.id),
     agent = agentFor(l, p),
     { by, rounds, why } = swayOn(l, p),
     full = patienceOf(p, rounds),
@@ -527,11 +541,15 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                 key={o.years + (o.clause ?? "")}
                 onClick={() => {
                   setSalary(o.salary);
+                  setAffiliate(!!o.twoWay);
+                  setRate(o.minorSalary ?? null);
+                  setAssign(!!o.assign);
                   setYears(o.years);
                   setClause(o.clause ?? "none");
                 }}
               >
                 Use {money(o.salary)} × {o.years}
+                {payText(o) && ", " + payText(o)}
                 {o.clause ? `, ${clauseNames[o.clause].toLowerCase()}` : ""}
               </button>
             ))}
@@ -594,8 +612,35 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               {left === 1 ? "Last offer" : `${left} offers left`}
             </b>
           </div>
+          <div className="fx-pair">
+            <Pick
+              label="Years"
+              value={String(years)}
+              list={Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))}
+              onChange={(v) => setYears(+v)}
+            />{" "}
+            {twoWayEligible(l, p) && (
+              <>
+                {entry ? (
+                  <strong>Entry-level / Two-way</strong>
+                ) : (
+                  <Pick
+                    label="Contract type"
+                    value={twoWay ? "Two-way" : "One-way"}
+                    list={["One-way", "Two-way"] as const}
+                    onChange={(v) => {
+                      setAffiliate(v === "Two-way");
+                      setClause("none");
+                      setPromise("none");
+                      setAssign(false);
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </div>
           <div className="fx-field">
-            <span>Salary a season</span>
+            <span>NHL salary per season</span>
             <MoneyInput
               label="Salary a season"
               min={l.config.minimum}
@@ -604,41 +649,39 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               onChange={setSalary}
             />
           </div>
-          <div className="fx-pair">
+          {!entry && !twoWay && (
             <Pick
-              label="Years"
-              value={String(years)}
-              list={Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))}
-              onChange={(v) => setYears(+v)}
+              label="Clause"
+              value={clause}
+              list={["none", "M-NTC", "NTC", "NMC"] as const}
+              names={{ none: "No clause", ...clauseNames }}
+              onChange={setClause}
             />
-            {!entry && !twoWay && (
-              <Pick
-                label="Clause"
-                value={clause}
-                list={["none", "M-NTC", "NTC", "NMC"] as const}
-                names={{ none: "No clause", ...clauseNames }}
-                onChange={setClause}
-              />
-            )}
-          </div>
-          {twoWayEligible(l, p) && (
+          )}
+          {twoWay && (
             <>
-              <Pick
-                label="Assignment"
-                value={twoWay ? "Two-way" : "One-way"}
-                list={["One-way", "Two-way"] as const}
-                onChange={(v) => {
-                  setAffiliate(v === "Two-way");
-                  setClause("none");
-                  setPromise("none");
-                }}
-              />
-              {twoWay && (
-                <p>
-                  Affiliate pay {money(affiliateSalary(salary))} a season. Normal waiver rules apply
-                  before assignment. The NHL rate applies on recall.
-                </p>
+              <div className="fx-field">
+                <span>AHL salary per season</span>
+                <MoneyInput
+                  label="AHL salary"
+                  min={affiliateMinimum}
+                  max={maximum}
+                  value={minorSalary}
+                  onChange={setRate}
+                />
+              </div>
+              {p.status === "free" && (
+                <Pick
+                  label="Initial assignment"
+                  value={assign ? "AHL" : "NHL"}
+                  list={["NHL", "AHL"] as const}
+                  onChange={(v) => setAssign(v === "AHL")}
+                />
               )}
+              <p className="fx-muted">
+                NHL cap hit {dollars(salary)}. AHL pay {dollars(minorSalary)}. Normal waiver rules
+                apply.{extension ? " Assignment stays unchanged." : ""}
+              </p>
             </>
           )}
           {!entry && !twoWay && (
@@ -654,6 +697,11 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             />
           )}
           <div className="fx-send">
+            {twoWay && (
+              <small>
+                Two-way / {years} yr / {dollars(salary)} NHL / {dollars(minorSalary)} AHL
+              </small>
+            )}
             {ends && <p>The agent is out of patience. This offer ends negotiations.</p>}
             <div className="fx-interest">
               <i
@@ -707,6 +755,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             {past.map((o, i) => (
               <li key={i}>
                 {shortDate(o.date)} {o.date.slice(0, 4)}: {money(o.salary)} × {o.years}
+                {payText(o) && ", " + payText(o)}
                 {o.clause ? `, ${clauseNames[o.clause].toLowerCase()}` : ""}
                 {o.promise ? ", with a promise" : ""}.{" "}
                 <span className="fx-muted">

@@ -6,7 +6,6 @@ import {
   clubOf,
   group,
   healthy,
-  hit,
   overall,
   roster,
   shortDate,
@@ -20,7 +19,7 @@ import { affiliateTeaches, JUDGED, minutesTeach, startsTeach } from "./growth.mt
 import { iceRows } from "./iceTime.mts";
 import { repairLines } from "./lines.mts";
 import { leadership } from "./leaders.mts";
-import { buried, needsWaivers, payroll } from "./market.mts";
+import { recallCost, needsWaivers, payroll } from "./market.mts";
 import { activeMentor, assignedMentor } from "./mentors.mts";
 import { moraleOf } from "./morale.mts";
 import { projections } from "./projections.mts";
@@ -313,9 +312,7 @@ export function planAdvice(l: League, p: Player, plan: Plan): Advice {
   if (p.status === "minors") {
     if (p.clubId !== l.user || !recallHelpsDevelopment(l, p)) return "keepAffiliate";
     const cap = payroll(l, l.user);
-    const salary = hit(p);
-    if (cap.count >= l.config.roster || salary > cap.space + Math.max(0, salary - buried))
-      return "callUpRoom";
+    if (cap.count >= l.config.roster || recallCost(l, p) > cap.space) return "callUpRoom";
     return "callUp";
   }
   const club = usage(plan.log, "club", goalie);

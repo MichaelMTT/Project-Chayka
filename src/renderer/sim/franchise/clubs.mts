@@ -27,7 +27,7 @@ import {
   buyOut,
   committed,
   contractLimit,
-  buried,
+  recallCost,
   clubsShop,
   dressed,
   swap,
@@ -449,7 +449,7 @@ export function floorSignings(l: League, id: string) {
             p.contract &&
             !p.contract.next &&
             !p.contract.retained?.length &&
-            hit(p) <= buried &&
+            hit(p) <= recallCost(l, p) &&
             available(l, p) &&
             !cannotMoveDown(l, p),
         )
@@ -468,7 +468,7 @@ export function floorSignings(l: League, id: string) {
           ? own.find((q) => group(q.position) === group(p.position))
           : undefined;
       if (cap.count >= l.config.roster && !cut) continue;
-      const saved = cut ? Math.min(hit(cut), buried) : 0;
+      const saved = cut ? recallCost(l, cut) : 0;
       const salary = Math.min(
         Math.floor(l.config.cap * 0.2),
         cap.space + saved,

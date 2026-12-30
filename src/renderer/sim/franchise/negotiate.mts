@@ -9,6 +9,8 @@ import { agentOf, styles } from "./wants.mts";
  */
 export type Terms = {
   twoWay?: boolean;
+  minorSalary?: number;
+  assign?: boolean;
   salary: number;
   years: number;
   clause?: ClauseKind;
@@ -34,8 +36,12 @@ const promised = (wish: Wish, kind: PromiseKind | undefined) =>
  * One number for an offer: the pay, less for a term the player does not want, more for a clause or a
  * promise the player cares about.
  */
+// A lower affiliate salary makes a split contract less attractive.
+const splitCost = (wish: Wish, entry: boolean, rate?: number) =>
+  entry || !rate ? 0 : 0.08 * Math.max(0, 1 - rate / wish.salary);
 export const offerWorth = (wish: Wish, o: Terms, entry: boolean) =>
   o.salary / wish.salary -
+  splitCost(wish, entry, o.minorSalary) -
   Math.abs(o.years - wish.years) * termCost(wish, entry) +
   clauseWorth(wish, o.clause) +
   promised(wish, o.promise);
@@ -47,10 +53,12 @@ export const salaryFor = (
   clause: ClauseKind | undefined,
   entry: boolean,
   promise?: PromiseKind,
+  minorSalary?: number,
 ) =>
   Math.ceil(
     (wish.salary *
       (value +
+        splitCost(wish, entry, minorSalary) +
         Math.abs(years - wish.years) * termCost(wish, entry) -
         clauseWorth(wish, clause) -
         promised(wish, promise))) /
