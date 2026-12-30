@@ -95,7 +95,8 @@ function regular(row: Standing | undefined): CareerRecord | null {
 }
 
 function leaguePct(table: Standing[], l: League) {
-  if (new Set(table.map((r) => r.clubId)).size !== l.clubs.length) return null;
+  const ids = new Set(table.map((r) => r.clubId));
+  if (table.length !== l.clubs.length || l.clubs.some((c) => !ids.has(c.id))) return null;
   const known = table.map(regular);
   if (known.some((r) => !r?.gp)) return null;
   return pct(
@@ -127,7 +128,11 @@ function playoffRows(bracket: Bracket[], clubId: string, completed: boolean): Ca
 
 function playoffGames(schedule: Game[], clubId: string): PlayoffRecord | null {
   const results = schedule.filter(
-    (g) => g.series && g.result && (g.home === clubId || g.away === clubId),
+    (g) =>
+      g.series &&
+      g.result &&
+      g.result.score[0] !== g.result.score[1] &&
+      (g.home === clubId || g.away === clubId),
   );
   if (!results.length) return null;
   return results.reduce(
@@ -145,7 +150,7 @@ function details(rows: CareerSeries[], hasBracket: boolean, games: PlayoffRecord
   const record = rows.reduce((r, s) => ({ w: r.w + s.w, l: r.l + s.l }), { w: 0, l: 0 });
   return {
     playoffs: hasBracket ? record : games,
-    playoffAppearance: hasBracket ? rows.length > 0 : games ? true : null,
+    playoffAppearance: rows.length || games ? true : hasBracket ? false : null,
     roundsWon: hasBracket ? rows.filter((s) => s.result === "won").length : null,
     playoffSeries: rows,
   };
@@ -186,7 +191,16 @@ function savedSeason(
   const bracket = h.series?.length ? h.series : h.year === l.season ? l.series : [];
   const rows = playoffRows(bracket, clubId, true);
   const games = h.year === l.season ? playoffGames(l.schedule, clubId) : null;
-  const playoff = details(rows, bracket.length > 0, games);
+  const completeBracket =
+    bracket.length === l.config.playoffClubs - 1 &&
+    bracket.some(
+      (s) =>
+        s.round === Math.log2(l.config.playoffClubs) &&
+        s.clubs.includes(h.champion) &&
+        s.clubs.includes(h.runnerUp),
+    ) &&
+    bracket.every((s) => s.wins.every(numeric) && s.wins[0] !== s.wins[1]);
+  const playoff = details(rows, completeBracket, games);
   return {
     ...root,
     season: h.year,
@@ -241,9 +255,10 @@ function mergeEvidence(row: CareerSeason, saved: CareerSeason | undefined) {
     playoffs: row.playoffs ?? saved.playoffs,
     playoffAppearance: row.playoffAppearance ?? saved.playoffAppearance,
     roundsWon: row.roundsWon ?? saved.roundsWon,
-    playoffSeries: row.playoffSeries.length
-      ? row.playoffSeries
-      : saved.playoffSeries.map((s) => ({ ...s })),
+    playoffSeries:
+      row.playoffSeries.length >= saved.playoffSeries.length
+        ? row.playoffSeries
+        : saved.playoffSeries.map((s) => ({ ...s })),
     honors: [
       ...row.honors,
       ...saved.honors
@@ -281,8 +296,10 @@ function developments(
   seasonRows: Map<number, CareerSeason>,
   farmGames: Map<number, number>,
 ) {
+  const peaks = l.scouting.peaks?.[p.id];
+  if (!peaks || peaks.length < 2) return undefined;
   const camp = new Map(p.growth.map((g) => [g.season, g.overall]));
-  const years = new Set((l.scouting.peaks?.[p.id] ?? []).map(([year]) => year));
+  const years = new Set(peaks.map(([year]) => year));
   let best: CareerDevelopment | undefined;
   for (const fromSeason of years) {
     const toSeason = fromSeason + 1;
@@ -625,6 +642,7 @@ export function isCareerSnapshot(v: unknown): v is CareerSnapshot {
           (h) => person(h) && h.season === s.season && text(h.name) && typeof h.value === "string",
         ),
     ) &&
+    new Set(v.seasons.map((s) => s.season)).size === v.seasons.length &&
     Array.isArray(v.development) &&
     v.development.every(
       (s) =>
