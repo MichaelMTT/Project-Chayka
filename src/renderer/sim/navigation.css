@@ -184,3 +184,28 @@ html:not([data-match="yes"]) #root .management nav {
 #root .fx-spot-hero h2[data-long] button.fx-name {
   font-size: clamp(0.9rem, 9cqi, 1.25rem);
 }
+
+.fx-summary-links {
+  display: none;
+}
+@media (max-width: 1180px) {
+  .fx-page .fx-summary-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .fx-page .fx-summary-links button {
+    flex: 1 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.2rem;
+    font-size: 0.88rem;
+    color: var(--bl-soft);
+  }
+  .fx-summary-links b {
+    color: white;
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -160,6 +160,26 @@ export function App() {
     const t = setTimeout(() => useFranchise.setState({ note: "" }), 6000);
     return () => clearTimeout(t);
   }, [note, error]);
+  useEffect(() => {
+    if (!trail.length || ask || busy || open || moment) return;
+    const previous = (event: MouseEvent | KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (
+        "key" in event
+          ? !(event.altKey && event.key === "ArrowLeft" && !event.repeat)
+          : event.button !== 3
+      )
+        return;
+      event.preventDefault();
+      back();
+    };
+    window.addEventListener("keydown", previous);
+    window.addEventListener("auxclick", previous);
+    return () => {
+      window.removeEventListener("keydown", previous);
+      window.removeEventListener("auxclick", previous);
+    };
+  }, [trail, ask, busy, open, moment]);
   const View = views[page];
   // A game knows its league, whatever the switch says.
   const inside = l && game && isAffiliateGame(game) ? affiliateView(l) : l;
@@ -300,6 +320,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
                     key={name}
                     title={count ? `${label}, ${count} unread` : label}
                     aria-label={label}
+                    aria-description={count ? count + " unread messages" : undefined}
                     aria-current={!locked && page === name && !player && !game ? "page" : undefined}
                     data-inside={(!locked && page === name) || undefined}
                     disabled={!!busy}
@@ -326,7 +347,8 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
           <button
             className="fx-history"
             onClick={back}
-            title={backTitle}
+            title={backTitle + " (Alt+Left)"}
+            aria-keyshortcuts="Alt+ArrowLeft"
             aria-label={backTitle}
             disabled={!!busy || !previous || !!moment}
           >

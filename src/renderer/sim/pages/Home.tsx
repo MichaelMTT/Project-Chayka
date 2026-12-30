@@ -109,6 +109,26 @@ function MainHome({ l }: { l: League }) {
           <button onClick={() => go(stop.page as Page)}>Open {pageLabel(stop.page)}</button>
         </p>
       )}
+      <div className="fx-summary-links" role="group" aria-label="Team overview">
+        <button id="cap-link" onClick={() => openPage("Contracts", "Payroll")}>
+          Cap space <b>{money(cap.space)}</b>
+        </button>
+        <button id="roster-link" onClick={() => openPage("Roster", "Players")}>
+          Roster{" "}
+          <b>
+            {cap.count}/{l.config.roster}
+          </b>
+        </button>
+        <button id="expiry-link" onClick={() => openPage("Contracts", "Extensions")}>
+          Expiring contracts <b>{expiringContracts(l, l.user)}</b>
+        </button>
+        <button id="health-link" onClick={() => openPage("Roster", "Injuries")}>
+          Unavailable <b>{mineOut.length}</b>
+        </button>
+        <button id="owner-link" onClick={() => openPage("Front office", "Owner")}>
+          Owner trust <b>{officeOf(l).trust}/100</b>
+        </button>
+      </div>
       <SeriesResult l={l} />
       <ScenarioStatus l={l} />
       <Grid className="fx-home-grid" rows="minmax(0,var(--hero)) auto minmax(0,1fr)">

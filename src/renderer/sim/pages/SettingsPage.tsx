@@ -74,6 +74,10 @@ function AppSettings() {
             <dt>Find a player or team</dt>
             <dd>Ctrl+K</dd>
           </div>
+          <div>
+            <dt>Back</dt>
+            <dd>Alt+Left or mouse Back</dd>
+          </div>
         </dl>
         <h3>Game viewer</h3>
         <dl className="fx-facts">
