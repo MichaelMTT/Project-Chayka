@@ -13,7 +13,7 @@ async function setup() {
 }
 
 test("#218 short-handed away pull separates the goalie and later departures from active skaters", async () => {
-  const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
+  const { LiveMatch } = await import("../../src/renderer/sim/engine/frozen/live-0.25.0/live.mts");
   const { LiveMatch: Prior } =
     await import("../../src/renderer/sim/engine/frozen/live-0.24.0/live.mts");
   const { leaving } = await import("../../src/renderer/sim/match/pose.mts");

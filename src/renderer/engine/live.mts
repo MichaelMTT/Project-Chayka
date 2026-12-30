@@ -1477,7 +1477,8 @@ export class LiveMatch {
   private takeaway(p: Skater, from: Skater) {
     p.stat.takeaways++;
     this.teams[p.i].t.takeaways++;
-    if (from.x * this.dir(from.i) < -25) this.teams[from.i].robbed++;
+    // Count the loss where the puck changed hands, even if the passer has moved.
+    if (this.puck.x * this.dir(from.i) < -25) this.teams[from.i].robbed++;
     this.loss = null;
     this.emit("takeaway", p, `${this.name(p)} takes the puck from ${this.name(from)}.`, {
       other: from.id,
