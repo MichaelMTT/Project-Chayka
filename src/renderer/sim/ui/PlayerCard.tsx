@@ -37,7 +37,8 @@ import {
 import { isRestricted } from "../franchise/restricted.mts";
 import { bands } from "../franchise/scale.mts";
 import { report } from "../franchise/scouting.mts";
-import { teamOf, worldLines } from "../franchise/world.mts";
+import { WorldClubs } from "./WorldProgress";
+import { worldLines } from "../franchise/world.mts";
 import { backText, medical, windowText } from "../franchise/medical.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Jersey } from "./Jersey";
@@ -46,14 +47,7 @@ import { corners, skillNames, skillsOf } from "./skills";
 import { Fit } from "./Fit";
 import { mainOf } from "../franchise/affiliate.mts";
 import { levelKey, topicOf, type Topic } from "./pages.mts";
-import {
-  openClub,
-  openGame,
-  openPlayer,
-  openPlayerFromButton,
-  openTeam,
-  useFranchise,
-} from "./store";
+import { openClub, openGame, openPlayer, openPlayerFromButton, useFranchise } from "./store";
 
 export const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
@@ -546,9 +540,9 @@ export function Spotlight({
               {p.abilities.length} {p.abilities.length === 1 ? "ability" : "abilities"}
             </span>
           )}
-          {seen && <button onClick={() => openTeam(teamOf(p))}>{teamOf(p)}</button>}
           {children}
         </div>
+        <WorldClubs l={l} p={p} />
         {t.about && <p className="fx-spot-about">{t.about}</p>}
         {/* On the bench the skills decide. Where money is spent they come after it. */}
         {(topic === "coaching" || topic === "player") && skills}

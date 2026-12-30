@@ -71,6 +71,7 @@ export function photoKey(r: Record<string, string>) {
     return;
   return first + last + day;
 }
+export { rows as artRows };
 function rows(text: string | undefined): Record<string, string>[] {
   if (!text) return [];
   const [head, ...rest] = parseCsv(text);
