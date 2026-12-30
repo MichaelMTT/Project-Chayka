@@ -17,7 +17,7 @@ import { act, openPlayer, propose, useFranchise } from "../ui/store";
 import { Table } from "../ui/Table";
 import { Badge } from "../ui/PlayerCard";
 import { DrawnFace } from "../ui/DrawnFace";
-import { portraitOf, suitFor } from "../franchise/people.mts";
+import { portraitOf, playerLook, playingTeam } from "../franchise/people.mts";
 import { lookOf } from "../franchise/look.mts";
 import "./proScouting.css";
 
@@ -33,7 +33,10 @@ function ScoutFace({ l, p }: { l: League; p: Player }) {
           <Badge l={l} p={p} />
         ) : (
           <Face l={l} p={p} size={64}>
-            <DrawnFace of={{ look: lookOf(seed), age: ageOf(l, p), ...suitFor(seed) }} size={64}>
+            <DrawnFace
+              of={playerLook(seed, ageOf(l, p), playingTeam(l, p), lookOf(seed))}
+              size={64}
+            >
               <Crest club={club} size={40} />
             </DrawnFace>
           </Face>

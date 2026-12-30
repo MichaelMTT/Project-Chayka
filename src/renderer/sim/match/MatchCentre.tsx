@@ -539,7 +539,7 @@ function OnIce({
   asked: string | null;
   onPlayer: (id: string) => void;
 }) {
-  const face = useFace();
+  const face = useFace(setup);
   const all = new Map(
     setup.teams.flatMap((t, i) => t.players.map((p) => [p.id, { p, i }] as const)),
   );
@@ -997,7 +997,7 @@ function Break({
   onBack?: () => void;
 }) {
   const { setup } = match;
-  const face = useFace();
+  const face = useFace(setup);
   const goals = match.events().filter((e) => e.type === "goal");
   const ending = !!onBack;
   const winner = ending && match.report ? decisionGoal(match.report) : undefined;

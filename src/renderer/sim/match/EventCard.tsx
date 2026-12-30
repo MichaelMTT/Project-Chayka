@@ -25,11 +25,12 @@ const words: Record<CardKind, string> = {
 };
 
 /** The photo of a player on the ice. An invented player in a lab game has none. */
-export function useFace() {
+export function useFace(setup: MatchSetup) {
   const people = useFranchise((s) => s.league?.players);
   return (p: PlayerSheet, size: number) => {
     const who = people?.[p.id];
-    return who?.name === p.name ? <Face p={who} size={size} /> : null;
+    const team = setup.teams.find((t) => t.players.some((q) => q.id === p.id));
+    return who?.name === p.name ? <Face p={who} game={team?.colors} size={size} /> : null;
   };
 }
 /** Keep tonight's sweater visible until the right player's portrait is ready, even on a cold seek. */
@@ -37,7 +38,7 @@ const Shot = memo(function Shot({ p, team, size }: { p: PlayerSheet; team: Team;
   const who = useFranchise((s) => s.league?.players[p.id]);
   return (
     <span className="ev-shot" key={p.id}>
-      {who?.name === p.name && <Face p={who} size={size} eager />}
+      {who?.name === p.name && <Face p={who} game={team.colors} size={size} eager />}
       <Jersey name={p.name} number={p.number} field={team.colors.field} trim={team.colors.trim} />
     </span>
   );

@@ -88,7 +88,7 @@ export function DrawnFace({
   if (!ok) return children;
   return (
     <canvas
-      key={surface}
+      key={key + ":" + kind + ":" + surface}
       ref={ref}
       className={className}
       width={sizes[kind].width}
