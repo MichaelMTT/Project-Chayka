@@ -864,7 +864,8 @@ test("optional plans round-trip through storage and damaged plans are refused", 
             ? {
                 get: () => {
                   const request = {};
-                  queueMicrotask(() => request.onsuccess());
+                  // The appointment read is consumed by the following summary request.
+                  queueMicrotask(() => request.onsuccess?.());
                   return request;
                 },
                 put: () => ({}),
