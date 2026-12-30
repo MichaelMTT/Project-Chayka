@@ -18,6 +18,7 @@ type Place = "Head" | "Upper body" | "Lower body";
 const kinds: [RegExp, Place, number][] = [
   [/concussion|head/i, "Head", 0],
   [/torn/i, "Lower body", 0],
+  [/bruised ribs/i, "Upper body", 1],
   [/bruise|cut/i, "Lower body", 1],
   [/broken/i, "Upper body", 0.25],
   [/shoulder/i, "Upper body", 0.35],
