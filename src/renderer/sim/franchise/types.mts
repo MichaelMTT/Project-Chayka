@@ -243,7 +243,14 @@ export type Club = {
   /** Recent games each line and pair has played together, by sorted player ids */
   together: Record<string, number>;
 };
-export type Pick = { id: string; year: number; round: number; original: string; owner: string };
+export type Pick = {
+  id: string;
+  year: number;
+  round: number;
+  original: string;
+  owner: string;
+  openingHold?: true;
+};
 export type Game = {
   id: string;
   date: string;
@@ -575,7 +582,7 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
-  schema: 13;
+  schema: 14;
   id: string;
   config: Config;
   /** Where the roster came from */

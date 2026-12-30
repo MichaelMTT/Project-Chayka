@@ -1,9 +1,13 @@
 import { clubOf } from "./core.mts";
 import type { League, Pick } from "./types.mts";
 
+export const openingHoldNote =
+  "Opening condition unresolved. The current holder makes the selection.";
+
 /** Picks promised in a pending offer sheet or a conditional trade. They cannot be traded again. */
 export function pickLocks(l: League) {
   const reasons = new Map<string, string>();
+  for (const k of l.picks) if (k.openingHold) reasons.set(k.id, openingHoldNote);
   for (const c of l.conditions) {
     reasons.set(c.pick, "Conditional trade");
     if (c.otherwise) reasons.set(c.otherwise, "Reserved for a protected pick");
@@ -31,7 +35,7 @@ export function draftInventory(l: League, id: string) {
     .map((k) => {
       const reason =
         k.owner !== id
-          ? "Held by " + clubOf(l, k.owner).short
+          ? "Held by " + clubOf(l, k.owner).short + (k.openingHold ? ". " + openingHoldNote : "")
           : (locks.get(k.id) ??
             (!l.config.draftHorizon && l.draft && k.year === l.season + 1
               ? "Draft in progress"

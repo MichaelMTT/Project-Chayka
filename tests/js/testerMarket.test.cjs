@@ -122,7 +122,7 @@ test("opening-day buyers leave time for competing offers", async () => {
   assert.ok(l.bids.some((b) => b.playerId === p.id));
 });
 
-test("schema 13 preserves both schema 12 save shapes and beta.36 terms (#141)", async () => {
+test("schema 14 preserves both schema 12 save shapes and beta.36 terms (#141)", async () => {
   const { x, l } = await setup();
   const beta = { ...l, schema: 11 };
   const m33 = structuredClone({ ...l, schema: 12 });
@@ -137,7 +137,7 @@ test("schema 13 preserves both schema 12 save shapes and beta.36 terms (#141)", 
     const encoded = JSON.stringify(career);
     const saved = JSON.parse(encoded);
     const opened = x.checkLeague(saved);
-    assert.deepEqual(opened, { ...JSON.parse(encoded), schema: 13 });
+    assert.deepEqual(opened, { ...JSON.parse(encoded), schema: 14 });
     assert.equal(JSON.stringify(saved), encoded);
     assert.deepEqual(x.checkLeague(JSON.parse(JSON.stringify(opened))), opened);
   }
