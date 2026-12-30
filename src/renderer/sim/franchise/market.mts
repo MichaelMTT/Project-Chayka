@@ -127,10 +127,12 @@ export function payroll(l: League, clubId: string) {
       if (p.status === "club" && !waived.has(id)) count++;
       continue;
     }
-    // Someone on waivers counts as sent down already, or the calendar could never move on.
-    if (p.status === "club" && !waived.has(id)) {
+    // A pending non-roster designation frees a spot, but isn't a loan (CBA 16.13(b)).
+    // Older leagues keep their original assignment timing.
+    const pending = waived.has(id);
+    if (p.status === "club" && (!pending || l.config.nhlRules)) {
       base += hit(p);
-      if (!p.injury || p.injury.until < reserve) count++;
+      if (!pending && (!p.injury || p.injury.until < reserve)) count++;
       // Long-term injuries give relief once the player is out for 24 more days.
       if (p.injury && p.injury.until > away) relief += hit(p);
     } else if (p.status === "club" || p.status === "minors") stash += affiliateHit(l, p);
@@ -539,7 +541,13 @@ export function offerContract(
     return {
       league: change(l, (n) => {
         sign(n, n.players[playerId], clubId, offer, extension);
-        if (assign) toMinors(n, n.players[playerId]);
+        if (assign) {
+          // Signing establishes firstDeal, which can affect waiver eligibility.
+          const signed = n.players[playerId];
+          if (n.config.nhlRules && needsWaivers(n, signed) && hit(signed) > cap.space)
+            throw Error("The full NHL cap hit must fit until this player clears waivers.");
+          toMinors(n, signed);
+        }
         noteTalks(n, n.players[playerId], r, entry);
         recordOffer(n, playerId, { ...said, answer: "accept" });
       }),
@@ -711,6 +719,9 @@ export function needsWaivers(l: League, p: Player) {
   }
   return !p.contract?.entry && (ageOf(l, p) >= 23 || games >= 160);
 }
+/** Immediate room. An eventual assignment may save more after clearance. */
+export const assignmentSavings = (l: League, p: Player) =>
+  l.config.nhlRules && needsWaivers(l, p) ? 0 : recallCost(l, p);
 export function sendDown(l: League, playerId: string) {
   const p = l.players[playerId];
   if (p.clubId !== l.user || p.status !== "club") throw Error("That player is not on your roster.");
@@ -784,7 +795,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
     );
     if (winner) {
       // The next claim must see this player's full cap hit and roster spot.
-      if (l.config.clubIdentity && l.config.nhlRules) l.waivers = l.waivers.filter((q) => q !== w);
+      if (l.config.nhlRules) l.waivers = l.waivers.filter((q) => q !== w);
       p.clubId = winner;
       p.status = "club";
       freshNumber(l, p);
@@ -1189,9 +1200,9 @@ export function judge(l: League, d: Deal): Verdict {
       );
       if (mine)
         canGoDown(after, owner)
-          .filter((p) => !incoming.has(p.id) && recallCost(after, p) >= over)
+          .filter((p) => !incoming.has(p.id) && assignmentSavings(after, p) >= over)
           .slice(0, 2)
-          .forEach((p) => down(p, ` to save ${money(recallCost(after, p))}`));
+          .forEach((p) => down(p, ` to save ${money(assignmentSavings(after, p))}`));
     }
     const nets = readyGoalies(after, owner).length;
     if (nets < 2 && nets < readyGoalies(l, owner).length) {

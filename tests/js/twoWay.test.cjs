@@ -160,3 +160,133 @@ test("counter keeps the proposed affiliate rate and an explicit one-way offer pa
   damaged.pastOffers[p.id][0].minorSalary = -1;
   assert.throws(() => reload(damaged));
 });
+
+// A completed loan, a waiver request and a claim are three distinct payroll states.
+async function splitFixture() {
+  const { x, l, reload } = await setup();
+  l.config.roster = 24;
+  const p = l.players.p282;
+  p.firstDeal = { age: 22, season: l.season - 5 };
+  const offer = { salary: 975000, minorSalary: 175000, twoWay: true, assign: false, years: 1 };
+  const n = x.offerContract(l, p.id, offer);
+  assert.equal(n.reply.answer, "accept");
+  return { x, l, reload, id: p.id, offer, signed: reload(n.league) };
+}
+test("pending waivers keep NHL pay and cap until clearance, then recall restores both", async () => {
+  const { x, l, reload, id, offer, signed } = await splitFixture();
+  const base = x.payroll(l, l.user),
+    annual = x.forecast(l).out.players;
+  const { open, playoffs } = x.seasonDates(l.season),
+    days = x.daysBetween(open, playoffs);
+  function tick(n, day, amount) {
+    const before = x.officeOf(n).book.out.players;
+    n.date = x.addDays(open, day);
+    x.payDay(n);
+    const sum = annual + amount;
+    assert.equal(
+      n.office.book.out.players - before,
+      Math.round((day * sum) / days) - Math.round(((day - 1) * sum) / days),
+    );
+    assert.equal(x.hit(n.players[id]), offer.salary);
+    assert.equal(n.players[id].contract.minorSalary, offer.minorSalary);
+  }
+  tick(signed, 1, offer.salary);
+  const wire = reload(x.sendDown(signed, id));
+  assert.ok(x.onWaivers(wire, wire.players[id]));
+  const pending = x.payroll(wire, l.user);
+  assert.equal(pending.count, base.count);
+  assert.equal(pending.active, base.active + offer.salary);
+  assert.equal(pending.used, base.used + offer.salary);
+  assert.equal(pending.minors, base.minors);
+  x.settleWaivers(wire, []);
+  assert.equal(wire.players[id].status, "club");
+  tick(wire, 2, offer.salary);
+  x.settleWaivers(wire, []);
+  const down = reload(wire);
+  assert.equal(down.players[id].status, "minors");
+  assert.equal(x.payroll(down, l.user).used, base.used);
+  tick(down, 3, offer.minorSalary);
+  const up = reload(x.callUp(down, id));
+  assert.equal(x.payroll(up, l.user).used, base.used + offer.salary);
+  tick(up, 4, offer.salary);
+});
+test("pending waiver cannot fund another move and a successful claim transfers the NHL charge once", async () => {
+  const { x, l, reload, id, offer, signed } = await splitFixture();
+  const wire = reload(x.sendDown(signed, id));
+  const owner = l.user,
+    other = l.clubs.find((c) => c.id !== owner).id;
+  const before = x.payroll(l, owner),
+    destination = x.payroll(l, other);
+  const tight = structuredClone(wire);
+  tight.config.cap = before.used + offer.salary;
+  const up = x.roster(tight, owner, "minors").find((q) => !q.injury);
+  assert.throws(() => x.callUp(tight, up.id), /cap space/);
+  const trial = structuredClone(l);
+  trial.config.cap = before.used + offer.salary - 1;
+  const prior = JSON.stringify(trial);
+  assert.throws(() => x.offerContract(trial, id, { ...offer, assign: true }), /waivers/i);
+  assert.equal(JSON.stringify(trial), prior);
+  trial.players[id].firstDeal = { age: 20, season: l.season };
+  const exempt = x.offerContract(trial, id, { ...offer, assign: true }).league;
+  assert.equal(exempt.players[id].status, "minors");
+  assert.equal(x.payroll(exempt, owner).used, before.used);
+  wire.user = other;
+  const claimed = x.claim(wire, id);
+  claimed.date = x.addDays(wire.date, 1);
+  x.settleWaivers(claimed, [other]);
+  assert.equal(claimed.players[id].clubId, other);
+  assert.equal(claimed.players[id].status, "club");
+  assert.equal(x.payroll(claimed, owner).used, before.used);
+  assert.equal(x.payroll(claimed, other).used, destination.used + offer.salary);
+  assert.equal(x.payroll(claimed, other).count, destination.count + 1);
+  assert.equal(claimed.waivers.length, 0);
+});
+
+test("only an exempt move can fund a trade now, and a one-way loan keeps its excess", async () => {
+  const { x, l, id, signed } = await splitFixture();
+  const p = signed.players[id],
+    owner = l.user;
+  const other = l.clubs.find((c) => c.id !== owner).id;
+  p.contract = { entry: false, salary: 2000000, years: 1, oneWay: true };
+  const total = x.payroll(signed, owner);
+  const deal = {
+    id: "pending",
+    date: l.date,
+    clubs: [owner, other],
+    players: [[], []],
+    picks: [[], []],
+    moves: { [id]: "minors" },
+  };
+  assert.equal(x.assignmentSavings(signed, p), 0);
+  const { after } = x.project(signed, deal);
+  assert.equal(x.payroll(after, owner).used, total.used);
+  assert.equal(signed.waivers.length, 0);
+  const wire = x.sendDown(signed, id);
+  wire.date = x.addDays(wire.date, 1);
+  x.settleWaivers(wire, []);
+  const deduction = l.config.minimum + 375000;
+  assert.equal(x.payroll(wire, owner).used, total.used - deduction);
+  p.firstDeal = { age: 20, season: l.season };
+  assert.equal(x.assignmentSavings(signed, p), deduction);
+  assert.equal(x.payroll(x.project(signed, deal).after, owner).used, total.used - deduction);
+});
+test("two claims cannot take the last roster spot twice without club identity", async () => {
+  const { x, l, id, signed } = await splitFixture();
+  signed.config.clubIdentity = false;
+  const other = l.clubs.find((c) => c.id !== l.user).id;
+  const second = x.roster(signed, l.user).find((p) => p.id !== id && !p.injury);
+  second.contract = { entry: false, salary: 975000, years: 1, oneWay: true };
+  second.firstDeal = { age: 22, season: l.season - 5 };
+  const wire = x.sendDown(x.sendDown(signed, id), second.id);
+  const before = x.payroll(wire, other);
+  assert.equal(before.count, wire.config.roster - 1);
+  assert.equal(wire.waivers.length, 2);
+  wire.user = other;
+  const claims = x.claim(x.claim(wire, id), second.id);
+  claims.date = x.addDays(claims.date, 1);
+  x.settleWaivers(claims, [other]);
+  assert.equal(claims.players[id].clubId, other);
+  assert.equal(claims.players[second.id].status, "minors");
+  assert.equal(x.payroll(claims, other).count, wire.config.roster);
+  assert.equal(x.payroll(claims, other).used, before.used + 975000);
+});
