@@ -2,6 +2,10 @@
 
 December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is available for spot fixes.** Start with the [queue](docs/TEAM_PLAN.md). Use the [audit](docs/validation/2026-12-28-handoff.md) for reproduction, branch integration and update checks.
 
+## Replay priority for Codex (#218)
+
+December 30. The [solo approach candidate](docs/validation/218-rush-window.md) on #225 keeps all 16 paired drives in front of the goalie at the next choice. The combined shot rate is inside target but league 100 remains high. Review trailing passes and the short-handed goalie pull mismatch before promotion. Keep #218 open.
+
 ## Next for jsim19
 
 1. Follow up on the five estimated opening balances and 263 active deals that still need independent evidence.
