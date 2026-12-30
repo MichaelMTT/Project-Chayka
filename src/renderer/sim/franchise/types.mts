@@ -226,6 +226,13 @@ export type Leaders = {
 };
 /** Why someone minds or likes a trade, and whose trade it was */
 export type Feeling = { why: "friend" | "selling" | "buying" | "leaders"; id: string };
+/** Zero-based even-strength slot. No locks means the existing lineup behavior. */
+export type LineLock = {
+  unit: "forwards" | "defence";
+  row: number;
+  slot: number;
+  playerId: string;
+};
 export type Club = {
   id: string;
   /** Fixed first-season cap difference for the December 2026 start. No cash changes hands. */
@@ -238,6 +245,7 @@ export type Club = {
   division: string;
   conference: string;
   lines: Lines | null;
+  lineLocks?: LineLock[];
   tactics: Tactics;
   matching: MatchRule[];
   instructions: Record<string, Instruction>;
@@ -451,6 +459,7 @@ export type Bench = {
   [
     K in
       | "lines"
+      | "lineLocks"
       | "tactics"
       | "matching"
       | "instructions"

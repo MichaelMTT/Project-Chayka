@@ -1,3 +1,4 @@
+import { validLineLocks } from "./lineLocks.mts";
 import { validNotes } from "./agents.mts";
 import { validAffiliate } from "./affiliateCheck.mts";
 import { validCoach } from "./coach.mts";
@@ -460,6 +461,7 @@ export function checkLeague(v: unknown): League {
       (p.clubId !== null && !clubs.has(p.clubId))
     )
       fail("A player record is damaged.");
+  if (l.clubs.some((c) => !validLineLocks(l, c))) fail("The line locks are damaged.");
   if (l.level !== undefined || !validAffiliate(l, isRecord)) fail("The AHL season is damaged.");
   if (l.schedule.some((g) => !clubs.has(g.home) || !clubs.has(g.away)))
     fail("The schedule names an unknown club.");
