@@ -1,0 +1,129 @@
+/* Keep the filters in view while the leaders and game events scroll independently. */
+#root .record-book {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#root .record-book .fx-pick select {
+  max-width: min(19rem, 24vw);
+  text-overflow: ellipsis;
+}
+#root .record-book .fx-tabs {
+  margin-left: auto;
+}
+#root .record-book .fx-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#root .record-book .fx-muted {
+  color: var(--bl-muted);
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+#root .record-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+  align-items: start;
+}
+#root .record-category {
+  border: 1px solid var(--bl-line);
+  border-radius: 0.4rem;
+  background: var(--boards);
+}
+#root .record-category h3 {
+  margin: 0;
+  padding: 0.68rem 0.8rem;
+  font: 700 1.26rem/1.1 var(--bl-display);
+  background: var(--raised);
+}
+#root .record-category > p {
+  padding: 0.8rem;
+}
+#root .record-category ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#root .record-category li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.53rem 0.75rem;
+  border-top: 1px solid var(--bl-line);
+  line-height: 1.24;
+}
+#root .record-category li[data-leader] {
+  border-left: 0.2rem solid var(--bl-accent);
+  padding-left: 0.55rem;
+  background: var(--pick);
+  color: var(--pick-ink);
+}
+#root .record-rank {
+  font: 700 1rem/1 var(--bl-display);
+}
+#root .record-category li > b {
+  font: 800 1.45rem/1 var(--bl-display);
+}
+#root .record-category li[data-leader] > b {
+  font-size: 1.9rem;
+}
+#root .record-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.55rem;
+  margin-top: 0.2rem;
+  color: var(--bl-muted);
+  font-size: 0.86rem;
+}
+#root [data-leader] .record-period {
+  color: var(--pick-muted);
+}
+#root .record-period .fx-crest {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+#root .record-events article {
+  padding: 0.85rem 0.1rem;
+  border-bottom: 1px solid var(--bl-line);
+}
+#root .record-events article > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+  color: var(--bl-soft);
+  font-size: 0.9rem;
+}
+#root .record-events article b {
+  color: var(--bl-text);
+  font: 700 1.1rem/1.1 var(--bl-display);
+}
+#root .record-events article p {
+  margin: 0.4rem 0;
+  line-height: 1.35;
+}
+#root .record-events time {
+  color: var(--bl-muted);
+}
+#root .record-events .fx-name {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+@media (max-width: 960px) {
+  #root .record-book .fx-actions {
+    gap: 0.5rem;
+  }
+  #root .record-book .fx-tabs button {
+    padding-inline: 0.6rem;
+  }
+  #root .record-book .fx-pick select {
+    max-width: 21vw;
+  }
+  #root .record-categories {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 0.5rem;
+  }
+}
