@@ -1,4 +1,5 @@
 /** Draws a head with WebGL. Give it a canvas; it hands back finished pictures. */
+import { locks } from "./locks";
 import { HeadModel, stride, type Figure, type Mesh } from "./model";
 import { depthFragment, fragment, vertex } from "./shaders";
 
@@ -97,6 +98,7 @@ const kind = {
   hair: 8,
   beard: 9,
   glasses: 10,
+  lock: 11,
 };
 type Part = { kind: number; mesh: Mesh; tex?: string; tex2?: string; shells?: number };
 type Texture = { t: WebGLTexture; mean: V3 };
@@ -130,7 +132,7 @@ export class HeadPainter {
     this.deep = this.program(depthFragment);
     this.shade = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.shade);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1536, 1536);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1024, 1024);
     for (const [k, v] of [
       [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
       [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
@@ -264,10 +266,12 @@ export class HeadPainter {
       parts.push({
         kind: kind.hair,
         mesh: this.patch(skin, false),
-        shells: Math.max(...d.hair.cut.slice(0, 3)) > 0.3 ? 72 : 44,
+        shells: Math.max(...d.hair.cut.slice(0, 3)) > 0.3 ? 40 : 24,
       });
     if (Math.max(...d.beard.length.slice(0, 3)) > 0.012)
-      parts.push({ kind: kind.beard, mesh: this.patch(skin, true), shells: 36 });
+      parts.push({ kind: kind.beard, mesh: this.patch(skin, true), shells: 24 });
+    const combed = locks(skin, d);
+    if (combed) parts.push({ kind: kind.lock, mesh: combed });
     if (d.glasses) parts.push({ kind: kind.glasses, mesh: spectacles(eye.places) });
     parts.push({ kind: kind.brow, mesh: m.wear(p, "brow" + d.brow), tex: "brow" + d.brow });
     parts.push({ kind: kind.lash, mesh: m.wear(p, "lash"), tex: "lash" });
@@ -276,7 +280,7 @@ export class HeadPainter {
       for (const n of [q.tex, q.tex2]) if (n) texs.set(n, await this.texture(n));
 
     // framed like the photos: head in the middle, shoulders cut by the lower edge
-    const over = view.width > 700 ? 1.5 : 2,
+    const over = view.height >= 600 ? 1.5 : 1.65,
       W = Math.round(view.width * over),
       Hh = Math.round(view.height * over);
     if (this.canvas.width !== W || this.canvas.height !== Hh) {
@@ -317,7 +321,7 @@ export class HeadPainter {
         lookAt(cam, at),
       ),
       // the light stays with the viewer, as in a photo studio
-      ta = turn * 0.6 - 0.5,
+      ta = turn * 0.6 - 0.67,
       sun = unit([Math.sin(ta), 0.72, Math.cos(ta)]),
       s = 3.4,
       L = times(
@@ -385,12 +389,12 @@ export class HeadPainter {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame);
-    gl.viewport(0, 0, 1536, 1536);
+    gl.viewport(0, 0, 1024, 1024);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(2, 4);
     for (const q of parts)
-      if (q.kind !== kind.lash && q.kind !== kind.brow) {
+      if (q.kind !== kind.lock && q.kind !== kind.lash && q.kind !== kind.brow) {
         load(q);
         paint(q, this.deep);
       }

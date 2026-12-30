@@ -15,7 +15,7 @@ export const sizes = {
 } as const;
 export type Size = keyof typeof sizes;
 /** The photos have the head a little larger than the painter's own view. */
-const close = 1.16;
+const close = 1.09;
 
 let worker: Worker | null = null,
   broken = false,
@@ -32,6 +32,7 @@ export const canDraw = () => !broken;
 function finish(picture: ImageBitmap | null) {
   const w = busy;
   busy = null;
+  if (!w?.tell.length) picture?.close();
   w?.tell.forEach((f) => f(picture));
   window.clearTimeout(timer);
   timer = window.setTimeout(next, calm() ? 150 : 0);
@@ -46,7 +47,9 @@ function fail() {
 }
 function next() {
   if (busy || broken) return;
-  const w = queue.pop();
+  // An editor drag or preset selection goes ahead of the thumbnail grid.
+  const at = queue.findIndex((w) => w.key.startsWith("pose"));
+  const w = at < 0 ? queue.pop() : queue.splice(at, 1)[0];
   if (!w) return;
   busy = w;
   if (!worker) {
@@ -100,6 +103,11 @@ export function face(p: Portrait, size: Size, tell: (b: ImageBitmap | null) => v
   const key = keyOf(p),
     { width, height, keep } = sizes[size],
     map = kept[size];
+  const cached = ready(key, size);
+  if (cached) {
+    tell(cached);
+    return () => undefined;
+  }
   return ask(size + key, make(p), { width, height, close }, (b) => {
     if (b && !map.has(key)) {
       map.set(key, b);

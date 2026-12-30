@@ -54,7 +54,16 @@ module.exports.play = async (win) => {
   );
   await step(
     "new career",
-    `await press("New career"); await press("Start career"); await until("home", head); return head()`,
+    `await press("New career"); await press("Next");
+     await until("coach editor", () => document.querySelector(".ce-stage"));
+     await press("Head"); await press("Head 3");
+     await press("Identity");
+     const name = document.querySelector(".ce-form input");
+     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(name, "Morgan Test");
+     name.dispatchEvent(new Event("input",{bubbles:true}));
+     await press("Head"); await press("Head 1");
+     if(document.querySelector(".ce-plate strong").textContent !== "Morgan Test")throw Error("Custom name lost");
+     await press("Next"); await press("Start career"); await until("home", head); return head()`,
   );
   await step(
     "every page opens",
@@ -166,7 +175,8 @@ module.exports.play = async (win) => {
   await run(helpers);
   await step(
     "reload and continue",
-    `await press("Continue"); await until("home", head);
+    `await until("custom coach saved", () => document.body.innerText.includes("Morgan Test"));
+     await press("Continue"); await until("home", head);
      if (head() !== window.name) throw Error("The career changed: " + head() + " was " + window.name);
      return head()`,
   );

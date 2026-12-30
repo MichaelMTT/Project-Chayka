@@ -11,7 +11,7 @@ import { goalOf, scenarios } from "../franchise/scenarios.mts";
 import { variations, type Variation } from "../franchise/variation.mts";
 import { backUp, checkLeague, listLeagues, loadLeague, type Saved } from "../franchise/storage.mts";
 import type { Config, League } from "../franchise/types.mts";
-import { beCoach, coachProblem, isYou } from "../franchise/coach.mts";
+import { ageAt, beCoach, coachProblem, isYou } from "../franchise/coach.mts";
 import { longDate, clubOf, money, overall, roster, seasonLabel } from "../franchise/core.mts";
 import { canUseArt, useArt } from "../ui/art";
 import { Grid, Panel, Top } from "../ui/Layout";
@@ -198,6 +198,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
   const [start, setStart] = useState(first);
   const [step, setStep] = useState<Step>("Club");
   const [made, setMade] = useState<League | null>(null);
+  const [suggested, setSuggested] = useState(true);
   const [coach, setCoach] = useState(() => newCoach(c.startYear));
   const busy = useFranchise((s) => s.busy);
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
@@ -391,7 +392,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
                 <section
                   className="nc-chosen"
                   aria-label="Your club"
-                  style={{ "--spot": club.field } as CSSProperties}
+                  style={{ backgroundColor: club.field }}
                 >
                   <Crest club={club} size={150} />
                   <div>
@@ -495,7 +496,14 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
         </Grid>
       )}
       {step === "Coach" && (
-        <CoachEditor value={coach} date={date} club={club} onChange={setCoach} />
+        <CoachEditor
+          value={coach}
+          date={date}
+          club={club}
+          suggested={suggested}
+          onSuggested={setSuggested}
+          onChange={setCoach}
+        />
       )}
       {step === "League" && (
         <Grid cols="minmax(0,1.6fr) minmax(0,1fr)">
@@ -571,13 +579,13 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
           <section
             className="nc-ready"
             aria-label="Your career"
-            style={{ "--spot": club.field } as CSSProperties}
+            style={{ backgroundColor: club.field }}
           >
             <Crest club={club} size={420} />
             <DrawnFace
               of={{
                 look: coach.look,
-                age: c.startYear - +coach.birth.slice(0, 4),
+                age: ageAt(coach.birth, date),
                 field: club.field,
                 trim: club.trim,
               }}

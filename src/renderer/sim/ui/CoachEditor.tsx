@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
+  ageAt,
   coachProblem,
   oldest,
   pasts,
@@ -45,12 +46,25 @@ const two: Record<string, string> = {
 }; // prettier-ignore
 const nationName = (n: string) => (two[n] ? nationNames.of(two[n])! : n);
 
-const anyone = () => person(Math.random).name;
+const firstNames: Record<string, string> = {
+  CAN: "Claire Chantal Leah Audrey Maya Renee Simone Vanessa Natalie Dominique",
+  USA: "Erin Morgan Sarah Danielle Grace Avery Alexis Rachel",
+  SWE: "Linnea Karin Elin Ebba Agnes Anna Sara Sofia",
+  FIN: "Aino Sanna Anni Liisa Katja Marja Emilia",
+  CZE: "Eva Petra Jana Tereza Alena Lucie Veronika",
+  SVK: "Zuzana Ivana Lucia Hana Jana Katarina Martina",
+};
+function anyone(woman: boolean, nation: string) {
+  const { name } = person(Math.random, nation);
+  if (!woman) return name;
+  const names = (firstNames[nation] ?? firstNames.CAN).split(" ");
+  return names[Math.floor(Math.random() * names.length)] + name.slice(name.indexOf(" "));
+}
 /** Someone to begin with, so the career can start without a word typed */
 export function newCoach(year: number): Coach {
   const { look, age } = presets[Math.floor(Math.random() * presets.length)];
   return {
-    name: anyone(),
+    name: anyone(look.woman, "CAN"),
     birth: `${year - age}-05-14`,
     nation: "CAN",
     past: "forward",
@@ -120,25 +134,32 @@ function Swatches({
 /** Makes or changes the user's coach: the head on the left, and what can be changed on the right. */
 export function CoachEditor({
   value: c,
+  suggested,
+  onSuggested,
   date,
   club,
   onChange,
 }: {
   value: Coach;
+  suggested: boolean;
+  onSuggested?: (value: boolean) => void;
   /** Today in the career, for the age */
   date: string;
   club: { short: string; field: string; trim: string; city?: string; nickname?: string };
   onChange: (c: Coach) => void;
 }) {
+  const [auto, setAuto] = useState(suggested);
   const [part, setPart] = useState<Part>("Identity");
   const { look } = c,
     problem = coachProblem(c, date);
-  const age = Math.min(
-    oldest,
-    Math.max(youngest, +date.slice(0, 4) - (+c.birth.slice(0, 4) || 1980)),
-  );
+  const age = Math.min(oldest, Math.max(youngest, ageAt(c.birth, date) || youngest));
   const put = (some: Partial<Coach>) => onChange({ ...c, ...some }),
     style = (some: Partial<Look>) => put({ look: { ...look, ...some } });
+  const name = (value: string, automatic: boolean) => {
+    setAuto(automatic);
+    onSuggested?.(automatic);
+    put({ name: value });
+  };
   const of = (l: Look) => ({ look: l, age, field: club.field, trim: club.trim });
   const list = useMemo(() => nations.map((n) => [n, nationName(n)] as const), []);
   const random = () => {
@@ -193,7 +214,7 @@ export function CoachEditor({
               value={c.name}
               maxLength={40}
               autoComplete="off"
-              onChange={(e) => put({ name: e.target.value })}
+              onChange={(e) => name(e.target.value, false)}
             />
           </label>
           <label>
@@ -242,10 +263,20 @@ export function CoachEditor({
                 key={i}
                 type="button"
                 aria-label={`Head ${i + 1}`}
-                onClick={() => put({ look: { ...structuredClone(p.look), wears: look.wears } })}
+                aria-pressed={
+                  JSON.stringify(look) === JSON.stringify({ ...p.look, wears: look.wears })
+                }
+                onClick={() =>
+                  put({
+                    look: { ...structuredClone(p.look), wears: look.wears },
+                    ...(auto && look.woman !== p.look.woman
+                      ? { name: anyone(p.look.woman, c.nation) }
+                      : {}),
+                  })
+                }
               >
                 <DrawnFace
-                  of={{ ...of({ ...p.look, wears: look.wears }), age: p.age }}
+                  of={of({ ...p.look, wears: look.wears })}
                   size={80}
                   className="ce-face"
                 />
@@ -329,11 +360,7 @@ export function CoachEditor({
   };
   return (
     <div className="fx-grid ce">
-      <section
-        className="ce-stage"
-        aria-label="Your coach"
-        style={{ "--spot": club.field, "--trim": club.trim } as CSSProperties}
-      >
+      <section className="ce-stage" aria-label="Your coach" style={{ backgroundColor: club.field }}>
         <Crest club={club} size={420} />
         <TurningHead of={of(look)} label="Turn the head" />
         <div className="ce-plate">
@@ -346,7 +373,7 @@ export function CoachEditor({
           <button type="button" onClick={random}>
             Random face
           </button>
-          <button type="button" onClick={() => put({ name: anyone() })}>
+          <button type="button" onClick={() => name(anyone(look.woman, c.nation), true)}>
             Random name
           </button>
           <span className="fx-muted">Drag to turn</span>

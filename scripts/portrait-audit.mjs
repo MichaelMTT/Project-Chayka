@@ -38,7 +38,8 @@ export function decodes(b) {
       const [w, h] = [b.readUInt32BE(16), b.readUInt32BE(20)],
         bits = b[24] * ({ 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[b[25]] ?? NaN);
       try {
-        const raw = zlib.inflateSync(Buffer.concat(data)).length;
+        if (w > 8192 || h > 8192 || w * h > 16_777_216) return false;
+        const raw = zlib.inflateSync(Buffer.concat(data), { maxOutputLength: 134_225_920 }).length;
         return w > 0 && h > 0 && (b[28] ? raw > 0 : raw === h * (1 + Math.ceil((w * bits) / 8)));
       } catch {
         return false;
@@ -56,6 +57,7 @@ export function lookAt(folder, file) {
     const real = fs.realpathSync(path.join(root, file));
     if (path.relative(root, real).startsWith("..") || path.isAbsolute(path.relative(root, real)))
       return "outside the folder";
+    if (fs.statSync(real).size > 32 * 1024 * 1024) return "file too large";
     return decodes(fs.readFileSync(real)) ? "ok" : "damaged file";
   } catch (e) {
     return e.code === "ENOENT" ? "missing file" : "unreadable file";
@@ -94,19 +96,24 @@ export function audit(folder) {
     const file = faceOf(art, p),
       id = plain(p.name) + p.birth;
     if (file && !seen.has(file)) seen.set(file, lookAt(folder, file));
-    const status = !file
-      ? births.has(plain(p.name)) && !births.get(plain(p.name)).has(p.birth)
-        ? "other birth date"
-        : births.has(plain(p.name))
-          ? "no photo named"
-          : "not in the table"
-      : seen.get(file) !== "ok"
-        ? seen.get(file)
-        : named.get(id)?.size > 1
-          ? "more than one photo"
-          : owners.get(file)?.size > 1
-            ? "photo of several people"
-            : "photo";
+    const candidates = named.get(id);
+    const candidate = candidates?.values().next().value;
+    const status =
+      candidates?.size > 1
+        ? "more than one photo"
+        : owners.get(candidate)?.size > 1
+          ? "photo of several people"
+          : candidate && !wellNamed(candidate)
+            ? "unsafe path"
+            : !file
+              ? births.has(plain(p.name)) && !births.get(plain(p.name)).has(p.birth)
+                ? "other birth date"
+                : births.has(plain(p.name))
+                  ? "no photo named"
+                  : "not in the table"
+              : seen.get(file) !== "ok"
+                ? seen.get(file)
+                : "photo";
     return {
       name: p.name,
       birth: p.birth,
@@ -155,5 +162,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         .map(({ name, birth, club, league, status }) => ({ name, birth, club, league, status })),
     );
   const at = rest.indexOf("--out");
-  if (at >= 0) fs.writeFileSync(rest[at + 1], JSON.stringify({ summary, players }, null, 2));
+  if (at >= 0) fs.writeFileSync(rest[at + 1], JSON.stringify({ summary }, null, 2), { flag: "wx" });
 }

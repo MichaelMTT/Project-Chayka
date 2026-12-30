@@ -289,7 +289,13 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
             {l.coach ? "Save" : "Take the job"}
           </button>
         </Top>
-        <CoachEditor value={coach} date={l.date} club={clubOf(l, l.user)} onChange={setCoach} />
+        <CoachEditor
+          value={coach}
+          suggested={!l.coach}
+          date={l.date}
+          club={clubOf(l, l.user)}
+          onChange={setCoach}
+        />
       </main>
     );
   return (

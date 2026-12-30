@@ -225,8 +225,8 @@ export function lookOf(key: string, wears: Look["wears"] = "Team sweater"): Look
   const shape = Object.fromEntries(
     (Object.keys(sliders) as Slider[]).map((k, i) => [k, near(11 + i, calm[k] ?? 1)]),
   ) as Record<Slider, number>;
-  shape.smile = Math.max(0, shape.smile + 1);
-  shape.neck = Math.max(0, shape.neck + 2);
+  shape.smile = Math.min(5, Math.max(0, shape.smile + 1));
+  shape.neck = Math.min(5, Math.max(0, shape.neck + 2));
   return { ...look, ...shape };
 }
 /** What age does to a look: less beard on a teenager, and grey hair later */
@@ -271,7 +271,18 @@ export const presets: { look: Look; age: number }[] = (() => {
     } as Look,
   });
   return [
-    one(46, { grey: 3, jaw: 2, hair: "Swept back" }),
+    one(46, {
+      grey: 2,
+      jaw: 3,
+      hair: "Swept back",
+      eyes: 1,
+      lids: 1,
+      cheeks: 2,
+      noseWidth: 1,
+      chinWidth: 1,
+      arch: 1,
+      mouth: 1,
+    }),
     one(39, {
       skin: 7,
       mix: [10, 0],
@@ -288,7 +299,15 @@ export const presets: { look: Look; age: number }[] = (() => {
       brow: "Soft",
       eyeColor: "Green",
       lips: 2,
-      hairColor: "Light brown",
+      hairColor: "Brown",
+      cheeks: 1,
+      fullness: 0,
+      chin: -1,
+      jaw: -2,
+      tilt: 1,
+      mouth: 2,
+      smile: 4,
+      noseLength: -1,
     }),
     one(44, {
       skin: 3,
@@ -326,6 +345,12 @@ export const presets: { look: Look; age: number }[] = (() => {
       brow: "Thick",
       eyeColor: "Hazel",
       width: 2,
+      jaw: 3,
+      chinWidth: 2,
+      noseWidth: 2,
+      lips: -1,
+      tilt: -1,
+      cheeks: -1,
       build: 2,
     }),
     one(52, {
@@ -351,10 +376,17 @@ export const presets: { look: Look; age: number }[] = (() => {
       arch: -1,
     }),
     one(35, {
-      skin: 0,
-      hair: "Hockey flow",
-      hairColor: "Dark blond",
-      eyeColor: "Light blue",
+      hair: "Messy",
+      hairColor: "Brown",
+      brow: "Thick",
+      skin: 3,
+      eyes: 2,
+      cheeks: 2,
+      jaw: 2,
+      lips: 1,
+      noseWidth: 2,
+      arch: 1,
+      eyeColor: "Brown",
       beard: "Heavy stubble",
       chin: 1,
     }),

@@ -10,6 +10,14 @@
 
 `packaging/package_native.mjs` stops when it finds a file it does not expect.
 
+## Character studio (#222)
+
+The separate renderer pack in `src/renderer/sim/heads/data` is derived from MakeHuman's core mesh, morph targets and system assets. The project explicitly permits [building another character generator](https://static.makehumancommunity.org/mpfb/faq/build_other_chargen.html) using its [CC0 core assets](https://static.makehumancommunity.org/about/license.html) and [CC0 system assets pack](https://static.makehumancommunity.org/assets/assetpacks/). No attribution is required. Credit to MakeHuman Community. These terms apply to assets, not to the MakeHuman application code. No MakeHuman application code or non-system user contributions are included.
+
+The inherited packer `packaging/heads.py` identifies the specific source folders and conversions. It uses the base body and facial targets, high-poly eyes and brown eye material, eyelashes01, eyebrows 001/004/008/009/012, long01 and ponytail01, male_elegantsuit01, male_casualsuit02 and the young, middle-aged and old male and female system skin maps. The prototype did not retain a source revision or archive checksum. Record and verify both before repacking. Do not substitute third-party downloads without checking each licence. The new comb curves, stubble masks, eye highlights and knit patterns are project code. The reference illustration is not a game asset.
+
+This pack is bundled in the on-demand portrait worker. It adds no files to the supplied folder and never requires a network connection or Python at runtime. Nothing about the CC0 models establishes permission to distribute the existing photographs. See [#168](https://github.com/MichaelMTT/Project-Chayka/issues/168) and [#177](https://github.com/MichaelMTT/Project-Chayka/issues/177).
+
 ## Distribution review
 
 The source table above covers generated content and dependencies. The supplied folder is a separate collection. The December 28 local inventory contains 17,266 portraits, 525 logos, 58 flags and 12 CSV files. Source and redistribution evidence remain unverified for each group. File hashes establish identity only.

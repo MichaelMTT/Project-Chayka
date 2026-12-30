@@ -1,4 +1,4 @@
-import { logMove, tell } from "./core.mts";
+import { ageOn, logMove, tell } from "./core.mts";
 import { isLook, type Look } from "./look.mts";
 import type { Area } from "./specialities.mts";
 import type { League, Staff } from "./types.mts";
@@ -51,8 +51,7 @@ const real = (v: string) => {
     /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(t) && new Date(t).toISOString().startsWith(v)
   );
 };
-const ageAt = (birth: string, date: string) =>
-  +date.slice(0, 4) - +birth.slice(0, 4) - Number(date.slice(5) < birth.slice(5));
+export const ageAt = ageOn;
 /** What stops this person from taking the job, or null */
 export function coachProblem(c: Coach, date: string): string | null {
   if (!c.name.trim()) return "Give your coach a name.";

@@ -115,7 +115,13 @@ export function StaffFace({
     open = useFranchise((x) => x.league),
     l = given ?? open;
   const drawn = l && staffPortrait(l, s);
-  const file = isYou(s) ? undefined : p ? art && faceOf(art, p) : coachFace(coaches, s);
+  const file = isYou(s)
+    ? undefined
+    : p
+      ? art && faceOf(art, p)
+      : drawn
+        ? undefined
+        : coachFace(coaches, s);
   return (
     <Picture file={file || undefined} size={size} className="fx-face">
       {drawn && <DrawnFace of={drawn} size={size} />}

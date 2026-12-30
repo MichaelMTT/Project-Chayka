@@ -1,5 +1,5 @@
 import { ageOf, clubOf } from "./core.mts";
-import { isYou } from "./coach.mts";
+import { isYou, ageAt } from "./coach.mts";
 import { trait } from "./form.mts";
 import { aged, lookOf, type Look } from "./look.mts";
 import type { League, Player, Staff } from "./types.mts";
@@ -43,7 +43,7 @@ export function staffPortrait(l: League, s: Staff): Portrait | null {
   if (isYou(s) && l.coach)
     return {
       look: l.coach.look,
-      age: +l.date.slice(0, 4) - +l.coach.birth.slice(0, 4),
+      age: ageAt(l.coach.birth, l.date),
       ...colours(l, l.user),
     };
   const was = s.playerId ? l.players[s.playerId] : undefined;

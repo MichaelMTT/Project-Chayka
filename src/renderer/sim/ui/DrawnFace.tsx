@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -38,6 +39,8 @@ export function DrawnFace({
     };
     const kept = ready(key, kind);
     if (kept) return show(kept);
+    c.getContext("2d")?.clearRect(0, 0, c.width, c.height);
+    delete c.dataset.drawn;
     let stop: (() => void) | undefined;
     const eye = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) stop ??= face(of, kind, show);
@@ -82,19 +85,24 @@ export function TurningHead({ of, label }: { of: Portrait; label: string }) {
     if (box.current) seen.observe(box.current);
     return () => seen.disconnect();
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const [w, h] = room;
     if (w < 40 || h < 40) return;
     const k = Math.min(window.devicePixelRatio || 1, 1100 / h, 1400 / w);
+    if (ref.current) {
+      ref.current.setAttribute("aria-busy", "true");
+    }
     return pose(
       of,
-      { width: Math.round(w * k), height: Math.round(h * k), turn, close: 1.1 },
+      { width: Math.round(w * k), height: Math.round(h * k), turn, close: 1.055 },
       (b) => {
         const c = ref.current;
         if (!b || !c) return setOk(canDraw());
         c.width = b.width;
         c.height = b.height;
         c.getContext("2d")?.drawImage(b, 0, 0);
+        c.setAttribute("aria-busy", "false");
+        c.dataset.drawn = String(Number(c.dataset.drawn ?? 0) + 1);
         b.close();
       },
     );

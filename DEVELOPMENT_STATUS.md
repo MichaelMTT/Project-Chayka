@@ -2,6 +2,10 @@
 
 December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is available for spot fixes.** Start with the [queue](docs/TEAM_PLAN.md). Use the [audit](docs/validation/2026-12-28-handoff.md) for reproduction, branch integration and update checks.
 
+## Isolated creator branch (#222)
+
+`astra/222-portrait-studio` preserves the UI branch at 79fa9e5 and the 53-file local creator checkpoint at 257fd45. The coach preview, generated portraits, exact-match audit and save/reload flow are working on this schema 14 base. Read [creator validation](docs/validation/222-portrait-studio.md) for checks, visual limits and the files to reconcile after AHL schema 15 validation. Keep the engine, replay and release work separate.
+
 ## Next for jsim19
 
 1. Follow up on the five estimated opening balances and 263 active deals that still need independent evidence.

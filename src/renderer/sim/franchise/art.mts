@@ -102,6 +102,29 @@ export function artFrom(t: Tables): Art {
     const team = art.teams.get(plain(r.team ?? ""));
     if (team && r.first_name && r.last_name) team.coach = r.first_name + " " + r.last_name;
   }
+  // Index first so aliases and earlier rows cannot silently win a conflict.
+  const players = rows(t.players);
+  const conflict = new Set<string>(),
+    owner = new Map<string, string>();
+  const remember = (key: string, file: string) => {
+    if (art.faces.has(key) && art.faces.get(key) !== file) conflict.add(key);
+    if (conflict.has(key)) art.faces.delete(key);
+    else art.faces.set(key, file);
+  };
+  for (const r of players) {
+    const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
+    if (!key || !r.birth_date || !isPicture(r.portrait_file)) continue;
+    const id = key + r.birth_date,
+      file = r.portrait_file;
+    const previous = owner.get(file);
+    if (previous && previous !== id) {
+      conflict.add(previous);
+      conflict.add(id);
+      art.faces.delete(previous);
+    }
+    owner.set(file, id);
+    remember(id, file);
+  }
   const profileKey = (r: Record<string, string>) =>
     [r.game_id, r.birth_date, r.portrait_id].join("|");
   const profiles = new Map(rows(t.ratings).map((r) => [profileKey(r), r]));
@@ -117,16 +140,14 @@ export function artFrom(t: Tables): Art {
     if (!dest) return;
     const birth = birthdays[id] ?? bio.birth;
     const face = faceOf(art, bio);
-    if (face && birth !== bio.birth) art.faces.set(plain(bio.name) + birth, face);
+    if (face && birth !== bio.birth) remember(plain(bio.name) + birth, face);
     const extension = extensions.get(key);
     dest.push({ ...bio, ...facts, birth, ...(extension?.club === club && { extension }) });
     matched.add(key);
   };
   const seen = new Set<string>();
-  for (const r of rows(t.players)) {
+  for (const r of players) {
     const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
-    if (key && r.birth_date && isPicture(r.portrait_file))
-      art.faces.set(key + r.birth_date, r.portrait_file);
     const team = art.teams.get(plain(r.team ?? ""));
     const league = plain(r.league ?? "");
     if (

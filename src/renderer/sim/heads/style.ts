@@ -19,8 +19,8 @@ const cuts: Record<Look["hair"], Cut> = {
   "Swept back": { cut: [0.42, 0.1, 0.1, 8.5], comb: [1, 0.25, 0, 0.42], curl: [0, 0.5, 1] },
   Volume: { cut: [0.52, 0.07, 0.07, 8.6], comb: [0.75, 0.45, 0, 0.62], curl: [0, 0.6, 1] },
   Messy: {
-    cut: [0.42, 0.14, 0.12, 8.45],
-    comb: [-0.2, 0.7, 0, 0.6],
+    cut: [0.39, 0.1, 0.1, 8.45],
+    comb: [-0.32, 0.6, 0, 0.51],
     flow: [0, 0, 1],
     curl: [0.35, 1, 0.8],
   },
@@ -28,7 +28,7 @@ const cuts: Record<Look["hair"], Cut> = {
   Curly: { cut: [0.36, 0.13, 0.13, 8.45], comb: [-0.3, 0.2, 0, 0.85], curl: [1.5, 0.95, 0.55] },
   Afro: { cut: [0.36, 0.26, 0.26, 8.3], comb: [0, 0, 0, 1], curl: [1.8, 0.35, 0.6] },
   "Hockey flow": {
-    cut: [0.62, 0.5, 0.95, 8.35],
+    cut: [0.48, 0.22, 0.51, 8.35],
     comb: [0.95, 0.3, 0, 0.32],
     flow: [1, 0.35, 0.8],
     curl: [0, 0.8, 0.85],
@@ -45,12 +45,12 @@ const cuts: Record<Look["hair"], Cut> = {
 // length on the cheeks, the chin and the lip, and how low the cheek line is
 const growths: Record<Look["beard"], Beard> = {
   None: { length: [0, 0, 0, 0], shadow: 0.08 },
-  Stubble: { length: [0, 0, 0, 0], shadow: 0.55 },
-  "Heavy stubble": { length: [0.02, 0.025, 0.02, 0.1], shadow: 0.9 },
+  Stubble: { length: [0, 0, 0, 0], shadow: 0.81 },
+  "Heavy stubble": { length: [0.009, 0.01, 0.008, 0.1], shadow: 0.9 },
   Mustache: { length: [0, 0, 0.12, 0], shadow: 0.3 },
   Goatee: { length: [0, 0.1, 0.07, 0], shadow: 0.3 },
-  "Short beard": { length: [0.05, 0.08, 0.05, 0.2], shadow: 1 },
-  "Full beard": { length: [0.13, 0.22, 0.12, 0.1], shadow: 1 },
+  "Short beard": { length: [0.035, 0.065, 0.034, 0.2], shadow: 1 },
+  "Full beard": { length: [0.09, 0.16, 0.069, 0.1], shadow: 1 },
   "Playoff beard": { length: [0.24, 0.48, 0.18, 0], shadow: 1 },
 };
 const brow = { Natural: "12", Soft: "01", Straight: "04", Thick: "08", Bushy: "09" };
