@@ -1080,7 +1080,7 @@ table.fx-spread {
   min-height: 100%;
 }
 .fx-ratingbox .fx-radar {
-  max-width: 15rem;
+  max-width: 20rem;
 }
 .fx-devbox .fx-panel-body {
   display: flex;

@@ -30,7 +30,7 @@ async function play(engine, n) {
       p.ratings.faceoffs = Math.min(99, p.ratings.faceoffs + Number(flag("edge") ?? 0));
       if (process.argv.includes("--ace"))
         p.abilities = [
-          ...(p.abilities ?? []).filter((a) => a.key !== "draws").slice(0, 2),
+          ...(p.abilities ?? []).filter((a) => a.key !== "draws"),
           { key: "draws", tier: 3 },
         ];
     }

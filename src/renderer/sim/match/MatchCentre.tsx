@@ -7,7 +7,14 @@ import {
   StepBack,
   StepForward,
 } from "lucide-react";
-import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import type {
   Frame,
   GameState,
@@ -23,6 +30,9 @@ import { finalPeriods } from "../franchise/recap.mts";
 import { decisionGoal } from "../franchise/decisionGoal.mts";
 import { clock, percent, savePct, share } from "../franchise/records.mts";
 import { Crest, Empty, Energy, Pick, Tabs, Versus, useLogo } from "../ui/parts";
+import { useFranchise } from "../ui/store";
+import { abilityNote } from "./abilityNote.mts";
+import "./abilityNote.css";
 import { Bench } from "./Bench";
 import { changesOf, say, sheetNow, unitOn } from "./orders.mts";
 import { Coach } from "./Coach";
@@ -98,8 +108,8 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
         n: () => change({ names: !view.names }),
         h: () => void match.skip(),
       };
-      // Space and Enter keep their normal job on a focused button.
-      if (e.key === " " && el.tagName === "BUTTON") return;
+      // Space keeps its normal job on buttons and disclosure controls.
+      if (e.key === " " && /^(BUTTON|SUMMARY)$/.test(el.tagName)) return;
       if (!act[e.key]) return;
       e.preventDefault();
       act[e.key]();
@@ -615,6 +625,11 @@ function Plays({
   onEvent: (e: MatchEvent) => void;
 }) {
   const [filter, setFilter] = useState<(typeof filters)[number]>("Key plays");
+  const [selected, setSelected] = useState<MatchEvent["id"] | null>(null);
+  const filterBox = useRef<HTMLDivElement>(null);
+  const open = useFranchise((s) => s.open);
+  // Affiliate clubs keep the parent club ID in the game setup.
+  const userClub = useFranchise((s) => s.league?.user);
   const list = useMemo(() => {
     const keep = (e: MatchEvent) =>
       filter === "Everything"
@@ -639,12 +654,20 @@ function Plays({
       .slice(-120)
       .reverse();
   }, [events.length, filter]);
+  const play = selected !== null ? list.find((e) => e.id === selected) : undefined;
+  const note = open && userClub && play ? abilityNote(open, userClub, play) : undefined;
   return (
     <>
-      <div className="mx-filter">
+      <div className="mx-filter" ref={filterBox}>
         <Pick label="Show" value={filter} list={filters} onChange={setFilter} />
         <span className="fx-muted">Select a play to replay it</span>
       </div>
+      {note && (
+        <details className="mx-ability-note" key={selected}>
+          <summary>Ability effect</summary>
+          <p>{note}</p>
+        </details>
+      )}
       {!list.length && <Empty>Nothing yet.</Empty>}
       <ol className="mx-plays">
         {list.map((e) => {
@@ -652,7 +675,13 @@ function Plays({
           return (
             <li key={e.id} data-type={e.type}>
               <button
-                onClick={() => onEvent(e)}
+                aria-current={selected === e.id || undefined}
+                onClick={(click) => {
+                  // Replay rewinds the list. Keep keyboard focus on its persistent filter.
+                  if (click.detail === 0) filterBox.current?.querySelector("select")?.focus();
+                  setSelected(e.id);
+                  onEvent(e);
+                }}
                 style={{ "--stripe": t?.colors.trim ?? "#777" } as CSSProperties}
               >
                 <span>

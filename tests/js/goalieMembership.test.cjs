@@ -1,23 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-async function setup() {
-  const { createLeague, defaultConfig } =
-    await import("../../src/renderer/sim/franchise/create.mts");
-  const { setupFor } = await import("../../src/renderer/sim/franchise/lines.mts");
-  const l = createLeague({ ...defaultConfig(), seed: 100 });
-  const input = setupFor(l, l.schedule[0]);
-  input.seed = 7001;
-  for (const team of input.teams) team.adapts = false;
-  return input;
-}
+const setup = require("./replayLineup.cjs");
 
 test("#218 short-handed away pull separates the goalie and later departures from active skaters", async () => {
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
   const { LiveMatch: Prior } =
     await import("../../src/renderer/sim/engine/frozen/live-0.24.0/live.mts");
   const { leaving } = await import("../../src/renderer/sim/match/pose.mts");
-  const input = await setup();
+  const input = setup();
   const roster = new Map(
     input.teams.flatMap((t, i) => t.players.map((p) => [p.id, { i, g: p.position === "G" }])),
   );

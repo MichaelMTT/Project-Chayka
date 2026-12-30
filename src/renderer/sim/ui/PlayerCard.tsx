@@ -1,6 +1,5 @@
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import { abilities, tierNames } from "../franchise/abilities.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
 import {
   ageOf,
@@ -106,40 +105,42 @@ export function Radar({ p }: { p: Player }) {
   // The middle is 30, because nobody in the league is near nothing.
   const reach = (v: number) => (101 * Math.max(0, v - 30)) / 69;
   return (
-    <svg
+    <div
       className="fx-radar"
-      viewBox="0 0 360 286"
       role="img"
       aria-label={corners.map((k) => `${skillNames[k]} ${p.ratings[k]}`).join(", ")}
     >
-      {[1, 0.8, 0.6, 0.4, 0.2].map((n) => (
-        <polygon
-          key={n}
-          points={corners.map((_, i) => at(i, n * 101)).join(" ")}
-          fill="#ffffff08"
-          stroke="#ffffff26"
-        />
-      ))}
-      <polygon
-        points={corners.map((k, i) => at(i, reach(p.ratings[k]))).join(" ")}
-        fill="var(--spot, #81caff)"
-        fillOpacity=".45"
-        stroke="#fff"
-        strokeWidth="2"
-      />
-      {corners.map((k, i) => {
-        const [x, y] = at(i, 126),
-          side = i % 3 ? (x < 180 ? -15 : 15) : 0;
-        return (
-          <text key={k} textAnchor="middle" x={x + side} y={y - 3} fill="#d7d7dc" fontSize="14">
+      <div className="radar-map" aria-hidden="true">
+        <svg viewBox="89 40 182 206">
+          {[1, 0.8, 0.6, 0.4, 0.2].map((n) => (
+            <polygon
+              key={n}
+              points={corners.map((_, i) => at(i, n * 101)).join(" ")}
+              fill="#ffffff08"
+              stroke="#ffffff40"
+            />
+          ))}
+          <polygon
+            points={corners.map((k, i) => at(i, reach(p.ratings[k]))).join(" ")}
+            fill="var(--spot, #81caff)"
+            fillOpacity=".45"
+            stroke="#fff"
+            strokeWidth="2"
+          />
+        </svg>
+        {corners.map((k) => (
+          <span
+            key={k}
+            className="radar-caption"
+            data-pole={k === "skating" || k === "puck" || undefined}
+            style={{ gridArea: k }}
+          >
             {skillNames[k]}
-            <tspan x={x + side} dy="17" fontSize="18" fontWeight="800" fill="#fff">
-              {p.ratings[k]}
-            </tspan>
-          </text>
-        );
-      })}
-    </svg>
+            <b className="radar-number">{p.ratings[k]}</b>
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 /** The overall in a ring that fills up to 99 */
@@ -540,6 +541,11 @@ export function Spotlight({
           <button className="primary" onClick={() => openPlayer(p.id)}>
             Full profile
           </button>
+          {!seen && !!p.abilities?.length && (
+            <span className="fx-muted">
+              {p.abilities.length} {p.abilities.length === 1 ? "ability" : "abilities"}
+            </span>
+          )}
           {seen && <button onClick={() => openTeam(teamOf(p))}>{teamOf(p)}</button>}
           {children}
         </div>
@@ -555,15 +561,6 @@ export function Spotlight({
           ))}
         </dl>
         {topic !== "coaching" && topic !== "player" && skills}
-        {!seen && !!p.abilities?.length && (
-          <ul className="fx-spot-gifts">
-            {p.abilities.map((a) => (
-              <li key={a.key} data-tier={a.tier} title={abilities[a.key].about}>
-                {abilities[a.key].name} <small>{tierNames[a.tier]}</small>
-              </li>
-            ))}
-          </ul>
-        )}
         {!seen && p.position !== "G" && <Radar p={p} />}
       </Fit>
     </aside>

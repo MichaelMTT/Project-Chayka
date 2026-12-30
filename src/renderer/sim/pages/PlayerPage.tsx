@@ -63,8 +63,9 @@ import { Outside } from "./World";
 import { Peers } from "./ProspectBoard";
 import { recallKey } from "./RecallAdvice";
 import { affiliateView } from "../franchise/affiliate.mts";
+import "./PlayerAbilities.css";
 
-const views = ["Overview", "Statistics", "Personality"] as const;
+const views = ["Overview", "Statistics", "Abilities", "Personality"] as const;
 
 export function PlayerPage({
   l,
@@ -182,10 +183,6 @@ export function PlayerPage({
           `${money(hit(p))}, ${p.contract.years} year${p.contract.years > 1 ? "s" : ""}`,
       ],
       ["Morale", (p.status === "club" || p.status === "minors") && moodText(moraleOf(p))],
-      [
-        "Abilities",
-        !pool && !!p.abilities?.length && p.abilities.map((a) => abilities[a.key].name).join(", "),
-      ],
     ] as [string, ReactNode][]
   ).filter(([, v]) => v);
   const facts: [string, string][] = pool ? [] : [["Contract", dealText(l, p)]];
@@ -354,7 +351,7 @@ export function PlayerPage({
         {!pool && (
           <Tabs
             label="Player"
-            list={signed ? views : views.slice(0, 2)}
+            list={signed ? views : views.slice(0, 3)}
             value={view}
             onChange={show}
           />
@@ -418,15 +415,38 @@ export function PlayerPage({
       <Grid
         rows={pool || view !== "Overview" ? "minmax(0,1fr)" : "minmax(0,1fr) 7.6rem"}
         className={pool || view !== "Overview" ? "fx-onerow" : ""}
-        cols={offers && view !== "Statistics" ? "minmax(0,1fr) minmax(18rem,26%)" : undefined}
+        cols={
+          offers && view !== "Statistics" && view !== "Abilities"
+            ? "minmax(0,1fr) minmax(18rem,26%)"
+            : undefined
+        }
       >
-        {offers && view !== "Statistics" && (
+        {offers && view !== "Statistics" && view !== "Abilities" && (
           <Panel label="Contract negotiations" className="fx-offerbox">
             <Talks key={p.id + p.contract?.years} l={l} p={p} />
             <PlayerPlan key={p.id} l={l} p={p} />
           </Panel>
         )}
-        {view !== "Statistics" && (
+        {view === "Abilities" && (
+          <Panel title="Abilities">
+            {p.abilities?.length ? (
+              <ul className="fx-player-abilities" aria-label="Player abilities">
+                {p.abilities.map(({ key, tier }) => (
+                  <li key={key}>
+                    <div>
+                      <strong>{abilities[key].name}</strong>
+                      <span data-tier={tier}>{tierNames[tier]}</span>
+                    </div>
+                    <p>{abilities[key].about}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>No abilities listed.</Empty>
+            )}
+          </Panel>
+        )}
+        {view !== "Statistics" && view !== "Abilities" && (
           <div
             className={view === "Overview" && !pool ? "fx-grid fx-about" : "fx-grid fx-flowcols"}
           >
@@ -483,36 +503,16 @@ export function PlayerPage({
                 )}
               </Panel>
             )}
-            {view === "Personality" && (
-              <Panel title="Abilities">
-                {p.abilities?.length ? (
-                  <dl className="fx-facts fx-gifts">
-                    {p.abilities.map((a) => (
-                      <div key={a.key}>
-                        <dt>
-                          <b>{abilities[a.key].name}</b>
-                          {abilities[a.key].about}
-                        </dt>
-                        <dd data-tier={a.tier}>{tierNames[a.tier]}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : (
-                  <Empty>None yet. A strong season or an award can earn one.</Empty>
-                )}
-                {close.length > 0 && (
-                  <>
-                    <h3>Closest teammates</h3>
-                    <ul className="fx-close">
-                      {close.map((f) => (
-                        <li key={f.id}>
-                          <Person l={l} id={f.id} />
-                          <span className="fx-muted">{f.why.join(", ")}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
+            {view === "Personality" && close.length > 0 && (
+              <Panel title="Closest teammates">
+                <ul className="fx-close">
+                  {close.map((f) => (
+                    <li key={f.id}>
+                      <Person l={l} id={f.id} />
+                      <span className="fx-muted">{f.why.join(", ")}</span>
+                    </li>
+                  ))}
+                </ul>
               </Panel>
             )}
 
@@ -524,7 +524,7 @@ export function PlayerPage({
             {pool && <Outside l={l} p={p} />}
           </div>
         )}
-        {!pool && view !== "Personality" && (
+        {!pool && (view === "Overview" || view === "Statistics") && (
           <div className="fx-grid fx-flowcols fx-numbers">
             {view === "Statistics" && (
               <Panel title="Development" className="fx-devbox">

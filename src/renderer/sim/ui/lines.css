@@ -135,7 +135,7 @@
   grid-column: 1;
   grid-row: 1;
   color: var(--bl-muted);
-  font-size: 0.77rem;
+  font-size: var(--bl-detail);
   font-weight: 650;
 }
 .lineup-editor .lineup-card .fx-rating {
@@ -146,7 +146,7 @@
 .lineup-editor .lineup-card .lineup-player-name {
   grid-column: 1 / -1;
   grid-row: 2;
-  font-size: 0.9rem;
+  font-size: max(13px, 0.9rem);
   font-weight: 720;
 }
 .lineup-editor .lineup-card .lineup-card-meta {
@@ -156,7 +156,7 @@
   grid-column: 1 / -1;
   grid-row: 3;
   color: var(--bl-muted);
-  font-size: 0.77rem;
+  font-size: var(--bl-detail);
   font-weight: 500;
 }
 .lineup-card[data-locked] .lineup-lock {
@@ -316,12 +316,20 @@
 }
 .coaching-lineup .fx-spot-hero {
   min-height: 7.6rem;
-  gap: 0.45rem;
+  gap: 0.35rem;
+  padding-inline: 0 0.65rem;
 }
-.coaching-lineup .fx-spot-hero > :is(.fx-face, .pc-jersey) {
-  width: 4.5rem;
+/* The photo and the studio both use landscape frames. Keep the shoulders at the baseline. */
+.coaching-lineup .fx-spot-hero > .fx-face {
+  width: clamp(5.4rem, 34cqi, 7.3rem);
+  height: 7.4rem;
+  object-fit: cover;
+  object-position: center bottom;
+}
+.coaching-lineup .fx-spot-hero > .pc-jersey {
+  width: 5rem;
   height: auto;
-  max-height: 7.5rem;
+  margin: 0.2rem;
 }
 .coaching-lineup .fx-spot-hero h2 {
   font-size: 1.4rem;
