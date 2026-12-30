@@ -1,0 +1,177 @@
+// #218. Standalone Node process only. Observe 0.17.0 internal decisions without changing RNG or saves.
+import { LiveMatch } from "../src/renderer/engine/live.mts";
+import { createLeague, defaultConfig } from "../src/renderer/sim/franchise/create.mts";
+import { setupFor } from "../src/renderer/sim/franchise/lines.mts";
+import { engine, engineFor } from "../src/renderer/sim/engine/registry.mts";
+import { archive, verify } from "../src/renderer/sim/franchise/replay.mts";
+import { MatchController } from "../src/renderer/sim/match/controller.mts";
+import { sample } from "../src/renderer/sim/match/playback.mts";
+import assert from "node:assert/strict";
+const l = createLeague({ ...defaultConfig(), seed: 100 });
+const g = l.schedule[0],
+  s = setupFor(l, g);
+s.teams.forEach((t) => (t.adapts = false));
+
+assert.equal(engine().info.version, "0.17.0");
+import { leaving } from "../src/renderer/sim/match/pose.mts";
+const side = new Map(s.teams.flatMap((team, i) => team.players.map((p) => [p.id, i])));
+const goalies = new Set(
+  s.teams.flatMap((team) => team.players.filter((p) => p.position === "G").map((p) => p.id)),
+);
+const proto = LiveMatch.prototype;
+let run = null;
+function observe(name, fn) {
+  const original = proto[name];
+  proto[name] = function (...args) {
+    if (!run) return original.apply(this, args);
+    return fn(this, () => original.apply(this, args), ...args);
+  };
+}
+const stamp = (m) => [m.time, m.period, m.clock / 10, m.teams.map((t) => t.score).join("-")];
+observe("choose", (m, next, p, t, x) => {
+  const d = m.dir(t.i),
+    foe = m.teams[1 - t.i];
+  const gap = x - Math.max(...foe.ice.map((q) => q.x * d));
+  if (
+    foe.pulled ||
+    t.pulled ||
+    t.count !== 5 ||
+    foe.count !== 5 ||
+    gap < 6 ||
+    x < 50 ||
+    x > 80 ||
+    Math.abs(p.y) > 15 ||
+    p.vx * d < 5 ||
+    t.ice.some((q) => q !== p && q.x * d > x - 6)
+  )
+    return next();
+  const info = [...stamp(m), p.id, p.x, p.y, p.vx, gap];
+  run.rush++;
+  next();
+  if (m.flight?.kind === "pass") {
+    run.pass++;
+    if ((p.x - m.flight.at.x) * d > 6) {
+      run.back++;
+      run.example ??= [...info, m.flight.to.id, m.flight.at.x, m.flight.at.y];
+    }
+  } else if (m.flight) run.shot++;
+});
+observe("deploy", (m, next, t, whistle, group) => {
+  if (
+    whistle ||
+    !group ||
+    m.phase !== "play" ||
+    m.teams.some((q) => q.count !== 5 || q.pulled || q.ice.length !== 5)
+  )
+    return next();
+  const old = t.ice.slice(),
+    holder = m.holder;
+  next();
+  const incoming = t.ice.filter((p) => !old.includes(p));
+  const outgoing = old.filter((p) => !t.ice.includes(p));
+  if (!incoming.length || incoming.length !== outgoing.length) return;
+  run.swaps += incoming.length;
+  if (outgoing.includes(holder) && !m.holder) {
+    run.lost++;
+    run.firstLoss ??= [...stamp(m), holder.id];
+  }
+  for (const p of outgoing)
+    if (p.y + 42.5 > 5) {
+      run.far++;
+      run.change ??= [
+        ...stamp(m),
+        t.side,
+        group,
+        p.id,
+        p.x,
+        p.y,
+        incoming.map((q) => q.id),
+        m.puck.x,
+      ];
+    }
+});
+observe("snap", (m, next) => {
+  next();
+  if (m.phase !== "play" || m.done) return;
+  run.frames++;
+  const frame = m.frames.at(-1);
+  const gone = leaving(
+    frame,
+    (id) => side.get(id),
+    (id) => goalies.has(id),
+  );
+  const ids = new Set(
+    m.teams.flatMap((t) => t.ice.map((p) => p.id).concat(t.pulled ? [] : [t.goalie.id])),
+  );
+  if (frame.onIce.some((id) => gone.has(id) === ids.has(id))) run.poseMismatch++;
+  for (const t of m.teams) {
+    const active = t.ice.length + Number(!t.pulled);
+    if (active > t.count + 1 || active > 6) run.illegal++;
+    const bodies = frame.onIce.filter((id) => side.get(id) === t.i).length;
+    if (bodies > 6) run.extra++;
+    run.max = Math.max(run.max, bodies);
+  }
+});
+for (const seed of [7001, 7002, 7003])
+  for (const entry of ["Carry in", "Dump and chase"]) {
+    const setup = { ...s, seed };
+    const ui = await MatchController.open(engine(), setup);
+    const receipt = await ui.send("home", { type: "tactics", tactics: { entry } });
+    assert.equal(receipt.status, "accepted");
+    const log = ui.log;
+    ui.close();
+    const game = await engine().open(setup, log);
+    run = {
+      seed,
+      entry,
+      rush: 0,
+      shot: 0,
+      pass: 0,
+      back: 0,
+      lost: 0,
+      swaps: 0,
+      far: 0,
+      frames: 0,
+      poseMismatch: 0,
+      illegal: 0,
+      extra: 0,
+      max: 0,
+    };
+    const { frames, events, states } = await game.advance(Infinity);
+    const row = run;
+    run = null;
+    const report = game.report();
+    const entries = events.filter((e) => e.type === "entry" && e.side === "home");
+    console.log(
+      JSON.stringify({
+        ...row,
+        score: report.score,
+        dumps: entries.filter((e) => e.outcome === "dumped").length,
+        entries: entries.length,
+      }),
+    );
+    const a = JSON.parse(JSON.stringify(archive(l, g, setup, log, report)));
+    const e = await verify(a, engineFor);
+    const replay = await MatchController.open(e, a.setup, { log: a.log, mode: "Instant" });
+    assert.deepEqual(replay.report, report);
+    assert.deepEqual(replay.tape.events, events);
+    assert.deepEqual(replay.tape.states, states);
+    assert.deepEqual(replay.tape.frames, frames);
+    for (const ex of [row.example, row.change])
+      if (ex) {
+        const t = ex[0];
+        assert.deepEqual(sample(frames, t + 0.05), sample(replay.tape.frames, t + 0.05));
+        const f = sample(frames, t).frame;
+        console.log("frame", frames.indexOf(f), f.t, f.clock, f.carrier, f.onIce.length);
+        if (row.example === ex)
+          console.log(
+            JSON.stringify(
+              events.find(
+                (e) => e.type === "pass" && e.player === ex[4] && e.t >= t && e.t < t + 2,
+              ),
+            ),
+          );
+      }
+    game.close();
+    replay.close();
+  }
