@@ -1,22 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-async function setup(seed) {
-  const { createLeague, defaultConfig } =
-    await import("../../src/renderer/sim/franchise/create.mts");
-  const { setupFor } = await import("../../src/renderer/sim/franchise/lines.mts");
-  const league = createLeague({ ...defaultConfig(), seed: 100 });
-  const input = setupFor(league, league.schedule[0]);
-  input.seed = seed;
-  for (const team of input.teams) team.adapts = false;
-  return input;
-}
+const setup = require("./replayLineup.cjs");
 for (const [seed, time, id, side] of [
   [7002, 3924.5, "p712", 0],
   [7003, 1204, "p886", 1],
 ]) {
   test("live change keeps the carrier and changes teammates, seed " + seed, async () => {
     const { engineFor } = await import("../../src/renderer/sim/engine/registry.mts");
-    const input = await setup(seed);
+    const input = setup(seed);
     const log = [
       { at: 0, side: "home", command: { type: "tactics", tactics: { entry: "Dump and chase" } } },
     ];
@@ -49,7 +40,7 @@ for (const [seed, time, id, side] of [
 }
 test("a returning goalie replaces a free skater when the extra attacker carries", async () => {
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const match = new LiveMatch(await setup(7002), true);
+  const match = new LiveMatch(setup(7002), true);
   match.phase = "play";
   match.setNet(0, true);
   const team = match.teams[0];

@@ -116,6 +116,7 @@ test("mentoring adds a normalized lean on top of focus with fixed ties and centr
 test("develop without mentors preserves the entire career and RNG from main", async () => {
   const x = await load();
   const l = small(x);
+  await require("./legacyAbilityInputs.cjs")(l);
   // Keep the schema 11 inputs for this development fixture. #231 replaced the
   // opening owner targets and their message, which are unrelated to mentors.
   l.office.goals.splice(
