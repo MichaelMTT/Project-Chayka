@@ -556,7 +556,7 @@ export function aggregateCareer(snapshots: CareerSnapshot[]) {
   if (complete.some((s) => !s.honorsComplete))
     gaps.push("Some awards lack a saved club for the player who won them.");
   if (careers.length && !development.length)
-    gaps.push("Development needs recorded camp ratings and playing time for the same club.");
+    gaps.push("Development needs recorded camp ratings and games played for the same club.");
   if (careers.length && !picks.some((p) => p.shortfall !== null))
     gaps.push(
       "A draft shortfall needs a saved draft-day estimate and several healthy, documented seasons.",
