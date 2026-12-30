@@ -9,15 +9,15 @@ async function check(version) {
   const { engineFor } = await import("../../src/renderer/sim/engine/registry.mts");
   const { createLeague, defaultConfig } =
     await import("../../src/renderer/sim/franchise/create.mts");
-  const { setupFor } = await import("../../src/renderer/sim/franchise/lines.mts");
+  const replayLineup = require("../js/replayLineup.cjs");
   const { recordWatched } = await import("../../src/renderer/sim/franchise/season.mts");
   const { archive } = await import("../../src/renderer/sim/franchise/replay.mts");
   const { leaving } = await import("../../src/renderer/sim/match/pose.mts");
   const l = createLeague({ ...defaultConfig(), seed: 100 }),
     g = l.schedule[0],
-    setup = setupFor(l, g);
-  setup.seed = 7001;
-  for (const team of setup.teams) team.adapts = false;
+    // Use the original roster for this exact-tick pull, even as new career generation changes.
+    setup = replayLineup(7001);
+  assert.equal(setup.matchId, g.id);
   l.user = g.home;
   l.date = g.date;
   const engine = engineFor({ id: "blue-line-live", version });

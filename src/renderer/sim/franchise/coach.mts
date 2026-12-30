@@ -1,3 +1,4 @@
+import { validGM } from "./managers.mts";
 import { ageOn, logMove, tell } from "./core.mts";
 import { isLook, type Look } from "./look.mts";
 import type { Area } from "./specialities.mts";
@@ -99,6 +100,7 @@ export const isYou = (s: Pick<Staff, "id">) => s.id === YOU;
 
 /** For a career read from a file */
 export function validCoach(l: League): boolean {
+  if (l.gm !== undefined && (!validGM(l.gm) || l.coach !== undefined)) return false;
   const posts = Array.isArray(l.staff) ? l.staff.filter((s) => s?.id === YOU) : [],
     c = l.coach;
   if (c === undefined) return !posts.length;

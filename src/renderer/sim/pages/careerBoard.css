@@ -1,0 +1,368 @@
+/* Launch-menu view. The career rail and the records can scroll independently. */
+#root .fx-career {
+  --cb-muted: var(--bl-muted);
+  --cb-rule: 1px solid var(--bl-line);
+  padding-top: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#root .fx-career :is(summary, button, select):focus-visible {
+  outline: 2px solid var(--bl-accent);
+  outline-offset: -2px;
+}
+#root .fx-career button {
+  white-space: normal;
+  line-height: 1.25;
+}
+#root .fx-career .fx-top-more button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+#root .fx-career .fx-pick select {
+  max-width: 17vw;
+  text-overflow: ellipsis;
+}
+#root .fx-career svg.lucide {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  vertical-align: middle;
+}
+#root .fx-career summary {
+  cursor: pointer;
+}
+#root .cb-grid {
+  grid-template-columns: minmax(14rem, 22%) minmax(0, 1fr);
+}
+#root .cb-rail .fx-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+#root .cb-rail .cb-choice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.76rem;
+  text-align: left;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--bl-soft);
+}
+#root .cb-rail .cb-choice:hover {
+  background: var(--raised);
+}
+#root .cb-rail .cb-choice[aria-pressed="true"] {
+  background: var(--pick);
+  box-shadow: inset 0.24rem 0 var(--bl-accent);
+  color: var(--pick-ink);
+}
+#root .cb-choice .fx-crest {
+  flex: none;
+  width: 2.8rem;
+  height: 2.8rem;
+  object-fit: contain;
+}
+#root .cb-choice > span {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+#root .cb-choice strong {
+  font: 700 1.12rem/1.1 var(--bl-display);
+}
+#root .cb-choice span span {
+  font: 500 0.87rem/1.2 var(--bl-body);
+  color: var(--cb-muted);
+}
+#root .cb-choice[aria-pressed="true"] span span {
+  color: var(--pick-muted);
+}
+#root .cb-policy {
+  margin-top: auto;
+  padding: 0.85rem 0.3rem 0.4rem;
+  border-top: var(--cb-rule);
+  color: var(--bl-soft);
+}
+#root .cb-policy p,
+#root .cb-gaps p {
+  font-size: 0.91rem;
+  line-height: 1.45;
+  margin: 0.6rem 0;
+}
+#root .cb-board {
+  padding: 0;
+}
+#root .cb-board .fx-panel-body {
+  padding: 0 1rem 1rem;
+}
+#root .cb-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-height: 3.6rem;
+  padding: 0.5rem 0;
+}
+#root .cb-board h2 {
+  font: 700 1.45rem/1.1 var(--bl-display);
+  margin: 0.9rem 0 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+}
+#root .cb-board h2 span {
+  font: 500 0.92rem/1.2 var(--bl-body);
+  color: var(--cb-muted);
+}
+#root .cb-context .fx-face {
+  width: 4.8rem;
+  height: 3.2rem;
+  object-fit: contain;
+}
+#root .cb-context h2 {
+  margin: 0 auto 0 0;
+}
+#root .cb-score {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  padding: 1.2rem 0;
+  border: var(--cb-rule);
+  border-radius: 0.5rem;
+  background:
+    radial-gradient(
+      circle at 0 50%,
+      transparent 8.4rem,
+      #cfe4f70d 8.45rem 8.58rem,
+      transparent 8.65rem
+    ),
+    linear-gradient(110deg, var(--glass), var(--boards) 68%, var(--bl-base));
+}
+#root .cb-score > div {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: start;
+  align-items: center;
+  padding: 0 1.15rem;
+  gap: 0.5rem;
+  font-size: 0.94rem;
+  color: var(--bl-soft);
+}
+#root .cb-score > div + div {
+  border-left: var(--cb-rule);
+}
+#root .cb-label {
+  color: var(--cb-muted);
+  font: 700 0.92rem/1.1 var(--bl-display);
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+#root .cb-score strong {
+  font: 800 2.25rem/1 var(--bl-wide);
+  color: var(--bl-text);
+  letter-spacing: -0.04em;
+}
+#root .cb-score > div:first-child strong {
+  font-size: clamp(2.25rem, 3.15vw, 3.6rem);
+}
+#root .cb-score > div:first-child strong[data-long] {
+  font: 800 1.95rem/1 var(--bl-display);
+}
+#root .cb-score [data-won] strong,
+#root .cb-season [data-won],
+#root .cb-detail svg {
+  color: var(--gold);
+}
+#root .cb-score strong .lucide {
+  width: 1.78rem;
+  height: 1.78rem;
+  margin-right: 0.5rem;
+  vertical-align: baseline;
+}
+#root .cb-gaps,
+#root .cb-note {
+  color: var(--cb-muted);
+  font: 0.9rem/1.35 var(--bl-body);
+  margin: 0.48rem 0;
+}
+#root .cb-pair,
+#root .cb-stories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+#root .cb-pair > :only-child {
+  grid-column: 1/-1;
+}
+#root .cb-credit {
+  color: var(--cb-muted);
+  font-size: 0.86rem;
+}
+#root .cb-stories {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#root .cb-board .cb-card {
+  display: grid;
+  align-content: start;
+  justify-content: stretch;
+  gap: 0.32rem;
+  position: relative;
+  padding: 0.87rem 1rem;
+  color: var(--bl-soft);
+  text-align: left;
+  background: var(--raised);
+  border: var(--cb-rule);
+  border-radius: 0.42rem;
+  font: 500 0.93rem/1.3 var(--bl-body);
+}
+#root .cb-board button.cb-card:hover,
+#root .cb-season summary:hover {
+  background: var(--glass);
+  border-color: var(--bl-accent);
+}
+#root .cb-card strong {
+  color: var(--bl-text);
+  font: 700 1.22rem/1.1 var(--bl-display);
+  min-width: 0;
+}
+#root .cb-board .cb-mark {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#root .cb-mark .cb-label {
+  grid-column: 1/-1;
+}
+#root .cb-mark .cb-rate {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.2rem;
+  grid-column: 2;
+  grid-row: 2/4;
+  font: 800 1.75rem/1 var(--bl-display);
+  color: var(--bl-text);
+}
+#root .cb-player {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+#root .cb-player .fx-face {
+  width: 4.2rem;
+  height: 3rem;
+  flex: none;
+  object-fit: contain;
+}
+#root .cb-story .cb-label {
+  padding-right: 1rem;
+  margin-bottom: 0.22rem;
+}
+#root .cb-story > .lucide {
+  position: absolute;
+  right: 0.7rem;
+  top: 0.75rem;
+}
+#root .cb-season {
+  border-top: var(--cb-rule);
+}
+#root .cb-season summary {
+  display: grid;
+  grid-template-columns: auto 5rem minmax(0, 1fr) 7rem 4.4rem 8rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.75rem 0.45rem;
+  font-size: 0.96rem;
+  line-height: 1.2;
+}
+#root .cb-season summary > :nth-last-child(-n + 3) {
+  text-align: right;
+}
+#root .cb-season[open] summary {
+  background: var(--pick);
+  color: var(--pick-ink);
+}
+#root .cb-season[open] summary svg {
+  transform: rotate(90deg);
+}
+#root .cb-detail {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.9rem 1.2rem;
+  background: var(--bl-base);
+}
+#root .cb-empty .fx-panel-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  text-align: center;
+  gap: 1rem;
+}
+#root .cb-empty p {
+  color: var(--bl-soft);
+  max-width: 32rem;
+  line-height: 1.5;
+}
+#root .cb-empty svg.lucide {
+  width: 4rem;
+  height: 4rem;
+  color: var(--cb-muted);
+}
+
+@media (max-width: 960px) {
+  #root .fx-career .fx-top-note {
+    display: none;
+  }
+  #root .cb-score > div {
+    padding: 0 0.65rem;
+    font-size: 0.88rem;
+  }
+  #root .cb-score strong,
+  #root .cb-score > div:first-child strong {
+    font: 800 2rem/1 var(--bl-display);
+  }
+  #root .cb-board .cb-card {
+    padding: 0.72rem;
+  }
+  #root .cb-label {
+    letter-spacing: 0.035em;
+  }
+  #root .cb-choice .fx-crest {
+    width: 2rem;
+    height: 2rem;
+  }
+  #root .cb-season summary {
+    grid-template-columns: auto 4.3rem minmax(0, 1fr) 5rem 3.8rem 7rem;
+  }
+}
+@media (max-width: 740px) {
+  #root .cb-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 3fr);
+  }
+  #root .cb-rail h2 {
+    display: none;
+  }
+  #root .cb-rail .fx-panel-body {
+    flex-direction: row;
+  }
+  #root .cb-rail .cb-choice,
+  #root .cb-policy {
+    width: 15rem;
+    flex: none;
+  }
+  #root .cb-score,
+  #root .cb-stories,
+  #root .cb-pair {
+    grid-template-columns: 1fr;
+  }
+  #root .cb-score > div + div {
+    border-left: none;
+    margin-top: 0.8rem;
+  }
+  #root .cb-season summary {
+    grid-template-columns: auto 5rem 1fr;
+  }
+}

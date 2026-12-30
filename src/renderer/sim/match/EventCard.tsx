@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode } from "react";
+import { memo, type CSSProperties, type ReactNode } from "react";
 import type { GameState, MatchEvent, MatchSetup, PlayerSheet } from "../engine/contract.mts";
 import { periodName } from "../analytics/charts";
 import { clock } from "../franchise/records.mts";
@@ -32,20 +32,16 @@ export function useFace() {
     return who?.name === p.name ? <Face p={who} size={size} /> : null;
   };
 }
-/** The photo, or the sweater of the club they play for tonight */
-function Shot({ p, team, size }: { p: PlayerSheet; team: Team; size: number }) {
+/** Keep tonight's sweater visible until the right player's portrait is ready, even on a cold seek. */
+const Shot = memo(function Shot({ p, team, size }: { p: PlayerSheet; team: Team; size: number }) {
   const who = useFranchise((s) => s.league?.players[p.id]);
-  const sweater = (
-    <Jersey name={p.name} number={p.number} field={team.colors.field} trim={team.colors.trim} />
+  return (
+    <span className="ev-shot" key={p.id}>
+      {who?.name === p.name && <Face p={who} size={size} eager />}
+      <Jersey name={p.name} number={p.number} field={team.colors.field} trim={team.colors.trim} />
+    </span>
   );
-  return who?.name === p.name ? (
-    <Face p={who} size={size}>
-      {sweater}
-    </Face>
-  ) : (
-    sweater
-  );
-}
+});
 function Frame({
   kind,
   team,

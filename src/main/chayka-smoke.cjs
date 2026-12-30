@@ -56,8 +56,8 @@ module.exports.play = async (win) => {
   );
   await step(
     "new career",
-    `await press("New career"); await press("Next");
-     await until("coach editor", () => document.querySelector(".ce-stage"));
+    `await press("Create GM");
+     await until("GM editor", () => document.querySelector(".ce-stage"));
      await press("Head"); await press("Head 3");
      await press("Identity");
      const name = document.querySelector(".ce-form input");
@@ -65,7 +65,7 @@ module.exports.play = async (win) => {
      name.dispatchEvent(new Event("input",{bubbles:true}));
      await press("Head"); await press("Head 1");
      if(document.querySelector(".ce-plate strong").textContent !== "Morgan Test")throw Error("Custom name lost");
-     await press("Next");
+     await press("Save GM"); await press("New career"); await press("Next");
      const defaults = ["Salary cap","Cap floor"].map(label=>document.querySelector('input[aria-label="'+label+'"]').value);
      const limit = async (label, amount, side) => {
        const field = document.querySelector('input[aria-label="' + label + '"]').parentElement;
@@ -191,10 +191,17 @@ module.exports.play = async (win) => {
      if(positions().length!==before.length) throw Error("Reset positions");
      await press("Trades"); await press("Build trade");
      const assets=()=>document.querySelectorAll(".fx-assets");
+     const compare=assets()[1].querySelector(".trade-fit");
+     compare.focus();compare.click();await wait(120);
+     if (!document.querySelector(".trade-player-info[open]"))throw Error("Missing system fit review");
+     document.querySelector(".trade-player-info button").click();await wait(120);
+     if(document.activeElement!==compare||assets()[1].querySelector(":checked"))throw Error("Review changed the offer or lost focus");
      assets()[0].querySelector("input").click();await wait(90);
      await choose(menu()[0],"D");await choose(menu()[1],"G");
-     if(menu()[0].value!=="D"||!assets()[0].querySelector(":checked")||!assets()[1].querySelector("input")||
-       [...assets()[1].querySelectorAll("label")].some(row=>!row.textContent.includes("G, ")))throw Error("Trading filters");
+     const goalies=[...assets()[1].querySelectorAll(".trade-piece")];
+     if(menu()[0].value!=="D"||!assets()[0].querySelector(":checked")||menu()[1].value!=="G"||!goalies.length||
+       goalies.some(row=>!row.querySelector('input[type="checkbox"]')||
+         !row.querySelector(".trade-piece-facts > small")?.textContent.startsWith("G ")))throw Error("Trading filters");
      await choose(menu()[0],"");await choose(menu()[1],"");await press("Clear");await press("Home");return "ok"`,
   );
   await step(
@@ -326,7 +333,7 @@ module.exports.play = async (win) => {
   await run(helpers);
   await step(
     "reload and continue",
-    `await until("custom coach saved", () => document.body.innerText.includes("Morgan Test"));
+    `await until("GM profile saved", () => document.body.innerText.includes("Morgan Test"));
      await press("Continue"); await until("home", head);
      if (head() !== window.name) throw Error("The career changed: " + head() + " was " + window.name);
      return head()`,

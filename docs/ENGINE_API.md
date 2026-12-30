@@ -26,7 +26,7 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 | Field | Neutral | What it does, since 0.3.0 |
 | --- | --- | --- |
 | `players[].freshness` | 100 | Upper limit on energy for the night. Energy affects speed and every rating |
-| `players[].abilities` | none | Up to three special abilities, each tier 1 to 3. The tiers stand for 4, 7 or 11 rating points, scaled for each ability and used only in its own situation. Without the field a game plays exactly as before |
+| `players[].abilities` | none | Distinct abilities for the player’s position, each tier 1 to 3. The tiers stand for 4, 7 or 11 rating points, scaled for each ability and used only in its own situation. Without the field a game plays exactly as before |
 | `teams[].staff.coach` | 60 | Reads of the opponent's passes, when to press or pull the goalie |
 | `teams[].staff.assistants` | 60 | Passing on the power play and pass reading while short |
 | `teams[].staff.goalies` | 60 | Chance of a goal against |

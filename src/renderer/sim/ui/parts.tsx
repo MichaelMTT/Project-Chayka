@@ -24,11 +24,13 @@ export function Picture({
   size,
   className,
   children,
+  eager = false,
 }: {
   file: string | undefined;
   size: number;
   className: string;
   children: ReactNode;
+  eager?: boolean;
 }) {
   const turn = useArt((s) => s.turn);
   const [broken, setBroken] = useState(false);
@@ -36,12 +38,14 @@ export function Picture({
   if (!file || broken) return children;
   return (
     <img
+      key={eager ? file + turn : undefined}
       className={className}
       src={pictureUrl(file, size, turn)}
       width={size}
       height={size}
       alt=""
-      loading="lazy"
+      loading={eager ? "eager" : "lazy"}
+      onLoad={eager ? (e) => (e.currentTarget.dataset.drawn = "") : undefined}
       onError={() => setBroken(true)}
     />
   );
@@ -71,6 +75,7 @@ export function Face({
   size,
   l: given,
   children = null,
+  eager = false,
 }: {
   p: Player;
   size: number;
@@ -78,15 +83,17 @@ export function Face({
   l?: League;
   /** What to show for a real person without a photo */
   children?: ReactNode;
+  /** Short highlights share the on-ice thumbnail cache and need the first paint. */
+  eager?: boolean;
 }) {
   const art = useArt((s) => s.art),
     open = useFranchise((s) => s.league),
     l = given ?? open;
   const drawn = l && portraitOf(l, p);
   return (
-    <Picture file={art ? faceOf(art, p) : undefined} size={size} className="fx-face">
+    <Picture file={art ? faceOf(art, p) : undefined} size={size} className="fx-face" eager={eager}>
       {drawn ? (
-        <DrawnFace of={drawn} size={size}>
+        <DrawnFace of={drawn} size={eager ? 64 : size} eager={eager}>
           {children}
         </DrawnFace>
       ) : (

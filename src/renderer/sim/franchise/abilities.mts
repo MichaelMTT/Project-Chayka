@@ -102,7 +102,7 @@ export const abilities: Record<AbilityKey, Kind> = {
   },
   block: {
     name: "Shot blocker",
-    about: "Gets in front of more shots.",
+    about: "More likely to block a shot when already in its shooting lane.",
     who: "CWD",
     from: ["defence", "physical"],
     rare: { C: 0.9, W: 0.9, D: 0.6 },
@@ -116,7 +116,8 @@ export const abilities: Record<AbilityKey, Kind> = {
   cross: { name: "Post to post", about: "Stops more one-timers.", who: "G", from: ["goaltending"] },
   smother: {
     name: "Smother",
-    about: "Covers more pucks and gives fewer rebounds.",
+    about:
+      "More likely to cover the puck after a save and less likely to leave a dangerous rebound.",
     who: "G",
     from: ["goaltending"],
   },
@@ -124,7 +125,7 @@ export const abilities: Record<AbilityKey, Kind> = {
 export const abilityKeys = Object.keys(abilities) as AbilityKey[];
 export const tierNames = ["", "Bronze", "Silver", "Gold"];
 
-/** Abilities a player of this quality usually has, 0 to 3 */
+/** Expected count for rarity and valuation. Individual players can exceed this average. */
 export const usual = (good: number) => clamp((good - gifts.from) * gifts.each, 0, 3);
 /** Some have more than their rating suggests and some have none. */
 const taste = (p: Player) => (trait(p.id, 21) - 0.5) * 2.2;
@@ -158,31 +159,28 @@ export function fit(p: Player, key: AbilityKey) {
         from.reduce((n, k) => n + p.ratings[k] - base, 0) / Math.sqrt(from.length) / spread;
   return strength - (rare?.[kind as "C" | "W" | "D"] ?? 0) + luck;
 }
-/** The ability that suits the player best and is not held yet */
-function next(p: Player): AbilityKey | undefined {
-  const held = new Set(p.abilities?.map((a) => a.key)),
+/** Eligible abilities in order of fit, excluding those already held at annual review. */
+function ranked(p: Player, existing: Ability[]): AbilityKey[] {
+  const held = new Set(existing.map((a) => a.key)),
     kind = group(p.position);
   return abilityKeys
     .filter((k) => abilities[k].who.includes(kind) && !held.has(k))
     .map((k) => ({ k, fit: fit(p, k) }))
-    .sort((a, b) => b.fit - a.fit)[0]?.k;
+    .sort((a, b) => b.fit - a.fit)
+    .map(({ k }) => k);
 }
 /** What a player brings into a new league. Uses only the player's own id, so it never changes. */
 export function starting(p: Player): Ability[] {
   const ovr = quality(p),
     want = usual(ovr) + taste(p);
-  const n = clamp(Math.floor(want + trait(p.id, 22)), 0, 3);
-  const q = { ...p, abilities: [] as Ability[] };
+  const n = Math.max(0, Math.floor(want + trait(p.id, 22)));
+  if (!n) return [];
+  const keys = ranked(p, []).slice(0, n);
   // The highest tier goes to what suits the player best.
-  const tiers = Array.from({ length: n }, (_, i) =>
-    clamp(Math.round(usualTier(ovr) + (trait(p.id, 23 + i) - 0.5) * 1.9), 1, 3),
-  ).sort((a, b) => b - a);
-  for (const tier of tiers) {
-    const key = next(q);
-    if (!key) break;
-    q.abilities.push({ key, tier: tier as Ability["tier"] });
-  }
-  return q.abilities;
+  const tiers = keys
+    .map((_, i) => clamp(Math.round(usualTier(ovr) + (trait(p.id, 23 + i) - 0.5) * 1.9), 1, 3))
+    .sort((a, b) => b - a);
+  return keys.map((key, i) => ({ key, tier: tiers[i] as Ability["tier"] }));
 }
 /**
  * Once a year. A good season or an award earns a new ability or a higher tier. A player whose level
@@ -204,12 +202,10 @@ export function reviewAbilities(l: League) {
     const held = p.abilities.length,
       tiers = p.abilities.reduce((n, a) => n + a.tier, 0);
     let what = "";
-    if (held < 3 && want > held + 0.6 && roll(l) < 0.3 + shape * 0.12 + won * 0.6) {
-      const key = next(p);
-      if (key) {
-        p.abilities.push({ key, tier: 1 });
-        what = `${p.name} earns ${abilities[key].name}`;
-      }
+    const key = want > held + 0.6 ? ranked(p, p.abilities)[0] : undefined;
+    if (key && roll(l) < 0.3 + shape * 0.12 + won * 0.6) {
+      p.abilities.push({ key, tier: 1 });
+      what = `${p.name} earns ${abilities[key].name}`;
     } else if (held && tiers / held < usualTier(ovr) + shape * 0.25 + won * 0.6 + bell(l) * 0.4) {
       const a = p.abilities
         .filter((x) => x.tier < 3)
