@@ -62,13 +62,14 @@ import { FilterBar, FilterTable, nameOfRow, NoneLeft, useFilter } from "../ui/Fi
 import { Table } from "../ui/Table";
 
 import { tabsOf } from "../ui/pages.mts";
+import { ProScouting } from "./ProScouting";
 const tabs = tabsOf.Trades;
 export function Trades({ l }: { l: League }) {
   const [tab, setTab] = useTab("Trades", tabs);
   const saved = useFranchise((s) => s.draft);
   const draft = useMemo(() => saved ?? freshDeal(l), [saved, l]);
   return (
-    <main className="work fx-page">
+    <main className="work fx-page fx-trades">
       <Top
         title="Trades"
         note={`${money(payroll(l, l.user).space)} cap space, ${payroll(l, l.user).count} of ${l.config.roster} players`}
@@ -144,6 +145,7 @@ export function Trades({ l }: { l: League }) {
         />
       )}
       {tab === "Log" && <Log l={l} />}
+      {tab === "Pro scouting" && <ProScouting l={l} />}
     </main>
   );
 }

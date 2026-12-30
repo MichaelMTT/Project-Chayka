@@ -28,7 +28,7 @@ export const tabsOf = {
   Coaching: ["Lines", "Ice time", "Tactics", "Instructions", "Captains"],
   /** What they cost, and who has to sign */
   Contracts: ["Payroll", "Extensions", "Restricted", "Unsigned picks", "Agents", "League caps"],
-  Trades: ["Trade", "Offers", "Conditional picks", "Log"],
+  Trades: ["Trade", "Offers", "Conditional picks", "Log", "Pro scouting"],
   /** Everyone who can join without a trade */
   "Free agents": ["Available", "Everyone", "Offer sheets", "Waivers"],
   Draft: ["Overview", "Prospects", "Shortlist", "Compare", "Boards", "Mocks", "Scouts"],
