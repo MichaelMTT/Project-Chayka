@@ -157,7 +157,10 @@ export function EventCard({
   const e = c.events[0];
   const at = `${periodName(e.period, setup.rules.playoff)} ${clock(e.clock)}`;
   const key = c.kind + e.id;
-  const frame = { kind: c.kind, team, free: c.free, live: !replay };
+  // A timeline seek is not a new play. Keep the card readable without
+  // restarting its entrance or asking assistive technology to announce it.
+  const live = !match.recorded && !replay && match.time >= match.seen;
+  const frame = { kind: c.kind, team, free: c.free, live };
   // The season so far is only known while the game is new. A recording is older than the statistics.
   const season = (id: string, what: "g" | "a") => {
     if (match.recorded || !league?.players[id]) return null;
@@ -226,8 +229,7 @@ export function EventCard({
   if (!main) return null;
   const photo = <Shot p={main.p} team={team} size={420} />;
   if (c.kind === "goal" || c.kind === "hat-trick") {
-    const throwCaps =
-      c.kind === "hat-trick" && !match.recorded && !replay && match.goal?.event.id === e.id;
+    const throwCaps = c.kind === "hat-trick" && live && match.goal?.event.id === e.id;
     const before = season(main.p.id, "g");
     const helpers = (e.assists ?? []).map(find).filter((x) => !!x);
     const notes = [

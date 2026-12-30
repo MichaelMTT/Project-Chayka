@@ -1,3 +1,4 @@
+import { alpine } from "./abroad.mts";
 import type { Ratings } from "../engine/contract.mts";
 import { hash } from "./affiliate.mts";
 import { atCup } from "./cup.mts";
@@ -14,20 +15,31 @@ import { worldLeagues, type WorldLeague } from "./worldClubs.mts";
 export const OLDEST = 21;
 /** Draft prospects, unsigned picks and undrafted players who are still young */
 export const inWorld = (l: League, p: Player) =>
-  p.status === "pool" ||
-  ((p.status === "rights" || p.status === "free") &&
-    !p.contract &&
-    !p.career.length &&
-    !p.minors?.length &&
-    ageOf(l, p) <= OLDEST);
+  p.abroad
+    ? !p.contract && (p.status === "rights" || p.status === "free")
+    : l.world?.season === l.season && alpine.clubs.includes(l.world.stats[p.id]?.team)
+      ? false
+      : p.status === "pool" ||
+        ((p.status === "rights" || p.status === "free") &&
+          !p.contract &&
+          !p.career.length &&
+          !p.minors?.length &&
+          ageOf(l, p) <= OLDEST);
 export const leagueOf = (p: Player): WorldLeague =>
-  worldLeagues.find((w) => w.nations.includes(p.nation)) ?? worldLeagues[0];
+  p.abroad ? alpine : (worldLeagues.find((w) => w.nations.includes(p.nation)) ?? worldLeagues[0]);
 /** A player stays with one club for as long as he is out there. */
 export const teamOf = (p: Player) => {
+  if (p.abroad) return p.abroad.team;
   const { clubs } = leagueOf(p);
   return clubs[hash("team" + p.id) % clubs.length];
 };
-export const leagueOfTeam = (team: string) => worldLeagues.find((w) => w.clubs.includes(team));
+const expanded = [...worldLeagues, alpine];
+export const competitions = (l: League) =>
+  Object.values(l.players).some((p) => p.abroad) ||
+  (l.world?.season === l.season && alpine.clubs.some((t) => l.world?.table[t]))
+    ? expanded
+    : worldLeagues;
+export const leagueOfTeam = (team: string) => expanded.find((w) => w.clubs.includes(team));
 
 const plans = new Map<string, Map<string, Game[]>>();
 /** The games of one league by date. Worked out again when needed, never saved. */
@@ -111,11 +123,12 @@ function playDay(
   date: string,
   byTeam: Map<string, Player[]>,
   levels: Map<string, Level>,
+  active: WorldLeague[],
 ) {
   const world = l.world!,
     away = atCup(l, date);
   const team = (t: string) => (byTeam.get(t) ?? []).filter((p) => !away.has(p.id));
-  for (const w of worldLeagues)
+  for (const w of active)
     for (const g of plan(l, w).get(date) ?? []) {
       const box = { rng: hash([l.config.seed, w.id, g.id].join("/")) };
       const level = levels.get(w.id)!;
@@ -172,11 +185,10 @@ export function playWorld(l: League) {
   if (l.world?.season !== l.season) turnPage(l);
   const world = l.world!;
   if (world.date >= l.date) return;
+  const active = competitions(l);
   const days = [
     ...new Set(
-      worldLeagues.flatMap((w) =>
-        [...plan(l, w).keys()].filter((d) => d > world.date && d <= l.date),
-      ),
+      active.flatMap((w) => [...plan(l, w).keys()].filter((d) => d > world.date && d <= l.date)),
     ),
   ].sort();
   world.date = l.date;
@@ -185,7 +197,7 @@ export function playWorld(l: League) {
     levels = new Map<string, Level>();
   const all = Object.values(l.players).filter((p) => inWorld(l, p));
   for (const p of all) byTeam.set(teamOf(p), [...(byTeam.get(teamOf(p)) ?? []), p]);
-  for (const w of worldLeagues) {
+  for (const w of active) {
     const own = all.filter((p) => leagueOf(p) === w && p.position !== "G");
     const mean = (f: (p: Player) => number) =>
       own.length ? own.reduce((n, p) => n + f(p), 0) / own.length : 60;
@@ -195,7 +207,7 @@ export function playWorld(l: League) {
       quality: mean(quality),
     });
   }
-  for (const d of days) playDay(l, d, byTeam, levels);
+  for (const d of days) playDay(l, d, byTeam, levels, active);
 }
 export type WorldStanding = {
   team: string;

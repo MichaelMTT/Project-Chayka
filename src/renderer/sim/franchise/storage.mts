@@ -1,3 +1,4 @@
+import { validPlacement } from "./abroad.mts";
 import { legacySlot } from "./careerIdentity.mts";
 import { careerSnapshot, isCareerSnapshot, type CareerSnapshot } from "./careerMetrics.mts";
 export { newCareer } from "./careerIdentity.mts";
@@ -636,6 +637,7 @@ export function checkLeague(v: unknown): League {
   for (const [id, p] of Object.entries(l.players))
     if (
       p.id !== id ||
+      !validPlacement(l, p) ||
       (p.firstDeal !== undefined &&
         (!p.firstDeal ||
           !Number.isInteger(p.firstDeal.age) ||

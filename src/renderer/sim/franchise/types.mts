@@ -159,6 +159,7 @@ export type Player = {
   };
   /** Seasons in the leagues prospects play in, oldest first */
   world?: WorldLine[];
+  abroad?: import("./abroad.mts").Placement;
   abilities?: Ability[];
   /** 0 to 100. Left out means 60. */
   morale?: number;

@@ -790,6 +790,7 @@ function openCamp(l: League) {
   for (const p of Object.values(l.players)) {
     const age = ageOf(l, p),
       ovr = quality(p);
+    delete p.abroad;
     if (p.status === "rights" && !entryDeal(p)) setFree(p);
     if (p.status === "rights" && age >= 22) setFree(p);
     // Nobody signed them over the summer, so older players and those short of the level stop.
