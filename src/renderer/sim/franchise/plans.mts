@@ -556,7 +556,7 @@ export function nextPlanReview(l: League, p: Player, plan: Plan) {
   const remaining = Math.max(1, planGames - plan.log.length);
   const schedule =
     p.status === "minors"
-      ? l.affiliate.schedule.filter((g) => !g.score)
+      ? l.affiliate.schedule.filter((g) => !g.result && !g.series)
       : l.schedule.filter((g) => !g.result && !g.series);
   return schedule.filter((g) => g.date >= l.date && (g.home === l.user || g.away === l.user))[
     remaining - 1

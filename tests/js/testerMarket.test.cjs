@@ -4,9 +4,17 @@ async function setup() {
   const x = Object.assign(
     {},
     ...(await Promise.all(
-      ["core", "create", "market", "restricted", "affiliate", "storage", "office", "season"].map(
-        (n) => import("../../src/renderer/sim/franchise/" + n + ".mts"),
-      ),
+      [
+        "core",
+        "create",
+        "market",
+        "restricted",
+        "affiliate",
+        "lines",
+        "storage",
+        "office",
+        "season",
+      ].map((n) => import("../../src/renderer/sim/franchise/" + n + ".mts")),
     )),
   );
   const l = x.createLeague({
@@ -41,15 +49,18 @@ test("a young depth player can be acquired for a premium despite a high ceiling"
 });
 test("affiliate lineup survives reload, reaches the game and replaces a recalled skater", async () => {
   const { x, l } = await setup();
-  const { lines } = x.affiliateLineup(l, l.user);
+  const v = x.viewOf(l),
+    { lines } = x.repairLines(v, x.clubOf(v, l.user));
   lines.forwards.reverse();
-  const n = x.checkLeague(JSON.parse(JSON.stringify(x.setAffiliateLines(l, lines))));
+  const n = x.checkLeague(
+    JSON.parse(JSON.stringify(x.throughAffiliate(l, (a) => x.setLines(a, lines)))),
+  );
   const game = n.affiliate.schedule.find((g) => g.home === l.user);
   assert.deepEqual(x.affiliateSetup(n, game).teams[0].lines, lines);
   const id = lines.forwards.flat().find((id) => n.players[id]);
   n.players[id].status = "club";
   assert.ok(!x.affiliateSetup(n, game).teams[0].lines.forwards.flat().includes(id));
-  assert.throws(() => x.setAffiliateLines(n, lines));
+  assert.throws(() => x.throughAffiliate(n, (a) => x.setLines(a, lines)), /Send the player down/);
 });
 test("two-way signing uses the affiliate rate only in the minors and respects contract slots", async () => {
   const { x, l } = await setup();
@@ -129,7 +140,7 @@ test("schema 14 preserves both schema 12 save shapes and beta.36 terms (#141)", 
   m33.clubs.find((c) => c.id === m33.user).openingAdjustment = -250000;
   x.roster(m33, m33.user)[0].contract.next = { salary: 3000000, years: 2 };
 
-  const tester = { ...x.setAffiliateLines(l, x.affiliateLineup(l, l.user).lines), schema: 12 };
+  const tester = { ...structuredClone(l), schema: 12 };
   const minor = x.roster(tester, tester.user, "minors")[0];
   minor.contract.minorSalary = x.affiliateSalary(minor.contract.salary);
 
@@ -137,7 +148,7 @@ test("schema 14 preserves both schema 12 save shapes and beta.36 terms (#141)", 
     const encoded = JSON.stringify(career);
     const saved = JSON.parse(encoded);
     const opened = x.checkLeague(saved);
-    assert.deepEqual(opened, { ...JSON.parse(encoded), schema: 14 });
+    assert.deepEqual(opened, { ...JSON.parse(encoded), schema: 15 });
     assert.equal(JSON.stringify(saved), encoded);
     assert.deepEqual(x.checkLeague(JSON.parse(JSON.stringify(opened))), opened);
   }
@@ -146,6 +157,6 @@ test("schema 14 preserves both schema 12 save shapes and beta.36 terms (#141)", 
   damaged.players[minor.id].contract.minorSalary = minor.contract.salary;
   assert.throws(() => x.checkLeague(damaged));
   damaged.players[minor.id].contract.minorSalary = minor.contract.minorSalary;
-  damaged.affiliate.lines.forwards = [];
+  damaged.affiliate.benches = { [l.user]: { lines: { goalies: [] } } };
   assert.throws(() => x.checkLeague(damaged));
 });

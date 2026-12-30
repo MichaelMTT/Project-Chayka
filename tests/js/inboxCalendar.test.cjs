@@ -16,21 +16,15 @@ const load = async () =>
 const small = (x) =>
   x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 5 });
 const source = (file) => fs.readFileSync(path.join(__dirname, sim, file), "utf8");
-/** The tabs a page really has, read from its file */
-function tabsOf(page) {
-  const file = { League: "League", Staff: "StaffPage", Settings: "SettingsPage" }[page] ?? page;
-  const list = source(`pages/${file}.tsx`).match(/const (?:tabs|kinds) = \[([^\]]+)\]/);
-  return list ? [...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]) : [];
-}
-const pages = [
-  ...source("ui/store.ts")
-    .match(/pages = \[([^\]]+)\]/)[1]
-    .matchAll(/"([^"]+)"/g),
-].map((m) => m[1]);
+let map;
+test.before(async () => (map = await import(`${sim}ui/pages.mts`)));
 function exists(l, s, what) {
   if (s.kind === "player") return assert.ok(l.players[s.id], what);
-  assert.ok(pages.includes(s.page), `${what}: ${s.page}`);
-  if (s.tab) assert.ok(tabsOf(s.page).includes(s.tab), `${what}: ${s.page}, ${s.tab}`);
+  assert.ok(map.pages.includes(s.page), `${what}: ${s.page}`);
+  if (!s.tab) return;
+  const [tab, inner] = s.tab.split("/");
+  assert.ok(map.tabsOf[s.page].includes(tab), `${what}: ${s.page}, ${s.tab}`);
+  if (inner) assert.ok(map.tabsOf[tab].includes(inner), `${what}: ${s.page}, ${s.tab}`);
 }
 const message = (title, more) => ({ id: 1, date: "2026-10-07", title, body: "", ...more });
 
@@ -64,21 +58,21 @@ test("messages without a player open their own place, not only a page for their 
     return tab ? `${page}/${tab}` : page;
   };
   for (const [title, kind, to] of [
-    ["The owner's goals for the season", "Club", "Owner"],
-    ["The owner looks back on the season", "Club", "Owner"],
-    ["Owner agreement", "Club", "Owner"],
-    ["Owner review · Midseason", "Club", "Owner"],
-    ["Pat Doe's contract is over", "Club", "Staff"],
+    ["The owner's goals for the season", "Club", "Front office/Owner"],
+    ["The owner looks back on the season", "Club", "Front office/Owner"],
+    ["Owner agreement", "Club", "Front office/Owner"],
+    ["Owner review · Midseason", "Club", "Front office/Owner"],
+    ["Pat Doe's contract is over", "Club", "Front office/Staff"],
     ["Player development", "Club", "Roster/Development"],
-    ["Trade completed", "Trade", "Transactions/Log"],
-    ["Free agency is open", "Contract", "Transactions/Free agents"],
+    ["Trade completed", "Trade", "Trades/Log"],
+    ["Free agency is open", "Contract", "Free agents/Available"],
     ["New salary cap", "League", "Contracts/League caps"],
     ["Opening night", "League", "Calendar"],
     ["The playoffs are set", "League", "League/History"],
     ["Northport Aurora are champions", "League", "League/History"],
-    ["Draft day", "Scouting", "Scouting/Unsigned picks"],
-    ["Something new", "Scouting", "Scouting"],
-    ["The world juniors begin", "Scouting", "League/World juniors"],
+    ["Draft day", "Scouting", "Contracts/Unsigned picks"],
+    ["Something new", "Scouting", "Draft"],
+    ["The world juniors begin", "Scouting", "League/Other leagues/World juniors"],
   ])
     assert.equal(goes(title, kind), to, title);
   l.series = [{}];
@@ -100,9 +94,9 @@ test("a message opens the place to answer while there is an answer to give", asy
   l.offers = [
     { id: "a", date: l.date, clubs: [foe, l.user], players: [[], [p.id]], picks: [[], []] },
   ];
-  assert.equal(to("Harbor make an offer"), "Transactions/Offers");
+  assert.equal(to("Harbor make an offer"), "Trades/Offers");
   assert.equal(to(`${p.name} is hurt`), p.id);
-  assert.equal(to("Canada win the world juniors"), "League/World juniors");
+  assert.equal(to("Canada win the world juniors"), "League/Other leagues/World juniors");
   l.hearings = [{ playerId: p.id, clubId: l.user, date: l.date, club: 1, player: 2 }];
   assert.equal(to(`${p.name} files for arbitration`), "Contracts/Restricted");
   assert.equal(to(`Award for ${p.name}: 3 years`), "Contracts/Restricted");
@@ -110,7 +104,7 @@ test("a message opens the place to answer while there is an answer to give", asy
   assert.equal(to(`${p.name} files for arbitration`), p.id);
   // A player who left the league has no page any more.
   delete l.players[p.id];
-  assert.equal(to(`${p.name} retires`), "Transactions/undefined");
+  assert.equal(to(`${p.name} retires`), "Trades/undefined");
 });
 
 test("players named in a message are found, unless two share the name", async () => {
@@ -239,8 +233,8 @@ test("Back returns to the inbox and its place from a page, and from a player ope
   s.go("Inbox", "Trade");
   s.keep("Inbox message", "7");
   window.scrollY = 420;
-  s.openPage("Owner");
-  assert.deepEqual(now(), ["Owner", null, 1]);
+  s.openPage("Front office");
+  assert.deepEqual(now(), ["Front office", null, 1]);
   assert.equal(window.scrollY, 0);
   let restored = false;
   window.document = {
@@ -252,17 +246,17 @@ test("Back returns to the inbox and its place from a page, and from a player ope
     },
   };
   s.openPlayer("p1");
-  assert.deepEqual(now(), ["Owner", "p1", 2]);
+  assert.deepEqual(now(), ["Front office", "p1", 2]);
   s.back();
   assert.ok(restored, "#177 Back restores keyboard focus to the player button");
-  assert.deepEqual(now(), ["Owner", null, 1]);
+  assert.deepEqual(now(), ["Front office", null, 1]);
   s.back();
   assert.deepEqual(now(), ["Inbox", null, 0]);
   assert.equal(window.scrollY, 420);
   const { tab } = s.useFranchise.getState();
   assert.deepEqual([tab.Inbox, tab["Inbox message"]], ["Trade", "7"]);
-  s.openPage("Transactions", "Offers");
-  assert.equal(s.useFranchise.getState().tab.Transactions, "Offers");
+  s.openPage("Trades", "Offers");
+  assert.equal(s.useFranchise.getState().tab.Trades, "Offers");
   s.go("Home");
   assert.deepEqual(now(), ["Home", null, 0], "the navigation starts afresh");
 });

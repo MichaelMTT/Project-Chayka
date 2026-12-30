@@ -5,7 +5,7 @@ import { openingPoints } from "./opening2026.mts";
 import { seedOpeningPicks } from "./openingPicks2026.mts";
 import type { Identity, LocalTeam, OpeningPlayer } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
-import { scheduleAffiliates } from "./affiliate.mts";
+import { noAffiliate, scheduleAffiliates } from "./affiliate.mts";
 import {
   activeRosters,
   addDays,
@@ -373,7 +373,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 14,
+    schema: 15,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -395,7 +395,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
     hearings: [],
     sheets: [],
     conditions: [],
-    affiliate: { schedule: [], stats: {} },
+    affiliate: noAffiliate(),
     waivers: [],
     offers: [],
     waives: [],

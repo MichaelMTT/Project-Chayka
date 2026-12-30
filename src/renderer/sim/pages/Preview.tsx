@@ -5,7 +5,7 @@ import { percent, points, recordText, threes } from "../franchise/records.mts";
 import { linesNow, stageOf } from "../franchise/season.mts";
 import { backText } from "../franchise/medical.mts";
 import type { Game, League, Player } from "../franchise/types.mts";
-import { Form, PlayerList, Badge } from "../ui/PlayerCard";
+import { Form, PlayerList, Badge, Portrait } from "../ui/PlayerCard";
 import { Grid, Panel } from "../ui/Layout";
 import { Crest, Empty, Versus } from "../ui/parts";
 import { back, openClub, openGame, openPlayer } from "../ui/store";
@@ -15,14 +15,19 @@ export function Matchup({
   l,
   g,
   children,
+  faces,
 }: {
   l: League;
   g: Pick<Game, "home" | "away">;
+  /** The leading player of each club beside its crest */
+  faces?: boolean;
   children: ReactNode;
 }) {
+  const stars = faces ? duels(l, g.away, g.home)[0] : undefined;
   return (
     <section
       className="fx-hero"
+      data-faces={!!stars || undefined}
       aria-label={`${clubName(clubOf(l, g.away))} at ${clubName(clubOf(l, g.home))}`}
       style={
         {
@@ -36,15 +41,25 @@ export function Matchup({
           r = recordNow(l, id, false);
         return (
           <div key={id} className={i ? "home-side" : "away-side"}>
-            <Crest club={c} size={150} />
+            {stars && (
+              <button
+                className="fx-hero-star"
+                aria-label={`${stars.sides[i].p.name}, ${stars.label}`}
+                title={`${stars.sides[i].p.name}, ${shown(stars, stars.sides[i].value)}. ${stars.label}`}
+                onClick={() => openPlayer(stars.sides[i].p.id)}
+              >
+                <Portrait l={l} p={stars.sides[i].p} size={340} />
+              </button>
+            )}
+            <Crest club={c} size={260} />
             <div>
               <span>{c.city}</span>
               <button className="fx-name" onClick={() => openClub(id)}>
                 {c.nickname}
               </button>
               <p>
-                <b>{recordText(r)}</b> {r.pts} points
-                <Form list={r.form} />
+                <b>{recordText(r)}</b> <span>{r.pts} points</span>
+                <Form l={l} id={id} list={r.form} />
               </p>
             </div>
           </div>
@@ -97,7 +112,7 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
       <h1 className="sr-only">
         {clubName(clubOf(l, g.away))} at {clubName(clubOf(l, g.home))}
       </h1>
-      <Matchup l={l} g={g}>
+      <Matchup l={l} g={g} faces>
         <strong>{g.date === l.date ? "Tonight" : shortDate(g.date)}</strong>
         <span>{stageOf(l, g)}</span>
         <button onClick={back}>Back</button>
@@ -139,11 +154,15 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
                 <li key={x.id}>
                   <Crest club={clubOf(l, x.away)} size={28} />
                   <Crest club={clubOf(l, x.home)} size={28} />
-                  <span>
+                  <button
+                    className="fx-score"
+                    title="Open the report"
+                    onClick={() => openGame(x.id)}
+                  >
                     {clubOf(l, x.away).short} {x.result!.score[1]}, {clubOf(l, x.home).short}{" "}
                     {x.result!.score[0]}
-                  </span>
-                  <button onClick={() => openGame(x.id)}>{shortDate(x.date)}</button>
+                  </button>
+                  <span className="fx-muted">{shortDate(x.date)}</span>
                 </li>
               ))}
             </ul>

@@ -2,7 +2,7 @@ import { iceShares, minutesOf } from "../../engine/minutes.mts";
 import type { Lines } from "../engine/contract.mts";
 import { addDays, ageOf, available, clubOf, healthy, overall, roster } from "./core.mts";
 import { usualWorkload } from "./goalies.mts";
-import { affiliateTeaches, LEARNS_BY_PLAYING, minutesTeach, startsTeach } from "./growth.mts";
+import { farmTeaches, LEARNS_BY_PLAYING, minutesTeach, startsTeach } from "./growth.mts";
 import { bestLines } from "./lines.mts";
 import { type Kind, kindOf, shortOf } from "./market.mts";
 import { doubt, medical } from "./medical.mts";
@@ -108,7 +108,7 @@ export function recallHelpsDevelopment(l: League, p: Player, spot?: Spot): boole
   return (
     role.plays &&
     (p.position === "G" ? startsTeach(role.starts) : minutesTeach(p, role.minutes)) >=
-      affiliateTeaches
+      farmTeaches(l, p)
   );
 }
 

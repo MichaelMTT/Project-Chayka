@@ -3,7 +3,7 @@
 | Asset | Source | Licence |
 | --- | --- | --- |
 | Barlow Condensed | `@fontsource/barlow-condensed` | OFL 1.1, shipped as `barlow-condensed-LICENSE.txt` |
-| Manrope | `@fontsource-variable/manrope` | OFL 1.1 |
+| Archivo | `@fontsource-variable/archivo` | OFL 1.1, shipped as `archivo-LICENSE.txt` |
 | Icons | `lucide-react` | ISC |
 | Clubs, crests and colours | Made for this project. Crests are drawn in code | Project |
 | Player and staff names | Combined from the lists in `franchise/names.mts` | Project |

@@ -1,0 +1,606 @@
+/* The player of the moment. A slab with the slant of the scoreboard, and the player in front of it. */
+.mx-rink {
+  container: rink / inline-size;
+}
+.ev {
+  --slant: 1.5rem;
+  position: absolute;
+  z-index: 3;
+  bottom: 1.1rem;
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  max-width: calc(100% - 2.2rem);
+  min-height: 9rem;
+  color: #fff;
+}
+.ev[data-at="right"] {
+  right: 1.1rem;
+}
+.ev[data-at="left"] {
+  left: 1.1rem;
+}
+.ev-back {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  /* The club's colour, dark enough under the words on every club */
+  background: linear-gradient(100deg, transparent 12rem, #070d16b8 21rem, #070d16e6), var(--field);
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+/* The club's second colour runs along the foot, like the stripe of a sweater */
+.ev-back::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.38rem;
+  background: var(--trim);
+}
+.ev-back .fx-crest {
+  position: absolute;
+  top: 50%;
+  left: -2.4rem;
+  width: 17rem;
+  height: 17rem;
+  max-width: none;
+  translate: 0 -50%;
+  opacity: 0.2;
+}
+/* The head is above the slab */
+.ev-photo {
+  position: relative;
+  flex: none;
+  align-self: end;
+  width: 10.6rem;
+  height: 10.9rem;
+  margin: -1.9rem 0 0.38rem 1.1rem;
+  overflow: hidden;
+}
+#root .ev-photo .fx-face,
+.ev-photo .pc-jersey {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  object-fit: contain;
+  object-position: 50% 100%;
+  object-view-box: none;
+  filter: drop-shadow(0 0 0.7rem #0008);
+}
+.ev-words {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 0.7rem 1.4rem 1rem 0.7rem;
+}
+.ev-words > strong {
+  font: 850 1.5rem/1 var(--bl-wide);
+  letter-spacing: -0.035em;
+}
+.ev[data-kind="goal"] .ev-words > strong,
+.ev[data-kind="hat-trick"] .ev-words > strong {
+  font-size: 2.5rem;
+}
+.ev-words:last-child {
+  padding-right: 3rem;
+}
+.ev-name {
+  margin-top: 0.4rem;
+  font: 800 1.95rem/0.95 var(--bl-display);
+  white-space: nowrap;
+}
+.ev-name[data-long] {
+  font-size: 1.6rem;
+}
+.ev-name small {
+  display: block;
+  margin-bottom: 0.12rem;
+  font: 600 0.98rem/1.1 var(--bl-display);
+}
+.ev-name i {
+  font-style: normal;
+  font-weight: 800;
+}
+.ev-words > span {
+  margin-top: 0.4rem;
+  color: #e4ecf4;
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ev-aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 9.4rem;
+  padding: 0.7rem 2.3rem 1rem 1.2rem;
+  border-left: 1px solid #ffffff26;
+}
+.ev-aside p {
+  margin: 0;
+  color: #d3dee9;
+}
+.ev-helper {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.ev-helper > span,
+.ev-pair > div > span {
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--field) 80%, #fff);
+}
+#root :is(.ev-helper, .ev-pair) .fx-face,
+:is(.ev-helper, .ev-pair) .pc-jersey {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+.ev-helper b,
+.ev-pair b {
+  display: block;
+  font: 700 1.12rem/1.1 var(--bl-display);
+  white-space: nowrap;
+}
+.ev-helper small,
+.ev-pair small {
+  color: #d3dee9;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+/* A penalty wears the official's stripes */
+.ev:is(
+  [data-kind="penalty"],
+  [data-kind="injury"],
+  [data-kind="goalie"],
+  [data-kind="pulled"],
+  [data-kind="save"]
+) {
+  min-height: 7.6rem;
+}
+.ev:is(
+    [data-kind="penalty"],
+    [data-kind="injury"],
+    [data-kind="goalie"],
+    [data-kind="pulled"],
+    [data-kind="save"]
+  )
+  .ev-photo {
+  width: 8.8rem;
+  height: 9.1rem;
+  margin-top: -1.5rem;
+}
+.ev[data-kind="penalty"] .ev-back {
+  background:
+    linear-gradient(100deg, transparent 8.5rem, #0b1119 8.6rem),
+    repeating-linear-gradient(100deg, #f1f3f5 0 1.15rem, #12161c 1.15rem 2.3rem);
+}
+.ev[data-kind="penalty"] .ev-back .fx-crest {
+  left: auto;
+  right: 0;
+  opacity: 0.13;
+}
+.ev[data-kind="penalty"]:not(:has(.ev-photo)) .fx-crest {
+  display: none;
+}
+.ev-minutes {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+.ev-minutes b {
+  font: 850 2.5rem/0.9 var(--bl-wide);
+}
+.ev-pair {
+  display: flex;
+  gap: 1.8rem;
+  margin-top: 0.7rem;
+}
+.ev-pair > div {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.ev[data-kind="penalty"]:not(:has(.ev-photo)) .ev-words {
+  padding: 0.9rem 3rem 1.2rem 10.4rem;
+}
+
+/* Three goals. The only card in gold, and the only one that puts something on the ice. */
+.ev[data-kind="hat-trick"] {
+  min-height: 11rem;
+}
+.ev[data-kind="hat-trick"] .ev-back::after {
+  height: 0.6rem;
+  background: var(--gold);
+}
+.ev[data-kind="hat-trick"] .ev-words > strong {
+  color: var(--gold);
+  font-size: 3rem;
+}
+.ev[data-kind="hat-trick"] .ev-photo {
+  width: 13rem;
+  height: 13.6rem;
+  margin-top: -2.8rem;
+}
+.ev-caps {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ev-caps svg {
+  position: absolute;
+  rotate: var(--turn);
+  filter: drop-shadow(0 0.2rem 0.15rem #0006);
+}
+
+/* Somebody the viewer asked about */
+.ev[data-kind="player"] dl {
+  display: flex;
+  gap: 1.3rem;
+  margin: 0.6rem 0 0;
+}
+.ev[data-kind="player"] dd {
+  margin: 0;
+  font: 800 1.7rem/1 var(--bl-display);
+  font-variant-numeric: tabular-nums;
+}
+.ev[data-kind="player"] dt {
+  color: #d3dee9;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.ev[data-kind="player"] .ev-aside {
+  min-width: 0;
+  justify-content: start;
+  padding: 0.5rem 0.7rem 0 0;
+  border: 0;
+}
+.mx .ev-aside button {
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 0;
+  background: #ffffff1f;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+/* Where the ice is narrow the card takes the foot of it */
+@container rink (max-width: 48rem) {
+  .ev {
+    font-size: 0.92rem;
+    min-height: 7.4rem;
+  }
+  .ev-photo {
+    width: 8rem;
+    height: 8.6rem;
+    margin-left: 0.6rem;
+  }
+  .ev[data-kind="goal"] .ev-words > strong {
+    font-size: 2rem;
+  }
+  .ev[data-kind="hat-trick"] .ev-words > strong {
+    font-size: 2.2rem;
+  }
+  .ev[data-kind="hat-trick"] .ev-photo {
+    width: 9.6rem;
+    height: 10.2rem;
+  }
+  .ev-name {
+    font-size: 1.6rem;
+  }
+  .ev-aside {
+    padding: 0.5rem 1.7rem 0.8rem 0.8rem;
+  }
+}
+
+/* The boards light up in the scorer's colour */
+.mx-lamp {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 5rem 0.6rem var(--trim);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mx-lamp {
+    animation: ev-lamp 2.6s ease-out;
+  }
+  .ev[data-live] .ev-back {
+    animation: ev-wipe 0.42s var(--ease) backwards;
+  }
+  .ev[data-live] .ev-photo > * {
+    animation: ev-rise 0.5s 0.16s var(--ease) backwards;
+  }
+  .ev[data-live] :is(.ev-words, .ev-aside) > * {
+    animation: ev-say 0.34s 0.26s var(--ease) backwards;
+  }
+  .ev[data-live] .ev-aside > * {
+    animation-delay: 0.42s;
+  }
+  .ev[data-live] .ev-aside > * + * {
+    animation-delay: 0.52s;
+  }
+  .ev-caps svg {
+    animation: ev-throw 0.75s calc(0.25s + var(--at) * 55ms) cubic-bezier(0.3, 0.6, 0.4, 1)
+      backwards;
+  }
+  .mx-goals b {
+    animation: ev-count 0.5s var(--ease);
+  }
+}
+@keyframes ev-lamp {
+  12%,
+  38%,
+  64% {
+    opacity: 0.95;
+  }
+  25%,
+  51% {
+    opacity: 0.25;
+  }
+}
+@keyframes ev-wipe {
+  from {
+    clip-path: polygon(var(--slant) 0, var(--slant) 0, 0 100%, 0 100%);
+  }
+}
+@keyframes ev-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes ev-say {
+  from {
+    opacity: 0;
+    transform: translateX(-1.6rem);
+  }
+}
+@keyframes ev-throw {
+  from {
+    opacity: 0;
+    transform: translateY(-26rem) rotate(-320deg) scale(1.9);
+  }
+}
+@keyframes ev-count {
+  from {
+    opacity: 0;
+    transform: translateY(-60%);
+  }
+}
+
+/* The viewer around it */
+.mx .mx-goals {
+  align-self: stretch;
+  margin-left: auto;
+  padding: 0 0.7rem;
+  border: 0;
+  background: none;
+  color: #fff;
+  overflow: hidden;
+}
+.mx .home-side .mx-goals {
+  margin: 0 auto 0 0;
+}
+.mx .mx-goals:hover {
+  background: #ffffff24;
+}
+.mx-goals b {
+  display: block;
+  font: 800 3.3rem/1 var(--bl-display);
+}
+.mx .mx-box {
+  z-index: 2;
+  justify-items: end;
+  pointer-events: auto;
+}
+.mx .mx-box > button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.25rem 0.7rem;
+  border: 0;
+  border-right: 4px solid;
+  border-radius: 0;
+  background: #0b1420eb;
+  color: #fff;
+}
+.mx .mx-box > button:hover {
+  background: var(--raised);
+}
+.mx-onice li {
+  position: relative;
+}
+.mx .mx-ask {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.mx .mx-ask:hover {
+  background: #ffffff1c;
+}
+.mx .mx-ask[aria-pressed="true"] {
+  outline: 2px solid var(--bl-accent);
+  outline-offset: 1px;
+}
+#root .mx-break > header {
+  padding: 0;
+  background: none;
+}
+.mx-break h2 {
+  font-family: var(--bl-wide);
+  letter-spacing: -0.04em;
+}
+.mx .mx-break li button {
+  align-items: center;
+}
+.mx-break li button > span {
+  flex: none;
+  width: 4.4rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mx-break li button > b {
+  flex: none;
+  width: 2.4rem;
+}
+#root .mx-break .fx-face {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+.mx-break li small {
+  display: block;
+  color: var(--bl-muted);
+  font-weight: 500;
+}
+.mx-break-grid > div {
+  min-width: 0;
+}
+.mx-break .mx-stars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.mx-break .mx-stars li {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.6rem 0.4rem;
+  background: #ffffff0f;
+  text-align: center;
+}
+#root .mx-break .mx-stars .fx-face {
+  width: 4rem;
+  height: 4rem;
+}
+.mx-stars span {
+  color: var(--bl-muted);
+  font-size: 0.86rem;
+}
+@media (max-width: 78rem) {
+  .mx .mx-controls {
+    gap: 0.35rem;
+  }
+  .mx .mx-controls button {
+    padding-inline: 0.55rem;
+  }
+  .mx .mx-controls .primary {
+    min-width: 6.4rem;
+  }
+  .mx .mx-controls .fx-pick:nth-of-type(2) select {
+    width: 7.4rem;
+  }
+}
+
+@media (max-width: 100rem) {
+  .mx .mx-title {
+    display: none;
+  }
+}
+
+/* A score opens its game */
+#root .fx-score {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0.1rem 0.35rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-color: #ffffff4d;
+  text-underline-offset: 0.22em;
+  white-space: nowrap;
+}
+#root .fx-score:hover {
+  background: #ffffff1f;
+  text-decoration-color: currentColor;
+}
+#root .fx-score[data-outcome="W"] {
+  color: var(--good);
+}
+.fx-date {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.fx-page .fx-date > button:first-child {
+  width: 100%;
+  height: 100%;
+}
+#root .fx-date .fx-score {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.3rem;
+  padding: 0.15rem 0.3rem;
+  font: 700 1.05rem/1 var(--bl-display);
+}
+#root .form-pips button {
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+#root .form-pips button:hover {
+  outline: 2px solid #fff;
+}
+
+/* Super wide screens: the game keeps to the middle, where the eyes are. 21:9 uses all of it. */
+@media (min-aspect-ratio: 5/2) {
+  #root {
+    --edge: calc((100vw - 240vh) / 2);
+    padding-inline: var(--edge);
+  }
+  #root > .fx-toasts {
+    right: calc(var(--edge) + 1.4rem);
+  }
+  #root > .fx-skip:focus {
+    left: calc(var(--edge) + 1rem);
+  }
+}
+
+/* Both conferences side by side, with every column in view */
+@media (max-width: 100rem) {
+  #root .fx-ranks .fx-sheet :is(td, th) {
+    padding-inline: 0.22rem;
+  }
+}
+
+/* A long record stays on one line */
+#root .fx-spot-tiles dd {
+  white-space: nowrap;
+}
+#root .fx-spot-tiles > div:first-child {
+  flex-shrink: 0;
+}

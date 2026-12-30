@@ -59,7 +59,7 @@ module.exports.play = async (win) => {
   await step(
     "every page opens",
     `const seen = [];
-     for (const p of ["Inbox","Calendar","Roster","Contracts","Transactions","Scouting","Draft","League","Analytics","Staff","Finances","Owner","Settings","Home"]) {
+     for (const p of ["Inbox","Social","Calendar","Roster","Coaching","Contracts","Trades","Free agents","Draft","League","Statistics","Front office","Settings","Home"]) {
        await press(p); seen.push((await until(p, () => document.querySelector("h1")?.textContent, 5000)));
      }
      return seen`,
@@ -67,7 +67,7 @@ module.exports.play = async (win) => {
   await step(
     "every page fits the window",
     `const seen = [];
-     for (const p of ["Home","Inbox","Calendar","Roster","Contracts","Transactions","Scouting","Draft","League","Analytics","Staff","Finances","Owner","Settings"]) {
+     for (const p of ["Inbox","Social","Calendar","Roster","Coaching","Contracts","Trades","Free agents","Draft","League","Statistics","Front office","Settings","Home"]) {
        await press(p); await wait(250);
        const over = Math.max(...[document.scrollingElement, document.querySelector("main")].map((x) => x.scrollHeight - x.clientHeight));
        if (over > 2) throw Error(p + " is " + over + " pixels taller than the window");
@@ -91,27 +91,58 @@ module.exports.play = async (win) => {
        const matches=row=>row.some(p=>allowed.includes(p));
        if(positions().length!==before.filter(matches).length || !positions().every(matches))throw Error("Roster filter "+v);
      }
-     await choose(menu()[0],"G");
+     await choose(menu()[0],"");await press("Goalies");
      if(!positions().length||positions().some(row=>row[0]!=="G")) throw Error("Goalies");
-     await choose(menu()[0],"All");
+     await press("Skaters");
      if(positions().length!==before.length) throw Error("Reset positions");
-     await press("Transactions"); await press("Trade");
+     await press("Trades"); await press("Trade");
      const assets=()=>document.querySelectorAll(".fx-assets");
      assets()[0].querySelector("input").click();await wait(90);
      await choose(menu()[0],"D");await choose(menu()[1],"G");
      if(menu()[0].value!=="D"||!assets()[0].querySelector(":checked")||!assets()[1].querySelector("input")||
        [...assets()[1].querySelectorAll("label")].some(row=>!row.textContent.includes("G, ")))throw Error("Trading filters");
-     await choose(menu()[0],"All");await choose(menu()[1],"All");await press("Clear");await press("Home");return "ok"`,
+     await choose(menu()[0],"");await choose(menu()[1],"");await press("Clear");await press("Home");return "ok"`,
   );
   await step(
-    "affiliate roster and lines",
-    `await press("Roster");await press("Affiliate");await press("Edit affiliate lines");
+    "the affiliate has the same pages",
+    `const team=()=>document.querySelector(".club-wire strong").textContent, club=team();
+     const level=async n=>{document.querySelectorAll(".fx-level button")[n].click();await wait(250)};
+     const spots=()=>[...document.querySelectorAll(".le-spot")];
+     const lineup=()=>spots().map(el=>el.innerText).join("|");
+     const tactic=()=>document.querySelector(".mx-tactics select");
+     await press("Coaching");await press("Tactics");const nhlTactic=tactic().value;
+     await press("Lines");const nhlLines=lineup();
+     await level(1); const farm=team();
+     if(farm===club)throw Error("The switch did not change the club");
+     for(const [page,tabs] of [["Home",[]],["Calendar",[]],["Roster",["Players","Development","Injuries"]],
+       ["Coaching",["Lines","Ice time","Tactics","Instructions"]],
+       ["League",["Standings","Playoffs","Awards","Clubs","History"]],
+       ["Statistics",["Leaders","Skaters","Goalies","Value","Clubs","Games"]]]){
+       await press(page);
+       for(const tab of tabs)await press(tab);
+       if(team()!==farm||!document.querySelector("main.work"))throw Error(page+" lost the affiliate");
+     }
+     await press("Coaching");await press("Lines");
      if(document.querySelectorAll(".le-spot").length<20)throw Error("Missing affiliate slots");
-     await press("Best lines");await press("Affiliate roster");await press("Home");return "ok"`,
+     const farmLines=lineup();
+     spots()[0].click();await wait(90);spots()[3].click();await wait(250);
+     const saved=()=>document.querySelector('.fx-actions [aria-pressed]').getAttribute("aria-pressed");
+     if(saved()!=="false"||lineup()===farmLines)throw Error("Affiliate lines were not saved");
+     await level(0);
+     if(!nhlLines||lineup()!==nhlLines)throw Error("Affiliate lines changed the NHL club");
+     await level(1);await press("Best lines");
+     if(saved()!=="true")throw Error("Best lines");
+     await press("Tactics");
+     const other=[...tactic().options].find(o=>o.value!==nhlTactic).value;
+     tactic().value=other;tactic().dispatchEvent(new Event("change",{bubbles:true}));await wait(150);
+     await level(0);if(tactic().value!==nhlTactic)throw Error("Affiliate tactics changed the NHL club");
+     await level(1);if(tactic().value!==other)throw Error("Affiliate tactics were lost");
+     await level(0);await press("Home");
+     if(team()!==club)throw Error("The NHL club did not come back");return "ok"`,
   );
   await step(
     "hold a player and build a large trade",
-    `await press("Roster"); await press("Lines");
+    `await press("Coaching"); await press("Lines");
      const hero = () => document.querySelector(".fx-spot-hero")?.innerText;
      const hover = el => el.dispatchEvent(new MouseEvent("mouseover", {bubbles:true}));
      const slots=()=>[...document.querySelectorAll(".le-spot")];
@@ -129,7 +160,7 @@ module.exports.play = async (win) => {
      await press("Cancel");await press("Power play");
      if(slots().length!==10||slots().some(el=>{const name=el.querySelector("small + span");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
      await press("Even strength");
-     await press("Transactions");
+     await press("Trades");
      for (let side of [0,1]) for (let j of [0,1,2,3,-1,-2,-3,-4]) {
        [...document.querySelectorAll(".fx-assets")[side].querySelectorAll("input")].at(j).click();
        await wait(40);

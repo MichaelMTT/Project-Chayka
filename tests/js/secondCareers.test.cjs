@@ -43,7 +43,7 @@ test("former players take the place of new people and change neither ratings nor
   assert.equal(a.rng, b.rng);
   const news = a.news.find((n) => n.title === "Former players look for staff jobs");
   assert.ok(started.every((s) => news.body.includes(s.name)));
-  assert.deepEqual(x.subjectOf(a, news), { kind: "page", page: "Staff" });
+  assert.deepEqual(x.subjectOf(a, news), { kind: "page", page: "Front office", tab: "Staff" });
 });
 test("goalies coach goalies, skaters skaters, and nobody starts as a head coach or trainer", async () => {
   const x = await load(),

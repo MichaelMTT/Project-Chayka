@@ -35,6 +35,8 @@ test.before(async () => {
   );
   const { createElement } = await import("react"),
     { renderToStaticMarkup } = await import("react-dom/server");
+  const { useFranchise } = await at("ui/store.ts");
+  useFranchise.getInitialState().tab.Draft = "Prospects";
   x.draw = (Page, props) =>
     renderToStaticMarkup(createElement(Page, props)).replaceAll("&#x27;", "'");
 });

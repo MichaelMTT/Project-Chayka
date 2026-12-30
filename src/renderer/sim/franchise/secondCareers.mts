@@ -50,7 +50,7 @@ export function startStaffCareers(l: League, fresh: Staff[]) {
       l,
       "League",
       "Former players look for staff jobs",
-      `${started.join(", ")}. You find them on the Staff page.`,
+      `${started.join(", ")}. You find them in the Front office, under Staff.`,
     );
 }
 

@@ -636,7 +636,8 @@ test("staff advice changes at the same playing-time cutoffs as develop", async (
       const gain = sample.reduce((sum, p) => sum + x.overall(p) - 65, 0) / sample.length;
       return { gain, advice };
     };
-    const farm = grown("minors", 20, 36, 10);
+    // An average role in the AHL. More minutes there teach more, see farmTeaches.
+    const farm = grown("minors", goalie ? 60 : position === "C" ? 15 : 19.5, 36, 10);
     const below = grown("club", goalie ? 60 : lower, goalie ? 32 : 80, goalie ? 4 : 10);
     const above = grown("club", goalie ? 60 : higher, goalie ? 40 : 80, goalie ? 5 : 10);
     assert.equal(below.advice, "sendDown", position);

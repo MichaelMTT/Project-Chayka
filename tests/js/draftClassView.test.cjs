@@ -74,7 +74,7 @@ test("the text names positions, no player and no rating", async () => {
   );
   classes(x, 20, (l) => assert.doesNotMatch(x.classText(x.classView(l)), /\d/));
 });
-test("the description stays the same while the draft goes on, and its message opens Scouting", async () => {
+test("the description stays the same while the draft goes on, and its message opens the Draft page", async () => {
   const x = await load(),
     l = x.createLeague({ ...x.defaultConfig(), seed: 4 });
   const before = x.classView(l);
@@ -90,7 +90,7 @@ test("the description stays the same while the draft goes on, and its message op
       title: "The 2027 draft class",
       body: "",
     }),
-    { kind: "page", page: "Scouting" },
+    { kind: "page", page: "Draft" },
   );
   l.players = {};
   assert.equal(x.classView(l), null);

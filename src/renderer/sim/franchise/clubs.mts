@@ -25,6 +25,7 @@ import {
   isStar,
   buyOut,
   committed,
+  contractLimit,
   buried,
   clubsShop,
   dressed,
@@ -42,6 +43,7 @@ import {
   sign,
   standing,
 } from "./market.mts";
+import { isShopped } from "./rumors.mts";
 import { gained, ratingOnly, strength } from "./lift.mts";
 import type { Deal, League, Player } from "./types.mts";
 import { rated, prospect } from "./scale.mts";
@@ -244,6 +246,7 @@ function tryTrade(l: League) {
       (!l.config.nhlRules ||
         !isStar(p) ||
         p.request ||
+        isShopped(l, p) ||
         (near && yearsLeft(p) === 1) ||
         (seller.plan === "Rebuilding" && ageOf(l, p) >= 30 && yearsLeft(p) <= 2)) &&
       !clauseStops(l, p, buyer.id) &&
@@ -251,13 +254,14 @@ function tryTrade(l: League) {
       (p.position !== "G" || goalies > 2) &&
       quality(p) - level[group(p.position)] >= (l.config.nhlRules ? 1 : 3) &&
       // Near the deadline, sellers move players whose contracts are about to end.
-      (near
-        ? yearsLeft(p) === 1 && !restricted(l, p)
-        : !!p.request || ageOf(l, p) > 22 || quality(p) < promise(p) - 8),
+      (isShopped(l, p) ||
+        (near
+          ? yearsLeft(p) === 1 && !restricted(l, p)
+          : !!p.request || ageOf(l, p) > 22 || quality(p) < promise(p) - 8)),
   );
   if (!choices.length) return false;
   // Players who asked to leave go first.
-  const unhappy = choices.filter((p) => p.request);
+  const unhappy = choices.filter((p) => p.request || isShopped(l, p));
   const depth = l.config.nhlRules
     ? choices.filter((p) => !isStar(p) && (yearsLeft(p) === 1 || quality(p) < rated.leading))
     : [];
@@ -402,13 +406,14 @@ export function handOver(l: League, p: Player) {
   logMove(l, "Waivers", `${p.name} claimed by ${to.c.short}`, from, to.c.id);
   return true;
 }
-/** Clubs keep about as many players as NHL clubs may have under contract. */
-export function trimClub(l: League, clubId: string, limit = 50) {
-  const own = Object.values(l.players).filter((p) => p.clubId === clubId && p.contract);
-  const spare = own
+function depthContracts(l: League, own: Player[]) {
+  return own
     .filter((p) => p.status === "minors" && hit(p) <= l.config.minimum * 1.6)
     .sort((a, b) => promise(a) + quality(a) - promise(b) - quality(b));
-  for (const p of spare.slice(0, Math.max(0, own.length - limit))) release(p);
+}
+export function trimClub(l: League, clubId: string, limit = contractLimit) {
+  const own = Object.values(l.players).filter((p) => p.clubId === clubId && p.contract);
+  for (const p of depthContracts(l, own).slice(0, Math.max(0, own.length - limit))) release(p);
 }
 /** Before camp, clubs under the salary floor spend, or take contracts other clubs want to be rid of. */
 export function reachFloor(l: League) {
@@ -426,7 +431,23 @@ export function floorSignings(l: League, id: string) {
   for (let i = 0; i < 6; i++) {
     const cap = payroll(l, id);
     const short = cap.floorShortfall;
-    if (short <= 0 || fullBook(l, id)) return;
+    if (short <= 0 || cap.contracts > contractLimit) return;
+    // A CPU club at 50 can make room as it does at camp. Only trim a healthy depth
+    // contract with no cap charge, and only once a replacement deal is ready.
+    const full = cap.contracts === contractLimit;
+    if (full && id === l.user) return;
+    const spare = full
+      ? depthContracts(l, roster(l, id, "minors")).find(
+          (p) =>
+            p.contract &&
+            !p.contract.next &&
+            !p.contract.retained?.length &&
+            hit(p) <= buried &&
+            available(l, p) &&
+            !cannotMoveDown(l, p),
+        )
+      : undefined;
+    if (full && !spare) return;
     const options = Object.values(l.players)
       .filter((p) => p.status === "free" && available(l, p) && ageOf(l, p) >= 20)
       .sort((a, b) => quality(b) - quality(a));
@@ -447,6 +468,7 @@ export function floorSignings(l: League, id: string) {
         Math.max(asks(l, p, id).salary, short + saved),
       );
       if (salary <= saved || salary < asks(l, p, id).salary) continue;
+      if (spare) release(spare);
       if (cut) toMinors(l, cut);
       sign(l, p, id, { salary, years: 1 });
       signed = true;

@@ -563,7 +563,7 @@ export function setGoals(l: League) {
     "The owner's goals for the season",
     goals.map((g) => goalText(g)).join(". ") +
       "." +
-      (canAgree(l) ? " Review the agreement on the Owner page before the first game." : ""),
+      (canAgree(l) ? " Review the agreement in the Front office before the first game." : ""),
   );
 }
 const ordinal = (n: number) =>

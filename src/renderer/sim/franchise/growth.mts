@@ -358,6 +358,20 @@ const LOST = 0.25;
 export const LEARNS_BY_PLAYING = 25;
 /** What playing is worth to a young player: with the affiliate, by minutes a night, by share of starts */
 export const affiliateTeaches = 1.08;
+/**
+ * What the AHL teaches one player. An average role is worth `affiliateTeaches`, a first line more and
+ * a fourth line less, but the range is half that of the NHL. A goalie learns by starting.
+ */
+export function farmTeaches(l: League, p: Player) {
+  const s = l.affiliate.stats[p.id];
+  if (!s || s.gp < 5) return affiliateTeaches;
+  if (p.position !== "G")
+    return clamp(affiliateTeaches + (s.toi / s.gp / 60 - usualMinutes(p)) * 0.012, 1.01, 1.14);
+  const played = l.affiliate.schedule.filter((g) => g.result && !g.series).length;
+  if (!played) return affiliateTeaches;
+  const share = (s.gp * l.clubs.length) / (played * 2);
+  return clamp(0.99 + share * 0.18, 1, 1.14);
+}
 export const minutesTeach = (p: Player, minutes: number) =>
   clamp(1.06 + (minutes - usualMinutes(p)) * 0.024, 0.92, 1.18);
 export const startsTeach = (share: number) => clamp(0.88 + share * 0.45, 0.88, 1.15);
@@ -371,7 +385,7 @@ function playing(l: League, p: Player, age: number) {
 function deployed(l: League, p: Player, fit: number) {
   const games = l.stats[p.id]?.gp ?? 0,
     farm = l.affiliate.stats[p.id]?.gp ?? 0;
-  if (p.status === "minors") return farm >= 5 ? affiliateTeaches : 1;
+  if (p.status === "minors") return farm >= 5 ? farmTeaches(l, p) : 1;
   if (p.status !== "club") return 1;
   const most = Math.max(
     1,

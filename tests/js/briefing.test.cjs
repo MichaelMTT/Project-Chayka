@@ -13,16 +13,12 @@ const load = async () =>
       ),
     )),
   );
+let map;
+test.before(async () => (map = await import(`${sim}ui/pages.mts`)));
 const small = (x) =>
   x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 5 });
 const entries = ({ items, overflow }) => [...items, ...overflow];
 const source = (file) => fs.readFileSync(path.join(__dirname, sim, file), "utf8");
-const strings = (file, name) =>
-  [
-    ...source(file)
-      .match(new RegExp(`${name} = \\[([^\\]]+)\\]`))[1]
-      .matchAll(/"([^"]+)"/g),
-  ].map((m) => m[1]);
 function checkLink(l, item) {
   if ("question" in item) {
     assert.match(source("pages/Inbox.tsx"), /<Answer l=\{l\} q=\{item.question\}/);
@@ -34,8 +30,8 @@ function checkLink(l, item) {
     assert.match(source("pages/PlayerPage.tsx"), /<Talks /);
     return;
   }
-  assert.ok(strings("ui/store.ts", "pages").includes(s.page));
-  assert.ok(strings(`pages/${s.page}.tsx`, "tabs").includes(s.tab));
+  assert.ok(map.pages.includes(s.page));
+  assert.ok(map.tabsOf[s.page].includes(s.tab));
 }
 const offer = (l, player, id, date) => ({
   id,

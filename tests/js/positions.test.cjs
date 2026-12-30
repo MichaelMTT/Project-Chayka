@@ -8,6 +8,7 @@ test("position filters count each player once including secondary positions", as
   );
   const expected = {
     All: [0, 1, 2, 3, 4, 5, 6],
+    F: [0, 1, 2, 6],
     C: [0, 6],
     LW: [0, 1, 2],
     RW: [1],

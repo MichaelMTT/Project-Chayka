@@ -55,11 +55,14 @@ function Heading<T>({
     <th
       scope="col"
       data-text={c.text}
+      aria-label={c.label ? undefined : "Actions"}
       aria-sort={dir ? (dir === 1 ? "ascending" : "descending") : undefined}
     >
-      <button className="sort" title={c.title} data-dir={dir || undefined} onClick={press}>
-        {c.label}
-      </button>
+      {c.label && (
+        <button className="sort" title={c.title} data-dir={dir || undefined} onClick={press}>
+          {c.label}
+        </button>
+      )}
     </th>
   );
 }

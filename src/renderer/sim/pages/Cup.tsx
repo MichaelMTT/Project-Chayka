@@ -80,8 +80,15 @@ export function Cup({ l }: { l: League }) {
                     <td data-text>
                       {g.score ? (
                         <>
-                          <Nation id={g.away} /> <b>{g.score[1]}</b>, <Nation id={g.home} />{" "}
-                          <b>{g.score[0]}</b>
+                          <Nation id={g.away} />{" "}
+                          <button
+                            className="fx-score"
+                            aria-label={`${g.score[1]} to ${g.score[0]}. Watch the game`}
+                            onClick={() => void replayGame(g)}
+                          >
+                            {g.score[1]}–{g.score[0]}
+                          </button>{" "}
+                          <Nation id={g.home} />
                           {g.finish !== "REG" && ` (${g.finish})`}
                         </>
                       ) : (

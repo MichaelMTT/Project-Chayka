@@ -1,5 +1,5 @@
 import { validNotes } from "./agents.mts";
-import { validAffiliateLines } from "./affiliate.mts";
+import { validAffiliate } from "./affiliateCheck.mts";
 import { validOffers } from "./offers.mts";
 import { validPastTrades } from "./pastTrades.mts";
 import { validSecondCareers } from "./secondCareers.mts";
@@ -231,7 +231,6 @@ export function checkLeague(v: unknown): League {
     ) ||
     !l.scouting ||
     !l.affiliate ||
-    (l.affiliate.lines !== undefined && !validAffiliateLines(l.affiliate.lines)) ||
     Object.values(l.players).some((p) => {
       const c = p?.contract;
       return (
@@ -443,6 +442,7 @@ export function checkLeague(v: unknown): League {
       (p.clubId !== null && !clubs.has(p.clubId))
     )
       fail("A player record is damaged.");
+  if (l.level !== undefined || !validAffiliate(l, isRecord)) fail("The AHL season is damaged.");
   if (l.schedule.some((g) => !clubs.has(g.home) || !clubs.has(g.away)))
     fail("The schedule names an unknown club.");
   return l;

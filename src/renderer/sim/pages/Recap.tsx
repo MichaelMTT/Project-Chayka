@@ -1,4 +1,5 @@
 import { seriesOutcome } from "../franchise/events.mts";
+import { Crown } from "./Crown";
 import { SeriesResult } from "../ui/SeriesResult";
 import { GamePage } from "./GamePage";
 import { useState, useEffect, useRef } from "react";
@@ -31,6 +32,7 @@ export const hasNews = (r: Data) =>
 /** What the last simulation brought, in place of the page it was started from until it is closed */
 export function Recap({ l, r }: { l: League; r: Data }) {
   const [news, setNews] = useState(false);
+  const [crown, setCrown] = useState(!!r.champion);
   const single = r.games.length === 1;
   const recaps = useFranchise((s) => s.recaps);
   const head = useRef<HTMLHeadingElement>(null);
@@ -39,6 +41,8 @@ export function Recap({ l, r }: { l: League; r: Data }) {
   const result = seriesOutcome(l);
   const banner =
     result && r.games.some((g) => g.id === result.game.id) ? <SeriesResult l={l} /> : null;
+  if (crown && l.history[0]?.champion === r.champion)
+    return <Crown l={l} close={closeRecap} more={() => setCrown(false)} />;
   if (single && !news)
     return (
       <>
@@ -50,6 +54,7 @@ export function Recap({ l, r }: { l: League; r: Data }) {
     <section className="work fx-page fx-recap" aria-label="Recap">
       <div className="fx-head">
         <h2 ref={head} tabIndex={-1}>
+          {l.level && "AHL "}
           {single ? "Club news" : "Recap"}, {span(r)}
         </h2>
         <label className="fx-check">
@@ -68,7 +73,7 @@ export function Recap({ l, r }: { l: League; r: Data }) {
           <Games l={l} r={r} />
         ) : (
           <Panel title="Games">
-            <Empty>Your club did not play.</Empty>
+            <Empty>Your {l.level ? "affiliate" : "club"} did not play.</Empty>
           </Panel>
         )}
         {(r.best.length > 0 || r.worst.length > 0) && (

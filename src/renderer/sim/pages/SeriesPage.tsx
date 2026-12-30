@@ -46,9 +46,13 @@ export function SeriesGames({ l, s }: { l: League; s: Series }) {
               ))}
               <td>
                 {r ? (
-                  <b>
+                  <button
+                    className="fx-score"
+                    aria-label={`Game ${g.number}, ${r.score[1]} to ${r.score[0]}. Open the report`}
+                    onClick={() => openGame(g.game!.id)}
+                  >
                     {r.score[1]}–{r.score[0]} {finishText(r.finish)}
-                  </b>
+                  </button>
                 ) : (
                   "—"
                 )}

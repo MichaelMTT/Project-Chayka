@@ -4,10 +4,12 @@ import { nameOf, nextTurn, roundBoard } from "../franchise/events.mts";
 import { nextPick, runDraft, type Turn } from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Panel } from "../ui/Layout";
-import { Crest, Pick } from "../ui/parts";
+import { Portrait } from "../ui/PlayerCard";
+import { FilterBar, NoneLeft, useFilter } from "../ui/Filters";
+import { Crest, Empty, Pick } from "../ui/parts";
 import { Sure } from "../ui/Sure";
 import { act, openPlayer } from "../ui/store";
-import { Suggested, type useBoard } from "./ProspectBoard";
+import { bySpot, Suggested, type useBoard } from "./ProspectBoard";
 import type { Row } from "./ProspectCompare";
 
 /** Whose turn it is, when the user picks next, and the ways to move on */
@@ -15,34 +17,46 @@ export function DraftClock({ l, clock }: { l: League; clock: Turn }) {
   const club = clubOf(l, clock.clubId),
     mine = clock.clubId === l.user,
     next = nextTurn(l),
-    last = l.draft!.made.at(-1);
+    last = l.draft!.made.at(-1),
+    taken = last && l.players[last.playerId];
   return (
     <section
       className="fx-event fx-draftclock"
       aria-label="On the clock"
+      data-mine={mine || undefined}
       style={{ "--home": club.field } as CSSProperties}
     >
-      <Crest club={club} size={80} />
+      <Crest club={club} size={120} />
       <div role="status">
-        <h2>
-          Round {clock.round}, pick {clock.overall}
-        </h2>
         <p>
-          {mine ? "You are on the clock." : `${clubName(club)} are on the clock.`}{" "}
+          Round {clock.round}, pick {clock.overall}
+        </p>
+        <h2>{mine ? "You are on the clock" : `${clubName(club)} on the clock`}</h2>
+        <p>
           {next
             ? `Your next pick is ${next.turn.overall}${mine ? "" : `, ${next.wait === 1 ? "right after this one" : `after ${next.wait} more picks`}`}.`
             : mine
               ? "This is your last pick."
               : "You have no picks left."}
-          {last && l.players[last.playerId] && (
-            <>
-              {" "}
-              Last pick: {l.players[last.playerId].name}, {l.players[last.playerId].position}, to{" "}
-              {nameOf(l)(last.clubId)}.
-            </>
-          )}
         </p>
       </div>
+      {taken && (
+        <button
+          className="fx-announced"
+          key={last.overall}
+          onClick={() => openPlayer(taken.id)}
+          style={{ "--spot": clubOf(l, last.clubId).field } as CSSProperties}
+        >
+          <Portrait l={l} p={taken} size={150} />
+          <span>
+            <small>
+              Pick {last.overall}, {nameOf(l)(last.clubId)} select
+            </small>
+            <strong>{taken.name}</strong>
+            <small>{taken.position}</small>
+          </span>
+        </button>
+      )}
       <div className="fx-event-do">
         {!mine && <button onClick={() => act((x) => nextPick(x))}>Next pick</button>}
         {!mine && next && (
@@ -148,23 +162,27 @@ export function Available({
   action: (r: Row) => ReactNode;
 }) {
   const [by, setBy] = useState<"Scouts" | "Shortlist">("Scouts");
+  const f = useFilter("Best available", by === "Scouts" ? of.board : of.own, { facets: [bySpot] });
   return (
-    <Panel
-      title="Best available"
-      more={
+    <Panel title="Best available">
+      <FilterBar of={f} what={["left", "left"]}>
         <Pick
           label="Order"
+          hide
           value={by}
           list={["Scouts", "Shortlist"] as const}
-          names={{ Scouts: "Your scouts", Shortlist: "Your shortlist" }}
+          names={{ Scouts: "Your scouts' order", Shortlist: "Your shortlist" }}
           onChange={setBy}
         />
-      }
-    >
+      </FilterBar>
       {by === "Shortlist" && !of.own.length ? (
         <p className="fx-empty">Nobody on your shortlist is left.</p>
+      ) : !f.rows.length && f.total ? (
+        <Empty>
+          <NoneLeft of={f} />
+        </Empty>
       ) : (
-        <Suggested l={l} rows={by === "Scouts" ? of.board : of.own} action={action} />
+        <Suggested l={l} rows={f.rows} action={action} />
       )}
     </Panel>
   );

@@ -98,7 +98,7 @@ test("a coach whose contract ends can be lost to another club, and you are told"
     if (!s.clubId) continue;
     lost++;
     const note = l.news.find((n) => n.title.startsWith(`${s.name} joins`));
-    assert.deepEqual(x.subjectOf(l, note), { kind: "page", page: "Staff" });
+    assert.deepEqual(x.subjectOf(l, note), { kind: "page", page: "Front office", tab: "Staff" });
     assert.ok(!x.aroundLeague(note));
   }
   assert.ok(lost >= 3, `${lost} of 6`);

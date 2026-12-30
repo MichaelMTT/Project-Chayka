@@ -530,7 +530,7 @@ test("a career saved with the old no-trade mark opens with a typed clause", asyn
   delete old.block;
   for (const p of Object.values(old.players)) if (p.contract) p.contract.noTrade = p.id === a.id;
   const n = x.checkLeague(old);
-  assert.equal(n.schema, 14);
+  assert.equal(n.schema, 15);
   assert.deepEqual(n.players[a.id].contract.clause, { kind: "NTC" });
   assert.equal(n.players[b.id].contract.clause, undefined);
   assert.ok(Object.values(n.players).every((p) => !p.contract || !("noTrade" in p.contract)));
@@ -644,4 +644,26 @@ test("M44: injury relief expiring during camp triggers the CPU cap check on a da
   assert.equal(x.payroll(n, id).relief, 0);
   assert.ok(x.payroll(n, id).space >= 0);
   assert.ok(x.repairLines(n, x.clubOf(n, id)).lines);
+});
+
+test("#151: a full affiliate contract book does not strand a CPU club below the floor", async () => {
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  const spare = x.roster(l, id, "minors")[0];
+  while (x.payroll(l, id).contracts < x.contractLimit) {
+    const key = "depth-" + x.payroll(l, id).contracts;
+    l.players[key] = { ...spare, id: key, contract: { salary: l.config.minimum, years: 1 } };
+  }
+  l.config.floor = x.payroll(l, id).used + l.config.minimum;
+  const user = { ...structuredClone(l), user: id };
+  const before = JSON.stringify(user);
+  x.floorSignings(user, id);
+  same(user, before);
+  x.floorSignings(l, id);
+  const cap = x.payroll(l, id);
+  assert.equal(cap.floorShortfall, 0);
+  assert.equal(cap.contracts, x.contractLimit);
+  assert.ok(cap.count <= l.config.roster && cap.space >= 0);
+  assert.ok(x.repairLines(l, x.clubOf(l, id)).lines);
 });

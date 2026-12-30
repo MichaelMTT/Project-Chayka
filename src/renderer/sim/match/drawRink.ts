@@ -38,6 +38,7 @@ export function drawIce(
   g: G,
   club: { short: string; field: string; trim: string } | null,
   quiet = false,
+  logo?: HTMLImageElement,
 ) {
   const { halfLength: L, halfWidth: W, goalLine, blueLine } = RINK;
   boards(g, 1.6);
@@ -70,12 +71,25 @@ export function drawIce(
   const alpha = quiet ? "88" : "";
   if (club && !quiet) {
     dot(g, 0, 0, 15, "#ffffff99");
+    if (logo?.naturalWidth) {
+      const k = 24 / Math.max(logo.naturalWidth, logo.naturalHeight);
+      g.globalAlpha = 0.9;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(
+        logo,
+        (-logo.naturalWidth * k) / 2,
+        (-logo.naturalHeight * k) / 2,
+        logo.naturalWidth * k,
+        logo.naturalHeight * k,
+      );
+      g.globalAlpha = 1;
+    }
     g.fillStyle = club.field;
-    g.font = '800 12px "Barlow Condensed", sans-serif';
+    g.font = '800 11px "Chayka Narrow", sans-serif';
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.globalAlpha = 0.85;
-    g.fillText(club.short, 0, 0.6);
+    if (!logo?.naturalWidth) g.fillText(club.short, 0, 0.6);
     g.globalAlpha = 1;
   }
   line(g, 0, -W, 0, W, red + alpha, 1);
@@ -150,6 +164,7 @@ function drawBenches(g: G, clubs: { field: string; trim: string }[]) {
 export function iceImage(
   club: Parameters<typeof drawIce>[1],
   benches: { field: string; trim: string }[] = [],
+  logo?: HTMLImageElement,
 ) {
   const c = document.createElement("canvas");
   c.width = (RINK.halfLength + MARGIN) * 2 * DETAIL;
@@ -157,7 +172,7 @@ export function iceImage(
   const g = c.getContext("2d")!;
   g.scale(DETAIL, DETAIL);
   g.translate(RINK.halfLength + MARGIN, RINK.halfWidth + MARGIN);
-  drawIce(g, club);
+  drawIce(g, club, false, logo);
   drawBenches(g, benches);
   return c;
 }

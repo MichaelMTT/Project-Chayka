@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { shortDate } from "../franchise/core.mts";
 import {
   AHEAD,
@@ -13,13 +13,13 @@ import {
 } from "../franchise/draftRoom.mts";
 import type { League, Staff } from "../franchise/types.mts";
 import { Grid, Panel } from "../ui/Layout";
-import { Flag, Pick } from "../ui/parts";
+import { Flag } from "../ui/parts";
 import { openPlayer } from "../ui/store";
+import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { Table, type Col } from "../ui/Table";
-import { button, type useBoard } from "./ProspectBoard";
+import { button, bySpot, isNeeded, type useBoard } from "./ProspectBoard";
 import { span, type Row } from "./ProspectCompare";
 
-const kinds = ["All", "Split", "Need", "C", "W", "D", "G"] as const;
 const last = (s: Staff) => s.name.split(" ").slice(1).join(" ") || s.name;
 
 const nth = (n: number) =>
@@ -55,21 +55,25 @@ export function Boards({
   /** On the clock: a button beside each name */
   draft?: (r: Row) => ReactNode;
 }) {
-  const [kind, setKind] = useState<(typeof kinds)[number]>("All");
   const scouts = scoutsOf(l);
   const boards = useMemo(() => scoutBoards(l), [l]);
   const list = useMemo(() => needsOf(l, l.user), [l]);
   const thin = thinAt(list);
   const at = (r: Row) => boards.get(r.p.id);
-  const rows = of.board.filter((r) =>
-    kind === "All"
-      ? true
-      : kind === "Split"
-        ? (at(r)?.apart ?? 0) >= DISAGREE
-        : kind === "Need"
-          ? thin.has(spotOf(r.p))
-          : spotOf(r.p) === kind,
-  );
+  const f = useFilter("Boards", of.board, {
+    search: nameOfRow,
+    facets: [bySpot],
+    quick: [
+      {
+        key: "split",
+        name: "Scouts disagree",
+        title: `At least ${DISAGREE} points between the potential two of your scouts expect`,
+        fits: (r) => (at(r)?.apart ?? 0) >= DISAGREE,
+      },
+      isNeeded(thin),
+    ],
+  });
+  const split = f.picked.split === "yes";
   const cols: Col<Row>[] = [
     {
       key: "rank",
@@ -144,42 +148,22 @@ export function Boards({
   return (
     <Grid cols="minmax(0,3fr) minmax(15rem,1fr)" className="fx-room">
       <div className="fx-fill">
-        <div className="fx-actions">
-          <Pick
-            label="Show"
-            value={kind}
-            list={kinds}
-            names={{
-              All: "Everyone",
-              Split: "Scouts disagree",
-              Need: "Where you are thin",
-              ...spotNames,
-            }}
-            onChange={setKind}
-          />
-          <span className="fx-muted">
-            {scouts.length
-              ? "Under each scout: their own rank, then the potential they expect. Any of them can be wrong."
-              : "You have no scouts, so there is only one ranking."}
-          </span>
-        </div>
+        <FilterBar of={f} what={["prospect", "prospects"]} hint="Find a prospect" />
+        <p className="fx-muted">
+          {scouts.length
+            ? "Under each scout: their own rank, then the potential they expect. Any of them can be wrong."
+            : "You have no scouts, so there is only one ranking."}
+        </p>
         <Table
           wide
-          key={kind}
+          key={split ? "split" : "all"}
           label="Boards"
-          rows={rows}
+          rows={f.rows}
+          filter={f.mark}
           id={(r) => r.p.id}
-          sort={{ key: kind === "Split" ? "apart" : "rank", dir: -1 }}
+          sort={{ key: split ? "apart" : "rank", dir: -1 }}
           cols={cols}
-          empty={
-            !of.board.length
-              ? "The next draft class arrives at training camp."
-              : kind === "Split"
-                ? "Your scouts do not disagree about anyone they have watched."
-                : kind === "Need"
-                  ? "You are not thin anywhere."
-                  : "No player fits."
-          }
+          empty={<NoneLeft of={f} empty="The next draft class arrives at training camp." />}
         />
       </div>
       <Panel title="What you will need">

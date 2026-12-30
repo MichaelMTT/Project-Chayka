@@ -84,10 +84,20 @@ export function seasonEntries(l: League): Entry[] {
     void out.push({ date, short, text, ...(about && { about }) });
   add(d.open, "Opening night", "The regular season starts.");
   const cup = cupDays(l.season);
-  add(cup.group[0], "World juniors", "The world juniors begin.", page("League", "World juniors"));
-  add(cup.finals, "World juniors", "The world juniors end.", page("League", "World juniors"));
+  add(
+    cup.group[0],
+    "World juniors",
+    "The world juniors begin.",
+    page("League", "Other leagues/World juniors"),
+  );
+  add(
+    cup.finals,
+    "World juniors",
+    "The world juniors end.",
+    page("League", "Other leagues/World juniors"),
+  );
   if (l.config.tradeDeadline)
-    add(d.deadline, "Deadline", "Last day for trades.", page("Transactions", "Trade"));
+    add(d.deadline, "Deadline", "Last day for trades.", page("Trades", "Trade"));
   add(d.close, "Last games", "The regular season ends.", page("League", "Standings"));
   add(d.playoffs, "Playoffs", "The playoffs start.", page("League", "Playoffs"));
   add(d.draft, "Draft", "The draft is held.", page("Draft"));
@@ -95,7 +105,7 @@ export function seasonEntries(l: League): Entry[] {
     d.market,
     "Free agency",
     "Contracts end and free agency opens.",
-    page("Transactions", "Free agents"),
+    page("Free agents", "Available"),
   );
   add(d.camp, "Camp", "Training camp opens.", page("Roster", "Players"));
   add(seasonDates(l.season + 1).open, "Opening night", "The next regular season starts.");
@@ -157,7 +167,7 @@ export function agenda(l: League): Entry[] {
         s.until,
         "Offer sheet",
         `Answer to your offer sheet for ${nameOf(s.playerId)}.`,
-        page("Transactions", "Offer sheets"),
+        page("Free agents", "Offer sheets"),
       );
   for (const p of Object.values(l.players))
     if (p.promise?.warned && p.clubId === l.user)
@@ -177,7 +187,7 @@ export function agenda(l: League): Entry[] {
       offerLastDay(l, o),
       "Trade offer",
       `Last day of the trade offer for ${o.players[1].map(nameOf).join(", ") || "your picks"}.`,
-      page("Transactions", "Offers"),
+      page("Trades", "Offers"),
     );
   for (const p of Object.values(l.players))
     if (p.clubId === l.user && !healthy(l, p)) {

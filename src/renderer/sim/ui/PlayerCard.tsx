@@ -1,10 +1,11 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
 import {
   ageOf,
   clubName,
   clubOf,
+  endsIn,
   healthy,
   hit,
   money,
@@ -14,23 +15,42 @@ import {
 } from "../franchise/core.mts";
 import { faceOf } from "../franchise/art.mts";
 import { projections } from "../franchise/projections.mts";
-import { payroll } from "../franchise/market.mts";
+import { entryDeal, payroll, talksWith } from "../franchise/market.mts";
+import { agentFor } from "../franchise/agents.mts";
+import { clauseText } from "../franchise/clauses.mts";
+import { JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
+import { listedPositions } from "../franchise/positions.mts";
+import { roleAt } from "../franchise/tradeRole.mts";
+import { wantsOf, wantText } from "../franchise/wants.mts";
 import { moodText, moraleOf } from "../franchise/morale.mts";
 import { placeOf, seasonOf } from "../franchise/preview.mts";
-import { gaa, num, points, recordText, savePct, standings, threes } from "../franchise/records.mts";
+import {
+  clock,
+  gaa,
+  num,
+  percent,
+  points,
+  recordText,
+  savePct,
+  standings,
+  threes,
+} from "../franchise/records.mts";
 import { isRestricted } from "../franchise/restricted.mts";
 import { bands } from "../franchise/scale.mts";
 import { report } from "../franchise/scouting.mts";
 import { teamOf, worldLines } from "../franchise/world.mts";
-import { backText } from "../franchise/medical.mts";
+import { backText, medical, windowText } from "../franchise/medical.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { useArt } from "./art";
 import { Jersey } from "./Jersey";
 import { Crest, Empty, Face, Flag, Rating } from "./parts";
 import { corners, skillNames, skillsOf } from "./skills";
-import { openClub, openPlayer, openTeam } from "./store";
+import { Fit } from "./Fit";
+import { mainOf } from "../franchise/affiliate.mts";
+import { levelKey, topicOf, type Topic } from "./pages.mts";
+import { openClub, openGame, openPlayer, openTeam, useFranchise } from "./store";
 
-const nth = (n: number) =>
+export const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
 const band = (v: number) => bands.filter((b) => v >= b).length;
 const range = ([a, b]: [number, number]) => (a === b ? String(a) : `${a}–${b}`);
@@ -159,7 +179,9 @@ export function Skills({ p }: { p: Player }) {
     </div>
   );
 }
-function tiles(l: League, p: Player): { list: [string, ReactNode][]; about: string } {
+type Fact = [string, ReactNode];
+/** This season in numbers. For a prospect, the league they play in. */
+function season(l: League, p: Player): { list: Fact[]; about: string } {
   const goalie = p.position === "G";
   const now = seasonOf(l, p);
   if (now) {
@@ -223,57 +245,257 @@ function tiles(l: League, p: Player): { list: [string, ReactNode][]; about: stri
     };
   return { list: [], about: "No games played yet." };
 }
-/** The card beside a list or in a message. It has what decides most questions, and the way to the rest. */
+const short: Record<string, string> = { Goals: "G", Assists: "A", Points: "PTS" };
+const years = (n: number) => `${n} year${n > 1 ? "s" : ""}`;
+/** The numbers in the tiles and the lines under them, for the question of the page */
+function answers(
+  l: League,
+  p: Player,
+  topic: Topic,
+): { list: Fact[]; about: string; facts: Fact[] } {
+  const now = season(l, p),
+    c = p.contract,
+    line = now.list.slice(0, 4).map(([k, v]) => `${v} ${short[k] ?? k}`),
+    form: Fact = ["Season", line.length ? line.join(", ") : null],
+    signed = p.status === "club" || p.status === "minors",
+    role = p.status !== "retired" && roleAt(l, p, l.user).text;
+  const view = known(l, p);
+  const basic: Fact[] = [
+    ["Age", ageOf(l, p)],
+    ["Potential", view.ceiling],
+    [p.position === "G" ? "Catches" : "Shoots", p.shoots === "L" ? "Left" : "Right"],
+    ["Size", sizeText(sizeOf(l, p))],
+  ];
+  const deal: Fact = ["Contract", c ? `${money(hit(p))}, ${years(c.years)}` : "None"];
+  if (view.seen)
+    return {
+      list: [
+        ["Potential", view.ceiling],
+        ["Scouted", `${view.seen.known}%`],
+        ["Confidence", view.confidence],
+      ],
+      about: now.about,
+      facts: [form, ...basic.filter(([k]) => k !== "Potential")],
+    };
+  if (topic === "contract") {
+    // Only where the user can talk to the player does the price mean something.
+    const talks = p.status === "free" || p.clubId === l.user;
+    const ask = talks && !c?.next ? talksWith(l, p).demand : null;
+    const ends = c && endsIn(l, p);
+    return {
+      list: [
+        ...(c
+          ? ([
+              ["Cap hit", money(hit(p))],
+              ["Ends", ends],
+            ] as Fact[])
+          : []),
+        ...(ask
+          ? ([
+              ["Asks", money(ask.salary)],
+              ["For", years(ask.years)],
+            ] as Fact[])
+          : c?.next
+            ? ([
+                ["Then", money(c.next.salary)],
+                ["For", years(c.next.years)],
+              ] as Fact[])
+            : []),
+      ],
+      about: "",
+      facts: [
+        ["Role with you", role],
+        !entryDeal(p) && talks
+          ? [
+              "Looks for",
+              wantsOf(l, p)
+                .slice(0, 2)
+                .map((w) => wantText[w.want].toLowerCase())
+                .join(", "),
+            ]
+          : ["Looks for", null],
+        ["Clause", clauseText(l, p)],
+        [
+          "Agent",
+          talks && !entryDeal(p) && `${agentFor(l, p).name}, ${agentFor(l, p).style.toLowerCase()}`,
+        ],
+        form,
+        ["Morale", signed && moodText(moraleOf(p))],
+        ...basic.slice(0, 2),
+      ],
+    };
+  }
+  if (topic === "trade")
+    return {
+      list: [
+        ["Role with you", role],
+        ["Cap hit", c ? money(hit(p)) : "None"],
+        ["Years", c?.years ?? "—"],
+        ["Potential", view.ceiling],
+      ],
+      about: "",
+      facts: [
+        form,
+        ["Clause", clauseText(l, p)],
+        ["Then", c && (ageOf(l, p) + endsIn(l, p) - l.season < 27 ? "Restricted" : "Unrestricted")],
+        ["Morale", signed && p.clubId === l.user && moodText(moraleOf(p))],
+        ...basic.filter(([k]) => k !== "Potential"),
+      ],
+    };
+  if (topic === "growth") {
+    const project = projections(l),
+      reasons =
+        signed || p.status === "rights"
+          ? outlooks(l, (q) => {
+              const { learns, middle } = project(q);
+              return { learns, peak: middle };
+            })(p)
+          : [];
+    const young = ageOf(l, p) <= JUDGED;
+    return {
+      list: [
+        ["Age", ageOf(l, p)],
+        ["Potential", view.ceiling],
+        ...(young && reasons.length ? ([["Outlook", trend(p, reasons)]] as Fact[]) : []),
+      ],
+      about: "",
+      facts: [
+        ["Type", kinds(l)(p)],
+        ["Confidence", view.confidence],
+        ...(young
+          ? reasons.map((r): Fact => [r.text, r.by > 0 ? "Helps" : "Holds back"]).slice(0, 4)
+          : []),
+        form,
+        ["Role with you", role],
+      ],
+    };
+  }
+  const out = !healthy(l, p) && medical(l, p);
+  if (topic === "health" && out)
+    return {
+      list: [
+        ["Expected back", backText(l, p)],
+        ["Looks", out.term],
+      ],
+      about: "",
+      facts: [
+        ["Injury", out.conditions.join(", ")],
+        ["Next check", shortDate(out.next)],
+        ["Trainer", windowText(out.main.window)],
+        ["Doctor", out.doctor && windowText(out.doctor.window)],
+        ["Role with you", role],
+        form,
+      ],
+    };
+  if (topic === "coaching") {
+    const s = seasonOf(l, p)?.s;
+    return {
+      list:
+        p.position === "G"
+          ? now.list
+          : [
+              ["Points", s ? points(s) : 0],
+              ["Ice time", s?.gp ? clock(s.toi / s.gp) : "—"],
+              ["+/-", s?.plusMinus ?? "—"],
+              ["Faceoffs", s && s.fow + s.fol > 0 ? percent(s.fow / (s.fow + s.fol), 0) : "—"],
+            ],
+      about: now.about,
+      facts: [
+        ["Plays", listedPositions(p)],
+        ["Type", kinds(l)(p)],
+        basic[2],
+        ["Morale", signed && moodText(moraleOf(p))],
+        ["Role by rating", role],
+      ],
+    };
+  }
+  if (topic === "numbers") {
+    const s = seasonOf(l, p)?.s;
+    const deep: Fact[] = !s
+      ? []
+      : p.position === "G"
+        ? [
+            ["Shots faced", s.sa],
+            ["Shutouts", s.so],
+            ["Saved above expected", s.xga !== null ? num(s.xga - s.ga, 1) : null],
+          ]
+        : [
+            ["Shots", s.sog],
+            ["Shooting", s.sog ? percent(s.g / s.sog) : null],
+            ["Expected goals", s.xg !== null ? num(s.xg, 1) : null],
+            ["Ice time", s.gp ? clock(s.toi / s.gp) : null],
+            ["+/-", s.plusMinus],
+          ];
+    return { ...now, facts: [...deep, ["Age", ageOf(l, p)], deal] };
+  }
+  return {
+    ...now,
+    facts: [
+      ...basic,
+      ["Confidence", view.confidence],
+      ["Morale", signed && moodText(moraleOf(p))],
+      deal,
+    ],
+  };
+}
+/**
+ * The card beside a list or in a message. It answers the question of the page it is on, shows only
+ * what fits whole, and has the way to the rest.
+ */
 export function Spotlight({
-  l,
-  p,
+  l: shown,
+  p: person,
+  topic: given,
   children,
 }: {
   l: League;
   p: Player;
+  /** Instead of the page's own question, such as in a message about a contract */
+  topic?: Topic;
   /** More buttons, such as a trade */
   children?: ReactNode;
 }) {
+  // The card is about the player, not about the league a page shows. Only tryouts live in the view.
+  const main = mainOf(shown),
+    own = main.players[person.id],
+    l = own ? main : shown,
+    p = own ?? person;
+  const page = useFranchise((s) => topicOf(s.page, s.tab[s.page], s.tab[levelKey]));
+  const topic = given ?? page;
   const club = p.clubId ? clubOf(l, p.clubId) : null;
-  const { seen, now, ceiling, confidence } = known(l, p);
-  const t = tiles(l, p);
-  const signed = p.status === "club" || p.status === "minors";
-  const facts = (
+  const { seen, now } = known(l, p);
+  const t = useMemo(() => answers(l, p, topic), [l, p, topic]);
+  // What stops the player from playing or staying comes first on every page.
+  const urgent: Fact[] = [
     [
-      ["Age", ageOf(l, p)],
-      [p.position === "G" ? "Catches" : "Shoots", p.shoots === "L" ? "Left" : "Right"],
-      ["Size", sizeText(sizeOf(l, p))],
-      ["Potential", ceiling],
-      ["Morale", signed && moodText(moraleOf(p))],
-      ["Scouted", seen && `${seen.known}%`],
-      ["Confidence", confidence],
-      [
-        "Contract",
-        p.contract
-          ? `${money(hit(p))}, ${p.contract.years} year${p.contract.years > 1 ? "s" : ""}`
-          : !seen && p.status !== "retired" && "None",
-      ],
-      ["Injury", !healthy(l, p) && `${p.injury!.description}, back ${backText(l, p)}`],
-      ["Suspended", p.suspension && `${p.suspension.games} more games`],
-      ["Trade request", p.request?.reason],
-    ] as [string, ReactNode][]
-  ).filter(([, v]) => v);
+      "Injury",
+      topic !== "health" && !healthy(l, p) && `${p.injury!.description}, back ${backText(l, p)}`,
+    ],
+    ["Suspended", p.suspension && `${p.suspension.games} more games`],
+    ["Trade request", p.request?.reason],
+  ];
+  const facts = [...urgent, ...t.facts].filter(([, v]) => v || v === 0);
+  const skills = !seen && <Skills p={p} />;
   return (
     <aside
       className="fx-spot"
+      data-topic={topic}
       aria-label={`Card of ${p.name}`}
       style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}
     >
-      <div className="fx-spot-in">
+      <Fit
+        className="fx-spot-in"
+        parts=":scope > :not(.fx-spot-hero, .fx-spot-tiles, .fx-facts, .fx-actions), :scope > .fx-facts > div"
+      >
         <div className="fx-spot-hero">
           {club && <Crest club={club} size={220} />}
           <Portrait l={l} p={p} size={150} />
           <div>
             <span>{club ? clubName(club) : placeText(l, p)}</span>
-            <h2>{p.name}</h2>
+            <h2 data-long={p.name.split(" ").some((w) => w.length > 8) || undefined}>{p.name}</h2>
             <p>
               <Flag nation={p.nation} size={20} />
-              {p.position}
+              {listedPositions(p)}
               {club && ` #${p.number}`}
               {club && placeText(l, p) && `, ${placeText(l, p).toLowerCase()}`}
             </p>
@@ -281,7 +503,7 @@ export function Spotlight({
           <strong aria-label={seen ? "Overall, estimated" : "Overall"}>{now}</strong>
         </div>
         {t.list.length > 0 && (
-          <dl className="fx-spot-tiles">
+          <dl className="fx-spot-tiles" data-long={topic !== "player" || undefined}>
             {t.list.map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -290,17 +512,16 @@ export function Spotlight({
             ))}
           </dl>
         )}
-        <p className="fx-spot-about">{t.about}</p>
         <div className="fx-actions">
           <button className="primary" onClick={() => openPlayer(p.id)}>
             Full profile
           </button>
-          {club && <button onClick={() => openClub(club.id)}>Open {club.nickname}</button>}
           {seen && <button onClick={() => openTeam(teamOf(p))}>{teamOf(p)}</button>}
           {children}
         </div>
-        {!seen && <Skills p={p} />}
-        {!seen && p.position !== "G" && <Radar p={p} />}
+        {t.about && <p className="fx-spot-about">{t.about}</p>}
+        {/* On the bench the skills decide. Where money is spent they come after it. */}
+        {(topic === "coaching" || topic === "player") && skills}
         <dl className="fx-facts">
           {facts.map(([k, v]) => (
             <div key={k}>
@@ -309,6 +530,7 @@ export function Spotlight({
             </div>
           ))}
         </dl>
+        {topic !== "coaching" && topic !== "player" && skills}
         {!seen && !!p.abilities?.length && (
           <ul className="fx-spot-gifts">
             {p.abilities.map((a) => (
@@ -318,7 +540,8 @@ export function Spotlight({
             ))}
           </ul>
         )}
-      </div>
+        {!seen && p.position !== "G" && <Radar p={p} />}
+      </Fit>
     </aside>
   );
 }
@@ -337,7 +560,7 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
       aria-label={`Card of ${clubName(club)}`}
       style={{ "--spot": club.field } as CSSProperties}
     >
-      <div className="fx-spot-in">
+      <Fit className="fx-spot-in" parts=":scope > .fx-minis > li, :scope > .fx-facts > div">
         <div className="fx-spot-hero" data-club>
           <Crest club={club} size={220} />
           <div>
@@ -363,14 +586,13 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
         </dl>
         <p className="fx-spot-about">
           {nth(table.indexOf(row) + 1)} in the league
-          <Form list={row.form} />
+          <Form l={l} id={id} list={row.form} />
         </p>
         <div className="fx-actions">
           <button className="primary" onClick={() => openClub(id)}>
             Open club
           </button>
         </div>
-        <PlayerList l={l} list={best} />
         <dl className="fx-facts">
           <div>
             <dt>Cap space</dt>
@@ -381,19 +603,44 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
             <dd>{club.plan}</dd>
           </div>
         </dl>
-      </div>
+        <PlayerList l={l} list={best} />
+      </Fit>
     </aside>
   );
 }
-export const Form = ({ list }: { list: string[] }) => (
-  <span className="form-pips">
-    {list.slice(-5).map((f, k) => (
-      <i key={k} data-outcome={f}>
-        {f}
-      </i>
-    ))}
-  </span>
-);
+/** The last five results. Each opens its report. */
+export function Form({ l, id, list }: { l: League; id: string; list: string[] }) {
+  // The list has regular season games in the order they were played.
+  const games = l.schedule.filter((g) => g.result && !g.series && [g.home, g.away].includes(id));
+  const last = list.slice(-5);
+  const known = games.length === list.length ? games.slice(-5) : [];
+  return (
+    <span className="form-pips">
+      {last.map((f, k) => {
+        const g = known[k];
+        if (!g)
+          return (
+            <i key={k} data-outcome={f}>
+              {f}
+            </i>
+          );
+        const [us, them] = g.home === id ? g.result!.score : [...g.result!.score].reverse();
+        const text = `${f} ${us}–${them} ${g.home === id ? "against" : "at"} ${clubOf(l, g.home === id ? g.away : g.home).short}, ${shortDate(g.date)}`;
+        return (
+          <button
+            key={k}
+            data-outcome={f}
+            title={text}
+            aria-label={text + ". Open the report"}
+            onClick={() => openGame(g.id)}
+          >
+            {f}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
 /** Small cards in a list. Each opens its player. */
 export function PlayerList({
   l,
@@ -401,9 +648,12 @@ export function PlayerList({
   note,
   about,
   spread,
+  fit,
 }: {
   l: League;
   list: Player[];
+  /** Show only the rows that fit. The box offers the way to the rest. */
+  fit?: boolean;
   note?: (p: Player) => ReactNode;
   /** The line under the name, instead of position and club */
   about?: (p: Player) => ReactNode;
@@ -411,8 +661,9 @@ export function PlayerList({
   spread?: boolean;
 }) {
   if (!list.length) return <Empty>Nobody.</Empty>;
+  const Tag = fit ? Fit : "ul";
   return (
-    <ul className={spread ? "fx-minis fx-spread" : "fx-minis"}>
+    <Tag {...(fit && { as: "ul" })} className={spread ? "fx-minis fx-spread" : "fx-minis"}>
       {list.map((p) => (
         <li key={p.id}>
           <button onClick={() => openPlayer(p.id)}>
@@ -428,7 +679,7 @@ export function PlayerList({
           </button>
         </li>
       ))}
-    </ul>
+    </Tag>
   );
 }
 /** The round picture in lists: the photo, or the club's crest */

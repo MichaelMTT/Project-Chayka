@@ -112,7 +112,7 @@ body {
   min-width: 0;
   min-height: 0;
   padding: 0.75rem 0.95rem 0.8rem;
-  background: #101012d9;
+  background: var(--panel);
 }
 .fx-page .fx-panel > h2 {
   flex: none;
@@ -346,7 +346,7 @@ table.fx-spread {
   display: grid;
   gap: 0.55rem;
   padding: 0.3rem 0;
-  background: #101012;
+  background: var(--boards);
 }
 .fx-send p {
   color: #ff9d8a;
@@ -388,7 +388,7 @@ table.fx-spread {
 }
 .fx-bars i i {
   height: 100%;
-  background: #d7d7db;
+  background: var(--bl-soft);
 }
 .fx-bars small {
   grid-column: 1 / -1;
@@ -511,7 +511,7 @@ table.fx-spread {
   min-height: 0;
   padding: 1rem 1.2rem;
   overflow: auto;
-  background: #101012d9;
+  background: var(--panel);
   scrollbar-width: thin;
 }
 @container inbox (min-width: 62rem) {
@@ -620,7 +620,7 @@ table.fx-spread {
   gap: 0.6rem;
   align-items: center;
   padding: 0.3rem 0.6rem;
-  background: #1a1a1c;
+  background: var(--raised);
   font-weight: 700;
 }
 
@@ -665,7 +665,7 @@ table.fx-spread {
   padding: 0.28rem 0.4rem;
 }
 .fx-page .le[data-photos] button.le-spot[aria-pressed="true"] {
-  background: #242428;
+  background: var(--glass);
   color: #fff;
   outline: 0.15rem solid #fff;
   outline-offset: -0.15rem;
@@ -881,7 +881,7 @@ table.fx-spread {
   margin: 0;
   padding: 0 1.4rem;
   overflow: hidden;
-  background: linear-gradient(100deg, var(--spot), #0b0b0c 80%);
+  background: linear-gradient(100deg, var(--spot), var(--bl-base) 80%);
 }
 .fx-clubhead > .fx-face {
   align-self: end;
@@ -1003,7 +1003,7 @@ table.fx-spread {
   margin-bottom: 0.6rem;
   padding: 0.6rem 1rem;
   border: 0;
-  background: linear-gradient(100deg, var(--spot), #1a1a1c 75%);
+  background: linear-gradient(100deg, var(--spot), var(--raised) 75%);
 }
 .fx-page .fx-pickclub {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1547,11 +1547,11 @@ table.fx-spread {
   text-align: left;
 }
 .fx-page .fx-nowplaying button[data-mine] {
-  background: #fff;
-  color: #000;
+  background: var(--mine);
+  color: var(--pick-ink);
 }
 .fx-page .fx-nowplaying button[data-mine] small {
-  color: #444;
+  color: var(--pick-muted);
 }
 .fx-nowplaying b {
   font: 800 1.4rem/1 var(--bl-display);
@@ -1674,11 +1674,11 @@ table.fx-spread {
   color: var(--bl-muted);
 }
 .fx-round li[data-mine] {
-  background: #f3f3f4;
-  color: #000;
+  background: var(--mine);
+  color: var(--pick-ink);
 }
 .fx-round li[data-mine] :is(b, small) {
-  color: #444;
+  color: var(--pick-muted);
 }
 .fx-round li[data-state="now"] {
   outline: 2px solid var(--club-accent);

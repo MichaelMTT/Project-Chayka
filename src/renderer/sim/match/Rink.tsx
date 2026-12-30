@@ -61,7 +61,16 @@ function arrow(g: G, e: MatchEvent, color: string, width: number, dashed: boolea
   g.restore();
 }
 
-export function Rink({ match, view }: { match: MatchController; view: View }) {
+export function Rink({
+  match,
+  view,
+  logo,
+}: {
+  match: MatchController;
+  view: View;
+  /** The home club's logo for centre ice. Without one, or if it cannot be read, its letters are there. */
+  logo?: string;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const latest = useRef(view);
   latest.current = view;
@@ -69,17 +78,30 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
     const canvas = ref.current!,
       g = canvas.getContext("2d")!;
     const [home, away] = match.setup.teams;
+    let badge: HTMLImageElement | undefined;
     const paint = () =>
-      iceImage({ short: home.short, field: home.colors.field, trim: home.colors.trim }, [
-        home.colors,
-        away.colors,
-      ]);
+      iceImage(
+        { short: home.short, field: home.colors.field, trim: home.colors.trim },
+        [home.colors, away.colors],
+        badge,
+      );
     let ice = paint(),
       live = true;
     // The centre-ice letters need the display font.
     void document.fonts.ready.then(() => {
       if (live) ice = paint();
     });
+    if (logo) {
+      const image = new Image();
+      image.src = logo;
+      image.decode().then(
+        () => {
+          badge = image;
+          if (live) ice = paint();
+        },
+        () => undefined,
+      );
+    }
     const who = new Map<string, PlayerSheet & { side: 0 | 1 }>();
     match.setup.teams.forEach((t, i) =>
       t.players.forEach((p) => who.set(p.id, { ...p, side: i as 0 | 1 })),
@@ -300,7 +322,7 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
             -Math.PI / 2 + (Math.PI * 2 * left) / 100,
           );
         g.fillStyle = dark ? "#fff" : field;
-        g.font = '800 3.4px "Barlow Condensed", sans-serif';
+        g.font = '800 3.4px "Chayka Narrow", sans-serif';
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.fillText(String(p.number), 0, 0.18);
@@ -313,12 +335,18 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
           });
       }
       const tag = (x: number, y: number, text: string, big = false) => {
-        g.font = `700 ${big ? 3 : 2.3}px "Barlow Condensed", sans-serif`;
+        g.font = `700 ${big ? 3 : 2.3}px "Chayka Narrow", sans-serif`;
         g.textAlign = "center";
         g.textBaseline = "middle";
         const h = big ? 3.8 : 2.8,
           w = g.measureText(text).width + 1.6;
-        const X = clamp(x, w / 2 - RINK.halfLength, RINK.halfLength - w / 2);
+        // Inside the boards, and inside the picture when the camera is close.
+        const half = Math.min(width / scale / 2, RINK.halfLength + Math.abs(cam.x)) - w / 2 - 0.6;
+        const X = clamp(
+          clamp(x, w / 2 - RINK.halfLength, RINK.halfLength - w / 2),
+          cam.x - half,
+          cam.x + half,
+        );
         g.fillStyle = big ? "#ffffffeb" : "#0b0d12d9";
         g.beginPath();
         g.roundRect(X - w / 2, y - h / 2, w, h, 0.5);
@@ -370,7 +398,7 @@ export function Rink({ match, view }: { match: MatchController; view: View }) {
       cancelAnimationFrame(frame);
       size.disconnect();
     };
-  }, [match]);
+  }, [match, logo]);
   return (
     <canvas
       ref={ref}
