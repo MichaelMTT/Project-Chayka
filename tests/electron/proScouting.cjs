@@ -89,7 +89,10 @@ async function test() {
   // Seed adjacent dated reports. Request the first report through the real UI.
   // Represent an unverified identity without changing any supplied roster.
   if (!folder) l.players[matches[2].id].real = true;
-  for (const p of matches.slice(1, 5)) l = reviewPro(l, p.id);
+  // The fourth player had no games at review. Current stats cannot rewrite that opinion.
+  const historic = reviewPro({ ...l, date: l.season + "-11-01", stats: {} }, matches[3].id);
+  l = { ...l, scouting: historic.scouting };
+  for (const p of matches.slice(1, 5)) if (p.id !== matches[3].id) l = reviewPro(l, p.id);
   await load();
   await run(`await new Promise((resolve,reject)=>{
  const req=indexedDB.open("project-chayka",1);
@@ -198,7 +201,22 @@ async function test() {
  const sheet=document.querySelector(".pro-results .fx-sheet");if(sheet.scrollWidth>sheet.clientWidth+2)return [["table",sheet.scrollWidth-sheet.clientWidth]];
  return [document.scrollingElement,document.querySelector("main"),...document.querySelectorAll("main .fx-actions,main .fx-top,main .fx-fill,main .fx-grid")].filter(e=>e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2).map(e=>[e.className,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight])`);
     console.log(width, JSON.stringify(overflow));
-    if (width === 1440 || width === 1024) await snap(width);
+    if (width === 1440 || width === 1024) {
+      await snap(width);
+      const unknown = await run(`
+       const buttons=document.querySelectorAll("button.pro-summary");
+       buttons[3].click();
+       await until(()=>buttons[3].getAttribute("aria-pressed")==="true"&&printFace());
+       await wait(200);
+       return [buttons[3].innerText,...Array.from(document.querySelectorAll('[aria-label="Pro report"] dd'),e=>e.innerText)];
+      `);
+      assert.match(unknown[0], /Peak unknown/);
+      assert.deepEqual(unknown.slice(2), ["38 days", "0", "Low", "Unknown", "Too uncertain"]);
+      await snap("insufficient-" + width);
+      await run(
+        'const first=document.querySelector("button.pro-summary");first.click();await until(()=>first.getAttribute("aria-pressed")==="true"&&printFace())',
+      );
+    }
     assert.deepEqual(overflow, []);
     sameFace(await run("return printFace()"));
   }

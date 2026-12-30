@@ -130,6 +130,20 @@ export function reviewBlock(l: League, p: Player | undefined) {
   return null;
 }
 
+const gamesReviewed = (coverage: number) =>
+  Math.round((10 * coverage) / Math.max(0.01, 100 - coverage));
+
+// Apply the same evidence rule to new and pre-existing views. Judge credibility
+// on the review date so a once-useful range stays visible as a dated opinion.
+function supportsPeak(l: League, saved: ScoutView) {
+  const [watched, , , , , , , coverage] = saved;
+  if (gamesReviewed(coverage) < 10) return false;
+  const atReview = l.date === watched ? l : { ...l, date: watched };
+  return (
+    combineViews(atReview, { [source(l)]: saved }, watched, coverage, false).confidence !== "Low"
+  );
+}
+
 /** One club opinion, stored in the existing dated J26 view slot for this player.
  * Never write draft coverage. Current-class views expire together at camp. */
 export function reviewPro(l: League, id: string): League {
@@ -142,20 +156,25 @@ export function reviewPro(l: League, id: string): League {
   const coverage = exposure(l, p);
   if (previous && (daysBetween(previous[0], l.date) < lookDays || coverage <= previous[7]))
     return l;
-  // The existing card projection is the only peak input. Never take a second draw
-  // from the hidden growth model or sneak an undisplayed fractional peak into price.
-  const projected = projections(l)(p);
-
+  // Keep the existing numeric save format. The public current rating fills
+  // the required peak slot until there is enough evidence for a projection.
+  const now = overall(p);
   const opinion: ScoutView = [
     l.date,
     l.date,
-    overall(p),
-    Math.round(projected.middle),
-    Math.round(projected.learns * 100),
+    now,
+    now,
+    0,
     (previous?.[5] ?? 0) + 1,
     sight(l, l.user, 0)(p),
     coverage,
   ];
+  // A single opinion's confidence depends on its sample and scout, not its peak.
+  if (supportsPeak(l, opinion)) {
+    const projected = projections(l)(p);
+    opinion[3] = Math.round(projected.middle);
+    opinion[4] = Math.round(projected.learns * 100);
+  }
   return {
     ...l,
     scouting: { ...l.scouting, views: { ...views, [id]: { ...views?.[id], [key]: opinion } } },
@@ -180,22 +199,28 @@ export function proReport(l: League, id: string) {
   const view = combineViews(l, { [key]: saved }, watched, coverage, false);
   const age = daysBetween(watched, l.date),
     stale = age >= lookDays * 2;
-  const games = Math.round((10 * coverage) / Math.max(0.01, 100 - coverage));
+  const games = gamesReviewed(coverage);
   const newGames = exposure(l, p) > coverage;
-  const confidence = stale || games < 10 ? "Low" : view.confidence;
-  const range: [number, number] = [Math.max(now, view.ceiling[0]), Math.max(now, view.ceiling[1])];
-  const [low, high] = range.map((v) => costBand(now, v, yearsLeft(p)));
+  const range: [number, number] | null = supportsPeak(l, saved)
+    ? [Math.max(now, view.ceiling[0]), Math.max(now, view.ceiling[1])]
+    : null;
+  const confidence = stale || !range ? "Low" : view.confidence;
+  const [low, high] = range?.map((v) => costBand(now, v, yearsLeft(p))) ?? [];
   const estimate = confidence === "Low" ? null : low === high ? low : low + " to " + high;
   const plan = l.clubs.find((c) => c.id === l.user)?.plan;
-  const advice = stale
-    ? "Refresh this report before offering."
-    : confidence === "Low"
-      ? "Watch again before setting a price."
-      : plan === "Rebuilding" && yearsLeft(p) < 2
-        ? "Compare players under longer control."
-        : low !== high
-          ? "Compare alternatives before paying for upside."
-          : "Explore a trade at the projected cost.";
+  const advice = !range
+    ? games < 10
+      ? "A peak estimate needs at least 10 games at review."
+      : "The scouts need more evidence to project a peak."
+    : stale
+      ? "Refresh this report before offering."
+      : confidence === "Low"
+        ? "Watch again before setting a price."
+        : plan === "Rebuilding" && yearsLeft(p) < 2
+          ? "Compare players under longer control."
+          : low !== high
+            ? "Compare alternatives before paying for upside."
+            : "Explore a trade at the projected cost.";
   return {
     watched,
     age,
