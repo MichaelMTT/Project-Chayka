@@ -1,0 +1,1 @@
+A live line change no longer takes the puck away from a healthy puck carrier. If the extra attacker has possession when the goalie returns, a teammate heads to the bench instead. Earlier recordings keep their original results.

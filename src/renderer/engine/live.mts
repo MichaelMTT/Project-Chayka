@@ -760,6 +760,23 @@ export class LiveMatch {
             p,
           );
       }
+    // Keep the carrier's shift alive. Other slots can still change on the fly.
+    const carrier = this.holder;
+    if (
+      !whistle &&
+      carrier &&
+      t.ice.includes(carrier) &&
+      this.ready(t, carrier) &&
+      !next.includes(carrier)
+    ) {
+      // A special-team rotation can change the slots in use.
+      let index = next.findIndex((p) => p.slot === carrier.slot);
+      if (index < 0) index = next.findIndex((p) => !p.on);
+      if (index >= 0) {
+        carrier.slot = next[index].slot;
+        next[index] = carrier;
+      }
+    }
     for (const p of t.ice)
       if (!next.includes(p)) {
         p.on = false;
@@ -916,7 +933,18 @@ export class LiveMatch {
     } else {
       if (!this.leaving.delete(t.goalie))
         Object.assign(t.goalie, { x: t.i ? 18 : -18, y: BENCH_Y, vx: 0, vy: 0 });
-      const extra = t.ice.find((p) => p.slot === 5);
+      let extra = t.ice.find((p) => p.slot === 5);
+      if (!whistle && extra && extra === this.holder && this.ready(t, extra)) {
+        // Return the goalie on time. A different skater leaves in the carrier's place.
+        const off = t.ice.find((p) => p !== extra && p.slot < 3) ?? t.ice.find((p) => p !== extra);
+        if (off) {
+          extra.slot = off.slot;
+          extra.fit = t.special || this.threes ? 1 : fit(extra.sheet.position, extra.slot);
+          off.slot = 5;
+          extra = off;
+          t.ice.sort((a, b) => a.slot - b.slot);
+        }
+      }
       if (extra) {
         t.ice = t.ice.filter((p) => p !== extra);
         extra.on = false;
@@ -1697,6 +1725,15 @@ export class LiveMatch {
     });
     if (p.goalie) t.wantGoalie = t.roster.find((q) => q.goalie && q !== p && !q.hurt)!;
   }
+  /** Check both pursuit and a potential passing partner arriving alongside. */
+  private alone(p: Skater, d: number, t: Team, foe: Team) {
+    const behind = (q: Skater) => {
+      const lead = (p.x - q.x) * d;
+      return lead > 5 && lead + (p.vx - q.vx) * d * AHEAD > 5;
+    };
+    return foe.ice.every(behind) && t.ice.every((q) => q === p || behind(q));
+  }
+
   private choose(p: Skater, t: Team, x: number) {
     const rng = this.rng,
       d = this.dir(p.i),
@@ -1847,7 +1884,7 @@ export class LiveMatch {
     // Nobody can go in while a teammate is still in the zone.
     const early = !inZone && t.ice.some((q) => q !== p && q.x * d > 25.5);
     const pp = (t.special === "pp" || t.pulled) && inZone;
-    let best: Skater | null = null,
+    let best: { player: Skater; at: XY } | null = null,
       top = -0.2;
     for (const q of t.ice) {
       if (q === p || q.down > this.tick) continue;
@@ -1895,11 +1932,40 @@ export class LiveMatch {
       v += (this.rng() - 0.5) * (pp ? 0.6 : 1.1) * vision;
       if (v > top) {
         top = v;
-        best = q;
+        best = { player: q, at };
       }
     }
     if (!best || top < 0.45 - press * 0.5) return false;
-    this.send(p, best, t, press);
+    // A trailing outlet can be wide open without offering a better chance.
+    // Compare the projected catch with a solo drive, after normal shot selection.
+    const x = p.x * d,
+      speed = p.vx * d;
+    if (
+      t.count === 5 &&
+      foe.count === 5 &&
+      !t.pulled &&
+      !foe.pulled &&
+      speed >= 15 &&
+      x > NET - 35 &&
+      x < NET - 8 &&
+      Math.abs(p.y + p.vy * AHEAD) <= 12 &&
+      Math.abs(p.y) <= Math.min(12, NET - x) &&
+      this.alone(p, d, t, foe)
+    ) {
+      if (
+        best.at.x * d < x - 4 &&
+        goalChance(netView(best.at, d)) <
+          goalChance({ ...netView(p, d), breakaway: true, pressure: press })
+      ) {
+        if (x >= NET - 20 && Math.abs(p.y) < 10) this.shoot(p, t, press, false);
+        else {
+          this.aim = [84, p.y * d * 0.35];
+        }
+        return true;
+      }
+    }
+
+    this.send(p, best.player, t, press);
     return true;
   }
   private send(p: Skater, q: Skater, t: Team, press: number) {

@@ -2,7 +2,7 @@
 
 Read `CLAUDE.md`. It applies to every agent. Skills are in `.claude/skills`, and `.agents/skills` points to them. After changing a skill run `node scripts/sync-skills.mjs`.
 
-Follow docs/TEAM_PLAN.md for ownership. jsim19 leads all remaining M and J sessions and releases. Michael is handling spot bug fixes only.
+Follow `docs/TEAM_PLAN.md` for current ownership and priorities. Codex exclusively handles #218 replay realism; Claude owns Michael’s UI and remaining coordinated tester work; jsim19 continues his assigned roadmap. Check the latest team plan and active branches before changing shared engine or UI interfaces.
 
 Follow the shared code map, asset-search boundaries, focused test strategy and concise handoff rules in `CLAUDE.md`; they apply to Codex, Claude and every child agent.
 
