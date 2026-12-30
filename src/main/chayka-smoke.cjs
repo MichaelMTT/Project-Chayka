@@ -77,6 +77,22 @@ module.exports.play = async (win) => {
      return seen.length`,
   );
   await step(
+    "payroll planner",
+    `await press("Contracts"); await press("Roster planner");
+     const outlook = document.querySelector("main .fx-panel");
+     const rows = outlook.querySelectorAll(".fx-list li");
+     if(rows.length !== 5) throw Error("Missing payroll seasons");
+     const choice = outlook.querySelector("select");
+     const before = rows[4].textContent;
+     choice.value = "High"; choice.dispatchEvent(new Event("change",{bubbles:true}));
+     await until("high cap scenario", () => rows[4].textContent !== before, 5000);
+     rows[4].querySelector("button").click();
+     await until("selected season", () => rows[4].querySelector("button").getAttribute("aria-pressed") === "true", 5000);
+     const page = document.querySelector("main");
+     if(page.scrollWidth > page.clientWidth + 2 || page.scrollHeight > page.clientHeight + 2) throw Error("Payroll planner overflows");
+     await press("Current payroll"); await press("Home"); return "ok"`,
+  );
+  await step(
     "filter the roster and trade partners",
     `await press("Roster"); await press("Players");
      const menu = () => [...document.querySelectorAll("main select")].filter(s=>s.querySelector('option[value="LW"]'));
