@@ -7,6 +7,7 @@ import type { Identity, LocalTeam, OpeningPlayer } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
 import { scheduleAffiliates } from "./affiliate.mts";
 import {
+  activeRosters,
   addDays,
   ageOn,
   bell,
@@ -125,13 +126,15 @@ export function makeSchedule(
       lap = Math.floor(r / (n - 1));
     const ring = [order[0], ...order.slice(1).map((_, i, rest) => rest[(i + k) % (n - 1)])];
     const day = Math.floor((r * span) / games);
+    const first = addDays(open, day);
+    const second = span / games >= 2 ? addDays(open, day + 1) : first;
     for (let i = 0; i < n / 2; i++) {
       const a = ring[i],
         b = ring[n - 1 - i];
       const flip = (i === 0 ? k : i) % 2 === lap % 2;
       const [home, away] = flip ? [b, a] : [a, b];
       // Half of each round is a day later so most days have games.
-      const date = addDays(open, day + (span / games >= 2 ? (i + r) % 2 : 0));
+      const date = (i + r) % 2 ? second : first;
       out.push({ id: `${year}-${r + 1}-${home}-${away}`, date, home, away });
     }
   }
@@ -249,10 +252,17 @@ export function makeContract(l: { rng: number }, p: Player, age: number, c: Pick
     entry: false,
   };
 }
+/** Score each player once. Ties keep the incoming order, including for jersey numbers. */
+function byRating<T>(players: T[], rate: (p: T) => number) {
+  return players
+    .map((p) => ({ p, score: rate(p) }))
+    .sort((a, b) => b.score - a.score)
+    .map(({ p }) => p);
+}
 /** Gives everyone in a club a different number. */
 export function fixNumbers(l: { rng: number }, players: Player[], reserved: number[] = []) {
   const used = new Set(reserved);
-  for (const p of [...players].sort((a, b) => overall(b) - overall(a))) {
+  for (const p of byRating(players, overall)) {
     while (used.has(p.number) || p.number < 1 || p.number > 98) p.number = between(l, 2, 98);
     used.add(p.number);
   }
@@ -465,6 +475,7 @@ export function createLeague(
   l.user = user;
   for (const [i, club] of clubs.entries()) {
     const local = teams?.[i];
+    const organization: Player[] = [];
     const tilt = bell(l) * 1.1;
     club.plan = tilt > 1 ? "Contending" : tilt < -1.2 ? "Rebuilding" : "Building";
     if (current) {
@@ -512,16 +523,15 @@ export function createLeague(
         p.contract!.openingHit = salary;
       }
       l.players[p.id] = p;
+      organization.push(p);
       return p;
     };
     if (local) {
       // Fill the 20 required positions first, then scratches. Keep each player's actual position.
       const rated = local.players.every((p) => p.ratings);
-      const remaining = [...local.players];
-      if (rated)
-        remaining.sort(
-          (a, b) => overallAs(b.ratings!, b.position) - overallAs(a.ratings!, a.position),
-        );
+      const remaining = rated
+        ? byRating(local.players, (p) => overallAs(p.ratings!, p.position))
+        : [...local.players];
       const unit = (pos: Position) => (pos === "G" ? "G" : pos.endsWith("D") ? "D" : "F");
       let active = 0;
       for (const [[slot], list] of lineup)
@@ -571,10 +581,7 @@ export function createLeague(
             "club",
           );
     if (current) {
-      fixNumbers(
-        l,
-        Object.values(l.players).filter((p) => p.clubId === club.id),
-      );
+      fixNumbers(l, organization);
       continue;
     }
     const reserves: Player[] = [];
@@ -601,11 +608,7 @@ export function createLeague(
         reserves,
         local.players.map((p) => p.number),
       );
-    else
-      fixNumbers(
-        l,
-        Object.values(l.players).filter((p) => p.clubId === club.id),
-      );
+    else fixNumbers(l, organization);
   }
   for (let i = 0; i < config.clubs * 3; i++) {
     const p = makePlayer(
@@ -655,6 +658,7 @@ export function finishLeague(l: League, supplied = false, current = false) {
       if (quality(p) >= rated.leading && ageOn(p.birth, l.date) >= 27 && trait(p.id, 53) < 0.5)
         p.contract.clause = makeClause(l, p, usualClause(p));
   }
+  const teams = activeRosters(l);
   for (const club of l.clubs) {
     for (const role of [
       "Head coach",
@@ -666,9 +670,7 @@ export function finishLeague(l: League, supplied = false, current = false) {
       "Trainer",
     ] as StaffRole[])
       l.staff.push(makeStaff(l, role, club.id));
-    const own = Object.values(l.players).filter(
-      (p) => p.clubId === club.id && p.status === "club" && p.contract,
-    );
+    const own = teams.get(club.id)!.filter((p) => p.contract);
     if (current) {
       // Keep published hits intact. Balance only the unexplained gap at creation,
       // so later roster changes still cost their full amount.

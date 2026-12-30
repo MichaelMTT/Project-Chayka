@@ -31,8 +31,11 @@ export const gained = (same: Player[], p: Player) => {
 };
 /** The whole lineup, for comparing a club before and after a move. Injuries are left out. */
 export function strength(l: League, clubId: string) {
+  return rosterStrength(roster(l, clubId));
+}
+export function rosterStrength(players: Player[]) {
   const by: Record<Kind, number[]> = { G: [], D: [], C: [], W: [] };
-  for (const p of roster(l, clubId)) by[group(p.position) as Kind].push(quality(p));
+  for (const p of players) by[group(p.position) as Kind].push(quality(p));
   return (Object.keys(by) as Kind[]).reduce((n, k) => n + sum(k, by[k]), 0);
 }
 /** Goals one percent of the cap has to bring before a free agent is worth it */
