@@ -39,7 +39,7 @@ export function LocalWorld({
       <div>
         {exit}
         <Empty>
-          No local competition has at least two matched teams. Check the team and player tables in
+          Each league needs at least two teams with rosters. Check the team and player tables in
           Settings.
         </Empty>
       </div>
