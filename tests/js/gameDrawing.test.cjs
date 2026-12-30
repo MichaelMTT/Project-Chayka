@@ -30,10 +30,10 @@ test("skaters on the way to the bench are told apart from those who play", async
       const real = [...game.leaving.keys()]
         .filter((p) => !game.teams[p.i].ice.includes(p) && game.teams[p.i].goalie !== p)
         .map((p) => p.id);
-      // A goalie who left for an extra skater is the club's goalie and still on the way.
+      // A live exit can last only one frame after the bench exchange.
       for (const t of game.teams)
-        if (t.pulled && game.leaving.has(t.goalie)) {
-          real.push(t.goalie.id);
+        if (t.pulled) {
+          if (game.leaving.has(t.goalie)) real.push(t.goalie.id);
           pulled++;
         }
       const found = leaving(

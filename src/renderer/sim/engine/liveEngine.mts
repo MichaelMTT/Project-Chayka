@@ -22,7 +22,7 @@ import {
 const info: EngineInfo = {
   id: "blue-line-live",
   name: "Blue Line Live",
-  version: "0.25.0",
+  version: "0.27.0",
   contract: CONTRACT_VERSION,
   preview: false,
   models: ["matching", "instruction", "tactics", "lines", "goalie", "empty-net", "timeout"],
@@ -152,6 +152,11 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
           break;
         case "empty-net":
           game.setNet(i, !!command.pulled);
+          if (game.teams[i].netOrder !== undefined)
+            receipt.applies =
+              !command.pulled && game.period > 3 && !setup.rules.playoff
+                ? "next whistle"
+                : "next change";
           break;
         case "timeout":
           later(game.callTimeout(i));

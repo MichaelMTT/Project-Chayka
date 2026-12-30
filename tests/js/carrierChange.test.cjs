@@ -47,24 +47,26 @@ for (const [seed, time, id, side] of [
     assert.ok(after.onIce.slice(start, start + 6).includes(id));
   });
 }
-test("a returning goalie replaces a free skater when the extra attacker carries", async () => {
+test("a live goalie return waits for the extra attacker to release the puck", async () => {
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
   const match = new LiveMatch(await setup(7002), true);
-  match.phase = "play";
   match.setNet(0, true);
+  match.phase = "play";
   const team = match.teams[0];
   const carrier = team.ice.find((p) => p.slot === 5);
   assert.ok(carrier);
   match.holder = carrier;
   match.setNet(0, false);
   assert.equal(match.holder, carrier);
-  assert.equal(team.pulled, false);
-  assert.equal(team.ice.length, 5);
+  Object.assign(carrier, { x: -18, y: -41, vy: 0 });
+  match.exchangeNet(team, false);
+  assert.equal(team.pulled, true);
+  assert.equal(team.ice.length, 6);
   assert.deepEqual(
     team.ice.map((p) => p.slot),
-    [0, 1, 2, 3, 4],
+    [0, 1, 2, 3, 4, 5],
   );
   assert.ok(team.ice.includes(carrier));
   assert.equal(match.leaving.has(carrier), false);
-  assert.equal(team.roster.filter((p) => !p.goalie && p.on).length, 5);
+  assert.equal(team.roster.filter((p) => !p.goalie && p.on).length, 6);
 });

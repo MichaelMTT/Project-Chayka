@@ -208,6 +208,9 @@ type Team = {
   turn: number;
   goalie: Skater;
   pulled: boolean;
+  // Requested membership. The outgoing player remains active until the exchange.
+  netOrder?: boolean;
+  icingLock?: boolean;
   /** The extra-attacker unit is out, or on its way */
   six: boolean;
   manualNet: boolean;
@@ -941,58 +944,93 @@ export class LiveMatch {
       else if (defence) this.deploy(t, false, "defence");
     }
   }
-  private pull(t: Team, on: boolean, whistle: boolean) {
-    if (t.pulled === on) return;
+  private requestNet(t: Team, on: boolean) {
+    if (t.pulled === on) {
+      if (t.netOrder && !on) this.tend(t, this.dir(t.i));
+      t.netOrder = undefined;
+      return;
+    }
     this.routes.clear();
+    t.netOrder = on;
+    if (this.phase === "dead" && !(on && t.icingLock)) this.exchangeNet(t, true);
+  }
+  private goalieGate(t: Team) {
+    return t.i ? 18 : -18;
+  }
+  private uncovered(t: Team) {
+    // A goalie travelling between the bench and crease cannot save from centre ice.
+    return t.pulled || length(t.goalie.x + NET * this.dir(t.i), t.goalie.y) > 9;
+  }
+  private returnSkater(t: Team) {
+    if (t.netOrder !== false || (this.period > 3 && !this.setup.rules.playoff)) return;
+    return t.ice.find((p) => p.slot === 5 && !this.involved(p));
+  }
+  private exchangeNet(t: Team, whistle: boolean) {
+    const on = t.netOrder;
+    if (on === undefined) return;
+    if (on === t.pulled) {
+      t.netOrder = undefined;
+      return;
+    }
+    const extra = t.ice.find((p) => p.slot === 5);
+    if (!whistle) {
+      const off = on ? t.goalie : this.returnSkater(t);
+      if (
+        !off ||
+        (!on && this.leaving.has(t.goalie)) ||
+        off.down > this.tick ||
+        off.busy > this.tick ||
+        off.vy > 0 ||
+        length(off.x - this.goalieGate(t), off.y + 42.5) > 5 ||
+        gap(off, this.puck) < REACH ||
+        (this.flight?.kind === "shot" && this.flight.keeper === off)
+      )
+        return;
+      if (on && !t.roster.some((p) => this.ready(t, p) && !p.on && !this.leaving.has(p))) return;
+    }
+    t.netOrder = undefined;
+    this.routes.clear();
+    this.dirty = true;
     t.pulled = on;
     if (on) {
       this.leaving.set(t.goalie, this.tick + 80);
       if (whistle) this.deploy(t, true);
-      else if (t.ice.length < 6) {
+      else {
         const fresh = this.sixOut(t, t.count)
           ? [...t.lines.extra!].reverse().map((id) => t.byId.get(id)!)
           : [];
-        this.join(
-          t,
-          fresh.find((p) => this.ready(t, p) && !p.on),
-          5,
-          true,
-        );
+        const available = (p: Skater) => this.ready(t, p) && !p.on && !this.leaving.has(p);
+        this.join(t, fresh.find(available), 5, true);
       }
     } else {
       if (!this.leaving.delete(t.goalie))
-        Object.assign(t.goalie, { x: t.i ? 18 : -18, y: BENCH_Y, vx: 0, vy: 0 });
-      let extra = t.ice.find((p) => p.slot === 5);
-      if (!whistle && extra && extra === this.holder && this.ready(t, extra)) {
-        // Return the goalie on time. A different skater leaves in the carrier's place.
-        const off = t.ice.find((p) => p !== extra && p.slot < 3) ?? t.ice.find((p) => p !== extra);
-        if (off) {
-          extra.slot = off.slot;
-          extra.fit = t.special || this.threes ? 1 : fit(extra.sheet.position, extra.slot);
-          off.slot = 5;
-          extra = off;
-          t.ice.sort((a, b) => a.slot - b.slot);
-        }
-      }
+        Object.assign(t.goalie, { x: this.goalieGate(t), y: BENCH_Y, vx: 0, vy: 0 });
+      t.six = false;
       if (extra) {
         t.ice = t.ice.filter((p) => p !== extra);
         extra.on = false;
         this.leaving.set(extra, this.tick + 60);
-        if (this.holder === extra) this.lose("loose puck");
       }
+      this.tend(t, this.dir(t.i));
     }
     this.emit(
       "goalie-change",
       t.goalie,
       on
         ? `${this.name(t.goalie)} leaves for an extra attacker.`
-        : `${this.name(t.goalie)} is back in goal.`,
+        : `${this.name(t.goalie)} returns to the ice.`,
       { importance: 1 },
     );
   }
   private swapGoalie(t: Team, p: Skater) {
+    t.netOrder = undefined;
+    if (t.pulled) {
+      t.goalie = p;
+      this.requestNet(t, false);
+      return;
+    }
     if (p === t.goalie) return;
-    if (!t.pulled) this.leaving.set(t.goalie, this.tick + 80);
+    this.leaving.set(t.goalie, this.tick + 80);
     Object.assign(p, { x: t.i ? 18 : -18, y: BENCH_Y, vx: 0, vy: 0 });
     this.leaving.delete(p);
     t.goalie = p;
@@ -1052,7 +1090,7 @@ export class LiveMatch {
     const t = this.teams[i];
     if (this.phase === "shootout") throw Error("The shootout has started.");
     t.manualNet = true;
-    this.pull(t, on, this.phase === "dead");
+    this.requestNet(t, on);
   }
   callTimeout(i: number) {
     this.dirty = true;
@@ -1113,7 +1151,15 @@ export class LiveMatch {
     this.puck.vx = this.puck.vy = 0;
     this.dead = { left: Math.round(seconds * TICKS), spot, party };
     if (this.called) this.serve();
-    for (const t of this.teams) this.orders(t);
+    for (const t of this.teams) {
+      t.icingLock = t.noChange;
+      this.orders(t);
+      if (!t.manualNet && t.netOrder && t.score >= this.teams[1 - t.i].score)
+        t.netOrder = undefined;
+      if (t.icingLock && t.netOrder === true) {
+        if (!t.manualNet) t.netOrder = undefined;
+      } else this.exchangeNet(t, true);
+    }
     this.bench();
     // The visitors change first and the home club answers.
     this.rotate(this.teams[1], true);
@@ -1200,8 +1246,7 @@ export class LiveMatch {
       t.plan = this.period === 3 ? planFor(diff, left * (1.25 - t.staff.coach / 240)) : "normal";
       if (t.adapts && !this.threes) this.adapt(t, diff, left + (3 - this.period) * 1200);
       if (t.manualNet || t.tactics.emptyNet !== "Assistant decides") continue;
-      if (t.pulled && (diff >= 0 || diff < -3 || this.period !== 3))
-        this.pull(t, false, this.phase === "dead");
+      if (t.pulled && (diff >= 0 || diff < -3 || this.period !== 3)) this.requestNet(t, false);
     }
   }
   /** A bench that reads the game goes to another system, or back to its own. */
@@ -1230,7 +1275,13 @@ export class LiveMatch {
     });
   }
   private maybePull(t: Team) {
-    if (t.pulled || t.manualNet || this.period !== 3 || t.tactics.emptyNet !== "Assistant decides")
+    if (
+      t.pulled ||
+      t.netOrder ||
+      t.manualNet ||
+      this.period !== 3 ||
+      t.tactics.emptyNet !== "Assistant decides"
+    )
       return;
     const diff = t.score - this.teams[1 - t.i].score,
       left = this.clock / TICKS;
@@ -1243,9 +1294,10 @@ export class LiveMatch {
             ? 80
             : 0;
     if (left < at && this.holder?.i === t.i && this.puck.x * this.dir(t.i) > -10)
-      this.pull(t, true, false);
+      this.requestNet(t, true);
   }
   private drop() {
+    for (const t of this.teams) t.icingLock = false;
     const [a, b] = this.teams.map((t) => this.taker(t));
     const { spot } = this.dead;
     this.phase = "play";
@@ -2151,9 +2203,9 @@ export class LiveMatch {
     const d = this.dir(p.i),
       foe = this.teams[1 - p.i],
       view = netView(p, d);
-    if (view.distance > 68 && !foe.pulled) return false;
+    if (view.distance > 68 && !this.uncovered(foe)) return false;
     // From the far half a miss is icing, so a club brings the puck out first.
-    const value = foe.pulled
+    const value = this.uncovered(foe)
       ? view.distance > 88
         ? 0
         : openNet(view) * 0.2
@@ -2282,7 +2334,7 @@ export class LiveMatch {
     const rng = this.rng,
       d = this.dir(p.i),
       foe = this.teams[1 - p.i],
-      keeper = foe.pulled ? undefined : foe.goalie;
+      keeper = this.uncovered(foe) ? undefined : foe.goalie;
     const rebound = this.tick < this.rebound;
     const from = { x: this.puck.x, y: this.puck.y };
     const goal = { x: NET * d, y: 0 };
@@ -2653,7 +2705,7 @@ export class LiveMatch {
   private goalieHandles(speed: number) {
     const { puck, rng } = this;
     for (const t of this.teams) {
-      if (t.pulled) continue;
+      if (t.pulled || t.netOrder === true) continue;
       const d = this.dir(t.i),
         x = puck.x * d;
       if (x > -76 || gap(t.goalie, puck) > (x < -89 ? 14 : 6)) continue;
@@ -3003,8 +3055,11 @@ export class LiveMatch {
     let n = 0;
     for (const t of this.teams) {
       const route = this.routes.get(t)?.[0];
+      const returning = this.returnSkater(t);
       for (const p of t.ice) {
-        if (route?.off === p && !this.involved(p)) this.go(p, gate(p.i, p.slot), BENCH_Y, 0.95);
+        if (p === returning) this.go(p, this.goalieGate(t), BENCH_Y, 0.95);
+        else if (route?.off === p && !this.involved(p))
+          this.go(p, gate(p.i, p.slot), BENCH_Y, 0.95);
         this.push(
           p,
           p.speed * (0.84 + p.energy * 0.0016) * (p === this.holder ? 0.95 : 1),
@@ -3018,7 +3073,15 @@ export class LiveMatch {
         );
         crowd[n++] = p;
       }
-      if (!t.pulled) this.push(t.goalie, 13, 34);
+      if (!t.pulled) {
+        const leaving =
+          t.netOrder === true &&
+          this.phase === "play" &&
+          !(this.flight?.kind === "shot" && this.flight.keeper === t.goalie);
+        if (leaving) this.go(t.goalie, this.goalieGate(t), BENCH_Y, 0.9);
+        const travelling = leaving || this.uncovered(t);
+        this.push(t.goalie, travelling ? t.goalie.speed : 13, travelling ? 19 : 34);
+      }
     }
     // Nobody skates through anybody.
     for (let i = 1; i < n; i++) {
@@ -3203,6 +3266,7 @@ export class LiveMatch {
     this.finishCheck();
     if (this.phase !== "play") return;
     if (this.routes.size) this.exchange();
+    for (const t of this.teams) if (t.netOrder !== undefined) this.exchangeNet(t, false);
     if (this.tick % 5 === 0) this.changeOnTheFly();
     if (this.tick % 300 === 0) this.bench();
     if (this.clock <= 0) this.buzzer();
@@ -3217,7 +3281,9 @@ export class LiveMatch {
     const named = !!p && this.ready(t, p) && !p.on,
       boxed = named && !bench;
     if (!named) {
-      const free = t.roster.filter((q) => this.ready(t, q) && !q.on);
+      const free = t.roster.filter(
+        (q) => this.ready(t, q) && !q.on && (!bench || !this.leaving.has(q)),
+      );
       if (!free.length) return;
       const score = (q: Skater) =>
         q.energy +
@@ -3329,6 +3395,7 @@ export class LiveMatch {
       this.maybePull(t);
       if (this.phase !== "play") return;
       if (t.ice.some((p) => p.hurt)) this.deploy(t, false);
+      if (t.netOrder !== undefined) continue;
       if (this.routes.has(t) || (!t.pulled && !this.teams[1 - t.i].pulled && !this.safeChange(t)))
         continue;
       const x = this.puck.x * this.dir(t.i),
@@ -3397,6 +3464,7 @@ export class LiveMatch {
     this.clock = this.period > 3 && !playoff ? OVERTIME : PERIOD;
     for (const row of this.byPeriod) row.push(0);
     for (const t of this.teams) {
+      if (!t.manualNet) t.netOrder = undefined;
       t.pulled = t.pulled && t.manualNet;
       t.plan = "normal";
       for (const p of t.roster) p.energy = Math.min(p.top, p.energy + 60);
