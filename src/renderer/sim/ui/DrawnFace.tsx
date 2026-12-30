@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Portrait } from "../franchise/people.mts";
 import { canDraw, face, keyOf, pose, ready, sizes, type Size } from "../heads/studio";
 
@@ -68,16 +60,13 @@ export function DrawnFace({
   );
 }
 
-/** The head in the editor. Drag it, or use the arrow keys, to look at it from the side. */
-export function TurningHead({ of, label }: { of: Portrait; label: string }) {
+/** Full-size headshot. The aspect ratio follows the available space in the editor. */
+export function CoachPortrait({ of }: { of: Portrait }) {
   const ref = useRef<HTMLCanvasElement>(null),
     box = useRef<HTMLDivElement>(null),
-    held = useRef<{ x: number; from: number } | null>(null),
-    [turn, setTurn] = useState(0),
     [room, setRoom] = useState([0, 0]),
     [ok, setOk] = useState(canDraw);
-  const key = keyOf(of),
-    limit = (n: number) => Math.max(-3.1, Math.min(3.1, n));
+  const key = keyOf(of);
   useEffect(() => {
     const seen = new ResizeObserver(([e]) =>
       setRoom([Math.round(e.contentRect.width), Math.round(e.contentRect.height)]),
@@ -94,7 +83,11 @@ export function TurningHead({ of, label }: { of: Portrait; label: string }) {
     }
     return pose(
       of,
-      { width: Math.round(w * k), height: Math.round(h * k), turn, close: 1.055 },
+      {
+        width: Math.round(w * k),
+        height: Math.round(h * k),
+        close: Math.min(1.055, (w / h) * 1.59),
+      },
       (b) => {
         const c = ref.current;
         if (!b || !c) return setOk(canDraw());
@@ -106,39 +99,11 @@ export function TurningHead({ of, label }: { of: Portrait; label: string }) {
         b.close();
       },
     );
-  }, [key, turn, room[0], room[1]]);
-  const down = (e: PointerEvent) => {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      held.current = { x: e.clientX, from: turn };
-    },
-    move = (e: PointerEvent) => {
-      if (held.current) setTurn(limit(held.current.from - (e.clientX - held.current.x) / 130));
-    },
-    keys = (e: KeyboardEvent) => {
-      const by = { ArrowLeft: 0.25, ArrowRight: -0.25 }[e.key];
-      if (e.key === "Home") setTurn(0);
-      else if (by) setTurn(limit(turn + by));
-      else return;
-      e.preventDefault();
-    };
+  }, [key, room[0], room[1]]);
   return (
     <div className="ce-head" ref={box}>
       {ok ? (
-        <canvas
-          ref={ref}
-          tabIndex={0}
-          role="slider"
-          aria-label={label}
-          aria-valuemin={-180}
-          aria-valuemax={180}
-          aria-valuenow={Math.round((-turn * 180) / Math.PI)}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={() => (held.current = null)}
-          onPointerCancel={() => (held.current = null)}
-          onDoubleClick={() => setTurn(0)}
-          onKeyDown={keys}
-        />
+        <canvas ref={ref} role="img" aria-label="Coach portrait" />
       ) : (
         <p className="fx-empty">This computer cannot draw the head. Your choices are still kept.</p>
       )}

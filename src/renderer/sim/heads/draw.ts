@@ -35,7 +35,7 @@ export type Drawn = Figure & {
   trim: string;
   glasses?: string;
 };
-export type View = { width: number; height: number; turn?: number; tilt?: number; close?: number };
+export type View = { width: number; height: number; close?: number };
 
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
@@ -98,7 +98,6 @@ const kind = {
   hair: 8,
   beard: 9,
   glasses: 10,
-  lock: 11,
 };
 type Part = { kind: number; mesh: Mesh; tex?: string; tex2?: string; shells?: number };
 type Texture = { t: WebGLTexture; mean: V3 };
@@ -270,8 +269,6 @@ export class HeadPainter {
       });
     if (Math.max(...d.beard.length.slice(0, 3)) > 0.012)
       parts.push({ kind: kind.beard, mesh: this.patch(skin, true), shells: 24 });
-    const combed = locks(skin, d);
-    if (combed) parts.push({ kind: kind.lock, mesh: combed });
     if (d.glasses) parts.push({ kind: kind.glasses, mesh: spectacles(eye.places) });
     parts.push({ kind: kind.brow, mesh: m.wear(p, "brow" + d.brow), tex: "brow" + d.brow });
     parts.push({ kind: kind.lash, mesh: m.wear(p, "lash"), tex: "lash" });
@@ -288,14 +285,9 @@ export class HeadPainter {
       this.canvas.height = Hh;
     }
     const at: V3 = [0, middle[1] - 0.42, middle[2] - 0.75],
-      turn = view.turn ?? 0,
-      tilt = view.tilt ?? 0.02,
+      tilt = 0.02,
       far = 13 / (view.close ?? 1);
-    const cam: V3 = [
-      at[0] + Math.sin(turn) * Math.cos(tilt) * far,
-      at[1] + Math.sin(tilt) * far,
-      at[2] + Math.cos(turn) * Math.cos(tilt) * far,
-    ];
+    const cam: V3 = [at[0], at[1] + Math.sin(tilt) * far, at[2] + Math.cos(tilt) * far];
     const k = 1 / Math.tan(0.155),
       near = 3,
       end = 34,
@@ -321,7 +313,7 @@ export class HeadPainter {
         lookAt(cam, at),
       ),
       // the light stays with the viewer, as in a photo studio
-      ta = turn * 0.6 - 0.67,
+      ta = -0.74,
       sun = unit([Math.sin(ta), 0.72, Math.cos(ta)]),
       s = 3.4,
       L = times(
@@ -394,7 +386,7 @@ export class HeadPainter {
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(2, 4);
     for (const q of parts)
-      if (q.kind !== kind.lock && q.kind !== kind.lash && q.kind !== kind.brow) {
+      if (q.kind !== kind.lash && q.kind !== kind.brow) {
         load(q);
         paint(q, this.deep);
       }
@@ -406,7 +398,7 @@ export class HeadPainter {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const q of parts) {
       load(q);
-      const soft = q.kind === kind.brow || q.kind === kind.lash;
+      const soft = q.kind === kind.brow || q.kind === kind.lash || q.kind === kind.beard;
       if (!soft) paint(q, this.main, 0);
       if (soft || q.kind === kind.eye || q.kind === kind.piece) {
         gl.enable(gl.BLEND);
@@ -416,7 +408,7 @@ export class HeadPainter {
         gl.disable(gl.BLEND);
       }
     }
-    const done = this.canvas.transferToImageBitmap();
+    const done = locks(this.canvas.transferToImageBitmap(), skin, d, VP);
     const small = await createImageBitmap(done, {
       resizeWidth: view.width,
       resizeHeight: view.height,

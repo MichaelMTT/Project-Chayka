@@ -47,7 +47,7 @@ function fail() {
 }
 function next() {
   if (busy || broken) return;
-  // An editor drag or preset selection goes ahead of the thumbnail grid.
+  // An editor change goes ahead of the thumbnail grid.
   const at = queue.findIndex((w) => w.key.startsWith("pose"));
   const w = at < 0 ? queue.pop() : queue.splice(at, 1)[0];
   if (!w) return;
@@ -120,7 +120,7 @@ export function face(p: Portrait, size: Size, tell: (b: ImageBitmap | null) => v
     tell(b);
   });
 }
-let turn = 0;
+let requestId = 0;
 /** The head in the editor. Each picture is for one use, and is not kept. */
 export const pose = (p: Portrait, view: View, tell: (b: ImageBitmap | null) => void) =>
-  ask("pose" + ++turn, make(p), view, tell);
+  ask("pose" + ++requestId, make(p), view, tell);

@@ -26,7 +26,7 @@ import {
 } from "../franchise/look.mts";
 import { nations, person } from "../franchise/names.mts";
 import { Panel } from "./Layout";
-import { DrawnFace, TurningHead } from "./DrawnFace";
+import { DrawnFace, CoachPortrait } from "./DrawnFace";
 import { Crest, Pick, Tabs } from "./parts";
 
 const parts = ["Identity", "Head", "Face", "Hair", "Details"] as const;
@@ -362,7 +362,7 @@ export function CoachEditor({
     <div className="fx-grid ce">
       <section className="ce-stage" aria-label="Your coach" style={{ backgroundColor: club.field }}>
         <Crest club={club} size={420} />
-        <TurningHead of={of(look)} label="Turn the head" />
+        <CoachPortrait of={of(look)} />
         <div className="ce-plate">
           <strong>{c.name.trim() || "Your name"}</strong>
           <span>
@@ -376,7 +376,6 @@ export function CoachEditor({
           <button type="button" onClick={() => name(anyone(look.woman, c.nation), true)}>
             Random name
           </button>
-          <span className="fx-muted">Drag to turn</span>
         </div>
       </section>
       <Panel

@@ -4,7 +4,7 @@ December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is
 
 ## Isolated creator branch (#222)
 
-`astra/222-portrait-studio` preserves the UI branch at 79fa9e5 and the 53-file local creator checkpoint at 257fd45. The coach preview, generated portraits, exact-match audit and save/reload flow are working on this schema 14 base. Read [creator validation](docs/validation/222-portrait-studio.md) for checks, visual limits and the files to reconcile after AHL schema 15 validation. Keep the engine, replay and release work separate.
+`astra/222-portrait-studio` preserves the UI branch at 79fa9e5 and the 53-file local creator checkpoint at 257fd45. The front-facing coach preview, edited and generated portraits, league-by-league source audit and save/reload flow are working on this schema 14 base. Read [creator validation](docs/validation/222-portrait-studio.md) for checks, visual limits and the files to reconcile after AHL schema 15 validation. Keep the engine, replay and release work separate.
 
 ## Next for jsim19
 

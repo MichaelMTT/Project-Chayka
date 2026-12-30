@@ -2,7 +2,7 @@
  * Which real players of the art folder have a photo the game can show. It reads the same tables with the
  * same reader as the game, and only the picture files those tables name. Nothing is changed.
  *
- *   node scripts/portrait-audit.mjs <art folder> [--list] [--out report.json]
+ *   node scripts/portrait-audit.mjs <art folder> [--source] [--list] [--out report.json]
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,6 +14,7 @@ import {
   localTeams,
   looksFor,
   plain,
+  photoKey,
 } from "../src/renderer/sim/franchise/art.mts";
 import { createLeague, defaultConfig } from "../src/renderer/sim/franchise/create.mts";
 import { parseCsv } from "../src/renderer/sim/franchise/importer.mts";
@@ -63,7 +64,59 @@ export function lookAt(folder, file) {
     return e.code === "ENOENT" ? "missing file" : "unreadable file";
   }
 }
-export function audit(folder) {
+/** Count each complete name and birthday once per league, then once across the pack.
+ * Expose no names or paths. Even a non-playable row can be the source for an imported player. */
+export function sourceCoverage(rows, art, inspect) {
+  const named = new Map();
+  for (const r of rows) {
+    const id = photoKey(r);
+    if (!id || !r.portrait_file) continue;
+    if (!named.has(id)) named.set(id, new Set());
+    named.get(id).add(r.portrait_file);
+  }
+  const count = (list) => {
+    const result = {
+      rows: list.length,
+      identities: 0,
+      matched: 0,
+      unnamed: 0,
+      missing: 0,
+      ambiguous: 0,
+      invalid: 0,
+      incomplete: 0,
+    };
+    const people = new Set();
+    for (const r of list) {
+      const id = photoKey(r);
+      if (!id) {
+        result.incomplete++;
+        continue;
+      }
+      if (people.has(id)) continue;
+      people.add(id);
+      result.identities++;
+      const file = art.faces.get(id);
+      const candidates = named.get(id);
+      if (!file) {
+        if (!candidates) result.unnamed++;
+        else if ([...candidates].some((f) => !wellNamed(f))) result.invalid++;
+        else result.ambiguous++;
+        continue;
+      }
+      const check = inspect(file);
+      if (check === "ok") result.matched++;
+      else if (check === "missing file") result.missing++;
+      else result.invalid++;
+    }
+    return result;
+  };
+  const leagues = Map.groupBy(rows, (r) => r.league || "(unlabelled)");
+  return {
+    total: count(rows),
+    byLeague: Object.fromEntries([...leagues].map(([league, list]) => [league, count(list)])),
+  };
+}
+export function audit(folder, { source = false } = {}) {
   const tables = {};
   for (const n of names) {
     const file = path.join(folder, "data", n + ".csv");
@@ -92,10 +145,14 @@ export function audit(folder) {
   const people = Object.values(l.players);
   const real = people.filter((p) => p.real);
   const seen = new Map();
+  const inspect = (file) => {
+    if (!seen.has(file)) seen.set(file, lookAt(folder, file));
+    return seen.get(file);
+  };
   const players = real.map((p) => {
     const file = faceOf(art, p),
       id = plain(p.name) + p.birth;
-    if (file && !seen.has(file)) seen.set(file, lookAt(folder, file));
+    if (file) inspect(file);
     const candidates = named.get(id);
     const candidate = candidates?.values().next().value;
     const status =
@@ -105,15 +162,17 @@ export function audit(folder) {
           ? "photo of several people"
           : candidate && !wellNamed(candidate)
             ? "unsafe path"
-            : !file
-              ? births.has(plain(p.name)) && !births.get(plain(p.name)).has(p.birth)
-                ? "other birth date"
-                : births.has(plain(p.name))
-                  ? "no photo named"
-                  : "not in the table"
-              : seen.get(file) !== "ok"
-                ? seen.get(file)
-                : "photo";
+            : candidate && !file
+              ? "ambiguous identity"
+              : !file
+                ? births.has(plain(p.name)) && !births.get(plain(p.name)).has(p.birth)
+                  ? "other birth date"
+                  : births.has(plain(p.name))
+                    ? "no photo named"
+                    : "not in the table"
+                : seen.get(file) !== "ok"
+                  ? seen.get(file)
+                  : "photo";
     return {
       name: p.name,
       birth: p.birth,
@@ -135,6 +194,7 @@ export function audit(folder) {
   const used = new Set(players.map((p) => p.file).filter(Boolean));
   return {
     summary: {
+      ...(source && { source: sourceCoverage(rows, art, inspect) }),
       realPlayers: real.length,
       inventedPlayers: people.length - real.length,
       byStatus: players.reduce((o, p) => ({ ...o, [p.status]: (o[p.status] ?? 0) + 1 }), {}),
@@ -151,7 +211,7 @@ export function audit(folder) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [folder, ...rest] = process.argv.slice(2);
   if (!folder) throw Error("Name the art folder.");
-  const { summary, players } = audit(folder);
+  const { summary, players } = audit(folder, { source: rest.includes("--source") });
   const { byClub, ...top } = summary;
   console.log(JSON.stringify(top, null, 2));
   console.table(byClub);

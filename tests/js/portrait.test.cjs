@@ -105,3 +105,41 @@ test("#222 audit refuses unsafe, missing and damaged files", async (t) => {
   assert.equal(lookAt(dir, "missing.png"), "missing file");
   assert.equal(lookAt(dir, "../x.png"), "unsafe path");
 });
+test("#222 source audit separates league rows from exact matches and rejects incomplete identities", async () => {
+  const x = await load();
+  const { sourceCoverage } = await import("../../scripts/portrait-audit.mjs");
+  const fields = ["league", "game_id", "first_name", "last_name", "birth_date", "portrait_file"];
+  const lines = [
+    "AHL,1,Jo,Test,2000-01-01,p/1.png",
+    "AHL,1,Jo,Test,2000-01-01,p/1.png",
+    "International,1,Jo,Test,2000-01-01,",
+    "ECHL,2,Jo,Test,1999-01-01,p/2.png",
+    "ECHL,3,Jo,Test,1999-01-01,",
+    "AHL,4,Jo,Test,1999-02-29,p/4.png",
+    "AHL,5,,Test,1998-01-01,p/5.png",
+    "AHL,6,Kai,Test,1998-01-01,",
+    "AHL,7,Dee,Test,1998-01-01,p/7.png",
+    "AHL,8,Jay,Test,1998-01-01,p/8.png",
+  ];
+  const art = x.artFrom({ players: [fields.join(","), ...lines].join("\n") });
+  const rows = lines.map((line) =>
+    Object.fromEntries(line.split(",").map((v, i) => [fields[i], v])),
+  );
+  assert.equal(art.faces.size, 3);
+  const { total, byLeague } = sourceCoverage(rows, art, (file) =>
+    file === "p/1.png" ? "ok" : file === "p/7.png" ? "missing file" : "damaged file",
+  );
+  assert.deepEqual(total, {
+    rows: 10,
+    identities: 5,
+    matched: 1,
+    unnamed: 1,
+    missing: 1,
+    ambiguous: 1,
+    invalid: 1,
+    incomplete: 2,
+  });
+  assert.equal(byLeague.International.matched, 1);
+  assert.equal(byLeague.ECHL.ambiguous, 1);
+  assert.equal(byLeague.AHL.matched, 1);
+});

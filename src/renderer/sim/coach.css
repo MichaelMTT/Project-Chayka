@@ -168,15 +168,7 @@
 .ce-head canvas {
   width: 100%;
   height: 100%;
-  cursor: grab;
-  touch-action: none;
-}
-.ce-head canvas:active {
-  cursor: grabbing;
-}
-.ce-head canvas:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: -6px;
+  display: block;
 }
 .ce-plate {
   position: relative;
@@ -200,10 +192,6 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-.ce-tools span {
-  margin-left: auto;
-  color: #ffffffc9;
 }
 #root .ce-tools button {
   border: 0;
@@ -242,6 +230,7 @@
   gap: 0.45rem;
 }
 .ce-faces[data-big] {
+  max-width: 92vh;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 #root .ce-faces button {
