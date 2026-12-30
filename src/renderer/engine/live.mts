@@ -317,6 +317,8 @@ export class LiveMatch {
   private release: Release | null = null;
   private decide = 0;
   private aim: Spot = [0, 0];
+  // One route at a time per club. The current skater still plays and accrues ice time.
+  private routes = new Map<Team, { off: Skater; on: Skater; start: number }[]>();
   private leaving = new Map<Skater, number>();
   private called: {
     by: Skater;
@@ -680,6 +682,7 @@ export class LiveMatch {
   }
   /** Picks who should be on the ice and sends them over the boards. */
   private deploy(t: Team, whistle: boolean, only?: "forwards" | "defence") {
+    this.routes.delete(t);
     const foe = this.teams[1 - t.i];
     if (whistle) t.count = this.men(t.box.short, foe.box.short);
     const mine = t.count,
@@ -776,6 +779,23 @@ export class LiveMatch {
         carrier.slot = next[index].slot;
         next[index] = carrier;
       }
+    }
+    if (!whistle && only && this.evenChange() && next.length === 5) {
+      const outgoing = t.ice.filter((p) => !next.includes(p));
+      const incoming = next.filter((p) => !p.on);
+      // The deployment plan can move a retained skater to a different slot.
+      // Fill each vacated slot with a retiring skater until its replacement arrives.
+      const routes = incoming.map((on) => {
+        const index = outgoing.findIndex((p) => p.slot === on.slot);
+        const [off] = outgoing.splice(Math.max(0, index), 1);
+        off.slot = on.slot;
+        off.fit = fit(off.sheet.position, off.slot);
+        return { off, on, start: this.tick };
+      });
+      for (const p of next) p.fit = fit(p.sheet.position, p.slot);
+      t.ice.sort((a, b) => a.slot - b.slot);
+      if (routes.length) this.routes.set(t, routes);
+      return;
     }
     for (const p of t.ice)
       if (!next.includes(p)) {
@@ -915,6 +935,7 @@ export class LiveMatch {
   }
   private pull(t: Team, on: boolean, whistle: boolean) {
     if (t.pulled === on) return;
+    this.routes.clear();
     t.pulled = on;
     if (on) {
       this.leaving.set(t.goalie, this.tick + 80);
@@ -994,6 +1015,7 @@ export class LiveMatch {
   setLines(i: number, lines: Lines) {
     this.dirty = true;
     const t = this.teams[i];
+    this.routes.delete(t);
     t.lines = lines;
     this.planIce(t);
     t.fresh = true;
@@ -1068,6 +1090,7 @@ export class LiveMatch {
     this.stop(spot, seconds);
   }
   private stop(spot: XY, seconds: number, party?: Dead["party"]) {
+    this.routes.clear();
     this.phase = "dead";
     this.holder = null;
     this.flight = null;
@@ -2957,7 +2980,9 @@ export class LiveMatch {
     const { crowd } = this;
     let n = 0;
     for (const t of this.teams) {
+      const route = this.routes.get(t)?.[0];
       for (const p of t.ice) {
+        if (route?.off === p && !this.involved(p)) this.go(p, gate(p.i, p.slot), BENCH_Y, 0.95);
         this.push(
           p,
           p.speed * (0.84 + p.energy * 0.0016) * (p === this.holder ? 0.95 : 1),
@@ -3152,6 +3177,7 @@ export class LiveMatch {
     if (this.phase !== "play" || this.done) return;
     this.finishCheck();
     if (this.phase !== "play") return;
+    if (this.routes.size) this.exchange();
     if (this.tick % 5 === 0) this.changeOnTheFly();
     if (this.tick % 300 === 0) this.bench();
     if (this.clock <= 0) this.buzzer();
@@ -3205,11 +3231,81 @@ export class LiveMatch {
       return;
     }
   }
+  private evenChange() {
+    return (
+      !this.threes &&
+      !this.fours &&
+      this.teams.every(
+        (t) =>
+          t.count === 5 &&
+          !t.pulled &&
+          !t.special &&
+          t.ice.length === 5 &&
+          !t.ice.some((p) => p.hurt),
+      )
+    );
+  }
+  private involved(p: Skater) {
+    return this.holder === p || (this.flight?.kind === "pass" && this.flight.to === p);
+  }
+  private exchange() {
+    if (!this.evenChange()) return this.routes.clear();
+    for (const [t, queue] of this.routes) {
+      const { off, on, start } = queue[0];
+      // Abandon an interrupted approach. Never force a swap at a timeout.
+      if (
+        !this.ready(t, on) ||
+        on.on ||
+        !this.ready(t, off) ||
+        this.involved(off) ||
+        this.tick - start > 8 * TICKS
+      ) {
+        this.routes.delete(t);
+        continue;
+      }
+      const x = gate(t.i, off.slot);
+      if (
+        // A fresh skater crossing the gate on the way out must turn back first.
+        off.vy > 0 ||
+        length(off.x - x, off.y + 42.5) > 5 ||
+        off.busy > this.tick ||
+        off.down > this.tick ||
+        gap(off, this.puck) < REACH ||
+        this.leaving.has(on)
+      )
+        continue;
+      off.on = false;
+      this.leaving.set(off, this.tick + 60);
+      Object.assign(on, {
+        on: true,
+        shiftStart: this.tick,
+        down: 0,
+        busy: 0,
+        x,
+        y: BENCH_Y,
+        vx: 0,
+        vy: 8,
+        tx: x,
+        ty: BENCH_Y + 8,
+      });
+      t.ice[t.ice.indexOf(off)] = on;
+      queue.shift();
+      if (queue.length) queue[0].start = this.tick;
+      else {
+        this.routes.delete(t);
+        if (t.fresh) {
+          t.fresh = false;
+          this.emit("coaching", null, "New lines are out.", { side: t.side });
+        }
+      }
+    }
+  }
   private changeOnTheFly() {
     for (const t of this.teams) {
       this.maybePull(t);
       if (this.phase !== "play") return;
       if (t.ice.some((p) => p.hurt)) this.deploy(t, false);
+      if (this.routes.has(t)) continue;
       const x = this.puck.x * this.dir(t.i),
         mine = this.with === t.side;
       // Safe with the puck out of our end, or cleared down the ice.
@@ -3243,6 +3339,7 @@ export class LiveMatch {
     this.deploy(t, false, group);
   }
   private buzzer() {
+    this.routes.clear();
     const { playoff } = this.setup.rules;
     const level = this.teams[0].score === this.teams[1].score;
     this.clock = 0;

@@ -23,10 +23,13 @@ test("compare the same solo rush decisions before seeded games diverge", async (
   ]) {
     const match = new LiveMatch({ ...structuredClone(input), seed }, false);
     match.setTactics(0, { ...input.teams[0].tactics, entry });
+    // Reproduce the historical instant line changes up to this decision too.
+    match.deploy = Prior.prototype.deploy;
     match.pass = Prior.prototype.pass;
     match.run(tick - 1, () => {});
     assert.equal(match.holder.id, id);
     const d = match.dir(match.holder.i);
+    delete match.deploy;
     delete match.pass;
     match.run(tick, () => {});
     assert.equal(match.flight?.kind ?? "carry", expected, id);
