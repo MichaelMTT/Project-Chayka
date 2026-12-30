@@ -325,9 +325,12 @@ export function beforeRecords(l: League, game: Game, r: MatchReport) {
     b.events.length = Math.min(b.events.length, 256);
     const mine = headlines(events.filter((e) => e.clubId === l.user));
     if (mine.length) {
-      // As for development letters, leave serial (future player and trade IDs) untouched.
+      // Reserve a boundary for each record notice, leaving 255 plan-letter IDs
+      // between notices. A development review must not change the next record ID
+      // or advance the career serial that determines future player and trade IDs.
+      const latest = Math.max(l.serial, l.news[0]?.id ?? 0);
       l.news.unshift({
-        id: Math.max(l.serial, l.news[0]?.id ?? 0) + 1 / 65536,
+        id: (Math.floor(latest * 256) + 1) / 256,
         date: game.date,
         kind: "Club",
         title: mine.some((e) => e.kind === "milestone") ? "Career milestone" : "In the record book",

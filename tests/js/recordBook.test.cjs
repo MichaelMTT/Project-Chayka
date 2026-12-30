@@ -215,3 +215,34 @@ test("499 plus two goals clears a 500 franchise and league high in one official 
   damaged.recordBook.current = { bad: null };
   assert.throws(() => x.checkLeague(damaged), /record book/);
 });
+
+test("record notices keep their IDs across optional plan letters without consuming career IDs", async () => {
+  const run = async (plans) => {
+    const { l, x, p, q, home, play } = await fixture();
+    p.career.push({ ...x.blank(l.season - 1, false, home), gp: 99, g: 50, a: 49 });
+    l.history.push({ year: l.season - 1 });
+    const serial = l.serial;
+    const ids = [];
+    for (const [player, goals] of [
+      [p, 3],
+      [q, 3],
+      [q, 4],
+    ]) {
+      if (plans)
+        l.news.unshift({
+          id: Math.max(serial, l.news[0]?.id ?? 0) + 1 / 65536,
+          date: l.date,
+          kind: "Club",
+          title: "Review",
+          body: "Development",
+        });
+      const prior = l.news[0]?.id ?? serial;
+      play(player, goals);
+      assert.ok(l.news[0].id > prior && l.news[0].id < serial + 1);
+      ids.push(l.news[0].id);
+    }
+    assert.equal(l.serial, serial);
+    return ids;
+  };
+  assert.deepEqual(await run(true), await run(false));
+});
