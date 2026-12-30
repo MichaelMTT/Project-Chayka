@@ -191,6 +191,11 @@ module.exports.play = async (win) => {
      if(positions().length!==before.length) throw Error("Reset positions");
      await press("Trades"); await press("Build trade");
      const assets=()=>document.querySelectorAll(".fx-assets");
+     const compare=assets()[1].querySelector(".trade-fit");
+     compare.focus();compare.click();await wait(120);
+     if (!document.querySelector(".trade-player-info[open]"))throw Error("Missing system fit review");
+     document.querySelector(".trade-player-info button").click();await wait(120);
+     if(document.activeElement!==compare||assets()[1].querySelector(":checked"))throw Error("Review changed the offer or lost focus");
      assets()[0].querySelector("input").click();await wait(90);
      await choose(menu()[0],"D");await choose(menu()[1],"G");
      if(menu()[0].value!=="D"||!assets()[0].querySelector(":checked")||!assets()[1].querySelector("input")||
