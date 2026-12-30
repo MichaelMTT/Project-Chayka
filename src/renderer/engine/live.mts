@@ -310,6 +310,7 @@ export class LiveMatch {
   done = false;
   finish: Finish = "REG";
   phase: "dead" | "play" | "shootout" = "dead";
+  private readonly adjustments: NonNullable<PressureTrace["adjustments"]> = [];
   private readonly extraChecks: PressureTrace["assignments"] = [];
   events: MatchEvent[] = [];
   frames: Frame[] = [];
@@ -585,7 +586,11 @@ export class LiveMatch {
     return {
       matchId: this.setup.matchId,
       engine: structuredClone(info),
-      pressureTrace: { version: 1, assignments: structuredClone(this.extraChecks) },
+      pressureTrace: {
+        version: 1,
+        assignments: structuredClone(this.extraChecks),
+        ...(this.adjustments.length && { adjustments: structuredClone(this.adjustments) }),
+      },
       slotTime: {
         version: 1,
         players: Object.fromEntries(
@@ -1227,10 +1232,9 @@ export class LiveMatch {
   }
   /** A bench that reads the game goes to another system, or back to its own. */
   private adapt(t: Team, diff: number, left: number) {
-    const now = {
-      ...t.own,
-      ...answer(t.own, this.teams[1 - t.i].tactics, { robbed: t.robbed, diff, left }),
-    };
+    const foe = this.teams[1 - t.i].tactics;
+    const response = answer(t.own, foe, { robbed: t.robbed, diff, left });
+    const now = { ...t.own, ...response };
     const was = t.tactics;
     if (
       now.forecheck === was.forecheck &&
@@ -1238,6 +1242,22 @@ export class LiveMatch {
       now.shooting === was.shooting
     )
       return;
+    // Record only new decisions, never a return to the requested system.
+    const reverse = response?.breakout === "Reverse" && was.breakout !== now.breakout;
+    const forecheck = response?.forecheck && was.forecheck !== now.forecheck;
+    const shooting = response?.shooting && was.shooting !== now.shooting;
+    if (reverse || forecheck || shooting) {
+      this.adjustments.push({
+        side: t.side,
+        t: this.time,
+        period: this.period,
+        clock: this.clock / TICKS,
+        score: this.teams.map((u) => u.score),
+        ...(reverse && { reverse: { opponent: foe.forecheck, takeaways: t.robbed } }),
+        ...(forecheck && { forecheck: now.forecheck }),
+        ...(shooting && { shooting: now.shooting }),
+      });
+    }
     t.tactics = now;
     const said = [
       now.forecheck !== was.forecheck && `${now.forecheck} forecheck`,

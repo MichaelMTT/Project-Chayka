@@ -10,6 +10,39 @@ export function pressureNote(
 ): string | null {
   const trace = report?.pressureTrace;
   if (report?.matchId !== setup.matchId || trace?.version !== 1) return null;
+  const i = sideIndex(side);
+  const notes: string[] = [];
+  const decisions = trace.adjustments?.filter((row) => row.side === side) ?? [];
+  const context = (row: (typeof decisions)[number]) =>
+    `With ${clock(row.clock)} left in period ${row.period} (${row.score[i]}-${row.score[1 - i]})`;
+  const change = decisions.find((row) => row.reverse);
+  if (change?.reverse) {
+    const { opponent, takeaways } = change.reverse;
+    notes.push(
+      `${context(change)}, your bench switched to a reverse breakout against the ${opponent} forecheck after counting ${takeaways} defensive-zone losses that period.`,
+    );
+  }
+  const scored = decisions.find((row) => row.forecheck || row.shooting);
+  if (scored) {
+    const order = [
+      scored.forecheck && `a ${scored.forecheck} forecheck`,
+      scored.shooting && "more shots",
+    ]
+      .filter(Boolean)
+      .join(" and ");
+    const goal = scored.score[i] > scored.score[1 - i] ? "protect the lead" : "chase the game";
+    notes.push(`${context(scored)}, your bench called for ${order} to ${goal}.`);
+  }
+  const pressure = checkerNote(setup, trace, side);
+  if (pressure) notes.push(pressure);
+  return notes.join(" ") || null;
+}
+
+function checkerNote(
+  setup: MatchSetup,
+  trace: NonNullable<MatchReport["pressureTrace"]>,
+  side: Side,
+) {
   const a = trace.assignments.find((row) => row.side === side);
   if (!a || a.reason !== "trailing-late" || a.period !== 3) return null;
   const i = sideIndex(side),

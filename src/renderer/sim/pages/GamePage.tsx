@@ -82,7 +82,17 @@ function Feedback({ match, side }: { match: MatchController; side: "home" | "awa
     : "minmax(0,1fr) minmax(0,1fr)";
   return (
     <Grid rows={rows}>
-      {pressure && <Panel title="Late pressure">{pressure}</Panel>}
+      {pressure && (
+        <Panel
+          title={
+            match.report?.pressureTrace?.adjustments?.some((row) => row.side === side)
+              ? "Bench adjustments"
+              : "Late pressure"
+          }
+        >
+          {pressure}
+        </Panel>
+      )}
       {list("What worked", good, "Nothing stood out.")}
       {list("What did not", bad, "Nothing stood out.")}
     </Grid>

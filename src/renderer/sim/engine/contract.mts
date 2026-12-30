@@ -378,6 +378,16 @@ export type SlotTime = {
 /** First extra checker actually directed at a carrier per side at five on five.
  * The forecheck order itself stays in force. Absence on older reports is unknown. */
 export type PressureTrace = {
+  adjustments?: {
+    side: Side;
+    t: number;
+    period: number;
+    clock: number;
+    score: number[];
+    reverse?: { opponent: Tactics["forecheck"]; takeaways: number };
+    forecheck?: Tactics["forecheck"];
+    shooting?: Tactics["shooting"];
+  }[];
   version: 1;
   assignments: {
     side: Side;
