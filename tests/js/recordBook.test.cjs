@@ -1,0 +1,164 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const root = "../../src/renderer/sim/";
+async function fixture() {
+  const x = Object.assign(
+    {},
+    ...(await Promise.all(
+      [
+        "franchise/create",
+        "franchise/season",
+        "franchise/core",
+        "franchise/records",
+        "franchise/recordBook",
+        "franchise/storage",
+        "franchise/lines",
+        "engine/contract",
+        "engine/liveEngine",
+      ].map((f) => import(root + f + ".mts")),
+    )),
+  );
+  const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, games: 28, playoffClubs: 4, seed: 3 });
+  const home = l.user,
+    away = l.clubs.find((c) => c.id !== home).id;
+  const [p, q] = x.roster(l, home).filter((a) => a.position !== "G");
+  const [gh, ga] = [home, away].map((c) => x.roster(l, c).find((a) => a.position === "G"));
+  let n = 0;
+  function play(scorer, goals, po = false, relief = false) {
+    const date = (l.date = x.addDays(l.date, 1));
+    const game = { id: "event" + ++n, home, away, date, ...(po && { series: "cup" }) };
+    const side = scorer.clubId === home ? "home" : "away";
+    const players = {
+      [scorer.id]: { ...x.emptyStats(), toi: 900, g: goals },
+      [gh.id]: { ...x.emptyStats(), toi: 3600, sa: 42, ga: side === "home" ? 0 : goals },
+      [ga.id]: { ...x.emptyStats(), toi: 3600, sa: 32, ga: side === "home" ? goals : 0 },
+    };
+    if (relief)
+      players[x.roster(l, home).find((t) => t.position === "G" && t.id !== gh.id).id] = {
+        ...x.emptyStats(),
+        toi: 12,
+      };
+    const r = {
+      matchId: game.id,
+      score: side === "home" ? [goals, 0] : [0, goals],
+      finish: "REG",
+      engine: { id: "fixture", version: "1" },
+      final: { goalies: [gh.id, ga.id], teams: [{ shots: 32 }, { shots: 42 }], players },
+      events: Array.from({ length: goals }, () => ({ type: "goal", side, player: scorer.id })),
+      injuries: [],
+    };
+    const finish = x.beforeRecords(l, game, r);
+    x.fileGame(l, game, r, () => date);
+    finish();
+    l.schedule.push(game);
+    return game;
+  }
+  const marks = (club, span, k, po = false) =>
+    x.recordBook(l, club, span, po).rows.find((row) => row.key === k).marks;
+  return { x, l, home, away, p, q, gh, play, marks };
+}
+test("one league season, both sides of a trade, separate playoff book and goalie decisions", async () => {
+  const { l, home, away, p, q, gh, play, marks } = await fixture();
+  play(p, 2);
+  play(q, 2, false, true);
+  assert.equal(marks(home, "game", "sv")[0].value, 42);
+  assert.equal(marks(home, "season", "so")[0].value, 1);
+  assert.equal(marks(home, "season", "w")[0].value, 2);
+  assert.equal(marks(home, "season", "w")[0].id, gh.id);
+  p.clubId = away;
+  play(p, 3);
+  play(p, 1, true);
+  assert.equal(marks(null, "season", "points")[0].value, 5);
+  assert.equal(marks(null, "season", "points")[0].clubId, undefined);
+  assert.equal(marks(home, "career", "g").find((t) => t.id === p.id).value, 2);
+  assert.equal(marks(away, "career", "g")[0].value, 3);
+  assert.equal(marks(away, "career", "gp", true)[0].value, 1);
+  assert.equal(marks(null, "career", "gp").find((t) => t.id === p.id).value, 2);
+  assert.equal(marks(null, "game", "g")[0].clubId, away);
+  assert.equal(
+    l.recordBook.events.filter((e) => e.kind === "broken" && e.scope === "league").length,
+    1,
+  );
+});
+test("significant ties, broken records and career crossings survive reload, one inbox item per game", async () => {
+  const { l, x, p, q, play, home, marks } = await fixture();
+  p.career.push({ ...x.blank(l.season - 1, false, home), gp: 99, g: 50, a: 49 });
+  l.history.push({ year: l.season - 1 });
+  const serial = l.serial,
+    rng = l.rng;
+  const g = play(p, 3);
+  play(q, 3);
+  play(q, 4);
+  assert.equal(l.serial, serial);
+  assert.equal(l.rng, rng);
+  assert.equal(l.recordBook.events.filter((e) => e.kind === "milestone").length, 2);
+  assert.equal(l.news.filter((n) => n.title === "Career milestone").length, 1);
+  assert.ok(l.recordBook.events.some((e) => e.kind === "tied" && e.playerId === q.id));
+  assert.equal(marks(null, "game", "g")[0].value, 4);
+  assert.equal(marks(null, "game", "g").length, 3);
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.deepEqual(saved.recordBook, l.recordBook);
+  assert.throws(
+    () =>
+      x.recordGame(
+        saved,
+        saved.schedule.find((a) => a.id === g.id),
+        { matchId: g.id, final: { players: {} } },
+      ),
+    /already/,
+  );
+  assert.deepEqual(saved.recordBook, l.recordBook);
+});
+test("actual watched result is filed once, original league and report untouched", async () => {
+  const { l, x } = await fixture();
+  const g = l.schedule.find((a) => [a.home, a.away].includes(l.user));
+  l.date = g.date;
+  const setup = x.setupFor(l, g),
+    r = await x.liveEngine.result(setup),
+    before = structuredClone(r);
+  const next = x.recordWatched(l, g.id, r, setup);
+  assert.deepEqual(r, before);
+  assert.equal(l.recordBook, undefined);
+  assert.ok(next.recordBook);
+  assert.equal(next.recordBook.partial, false);
+  assert.equal(
+    x.recordBook(next, null, "career", false).rows.find((t) => t.key === "gp").marks.length,
+    Object.values(r.final.players).filter((s) => s.toi).length,
+  );
+  assert.throws(() => x.recordWatched(next, g.id, r, setup), /already/);
+});
+test("old saves split regular scoring by game without inventing club appearances or generating old news", async () => {
+  const { l, x, p, play, home, away, marks } = await fixture();
+  play(p, 1);
+  p.clubId = away;
+  play(p, 2);
+  delete l.recordBook;
+  const prior = JSON.stringify(l);
+  assert.equal(marks(home, "season", "g")[0].value, 1);
+  assert.equal(marks(away, "season", "g")[0].value, 2);
+  assert.equal(marks(home, "career", "gp").length, 0);
+  assert.equal(marks(null, "career", "gp")[0].value, 2);
+  assert.match(x.recordBook(l, home, "game", false).coverage, /Partial/);
+  assert.equal(JSON.stringify(l), prior);
+  play(p, 1);
+  assert.equal(marks(away, "career", "g")[0].value, 3);
+  assert.equal(marks(null, "career", "g")[0].value, 4);
+});
+test("season resets, career carries forward and milestones never repeat", async () => {
+  const { l, x, p, play, home, marks } = await fixture();
+  play(p, 2);
+  for (const [id, line] of Object.entries(l.stats)) l.players[id].career.push(line);
+  l.stats = {};
+  l.season++;
+  l.date = x.addDays(l.date, 365);
+  play(p, 3);
+  assert.deepEqual(
+    marks(home, "season", "g").map((m) => m.value),
+    [3, 2],
+  );
+  assert.equal(marks(null, "career", "g")[0].value, 5);
+  assert.equal(marks(home, "career", "g")[0].value, 5);
+  assert.ok(
+    l.recordBook.events.some((e) => e.text.includes("single-season") && e.kind === "broken"),
+  );
+});

@@ -1,3 +1,4 @@
+import { beforeRecords } from "./recordBook.mts";
 import { reviewClubs } from "./clubDirection.mts";
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
 import {
@@ -162,7 +163,9 @@ export function blocker(l: League): { text: string; page: string } | null {
 }
 export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchSetup) {
   const { user } = l;
+  const finishRecords = beforeRecords(l, game, r);
   fileGame(l, game, r, (days) => addDays(l.date, days), setup);
+  finishRecords();
   clubGame(l, game, r.final.players);
   const thrownOut = new Set(r.suspensions?.map((s) => s.player));
   watchPromises(l, game, r.final.players, setup, thrownOut);
