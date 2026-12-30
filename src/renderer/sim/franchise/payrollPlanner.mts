@@ -1,4 +1,4 @@
-import { ageOn, contractSeason, available, roster } from "./core.mts";
+import { ageOn, contractSeason, draftEntryStarts, available, roster } from "./core.mts";
 import { autoLines, bestLines } from "./lines.mts";
 import {
   callUp,
@@ -71,7 +71,7 @@ function nextYear(l: League, year: number, path: Path) {
     p.injury = null;
     p.suspension = null;
     const c = p.contract;
-    if (!c) continue;
+    if (!c || draftEntryStarts(p, year)) continue;
     if (--c.years === 0) {
       if (c.next) {
         const { salary, years, clause } = c.next;
