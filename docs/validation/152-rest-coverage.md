@@ -24,3 +24,9 @@ Coordinate with the queue and replay owners before changing eligibility. Agree o
 The fixtures compare the preview with sheetFor, verify saved slots and lock restoration, injury exclusions, missing-duration compatibility, affiliate isolation, goalie shortages and a new injury after recovery. Two identical careers with and without the preview reach the same setback through advance with the same RNG state. The test reloads and jumps to the eve of recovery to check next-day cleanup. This comparison does not establish playing-related recurrence.
 
 TypeScript and formatting passed. All 30 tests passed across restPreview, medical, injuries, lineLocks, iceTime and replay. Replay coverage includes the current engine, blue-line-live 0.2.0 and blue-line-preview 1. This does not exercise every historical version.
+
+## Optional follow-up
+
+Injuries shows the actual lineup cover while a player is out. Choose Follow recovery to keep updates on this screen. A new staff check or a revised trainer window can be marked reviewed. The follow-up stays with the player through an assignment within the same organization and is visible only to the club that requested it. It can be stopped whenever the report is active. Once the injury clears, the screen distinguishes availability from remaining roster restrictions and lets the user dismiss the update.
+
+The optional player field saves the reviewing club and the last reviewed report date and trainer window. Older careers need no migration. Following a player changes neither their injury nor their eligibility and never generates a roster move or a notification. Limited use and recurrence remain subject to the engine and replay gates above.
