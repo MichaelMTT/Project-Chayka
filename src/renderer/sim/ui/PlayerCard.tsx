@@ -47,9 +47,9 @@ import { Crest, Empty, Face, Flag, Rating } from "./parts";
 import { corners, skillNames, skillsOf } from "./skills";
 import { Fit } from "./Fit";
 import { topicOf, type Topic } from "./pages.mts";
-import { openClub, openPlayer, openTeam, useFranchise } from "./store";
+import { openClub, openGame, openPlayer, openTeam, useFranchise } from "./store";
 
-const nth = (n: number) =>
+export const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
 const band = (v: number) => bands.filter((b) => v >= b).length;
 const range = ([a, b]: [number, number]) => (a === b ? String(a) : `${a}–${b}`);
@@ -580,7 +580,7 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
         </dl>
         <p className="fx-spot-about">
           {nth(table.indexOf(row) + 1)} in the league
-          <Form list={row.form} />
+          <Form l={l} id={id} list={row.form} />
         </p>
         <div className="fx-actions">
           <button className="primary" onClick={() => openClub(id)}>
@@ -602,15 +602,39 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
     </aside>
   );
 }
-export const Form = ({ list }: { list: string[] }) => (
-  <span className="form-pips">
-    {list.slice(-5).map((f, k) => (
-      <i key={k} data-outcome={f}>
-        {f}
-      </i>
-    ))}
-  </span>
-);
+/** The last five results. Each opens its report. */
+export function Form({ l, id, list }: { l: League; id: string; list: string[] }) {
+  // The list has regular season games in the order they were played.
+  const games = l.schedule.filter((g) => g.result && !g.series && [g.home, g.away].includes(id));
+  const last = list.slice(-5);
+  const known = games.length === list.length ? games.slice(-5) : [];
+  return (
+    <span className="form-pips">
+      {last.map((f, k) => {
+        const g = known[k];
+        if (!g)
+          return (
+            <i key={k} data-outcome={f}>
+              {f}
+            </i>
+          );
+        const [us, them] = g.home === id ? g.result!.score : [...g.result!.score].reverse();
+        const text = `${f} ${us}–${them} ${g.home === id ? "against" : "at"} ${clubOf(l, g.home === id ? g.away : g.home).short}, ${shortDate(g.date)}`;
+        return (
+          <button
+            key={k}
+            data-outcome={f}
+            title={text}
+            aria-label={text + ". Open the report"}
+            onClick={() => openGame(g.id)}
+          >
+            {f}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
 /** Small cards in a list. Each opens its player. */
 export function PlayerList({
   l,

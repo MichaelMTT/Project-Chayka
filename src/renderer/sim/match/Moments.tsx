@@ -3,9 +3,10 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import type { CSSProperties } from "react";
 import { periodName } from "../analytics/charts";
 import { clock } from "../franchise/records.mts";
-import { Empty, Pick } from "../ui/parts";
+import { Empty, Pick, useLogo } from "../ui/parts";
 import type { MatchController } from "./controller.mts";
-import { EventCard, playText } from "./MatchCentre";
+import { EventCard } from "./EventCard";
+import { playText } from "./MatchCentre";
 import { kinds, moments, type Kind } from "./playback.mts";
 import { defaultView, Rink } from "./Rink";
 
@@ -14,6 +15,7 @@ export function Moments({ match, user }: { match: MatchController; user: string 
   useSyncExternalStore(match.subscribe, match.snapshot);
   const [kind, setKind] = useState<Kind>("Goals");
   const [club, setClub] = useState("Both");
+  const logo = useLogo(match.setup.teams[0].name, 240);
   const { setup } = match,
     { events } = match.tape;
   const side = club === "Both" ? undefined : club;
@@ -39,7 +41,7 @@ export function Moments({ match, user }: { match: MatchController; user: string 
     <div className="fx-moments">
       <section>
         <div className="mx-rink">
-          <Rink match={match} view={{ ...defaultView, names: true }} />
+          <Rink match={match} view={{ ...defaultView, names: true }} logo={logo} />
           {now && <EventCard match={match} setup={setup} events={match.events()} />}
           {!now && <p className="fx-moments-hint">Choose a moment to watch it.</p>}
         </div>

@@ -21,13 +21,13 @@ import { isShot, skaters } from "../analytics/derive.mts";
 import { finalPeriods } from "../franchise/recap.mts";
 import { decisionGoal } from "../franchise/decisionGoal.mts";
 import { clock, percent, savePct, share } from "../franchise/records.mts";
-import { Crest, Empty, Energy, Face, Pick, Tabs, Versus, useLogo } from "../ui/parts";
-import { useFranchise } from "../ui/store";
+import { Crest, Empty, Energy, Pick, Tabs, Versus, useLogo } from "../ui/parts";
 import { Bench } from "./Bench";
 import { changesOf, say, sheetNow, unitOn } from "./orders.mts";
 import { Coach } from "./Coach";
+import { EventCard, LineCard, useFace } from "./EventCard";
 import type { MatchController } from "./controller.mts";
-import { goalNumber, modeNames, modes, speeds, stepSpeed } from "./playback.mts";
+import { modeNames, modes, speeds, stepSpeed } from "./playback.mts";
 import { rememberPlayback } from "./preferences.mts";
 import { leaving } from "./pose.mts";
 import { cameras, defaultView, Rink, type View } from "./Rink";
@@ -59,6 +59,9 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
   );
   /** The change whose numbers are open. Null is the newest. */
   const [chosen, setChosen] = useState<number | null>(null);
+  /** The player whose night is on the card */
+  const [asked, ask] = useState<string | null>(null);
+  const about = (id: string) => ask((now) => (now === id ? null : id));
   const { setup } = match;
   const logo = useLogo(setup.teams[0].name, 240);
   const change = (v: Partial<View>) => {
@@ -137,7 +140,14 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
                   {possession === s && <em>Puck</em>}
                 </span>
               </div>
-              <b>{state.teams[i].score}</b>
+              <button
+                className="mx-goals"
+                aria-label={`${t.name} ${state.teams[i].score}. Open the box score`}
+                onClick={() => setTab("Box score")}
+              >
+                {/* A new number is a new element, so it moves in when a goal counts. */}
+                <b key={state.teams[i].score}>{state.teams[i].score}</b>
+              </button>
             </div>
           );
         })}
@@ -171,7 +181,23 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
             <Rink match={match} view={view} logo={logo} />
             {match.replay && <div className="mx-tag">Replay</div>}
             {match.waiting && <div className="mx-tag">Simulating</div>}
-            <EventCard events={events} setup={setup} match={match} />
+            {asked && !match.goal && !match.replay ? (
+              <LineCard id={asked} setup={setup} state={state} onClose={() => ask(null)} />
+            ) : (
+              <EventCard events={events} setup={setup} match={match} />
+            )}
+            {match.goal?.event.side && (
+              <i
+                key={match.goal.event.id}
+                className="mx-lamp"
+                aria-hidden="true"
+                style={
+                  {
+                    "--trim": setup.teams[match.goal.event.side === "home" ? 0 : 1].colors.trim,
+                  } as CSSProperties
+                }
+              />
+            )}
             {match.intermission && (
               <Break
                 match={match}
@@ -192,7 +218,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
                 onBack={onBack}
               />
             )}
-            <Penalties state={state} setup={setup} at={shot} />
+            <Penalties state={state} setup={setup} at={shot} onPlayer={about} />
             {state.strength === "Shootout" && !final && <Shootout events={events} setup={setup} />}
           </div>
           <Timeline
@@ -318,7 +344,14 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
               The engine stopped: {match.error}
             </p>
           )}
-          <OnIce state={state} setup={setup} onIce={shot?.frame.onIce ?? []} match={match} />
+          <OnIce
+            state={state}
+            setup={setup}
+            onIce={shot?.frame.onIce ?? []}
+            match={match}
+            asked={asked}
+            onPlayer={about}
+          />
         </section>
         <aside className="mx-side">
           <Tabs
@@ -412,80 +445,16 @@ function Timeline({
     </div>
   );
 }
-/** Use only events visible at the playhead, even when the tape is buffered ahead. */
-export function EventCard({
-  events,
-  setup,
-  match,
-}: {
-  events: MatchEvent[];
-  setup: MatchSetup;
-  match: MatchController;
-}) {
-  const face = useFace();
-  const replay = match.replay;
-  const event = replay
-    ? events.find((e) => e.id === replay.event.id)
-    : (match.goal?.event ?? events.filter((e) => e.type === "penalty" || e.type === "goal").at(-1));
-  if (!event?.side || event.t > match.time) return null;
-  const goal = event.type === "goal";
-  if (
-    goal
-      ? !replay && !match.goal
-      : event.type !== "penalty" || event.t < match.time - 3 * (replay?.speed ?? match.speed)
-  )
-    return null;
-  const team = setup.teams[event.side === "home" ? 0 : 1];
-  const find = (id: string) => team.players.find((p) => p.id === id);
-  const player = event.player ? find(event.player) : undefined;
-  const count = goal ? goalNumber(events, event) : 0;
-  const action = goal ? (count === 3 ? "Hat trick" : "Goal") : "Penalty";
-  const detail = goal
-    ? event.assists?.length
-      ? "From " + event.assists.map((id) => last(find(id)?.name) || "Unknown").join(" and ")
-      : "Unassisted"
-    : [event.infraction, event.minutes && `${event.minutes} min`].filter(Boolean).join(" · ");
-  return (
-    <div
-      className={goal ? "mx-goal" : "mx-called"}
-      data-hat-trick={count === 3 || undefined}
-      data-replay={replay ? "yes" : undefined}
-      style={{ backgroundColor: team.colors.field, borderColor: team.colors.trim }}
-      role={replay ? undefined : "status"}
-      aria-atomic="true"
-    >
-      {player && face(player, 200)}
-      <strong>{action}</strong>
-      <div className="mx-event-player">
-        <b>
-          {team.short}
-          {player && ` #${player.number} ${player.name}`}
-        </b>
-        <span>
-          {count > 1 && `${count} goals · `}
-          {detail}
-        </span>
-      </div>
-      {goal && event.strength && <em>{skaters(event.strength)}</em>}
-    </div>
-  );
-}
-/** The photo of a player on the ice. An invented player in a lab game has none. */
-function useFace() {
-  const people = useFranchise((s) => s.league?.players);
-  return (p: PlayerSheet, size: number) => {
-    const who = people?.[p.id];
-    return who?.name === p.name ? <Face p={who} size={size} /> : null;
-  };
-}
 function Penalties({
   state,
   setup,
   at,
+  onPlayer,
 }: {
   state: GameState;
   setup: MatchSetup;
   at?: { clock: number; frame: { period: number } };
+  onPlayer: (id: string) => void;
 }) {
   if (!state.penalties.length) return null;
   // States come every few seconds. The clock says how much has run since.
@@ -495,13 +464,17 @@ function Penalties({
       {state.penalties.map((p) => {
         const t = setup.teams[p.side === "home" ? 0 : 1];
         return (
-          <div key={p.player} style={{ borderColor: t.colors.trim }}>
+          <button
+            key={p.player}
+            style={{ borderColor: t.colors.trim }}
+            onClick={() => onPlayer(p.player)}
+          >
             <b>{clock(Math.max(0, p.remaining - run))}</b>
             <span>
               {t.short} {last(t.players.find((x) => x.id === p.player)?.name)}
             </span>
             <small>{p.infraction}</small>
-          </div>
+          </button>
         );
       })}
     </div>
@@ -536,11 +509,15 @@ function OnIce({
   setup,
   onIce,
   match,
+  asked,
+  onPlayer,
 }: {
   state: GameState;
   setup: MatchSetup;
   onIce: string[];
   match: MatchController;
+  asked: string | null;
+  onPlayer: (id: string) => void;
 }) {
   const face = useFace();
   const all = new Map(
@@ -587,6 +564,12 @@ function OnIce({
                     goalie = p.position === "G";
                   return (
                     <li key={p.id} title={`${p.number} ${p.name}, ${p.position}`}>
+                      <button
+                        className="mx-ask"
+                        aria-label={`${p.name} tonight`}
+                        aria-pressed={asked === p.id}
+                        onClick={() => onPlayer(p.id)}
+                      />
                       <div className="mx-face">
                         <i>{p.number}</i>
                         {face(p, 64)}
@@ -963,6 +946,7 @@ function Break({
   onBack?: () => void;
 }) {
   const { setup } = match;
+  const face = useFace();
   const goals = match.events().filter((e) => e.type === "goal");
   const ending = !!onBack;
   const winner = ending && match.report ? decisionGoal(match.report) : undefined;
@@ -1015,16 +999,18 @@ function Break({
                     <span>
                       {periodName(e.period, setup.rules.playoff)} {clock(e.clock)}
                     </span>
-                    <b>{setup.teams[e.side === "home" ? 0 : 1].short}</b>{" "}
+                    <b>{setup.teams[e.side === "home" ? 0 : 1].short}</b>
+                    {names.has(e.player!) && face(names.get(e.player!)!, 96)}
                     <div>
                       {names.get(e.player!)?.name}
                       {winner?.event.id === e.id && <strong> · Game winner</strong>}
                       {e.assists?.length ? (
                         <small>
-                          {" "}
-                          ({e.assists.map((a) => last(names.get(a)?.name)).join(", ")})
+                          From {e.assists.map((a) => last(names.get(a)?.name)).join(" and ")}
                         </small>
-                      ) : null}
+                      ) : (
+                        <small>Unassisted</small>
+                      )}
                     </div>
                   </button>
                 </li>
@@ -1035,6 +1021,8 @@ function Break({
               {ending ? "No goals in regulation or overtime." : "No goals yet."}
             </p>
           )}
+        </section>
+        <div>
           {ending && match.report && (
             <>
               <h3>Three stars</h3>
@@ -1044,18 +1032,21 @@ function Break({
                     p = names.get(id)!;
                   return (
                     <li key={id}>
-                      <b>{p.name}</b>{" "}
-                      {p.position === "G"
-                        ? `${s.sa - s.ga} saves on ${s.sa}`
-                        : `${s.g} G, ${s.a} A`}
+                      {face(p, 120)}
+                      <b>{p.name}</b>
+                      <span>
+                        {p.position === "G"
+                          ? `${s.sa - s.ga} saves on ${s.sa}`
+                          : `${s.g} G, ${s.a} A`}
+                      </span>
                     </li>
                   );
                 })}
               </ol>
             </>
           )}
-        </section>
-        <TeamStats state={state} setup={setup} short />
+          <TeamStats state={state} setup={setup} short />
+        </div>
       </div>
     </div>
   );

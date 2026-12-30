@@ -45,6 +45,18 @@ Branch `michael/ui-rework`, December 30, 2026. Not merged.
 - On July 1, 399 free agents became 5 with three filters, and a restart kept them but not the typed search.
 - Not tried: a screen reader and the packaged app.
 
+## Fifth part: cards in the viewer, scores and wide screens
+
+- New test: `cards.test.cjs`. It covers the playhead, the third goal, penalties called together, the free end of the ice, the limit for a big save, manpower for both clubs, and the goalie changes of real engine games.
+- In 40 games a save on a chance of 0.15 or better came 2.5 times a game, and one of 0.25 or better 0.07 times. The limit is 0.15.
+- The viewer at 1024×768, 1280×720 without art and with reduced motion, 1440×900, 1920×1080 and 5120×1440. The pages at 1920×1080, 2560×1080, 3440×1440 and 5120×1440. No console errors.
+- Injury, new goalie and shootout cards, and the hat trick, were shown by putting such an event into a recording. The others came from the game itself.
+- The viewer also ran with engine 0.20.0 (#218, commit 637c962, not merged) in a separate copy. Cards, penalties and the final screen worked.
+- Scores were clicked on Home, in the calendar month and its list. A goal in a report opened its moment. Not clicked: the scores in a series, in Preview and at the world juniors.
+- `series.cjs` had failed since the champions page came before the recap. It now clicks through that page and passes. Seven other Electron tests that touch these pages pass: `calendarFocus`, `extraTime`, `sortedBack`, `liveLines`, `missingRecording`, `viewerRestart` and the smoke test.
+- Affiliate games have no report, so their scores open nothing.
+- Not tried: a real ultrawide monitor (the sizes were emulated), a screen reader and the packaged app.
+
 ## Not done
 
 - Line presets and locks (#203) and line familiarity (#204) need rules in `franchise/` first.

@@ -61,11 +61,20 @@ export function Crest({ club, size = 28 }: { club: Look; size?: number }) {
   );
 }
 /** Only for players the folder has a photo of */
-export function Face({ p, size }: { p: { name: string; birth: string }; size: number }) {
+export function Face({
+  p,
+  size,
+  children = null,
+}: {
+  p: { name: string; birth: string };
+  size: number;
+  /** What to show without a photo */
+  children?: ReactNode;
+}) {
   const art = useArt((s) => s.art);
   return (
     <Picture file={art ? faceOf(art, p) : undefined} size={size} className="fx-face">
-      {null}
+      {children}
     </Picture>
   );
 }

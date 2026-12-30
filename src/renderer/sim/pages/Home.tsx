@@ -123,11 +123,19 @@ export function Home({ l }: { l: League }) {
         {shown && (
           <Matchup l={l} g={shown} faces>
             <strong>
-              {today
-                ? "Tonight"
-                : shown.result
-                  ? shown.result.score[1] + "–" + shown.result.score[0]
-                  : shortDate(shown.date)}
+              {today ? (
+                "Tonight"
+              ) : shown.result ? (
+                <button
+                  className="fx-score"
+                  aria-label={`${shown.result.score[1]} to ${shown.result.score[0]}. Open the report`}
+                  onClick={() => openGame(shown.id)}
+                >
+                  {shown.result.score[1]}–{shown.result.score[0]}
+                </button>
+              ) : (
+                shortDate(shown.date)
+              )}
             </strong>
             <span>
               {!shown.series && shown === mine[0] ? "Season opener" : stageOf(l, shown)}

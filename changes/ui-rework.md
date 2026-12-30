@@ -16,3 +16,8 @@
 - Every long list has the same filter bar with a search, the number of players each choice leaves, and one button to clear it. Filter by age, price, contract, what a player looks for, who fits your cap space and who would play in your lineup.
 - On draft day, Best available can be narrowed to one position. The trade log can be filtered by club and type, and staff by who is better than yours.
 - Lists keep their filters when you leave the page and the next time you play. Statistics now starts with the whole league and marks your players.
+- When something happens in a game, a card shows the player: goals with the scorer and the assists, hat tricks in gold with caps on the ice, penalties with who was fouled, big saves, injuries, goalie changes, an empty net and shootout attempts.
+- Click a player on the ice bar or in the penalty box to see their night in numbers. Click the score to open the box score.
+- The break and final screens show the scorers and the three stars with their photos.
+- Every score opens its game: in the calendar, on Home, in previews, in a series and at the world juniors. The last five results of a club do too. In the report of a recorded game, a goal opens its replay.
+- On very wide screens the game stays in the middle instead of stretching from edge to edge.

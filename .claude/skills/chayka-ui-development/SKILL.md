@@ -8,14 +8,14 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - All UI state is in `src/renderer/sim/ui/store.ts`. Change the career only through `act()`.
 - `openPlayer` and `openGame` leave the page under them mounted. `back()` returns to it. `propose(id)` opens the trade desk. Do not set `player` or `game` by hand.
 - Reuse `Table`, `Tabs`, `Pick`, `Rating`, `Points` and `Crest` from `ui/`, `MoneyInput` for money, `dealText` for contracts.
-- Styles load in the order of `sim/entry.tsx`: `sim.css`, `layout.css`, then `night.css`, which holds the look (colours, type, navigation, hero areas, motion), and `event.css` last, for the event pages and the preview card. Change the look there. Tokens are at the top of `styles/blue-line-design.css`. Club colours are `--club-accent` and `--club-field`.
+- Styles load in the order of `sim/entry.tsx`: `sim.css`, `layout.css`, then `night.css`, which holds the look (colours, type, navigation, hero areas, motion), `event.css` for the event pages and the preview card, and `game.css` last, for the viewer, scores and very wide screens. Change the look there. Tokens are at the top of `styles/blue-line-design.css`. Club colours are `--club-accent` and `--club-field`.
 - Older style files have heavy selectors. When a rule in `night.css` does nothing, raise its weight with `#root` instead of adding `!important`.
 - Show the reason when something is refused, and an empty state when there is nothing.
 - **A page never scrolls. Boxes do.** Every page is `main.work.fx-page` with `Top` (title, tabs, note) and `Grid` and `Panel` from `ui/Layout.tsx`, which share the height of the window. A long list, a table or a message scrolls inside its own panel. Styles are in `layout.css`. The smoke test opens every page and fails when one is taller than the window.
 - Sizes are in rem, and the size of a rem follows the window. Do not set heights in pixels.
 - Give each tab one purpose and fill the space beside a short list with something the user needs there. Show an empty list as one line and put the next useful thing in its place.
 - `Table` shows the player card beside it when there is room. Pass `wide` when a table has many columns, so it keeps the full width for longer.
-- Check at 1024×768, 1280×720, 1440×900 and 1920×1080, with and without the art folder, with the keyboard, and look at the console.
+- Check at 1024×768, 1280×720, 1440×900, 1920×1080, 2560×1080 and 5120×1440, with and without the art folder, with the keyboard, and look at the console.
 
 ## Filters
 
@@ -35,6 +35,15 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - `celebrate(moment)` opens a page for something rare: a big signing, the user's own draft pick, the awards. `franchise/moments.mts` decides what is big and only reads the career. Do not add small events, or the big ones stop counting.
 - `ui/Feature.tsx` is one player on a stage. Use it once on a page.
 - Draft day always opens Home, because the lottery is there.
+
+## The viewer, scores and wide screens
+
+- `match/cards.mts` decides which card is on the ice and `match/EventCard.tsx` draws it. Give `cardAt` only events up to the playhead. Add a new kind of card there, with a test in `cards.test.cjs`.
+- A card sits at the foot of the ice, at the end where nothing happened. The penalty clocks own the top right corner.
+- Gold and the caps are for a hat trick only. Season totals show only while the game is new, because a recording is older than the statistics.
+- The engine belongs to another owner. If a card needs a fact the event does not have, ask for it instead of changing the engine.
+- A score is a button that opens its game: class `fx-score` and `openGame(id)`. Do not put it inside another button.
+- Above 5:2 `#root` has a margin of `--edge` on both sides. Move anything with `position: fixed` by the same amount.
 
 ## Social and the ticker
 

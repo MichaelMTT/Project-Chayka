@@ -132,7 +132,7 @@ function Standings({ l }: { l: League }) {
         rows={`repeat(${Math.ceil(names.length / across)},minmax(0,1fr))`}
       >
         {names.map((name) => (
-          <Panel key={name} title={name || undefined} label={name || "League"}>
+          <Panel key={name} className="fx-ranks" title={name || undefined} label={name || "League"}>
             <Table
               label={name || "League"}
               rows={all

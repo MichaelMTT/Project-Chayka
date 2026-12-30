@@ -4,6 +4,8 @@ Newest first. Add one when a choice would otherwise be questioned again.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-30 | The game keeps to the middle of a screen wider than 5:2, 2.4 times as wide as it is high | At 32:9 a name and its numbers were a metre apart. 21:9 and narrower use the whole width |
+| 2026-12-30 | A card in the viewer is worked out from the events up to the playhead, and nothing about it is saved | It can never tell what the user has not seen, and it works for old recordings and every engine |
 | 2026-12-30 | One filter bar for every long list. Filters all apply, show what they leave and are kept between sessions | Players of similar games complain most about building the same search again and about filters they cannot see |
 | 2026-12-30 | A rumor is always true when told, rare, and saved | A made-up rumor teaches the user to ignore them, and a common one is a second trade block |
 | 2026-12-30 | Social accounts parody known insiders and hockey accounts by name and format, without photos, real handles or real quotes | The user asked for names people recognize. The jokes are about how an account posts, not about the person |

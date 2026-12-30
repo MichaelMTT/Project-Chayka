@@ -59,7 +59,7 @@ export function Matchup({
               </button>
               <p>
                 <b>{recordText(r)}</b> <span>{r.pts} points</span>
-                <Form list={r.form} />
+                <Form l={l} id={id} list={r.form} />
               </p>
             </div>
           </div>
@@ -154,11 +154,15 @@ export function PreviewPage({ l, game: g }: { l: League; game: Game }) {
                 <li key={x.id}>
                   <Crest club={clubOf(l, x.away)} size={28} />
                   <Crest club={clubOf(l, x.home)} size={28} />
-                  <span>
+                  <button
+                    className="fx-score"
+                    title="Open the report"
+                    onClick={() => openGame(x.id)}
+                  >
                     {clubOf(l, x.away).short} {x.result!.score[1]}, {clubOf(l, x.home).short}{" "}
                     {x.result!.score[0]}
-                  </span>
-                  <button onClick={() => openGame(x.id)}>{shortDate(x.date)}</button>
+                  </button>
+                  <span className="fx-muted">{shortDate(x.date)}</span>
                 </li>
               ))}
             </ul>

@@ -340,7 +340,13 @@ export function Rink({
         g.textBaseline = "middle";
         const h = big ? 3.8 : 2.8,
           w = g.measureText(text).width + 1.6;
-        const X = clamp(x, w / 2 - RINK.halfLength, RINK.halfLength - w / 2);
+        // Inside the boards, and inside the picture when the camera is close.
+        const half = Math.min(width / scale / 2, RINK.halfLength + Math.abs(cam.x)) - w / 2 - 0.6;
+        const X = clamp(
+          clamp(x, w / 2 - RINK.halfLength, RINK.halfLength - w / 2),
+          cam.x - half,
+          cam.x + half,
+        );
         g.fillStyle = big ? "#ffffffeb" : "#0b0d12d9";
         g.beginPath();
         g.roundRect(X - w / 2, y - h / 2, w, h, 0.5);

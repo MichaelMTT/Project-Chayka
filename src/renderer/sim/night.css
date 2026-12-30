@@ -1723,23 +1723,6 @@ body:has(.management) #root button.primary:hover:not(:disabled) {
   font-family: var(--bl-wide) !important;
   letter-spacing: -0.03em;
 }
-.mx .mx-goal {
-  overflow: hidden;
-}
-.mx .mx-goal .fx-face {
-  width: 7.5rem;
-  height: 7.5rem;
-  margin: -0.6rem 0 -0.6rem -0.4rem;
-  border-radius: 0;
-  background: none;
-  object-fit: cover;
-  object-position: 50% 15%;
-  object-view-box: none;
-}
-.mx .mx-goal strong {
-  font: 850 clamp(1.8rem, 3.4vw, 3.4rem) / 1 var(--bl-wide);
-  letter-spacing: -0.05em;
-}
 @media (max-width: 1180px) {
   .fx-trade > .fx-panel > .fx-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));

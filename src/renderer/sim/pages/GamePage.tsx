@@ -88,6 +88,9 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
   const [tab, setTab] = useState<"Summary" | "Moments" | "Box score" | "Analytics">("Summary");
   // Always the end of the game, wherever a moment on the Moments tab has gone.
   const state = match?.report?.final;
+  // The report and the recording list the same goals in the same order.
+  const list = match?.tape.events.filter((e) => e.type === "goal") ?? [];
+  const scored = list.length === r.goals.length ? list : [];
   return (
     <main className="work fx-page">
       <Top
@@ -145,7 +148,22 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
                     {r.goals.map((g, i) => (
                       <tr key={i}>
                         <td>
-                          {periodName(g.period, !!game.series)} {clock(g.clock)}
+                          {scored[i] ? (
+                            <button
+                              className="fx-score"
+                              title="Watch this goal"
+                              onClick={() => {
+                                setTab("Moments");
+                                match!.watch(scored[i]);
+                              }}
+                            >
+                              {periodName(g.period, !!game.series)} {clock(g.clock)}
+                            </button>
+                          ) : (
+                            <>
+                              {periodName(g.period, !!game.series)} {clock(g.clock)}
+                            </>
+                          )}
                         </td>
                         <td>
                           <span className="fx-club">

@@ -12,6 +12,7 @@ import "./sim.css";
 import "./layout.css";
 import "./night.css";
 import "./event.css";
+import "./game.css";
 import { App } from "./App";
 import { readArt } from "./ui/art";
 import { pooled } from "./engine/pool.mts";
