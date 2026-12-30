@@ -6,6 +6,10 @@ December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is
 
 December 30. The [solo approach candidate](docs/validation/218-rush-window.md) on #225 keeps all 16 paired drives in front of the goalie at the next choice. The combined shot rate is inside target but league 100 remains high. Review trailing passes and the short-handed goalie pull mismatch before promotion. Keep #218 open.
 
+## Creator integration (#222)
+
+The front-facing portrait creator from 310fb91 is integrated on the AHL schema 15 base at 674d314. The original UI checkpoint is 257fd45. See [creator validation](docs/validation/222-portrait-studio.md) for migration, photo coverage and visual limits.
+
 ## Next for jsim19
 
 1. Follow up on the five estimated opening balances and 263 active deals that still need independent evidence.
