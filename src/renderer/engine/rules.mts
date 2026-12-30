@@ -1,3 +1,4 @@
+import { netAngle, shotProbability } from "./stableMath.mts";
 /** Rink geometry, penalties and shot quality. Pure functions with no match state. */
 export type XY = { x: number; y: number };
 export type Moving = XY & { vx: number; vy: number };
@@ -136,13 +137,13 @@ export function goalChance(c: Chance) {
     0.45 * (c.pressure ?? 0) +
     0.016 * (c.edge ?? 0) +
     (c.lift ?? 0);
-  return clamp(1 / (1 + Math.exp(-z)), 0.003, 0.7);
+  return shotProbability(z);
 }
 export function netView(p: XY, dir: number) {
   const dx = 89 - p.x * dir;
   return {
     distance: length(dx, p.y),
-    angle: (Math.atan2(Math.abs(p.y), dx) * 180) / Math.PI,
+    angle: (netAngle(p.y, dx) * 180) / Math.PI,
   };
 }
 export type Plan = "normal" | "press" | "protect";

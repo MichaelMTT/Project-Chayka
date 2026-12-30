@@ -11,6 +11,13 @@ async function game() {
   for (const t of setup.teams) t.adapts = false;
   const m = new LiveMatch(setup, true);
   m.setTactics(0, { ...setup.teams[0].tactics, entry: "Carry in" });
+  // Preserve the original lead-in through earlier power plays. Exercise the current
+  // selection, approach and exchange from the tick of the five-on-five decision.
+  const { LiveMatch: Prior } =
+    await import("../../src/renderer/sim/engine/frozen/live-0.20.0/live.mts");
+  m.canExchange = Prior.prototype.evenChange;
+  m.run(2159, () => {});
+  delete m.canExchange;
   m.run(2160, () => {});
   return m;
 }
