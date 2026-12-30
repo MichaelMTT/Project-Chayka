@@ -1,3 +1,4 @@
+import { neutralPicks, roundValue } from "./pickProjection.mts";
 import {
   careerGames,
   contractSeason,
@@ -765,18 +766,28 @@ export function playerValue(l: League, p: Player, forClub: string | null, cost =
   if (forClub !== null && p.request) value *= 0.85;
   return Math.max(0, value);
 }
-export function pickValue(l: League, k: Pick, forClub: string | null, table = standing(l)) {
-  const place = table.findIndex((id) => id === k.original);
-  const early = k.year === l.season + 1 ? 1.35 - (0.7 * place) / Math.max(1, table.length - 1) : 1;
-  const wait = 0.9 ** Math.max(0, k.year - l.season - 1);
+function pickPreference(l: League, forClub: string | null) {
   const plan = forClub === null ? "Building" : clubOf(l, forClub).plan;
   return (
-    ([0, 11, 4.4, 2.4, 1.5, 1, 0.7, 0.5][k.round] ?? 0.5) *
-    early *
-    wait *
     (forClub ? 1 + youthBias(l, forClub) * 0.15 : 1) *
     (plan === "Rebuilding" ? 1.2 : plan === "Contending" ? 0.85 : 1)
   );
+}
+// Offer sheets cost future rounds on the existing compensation scale.
+export function sheetPickValue(l: League, k: Pick, clubId: string) {
+  return (
+    roundValue(k.round) * 0.9 ** Math.max(0, k.year - l.season - 1) * pickPreference(l, clubId)
+  );
+}
+export function pickPrices(l: League) {
+  const neutral = neutralPicks(l);
+  return (k: Pick, forClub: string | null, protectedThrough = 0) => {
+    const later = protectedThrough ? laterPick(l, k) : undefined;
+    return neutral(k, protectedThrough, later ? neutral(later) : 0) * pickPreference(l, forClub);
+  };
+}
+export function pickValue(l: League, k: Pick, forClub: string | null) {
+  return pickPrices(l)(k, forClub);
 }
 /** Worst record first */
 export function standing(l: League) {
@@ -1027,6 +1038,7 @@ export function judge(l: League, d: Deal): Verdict {
           );
     }
   });
+  const price = pickPrices(l);
   const value = (i: number, forClub: string | null) => {
     // Several small pieces do not add up to one star.
     const list = [
@@ -1035,13 +1047,9 @@ export function judge(l: League, d: Deal): Verdict {
       ),
       ...d.picks[i].map((id) => {
         const k = l.picks.find((x) => x.id === id)!,
-          t = d.terms?.[id],
-          full = pickValue(l, k, forClub);
-        if (!t) return full;
-        const later = t.kind === "lottery" ? laterPick(l, k) : undefined,
-          odds = chance(l, t, k);
-        // A protected pick is worth less even when it moves, because the best places are cut off.
-        return later ? odds * full * 0.85 + (1 - odds) * pickValue(l, later, forClub) : odds * full;
+          t = d.terms?.[id];
+        if (t?.kind === "lottery") return price(k, forClub, t.target);
+        return price(k, forClub) * (t ? chance(l, t, k) : 1);
       }),
     ].sort((x, y) => y - x);
     if (forClub === null) return list.reduce((sum, v) => sum + v, 0);
@@ -1121,6 +1129,7 @@ export function counter(
           label: `${share * 100}% of ${l.players[id].name}'s salary`,
         };
     }
+  const price = pickPrices(l);
   const options: { kind: "player" | "pick"; id: string; label: string; v: number }[] = [
     ...unlockedPicks(l, a)
       .filter((k) => !d.picks[0].includes(k.id))
@@ -1128,7 +1137,7 @@ export function counter(
         kind: "pick" as const,
         id: k.id,
         label: pickLabel(l, k),
-        v: pickValue(l, k, b),
+        v: price(k, b),
       })),
     ...Object.values(l.players)
       .filter(
@@ -1273,14 +1282,15 @@ export function incomingOffer(l: League) {
   ].filter((o) => o.v > value * 0.6 && o.v < value * 1.15);
   if (!options.length) return;
   const main = pick(l, options);
+  const price = pickPrices(l);
   const picks =
     main.v < value
       ? unlockedPicks(l, them.id)
           .filter((k) => k.round <= 4)
           .sort(
             (a, b) =>
-              Math.abs(pickValue(l, a, l.user) - (value - main.v)) -
-              Math.abs(pickValue(l, b, l.user) - (value - main.v)),
+              Math.abs(price(a, l.user) - (value - main.v)) -
+              Math.abs(price(b, l.user) - (value - main.v)),
           )
           .slice(0, 1)
           .map((k) => k.id)
