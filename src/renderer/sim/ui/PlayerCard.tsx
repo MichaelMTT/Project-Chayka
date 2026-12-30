@@ -512,9 +512,9 @@ export function Spotlight({
                 {p.name}
               </button>
             </h2>
-            <p>
+            <p title={p.alternate ? position.listed : undefined}>
               <Flag nation={p.nation} size={20} />
-              {p.alternate ? position.listed : listedPositions(p)}
+              {listedPositions(p)}
               {club && ` #${p.number}`}
               {club && placeText(l, p) && `, ${placeText(l, p).toLowerCase()}`}
             </p>

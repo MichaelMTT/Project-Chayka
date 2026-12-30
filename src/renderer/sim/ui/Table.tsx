@@ -155,7 +155,7 @@ export function Table<T>({
               }
             >
               {cols.map((c) => (
-                <td key={c.key} data-text={c.text}>
+                <td key={c.key} data-col={c.key} data-text={c.text}>
                   {c.show ? c.show(r) : (c.value(r) ?? "—")}
                 </td>
               ))}

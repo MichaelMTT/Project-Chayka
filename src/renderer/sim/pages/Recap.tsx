@@ -176,8 +176,24 @@ function Players({ l, title, list }: { l: League; title: string; list: Stretch[]
 function Games({ l, r }: { l: League; r: Data }) {
   const last = r.games.length > 16 ? r.games.slice(-10) : r.games;
   const series = l.series.filter((s) => r.games.some((g) => g.series === s.id));
+  /** The user's score, the other club's, and what it was worth */
+  const told = (g: Data["games"][number]) => {
+    const home = g.home === l.user,
+      x = g.result!,
+      [us, them] = home ? x.score : [x.score[1], x.score[0]];
+    // Nobody gets a point for losing a playoff game.
+    const mark = g.series ? (us > them ? "W" : "L") : outcome(l.config, us, them, x.finish);
+    return { home, us, them, mark };
+  };
+  const won = r.games.filter((g) => told(g).mark === "W").length;
   return (
-    <Panel title={r.games.length === 1 ? "Result" : `${r.games.length} games`}>
+    <Panel title={r.games.length === 1 ? "Result" : "Your games"}>
+      <p className="fx-run">
+        <strong>
+          {won} of {r.games.length}
+        </strong>
+        <span>{r.games.length === 1 ? "game won" : "games won"}</span>
+      </p>
       <dl className="fx-facts">
         {r.regular && (
           <div>
@@ -226,15 +242,14 @@ function Games({ l, r }: { l: League; r: Data }) {
       {last !== r.games && <h3>Last {last.length} games</h3>}
       <div className="fx-played">
         {last.map((g) => {
-          const home = g.home === l.user,
-            x = g.result!,
-            [us, them] = home ? x.score : [x.score[1], x.score[0]],
-            // Nobody gets a point for losing a playoff game.
-            mark = g.series ? (us > them ? "W" : "L") : outcome(l.config, us, them, x.finish);
+          const { home, us, them, mark } = told(g);
           return (
             <button key={g.id} onClick={() => openGame(g.id)}>
               <Crest club={clubOf(l, home ? g.away : g.home)} size={32} />
-              {shortDate(g.date)} {home ? "vs" : "at"} {clubOf(l, home ? g.away : g.home).short}{" "}
+              <span>
+                {home ? "vs" : "at"} {clubOf(l, home ? g.away : g.home).short}
+              </span>
+              <time>{shortDate(g.date)}</time>
               <strong data-outcome={mark}>
                 {mark} {us}–{them}
               </strong>

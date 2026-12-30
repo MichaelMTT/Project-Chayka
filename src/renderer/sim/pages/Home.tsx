@@ -1,4 +1,3 @@
-import { pageLabel } from "../ui/labels.mts";
 import { affiliateToday } from "../franchise/affiliate.mts";
 import { SeriesResult } from "../ui/SeriesResult";
 import { type CSSProperties, useMemo, useState } from "react";
@@ -42,7 +41,6 @@ import {
   openPlayer,
   useFranchise,
   watchGame,
-  type Page,
 } from "../ui/store";
 import { Fit } from "../ui/Fit";
 import { AffiliateHome } from "./AffiliateHome";
@@ -105,8 +103,7 @@ function MainHome({ l }: { l: League }) {
       <h1 className="sr-only">{clubName(own)}</h1>
       {stop && stage !== "Draft" && (
         <p className="fx-alert" role="alert">
-          {stop.text}{" "}
-          <button onClick={() => go(stop.page as Page)}>Open {pageLabel(stop.page)}</button>
+          {stop.text}
         </p>
       )}
       <div className="fx-summary-links" role="group" aria-label="Team overview">

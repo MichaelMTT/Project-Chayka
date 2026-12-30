@@ -178,6 +178,7 @@ export function Contracts({ l }: { l: League }) {
           </div>
           <FilterTable<Row>
             label="Payroll"
+            tight
             kit={{
               search: nameOfRow,
               facets: [

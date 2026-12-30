@@ -3,7 +3,7 @@ import { CareerHub } from "./CareerHub";
 import "./careerMenu.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clubName, recordText2 } from "./text";
-import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
+import { dress, localTeams, looksFor, originalLooks, type LocalTeam } from "../franchise/art.mts";
 import { ratingSummary } from "../franchise/localRatings.mts";
 import { conferences } from "../franchise/names.mts";
 import {
@@ -29,7 +29,15 @@ import {
 } from "../franchise/storage.mts";
 import type { Config, League } from "../franchise/types.mts";
 
-import { longDate, clubOf, money, overall, roster, seasonLabel } from "../franchise/core.mts";
+import {
+  longDate,
+  clubOf,
+  money,
+  overall,
+  overallAs,
+  roster,
+  seasonLabel,
+} from "../franchise/core.mts";
 import { canUseArt, useArt } from "../ui/art";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { MoneyInput } from "../ui/MoneyInput";
@@ -43,7 +51,7 @@ import {
   type Profiles,
 } from "../franchise/managers.mts";
 import { DrawnFace } from "../ui/DrawnFace";
-import { Crest, Pick } from "../ui/parts";
+import { Crest, Pick, Rating } from "../ui/parts";
 import { Badge } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
 import { Backups } from "../ui/Backups";
@@ -397,6 +405,22 @@ export function Start() {
     </main>
   );
 }
+/** The best rated players of a real team, and where its best twenty rank in the league */
+function teamsheet(teams: LocalTeam[], city: string, nickname: string) {
+  const sheets = teams.map((t) => {
+    const best = (t.current ?? t.players)
+      .flatMap((p) => (p.ratings ? [{ p, v: overallAs(p.ratings, p.position) }] : []))
+      .sort((a, b) => b.v - a.v);
+    const core = best.slice(0, 20);
+    return { t, best, level: core.reduce((n, x) => n + x.v, 0) / Math.max(1, core.length) };
+  });
+  const own = sheets.find((x) => x.t.look.city === city && x.t.look.nickname === nickname);
+  if (!own || own.best.length < 3) return null;
+  return {
+    stars: own.best.slice(0, 3),
+    place: 1 + sheets.filter((x) => x.level > own.level).length,
+  };
+}
 type Step = "Club" | "League";
 /** Club and league rules, one after the other. Every step is ready as it opens. */
 function Create({ gm, first, onBack }: { gm: GM | null; first: string; onBack: () => void }) {
@@ -497,6 +521,10 @@ function Create({ gm, first, onBack }: { gm: GM | null; first: string; onBack: (
     last = at === steps.length - 1;
   const club =
     scenario && made ? clubOf(made, made.user) : (clubs.find((x) => x.id === chosen) ?? clubs[0]);
+  const sheet = useMemo(
+    () => (teams ? teamsheet(teams, club.city, club.nickname) : null),
+    [art, own, c.clubs, !!data, club.city, club.nickname],
+  );
   /** What keeps this step from being finished */
   const stop = {
     Club: scenario ? (made ? "" : "This start is not ready.") : (data?.errors?.[0] ?? ""),
@@ -599,7 +627,7 @@ function Create({ gm, first, onBack }: { gm: GM | null; first: string; onBack: (
                   ))}
                 </div>
               </Panel>
-              <Grid rows="max-content minmax(0,1fr)">
+              <Grid rows={`max-content ${sheet ? "max-content " : ""}minmax(0,1fr)`}>
                 <section
                   className="nc-chosen"
                   aria-label="Your team"
@@ -612,6 +640,22 @@ function Create({ gm, first, onBack }: { gm: GM | null; first: string; onBack: (
                     <small>{club.division}</small>
                   </div>
                 </section>
+                {sheet && (
+                  <Panel className="nc-stars" title="Your best players">
+                    <ul className="fx-list">
+                      {sheet.stars.map(({ p, v }) => (
+                        <li key={p.name}>
+                          <b>{p.name}</b>
+                          <span className="fx-muted">{p.position}</span>
+                          <Rating v={v} />
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="fx-muted">
+                      Roster strength: {sheet.place} of {teams!.length}
+                    </p>
+                  </Panel>
+                )}
                 <Panel title="Teams and players">
                   <div className="fx-form nc-players">
                     {!data && (

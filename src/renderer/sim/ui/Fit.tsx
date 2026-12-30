@@ -32,6 +32,13 @@ export function Fit({
       for (const x of all)
         if (x.getBoundingClientRect().bottom > end && !x.contains(document.activeElement))
           x.setAttribute("hidden", "");
+      // A heading over a list of which nothing fits says nothing.
+      for (const x of all) {
+        if (!/^H[2-6]$/.test(x.tagName) || x.contains(document.activeElement)) continue;
+        const under = all.filter((y) => x.nextElementSibling?.contains(y));
+        if (under.length && under.every((y) => y.hasAttribute("hidden")))
+          x.setAttribute("hidden", "");
+      }
     };
     fit();
     const watch = new ResizeObserver(fit);

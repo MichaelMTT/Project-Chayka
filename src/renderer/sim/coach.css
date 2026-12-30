@@ -87,11 +87,12 @@
 }
 .nc-chosen > div {
   display: grid;
+  flex: 1;
+  container-type: inline-size;
   min-width: 0;
 }
 .nc-chosen strong {
-  font: 800 1.7rem/1 var(--bl-wide);
-  overflow-wrap: anywhere;
+  font: 800 clamp(1rem, 17cqi, 1.9rem) / 1 var(--bl-wide);
 }
 .nc .nc-players > label:not(.fx-check, .fx-file) {
   grid-template-columns: minmax(0, 1fr);

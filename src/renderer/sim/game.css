@@ -624,3 +624,8 @@
 #root .fx-spot-tiles > div:first-child {
   flex-shrink: 0;
 }
+@media (max-width: 1180px) {
+  #root .fx-ranks .fx-sheet :is(td, th) {
+    padding-inline: 0.1rem;
+  }
+}

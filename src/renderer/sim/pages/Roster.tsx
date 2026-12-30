@@ -93,7 +93,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
           </button>
         </span>
       ) : (
-        <SendDown l={l} p={p} />
+        <SendDown l={l} p={p} compact />
       ),
   };
   const ratings: Col<Row>[] = (

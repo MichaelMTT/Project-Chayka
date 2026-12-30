@@ -15,7 +15,9 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - Sizes are in rem, and the size of a rem follows the window. Do not set heights in pixels.
 - Give each tab one purpose and fill the space beside a short list with something the user needs there. Show an empty list as one line and put the next useful thing in its place.
 - `Table` shows the player card beside it when there is room. Pass `wide` when a table has many columns, so it keeps the full width for longer.
+- A cell has `data-col` with the key of its column. When a row does not fit, leave out a column the card already shows (`@container stage`). The buttons at the end of a row stick, so words there cover the numbers: use an icon with a title and `sr-only` words.
 - Check at 1024×768, 1280×720, 1440×900, 1920×1080, 2560×1080 and 5120×1440, with and without the art folder, with the keyboard, and look at the console.
+- Boston and the short names hide problems. Look at Home and New career with the Maple Leafs, Blue Jackets and Mammoth too, and with a gold, a red and a dark club.
 
 ## Filters
 
@@ -66,6 +68,7 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 
 - One typeface, Archivo, in three widths: `--bl-wide` for names, scores and titles, `--bl-display` (narrow) for headings and numbers, `--bl-body` for the rest. `fonts.css` makes them.
 - Red (`--lamp`) is for something urgent only. Gold (`--gold`) is for awards and champions only. The club's accent marks the main button, the open tab and the chosen row.
+- Do not mix the club's accent into a navy surface: gold turns olive. What is chosen is steel (`--pick`) with the club at its edge.
 - One large thing on each page: the next game on Home, the player on a player page, the leader in the awards race, the champions after the final. Keep the rest quiet.
 - Motion answers the user or shows a result. It stops with reduced motion.
 - `franchise/alerts.mts` decides what is worth a toast after simulating, four at most. It compares the career before and after and saves nothing. Add a new kind there, with a test in `alerts.test.cjs`, not on a page.

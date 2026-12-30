@@ -212,7 +212,7 @@ test("the profile, spotlight and roster development table show the projection", 
     const row = table.match(/<tr\b.*?<\/tr>/g).find((row) => row.includes(`>${p.name}</button>`));
     assert.ok(row, "the player's row should be visible");
     const gain = Math.round(Math.max(0, middle - x.overall(p)));
-    assert.ok(row.includes(`<td>${shown}</td><td>${gain}</td>`));
+    assert.ok(row.replace(/ data-col="[^"]*"/g, "").includes(`<td>${shown}</td><td>${gain}</td>`));
     assert.ok(!row.includes(truth(p)));
     assert.equal(potentialCol(l).value({ p }), range[0] + range[1]);
   } finally {

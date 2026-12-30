@@ -54,6 +54,7 @@ function Heading<T>({
   return (
     <th
       scope="col"
+      data-col={c.key}
       data-text={c.text}
       aria-label={c.label ? undefined : "Actions"}
       aria-sort={dir ? (dir === 1 ? "ascending" : "descending") : undefined}
