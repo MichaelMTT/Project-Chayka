@@ -1,9 +1,13 @@
 import { bands } from "../franchise/scale.mts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
-import type { Club, Player, Staff } from "../franchise/types.mts";
+import { isYou } from "../franchise/coach.mts";
+import { portraitOf, staffPortrait } from "../franchise/people.mts";
+import type { Club, League, Player, Staff } from "../franchise/types.mts";
 import { pictureUrl, useArt } from "./art";
 import { coachFace } from "./coaches.mts";
+import { DrawnFace } from "./DrawnFace";
+import { useFranchise } from "./store";
 
 type Look = {
   short: string;
@@ -60,31 +64,67 @@ export function Crest({ club, size = 28 }: { club: Look; size?: number }) {
     </Picture>
   );
 }
-/** Only for players the folder has a photo of */
+/** The photo from the folder, else a drawn face for someone invented */
 export function Face({
   p,
   size,
+  l: given,
   children = null,
 }: {
-  p: { name: string; birth: string };
+  p: Player;
   size: number;
-  /** What to show without a photo */
+  /** Only where it is not the open career */
+  l?: League;
+  /** What to show for a real person without a photo */
   children?: ReactNode;
 }) {
-  const art = useArt((s) => s.art);
+  const art = useArt((s) => s.art),
+    open = useFranchise((s) => s.league),
+    l = given ?? open;
+  const drawn = l && portraitOf(l, p);
   return (
     <Picture file={art ? faceOf(art, p) : undefined} size={size} className="fx-face">
-      {children}
+      {drawn ? (
+        <DrawnFace of={drawn} size={size}>
+          {children}
+        </DrawnFace>
+      ) : (
+        children
+      )}
     </Picture>
   );
 }
-/** Only for head coaches and former players the folder has a photo of */
-export function StaffFace({ s, p, size = 24 }: { s: Staff; p?: Player; size?: number }) {
-  const coaches = useArt((a) => a.coaches);
-  if (p) return <Face p={p} size={size} />;
+/** Whether there is a photo or a drawn face */
+export function useHasFace(l: League, p: Player) {
+  const art = useArt((s) => s.art);
+  return (!!art && !!faceOf(art, p)) || !!portraitOf(l, p);
+}
+/** The user as they made themselves, a photo of a real head coach or former player, or a drawn face */
+export function StaffFace({
+  s,
+  p,
+  size = 24,
+  l: given,
+}: {
+  s: Staff;
+  p?: Player;
+  size?: number;
+  l?: League;
+}) {
+  const { art, coaches } = useArt(),
+    open = useFranchise((x) => x.league),
+    l = given ?? open;
+  const drawn = l && staffPortrait(l, s);
+  const file = isYou(s)
+    ? undefined
+    : p
+      ? art && faceOf(art, p)
+      : drawn
+        ? undefined
+        : coachFace(coaches, s);
   return (
-    <Picture file={coachFace(coaches, s)} size={size} className="fx-face">
-      {null}
+    <Picture file={file || undefined} size={size} className="fx-face">
+      {drawn && <DrawnFace of={drawn} size={size} />}
     </Picture>
   );
 }
