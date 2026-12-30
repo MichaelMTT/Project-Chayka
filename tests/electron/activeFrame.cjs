@@ -47,13 +47,14 @@ async function check(version) {
       (id) => players.get(id).p.position === "G",
     );
     const old = f.onIce.filter((id) => !legacy.has(id));
-    const ids = version === "0.25.0" ? f.onIce.slice(0, f.activeCount) : old;
+    if (version !== "0.24.0") assert.ok(Number.isInteger(f.activeCount));
+    const ids = version === "0.24.0" ? old : f.onIce.slice(0, f.activeCount);
     if (ids.length !== old.length) differences++;
     expected.push({ t: f.t, titles: titles(ids) });
   }
   console.log(version, expected.length, differences, frames.at(-1).t);
   assert.equal(expected.length, 407);
-  assert.equal(differences, version === "0.25.0" ? 132 : 0);
+  assert.equal(differences, version === "0.24.0" ? 0 : 132);
   const win = new BrowserWindow({
     show: false,
     width: 1280,
@@ -102,7 +103,7 @@ async function check(version) {
 app
   .whenReady()
   .then(async () => {
-    for (const version of ["0.25.0", "0.24.0"]) await check(version);
+    for (const version of ["0.29.0", "0.25.0", "0.24.0"]) await check(version);
   })
   .then(
     () => app.exit(0),
