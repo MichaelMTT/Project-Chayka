@@ -8,10 +8,12 @@ export function DrawnFace({
   size,
   className = "fx-face",
   children = null,
+  eager = false,
 }: {
   of: Portrait;
   size: number;
   className?: string;
+  eager?: boolean;
   /** What to show when faces cannot be drawn */
   children?: ReactNode;
 }) {
@@ -19,15 +21,20 @@ export function DrawnFace({
     [ok, setOk] = useState(canDraw);
   const kind: Size = size > 90 ? "large" : "small",
     key = keyOf(of);
+  // A short replay can end before an observer fires. Paint its cached face before the first frame.
+  useLayoutEffect(() => {
+    const c = ref.current;
+    if (!eager || !c) return;
+    delete c.dataset.drawn;
+    const kept = ready(key, kind);
+    if (kept) paint(c, kept);
+  }, [key, kind, eager]);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
     const show = (b: ImageBitmap | null) => {
       if (!b) return setOk(canDraw());
-      const g = c.getContext("2d");
-      g?.clearRect(0, 0, c.width, c.height);
-      g?.drawImage(b, 0, 0);
-      c.dataset.drawn = "";
+      if (!eager || !c.hasAttribute("data-drawn")) paint(c, b);
     };
     const kept = ready(key, kind);
     if (kept) return show(kept);
@@ -41,13 +48,14 @@ export function DrawnFace({
         stop = undefined;
       }
     });
-    eye.observe(c);
+    if (eager) stop = face(of, kind, show);
+    else eye.observe(c);
     return () => {
       eye.disconnect();
       stop?.();
     };
     // `of` is new on every render, and its key says when it is another face.
-  }, [key, kind]);
+  }, [key, kind, eager]);
   if (!ok) return children;
   return (
     <canvas
@@ -58,6 +66,14 @@ export function DrawnFace({
       aria-hidden="true"
     />
   );
+}
+
+function paint(c: HTMLCanvasElement, b: ImageBitmap) {
+  const g = c.getContext("2d");
+  if (!g) return;
+  g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(b, 0, 0);
+  c.dataset.drawn = "";
 }
 
 /** Full-size headshot. The aspect ratio follows the available space in the editor. */

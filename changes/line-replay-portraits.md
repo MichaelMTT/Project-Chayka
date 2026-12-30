@@ -1,0 +1,1 @@
+The selected player’s portrait fills the Lines & Systems card. Replay highlights show the scorer and both assists using the same portraits as the on-ice lineup. A named sweater stands in while a picture loads or if it’s missing.
