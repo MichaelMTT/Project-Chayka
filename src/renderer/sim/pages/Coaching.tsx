@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import { followTactics, isTryout, mainOf } from "../franchise/affiliate.mts";
-import { clubName, clubOf, available, roster, shortDate } from "../franchise/core.mts";
+import { clubName, clubOf, available, healthy, roster, shortDate } from "../franchise/core.mts";
 import { lastDay, promisesNow, promiseState, promiseText } from "../franchise/promises.mts";
 import { startFor, usualWorkload, workloads } from "../franchise/goalies.mts";
 import { shortText } from "../franchise/assistant.mts";
 import { repairLines, setLines, sittingOut } from "../franchise/lines.mts";
 import { payroll } from "../franchise/market.mts";
+import { listedPositions } from "../franchise/positions.mts";
 import { IceTime } from "./IceTime";
 import { Leaders } from "./Leaders";
 import { RosterPlan } from "./RosterPlan";
@@ -46,6 +47,19 @@ export function Coaching({ l }: { l: League }) {
     });
   const { lines } = repairLines(l, club);
   const fit = own.filter((p) => available(l, p));
+  const unavailable = own
+    .filter((p) => !available(l, p))
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      position: listedPositions(p),
+      reason:
+        !healthy(l, p) && p.injury
+          ? `Injured until ${shortDate(p.injury.until)}`
+          : p.suspension
+            ? `Suspended · ${p.suspension.games} games left`
+            : "On waivers",
+    }));
   // Players out for a week or more do not count against the limit. Home leaves them out too.
   const { count } = payroll(mainOf(l), l.user);
   const fill = own.filter((p) => isTryout(p.id)).length;
@@ -60,7 +74,7 @@ export function Coaching({ l }: { l: League }) {
         note={
           farm
             ? `${clubName(club)}, ${own.length - fill} players${fill ? ` and ${fill} on tryouts` : ""}`
-            : `${count} of ${l.config.roster} players${own.length > count ? `, ${own.length - count} more hurt or on waivers` : ""}`
+            : `${count} of ${l.config.roster} NHL roster spots used`
         }
         tabs={<Tabs label="Coaching" list={tabs} value={tab} onChange={setTab} />}
       >
@@ -75,65 +89,90 @@ export function Coaching({ l }: { l: League }) {
       {tab === "Lines" &&
         (lines ? (
           <>
-            <div className="fx-actions">
+            <div className="coaching-lineup-tools">
               <button
                 aria-pressed={club.lines === null}
                 onClick={() => coach(l, (n) => setLines(n, null))}
               >
                 Best lines
               </button>
-              <span className="fx-muted">
-                {club.lines
-                  ? "Saved lines. Choose Best lines to adjust automatically as players return."
-                  : "Automatic lines. Edit a spot to save your own lineup."}
-                {promisesNow(l).length > 0 && " Best lines keeps your promises."}
+              <span className="coaching-lineup-mode">
+                <b>{club.lines ? "Manual lineup" : "Automatic lineup"}</b>
+                <span className="fx-muted">
+                  {club.lines
+                    ? "Best lines resumes automatic adjustments."
+                    : "Edit any spot to set your own lineup."}
+                </span>
               </span>
+              <Goalies l={l} edit={edit} lines={lines} />
             </div>
-            <Promised l={l} />
-            <SittingOut l={l} club={club} />
-            <Goalies l={l} edit={edit} lines={lines} />
-            <Grid cols="minmax(0,1fr) 21.5rem">
-              <LineEditor
-                lines={lines}
-                players={fit.map(sheet)}
-                onChange={(x) => coach(l, (n) => setLines(n, x))}
-                onPoint={setSeen}
-                picture={(id) => <Badge l={l} p={l.players[id]} size="big" />}
-              />
+            <div className="fx-fill coaching-lineup">
+              <div className="coaching-lineup-main">
+                <LineEditor
+                  lines={lines}
+                  players={fit.map((p) => ({ ...sheet(p), alternate: p.alternate }))}
+                  unavailable={unavailable}
+                  onChange={(x) => coach(l, (n) => setLines(n, x))}
+                  onPoint={setSeen}
+                  picture={(id) => <Badge l={l} p={l.players[id]} size="big" />}
+                />
+                <Promised l={l} />
+                <SittingOut l={l} club={club} />
+              </div>
               <Spotlight l={l} p={l.players[seen] ?? l.players[lines.forwards[0][1]]} />
-            </Grid>
+            </div>
           </>
         ) : (
-          <Empty>{short} Call someone up to set lines, or ask the assistant.</Empty>
+          <div className="fx-fill coaching-lineup-empty">
+            <Empty>
+              {short}{" "}
+              {farm ? "Check the affiliate roster." : "Recall a player or ask the assistant."}
+            </Empty>
+            {unavailable.length > 0 && (
+              <Panel title="Unavailable">
+                <ul>
+                  {unavailable.map((p) => (
+                    <li key={p.id}>
+                      {p.name} · {p.position} · {p.reason}
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
+          </div>
         ))}
       {tab === "Ice time" &&
         (lines ? (
           <>
             <Promised l={l} />
-            <IceTime l={l} lines={lines} edit={edit} />
+            <div className="fx-fill coaching-ice-time">
+              <IceTime l={l} lines={lines} edit={edit} />
+            </div>
           </>
         ) : (
-          <Empty>{short} Call someone up to share the ice time, or ask the assistant.</Empty>
+          <Empty>
+            {short} {farm ? "Check the affiliate roster." : "Recall a player or ask the assistant."}
+          </Empty>
         ))}
       {tab === "Tactics" && (
         <Grid cols="minmax(0,1fr) minmax(0,1.25fr)">
-          <Panel title="Team tactics">
+          <Panel title="Team systems">
             <div className="fx-fill fx-tactics">
               <p className="fx-muted">
-                These go to the simulation engine at the start of every game. You can change them
-                from the bench during a game.
+                Set how your team plays. You can adjust these settings from the bench during a game.
               </p>
               {farm && (
                 <p>
                   <button
                     aria-pressed={!mainOf(l).affiliate.benches[l.user]?.tactics}
-                    onClick={() => act(followTactics, "The affiliate plays like the NHL club.")}
+                    onClick={() =>
+                      act(followTactics, "The affiliate now uses the NHL team’s systems.")
+                    }
                   >
-                    Same as the NHL club
+                    Use NHL team systems
                   </button>{" "}
                   <span className="fx-muted">
-                    Players who are called up already know the system. Change anything below to give
-                    the affiliate its own.
+                    Edit the settings below to give the affiliate its own systems.
                   </span>
                 </p>
               )}
@@ -172,7 +211,7 @@ export function Coaching({ l }: { l: League }) {
       )}
       {tab === "Instructions" && (
         <Grid cols="minmax(0,1fr) 21.5rem">
-          <Panel label="Instructions">
+          <Panel label="Player instructions">
             <InstructionTable
               players={own.map(sheet)}
               value={club.instructions}
@@ -205,10 +244,10 @@ function Goalies({
   return (
     <div className="fx-actions">
       <Pick
-        label="Games for the first goalie"
+        label="Goalie workload"
         value={String(club.workload ?? "auto")}
         list={["auto", ...workloads.map(String), "own"]}
-        names={{ auto: `Assistant decides (${usual})`, own: "Always the first in my lines" }}
+        names={{ auto: `Assistant decides (${usual})`, own: "Always use the listed starter" }}
         onChange={(v) =>
           edit((c) => {
             if (v === "auto") delete c.workload;
@@ -218,7 +257,7 @@ function Goalies({
       />
       {start && other && (
         <>
-          <span>
+          <span className="coaching-next-start">
             Next game: <b>{l.players[start.id].name}</b> starts.{" "}
             <span className="fx-muted">{start.why}.</span>
           </span>
@@ -235,7 +274,7 @@ function Promised({ l }: { l: League }) {
   const list = promisesNow(l);
   if (!list.length) return null;
   return (
-    <ul className="fx-vows" aria-label="What you promised">
+    <ul className="fx-vows" aria-label="Ice-time commitments">
       {list.map((p) => (
         <li key={p.id} data-late={!!p.promise!.warned || undefined}>
           <b>{p.name}:</b> {promiseText(p, p.promise!.kind).toLowerCase()}.{" "}

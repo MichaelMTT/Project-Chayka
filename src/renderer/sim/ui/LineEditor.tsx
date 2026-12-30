@@ -1,230 +1,371 @@
-import { useState, type ReactNode } from "react";
-import type { Lines, PlayerSheet } from "../engine/contract.mts";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { Lines, PlayerSheet, Position } from "../engine/contract.mts";
 import { overallAs } from "../franchise/core.mts";
+import { atPosition, listedPositions } from "../franchise/positions.mts";
 import { Energy, Rating, Tabs } from "./parts";
+import "./lines.css";
 
-type Spot = {
-  group: "forwards" | "defence" | "powerPlay" | "penaltyKill" | "extra" | "goalies";
-  unit: number;
-  at: number;
-};
 const groups = {
   forwards: { title: "Forward lines", unit: "Line", spots: ["LW", "C", "RW"] },
   defence: { title: "Defence pairs", unit: "Pair", spots: ["LD", "RD"] },
   powerPlay: {
-    title: "Power play",
+    title: "Power-play units",
     unit: "Unit",
-    spots: ["Point", "Left", "Bumper", "Right", "Net"],
+    spots: ["Point", "Left flank", "Bumper", "Right flank", "Net front"],
   },
-  penaltyKill: { title: "Penalty kill", unit: "Unit", spots: ["F", "F", "D", "D"] },
+  penaltyKill: { title: "Penalty-kill units", unit: "Unit", spots: ["F", "F", "D", "D"] },
   extra: {
-    title: "Goalie pulled",
+    title: "Extra-attacker unit",
     unit: "",
-    spots: ["LW", "C", "RW", "Point", "Net", "Extra"],
+    spots: ["LW", "C", "RW", "Point", "Net front", "Extra attacker"],
   },
   goalies: { title: "Goalies", unit: "", spots: ["Starter", "Backup"] },
 } as const;
+type Group = keyof typeof groups;
+type Spot = { group: Group; unit: number; at: number };
+type LinePlayer = PlayerSheet & { alternate?: Position };
+
 const views = {
   "Even strength": ["forwards", "defence", "goalies"],
   "Power play": ["powerPlay"],
   "Penalty kill": ["penaltyKill"],
   "Goalie pulled": ["extra"],
-} as const satisfies Record<string, readonly Spot["group"][]>;
+} as const satisfies Record<string, readonly Group[]>;
 type View = keyof typeof views;
-const about: Record<View, string> = {
-  "Even strength":
-    "Any healthy skater on the roster can play here. Playing out of position costs overall.",
-  "Power play": "Only skaters who are on a line or pair can play here.",
-  "Penalty kill": "Only skaters who are on a line or pair can play here.",
-  "Goalie pulled":
-    "These six play when your goalie leaves for an extra attacker. Only skaters who are on a line or pair.",
+
+const roleNames: Record<string, string> = {
+  LW: "Left wing",
+  C: "Centre",
+  RW: "Right wing",
+  LD: "Left defence",
+  RD: "Right defence",
+  F: "Forward",
+  D: "Defence",
 };
+const positions = ["LW", "C", "RW", "LD", "RD", "F", "D"] as const;
 const unitOf = (l: Lines, s: Spot): string[] =>
   s.group === "goalies" ? l.goalies : s.group === "extra" ? (l.extra ?? []) : l[s.group][s.unit];
-const special = (g: Spot["group"]) => g === "powerPlay" || g === "penaltyKill" || g === "extra";
-const same = (a: Spot | null, b: Spot) =>
-  !!a && a.group === b.group && a.unit === b.unit && a.at === b.at;
+const special = (g: Group) => g === "powerPlay" || g === "penaltyKill" || g === "extra";
+const slotKey = (s: Spot) => [s.group, s.unit, s.at].join("-");
+const slotName = ({ group, unit, at }: Spot) => {
+  const g = groups[group];
+  const spots: readonly string[] = g.spots;
+  const role = spots[at];
+  const duplicate = spots.indexOf(role) !== spots.lastIndexOf(role);
+  const side = duplicate ? (at % 2 ? "right " : "left ") : "";
+  const name = (roleNames[role] ?? role).toLowerCase();
+  return g.unit ? `${g.unit} ${unit + 1}, ${side}${name}` : name;
+};
 
-/** Pick a spot, then the player who takes it. Drag works too. Two players in the same group swap. */
+/** The franchise lineup and the live bench use the same replacements and swaps. */
 export function LineEditor({
   lines,
   players,
   energy,
   onChange,
-  scratches = true,
   onPoint,
   picture,
+  unavailable = [],
 }: {
   lines: Lines;
-  players: PlayerSheet[];
+  players: LinePlayer[];
   energy?: Record<string, number> | null;
   onChange: (l: Lines) => void;
-  scratches?: boolean;
-  /** The photo beside a name, where the page knows the players */
   picture?: (id: string) => ReactNode;
-  /** Tells which player the pointer or the keyboard is on */
   onPoint?: (id: string) => void;
+  unavailable?: readonly { id: string; name: string; position: string; reason: string }[];
 }) {
   const [held, hold] = useState<Spot | null>(null);
+  const [candidate, setCandidate] = useState("");
   const [view, setView] = useState<View>("Even strength");
+  const [announcement, announce] = useState("");
+  const drag = useRef<string | null>(null);
+  const cards = useRef(new Map<string, HTMLButtonElement>());
   const by = new Map(players.map((p) => [p.id, p]));
-  function put(target: Spot, id: string) {
+  const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
+  const spare = players.filter((p) => !dressed.has(p.id));
+  const chosen = held && by.get(unitOf(lines, held)[held.at]);
+  const choosing = held ? slotName(held) : "";
+  const canPlay = (s: Spot, id: string) => {
+    const p = by.get(id);
+    return (
+      p &&
+      (p.position === "G") === (s.group === "goalies") &&
+      (!special(s.group) || dressed.has(id))
+    );
+  };
+
+  function close(spot?: Spot) {
+    hold(null);
+    setCandidate("");
+    if (spot) cards.current.get(slotKey(spot))?.focus({ preventScroll: true });
+  }
+
+  function put(target: Spot, id: string, returnFocus = false) {
+    if (!canPlay(target, id)) return;
     const next = structuredClone(lines);
-    const unit = unitOf(next, target),
-      old = unit[target.at];
-    if (old === id) return hold(null);
-    // Even strength allows one spot each. A special-teams unit only checks itself.
+    const unit = unitOf(next, target);
+    const old = unit[target.at];
+    if (old === id) return close(returnFocus ? target : undefined);
+    if (target.group === "extra") next.extra = unit;
+    // A player can take one even-strength spot and one spot per special-teams unit.
     const area =
       target.group === "forwards" || target.group === "defence"
         ? [...next.forwards, ...next.defence]
         : target.group === "goalies"
           ? [next.goalies]
           : [unit];
-    for (const u of area as string[][]) {
+    for (const u of area) {
       const k = u.indexOf(id);
       if (k >= 0) u[k] = old;
     }
     unit[target.at] = id;
-    const dressed = new Set([...next.forwards.flat(), ...next.defence.flat()]);
-    if ((target.group === "forwards" || target.group === "defence") && !dressed.has(old))
-      // The player coming in takes over any special-teams spot of the one going out.
-      for (const u of [...next.powerPlay, ...next.penaltyKill, next.extra ?? []]) {
+    const newDressed = new Set([...next.forwards.flat(), ...next.defence.flat()]);
+    if ((target.group === "forwards" || target.group === "defence") && !newDressed.has(old))
+      // A scratch who dresses takes over the outgoing skater's special-teams spots.
+      for (const u of [
+        ...next.powerPlay,
+        ...next.penaltyKill,
+        ...(next.extra ? [next.extra] : []),
+      ]) {
         const k = u.indexOf(old);
-        if (k >= 0) u[k] = u.includes(id) ? [...dressed].find((x) => !u.includes(x))! : id;
+        if (k >= 0) u[k] = u.includes(id) ? [...newDressed].find((x) => !u.includes(x))! : id;
       }
     onChange(next);
-    hold(null);
+    onPoint?.(id);
+    announce(`${by.get(id)?.name} in ${slotName(target)}.`);
+    close(returnFocus ? target : undefined);
   }
+
   function press(s: Spot) {
-    if (!held) return hold(s);
-    if (same(held, s)) return hold(null);
-    const id = unitOf(lines, held)[held.at];
-    if ((by.get(id)?.position === "G") !== (s.group === "goalies")) return hold(s);
-    put(s, id);
+    if (held && slotKey(held) === slotKey(s)) return close();
+    const from = held && unitOf(lines, held)[held.at];
+    if (from && canPlay(s, from)) return put(s, from);
+    hold(s);
+    setCandidate("");
   }
-  const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
-  const spare = players.filter((p) => !dressed.has(p.id));
-  const cell = (s: Spot, title: string) => {
+
+  const renderSlot = (s: Spot, role: string) => {
     const p = by.get(unitOf(lines, s)[s.at]);
-    const shifted = p && /^[LR]?[WCD]$/.test(title) && p.position !== title;
-    const placement = shifted ? p.position + " playing " + title : undefined;
+    const key = slotKey(s);
+    const slotPosition = positions.find((pos) => pos === role);
+    const shifted = p && slotPosition && !atPosition(p, slotPosition);
+    const native = p && listedPositions(p);
+    const faceoffs = p && (role === "C" || p.position === "C" || p.alternate === "C");
     return (
       <button
-        key={s.group + s.unit + s.at}
-        className="le-spot"
-        aria-pressed={same(held, s)}
-        title={placement}
-        aria-label={`${title}: ${p?.name ?? "empty"}${placement ? ", " + placement : ""}`}
-        data-empty={!p || undefined}
-        draggable
-        onDragStart={() => hold(s)}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
+        key={key}
+        ref={(element) => {
+          if (element) cards.current.set(key, element);
+          else cards.current.delete(key);
+        }}
+        type="button"
+        className="le-spot lineup-card"
+        data-role={role}
+        aria-pressed={held !== null && slotKey(held) === key}
+        aria-label={`${slotName(s)}: ${p?.name ?? "empty"}${native ? ", " + native : ""}${shifted ? ", out of position" : ""}${faceoffs ? ", faceoff rating " + p.ratings.faceoffs : ""}`}
+        title={p ? `${p.name} · ${native}${shifted ? " · Out of position" : ""}` : undefined}
+        data-shifted={shifted || undefined}
+        draggable={!!p}
+        onDragStart={(e) => {
+          if (!p || e.currentTarget.matches(":disabled")) return e.preventDefault();
+          drag.current = p.id;
+          e.dataTransfer.setData("text/plain", p.name);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        onDragEnd={() => (drag.current = null)}
+        onDragOver={(e) => {
+          if (!drag.current || !canPlay(s, drag.current)) return;
           e.preventDefault();
-          if (held) press(s);
+          e.dataTransfer.dropEffect = "move";
+        }}
+        onDrop={(e) => {
+          if (!drag.current) return;
+          e.preventDefault();
+          put(s, drag.current);
+          drag.current = null;
         }}
         onClick={() => {
-          if (p) onPoint?.(p.id);
+          if (p && !held) onPoint?.(p.id);
           press(s);
         }}
-        onMouseEnter={() => !held && p && onPoint?.(p.id)}
+        onMouseEnter={() => !held && !drag.current && p && onPoint?.(p.id)}
         onFocus={() => !held && p && onPoint?.(p.id)}
       >
-        {picture && p && picture(p.id)}
-        <small>{shifted ? p.position + "→" + title : title}</small>
-        <span>{p ? p.name.replace(/^(\S)\S* (?=\S)/, "$1. ") : "Empty"}</span>
-        {p && <Rating v={overallAs(p.ratings, p.position)} />}
-        {p && energy && p.position !== "G" && <Energy value={energy[p.id]} />}
+        <span className="lineup-card-role">{role}</span>
+        {p && picture && (
+          <span className="lineup-portrait" aria-hidden="true">
+            {picture(p.id)}
+          </span>
+        )}
+        <span className="lineup-player-name">{p?.name ?? "Empty"}</span>
+        {p && (
+          <>
+            <Rating v={overallAs(p.ratings, p.position)} />
+            <span className="lineup-card-meta">
+              <b>{native}</b>
+              {shifted && <span title="Out of position">OOP</span>}
+              {faceoffs && <span title="Faceoff rating">FO {p.ratings.faceoffs}</span>}
+            </span>
+            {energy && p.position !== "G" && <Energy value={energy[p.id]} />}
+          </>
+        )}
       </button>
     );
   };
-  const choices = held
-    ? players.filter(
-        (p) =>
-          (p.position === "G") === (held.group === "goalies") &&
-          (special(held.group) ? dressed.has(p.id) : true),
-      )
+
+  const options = held
+    ? players
+        .filter((p) => canPlay(held, p.id) && p.id !== chosen?.id)
+        .sort((a, b) => overallAs(b.ratings, b.position) - overallAs(a.ratings, a.position))
     : [];
+  const playerOption = (p: LinePlayer) => (
+    <option key={p.id} value={p.id}>
+      {p.name} · {listedPositions(p)} · {overallAs(p.ratings, p.position)}
+    </option>
+  );
+
   return (
     <div
-      className="le"
-      data-photos={!!picture || undefined}
-      onKeyDown={(e) => e.key === "Escape" && hold(null)}
+      role="region"
+      className="lineup-editor"
+      aria-label="Lineup editor"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !held) return;
+        e.preventDefault();
+        e.stopPropagation();
+        close(held);
+      }}
     >
-      <div className="le-top">
+      <div className="lineup-controls">
         <Tabs
-          label="Units"
+          label="Game situation"
           list={Object.keys(views) as View[]}
+          names={{ "Goalie pulled": "Extra attacker" }}
           value={view}
           onChange={(v) => {
-            hold(null);
+            close();
             setView(v);
           }}
         />
-        <p className="fx-muted">{about[view]}</p>
-      </div>
-      {views[view].map((group) => {
-        const g = groups[group];
-        const units =
-          group === "goalies"
-            ? [lines.goalies]
-            : group === "extra"
-              ? [lines.extra ?? []]
-              : lines[group];
-        return (
-          <section key={group} className="le-group" data-group={group}>
-            <h3>{g.title}</h3>
-            {units.map((_, unit) => (
-              <div
-                key={unit}
-                className="le-unit"
-                style={{
-                  gridTemplateColumns: `${g.unit ? "1.4rem " : ""}repeat(${g.spots.length > 5 ? 3 : g.spots.length},minmax(0,1fr))`,
-                }}
+        <div className="lineup-edit-track">
+          {held ? (
+            <div className="lineup-picker" aria-label="Change lineup spot">
+              <label className="lineup-picker-label">
+                <span>
+                  <b>{choosing}</b>
+                  {chosen && ` · ${chosen.name}`}
+                </span>
+                <select
+                  key={slotKey(held)}
+                  autoFocus
+                  aria-label={`Replacement for ${choosing}`}
+                  value={candidate}
+                  onChange={(e) => setCandidate(e.target.value)}
+                >
+                  <option value="">Choose player</option>
+                  {options.some((p) => dressed.has(p.id)) && (
+                    <optgroup label={special(held.group) ? "Dressed skaters" : "Dressed players"}>
+                      {options.filter((p) => dressed.has(p.id)).map(playerOption)}
+                    </optgroup>
+                  )}
+                  {options.some((p) => !dressed.has(p.id)) && (
+                    <optgroup label="Healthy scratches">
+                      {options.filter((p) => !dressed.has(p.id)).map(playerOption)}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={!candidate}
+                onClick={() => put(held, candidate, true)}
               >
-                {g.unit && <b aria-label={`${g.unit} ${unit + 1}`}>{unit + 1}</b>}
-                {g.spots.map((title, at) => cell({ group, unit, at }, title))}
-              </div>
-            ))}
-          </section>
-        );
-      })}
-      {scratches && spare.length > 0 && !special(views[view][0]) && (
-        <section className="le-scratches">
-          <h3>Scratches</h3>
-          {picture ? (
-            <ul className="le-spare">
-              {spare.map((p) => (
-                <li key={p.id} onMouseEnter={() => !held && onPoint?.(p.id)}>
-                  {picture(p.id)}
-                  <span>{p.name}</span>
-                  <small>{p.position}</small>
-                  <Rating v={overallAs(p.ratings, p.position)} />
-                </li>
-              ))}
-            </ul>
+                Apply
+              </button>
+              <button type="button" onClick={() => close(held)}>
+                Cancel
+              </button>
+            </div>
           ) : (
-            <p className="fx-muted">{spare.map((p) => `${p.name} (${p.position})`).join(", ")}</p>
+            <p className="fx-muted">
+              Drag players to swap, or select a spot to choose a replacement.
+              {view !== "Even strength" && " Only dressed skaters are eligible."}
+            </p>
           )}
-        </section>
-      )}
-      {held && (
-        <div className="le-choose">
-          <label>
-            Replace {by.get(unitOf(lines, held)[held.at])?.name ?? "empty spot"} with{" "}
-            <select autoFocus value="" onChange={(e) => put(held, e.target.value)}>
-              <option value="">Choose a player</option>
-              {[...choices]
-                .sort((a, b) => overallAs(b.ratings, b.position) - overallAs(a.ratings, a.position))
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}, {p.position}, {overallAs(p.ratings, p.position)}
-                    {dressed.has(p.id) ? "" : ", scratched"}
-                  </option>
+        </div>
+      </div>
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
+      <div className="lineup-board" data-even={view === "Even strength" || undefined}>
+        {views[view].map((group) => {
+          const g = groups[group];
+          const units = group === "goalies" || group === "extra" ? 1 : lines[group].length;
+          return (
+            <section key={group} className="lineup-unit-group" data-group={group}>
+              <h2>{g.title}</h2>
+              {Array.from({ length: units }, (_, unit) => (
+                <div
+                  key={unit}
+                  className="lineup-unit"
+                  role="group"
+                  aria-label={g.unit ? `${g.unit} ${unit + 1}` : g.title}
+                  style={
+                    {
+                      "--roles": g.spots.length,
+                      "--wrap-roles": Math.ceil(g.spots.length / 2),
+                    } as CSSProperties
+                  }
+                >
+                  {g.unit && (
+                    <span className="lineup-unit-index" aria-hidden="true">
+                      {unit + 1}
+                    </span>
+                  )}
+                  <div className="lineup-unit-cards">
+                    {g.spots.map((role, at) => renderSlot({ group, unit, at }, role))}
+                  </div>
+                </div>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+      {view === "Even strength" && (spare.length > 0 || unavailable.length > 0) && (
+        <div className="lineup-availability">
+          {spare.length > 0 && (
+            <section>
+              <h2>
+                Healthy scratches <span>{spare.length}</span>
+              </h2>
+              <ul>
+                {spare.map((p) => (
+                  <li key={p.id}>
+                    <b>{p.name}</b>
+                    <span>{listedPositions(p)}</span>
+                    <Rating v={overallAs(p.ratings, p.position)} />
+                  </li>
                 ))}
-            </select>
-          </label>
-          <button onClick={() => hold(null)}>Cancel</button>
+              </ul>
+            </section>
+          )}
+          {unavailable.length > 0 && (
+            <section>
+              <h2>
+                Unavailable <span>{unavailable.length}</span>
+              </h2>
+              <ul>
+                {unavailable.map((p) => (
+                  <li key={p.id}>
+                    <b>{p.name}</b>
+                    <span>{p.position}</span>
+                    <span>{p.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       )}
     </div>

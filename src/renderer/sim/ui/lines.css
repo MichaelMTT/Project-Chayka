@@ -1,0 +1,366 @@
+/* Lineup board shared by franchise coaching and the live bench. */
+.lineup-editor {
+  --lineup-line: color-mix(in srgb, var(--bl-line) 78%, var(--bl-accent));
+  container-type: inline-size;
+  display: grid;
+  align-content: start;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.lineup-controls {
+  display: grid;
+  gap: 0.25rem;
+}
+.lineup-controls .fx-tabs {
+  flex-wrap: wrap;
+}
+.lineup-edit-track {
+  display: flex;
+  align-items: center;
+  min-height: 3.5rem;
+}
+.lineup-edit-track > p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.lineup-picker {
+  display: flex;
+  align-items: end;
+  gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--lineup-line);
+  background: var(--bl-base);
+}
+.lineup-picker-label {
+  display: grid;
+  flex: 1;
+  gap: 0.12rem;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+.lineup-picker-label b {
+  text-transform: capitalize;
+}
+.lineup-editor .lineup-picker :is(button, select) {
+  min-width: 0;
+  min-height: 2.25rem;
+}
+.lineup-board {
+  display: grid;
+  gap: 0.7rem;
+  align-items: start;
+}
+.lineup-board[data-even] {
+  grid-template-areas:
+    "forwards defence"
+    "forwards goalies";
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.lineup-unit-group {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--bl-line);
+  background: var(--raised);
+}
+.lineup-unit-group[data-group="forwards"] {
+  grid-area: forwards;
+}
+.lineup-unit-group[data-group="defence"] {
+  grid-area: defence;
+}
+.lineup-unit-group[data-group="goalies"] {
+  grid-area: goalies;
+}
+.lineup-editor h2 {
+  margin: 0;
+  color: var(--bl-text);
+  font: 700 1.12rem/1.2 var(--bl-display);
+}
+.lineup-unit,
+.lineup-unit-cards {
+  display: grid;
+  min-width: 0;
+  gap: 0.28rem;
+}
+.lineup-unit:has(.lineup-unit-index) {
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+}
+.lineup-unit-cards {
+  grid-template-columns: repeat(var(--roles), minmax(0, 1fr));
+}
+.lineup-unit-index {
+  align-self: center;
+  color: var(--bl-muted);
+  font-size: 0.84rem;
+  text-align: center;
+}
+.lineup-editor .lineup-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.17rem 0.28rem;
+  align-content: start;
+  align-items: center;
+  min-width: 0;
+  min-height: 4.55rem;
+  padding: 0.35rem 0.42rem;
+  border: 1px solid var(--bl-line);
+  border-radius: 0.24rem;
+  background: var(--bl-base);
+  color: var(--bl-text);
+  line-height: 1.18;
+  text-align: left;
+}
+.lineup-editor .lineup-card:hover:not(:disabled) {
+  border-color: var(--bl-accent);
+  background: var(--glass);
+}
+.lineup-editor .lineup-card[aria-pressed="true"] {
+  border-color: var(--bl-accent);
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--bl-accent);
+}
+.lineup-editor .lineup-card:focus-visible {
+  outline: 2px solid var(--bl-text);
+  outline-offset: -2px;
+}
+.lineup-editor .lineup-card :is(.lineup-card-role, .lineup-player-name, .lineup-card-meta) {
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lineup-editor .lineup-card .lineup-card-role {
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--bl-muted);
+  font-size: 0.77rem;
+  font-weight: 650;
+}
+.lineup-editor .lineup-card .fx-rating {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.lineup-editor .lineup-card .lineup-player-name {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-size: 0.9rem;
+  font-weight: 720;
+}
+.lineup-editor .lineup-card .lineup-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.12rem 0.4rem;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  color: var(--bl-muted);
+  font-size: 0.77rem;
+  font-weight: 500;
+}
+.lineup-card-meta [title="Out of position"] {
+  color: #ffc199;
+}
+.lineup-card .fx-energy {
+  grid-column: 1 / -1;
+}
+.lineup-portrait {
+  display: none;
+}
+.lineup-availability {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.7rem;
+}
+.lineup-availability section {
+  min-width: 0;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--bl-line);
+  background: var(--raised);
+}
+.lineup-availability h2 span {
+  margin-inline-start: 0.2rem;
+  color: var(--bl-muted);
+  font-size: 0.85rem;
+}
+.lineup-availability ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.25rem 1rem;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lineup-availability li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.4rem;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+.lineup-availability li > span {
+  color: var(--bl-muted);
+}
+.coaching-lineup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20%);
+  align-items: start;
+  gap: 0.75rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.coaching-lineup > .fx-spot {
+  max-height: 100%;
+  min-width: 0;
+}
+.coaching-lineup-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem 0.7rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--bl-line);
+  background: var(--raised);
+}
+.coaching-lineup-tools > .fx-actions {
+  display: contents;
+}
+.coaching-lineup-tools .coaching-lineup-mode {
+  flex: 1 1 12rem;
+}
+.coaching-lineup-mode b {
+  display: block;
+}
+.coaching-lineup-tools .coaching-next-start {
+  flex: 1 1 11rem;
+}
+.coaching-ice-time,
+.coaching-lineup-empty {
+  overflow: auto;
+}
+.coaching-ice-time > .fx-grid {
+  display: grid;
+  grid-template-columns: minmax(12rem, 13.5rem) minmax(0, 1fr) minmax(13rem, 20%) !important;
+  flex: 1 1 auto;
+}
+.coaching-ice-time .fx-panel-body {
+  overflow: auto;
+}
+
+@container (min-width: 53rem) {
+  .lineup-editor .lineup-card:has(.lineup-portrait) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .lineup-card .lineup-portrait {
+    display: block;
+    grid-area: 1 / 1 / 4 / 2;
+  }
+  .lineup-card .lineup-portrait .fx-badge {
+    width: 1.75rem;
+    height: 2.1rem;
+  }
+  .lineup-editor .lineup-card:has(.lineup-portrait) .lineup-card-role {
+    grid-column: 2;
+  }
+  .lineup-editor .lineup-card:has(.lineup-portrait) .fx-rating {
+    grid-column: 3;
+  }
+  .lineup-editor .lineup-card:has(.lineup-portrait) :is(.lineup-player-name, .lineup-card-meta) {
+    grid-column: 2 / -1;
+  }
+}
+@container (max-width: 39rem) {
+  .lineup-unit-cards {
+    grid-template-columns: repeat(var(--wrap-roles), minmax(0, 1fr));
+  }
+  .lineup-board[data-even] .lineup-unit-cards {
+    grid-template-columns: repeat(var(--roles), minmax(0, 1fr));
+  }
+  .lineup-board[data-even] {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-areas:
+      "forwards forwards"
+      "defence goalies";
+  }
+}
+@media (max-width: 1190px) {
+  .coaching-lineup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .coaching-ice-time > .fx-grid {
+    grid-template-columns: minmax(12rem, 13rem) minmax(0, 1fr) !important;
+  }
+  .coaching-ice-time > .fx-grid > .fx-spot {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 700px) {
+  .coaching-ice-time > .fx-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+.coaching-lineup-main {
+  display: grid;
+  min-width: 0;
+  gap: 0.7rem;
+  align-content: start;
+}
+.coaching-lineup-main .lineup-editor {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.coaching-lineup .fx-spot-hero {
+  min-height: 7.6rem;
+  gap: 0.45rem;
+}
+.coaching-lineup .fx-spot-hero > :is(.fx-face, .pc-jersey) {
+  width: 4.5rem;
+  height: auto;
+  max-height: 7.5rem;
+}
+.coaching-lineup .fx-spot-hero h2 {
+  font-size: 1.4rem;
+  overflow-wrap: anywhere;
+}
+.coaching-lineup .fx-spot-hero > strong {
+  font-size: 2rem;
+}
+.coaching-ice-time .fx-share {
+  grid-template-columns: minmax(0, 1fr) 2rem 2.7rem 2rem;
+  gap: 0.2rem;
+}
+.coaching-ice-time .fx-share span {
+  white-space: nowrap;
+}
+.fx-page .coaching-ice-time .mx-instructions {
+  width: 100%;
+  table-layout: auto;
+}
+.fx-page .coaching-ice-time .mx-instructions td:first-child {
+  min-width: 8rem;
+  max-width: 13rem;
+  white-space: normal;
+}
+.fx-page .coaching-ice-time .mx-instructions td:first-child .fx-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1190px) {
+  .coaching-lineup > .fx-spot {
+    min-height: 19rem;
+  }
+  .coaching-ice-time > .fx-grid {
+    grid-template-rows: minmax(27rem, auto) auto;
+  }
+  .coaching-ice-time > .fx-grid > .fx-spot {
+    min-height: 16rem;
+  }
+}
