@@ -1,3 +1,4 @@
+import { sine, cosine } from "./stableMath.mts";
 import {
   type AbilityKey,
   emptyStats,
@@ -1638,7 +1639,10 @@ export class LiveMatch {
       }
       // Beaten sticks catch hands and legs.
       const beaten = closing < 2 ? 1.6 : 1;
-      if (rng() < 0.006 * beaten * phys ** 0.3 * (1.6 - q.r("defence") / 130)) {
+      // phys^0.3 has only three possible inputs. Avoid platform pow.
+      const penaltyFactor =
+        phys === 1.9 ? 1.2123445941619542 : phys === 0.25 ? 0.6597539553864471 : 1;
+      if (rng() < 0.006 * beaten * penaltyFactor * (1.6 - q.r("defence") / 130)) {
         const k = rng();
         this.foul(
           q,
@@ -1742,7 +1746,8 @@ export class LiveMatch {
     const t = this.teams[p.i];
     // The last goalie standing plays on.
     if (p.goalie && !t.roster.some((q) => q.goalie && q !== p && !q.hurt)) return;
-    const [description, base] = hurts[Math.floor(this.rng() ** 1.5 * hurts.length)];
+    const roll = this.rng();
+    const [description, base] = hurts[Math.floor(roll * Math.sqrt(roll) * hurts.length)];
     const days = Math.max(1, Math.round(base * (0.4 + this.rng() * 1.5)));
     p.hurt = true;
     this.injuries.push({ player: p.id, description, days });
@@ -2407,7 +2412,7 @@ export class LiveMatch {
     const u = (this.tick - a.start) / (a.end - a.start);
     this.puck.x = a.from.x + (a.to.x - a.from.x) * u;
     this.puck.y = a.from.y + (a.to.y - a.from.y) * u;
-    this.puck.z = Math.sin(Math.min(1, u) * Math.PI * 0.8) * a.rise;
+    this.puck.z = sine(Math.min(1, u) * Math.PI * 0.8) * a.rise;
     if (this.tick < a.end) return;
     const rng = this.rng,
       p = a.by,
@@ -2853,9 +2858,9 @@ export class LiveMatch {
           if (this.tagUp === t.side) spot = [Math.min(spot[0], 21), spot[1]];
           else if (own) p.effort = 0.95;
           else if (inZone && !p.back) {
-            spot[0] += Math.sin(this.tick * 0.021 + p.phase) * 6;
-            spot[1] += Math.cos(this.tick * 0.017 + p.phase) * 6;
-          } else spot[1] += Math.sin(this.tick * 0.013 + p.phase) * 4;
+            spot[0] += sine(this.tick * 0.021 + p.phase) * 6;
+            spot[1] += cosine(this.tick * 0.017 + p.phase) * 6;
+          } else spot[1] += sine(this.tick * 0.013 + p.phase) * 4;
         } else {
           spot = [...defendSpot(p.slot, read)];
           const deep = read.px < -25;
@@ -2883,7 +2888,7 @@ export class LiveMatch {
               }
             }
           }
-          spot[1] += Math.sin(this.tick * 0.019 + p.phase) * 2;
+          spot[1] += sine(this.tick * 0.019 + p.phase) * 2;
           // Backcheck hard when the play is going the other way.
           if (p.x * d > spot[0] + 12) p.effort = 1;
         }
@@ -3462,11 +3467,11 @@ export class LiveMatch {
       }
     } else if (so.step === 1) {
       // In on goal, with a weave
-      const weave = Math.sin(p.x * d * 0.09 + p.phase) * 7;
+      const weave = sine(p.x * d * 0.09 + p.phase) * 7;
       this.go(p, so.at.x + 14 * d, so.at.y + weave, 0.86);
       const h = length(p.vx, p.vy) || 1;
       puck.x += (p.x + (p.vx / h) * 2.6 - puck.x) * 0.6;
-      puck.y += (p.y + (p.vy / h) * 2.6 + Math.sin(this.tick * 0.9) * 0.5 - puck.y) * 0.6;
+      puck.y += (p.y + (p.vy / h) * 2.6 + sine(this.tick * 0.9) * 0.5 - puck.y) * 0.6;
       if (p.x * d >= so.at.x * d) {
         so.type =
           netView(p, d).distance < 13 && rng() < 0.45

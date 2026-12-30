@@ -13,7 +13,7 @@ test("compare the same solo rush decisions before seeded games diverge", async (
   const { LiveMatch: Prior } = await import(sim + "engine/frozen/live-0.18.0/live.mts");
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
   const input = await setup();
-  // Play the old choices up to each decision. Only the new match instance is instrumented.
+
   for (const [seed, entry, tick, id, expected] of [
     [7001, "Carry in", 3543, "p710", "pass"], // moving wide
     [7001, "Carry in", 27938, "p876", "carry"],
@@ -21,16 +21,14 @@ test("compare the same solo rush decisions before seeded games diverge", async (
     [7002, "Dump and chase", 14128, "p702", "shot"],
     [7003, "Dump and chase", 30255, "p892", "pass"], // pursuer catches up
   ]) {
-    const match = new LiveMatch({ ...structuredClone(input), seed }, false);
-    match.setTactics(0, { ...input.teams[0].tactics, entry });
-    // Reproduce the historical instant line changes up to this decision too.
-    match.deploy = Prior.prototype.deploy;
-    match.pass = Prior.prototype.pass;
-    match.run(tick - 1, () => {});
+    // Replay the original numerical path up to the choice, then exercise the
+    // current decision with the identical skaters, puck and random stream.
+    const previous = new Prior({ ...structuredClone(input), seed }, false);
+    previous.setTactics(0, { ...input.teams[0].tactics, entry });
+    previous.run(tick - 1, () => {});
+    const match = Object.assign(new LiveMatch(previous.setup, false), previous);
     assert.equal(match.holder.id, id);
     const d = match.dir(match.holder.i);
-    delete match.deploy;
-    delete match.pass;
     match.run(tick, () => {});
     assert.equal(match.flight?.kind ?? "carry", expected, id);
     if (expected === "carry") {
