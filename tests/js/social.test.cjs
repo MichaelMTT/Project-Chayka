@@ -34,6 +34,11 @@ test("through a season the posts stay true, repeatable and free of side effects"
     assert.equal(JSON.stringify(l), before);
     assert.deepEqual(x.feed(JSON.parse(before)), posts);
     assert.equal(new Set(posts.map((p) => p.id)).size, posts.length, "every post has its own id");
+    assert.ok(posts.length <= 70);
+    const replies = posts.flatMap((p) => p.replies.map((r) => r.text));
+    assert.equal(new Set(replies).size, replies.length);
+    for (const date of new Set(posts.map((p) => p.date)))
+      assert.ok(posts.filter((p) => p.date === date).length <= 7);
     for (const p of posts) {
       seen++;
       assert.ok(p.date <= l.date, "nobody posts from the future");
@@ -45,7 +50,8 @@ test("through a season the posts stay true, repeatable and free of side effects"
       if (p.gameId) {
         if (said.has(p.id)) assert.equal(p.text, said.get(p.id));
         said.set(p.id, p.text);
-        const [a, b] = l.schedule.find((g) => g.id === p.gameId).result.score;
+        const [a, b] = [...l.schedule, ...l.affiliate.schedule].find((g) => g.id === p.gameId)
+          .result.score;
         const shown = p.text.match(/(\d+)–(\d+)/);
         if (shown && !p.meme)
           assert.deepEqual([+shown[1], +shown[2]].sort(), [a, b].sort(), p.text);
@@ -84,4 +90,146 @@ test("without a scoop the insider only talks about the user's trade block", asyn
   );
   assert.equal(x.lastMonday("2027-01-13"), "2027-01-11");
   assert.equal(x.lastMonday("2027-01-11"), "2027-01-11");
+});
+
+// #229. Only public decisions and dated box scores belong on the wall.
+const game = (l, id, order, finish = "REG", shots = [25, 30]) => {
+  const [home, away] = [l.user, l.clubs.find((c) => c.id !== l.user).id];
+  const goals = [...order].map((side, i) => ({
+    clubId: side === "H" ? home : away,
+    player: "scorer" + i,
+    period: 1,
+    clock: i,
+    assists: [],
+  }));
+  return {
+    id,
+    home,
+    away,
+    date: l.date,
+    result: {
+      goals,
+      score: [home, away].map((c) => goals.filter((x) => x.clubId === c).length),
+      finish,
+      shots,
+    },
+  };
+};
+
+test("#229 team stops, scores, lead margins and game links use the dated result", async () => {
+  const x = await load(),
+    l = small(x);
+  assert.equal(new Set(x.regulars.map((v) => v.handle)).size, 25);
+  const g = game(l, "big-night", "HAH", "OT", [20, 51]);
+  l.schedule = [g];
+  let post = x.feed(l).find((p) => p.graphic?.kind === "wall");
+  assert.equal(post.gameId, g.id);
+  assert.deepEqual(post.graphic, { kind: "wall", shots: 51, goals: 1, clubId: g.home });
+  assert.match(post.replies[0].text, /50 stops on 51 shots.*98\.0%/);
+  assert.equal(post.playerId, undefined);
+  g.result.shots = [20, 35];
+  post = x.feed(l).find((p) => p.graphic?.kind === "final");
+  assert.equal(post.graphic.finish, "Overtime");
+  assert.deepEqual(post.graphic.rows, [
+    { clubId: g.home, goals: 2, shots: 20 },
+    { clubId: g.away, goals: 1, shots: 35 },
+  ]);
+  l.schedule = [game(l, "swing", "HHAAA")];
+  post = x.feed(l).find((p) => p.graphic?.kind === "lead");
+  assert.deepEqual(post.graphic, { kind: "lead", peak: 2, final: -1, clubId: l.user });
+  const old = x.feed(l);
+  g.date = x.addDays(l.date, 1);
+  l.schedule.push(g);
+  assert.deepEqual(x.feed(l), old);
+});
+test("#229 a prospect’s season first belongs to the right level and only happens once", async () => {
+  const x = await load(),
+    l = small(x),
+    p = x.roster(l, l.user)[0];
+  p.drafted = { year: l.season - 1, clubId: l.user, round: 1, overall: 4 };
+  const early = game(l, "a-first", "H"),
+    later = game(l, "a-later", "H");
+  early.date = x.addDays(l.date, -5);
+  for (const g of [early, later]) g.result.goals[0].player = p.id;
+  l.affiliate.schedule = [later, early];
+  const first = x.feed(l).filter((p) => p.id.startsWith("first"));
+  assert.equal(first.length, 1);
+  assert.equal(first[0].gameId, early.id);
+  assert.match(first[0].text, /First AHL goal of the season/);
+  assert.equal(first[0].playerId, p.id);
+  early.date = x.addDays(l.date, -50);
+  assert.ok(!x.feed(l).some((p) => p.id.startsWith("first")));
+  l.schedule = [{ ...later, id: "top" }];
+  assert.equal(x.feed(l).find((p) => p.id.startsWith("firstLeague")).gameId, "top");
+});
+test("#229 repeat discipline is official only, medical mail stays private, rumours end on confirmation", async () => {
+  const x = await load(),
+    l = small(x),
+    p = x.roster(l, l.user)[0],
+    to = l.clubs.find((c) => c.id !== l.user);
+  x.tell(l, "Injury", p.name + " is hurt", "Private recovery details", p.id);
+  x.logMove(l, "Suspension", p.name + ", 2 games for boarding", l.user);
+  x.logMove(l, "Suspension", p.name + ", 4 games for boarding", l.user);
+  const posts = x.feed(l);
+  assert.doesNotMatch(JSON.stringify(posts), /Private recovery details|is hurt/);
+  const notices = posts.filter((q) => q.text.startsWith("Suspension:"));
+  assert.ok(
+    notices.every((q) => !q.playerId),
+    "Namesakes must not be linked arbitrarily",
+  );
+  assert.equal(notices.length, 2);
+  assert.ok(
+    notices.every((q) => q.who.kind === "League" && !q.replies.length && !q.meme && !q.graphic),
+  );
+  l.rumors = [
+    {
+      kind: "shopped",
+      why: "The club is rebuilding",
+      date: l.date,
+      playerId: p.id,
+      clubId: l.user,
+      end: { how: "traded", to: to.id, date: x.addDays(l.date, 1) },
+    },
+  ];
+  const whisper = x.feed(l).find((q) => q.rumour);
+  assert.ok(whisper);
+  assert.ok(!x.feed(l).some((q) => q.id.startsWith("told-")));
+  l.date = x.addDays(l.date, 1);
+  const confirmed = x.feed(l).find((q) => q.id.startsWith("told-"));
+  assert.ok(!confirmed.rumour);
+  assert.equal(confirmed.who.handle, whisper.who.handle);
+  assert.deepEqual(confirmed.clubs, [to.id, l.user]);
+  assert.ok(!x.feed(l).some((q) => q.id.startsWith("echo-")));
+});
+test("#229 a recall, a contract and a reunion use the public transaction history", async () => {
+  const x = await load(),
+    l = small(x),
+    p = x.roster(l, l.user)[0],
+    c = x.clubOf(l, l.user),
+    to = l.clubs.find((c) => c.id !== l.user);
+  p.name = "Ellis Prospectson";
+  p.career = [{ season: l.season - 1, clubId: to.id, gp: 2 }];
+  x.logMove(l, "Recall", p.name + " recalled", l.user);
+  x.logMove(l, "Signing", p.name + ", 4 years at $3M", l.user);
+  x.logMove(
+    l,
+    "Trade",
+    c.short + " send " + p.name + " to " + to.short + " for a pick",
+    l.user,
+    to.id,
+  );
+  const before = x.feed(l);
+  assert.equal(
+    before.find((q) => q.id.startsWith("Recall-")).replies[0].who.handle,
+    "@CoachSeat14",
+  );
+  assert.equal(
+    before.find((q) => q.id.startsWith("Signing-")).replies[0].who.handle,
+    "@TermSheetIce",
+  );
+  const trade = before.find((q) => q.id.startsWith("Trade-"));
+  assert.match(trade.replies[0].text, /Welcome back/);
+  assert.equal(trade.about.tab, "Log");
+  p.clubId = to.id;
+  assert.deepEqual(x.feed(l), before);
 });
