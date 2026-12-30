@@ -412,6 +412,24 @@ export function checkLeague(v: unknown): League {
   )
     fail("The days a player was hurt are damaged.");
   if (
+    Object.values(l.players).some((p) => {
+      const watch = p?.recoveryWatch;
+      return (
+        watch !== undefined &&
+        (!isRecord(watch) ||
+          typeof watch.clubId !== "string" ||
+          !l.clubs.some((c) => c.id === watch.clubId) ||
+          !validDate(watch.checked) ||
+          watch.checked > l.date ||
+          !Array.isArray(watch.window) ||
+          watch.window.length !== 2 ||
+          !watch.window.every(validDate) ||
+          watch.window[0] > watch.window[1])
+      );
+    })
+  )
+    fail("A medical follow-up is damaged.");
+  if (
     Object.values(l.players).some(
       (p) => p?.plan !== undefined && !validPlan(l, p, isRecord, validDate),
     )
