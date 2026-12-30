@@ -79,9 +79,14 @@ export function Social({ l }: { l: League }) {
         ) : (
           <Panel label="Posts">
             <Empty>
-              {posts.length
-                ? "Nothing here yet. Everything shows what the rest of the league is saying."
-                : "Quiet so far. The first games and moves get people talking."}
+              {posts.length ? (
+                <>
+                  Nothing here yet.{" "}
+                  <button onClick={() => setKind("Everything")}>See all posts</button>
+                </>
+              ) : (
+                "Quiet so far. The first games and moves get people talking."
+              )}
             </Empty>
           </Panel>
         )}

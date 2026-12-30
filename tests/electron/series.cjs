@@ -50,7 +50,7 @@ await new Promise((resolve,reject)=>{const req=indexedDB.open("project-chayka",1
 localStorage.setItem("project-chayka-recap","${recaps}");
 localStorage.setItem("blue-line-match-playback",JSON.stringify({mode:"Instant"}));`);
       await load();
-      await run('await press("Continue");await press("Calendar")');
+      await run('await press("Continue");await press("Schedule")');
       if (watched)
         await run('await press("Watch game");await press("Play");await press("Record result")');
       else

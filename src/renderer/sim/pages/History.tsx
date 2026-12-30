@@ -57,7 +57,7 @@ const ClubPick = ({
   onChange: (v: string) => void;
 }) => (
   <Pick
-    label="Club"
+    label="Team"
     value={value}
     list={[...l.clubs].sort((a, b) => clubName(a).localeCompare(clubName(b))).map((c) => c.id)}
     names={Object.fromEntries(l.clubs.map((c) => [c.id, clubName(c)]))}

@@ -31,7 +31,7 @@ export function TacticsForm({
   onChange: (t: Partial<Tactics>) => void;
 }) {
   return (
-    <div className="mx-tactics">
+    <div className="mx-tactics" role="group" aria-label="Team systems">
       {(Object.keys(tacticChoices) as (keyof Tactics)[]).map((k) => (
         <Pick
           key={k}
@@ -187,7 +187,7 @@ export function MatchupForm({
   );
 }
 
-const sections = ["Tactics", "Lines", "Players", "Ice time", "Matchups", "Goalie"] as const;
+const sections = ["Systems", "Lines", "Players", "Ice time", "Matchups", "Goalie"] as const;
 /** Every control sends a command to the engine. This panel never works out what the command does. */
 export function Coach({
   match,
@@ -198,7 +198,7 @@ export function Coach({
   side: Side;
   state: GameState;
 }) {
-  const [tab, setTab] = useState<(typeof sections)[number]>("Tactics");
+  const [tab, setTab] = useState<(typeof sections)[number]>("Systems");
   const { sheet: sent, net, error, deliver } = useBench(match, side, state);
   /** Changes that wait to go together */
   const [together, setTogether] = useState(false);
@@ -275,7 +275,7 @@ export function Coach({
       )}
       <fieldset disabled={!live}>
         <legend className="sr-only">Coaching controls</legend>
-        {tab === "Tactics" && (
+        {tab === "Systems" && (
           <TacticsForm
             value={sheet.tactics}
             onChange={(t) => send({ type: "tactics", tactics: t })}

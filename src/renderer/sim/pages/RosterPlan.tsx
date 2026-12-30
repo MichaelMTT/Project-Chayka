@@ -13,10 +13,10 @@ import type { League } from "../franchise/types.mts";
 import { act, openPlayer } from "../ui/store";
 
 const does: Record<Step["kind"], string> = {
-  recall: "Call up",
+  recall: "Recall to NHL",
   sign: "Sign for the minimum",
-  down: "Send down",
-  waivers: "Put on waivers",
+  down: "Assign to AHL",
+  waivers: "Place on waivers",
 };
 /** The assistant's moves. Nothing happens before the user says yes. */
 export function RosterPlan({ l, close }: { l: League; close: () => void }) {
@@ -81,8 +81,9 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
       {plan.left && <p role="status">{plan.left}</p>}
       {wire.length > 0 && (
         <p>
-          Uncheck a move to see an alternative. Choose Protect to keep the player up until you
-          change that choice on their profile.
+          Players on waivers must clear before assignment to the AHL. Uncheck a move to see an
+          alternative. Choose Protect to keep the player up until you change that choice on their
+          profile.
         </p>
       )}
       <div className="fx-actions">
@@ -93,7 +94,7 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
           ask={
             "Put " +
             wire.map((id) => plan.after.players[id].name).join(", ") +
-            " on waivers? Another club can claim them by tomorrow. You cannot undo this."
+            " on waivers? Another team can claim them by tomorrow. You cannot undo this."
           }
           yes="Approve these moves once"
           run={() => {

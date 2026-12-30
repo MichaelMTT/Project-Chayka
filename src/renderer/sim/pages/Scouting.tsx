@@ -86,7 +86,7 @@ export function Scouting({ l }: { l: League }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Draft"
+        title="Scouting & Draft"
         note={
           view &&
           `${l.season + 1} draft, ${shortDate(seasonDates(l.season).draft)}. ${classText(view)}`

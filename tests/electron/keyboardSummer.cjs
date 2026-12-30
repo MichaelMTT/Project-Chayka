@@ -76,7 +76,7 @@ req.onsuccess=()=>{const db=req.result;const read=db.transaction("careers").obje
     throw Error("Unexpected career state " + JSON.stringify(await state()));
   }
   async function save(reverse = false) {
-    await press("Save", reverse);
+    await press("Saved", reverse);
     await run('await until(()=>document.body.innerText.includes("Career saved."))');
   }
   async function advance(keyCode = "End") {
@@ -105,7 +105,7 @@ req.onsuccess=()=>{const db=req.result;const read=db.transaction("careers").obje
   assert.equal(await focus(), "Show pick 4");
   await press("Show all", true);
   await press("Continue");
-  await press("Open Draft");
+  await press("Open Scouting & Draft");
   await press("Finish the draft");
   assert.equal(await focus(), "Cancel");
   await press("Finish the draft", true);

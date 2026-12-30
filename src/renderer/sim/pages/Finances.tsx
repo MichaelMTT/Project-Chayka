@@ -72,7 +72,7 @@ export function Finances({ l, tabs }: { l: League; tabs?: ReactNode }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Front office"
+        title="Front Office"
         tabs={tabs}
         note={
           season(now.season) +
@@ -99,7 +99,7 @@ export function Finances({ l, tabs }: { l: League; tabs?: ReactNode }) {
           </dd>
         </div>
         <div>
-          <dt>Interest in the club</dt>
+          <dt>Fan interest</dt>
           <dd>{Math.round(o.interest)} of 100</dd>
         </div>
       </dl>

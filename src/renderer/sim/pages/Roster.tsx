@@ -5,14 +5,14 @@ import { abilities, tierNames } from "../franchise/abilities.mts";
 import { GOALIE_KNOWN, goalieKind, JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
 import { projections } from "../franchise/projections.mts";
 import { moraleOf } from "../franchise/morale.mts";
-import { callUp, needsWaivers, payroll, sendDown } from "../franchise/market.mts";
+import { callUp, needsWaivers, payroll } from "../franchise/market.mts";
 import { RecallAdvice, recallKey } from "./RecallAdvice";
 import { RosterPlan } from "./RosterPlan";
 import { coaching } from "../franchise/season.mts";
 import { focuses, type Focus, type League, type Player } from "../franchise/types.mts";
 import { basicCols, goalieCols, nameCol, potentialCol, skaterCols } from "../ui/bits";
 import { Top } from "../ui/Layout";
-import { Sure } from "../ui/Sure";
+import { SendDown } from "../ui/SendDown";
 import { Injuries } from "../ui/Medical";
 import { PeakTable } from "../ui/Peaks";
 import { Plans } from "../ui/Plans";
@@ -88,30 +88,12 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
           <button aria-label={`Ask staff about ${p.name}`} onClick={() => keep(recallKey, p.id)}>
             Ask
           </button>
-          <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled.`)}>
-            Call up
+          <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled to the NHL.`)}>
+            Recall to NHL
           </button>
         </span>
-      ) : l.waivers.some((w) => w.playerId === p.id) ? (
-        <span className="fx-muted">On waivers</span>
       ) : (
-        <Sure
-          disabled={!healthy(l, p)}
-          title={needsWaivers(l, p) ? "Has to clear waivers" : "Does not need waivers"}
-          when={needsWaivers(l, p)}
-          ask={`${p.name} has to clear waivers. Another club may claim them.`}
-          yes="Send down"
-          run={() =>
-            act(
-              (x) => sendDown(x, p.id),
-              needsWaivers(l, p)
-                ? `${p.name} is on waivers until tomorrow.`
-                : `${p.name} sent to the affiliate.`,
-            )
-          }
-        >
-          Send down
-        </Sure>
+        <SendDown l={l} p={p} />
       ),
   };
   const ratings: Col<Row>[] = (

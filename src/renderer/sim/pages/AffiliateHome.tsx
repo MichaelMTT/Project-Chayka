@@ -1,3 +1,4 @@
+import { pageLabel } from "../ui/labels.mts";
 import { mainOf, isTryout } from "../franchise/affiliate.mts";
 import { nameOf, seriesText } from "../franchise/events.mts";
 import {
@@ -77,7 +78,7 @@ export function AffiliateHome({ l }: { l: League }) {
         <p className="fx-alert" role="alert">
           Your NHL club stops the calendar. {stop.text}{" "}
           <button onClick={() => go(stop.page as "Roster", undefined, "NHL")}>
-            Open {stop.page}
+            Open {pageLabel(stop.page)}
           </button>
         </p>
       )}
@@ -108,14 +109,14 @@ export function AffiliateHome({ l }: { l: League }) {
           {today ? (
             <>
               <button className="primary" disabled={busy} onClick={() => void watchGame(today)}>
-                Go to the game
+                Watch game
               </button>
               <button
                 disabled={locked}
                 title={also ? "Also simulates tonight's NHL game" : undefined}
                 onClick={() => void moveOn("day")}
               >
-                {also ? "Simulate both games" : "Simulate it"}
+                {also ? "Simulate both games" : "Simulate today"}
               </button>
             </>
           ) : (
@@ -126,7 +127,7 @@ export function AffiliateHome({ l }: { l: League }) {
                 title="NHL games before it are simulated"
                 onClick={() => void moveOn("farm")}
               >
-                Go to game day
+                Advance to {shortDate(game.date)}
               </button>
             )
           )}
@@ -152,7 +153,7 @@ export function AffiliateHome({ l }: { l: League }) {
         <Leaders l={l} stats={stats} own={leaders} best={best.slice(0, 5)} />
         <Panel
           className="fx-home-club"
-          title="Club"
+          title="Team"
           more={
             <>
               <button onClick={() => go("Coaching", "Lines")}>Lines</button>

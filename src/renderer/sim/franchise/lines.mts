@@ -507,7 +507,8 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
 export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
   const rest = freshness(l, club.id, date);
   const { lines } = repairLines(l, club);
-  if (!lines) throw Error(`${clubName(club)} cannot dress 12 forwards, 6 defenders and 2 goalies.`);
+  if (!lines)
+    throw Error(`${clubName(club)} cannot dress 12 forwards, 6 defensemen and 2 goalies.`);
   const ids = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
   return {
     clubId: club.id,

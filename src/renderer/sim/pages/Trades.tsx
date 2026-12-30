@@ -16,6 +16,7 @@ import {
   counter,
   dealText,
   judge,
+  needsWaivers,
   payroll,
   pickLabel,
   trade,
@@ -491,8 +492,13 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               className="primary"
               disabled={!verdict.ok}
               onClick={() => {
-                if (act((x) => trade(x, clean), "Trade completed."))
-                  onChange(freshDeal(l, clean.clubs[1]));
+                const awaitingClearance = Object.entries(clean.moves ?? {}).some(
+                  ([id, to]) => to === "minors" && needsWaivers(l, l.players[id]),
+                );
+                const note = awaitingClearance
+                  ? "Trade completed. AHL assignments are pending for players on waivers."
+                  : "Trade completed.";
+                if (act((x) => trade(x, clean), note)) onChange(freshDeal(l, clean.clubs[1]));
               }}
             >
               Complete trade
@@ -535,6 +541,12 @@ const inOrder = (l: League, by: Order, a: Player, b: Player) =>
       : (hit(a) - hit(b)) * (by === "Cheapest first" ? 1 : -1);
 const kinds = ["Everything", "Roster", "Affiliate", "Unsigned rights", "Picks"] as const;
 type Kind = (typeof kinds)[number];
+function rosterMoveText(l: League, p: Player, to: "club" | "minors", applyWaivers: boolean) {
+  if (to === "club") return `Recall ${p.name} to the NHL`;
+  if (applyWaivers && needsWaivers(l, p)) return `Place ${p.name} on waivers for AHL assignment`;
+  return `Assign ${p.name} to the AHL`;
+}
+
 /** Recalls and assignments that happen together with the trade */
 function Moves({
   l,
@@ -553,9 +565,7 @@ function Moves({
     <ul className="fx-list" aria-label="Roster moves with this trade">
       {own.map(([id, to]) => (
         <li key={id}>
-          <span>
-            {to === "club" ? "Call up" : "Send down"} {l.players[id].name}
-          </span>
+          <span>{rosterMoveText(l, l.players[id], to, true)}</span>
           <button
             onClick={() => {
               const moves = { ...d.moves };
@@ -570,7 +580,7 @@ function Moves({
       {auto.map((m) => (
         <li key={m.id}>
           <span className="fx-muted">
-            They {m.to === "club" ? "call up" : "send down"} {l.players[m.id].name}
+            Their roster move · {rosterMoveText(l, l.players[m.id], m.to, !!l.config.nhlRules)}
           </span>
         </li>
       ))}

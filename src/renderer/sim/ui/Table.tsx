@@ -1,4 +1,6 @@
+import { trackTable, restoreTable } from "./tableHistory.mts";
 import {
+  useLayoutEffect,
   useEffect,
   useRef,
   useState,
@@ -65,14 +67,24 @@ export function Table<T>({
   /** Use this filter and sort for Previous and Next on the player page. */
   keepPlayerOrder?: boolean;
 }) {
-  const t = useSort(rows, cols, sort);
+  const [place] = useState(() => {
+    const saved = useFranchise.getState().restoring?.get(label);
+    return saved?.filter === filter ? saved : undefined;
+  });
+  const t = useSort(rows, cols, place?.sort ?? sort);
   const l = useFranchise((s) => s.league);
-  const [page, setPage] = useState(0);
-  const [lit, setLit] = useState("");
+  const [page, setPage] = useState(place?.page ?? 0);
+  const [lit, setLit] = useState(place?.lit ?? "");
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(wait.current), []);
   const box = useRef<HTMLDivElement>(null),
     filtered = useRef(filter);
+  useLayoutEffect(() => {
+    if (box.current) trackTable(box.current, { page, lit, filter, sort: t.sort });
+  });
+  useLayoutEffect(() => {
+    if (box.current && place) restoreTable(box.current, place);
+  }, [place]);
   useEffect(() => {
     if (filtered.current === filter) return;
     filtered.current = filter;
@@ -124,6 +136,7 @@ export function Table<T>({
             <tr
               key={id(r)}
               className={selected?.(r) ? "selected" : undefined}
+              data-row={id(r)}
               data-review-id={keepPlayerOrder ? id(r) : undefined}
               data-cut={(!t.sort && cut?.(r)) || undefined}
               data-lit={(card && r === row) || undefined}
