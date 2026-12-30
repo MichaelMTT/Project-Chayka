@@ -54,7 +54,12 @@ export function Matchup({
             <Crest club={c} size={260} />
             <div>
               <span>{c.city}</span>
-              <button className="fx-name" onClick={() => openClub(id)}>
+              <button
+                className="fx-name"
+                id={"matchup-" + id}
+                aria-label={"Open " + clubName(c)}
+                onClick={() => openClub(id)}
+              >
                 {c.nickname}
               </button>
               <p>

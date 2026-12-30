@@ -17,7 +17,7 @@ import { trait } from "./form.mts";
 import { divisionPairs } from "./postseason.mts";
 import { rosterStrength } from "./lift.mts";
 import { standings } from "./records.mts";
-import type { Game, Goal, League, Office, Ledger } from "./types.mts";
+import type { Game, Goal, League, Office, Ledger, Player } from "./types.mts";
 
 /**
  * The money and the owner of the user's club. Every sum is a share of the salary cap, so it grows with
@@ -136,7 +136,8 @@ export function setPolicy(l: League, mode: Policy) {
 }
 export function investment(l: League) {
   const o = officeOf(l),
-    amount = Math.round(l.config.cap * 0.005);
+    amount = Math.round(l.config.cap * 0.005),
+    reserve = (amount + earnedStaff(l)) * 4;
   const reason =
     !o.sales || !["Regular season", "Training camp"].includes(l.phase)
       ? "Requests open at camp."
@@ -144,8 +145,8 @@ export function investment(l: League) {
         ? "This season’s increase is already included."
         : o.trust < 45
           ? "The owner requires 45 trust."
-          : balance(o.book) < amount * 4
-            ? "The owner requires " + money(amount * 4) + " in reserve."
+          : balance(o.book) < reserve
+            ? "The owner requires " + money(reserve) + " in reserve."
             : "";
   return { amount, reason };
 }
@@ -244,6 +245,57 @@ export function payDay(l: League) {
   o.book.in.league += part(leagueShare(l));
   if (o.owner && l.date === seasonDates(l.season).deadline) ownerUpdate(l, "Trade deadline");
 }
+/** Only the game report has per-game ice time and the club at the time of a trade. */
+export function watchUsage(
+  l: League,
+  g: Game,
+  played: Record<string, { toi: number }>,
+  farm: boolean,
+) {
+  if (g.series || ![g.home, g.away].includes(l.user)) return;
+  const usage = l.office?.goals.find((goal) => goal.kind === "usage");
+  if (!usage?.cohort) return;
+  // Regular AHL minutes or an NHL role that teaches at least as much (growth.mts).
+  const enough = (p: Player) => 60 * (p.position.endsWith("D") ? (farm ? 20 : 21) : farm ? 15 : 16);
+  for (const [id, line] of Object.entries(played)) {
+    const p = l.players[id];
+    if (
+      p?.clubId !== l.user ||
+      p.position === "G" ||
+      ageOn(p.birth, g.date) > 22 ||
+      line.toi < enough(p)
+    )
+      continue;
+    usage.used = (usage.used ?? 0) + 1;
+    if (farm) usage.farmUsed = (usage.farmUsed ?? 0) + 1;
+  }
+  if (!farm)
+    usage.missed =
+      (usage.missed ?? 0) +
+      usage.cohort.filter((id) => {
+        const p = l.players[id];
+        return p?.clubId === l.user && p.injury && (played[id]?.toi ?? 0) < enough(p);
+      }).length;
+}
+function atPosition(p: Player, need: "centres" | "defencemen") {
+  return need === "centres"
+    ? p.position === "C" || p.alternate === "C"
+    : p.position.endsWith("D") || !!p.alternate?.endsWith("D");
+}
+const required = { centres: 4, defencemen: 6 };
+/** A single genuine vacancy with a veteran option. Do not require a prospect recall. */
+function depthGoal(l: League): Goal | undefined {
+  const own = roster(l, l.user);
+  for (const kind of ["centres", "defencemen"] as const) {
+    const count = own.filter((p) => atPosition(p, kind)).length;
+    if (count !== required[kind] - 1) continue;
+    const ready = roster(l, l.user, "minors").some(
+      (p) => available(l, p) && ageOf(l, p) > 22 && atPosition(p, kind),
+    );
+    if (ready)
+      return { kind, target: Math.max(1, Math.round(l.config.games * 0.2)), worth: 9, used: 0 };
+  }
+}
 /** Files the gate of a home game, and what the result does to the interest in the club. */
 export function clubGame(l: League, g: Game, played: Record<string, { toi: number }> = {}) {
   if (![g.home, g.away].includes(l.user) || !g.result) return;
@@ -254,6 +306,18 @@ export function clubGame(l: League, g: Game, played: Record<string, { toi: numbe
       if (line.toi > 0 && p?.clubId === l.user && ageOn(p.birth, g.date) <= 22)
         o.youthGames = (o.youthGames ?? 0) + 1;
     }
+  watchUsage(l, g, played, false);
+  if (!g.series) {
+    for (const goal of o.goals) {
+      const kind = goal.kind;
+      if (kind !== "centres" && kind !== "defencemen") continue;
+      const playedHere = Object.entries(played).filter(([id, line]) => {
+        const p = l.players[id];
+        return p?.clubId === l.user && line.toi >= 600 && atPosition(p, kind);
+      });
+      if (playedHere.length >= required[kind]) goal.used = (goal.used ?? 0) + 1;
+    }
+  }
   if (g.home === l.user) {
     const gate = gateFor(l, o.price, !!g.series, (trait(g.id, 72) - 0.5) * 0.08);
     if (o.sales && !g.series) {
@@ -339,7 +403,7 @@ function prepareMandate(l: League, o: Office) {
     ambition: level(82),
     spending: level(83),
     involvement: level(84),
-    priority: (["Development", "Attendance", "Results"] as const)[level(85) - 1],
+    priority: level(85) === 1 ? "Development" : "Results",
   });
   o.updates ??= [];
   const club = clubOf(l, l.user);
@@ -371,7 +435,6 @@ export function canAgree(l: League) {
     !l.schedule.some((g) => g.result && !g.series && [g.home, g.away].includes(l.user))
   );
 }
-export const counterRoom = (l: League) => Math.round(l.config.cap * 0.02);
 export function acceptMandate(l: League, counter: boolean) {
   if (!canAgree(l)) throw Error("The agreement is closed.");
   const n = structuredClone(l),
@@ -379,8 +442,10 @@ export function acceptMandate(l: League, counter: boolean) {
     m = o.mandate!;
   m.choice = counter ? "Countered" : "Accepted";
   if (counter) {
+    const next = counterGoal(n);
+    if (!next) throw Error("No target can be adjusted.");
     o.trust = Math.max(0, o.trust - m.cost);
-    o.goals.find((g) => g.kind === "result")!.target -= counterRoom(n);
+    o.goals = o.goals.map((g) => (g.kind === next.kind ? next : g));
   }
   tell(
     n,
@@ -391,11 +456,7 @@ export function acceptMandate(l: League, counter: boolean) {
       m.years +
       " seasons. " +
       (counter
-        ? "The owner gives you " +
-          money(counterRoom(n)) +
-          " more room on the annual result for " +
-          m.cost +
-          " trust."
+        ? "Adjusted target for " + m.cost + " trust. " + goalText(counterGoal(l)!) + "."
         : "The original targets stand."),
   );
   return n;
@@ -418,8 +479,15 @@ export function ownerUpdate(l: League, stage: Stage) {
 export function reviewChange(l: League, g: Goal) {
   const o = officeOf(l),
     now = goalNow(l, g);
+  if (!scored(l, g)) return 0;
   if (now.met) return g.worth;
   if (!o.owner) return -g.worth;
+  const credit = goalCredit(l, g, now);
+  const loss = g.worth * (1 - (o.owner.patience - 1) * 0.1);
+  return Math.min(g.worth - 1, Math.round((g.worth + loss) * credit - loss));
+}
+function goalCredit(l: League, g: Goal, now: ReturnType<typeof goalNow>) {
+  if (now.met) return 1;
   let credit = 0;
   switch (g.kind) {
     case "place":
@@ -432,20 +500,175 @@ export function reviewChange(l: League, g: Goal) {
       credit = 0;
       break;
     case "result":
-      credit = 1 - (g.target - now.value) / (0.1 * l.config.cap);
-      break;
     case "crowd":
-      credit = 1 - (g.target - now.value) / 0.15;
-      break;
+      return 0;
+    case "offence":
+    case "defence":
+      return now.value > 0 ? clamp(1 - Math.abs(g.target - now.value) / 0.4, 0, 1) : 0;
+    case "wins":
+      return clamp(1 - (g.target - now.value) / Math.max(2, l.config.games * 0.15), 0, 1);
+    case "centres":
+    case "defencemen":
+      return now.value / g.target;
+    case "usage":
+      return now.value / usageTarget(l, g);
     case "young":
       credit = now.value / g.target;
       break;
   }
-  const loss = g.worth * (1 - (o.owner.patience - 1) * 0.1);
-  return Math.min(g.worth - 1, Math.round((g.worth + loss) * clamp(credit, 0, 1) - loss));
+  return clamp(credit, 0, 1);
+}
+/** A final review locks in dollar amounts for the following season only.
+ * Use the same close-finish scale as trust, before owner patience softens losses. */
+export function staffReward(l: League) {
+  const o = officeOf(l);
+  if (!o.sales || !o.owner || !o.goals.length) return;
+
+  const goals = o.goals.filter((g) => scored(l, g));
+  const weight = goals.reduce((sum, g) => sum + g.worth, 0);
+  if (!weight) return;
+  const shares = o.goals.map((g) => (scored(l, g) ? g.worth * goalCredit(l, g, goalNow(l, g)) : 0));
+  const score = shares.reduce((sum, v) => sum + v, 0);
+  const amount = Math.floor(l.config.cap * 0.005 * (score / weight));
+  // Round cumulative shares so the displayed contributions add up to the award.
+  let total = 0,
+    allocated = 0;
+  const contributions = shares.map((v) => {
+    total += v;
+    const next = score ? Math.round((amount * total) / score) : 0;
+    const part = next - allocated;
+    allocated = next;
+    return part;
+  });
+  return { amount, contributions };
 }
 
-/** Three goals for a season, from what the club looks able to do on the day they are set */
+export function earnedStaff(l: League) {
+  const last = l.office?.reviews.find((r) => r.season === l.season - 1);
+  const amount = last?.staffReward?.amount ?? 0;
+  return l.office?.sales && Number.isSafeInteger(amount) && amount > 0 ? amount : 0;
+}
+export function usableStaff(l: League) {
+  const o = l.office;
+  if (!o?.sales) return 0;
+  return Math.min(
+    earnedStaff(l),
+    Math.floor(l.config.cap * 0.005),
+    Math.max(0, Math.floor(balance(o.book) / 4) - o.sales.approved),
+  );
+}
+function scored(l: League, g: Goal) {
+  return g.kind !== "result" && g.kind !== "crowd" && (g.kind !== "usage" || usageTarget(l, g) > 0);
+}
+function usageTarget(l: League, g: Goal) {
+  const opportunities = l.config.games * (g.cohort?.length ?? 1);
+  return Math.max(0, Math.round(g.target * (1 - (g.missed ?? 0) / opportunities)));
+}
+
+/** New targets are fixed at camp. Never assign a new task halfway through a saved season. */
+export function hockeyOffice(l: League): League {
+  const o = l.office;
+  if (!o) return l;
+  const goals = o.goals.filter((g) => g.kind !== "result" && g.kind !== "crowd");
+  if (goals.length === o.goals.length && o.owner?.priority !== "Attendance") return l;
+  const next = { ...o, goals };
+  if (o.owner?.priority === "Attendance")
+    next.owner = {
+      ...o.owner,
+      priority: o.mandate?.plan === "Rebuilding" ? "Development" : "Results",
+    };
+  if (goals.length !== o.goals.length) {
+    if (o.updates)
+      next.updates = o.updates.map((u) =>
+        u.season === l.season
+          ? { ...u, text: "Business targets retired. Only the original hockey goals count." }
+          : u,
+      );
+    if (o.mandate?.choice === "Countered" && o.mandate.start === l.season) {
+      next.trust = Math.min(100, o.trust + o.mandate.cost);
+      next.mandate = { ...o.mandate, choice: "Accepted" };
+    }
+  }
+  return { ...l, office: next };
+}
+
+export function vision(m: NonNullable<Office["mandate"]>) {
+  return {
+    Rebuilding: "Develop young players and climb the standings.",
+    Building: "Build toward a playoff place by the final year.",
+    Contending: "Return to the playoffs and compete for series wins.",
+  }[m.plan];
+}
+
+function teamTarget(l: League, place: number): Goal {
+  const last = l.history[0]?.standings;
+  const own = last?.find((r) => r.clubId === l.user);
+  const games = l.config.games;
+  if (last && own && own.gp >= 40 && games >= 40 && last.every((r) => r.gp >= 40)) {
+    const avg = last.reduce((sum, r) => sum + r.gf, 0) / last.reduce((sum, r) => sum + r.gp, 0);
+    const attack = own.gf / own.gp,
+      against = own.ga / own.gp;
+    const weak = Math.max(avg - attack, against - avg);
+    if (weak >= 0.15) {
+      const offence = avg - attack >= against - avg;
+      const from = offence ? attack : against;
+      const change = Math.min(0.2, weak / 2);
+      return {
+        kind: offence ? "offence" : "defence",
+        target: Math.round((from + (offence ? change : -change)) * 100) / 100,
+        baseline: from,
+        worth: 9,
+      };
+    }
+  }
+  const plan = l.office?.mandate?.plan;
+  const rate =
+    plan === "Rebuilding"
+      ? 0.38
+      : plan === "Contending"
+        ? 0.55
+        : clamp(0.58 - (0.2 * place) / l.clubs.length, 0.38, 0.55);
+  return { kind: "wins", target: Math.max(1, Math.round(rate * games)), worth: 9 };
+}
+
+function usageGoal(l: League): Goal | undefined {
+  const end = seasonDates(l.season).playoffs;
+  const projected = (status: "club" | "minors") => {
+    const active = roster(l, l.user, status)
+      .filter((p) => available(l, p))
+      .sort((a, b) => quality(b) - quality(a));
+    return [
+      ...active.filter((p) => ["C", "LW", "RW"].includes(p.position)).slice(0, 6),
+      ...active.filter((p) => p.position.endsWith("D")).slice(0, 4),
+    ];
+  };
+  const cohort = [...projected("club"), ...(l.affiliate.schedule.length ? projected("minors") : [])]
+    .filter((p) => ageOn(p.birth, end) <= 22)
+    .map((p) => p.id);
+  if (!cohort.length) return;
+  return {
+    kind: "usage",
+    target: Math.max(1, Math.round(l.config.games * Math.min(2, cohort.length * 0.4))),
+    worth: l.office?.owner?.priority === "Development" ? 12 : 8,
+    cohort,
+    used: 0,
+    missed: 0,
+  };
+}
+function eased(g: Goal, l: League) {
+  if (g.kind === "wins" || g.kind === "centres" || g.kind === "defencemen")
+    return Math.max(1, g.target - Math.max(1, Math.round(l.config.games * 0.04)));
+  if (g.kind === "offence" || g.kind === "defence")
+    return Math.round((g.target + g.baseline!) * 50) / 100;
+  return g.target;
+}
+export function counterGoal(l: League) {
+  const g = l.office?.goals.find((g) =>
+    ["wins", "offence", "defence", "centres", "defencemen"].includes(g.kind),
+  );
+  return g && eased(g, l) !== g.target ? { ...g, target: eased(g, l) } : undefined;
+}
+
 export function setGoals(l: League) {
   const o = (l.office ??= officeOf(l));
   const teams = activeRosters(l);
@@ -465,49 +688,8 @@ export function setGoals(l: League) {
         ? { kind: "playoffs", target: 1, worth: 15 }
         : { kind: "place", target: Math.max(spots + 1, asked), worth: 13 },
   ];
-  // Room for a cheap mistake, but not for a payroll the club cannot carry.
-  const expected = result(forecast(l)) - l.config.cap * 0.05;
-  const step = l.config.cap * 0.005;
-  goals.push({
-    kind: "result",
-    target: Math.round(clamp(expected, -0.12 * l.config.cap, 0.08 * l.config.cap) / step) * step,
-    worth: 9,
-  });
-  // The third one differs from year to year and does not touch the career's luck.
-  const third = trait(l.id + l.season, 73);
   prepareMandate(l, o);
-  if (!o.owner) {
-    if (third < 0.5) {
-      const now = crowdFor(l, 1) - 0.02;
-      goals.push({
-        kind: "crowd",
-        target: Math.round(clamp(now, 0.6, 0.97) * 100) / 100,
-        worth: 6,
-      });
-    } else {
-      // Only those who are good enough to dress count, and nobody is asked to rush a prospect.
-      const own = roster(l, l.user),
-        young = [
-          [["C", "LW", "RW"], 12],
-          [["LD", "RD"], 6],
-          [["G"], 1],
-        ].reduce(
-          (n, [places, size]) =>
-            n +
-            own
-              .filter((p) => (places as string[]).includes(p.position))
-              .sort((a, b) => quality(b) - quality(a))
-              .slice(0, size as number)
-              .filter((p) => ageOf(l, p) <= 22).length,
-          0,
-        );
-      goals.push({
-        kind: "young",
-        target: Math.round((l.config.games * clamp(young * 0.5, 0.15, 2)) / 5) * 5,
-        worth: 6,
-      });
-    }
-  } else if (o.mandate) {
+  if (o.owner && o.mandate) {
     const a = o.owner,
       m = o.mandate,
       year = l.season - m.start;
@@ -528,34 +710,12 @@ export function setGoals(l: League) {
           target: Math.min(size - 1, Math.max(spots + 1, place + 2 - a.ambition - year)),
           worth: m.plan === "Rebuilding" ? 8 : 12,
         };
-    goals[1].target -=
-      (a.spending - 2) * step * 2 + (m.choice === "Countered" ? counterRoom(l) : 0);
-    const end = seasonDates(l.season).playoffs;
-    const active = roster(l, l.user)
-      .filter((p) => available(l, p))
-      .sort((a, b) => quality(b) - quality(a));
-    const youth = [
-      ...active.filter((p) => ["C", "LW", "RW"].includes(p.position)).slice(0, 12),
-      ...active.filter((p) => ["LD", "RD"].includes(p.position)).slice(0, 6),
-      ...active.filter((p) => p.position === "G").slice(0, 1),
-    ].filter((p) => ageOn(p.birth, end) <= 22);
-    const develop =
-      youth.length &&
-      (m.plan === "Rebuilding" ||
-        a.priority === "Development" ||
-        (a.priority !== "Attendance" && third >= 0.5));
-    goals[2] = develop
-      ? {
-          kind: "young",
-          target: Math.max(1, Math.round(l.config.games * Math.min(2, youth.length * 0.4))),
-          worth: a.priority === "Development" ? 12 : 8,
-        }
-      : {
-          kind: "crowd",
-          target: Math.round(clamp(crowdFor(l, 1) - 0.02, 0.6, 0.97) * 100) / 100,
-          worth: a.priority === "Attendance" ? 10 : 6,
-        };
   }
+  const secondary = depthGoal(l) ?? teamTarget(l, place);
+  if (o.mandate?.choice === "Countered") secondary.target = eased(secondary, l);
+  goals.push(secondary);
+  const usage = usageGoal(l);
+  if (usage) goals.push(usage);
   o.goals = goals;
   tell(
     l,
@@ -563,7 +723,7 @@ export function setGoals(l: League) {
     "The owner's goals for the season",
     goals.map((g) => goalText(g)).join(". ") +
       "." +
-      (canAgree(l) ? " Review the agreement in the Front office before the first game." : ""),
+      (canAgree(l) ? " Terms apply automatically. You can counter before the first game." : ""),
   );
 }
 const ordinal = (n: number) =>
@@ -576,6 +736,23 @@ export function goalText(g: Goal): string {
       return "Make the playoffs";
     case "place":
       return `Finish ${ordinal(g.target)} or better in the league`;
+    case "wins":
+      return "Win " + g.target + " regular-season games";
+    case "offence":
+      return "Score at least " + g.target.toFixed(2) + " goals per game";
+    case "defence":
+      return "Allow at most " + g.target.toFixed(2) + " goals per game";
+    case "centres":
+    case "defencemen":
+      return (
+        "Play " +
+        (g.kind === "centres" ? "four centres" : "six defencemen") +
+        " for 10+ minutes each in " +
+        g.target +
+        " games"
+      );
+    case "usage":
+      return "Develop skaters aged 22 or younger over " + g.target + " combined appearances";
     case "result":
       return g.target >= 0
         ? `Make at least ${money(g.target)}`
@@ -627,6 +804,49 @@ export function goalNow(l: League, g: Goal): { value: number; text: string; met:
     }
     case "place":
       return { value: place, text: `${ordinal(place)} now`, met: place <= g.target };
+    case "wins": {
+      const r = rows.find((r) => r.clubId === l.user)!;
+      return make(
+        r.w,
+        r.w + (r.w === 1 ? " win in " : " wins in ") + r.gp + (r.gp === 1 ? " game" : " games"),
+      );
+    }
+    case "centres":
+    case "defencemen":
+      return make(
+        g.used ?? 0,
+        (g.used ?? 0) + " games with full depth · Listed or alternate positions count",
+      );
+    case "usage": {
+      const value = g.used ?? 0,
+        target = usageTarget(l, g);
+      if (!target) return { value, met: false, text: "Waived after injuries" };
+      return {
+        value,
+        met: value >= target,
+        text:
+          value +
+          " of " +
+          target +
+          " appearances (" +
+          (g.farmUsed ?? 0) +
+          " AHL)" +
+          (target < g.target ? " after injury relief" : ""),
+      };
+    }
+    case "offence":
+    case "defence": {
+      const r = rows.find((r) => r.clubId === l.user)!;
+      const value = r.gp ? (g.kind === "offence" ? r.gf : r.ga) / r.gp : 0;
+      return {
+        value,
+        met: !!r.gp && (g.kind === "offence" ? value >= g.target : value <= g.target),
+        text:
+          "Last year " +
+          g.baseline!.toFixed(2) +
+          (r.gp ? " · Now " + value.toFixed(2) : " · No games yet"),
+      };
+    }
     case "result": {
       const v = result(forecast(l));
       return make(v, `Forecast ${money(v)}`);
@@ -649,6 +869,9 @@ export function goalNow(l: League, g: Goal): { value: number; text: string; met:
 export function reviewSeason(l: League, champion: string) {
   const o = (l.office ??= officeOf(l)),
     before = o.trust;
+  if (o.reviews.some((r) => r.season === l.season)) return;
+  o.goals = o.goals.filter((g) => scored(l, g));
+  const reward = staffReward(l);
   ownerUpdate(l, "Final");
   const goals = o.goals.map((g) => {
     const { met, text } = goalNow(l, g);
@@ -668,24 +891,27 @@ export function reviewSeason(l: League, champion: string) {
   }
   if (now < 0) {
     o.book.in.owner = -now;
-    if (!o.owner) trust -= 8;
-    settled += ` The owner paid ${money(-now)} to cover the club's debt.`;
   } else if (now > cap * economy.most) {
     o.book.out.payout = Math.round(now - cap * economy.most);
-    settled += ` The owner took out ${money(o.book.out.payout)}.`;
   }
   // A season only partly on the books is settled, but nothing was asked of it.
-  o.trust =
-    goals.length || champion === l.user || now < 0 ? Math.round(clamp(trust, 0, 100)) : before;
+  o.trust = goals.length || champion === l.user ? Math.round(clamp(trust, 0, 100)) : before;
   o.goals = [];
-  o.reviews.unshift({ season: l.season, goals, trust: o.trust, champion: champion === l.user });
+  o.reviews.unshift({
+    season: l.season,
+    goals,
+    ...(reward && { staffReward: reward }),
+    trust: o.trust,
+    champion: champion === l.user,
+  });
+  if (reward) settled += ` Goals earned ${money(reward.amount)} in staff spending at next camp.`;
   const met = goals.filter((g) => g.met).length;
   tell(
     l,
     "Club",
     "The owner looks back on the season",
     (goals.length ? `${met} of ${goals.length} goals met.` : "No goals were set for this season.") +
-      ` The season ended with ${money(result(o.book))}.${settled} Trust went from ${before} to ${o.trust}. See Owner for the current staff budget.`,
+      `${settled} Trust went from ${before} to ${o.trust}. See Owner for the current staff budget.`,
   );
 }
 /** Training camp closes the old books and opens new ones with the money that is left. */
@@ -719,8 +945,14 @@ const baseBudget = (l: League) =>
       (0.03 + officeOf(l).trust * 0.0005 + ((l.office?.owner?.spending ?? 2) - 2) * 0.005)) /
       50_000,
   ) * 50_000;
-export const staffBudget = (l: League) =>
-  Math.max(baseBudget(l), l.office?.sales?.protectedStaff ?? 0) + (l.office?.sales?.approved ?? 0);
+export function staffBudget(l: League) {
+  const limit =
+    Math.max(baseBudget(l), l.office?.sales?.protectedStaff ?? 0) +
+    usableStaff(l) +
+    (l.office?.sales?.approved ?? 0);
+  // Reserve changes after signing cannot cancel a contract.
+  return earnedStaff(l) > 0 ? Math.max(limit, wages(l).staff) : limit;
+}
 export const trustText = (v: number) =>
   v >= 80
     ? "Full support"

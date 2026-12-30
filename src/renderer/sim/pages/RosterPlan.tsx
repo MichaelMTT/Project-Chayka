@@ -1,14 +1,22 @@
 import { useMemo, useState } from "react";
-import { letAssistantRun, rosterPlan, type Step } from "../franchise/assistant.mts";
+import { Sure } from "../ui/Sure";
+import {
+  applyRosterPlan,
+  stepsText,
+  toggleKeep,
+  letAssistantRun,
+  rosterPlan,
+  type Step,
+} from "../franchise/assistant.mts";
 import { overall } from "../franchise/core.mts";
 import type { League } from "../franchise/types.mts";
 import { act, openPlayer } from "../ui/store";
 
 const does: Record<Step["kind"], string> = {
-  recall: "Call up",
+  recall: "Recall to NHL",
   sign: "Sign for the minimum",
-  down: "Send down",
-  waivers: "Put on waivers",
+  down: "Assign to AHL",
+  waivers: "Place on waivers",
 };
 /** The assistant's moves. Nothing happens before the user says yes. */
 export function RosterPlan({ l, close }: { l: League; close: () => void }) {
@@ -16,7 +24,7 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
   const plan = useMemo(() => rosterPlan(l, refused), [l, refused]);
   const flip = (id: string) =>
     setRefused((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
-  const wire = plan.steps.filter((s) => s.kind === "waivers").length;
+  const wire = plan.steps.filter((s) => s.kind === "waivers").map((s) => s.playerId);
   return (
     <section className="fx-plan" aria-label="The assistant's plan">
       <h2>What the assistant would do</h2>
@@ -45,7 +53,19 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
               ) : (
                 p.name
               )}{" "}
-              ({p.position}, {overall(p)}). <span className="fx-muted">{s.reason}</span>
+              ({p.position}, {overall(p)}). <span className="fx-muted">{s.reason}</span>{" "}
+              {s.kind === "waivers" && (
+                <button
+                  onClick={() =>
+                    act(
+                      (n) => toggleKeep(n, p.id),
+                      p.name + " protected from assistant assignments.",
+                    )
+                  }
+                >
+                  Protect {p.name}
+                </button>
+              )}
             </li>
           );
         })}
@@ -59,22 +79,37 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
         ))}
       </ul>
       {plan.left && <p role="status">{plan.left}</p>}
-      {wire > 0 && (
+      {wire.length > 0 && (
         <p>
-          Another club may claim {wire === 1 ? "the player" : "any of the players"} on waivers by
-          tomorrow. You cannot take that back.
+          Players on waivers must clear before assignment to the AHL. Uncheck a move to see an
+          alternative. Choose Protect to keep the player up until you change that choice on their
+          profile.
         </p>
       )}
       <div className="fx-actions">
-        <button
-          className="primary"
+        <Sure
+          key={JSON.stringify([l.id, l.date, plan.steps, refused])}
           disabled={!plan.steps.length}
-          onClick={() => {
-            if (act(() => plan.after, "The assistant made the moves.")) close();
+          when={wire.length > 0}
+          ask={
+            "Put " +
+            wire.map((id) => plan.after.players[id].name).join(", ") +
+            " on waivers? Another team can claim them by tomorrow. You cannot undo this."
+          }
+          yes="Approve these moves once"
+          run={() => {
+            if (
+              act((n) => applyRosterPlan(n, refused, plan, wire), stepsText(plan.after, plan.steps))
+            )
+              close();
           }}
         >
-          {plan.steps.length === 1 ? "Make this move" : `Make these ${plan.steps.length} moves`}
-        </button>
+          {wire.length
+            ? "Review waiver risk"
+            : plan.steps.length === 1
+              ? "Make this move"
+              : "Make these " + plan.steps.length + " moves"}
+        </Sure>
         <button onClick={close}>Close</button>
       </div>
       <label>
@@ -83,8 +118,8 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
           checked={!l.assistant?.off}
           onChange={(e) => act((n) => letAssistantRun(n, e.target.checked))}
         />{" "}
-        Let the assistant do this while you simulate a week or more. It never puts a player of yours
-        on waivers then, except someone it called up itself.
+        Let the assistant recall players, sign emergency replacements and make waiver-free
+        assignments when simulating a week or more. Waivers always need your approval.
       </label>
     </section>
   );

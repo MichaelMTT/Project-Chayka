@@ -46,7 +46,7 @@ req.onerror=()=>reject(req.error);
 req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").add(${JSON.stringify(l)});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
   await load();
   await run(
-    'await press("Continue");await press("Save");await until(()=>document.body.innerText.includes("Career saved."));await press("Calendar")',
+    'await press("Continue");await press("Saved");await until(()=>document.body.innerText.includes("Career saved."));await press("Schedule")',
   );
   const advance = `const s=document.querySelector('select[aria-label="Advance the calendar"]');
 s.value="day";s.dispatchEvent(new Event("change",{bubbles:true}));`;
@@ -70,7 +70,7 @@ await committed;`);
   console.log("Committed", current.date, "backup", older.date);
   await load();
   await run(
-    'await press("Continue");await press("Save");await until(()=>document.body.innerText.includes("Career saved."));await press("Calendar")',
+    'await press("Continue");await press("Saved");await until(()=>document.body.innerText.includes("Career saved."));await press("Schedule")',
   );
   const gone = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error("Renderer interruption timed out")), 45000);
@@ -108,7 +108,7 @@ ${advance}`);
   await load();
   assert.ok(before === (await snapshot()), "Interrupted save changed storage");
   await run(
-    'await press("Continue");await until(()=>document.querySelector(".fx-home"));await press("Save");await until(()=>document.body.innerText.includes("Career saved."))',
+    'await press("Continue");await until(()=>document.querySelector(".fx-home"));await press("Saved");await until(()=>document.body.innerText.includes("Career saved."))',
   );
   assert.ok(before === (await snapshot()), "Continue changed the committed career");
   await load();

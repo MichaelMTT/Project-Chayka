@@ -458,6 +458,24 @@ html[data-match="yes"] #root .management .toolbar {
   background: #8e1f1a;
   color: #fff;
 }
+#root > dialog.fx-message {
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  border: 0;
+  translate: -50% -50%;
+  animation: none;
+}
+#root > dialog.fx-message:not([open]) {
+  display: none;
+}
+#root > dialog.fx-message button {
+  flex: none;
+}
+#root > dialog.fx-message::backdrop {
+  background: #0006;
+}
 #root > .fx-message button {
   border-radius: 5px;
 }
@@ -1842,16 +1860,10 @@ body:has(.management) #root button.primary:hover:not(:disabled) {
   }
 }
 
-.le-spot small i {
-  font-style: normal;
-}
 .fx-crown-rounds b {
   white-space: nowrap;
 }
 @media (max-width: 1180px) {
-  .le[data-photos] .le-spot small i {
-    display: none;
-  }
   .fx-crown-rounds {
     gap: 0.4rem;
   }

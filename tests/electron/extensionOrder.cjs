@@ -23,7 +23,7 @@ async function test() {
     await run(`
 window.wait=ms=>new Promise(r=>setTimeout(r,ms));
 window.until=async f=>{for(let i=0;i<600;i++){if(f())return;await wait(50)}throw Error(document.body.innerText.slice(0,500))};
-window.button=t=>[...document.querySelectorAll("button")].find(b=>b.offsetParent&&b.textContent.trim()===t);
+window.button=t=>[...document.querySelectorAll(t==="Back"?"[data-player-back]":"button")].find(b=>b.offsetParent&&b.textContent.trim()===t);
 window.press=async t=>{await until(()=>button(t));button(t).click();await wait(100)};
 await until(()=>button("Continue")||document.body.innerText.includes("No careers yet"))`);
   }
@@ -49,7 +49,7 @@ req.onerror=()=>reject(req.error);
 req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").add(${JSON.stringify(l)});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
   await load();
   await run(`
-    await press("Continue"); await press("Contracts"); await press("Extensions");
+    await press("Continue"); await press("Contracts & Cap"); await press("Extensions");
     const position = document.querySelector("main .fx-actions select");
     position.value = "W";
     position.dispatchEvent(new Event("change", { bubbles: true }));

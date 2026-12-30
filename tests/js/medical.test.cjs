@@ -115,6 +115,16 @@ test("nobody is cleared with a head injury, and a second injury never keeps a pl
     }
   assert.ok(second > 20 && second < 100, `${second} of 400`);
 });
+test("a secondary rib bruise affects the upper body without changing its clearance date", async () => {
+  const x = await load(),
+    l = league(x);
+  const ribs = hurt(x, l, 30)
+    .flatMap((p) => x.conditionsOf(l, p).slice(1))
+    .find((c) => c.description === "Bruised ribs");
+  assert.ok(ribs);
+  assert.equal(ribs.place, "Upper body");
+  assert.equal(ribs.clearedFrom, l.date);
+});
 test("a report draws no luck, writes nothing, and works for injuries from older careers", async () => {
   const x = await load(),
     l = league(x),

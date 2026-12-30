@@ -1,3 +1,4 @@
+import { tablePlaces } from "./tableHistory.mts";
 import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
@@ -36,6 +37,7 @@ import { levelKey, levelled, tabState, type Level, type Page } from "./pages.mts
 export { pages, type Page } from "./pages.mts";
 /** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
 type Stop = {
+  tables?: ReturnType<typeof tablePlaces>;
   origin?: WeakRef<Element>;
   originId?: string;
   playerOrder?: string[];
@@ -55,6 +57,8 @@ type Stop = {
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 export type Ask = { text: string; yes: string; run: () => unknown };
 type State = {
+  restoring?: Stop["tables"];
+  saveStatus?: "Saving" | "Saved" | "Retry save";
   league: League | null;
   page: Page;
   tab: Record<string, string>;
@@ -67,7 +71,7 @@ type State = {
   error: string;
   note: string;
   /** A question for the bar at the top, when there is no button to ask beside */
-  ask: Ask | null;
+  ask: (Ask & { origin: HTMLElement | null }) | null;
   open: Open | null;
   /**
    * What the last simulation brought in each league, until the user moves on. The switch moves
@@ -138,8 +142,11 @@ export const useFranchise = create<State>(() => ({
 const set = useFranchise.setState,
   get = useFranchise.getState;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-export const askFirst = (ask: Ask) => {
-  set({ ask, error: "", note: "" });
+export const askFirst = (
+  ask: Ask,
+  origin = document.activeElement instanceof HTMLElement ? document.activeElement : null,
+) => {
+  set({ ask: { ...ask, origin }, error: "", note: "" });
   window.scrollTo(0, 0);
 };
 export const fail = (e: unknown) => set({ error: message(e) });
@@ -221,6 +228,7 @@ const visit = (
         player: s.player,
         game: s.game,
         y: window.scrollY,
+        tables: page ? tablePlaces() : undefined,
         originId: window.document?.activeElement?.id,
         origin: window.document?.activeElement
           ? new WeakRef(window.document.activeElement)
@@ -307,7 +315,7 @@ function restorePlayerList(last: Stop) {
     }
   }
   const tab = document.querySelector<HTMLButtonElement>(
-    '[role="tablist"][aria-label="Contracts"] [aria-selected="true"]',
+    '[role="tablist"][data-tabs="Contracts"] [aria-selected="true"]',
   );
   tab?.focus({ preventScroll: true });
   return !!tab;
@@ -339,10 +347,10 @@ export const openPage = (page: Page, tab?: string, level: Level = "NHL") =>
     ...tabState(page, tab),
     ...(levelled.includes(page) && { [levelKey]: level }),
   });
-export const openClub = (id: string) => {
+export const openClub = (id: string, teamLevel?: Level) => {
   const { page, player } = get();
   // Only pages that follow the switch can mean the club's affiliate.
-  const level = levelled.includes(page) && !player ? levelOf() : "NHL";
+  const level = teamLevel ?? (levelled.includes(page) && !player ? levelOf() : "NHL");
   visit(null, null, "League", { League: "Clubs", [clubKey]: id, [levelKey]: level });
 };
 export const openSeries = (id: string) =>
@@ -373,6 +381,7 @@ export const back = () => {
       Object.entries({ ...tab, ...last?.tab }).filter((x): x is [string, string] => x[1] != null),
     ),
     page: last?.page ?? get().page,
+    restoring: last?.tables,
     player: last?.player ?? null,
     game: last?.game ?? null,
     trail: trail.slice(0, -1),
@@ -380,6 +389,7 @@ export const back = () => {
     note: "",
   });
   requestAnimationFrame(() => {
+    if (last?.tables && get().restoring === last.tables) set({ restoring: undefined });
     window.scrollTo(0, last?.y ?? 0);
     if (last && restorePlayerList(last)) return;
     let origin = last?.origin?.deref();
@@ -435,6 +445,7 @@ async function keepCopy(l: League) {
 }
 function store(l: League) {
   waiting = l;
+  set({ saveStatus: "Saving" });
   saving ??= (async () => {
     let ok = false;
     while (waiting) {
@@ -454,6 +465,7 @@ function store(l: League) {
       }
     }
     saving = null;
+    set({ saveStatus: ok ? "Saved" : "Retry save" });
     return ok;
   })();
   return saving;

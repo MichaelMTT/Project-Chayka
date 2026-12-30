@@ -13,7 +13,6 @@ import {
   roster,
   shortDate,
 } from "../franchise/core.mts";
-import { faceOf } from "../franchise/art.mts";
 import { projections } from "../franchise/projections.mts";
 import { entryDeal, payroll, talksWith } from "../franchise/market.mts";
 import { agentFor } from "../franchise/agents.mts";
@@ -41,14 +40,20 @@ import { report } from "../franchise/scouting.mts";
 import { teamOf, worldLines } from "../franchise/world.mts";
 import { backText, medical, windowText } from "../franchise/medical.mts";
 import type { League, Player } from "../franchise/types.mts";
-import { useArt } from "./art";
 import { Jersey } from "./Jersey";
 import { Crest, Empty, Face, Flag, Rating } from "./parts";
 import { corners, skillNames, skillsOf } from "./skills";
 import { Fit } from "./Fit";
 import { mainOf } from "../franchise/affiliate.mts";
 import { levelKey, topicOf, type Topic } from "./pages.mts";
-import { openClub, openGame, openPlayer, openTeam, useFranchise } from "./store";
+import {
+  openClub,
+  openGame,
+  openPlayer,
+  openPlayerFromButton,
+  openTeam,
+  useFranchise,
+} from "./store";
 
 export const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
@@ -65,18 +70,18 @@ export const placeText = (l: League, p: Player) =>
     pool: `${l.season + 1} draft prospect`,
     retired: "Retired",
   })[p.status];
-/** The photo, or the player's sweater when the folder has none */
+/** The photo or drawn face, or the sweater of a real player without a photo */
 export function Portrait({ l, p, size }: { l: League; p: Player; size: number }) {
-  const art = useArt((s) => s.art);
   const club = p.clubId ? clubOf(l, p.clubId) : null;
-  if (art && faceOf(art, p)) return <Face p={p} size={size} />;
   return (
-    <Jersey
-      name={p.name}
-      number={p.number}
-      field={club?.field ?? "#3a3a40"}
-      trim={club?.trim ?? "#a8a8b0"}
-    />
+    <Face l={l} p={p} size={size}>
+      <Jersey
+        name={p.name}
+        number={p.number}
+        field={club?.field ?? "#3a3a40"}
+        trim={club?.trim ?? "#a8a8b0"}
+      />
+    </Face>
   );
 }
 /** Overall and potential as the user may know them. A prospect only has what the scouts think. */
@@ -491,8 +496,24 @@ export function Spotlight({
           {club && <Crest club={club} size={220} />}
           <Portrait l={l} p={p} size={150} />
           <div>
-            <span>{club ? clubName(club) : placeText(l, p)}</span>
-            <h2 data-long={p.name.split(" ").some((w) => w.length > 8) || undefined}>{p.name}</h2>
+            <span>
+              {club ? (
+                <button className="fx-name spot-team" onClick={() => openClub(club.id)}>
+                  {clubName(club)}
+                </button>
+              ) : (
+                placeText(l, p)
+              )}
+            </span>
+            <h2 data-long={p.name.split(" ").some((w) => w.length > 8) || undefined}>
+              <button
+                className="fx-name"
+                title={"Open profile of " + p.name}
+                onClick={(e) => openPlayerFromButton(p.id, e.detail)}
+              >
+                {p.name}
+              </button>
+            </h2>
             <p>
               <Flag nation={p.nation} size={20} />
               {listedPositions(p)}
@@ -565,7 +586,15 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
           <Crest club={club} size={220} />
           <div>
             <span>{club.city}</span>
-            <h2>{club.nickname}</h2>
+            <h2>
+              <button
+                className="fx-name"
+                aria-label={"Open " + clubName(club)}
+                onClick={() => openClub(id)}
+              >
+                {club.nickname}
+              </button>
+            </h2>
             <p>{club.division}</p>
           </div>
         </div>
@@ -590,7 +619,7 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
         </p>
         <div className="fx-actions">
           <button className="primary" onClick={() => openClub(id)}>
-            Open club
+            Open team
           </button>
         </div>
         <dl className="fx-facts">
@@ -682,9 +711,8 @@ export function PlayerList({
     </Tag>
   );
 }
-/** The round picture in lists: the photo, or the club's crest */
+/** The round picture in lists: the photo or drawn face, or the club's crest */
 export function Badge({ l, p, size }: { l: League; p: Player; size?: "big" | "small" }) {
-  const art = useArt((s) => s.art);
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   return (
     <span
@@ -693,13 +721,9 @@ export function Badge({ l, p, size }: { l: League; p: Player; size?: "big" | "sm
       data-small={size === "small" || undefined}
       style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}
     >
-      {art && faceOf(art, p) ? (
-        <Face p={p} size={64} />
-      ) : club ? (
-        <Crest club={club} size={40} />
-      ) : (
-        p.position
-      )}
+      <Face l={l} p={p} size={64}>
+        {club ? <Crest club={club} size={40} /> : p.position}
+      </Face>
     </span>
   );
 }

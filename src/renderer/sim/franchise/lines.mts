@@ -1,3 +1,5 @@
+import { lineLockStatus, storeLocks } from "./lineLocks.mts";
+export { lineLockStatus, setLineLock, type LineSlot } from "./lineLocks.mts";
 import {
   checkLines,
   defaultTactics,
@@ -24,7 +26,7 @@ import { backText } from "./medical.mts";
 import { fragility } from "./injuries.mts";
 import { iceShares, minutesOf } from "../../engine/minutes.mts";
 import { minutesPromised, promisesNow } from "./promises.mts";
-import type { Club, Game, League, Player, PromiseKind } from "./types.mts";
+import type { Club, Game, League, Player, PromiseKind, LineLock } from "./types.mts";
 
 export const slots = {
   forwards: ["LW", "C", "RW"] as Position[],
@@ -67,9 +69,16 @@ export function extraUnit(lines: Lines, players: Player[]): string[] {
 }
 /** Lines from the best available players. Null when the club cannot dress a team. */
 export function autoLines(players: Player[]): Lines | null {
+  return selectLines(players, []);
+}
+function selectLines(players: Player[], locks: LineLock[]): Lines | null {
+  const pinned = locks.map((s) => ({ ...s, p: players.find((p) => p.id === s.playerId)! }));
   const left = new Set(players);
+  for (const { p } of pinned) left.delete(p);
   const centres = new Set(
-    players.filter((p) => p.position === "C" || (p.alternate === "C" && group(p.position) === "W")),
+    [...left].filter(
+      (p) => p.position === "C" || (p.alternate === "C" && group(p.position) === "W"),
+    ),
   );
   const take = (slot: Position, anyone = false, reserve = 0) => {
     let best: Player | undefined;
@@ -91,14 +100,17 @@ export function autoLines(players: Player[]): Lines | null {
   };
   const goalies = [take("G"), take("G")];
   const forwards = Array.from({ length: 4 }, () => [] as (Player | undefined)[]);
+  const defence = Array.from({ length: 3 }, () => [] as (Player | undefined)[]);
+  for (const { unit, row, slot, p } of pinned)
+    (unit === "forwards" ? forwards : defence)[row][slot] = p;
   for (const [i, line] of forwards.entries()) {
-    line[1] = take("C");
+    line[1] ??= take("C");
     // Keep enough listed centres for the lines below. Any surplus can still play wing.
-    const reserve = forwards.length - i - 1;
-    line[0] = take("LW", false, reserve);
-    line[2] = take("RW", false, reserve);
+    const reserve = forwards.slice(i + 1).filter((row) => !row[1]).length;
+    line[0] ??= take("LW", false, reserve);
+    line[2] ??= take("RW", false, reserve);
   }
-  const defence = [0, 1, 2].map(() => slots.defence.map((s) => take(s)));
+  for (const pair of defence) slots.defence.forEach((s, i) => (pair[i] ??= take(s)));
   // Only spots their own kind cannot fill go to somebody from the other side, after both are set.
   // Otherwise the best defenseman would play on the fourth line.
   for (const line of forwards) slots.forwards.forEach((s, i) => (line[i] ??= take(s, true)));
@@ -139,20 +151,21 @@ function keepPromises(l: League, club: Club, from: Lines, ready: Player[]): Line
   const has = (kind: PromiseKind) => vowed.filter((p) => p.promise!.kind === kind);
   const isD = (p: Player) => group(p.position) === "D";
   const ids = (list: Player[]) => new Set(list.map((p) => p.id));
+  const locked = new Set(club.lineLocks?.map((s) => s.playerId));
   const top = ids([...has("line"), ...has("minutes")]);
   /** Moves a player to one of the first lines or pairs, unless everyone there was promised it too */
   const raise = (p: Player, units: number, fixed: Set<string>) => {
     const key = isD(p) ? "defence" : "forwards",
       rows = lines[key] as string[][],
       spots = slots[key];
-    if (rows.slice(0, units).some((u) => u.includes(p.id))) return;
+    if (locked.has(p.id) || rows.slice(0, units).some((u) => u.includes(p.id))) return;
     const at = rows.findIndex((u) => u.includes(p.id)),
       col = at < 0 ? -1 : rows[at].indexOf(p.id);
     let best: { row: number; i: number; value: number } | undefined;
     for (let row = 0; row < units; row++)
       spots.forEach((slot, i) => {
         const other = known.get(rows[row][i])!;
-        if (fixed.has(other.id)) return;
+        if (locked.has(other.id) || fixed.has(other.id)) return;
         const value =
           weight[key][row] * (fit(p, slot) - fit(other, slot)) +
           (at < 0 ? 0 : weight[key][at] * (fit(other, spots[col]) - fit(p, spots[col])));
@@ -168,7 +181,7 @@ function keepPromises(l: League, club: Club, from: Lines, ready: Player[]): Line
       const other = rows[row][down],
         better =
           fit(known.get(out)!, spots[down]) > fit(known.get(other)!, spots[down]) || stay.has(out);
-      if (stay.has(other) || !better) continue;
+      if (locked.has(other) || stay.has(other) || !better) continue;
       rows[row][down] = out;
       out = other;
     }
@@ -182,7 +195,7 @@ function keepPromises(l: League, club: Club, from: Lines, ready: Player[]): Line
   const special = (p: Player, key: "powerPlay" | "penaltyKill", fixed: Set<string>) => {
     const units = lines[key],
       rate = key === "powerPlay" ? attack : guard;
-    if (units.some((u) => u.includes(p.id))) return;
+    if (!dresses(p) || units.some((u) => u.includes(p.id))) return;
     const spots = key === "powerPlay" ? (isD(p) ? [0] : [1, 2, 3, 4]) : isD(p) ? [2, 3] : [0, 1];
     for (const u of [...units].reverse()) {
       const free = spots
@@ -227,7 +240,8 @@ function keepPromises(l: League, club: Club, from: Lines, ready: Player[]): Line
 /** The assistant's lines for a club: the best players, and for the user what was promised to them */
 export function bestLines(l: League, club: Club): Lines | null {
   const ready = roster(l, club.id).filter((p) => available(l, p));
-  const lines = autoLines(ready);
+  const locks = club.id === l.user ? lineLockStatus(l, club).filter((s) => !s.reason) : [];
+  const lines = selectLines(ready, locks);
   return lines && club.id === l.user ? keepPromises(l, club, lines, ready) : lines;
 }
 /** Points a player who sits out has to be better by before the user hears about it */
@@ -346,7 +360,26 @@ export function setLines(l: League, lines: Lines | null): League {
   const wrong = lines === null ? [] : lineProblems(l, l.user, lines);
   if (wrong.length) throw Error(wrong.join(" "));
   const n = structuredClone(l);
-  clubOf(n, n.user).lines = structuredClone(lines);
+  const c = clubOf(n, n.user);
+  const saved = structuredClone(lines);
+  if (saved && c.lineLocks?.length) {
+    // Editing another slot during an absence must not turn cover into a permanent replacement.
+    const shown = repairLines(l, clubOf(l, l.user)).lines;
+    const kept = c.lineLocks.filter(({ unit, row, slot, playerId }) => {
+      const id = saved[unit][row][slot];
+      if (id === playerId) return true;
+      if (id !== shown?.[unit][row][slot]) return false;
+      // Save the same skater on every unit so a bench remains internally consistent.
+      saved[unit][row][slot] = playerId;
+      for (const u of [...saved.powerPlay, ...saved.penaltyKill, saved.extra ?? []]) {
+        const i = u.indexOf(id);
+        if (i >= 0) u[i] = playerId;
+      }
+      return true;
+    });
+    storeLocks(c, kept);
+  }
+  c.lines = saved;
   return n;
 }
 /** Somebody plays on the other side of the puck although enough of the right kind can play. */
@@ -399,14 +432,27 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
     kinds: PromiseKind[] = [],
   ) => {
     if (ok.has(unit[i])) return true;
-    const best = ready
-      .filter((p) => !taken.has(p.id) && fit(p, slot) > 0)
-      .sort(
-        (a, b) =>
-          promisedTo(b, slot, kinds) - promisedTo(a, slot, kinds) ||
-          Number(sameSide(b, slot)) - Number(sameSide(a, slot)) ||
-          selection(b, slot) - selection(a, slot),
-      )[0];
+    const candidates = ready.filter((p) => !taken.has(p.id) && fit(p, slot) > 0);
+    // A wing vacancy can precede a centre vacancy. Recheck after each replacement
+    // because a promise may have taken precedence over the usual centre order.
+    const openings =
+      slot === "LW" || slot === "RW" ? lines.forwards.filter((line) => !ok.has(line[1])).length : 0;
+    const reserved = new Set(
+      openings
+        ? candidates
+            .filter((p) => sameSide(p, "C"))
+            .sort((a, b) => selection(b, "C") - selection(a, "C"))
+            .slice(0, openings)
+            .filter((p) => p.position === "C" || p.alternate === "C")
+        : [],
+    );
+    const best = candidates.sort(
+      (a, b) =>
+        promisedTo(b, slot, kinds) - promisedTo(a, slot, kinds) ||
+        Number(sameSide(b, slot)) - Number(sameSide(a, slot)) ||
+        Number(reserved.has(a)) - Number(reserved.has(b)) ||
+        selection(b, slot) - selection(a, slot),
+    )[0];
     if (!best) return false;
     changed.push(best.id);
     taken.add(best.id);
@@ -438,6 +484,12 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
   ) => {
     unit.forEach((id, i) => {
       if (dressed.has(id)) return;
+      const lock = club.lineLocks?.find((s) => s.playerId === id);
+      const cover = lock && lines[lock.unit][lock.row][lock.slot];
+      if (cover && !unit.includes(cover)) {
+        unit[i] = cover;
+        return;
+      }
       const list = defenders(i) ? d : f;
       const first = list.filter(
         (x) => ok.get(x)?.promise?.kind === kind && kind && !all.some((u) => u.includes(x)),
@@ -455,7 +507,8 @@ export function repairLines(l: League, club: Club): { lines: Lines | null; chang
 export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
   const rest = freshness(l, club.id, date);
   const { lines } = repairLines(l, club);
-  if (!lines) throw Error(`${clubName(club)} cannot dress 12 forwards, 6 defenders and 2 goalies.`);
+  if (!lines)
+    throw Error(`${clubName(club)} cannot dress 12 forwards, 6 defensemen and 2 goalies.`);
   const ids = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
   return {
     clubId: club.id,

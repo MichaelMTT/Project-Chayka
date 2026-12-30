@@ -68,6 +68,12 @@ export const defaultConfig = (): Config => ({
 });
 /** Preset challenges have three drafts worth of assets at creation. */
 export const challengeConfig = (): Config => ({ ...defaultConfig(), draftHorizon: undefined });
+/** Shared with the league setup controls so presets and steps respect the same limits. */
+export const salaryLimits = (cap: number) => ({
+  cap: { min: 20_000_000, max: 400_000_000 },
+  floor: { min: 0, max: cap },
+  minimum: { min: 100_000, max: 5_000_000 },
+});
 export function checkConfig(c: Config): string[] {
   const out: string[] = [];
   const whole = (v: number, a: number, b: number, name: string) => {
@@ -77,9 +83,10 @@ export function checkConfig(c: Config): string[] {
   if (!c.name.trim()) out.push("Give the league a name.");
   if (![8, 16, 24, 32].includes(c.clubs)) out.push("Choose 8, 16, 24 or 32 clubs.");
   whole(c.games, 10, 84, "Games per club");
-  whole(c.cap, 20_000_000, 400_000_000, "Salary cap");
-  whole(c.floor, 0, c.cap, "Cap floor");
-  whole(c.minimum, 100_000, 5_000_000, "Minimum salary");
+  const { cap, floor, minimum } = salaryLimits(c.cap);
+  whole(c.cap, cap.min, cap.max, "Salary cap");
+  whole(c.floor, floor.min, floor.max, "Cap floor");
+  whole(c.minimum, minimum.min, minimum.max, "Minimum salary");
   whole(c.roster, 20, 26, "Roster size");
   if (![4, 8, 16].includes(c.playoffClubs) || c.playoffClubs > c.clubs)
     out.push("Playoff places must be 4, 8 or 16, and no more than the number of clubs.");
@@ -92,7 +99,7 @@ export function checkConfig(c: Config): string[] {
   if (c.variation !== undefined && !Object.hasOwn(variations, c.variation))
     out.push("Choose how much the players differ from their real ratings.");
   if (c.overtime !== undefined && !Object.hasOwn(overtimes, c.overtime))
-    out.push("Choose what happens when a game is level after 60 minutes.");
+    out.push("Choose what happens when a game is tied after 60 minutes.");
   return out;
 }
 export const seasonDates = (year: number) => ({
@@ -506,7 +513,7 @@ export function createLeague(
           extension,
           ...bio
         } = identity as OpeningPlayer;
-        Object.assign(p, bio, ratings && { ratings: { ...ratings } });
+        Object.assign(p, bio, { real: true }, ratings && { ratings: { ...ratings } });
         if (ratings)
           p.potential = clamp(p.potential + variedCeiling(config, p, l.date), overall(p), 99);
       }
@@ -631,7 +638,7 @@ export function createLeague(
     openOffice(l);
     teams.forEach(({ coach }, i) => {
       const head = l.staff.find((s) => s.clubId === clubs[i].id && s.role === "Head coach");
-      if (head && coach) head.name = coach;
+      if (head && coach) Object.assign(head, { name: coach, real: true });
     });
   }
   return l;

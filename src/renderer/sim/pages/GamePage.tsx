@@ -14,7 +14,7 @@ import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { Badge, PlayerList } from "../ui/PlayerCard";
 import { Person } from "../ui/bits";
-import { closeRecap, openSeries, back, go, reopen, replayGame } from "../ui/store";
+import { closeRecap, openClub, openSeries, back, go, reopen, replayGame } from "../ui/store";
 
 /** Loads a stored game and runs it to the end so every report can read it. */
 export function useFinishedGame(gameId: string | null) {
@@ -62,7 +62,7 @@ function Feedback({ match, side }: { match: MatchController; side: "home" | "awa
               {n.text}
               {n.look && notes === bad && (
                 <button className="fx-name" onClick={() => go("Coaching", n.look)}>
-                  Open {n.look.toLowerCase()}
+                  Open {n.look === "Tactics" ? "systems" : n.look.toLowerCase()}
                 </button>
               )}
             </li>
@@ -96,10 +96,25 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
       <Top
         title={
           <span className="fx-final">
-            <Crest club={clubOf(l, game.away)} size={64} />
-            {clubOf(l, game.away).short} {r.score[1]}, {clubOf(l, game.home).short} {r.score[0]}
+            <button
+              className="fx-name"
+              aria-label={"Open " + clubName(clubOf(l, game.away))}
+              onClick={() => openClub(game.away)}
+            >
+              <Crest club={clubOf(l, game.away)} size={64} />
+              {clubOf(l, game.away).short}
+            </button>{" "}
+            {r.score[1]},{" "}
+            <button
+              className="fx-name"
+              aria-label={"Open " + clubName(clubOf(l, game.home))}
+              onClick={() => openClub(game.home)}
+            >
+              {clubOf(l, game.home).short}
+              <Crest club={clubOf(l, game.home)} size={64} />
+            </button>{" "}
+            {r.score[0]}
             {r.finish !== "REG" && ` (${finishText(r.finish)})`}
-            <Crest club={clubOf(l, game.home)} size={64} />
           </span>
         }
         note={`${longDate(game.date)}. ${r.preview ? `Played on the preview engine (${r.engine}).` : `Engine: ${r.engine}.`}`}
@@ -120,14 +135,20 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
         )}
         {news ? (
           <>
-            <button onClick={news}>Club news</button>
+            <button onClick={news}>Team news</button>
             <button onClick={closeRecap}>Close</button>
           </>
         ) : (
           <button onClick={back}>Back</button>
         )}
         {own && (
-          <button className="primary" disabled={!match} onClick={() => void replayGame(game)}>
+          <button
+            className="primary"
+            disabled={!match}
+            aria-describedby={!match ? "replay-reason" : undefined}
+            title={!match ? error || "Loading the recording" : undefined}
+            onClick={() => void replayGame(game)}
+          >
             Watch the game
           </button>
         )}
@@ -212,6 +233,7 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
               periods={periodsOf(game)}
               score={r.score}
               clubs={[clubOf(l, game.home).short, clubOf(l, game.away).short]}
+              onTeam={(i) => openClub(i ? game.away : game.home)}
             />
             {state && match ? (
               <>
@@ -229,7 +251,9 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
                   ))}
                 </dl>
                 {own ? (
-                  <Empty>{error || "Loading the full report."}</Empty>
+                  <Empty>
+                    <span id="replay-reason">{error || "Loading the full report."}</span>
+                  </Empty>
                 ) : (
                   <Empty>Full reports are kept for your own games.</Empty>
                 )}

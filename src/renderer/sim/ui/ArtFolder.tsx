@@ -4,7 +4,7 @@ import { canUseArt, chooseArt, forgetArt, useArt } from "./art";
 import { act, fail } from "./store";
 
 /** Settings for pictures from a folder of the user. */
-export function ArtFolder({ l }: { l?: League }) {
+export function ArtFolder() {
   const { art, name } = useArt();
   if (!canUseArt)
     return <p className="fx-muted">Your own pictures work in the installed game only.</p>;
@@ -12,7 +12,7 @@ export function ArtFolder({ l }: { l?: League }) {
     return (
       <>
         <p>
-          Show club logos, player photos and flags from a folder on this computer. The game reads
+          Show team logos, player photos and flags from a folder on this computer. The game reads
           them there and copies nothing.
         </p>
         <div className="fx-actions">
@@ -20,11 +20,6 @@ export function ArtFolder({ l }: { l?: League }) {
         </div>
       </>
     );
-  // Only a career with invented players can change its clubs. A roster file brings its own.
-  const own = l?.source.kind === "original" ? l.clubs : null;
-  const looks = own && looksFor(art, own.length),
-    plain = originalLooks(own?.length ?? 32);
-  const original = own?.every((c, i) => c.nickname === plain[i]?.nickname);
   const found = art.logos.size + art.faces.size + art.flags.size;
   return (
     <>
@@ -37,22 +32,39 @@ export function ArtFolder({ l }: { l?: League }) {
         A photo appears when a player has the same name and birth date. Invented players have none.
       </p>
       <div className="fx-actions">
-        {looks && original && (
-          <button
-            className="primary"
-            onClick={() => act((n) => dress(n, looks), "The clubs in your folder are in use.")}
-          >
-            Use the folder's clubs
-          </button>
-        )}
-        {own && !original && (
-          <button onClick={() => act((n) => dress(n, plain), "The original clubs are back.")}>
-            Use the original clubs
-          </button>
-        )}
         <button onClick={() => chooseArt().catch(fail)}>Choose another folder</button>
         <button onClick={() => forgetArt().catch(fail)}>Stop using it</button>
       </div>
+    </>
+  );
+}
+
+/** Team identities can be changed in a generated career. Imported rosters bring their own teams. */
+export function CareerArtwork({ l }: { l: League }) {
+  const art = useArt((s) => s.art);
+  if (!art || l.source.kind !== "original") return null;
+  const looks = looksFor(art, l.clubs.length);
+  const plain = originalLooks(l.clubs.length);
+  const original = l.clubs.every((c, i) => c.nickname === plain[i]?.nickname);
+  if (!looks && original) return null;
+  return (
+    <>
+      <h3>Team identities</h3>
+      <p className="fx-muted">Apply team names, colors and logos to this career.</p>
+      {looks && original && (
+        <button
+          onClick={() =>
+            act((n) => dress(n, looks), "The teams in your artwork folder are in use.")
+          }
+        >
+          Use the artwork folder’s teams
+        </button>
+      )}
+      {!original && (
+        <button onClick={() => act((n) => dress(n, plain), "The original teams are back.")}>
+          Use the original teams
+        </button>
+      )}
     </>
   );
 }

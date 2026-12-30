@@ -1,0 +1,211 @@
+/* All destinations stay on the rail. Use two short lines for compound names at laptop height. */
+html:not([data-match="yes"]) #root .management nav {
+  width: max(6.6rem, 94px);
+  gap: 0.68rem;
+}
+#root .management nav > div + div::before {
+  top: -0.34rem;
+}
+#root .management nav button {
+  white-space: normal;
+  gap: 0.18rem;
+  line-height: 1.07;
+}
+#root .management nav button span {
+  text-wrap: balance;
+  max-width: 100%;
+}
+#root .management .toolbar {
+  gap: clamp(0.4rem, 0.65vw, 0.9rem);
+  padding-inline: 1rem;
+}
+#root .management .toolbar > :is(.club-wire, .crumb) {
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  white-space: nowrap;
+  color: white;
+  align-items: center;
+}
+#root .management .toolbar > .crumb {
+  text-align: right;
+}
+#root .management .toolbar > :is(.club-wire, .crumb):hover {
+  background: #ffffff12;
+}
+#root .management .toolbar .fx-history,
+#root .management .fx-bell > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  gap: 0.35rem;
+  padding: 0 0.65rem;
+}
+#root .management .toolbar .team-short {
+  display: none;
+}
+#root .management .toolbar .club-wire > div {
+  text-align: left;
+}
+#root .management .quick:focus-within {
+  outline: 2px solid var(--bl-accent);
+}
+#root .management .quick > section button .fx-crest {
+  grid-row: 1/3;
+}
+#root .management .quick > section button > span.fx-crest {
+  grid-column: 1;
+}
+#root .management .quick > section button > span:not(.fx-crest, .fx-badge) {
+  grid-column: 2;
+}
+#root .fx-spot-hero button.fx-name {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  white-space: normal;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+#root .fx-spot-hero .fx-name::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  z-index: 1;
+}
+#root .fx-spot-hero .spot-team {
+  position: relative;
+  z-index: 2;
+}
+#root .fx-spot-hero .spot-team::after {
+  display: none;
+}
+#root .fx-spot-hero .fx-name:focus-visible::after {
+  outline: 2px solid var(--bl-accent);
+  outline-offset: -2px;
+}
+#root .fx-home-club .fx-facts > div {
+  position: relative;
+}
+#root .fx-home-club .fx-facts dt .fx-name {
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+  color: inherit;
+}
+#root .fx-home-club .fx-facts dt .fx-name::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+@media (max-height: 790px) {
+  #root .management nav button svg {
+    height: 1.07rem;
+    width: 1.07rem;
+  }
+  #root .management nav button {
+    padding-block: 0.08rem;
+  }
+}
+@media (max-width: 1540px) {
+  #root .management .fx-bell > button span,
+  #root .management .toolbar .fx-history span,
+  #root .management .toolbar .fx-advance-next {
+    display: none;
+  }
+}
+@media (max-width: 1380px) {
+  #root .management .toolbar .club-wire strong,
+  #root .management .toolbar .club-wire div > span {
+    display: none;
+  }
+  #root .management .toolbar .team-short {
+    display: block;
+    font: 800 1.1rem var(--bl-display);
+  }
+  #root .management .toolbar .club-wire {
+    gap: 0.3rem;
+    flex: none;
+  }
+  #root .management .toolbar .club-wire .fx-crest {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+@media (max-width: 1190px) {
+  #root .management .toolbar .fx-save span {
+    display: none;
+  }
+  #root .management .toolbar .fx-save,
+  #root .management .toolbar .fx-history,
+  #root .management .fx-bell > button {
+    padding-inline: 0.48rem;
+  }
+  #root .management .toolbar {
+    padding-inline: 0.65rem;
+    gap: 0.45rem;
+  }
+  #root .management .toolbar .quick {
+    flex-basis: 10rem;
+  }
+}
+
+#root .management nav button span {
+  text-align: center;
+}
+#root .fx-final button.fx-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font: inherit;
+}
+#root .fx-hero :is(.home-side, .away-side) {
+  position: relative;
+}
+#root .fx-hero button.fx-hero-star {
+  position: relative;
+  z-index: 2;
+}
+#root .fx-hero :is(.home-side, .away-side) .fx-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+#root .fx-spot-hero h2 button.fx-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(0.95rem, 11cqi, 1.6rem);
+}
+#root .fx-spot-hero h2[data-long] button.fx-name {
+  font-size: clamp(0.9rem, 9cqi, 1.25rem);
+}
+
+.fx-summary-links {
+  display: none;
+}
+@media (max-width: 1180px) {
+  .fx-page .fx-summary-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .fx-page .fx-summary-links button {
+    flex: 1 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.2rem;
+    font-size: 0.88rem;
+    color: var(--bl-soft);
+  }
+  .fx-summary-links b {
+    color: white;
+    font-variant-numeric: tabular-nums;
+  }
+}

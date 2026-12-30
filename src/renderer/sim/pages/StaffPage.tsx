@@ -1,6 +1,7 @@
 import { UserRound } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { money } from "../franchise/core.mts";
+import { beCoach, coachProblem, isYou, type Coach } from "../franchise/coach.mts";
+import { clubOf, money } from "../franchise/core.mts";
 import { payroll } from "../franchise/market.mts";
 import { staffBudget } from "../franchise/office.mts";
 import { playedText, playerOf } from "../franchise/secondCareers.mts";
@@ -23,6 +24,7 @@ import type { League, Staff } from "../franchise/types.mts";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { MoneyInput } from "../ui/MoneyInput";
 import { Empty, Pick, Points, Rating, StaffFace } from "../ui/parts";
+import { CoachEditor, newCoach } from "../ui/CoachEditor";
 import { Sure } from "../ui/Sure";
 import { act } from "../ui/store";
 import { byWord } from "../franchise/filters.mts";
@@ -109,7 +111,7 @@ function Talks({
             />
             {posts(s).length > 1 && (
               <Pick
-                label="Post"
+                label="Role"
                 value={terms.role}
                 list={posts(s)}
                 onChange={(role) => setTerms(asks(s, role))}
@@ -140,7 +142,8 @@ function Talks({
 }
 export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
   const [open, show] = useState<string | null>(null),
-    [signed, setSigned] = useState("");
+    [signed, setSigned] = useState(""),
+    [coach, setCoach] = useState<Coach | null>(null);
   // Extend is remounted when the staff list replaces the negotiation panel.
   const returnTo = useRef<string | null>(null);
   const restore = (id: string) => (button: HTMLButtonElement | null) => {
@@ -229,7 +232,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
     {
       key: "does",
       label: "Against the one you have",
-      title: `What changes if this person takes over. An empty post counts as a rating of ${STAND_IN}.`,
+      title: `What changes if this person takes over. A vacant role counts as a rating of ${STAND_IN}.`,
       text: true,
       value: change,
       show: (s) => <span className="fx-wrap">{change(s)}</span>,
@@ -248,7 +251,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
       {
         key: "better",
         name: "Better than yours",
-        title: "Rated above the person you have in that post, or you have nobody",
+        title: "Rated above the person you have in that role, or you have nobody",
         fits: (s) => {
           const own = mine.filter((x) => x.role === s.role);
           return !own.length || own.some((x) => x.rating < s.rating);
@@ -268,10 +271,37 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
       },
     ],
   });
+  if (coach)
+    return (
+      <main className="work fx-page">
+        <Top title={l.coach ? "Your coach" : "Create your coach"}>
+          <button onClick={() => setCoach(null)}>Cancel</button>
+          <button
+            className="primary"
+            disabled={!!coachProblem(coach, l.date) && !l.coach}
+            onClick={() => {
+              const said = l.coach
+                ? "Your coach is saved."
+                : `${coach.name.trim()} is the head coach now.`;
+              if (act((x) => beCoach(x, coach), said)) setCoach(null);
+            }}
+          >
+            {l.coach ? "Save" : "Take the job"}
+          </button>
+        </Top>
+        <CoachEditor
+          value={coach}
+          suggested={!l.coach}
+          date={l.date}
+          club={clubOf(l, l.user)}
+          onChange={setCoach}
+        />
+      </main>
+    );
   return (
     <main className="work fx-page">
       <Top
-        title="Front office"
+        title="Front Office"
         tabs={tabs}
         note={`${money(payroll(l, l.user).staff)} of the ${money(staffBudget(l))} a season the owner allows. Staff do not count against the cap.`}
       />
@@ -286,7 +316,20 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
             close={(said) => setOpen(null, said)}
           />
         ) : (
-          <Panel title="Your staff">
+          <Panel
+            title="Your staff"
+            more={
+              !l.coach && (
+                <button
+                  className="primary"
+                  onClick={() => setCoach(newCoach(+l.date.slice(0, 4)))}
+                  title="You take over as head coach, with the rating of the one you have. They leave."
+                >
+                  Create your coach
+                </button>
+              )
+            }
+          >
             {mine.length ? (
               <ul className="fx-staff fx-spread">
                 {mine.map((s) => (
@@ -296,31 +339,36 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
                       <UserRound size={26} aria-hidden="true" />
                     </span>
                     <div>
-                      <small>{s.role}</small>
+                      <small>{isYou(s) ? "You, head coach" : s.role}</small>
                       <strong>
                         <StaffName l={l} s={s} />
                       </strong>
                       <span className="fx-muted">
                         {playerOf(l, s) && `${playedText(playerOf(l, s)!)}. `}
                         {specialText(l, s)}.{suits(s) && ` Worth ${suits(s)}.`}{" "}
-                        {text(brings(s.role, worthOf(l, s)))}. {money(s.salary)}, {s.years} season
-                        {s.years > 1 && "s"} left
+                        {text(brings(s.role, worthOf(l, s)))}. {money(s.salary)}
+                        {!isYou(s) && `, ${s.years} season${s.years > 1 ? "s" : ""} left`}
                       </span>
                     </div>
                     <div className="fx-staff-do">
                       <Rating v={s.rating} />
-                      {s.years === 1 && (
+                      {isYou(s) && l.coach && (
+                        <button onClick={() => setCoach(l.coach!)}>Edit</button>
+                      )}
+                      {s.years === 1 && !isYou(s) && (
                         <button ref={restore(s.id)} onClick={() => setOpen(s.id)}>
                           Extend
                         </button>
                       )}
-                      <Sure
-                        ask={`Release ${s.name}?`}
-                        yes="Release"
-                        run={() => act((x) => dismiss(x, s.id), `${s.name} released.`)}
-                      >
-                        Release
-                      </Sure>
+                      {!isYou(s) && (
+                        <Sure
+                          ask={`Release ${s.name}?`}
+                          yes="Release"
+                          run={() => act((x) => dismiss(x, s.id), `${s.name} released.`)}
+                        >
+                          Release
+                        </Sure>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -369,7 +417,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
               ]}
             />
           </Panel>
-          <Panel title="What each post does">
+          <Panel title="Staff responsibilities">
             <ul className="fx-notes">
               <li>
                 The head coach and the assistant coach help skaters grow and move their potential
@@ -385,7 +433,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
                 Your list compares each person with an average club, a rating of {AVERAGE}. Goals
                 against are for one game, measured in simulated games.
               </li>
-              <li>An empty post counts as a rating of {STAND_IN}.</li>
+              <li>A vacant role counts as a rating of {STAND_IN}.</li>
             </ul>
             <p className="fx-muted">
               Choose Talk or Extend to make an offer. It opens here with what the person thinks.

@@ -8,6 +8,7 @@ import { openSubject } from "../pages/Inbox";
 import { Badge } from "./PlayerCard";
 import { Crest } from "./parts";
 import { openClub, openGame, openPlayer } from "./store";
+import { useReducedMotion } from "./motion";
 
 /** Pixels a second. Slow enough to read a line before it leaves. */
 const speed = 38;
@@ -17,9 +18,9 @@ const wantsMotion = () => {
     const saved = localStorage.getItem(key);
     if (saved) return saved === "on";
   } catch {
-    // Without storage the system's choice counts.
+    // Without storage the ticker uses its default setting.
   }
-  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return true;
 };
 
 /**
@@ -28,7 +29,14 @@ const wantsMotion = () => {
  */
 export function Ticker({ l, busy }: { l: League; busy: boolean }) {
   const sections = useMemo(() => ticker(l), [l]);
-  const [moving, setMoving] = useState(wantsMotion);
+  const [wantsMoving, setMoving] = useState(wantsMotion);
+  const reduced = useReducedMotion();
+  const moving = wantsMoving && !reduced;
+  const motionLabel = reduced
+    ? "Ticker paused by reduced motion"
+    : moving
+      ? "Stop the ticker"
+      : "Start the ticker";
   const [width, setWidth] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -40,9 +48,9 @@ export function Ticker({ l, busy }: { l: League; busy: boolean }) {
   }, [sections.length > 0]);
   if (!sections.length) return null;
   const toggle = () => {
-    setMoving(!moving);
+    setMoving(!wantsMoving);
     try {
-      localStorage.setItem(key, moving ? "off" : "on");
+      localStorage.setItem(key, wantsMoving ? "off" : "on");
     } catch {
       // Without storage the choice lasts until the game is closed.
     }
@@ -51,8 +59,9 @@ export function Ticker({ l, busy }: { l: League; busy: boolean }) {
     <aside className="fx-ticker" aria-label="Around the league" inert={busy ? true : undefined}>
       <button
         className="fx-ticker-stop"
-        aria-label={moving ? "Stop the ticker" : "Start the ticker"}
-        title={moving ? "Stop the ticker" : "Start the ticker"}
+        aria-label={motionLabel}
+        title={motionLabel}
+        disabled={reduced}
         onClick={toggle}
       >
         {moving ? <Pause size={14} /> : <Play size={14} />}

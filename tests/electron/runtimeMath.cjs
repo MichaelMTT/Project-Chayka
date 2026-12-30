@@ -4,9 +4,23 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
-const cases = ["power-play", "overtime", "shootout", "coached", "playoff", "divergence"];
+const cases = [
+  "power-play",
+  "overtime",
+  "shootout",
+  "coached",
+  "playoff",
+  "divergence",
+  "receiver",
+  "archive",
+];
 function fixture(kind) {
-  const suffix = kind === "divergence" ? "0.21.0-overtime" : "0.25.0-" + kind;
+  const suffix =
+    kind === "archive"
+      ? "0.25.0-coached"
+      : kind === "divergence"
+        ? "0.21.0-overtime"
+        : "0.29.0-" + kind;
   const { setup, log } = require("../fixtures/engine/blue-line-live-" + suffix + ".json");
   return { setup, log };
 }
@@ -43,7 +57,10 @@ async function fingerprint(report, tape) {
 async function simulate(kind) {
   const { engineFor } = await import("../../src/renderer/sim/engine/registry.mts");
   const { digest } = await import("../../src/renderer/sim/engine/digest.mts");
-  const engine = engineFor({ id: "blue-line-live", version: "0.25.0" });
+  const engine = engineFor({
+    id: "blue-line-live",
+    version: kind === "archive" ? "0.25.0" : "0.29.0",
+  });
   const { setup, log } = fixture(kind);
   const session = await engine.open(setup, log);
   const tape = await session.advance(Infinity),
@@ -88,7 +105,11 @@ async function native(dir, BrowserWindow) {
     const { setup, log } = fixture(kind);
     const { proof, report } = await simulate(kind);
     assert.deepEqual(proof, expected[kind], kind + " Electron main");
-    const l = createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 31 });
+    const l = createLeague(
+      kind === "receiver"
+        ? { ...defaultConfig(), seed: 100 }
+        : { ...defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 31 },
+    );
     const g = l.schedule.find((game) => game.id === setup.matchId);
     l.user = g.home;
     l.date = g.date;

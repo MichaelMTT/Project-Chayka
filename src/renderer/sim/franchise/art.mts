@@ -55,6 +55,21 @@ export const plain = (s: string) =>
     .toLowerCase();
 const isPicture = (f: string | undefined): f is string =>
   !!f && /^[^\\:]+\.(png|jpe?g)$/i.test(f) && !f.startsWith("/") && !f.split("/").includes("..");
+/** Photo lookup needs both names and a real calendar day, independent of the league. */
+export function photoKey(r: Record<string, string>) {
+  const first = plain(r.first_name ?? ""),
+    last = plain(r.last_name ?? ""),
+    day = r.birth_date;
+  if (
+    !first ||
+    !last ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+    !Number.isFinite(Date.parse(day)) ||
+    !new Date(day).toISOString().startsWith(day)
+  )
+    return;
+  return first + last + day;
+}
 function rows(text: string | undefined): Record<string, string>[] {
   if (!text) return [];
   const [head, ...rest] = parseCsv(text);
@@ -102,6 +117,37 @@ export function artFrom(t: Tables): Art {
     const team = art.teams.get(plain(r.team ?? ""));
     if (team && r.first_name && r.last_name) team.coach = r.first_name + " " + r.last_name;
   }
+  // Index first so aliases and earlier rows cannot silently win a conflict.
+  const players = rows(t.players);
+  const conflict = new Set<string>(),
+    ids = new Map<string, string>(),
+    owner = new Map<string, string>();
+  const remember = (key: string, file: string) => {
+    if (art.faces.has(key) && art.faces.get(key) !== file) conflict.add(key);
+    if (conflict.has(key)) art.faces.delete(key);
+    else art.faces.set(key, file);
+  };
+  for (const r of players) {
+    const id = photoKey(r);
+    if (!id) continue;
+    if (r.game_id) {
+      if (ids.has(id) && ids.get(id) !== r.game_id) {
+        conflict.add(id);
+        art.faces.delete(id);
+      }
+      ids.set(id, r.game_id);
+    }
+    if (!isPicture(r.portrait_file)) continue;
+    const file = r.portrait_file;
+    const previous = owner.get(file);
+    if (previous && previous !== id) {
+      conflict.add(previous);
+      conflict.add(id);
+      art.faces.delete(previous);
+    }
+    owner.set(file, id);
+    remember(id, file);
+  }
   const profileKey = (r: Record<string, string>) =>
     [r.game_id, r.birth_date, r.portrait_id].join("|");
   const profiles = new Map(rows(t.ratings).map((r) => [profileKey(r), r]));
@@ -117,16 +163,14 @@ export function artFrom(t: Tables): Art {
     if (!dest) return;
     const birth = birthdays[id] ?? bio.birth;
     const face = faceOf(art, bio);
-    if (face && birth !== bio.birth) art.faces.set(plain(bio.name) + birth, face);
+    if (face && birth !== bio.birth) remember(plain(bio.name) + birth, face);
     const extension = extensions.get(key);
     dest.push({ ...bio, ...facts, birth, ...(extension?.club === club && { extension }) });
     matched.add(key);
   };
   const seen = new Set<string>();
-  for (const r of rows(t.players)) {
+  for (const r of players) {
     const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
-    if (key && r.birth_date && isPicture(r.portrait_file))
-      art.faces.set(key + r.birth_date, r.portrait_file);
     const team = art.teams.get(plain(r.team ?? ""));
     const league = plain(r.league ?? "");
     if (
@@ -170,8 +214,8 @@ export function artFrom(t: Tables): Art {
   return art;
 }
 /** A photo belongs to one person, so an invented player with the same name does not get it. */
-export const faceOf = (art: Art, p: { name: string; birth: string }) =>
-  art.faces.get(plain(p.name) + p.birth);
+export const faceOf = (art: Art, p: { name: string; birth: string; estimatedBirth?: true }) =>
+  p.estimatedBirth ? undefined : art.faces.get(plain(p.name) + p.birth);
 
 /** One look for each place in the league, or null when the folder has too few clubs. */
 export function looksFor(art: Art, clubs: number): Look[] | null {
