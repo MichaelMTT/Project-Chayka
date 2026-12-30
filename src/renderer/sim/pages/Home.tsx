@@ -31,7 +31,17 @@ import { Grid, Panel } from "../ui/Layout";
 import { Lottery, useLottery } from "../ui/Lottery";
 import { StageHero, StagePanel, Summer } from "../ui/SeasonStage";
 import { Crest, Empty, Tabs } from "../ui/parts";
-import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
+import {
+  go,
+  moveOn,
+  openClub,
+  openPage,
+  openGame,
+  openPlayer,
+  useFranchise,
+  watchGame,
+  type Page,
+} from "../ui/store";
 import { Fit } from "../ui/Fit";
 import { AffiliateHome } from "./AffiliateHome";
 import { HomeInbox } from "./Inbox";
@@ -185,11 +195,27 @@ function MainHome({ l }: { l: League }) {
           <Fit parts=".fx-facts > div, h3, li">
             <dl className="fx-facts">
               <div>
-                <dt>Cap space</dt>
+                <dt>
+                  <button
+                    className="fx-name"
+                    id="home-summary-0"
+                    onClick={() => openPage("Contracts", "Payroll")}
+                  >
+                    {"Cap space"}
+                  </button>
+                </dt>
                 <dd data-bad={cap.space < 0 || undefined}>{money(cap.space)}</dd>
               </div>
               <div>
-                <dt>Roster</dt>
+                <dt>
+                  <button
+                    className="fx-name"
+                    id="home-summary-1"
+                    onClick={() => openPage("Roster", "Players")}
+                  >
+                    {"Roster"}
+                  </button>
+                </dt>
                 <dd>
                   {cap.count} of {l.config.roster}
                 </dd>
@@ -199,16 +225,32 @@ function MainHome({ l }: { l: League }) {
                 <dd>{averageOverall(l, l.user).toFixed(1)}</dd>
               </div>
               <div>
-                <dt>Expiring contracts</dt>
+                <dt>
+                  <button
+                    className="fx-name"
+                    id="home-summary-2"
+                    onClick={() => openPage("Contracts", "Extensions")}
+                  >
+                    {"Expiring contracts"}
+                  </button>
+                </dt>
                 <dd>{expiringContracts(l, l.user)}</dd>
               </div>
               <div>
-                <dt>Trust of the owner</dt>
+                <dt>
+                  <button
+                    className="fx-name"
+                    id="home-summary-3"
+                    onClick={() => openPage("Front office", "Owner")}
+                  >
+                    {"Owner trust"}
+                  </button>
+                </dt>
                 <dd>{officeOf(l).trust} of 100</dd>
               </div>
             </dl>
             <h3>
-              <button className="fx-name" onClick={() => go("Roster", "Injuries")}>
+              <button className="fx-name" onClick={() => openPage("Roster", "Injuries")}>
                 Unavailable{" "}
                 {mineOut.length > 0 && <span className="fx-count">{mineOut.length}</span>}
               </button>
@@ -298,7 +340,14 @@ export function ConferenceTable({ l }: { l: League }) {
               <tr key={r.clubId} data-mine={r.clubId === l.user || undefined}>
                 <td>
                   <span className="fx-rank">{place + i + 1}</span>
-                  <ClubCell l={l} id={r.clubId} />
+                  <button
+                    id={"home-team-" + r.clubId}
+                    className="fx-name"
+                    aria-label={"Open " + clubName(clubOf(l, r.clubId))}
+                    onClick={() => openClub(r.clubId)}
+                  >
+                    <ClubCell l={l} id={r.clubId} />
+                  </button>
                 </td>
                 <td>{r.gp}</td>
                 <td>{r.w}</td>

@@ -1842,16 +1842,10 @@ body:has(.management) #root button.primary:hover:not(:disabled) {
   }
 }
 
-.le-spot small i {
-  font-style: normal;
-}
 .fx-crown-rounds b {
   white-space: nowrap;
 }
 @media (max-width: 1180px) {
-  .le[data-photos] .le-spot small i {
-    display: none;
-  }
   .fx-crown-rounds {
     gap: 0.4rem;
   }

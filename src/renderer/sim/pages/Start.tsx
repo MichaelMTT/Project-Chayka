@@ -3,7 +3,13 @@ import { clubName, recordText2 } from "./text";
 import { dress, localTeams, looksFor, originalLooks } from "../franchise/art.mts";
 import { ratingSummary } from "../franchise/localRatings.mts";
 import { conferences } from "../franchise/names.mts";
-import { challengeConfig, checkConfig, createLeague, defaultConfig } from "../franchise/create.mts";
+import {
+  challengeConfig,
+  salaryLimits,
+  checkConfig,
+  createLeague,
+  defaultConfig,
+} from "../franchise/create.mts";
 import { leagueFromFile, readRosterFile, type Checked } from "../franchise/importer.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { overtimeOf, overtimes, type Overtime } from "../franchise/eras.mts";
@@ -215,8 +221,7 @@ function Create({ first, onBack }: { first: string; onBack: () => void }) {
       <span>{label}</span>
       <MoneyInput
         label={label}
-        min={k === "minimum" ? 100_000 : 1_000_000}
-        max={k === "minimum" ? 5_000_000 : 500_000_000}
+        {...salaryLimits(c.cap)[k]}
         value={c[k]}
         onChange={(v) => put({ [k]: v })}
       />

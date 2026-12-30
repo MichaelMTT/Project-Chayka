@@ -106,12 +106,15 @@ export function LineEditor({
   const spare = players.filter((p) => !dressed.has(p.id));
   const cell = (s: Spot, title: string) => {
     const p = by.get(unitOf(lines, s)[s.at]);
+    const shifted = p && /^[LR]?[WCD]$/.test(title) && p.position !== title;
+    const placement = shifted ? p.position + " playing " + title : undefined;
     return (
       <button
         key={s.group + s.unit + s.at}
         className="le-spot"
         aria-pressed={same(held, s)}
-        aria-label={`${title}: ${p?.name ?? "empty"}`}
+        title={placement}
+        aria-label={`${title}: ${p?.name ?? "empty"}${placement ? ", " + placement : ""}`}
         data-empty={!p || undefined}
         draggable
         onDragStart={() => hold(s)}
@@ -128,12 +131,7 @@ export function LineEditor({
         onFocus={() => !held && p && onPoint?.(p.id)}
       >
         {picture && p && picture(p.id)}
-        <small>
-          {title}
-          {p && /^[LR]?[WCD]$/.test(title) && p.position !== title && (
-            <i title={`${p.name} is a ${p.position}`}>, plays {p.position}</i>
-          )}
-        </small>
+        <small>{shifted ? p.position + "→" + title : title}</small>
         <span>{p ? p.name.replace(/^(\S)\S* (?=\S)/, "$1. ") : "Empty"}</span>
         {p && <Rating v={overallAs(p.ratings, p.position)} />}
         {p && energy && p.position !== "G" && <Energy value={energy[p.id]} />}

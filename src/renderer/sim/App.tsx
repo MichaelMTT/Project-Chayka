@@ -186,7 +186,7 @@ export function App() {
         </button>
       )}
       <Bar l={l} locked={!!open} onLeave={exit} />
-      {l && !open && !busy && <Alerts l={l} />}
+      {l && !open && !busy && !ask && !moment && !(recapped && news?.champion) && <Alerts l={l} />}
       {l && !open && !moment && <Ticker l={l} busy={!!busy} />}
       {ask && (
         <div className="fx-message" role="alertdialog" aria-label={ask.text}>

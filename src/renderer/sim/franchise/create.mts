@@ -68,6 +68,12 @@ export const defaultConfig = (): Config => ({
 });
 /** Preset challenges have three drafts worth of assets at creation. */
 export const challengeConfig = (): Config => ({ ...defaultConfig(), draftHorizon: undefined });
+/** Shared with the league setup controls so presets and steps respect the same limits. */
+export const salaryLimits = (cap: number) => ({
+  cap: { min: 20_000_000, max: 400_000_000 },
+  floor: { min: 0, max: cap },
+  minimum: { min: 100_000, max: 5_000_000 },
+});
 export function checkConfig(c: Config): string[] {
   const out: string[] = [];
   const whole = (v: number, a: number, b: number, name: string) => {
@@ -77,9 +83,10 @@ export function checkConfig(c: Config): string[] {
   if (!c.name.trim()) out.push("Give the league a name.");
   if (![8, 16, 24, 32].includes(c.clubs)) out.push("Choose 8, 16, 24 or 32 clubs.");
   whole(c.games, 10, 84, "Games per club");
-  whole(c.cap, 20_000_000, 400_000_000, "Salary cap");
-  whole(c.floor, 0, c.cap, "Cap floor");
-  whole(c.minimum, 100_000, 5_000_000, "Minimum salary");
+  const { cap, floor, minimum } = salaryLimits(c.cap);
+  whole(c.cap, cap.min, cap.max, "Salary cap");
+  whole(c.floor, floor.min, floor.max, "Cap floor");
+  whole(c.minimum, minimum.min, minimum.max, "Minimum salary");
   whole(c.roster, 20, 26, "Roster size");
   if (![4, 8, 16].includes(c.playoffClubs) || c.playoffClubs > c.clubs)
     out.push("Playoff places must be 4, 8 or 16, and no more than the number of clubs.");
