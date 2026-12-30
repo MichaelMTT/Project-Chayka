@@ -118,7 +118,13 @@ export function Trades({ l }: { l: League }) {
       {tab === "Conditional picks" && (
         <Table
           label="Conditional picks"
-          empty="No pick depends on anything now."
+          empty={
+            <>
+              No pick depends on anything now. You can add a condition to a pick when you build a
+              trade.
+              <button onClick={() => setTab("Trade")}>Build a trade</button>
+            </>
+          }
           rows={l.conditions}
           id={(c) => c.id}
           cols={[

@@ -975,7 +975,7 @@ tr:hover .fx-badge {
   color: var(--gold);
   font: 800 1.5rem/1 var(--bl-display);
 }
-.fx-page section.fx-leader {
+#root .fx-page section.fx-leader {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -2904,4 +2904,340 @@ html[data-match="yes"] #root > .fx-message:not(dialog) {
   from {
     opacity: 0;
   }
+}
+
+/* Every page audit: what is coming, empty pages, and lists that did not fit */
+.fx-coming {
+  margin-top: 1.2rem;
+}
+.fx-coming h3 {
+  margin: 0 0 0.4rem;
+}
+.fx-coming ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-coming li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-coming time {
+  color: var(--bl-soft);
+  font-weight: 700;
+}
+.fx-coming li > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.fx-coming li span {
+  color: var(--bl-muted);
+}
+.fx-coming[data-short] {
+  margin-top: 0.3rem;
+}
+.fx-coming[data-short] li {
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+}
+.fx-coming[data-short] li span {
+  display: none;
+}
+/* An empty page says so in the middle, with the way on under it */
+.fx-page > .fx-empty,
+.fx-page > .fx-fill > .fx-empty:only-child,
+.fx-page > .fx-fill > :is(.fx-tabs, [role="tablist"]) + .fx-empty:last-child {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  height: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  color: var(--bl-soft);
+  font-size: 1.15rem;
+  text-align: center;
+  text-wrap: balance;
+}
+.fx-page > .fx-empty button,
+.fx-page > .fx-fill > .fx-empty button {
+  margin: 0;
+}
+.fx-after {
+  margin-left: 0.4rem;
+}
+/* A table that is too wide for its card gets the whole width */
+#root .fx-stage[data-full] > div {
+  grid-template-columns: minmax(0, 1fr);
+}
+#root .fx-stage[data-full] .fx-spot {
+  display: none;
+}
+/* A message about nobody in particular uses the whole width */
+@container inbox (min-width: 62rem) {
+  .fx-inbox .fx-letter:not(:has(> aside)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Playoffs: how the series stands, and who can still come */
+.fx-page .fx-bracket .fx-series > .fx-serieswords {
+  position: absolute;
+  top: 50%;
+  right: 2.6rem;
+  display: block;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bl-soft);
+  font-size: 0.8rem;
+  translate: 0 -50%;
+}
+.fx-feeder {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.fx-page .fx-bracket .fx-series .fx-feeder .fx-crest {
+  height: 1.3rem;
+  opacity: 0.75;
+}
+/* Your restricted free agents */
+#root .fx-offers {
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: 0.75rem;
+}
+#root .fx-offers > section {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--bl-line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+#root .fx-offers h2 {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+  margin: 0;
+}
+.fx-offers h2 > span:not(.fx-badge) {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: start;
+  min-width: 0;
+}
+.fx-offers h2 small {
+  color: var(--bl-muted);
+  font: 500 0.86rem/1.2 var(--bl-body, inherit);
+  letter-spacing: 0;
+}
+.fx-asking {
+  margin: 0;
+  color: var(--bl-soft);
+}
+.fx-asking b {
+  color: #fff;
+  font: 800 1.35rem/1 var(--bl-display);
+}
+/* Free agency: whole names, and words that can be read over a light sweater */
+#root .fx-frenzy-board li :is(strong) {
+  overflow: visible;
+  font-size: 0.9rem;
+  line-height: 1.1;
+  white-space: normal;
+}
+#root .fx-frenzy .fx-feature-words {
+  background: linear-gradient(0deg, #0b1420 26%, #0b1420d9 62%, transparent);
+}
+/* The player page: the curve gets a box it can be read in */
+.fx-numbers:has(> .fx-devbox) {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+#root .fx-numbers > .fx-devbox {
+  grid-row: 1;
+  grid-column: 1;
+}
+#root .fx-numbers > .fx-devbox:not(:has(+ .fx-peakbox)) {
+  grid-row: 1 / 3;
+}
+#root .fx-numbers > .fx-peakbox {
+  grid-row: 2;
+  grid-column: 1;
+}
+#root .fx-numbers:has(> .fx-devbox) > :not(.fx-devbox, .fx-peakbox) {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+#root .fx-numbers:has(> .fx-devbox) > .fx-double:not(:last-child) {
+  grid-row: 1;
+}
+#root .fx-numbers:has(> .fx-devbox) > .fx-double + section {
+  grid-row: 2;
+}
+.fx-page .fx-winners .fx-nation {
+  white-space: normal;
+}
+.fx-progress + .fx-progress {
+  margin-top: 0.8rem;
+}
+.fx-page .fx-progress h3 {
+  margin: 0 0 0.3rem;
+}
+.fx-panel h3 > button {
+  margin-left: 0.5rem;
+}
+.fx-page > .fx-fill .fx-fill > .fx-empty:last-child,
+.fx-page > .fx-fill > .fx-empty:last-child {
+  display: grid;
+  flex: 1 1 0;
+  align-content: center;
+  align-self: center;
+  justify-items: center;
+  gap: 1rem;
+  max-width: 34rem;
+  margin: 0 auto;
+  color: var(--bl-soft);
+  font-size: 1.15rem;
+  text-align: center;
+  text-wrap: balance;
+}
+/* A quiet week on Home: the line, then what is coming */
+#root .fx-homebox section:has(> .fx-coming) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.fx-homebox section:has(> .fx-coming) > p {
+  margin: 0;
+}
+.fx-page .fx-homebox .fx-coming h3 {
+  margin: 0.3rem 0 0;
+}
+#root .club-wire {
+  flex-shrink: 0.15;
+}
+#root .toolbar > .quick {
+  flex-shrink: 3;
+}
+#root .fx-awards.fx-spread .fx-badge {
+  width: 3.6rem;
+  height: 3.6rem;
+}
+.fx-page .fx-winners li {
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+}
+#root .fx-winners :is(.fx-nation, li > span) {
+  font-size: 0.8rem;
+}
+/* The list takes the room that is left, so Fit can drop what does not fit */
+#root .fx-homebox .fx-coming[data-short] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+.fx-homebox .fx-coming[data-short] > ul {
+  min-height: 0;
+}
+/* A list with no card beside it uses the whole width */
+#root .fx-stage > div[data-alone] {
+  grid-template-columns: minmax(0, 1fr);
+}
+#root .fx-wall-posts > [data-full] > .fx-post:only-child {
+  flex: none;
+}
+/* Three prospects fit beside the junior statistics without scrolling sideways */
+#root .fx-besides {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+}
+#root .fx-besides .fx-compare .fx-table :is(td, th) {
+  min-width: 0;
+}
+#root .fx-besides .fx-compare .fx-table :is(td, th):first-child {
+  min-width: 0;
+  width: 7rem;
+}
+#root .fx-besides .fx-compare .fx-name {
+  white-space: normal;
+}
+.fx-abilitybox .fx-player-abilities {
+  gap: 0.8rem;
+}
+.fx-abilitybox .fx-player-abilities li {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--bl-line);
+  border-radius: 0.5rem;
+  background: #ffffff08;
+}
+.fx-abilitybox .fx-player-abilities strong {
+  font-size: 1.2rem;
+}
+.fx-settings .fx-actions + p,
+.fx-settings p + .fx-actions {
+  margin-top: 0.8rem;
+}
+.fx-settings dl.fx-facts.fx-spread {
+  align-content: start;
+  grid-auto-rows: auto;
+}
+/* A small window: columns that are also on the page of the player give way to the rest */
+#root .fx-sheet[data-fewer] [data-col="gifts"],
+#root .fx-sheet[data-fewer] [data-col="learns"],
+#root .fx-sheet[data-fewer] [data-col="nat"],
+#root .fx-sheet[data-fewer] [data-col="crowd"],
+#root .fx-sheet[data-fewer][aria-label*="rospect"] :is([data-col="age"], [data-col="sv"]) {
+  display: none;
+}
+/* Coming up has no heading when none of it fits */
+.fx-coming[data-short]:not(:has(li:not([hidden]))) > h3 {
+  visibility: hidden;
+}
+@media (max-width: 1100px) {
+  #root .fx-trades .trade-offers-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  }
+  #root .fx-trades .trade-offers-grid > .fx-fill {
+    flex-direction: row;
+  }
+  #root .fx-trades .trade-offers-grid > .fx-fill > .fx-panel {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .fx-page .fx-sheet :is(td, th) {
+    padding-inline: 0.25rem;
+  }
+  #root [aria-label="World juniors group"] :is([data-col="gp"], [data-col="gf"], [data-col="ga"]),
+  #root [aria-label="World juniors scorers"] [data-col="rights"] {
+    display: none;
+  }
+  #root .fx-winners :is(.fx-nation, li > span) {
+    font-size: 0.72rem;
+  }
+  /* The score opens the same replay */
+  .fx-page td:has(> .fx-score) + td {
+    display: none;
+  }
+  .fx-page .fx-panel-body > table :is(td, th) {
+    padding-inline: 0.3rem;
+  }
+}
+/* The button for an injury stays in sight while the report scrolls */
+.fx-page .fx-stick {
+  position: sticky;
+  bottom: 0;
+  padding: 0.4rem 0;
+  background: #0f1b2b;
+}
+/* The score of a series is not cut at the top of its banner */
+#root .fx-page .fx-seriespage > section.fx-hero {
+  min-height: 9.5rem;
+  flex: none;
 }

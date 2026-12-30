@@ -4,7 +4,7 @@ import { ArrowLeftRight, Binoculars, FileText, HeartPulse, Shield, Trophy } from
 import { useMemo } from "react";
 import { addDays, clubName, longDate, shortDate } from "../franchise/core.mts";
 import { questionOf } from "../franchise/agenda.mts";
-import { briefing, type BriefingItem } from "../franchise/briefing.mts";
+import { ahead, briefing, type BriefingItem } from "../franchise/briefing.mts";
 import { counsel, type Opinion } from "../franchise/counsel.mts";
 import { digest, type ClubNews } from "../franchise/digest.mts";
 import {
@@ -102,6 +102,7 @@ export function Inbox({ l }: { l: League }) {
       {kind === "Decisions" ? (
         <Panel title="This week" className="fx-fill">
           <BriefingList l={l} items={decisions} next={week.next} />
+          <Coming l={l} />
         </Panel>
       ) : list.length ? (
         <div className="fx-grid fx-inbox">
@@ -173,7 +174,7 @@ function Message({ l, n }: { l: League; n: News }) {
   const others = players.filter((p) => p !== main);
   const before = main
     ? l.news.filter((x) => x !== n && x.playerId === main.id && x.id < n.id).slice(0, 8)
-    : [];
+    : l.news.filter((x) => x.title === n.title && x.body !== n.body && x.id < n.id).slice(0, 8);
   // Most messages name the user's club, so another one says more.
   const club = main ? undefined : (clubs.find((c) => c.id !== l.user) ?? clubs[0]);
   return (
@@ -220,9 +221,9 @@ function Message({ l, n }: { l: League; n: News }) {
             <PlayerList l={l} list={others} />
           </>
         )}
-        {main && before.length > 0 && (
+        {before.length > 0 && (
           <>
-            <h3>Earlier about {main.name}</h3>
+            <h3>{main ? `Earlier about ${main.name}` : "Earlier"}</h3>
             <ul className="fx-list">
               {before.map((x) => (
                 <li key={x.id}>
@@ -230,7 +231,7 @@ function Message({ l, n }: { l: League; n: News }) {
                     {shortDate(x.date)}
                   </time>
                   <button className="fx-name" onClick={() => openMessage(x)}>
-                    {x.title}
+                    {main ? x.title : x.body.length > 90 ? x.body.slice(0, 88) + "…" : x.body}
                   </button>
                 </li>
               ))}
@@ -307,6 +308,7 @@ export function HomeInbox({ l }: { l: League }) {
           )}
         </h3>
         <BriefingList l={l} items={week.items} next={week.next} compact />
+        {week.items.length < 2 && <Coming l={l} short={2 - week.items.length} />}
         {week.more > 0 && (
           <button
             className="fx-name"
@@ -343,6 +345,29 @@ export function HomeInbox({ l }: { l: League }) {
         )}
       </div>
     </Panel>
+  );
+}
+/** What has to be done after this week, so a quiet week still shows what is on the way */
+function Coming({ l, short }: { l: League; short?: number }) {
+  const list = useMemo(() => ahead(l), [l]);
+  if (!list.length) return null;
+  const Box = short ? Fit : "ul";
+  return (
+    <div className="fx-coming" data-short={short ? true : undefined}>
+      <h3>Coming up</h3>
+      <Box {...(short ? { as: "ul" } : {})}>
+        {list.slice(0, short).map((item) => (
+          <li key={item.id}>
+            <time dateTime={item.until}>{shortDate(item.until)}</time>
+            <div>
+              <strong>{item.name}</strong>
+              <span>{item.reason}</span>
+            </div>
+            <button onClick={() => openSubject(item.about)}>{item.button}</button>
+          </li>
+        ))}
+      </Box>
+    </div>
   );
 }
 function BriefingList({

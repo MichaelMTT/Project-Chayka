@@ -434,3 +434,45 @@ test("briefing only counts extensions that can be discussed before the market op
   l.talks[reopens.id].until = x.addDays(market, 1);
   assert.equal(contracts(), undefined);
 });
+
+test("What is coming is dated, in order, and never also a decision of this week", async () => {
+  const x = await load();
+  const l = small(x);
+  const start = structuredClone(l);
+  for (const [phase, date] of [
+    ["Training camp", l.date],
+    ["Regular season", x.addDays(x.seasonDates(l.season).open, 40)],
+    ["Free agency", x.addDays(x.seasonDates(l.season).market, 2)],
+  ]) {
+    const n = structuredClone(l);
+    n.phase = phase;
+    n.date = date;
+    const list = x.ahead(n);
+    const week = new Set(entries(x.briefing(n)).map((item) => item.id));
+    assert.deepEqual(
+      list.map((item) => item.until),
+      list.map((item) => item.until).sort(),
+    );
+    for (const item of list) {
+      assert.ok(item.until >= date && item.until <= x.addDays(date, 200), item.id);
+      assert.ok(!week.has(item.id), item.id);
+      checkLink(n, item);
+    }
+  }
+  assert.deepEqual(l, start);
+});
+
+test("Coming up names a missing head coach, the deadline and expiring contracts", async () => {
+  const x = await load();
+  const l = small(x);
+  l.phase = "Regular season";
+  l.date = x.addDays(x.seasonDates(l.season).open, 100);
+  l.staff = l.staff.filter((s) => s.clubId !== l.user || s.role !== "Head coach");
+  const own = Object.values(l.players).filter((p) => p.clubId === l.user && p.contract);
+  own[0].contract.years = 1;
+  delete own[0].contract.next;
+  const ids = x.ahead(l).map((item) => item.id);
+  for (const id of ["coach", "deadline", "contracts"]) assert.ok(ids.includes(id), id);
+  l.date = x.addDays(x.seasonDates(l.season).deadline, 1);
+  assert.ok(!x.ahead(l).some((item) => item.id === "deadline"));
+});

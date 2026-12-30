@@ -260,7 +260,12 @@ function Drafts({ l }: { l: League }) {
   const years = oldDrafts(l).map(String),
     [year, setYear] = useState(years[0]);
   if (!years.length)
-    return <Empty>A draft appears here {JUDGE_AFTER} seasons later, in the order of today.</Empty>;
+    return (
+      <Empty>
+        A draft appears here after {JUDGE_AFTER} seasons, redrafted in the order the players deserve
+        today.
+      </Empty>
+    );
   const shown = years.includes(year) ? year : years[0],
     rows = redraft(l, +shown).map((r, i) => ({ ...r, now: i + 1 }));
   return (

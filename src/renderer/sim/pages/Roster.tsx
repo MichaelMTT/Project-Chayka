@@ -188,7 +188,16 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
         tight
         rows={f.rows}
         filter={f.mark}
-        empty={<NoneLeft of={f} empty="Nobody is here." />}
+        empty={
+          <NoneLeft
+            of={f}
+            empty={
+              minors
+                ? "No player under contract is with the affiliate. Players on tryouts fill the lineup."
+                : "Nobody is here."
+            }
+          />
+        }
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
         cols={[

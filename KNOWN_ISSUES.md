@@ -32,6 +32,10 @@ The [first 17 reports](docs/REALISM_PLAN.md) include goalie workload, shooting, 
 - Windows on ARM, macOS and Linux.
 - Screen readers. Keyboard use was only tried in parts.
 
+## Electron tests that fail on main
+
+`keyboardSummer`, `draftShortlist`, `liveLines` and `abilityUI` fail at 885bbba without the UI overhaul. `keyboardSummer` stops at 2027-09-19 in free agency. `draftShortlist` finds the Position filter where it expects the first prospect.
+
 ## Career interface checks
 
 The [career audit](docs/validation/176-177-career-audit.md) records #176 and #177. The reported blank window remains unconfirmed. Nested tabs, assistive technology and restoring a backup still need checks.

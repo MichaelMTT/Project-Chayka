@@ -8,11 +8,13 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { affiliateView } from "../franchise/affiliate.mts";
 import type { Player } from "../franchise/types.mts";
+import { levelled } from "./pages.mts";
 import { ClubSpotlight, Spotlight } from "./PlayerCard";
 import { useSort, type Column, type Sort } from "./SortHeading";
 import { Empty } from "./parts";
-import { openClub, openPlayer, rememberPlayerOrder, useFranchise } from "./store";
+import { openClub, openPlayer, rememberPlayerOrder, useFranchise, useLevel } from "./store";
 
 export type Col<T> = Column<T> & { show?: (row: T) => ReactNode };
 type Subject = { player?: Player; club?: string };
@@ -73,6 +75,8 @@ export function Table<T>({
   });
   const t = useSort(rows, cols, place?.sort ?? sort);
   const l = useFranchise((s) => s.league);
+  const level = useLevel(),
+    farm = useFranchise((s) => levelled.includes(s.page)) && level === "AHL";
   const [page, setPage] = useState(place?.page ?? 0);
   const [lit, setLit] = useState(place?.lit ?? "");
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -85,6 +89,26 @@ export function Table<T>({
   useLayoutEffect(() => {
     if (box.current && place) restoreTable(box.current, place);
   }, [place]);
+  // A column nobody can see is worse than no card: first the columns move together,
+  // then the card goes, then the columns that night.css can spare.
+  useLayoutEffect(() => {
+    const el = box.current,
+      stage = el?.closest<HTMLElement>(".fx-stage");
+    if (!el || !stage) return;
+    const cramped = () => el.scrollWidth > el.clientWidth + 1;
+    const fit = () => {
+      delete stage.dataset.full;
+      delete el.dataset.fewer;
+      if (!tight) delete el.dataset.tight;
+      if (cramped()) el.dataset.tight = "true";
+      if (cramped()) stage.dataset.full = "true";
+      if (cramped()) el.dataset.fewer = "true";
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(stage);
+    return () => watch.disconnect();
+  }, [cols.length, rows, page, tight]);
   useEffect(() => {
     if (filtered.current === filter) return;
     filtered.current = filter;
@@ -186,7 +210,9 @@ export function Table<T>({
           {pages}
         </div>
         {l && about.player && <Spotlight l={l} p={about.player} />}
-        {l && about.club && !about.player && <ClubSpotlight l={l} id={about.club} />}
+        {l && about.club && !about.player && (
+          <ClubSpotlight l={farm ? affiliateView(l) : l} id={about.club} />
+        )}
       </div>
     </div>
   );

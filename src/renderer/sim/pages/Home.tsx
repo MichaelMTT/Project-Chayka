@@ -360,7 +360,7 @@ export function ConferenceTable({ l }: { l: League }) {
       title={own.conference}
       more={<button onClick={() => go("League", "Standings")}>Standings</button>}
     >
-      <Fit parts="tbody > tr">
+      <Fit parts="tbody > tr" keep="[data-mine]">
         <table className="fx-table">
           <thead>
             <tr>

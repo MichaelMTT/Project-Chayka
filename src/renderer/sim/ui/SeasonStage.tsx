@@ -134,11 +134,22 @@ export function StageHero({ l, stage, again }: { l: League; stage: Stage; again?
       );
     }
   } else {
-    title = "Free agency";
-    text = `Training camp opens on ${shortDate(d.camp)}.`;
+    const rights = Object.values(l.players).filter(
+        (p) => p.clubId === l.user && isRestricted(l, p),
+      ).length,
+      { space, count } = payroll(l, l.user),
+      open = l.config.roster - count;
+    title = `Free agency, day ${daysBetween(d.market, l.date) + 1}`;
+    text = [
+      `You have ${money(space)} in cap space`,
+      open > 0 ? ` and ${open} open ${open === 1 ? "place" : "places"}` : "",
+      rights ? `. ${rights} of your own still ${rights === 1 ? "needs" : "need"} a contract` : "",
+      `. Training camp opens on ${shortDate(d.camp)}.`,
+    ].join("");
     buttons = (
       <>
         {step("See the free agents", () => go("Free agents", "Available"))}
+        {rights > 0 && step("Re-sign your players", () => go("Contracts", "Restricted"), false)}
         {step("Go to training camp", () => void moveOn("phase"), false)}
       </>
     );

@@ -11,7 +11,7 @@ import type { Archive, League, Player, SeasonLine } from "../franchise/types.mts
 import { advancedCols, TeamLink, clubCol, goalieCols, nameCol } from "../ui/bits";
 import { Top } from "../ui/Layout";
 import { Empty, Pick, Tabs } from "../ui/parts";
-import { fail, replayGame, useTab } from "../ui/store";
+import { fail, replayGame, useTab, openPage } from "../ui/store";
 import { leagueValues, type Value } from "../analytics/value.mts";
 import { Table, type Col } from "../ui/Table";
 import { tabsOf } from "../ui/pages.mts";
@@ -231,6 +231,7 @@ function Games({ l }: { l: League }) {
       <Empty>
         Play or simulate a game with your {l.level ? "affiliate" : "club"} to see its shot map,
         heatmap and passing network.
+        <button onClick={() => openPage("Calendar", undefined, l.level)}>Open the schedule</button>
       </Empty>
     );
   const name = (a: Archive) =>

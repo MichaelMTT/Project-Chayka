@@ -15,6 +15,9 @@ description: Use when changing pages, tables, forms, navigation or styles of the
 - Sizes are in rem, and the size of a rem follows the window. Do not set heights in pixels.
 - Give each tab one purpose and fill the space beside a short list with something the user needs there. Show an empty list as one line and put the next useful thing in its place.
 - `Table` shows the player card beside it when there is room. Pass `wide` when a table has many columns, so it keeps the full width for longer.
+- When a table overflows it tightens its columns, then drops the card (`data-full`), then hides the columns listed under `data-fewer` in `night.css`. Add a column there only when the player's own page shows it too.
+- `Fit` hides what does not fit. Its box needs a fixed or `minmax(0,1fr)` height, or a half row stays in sight. `keep` names the part that must stay.
+- What needs doing later than this week comes from `ahead()` in `franchise/briefing.mts`, never a second list on a page.
 - A cell has `data-col` with the key of its column. When a row does not fit, leave out a column the card already shows (`@container stage`). The buttons at the end of a row stick, so words there cover the numbers: use an icon with a title and `sr-only` words.
 - Check at 1024×768, 1280×720, 1440×900, 1920×1080, 2560×1080 and 5120×1440, with and without the art folder, with the keyboard, and look at the console.
 - Boston and the short names hide problems. Look at Home and New career with the Maple Leafs, Blue Jackets and Mammoth too, and with a gold, a red and a dark club.

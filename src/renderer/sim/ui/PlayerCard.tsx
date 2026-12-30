@@ -585,7 +585,7 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
               <button
                 className="fx-name"
                 aria-label={"Open " + clubName(club)}
-                onClick={() => openClub(id)}
+                onClick={() => openClub(id, l.level)}
               >
                 {club.nickname}
               </button>
@@ -613,20 +613,23 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
           <Form l={l} id={id} list={row.form} />
         </p>
         <div className="fx-actions">
-          <button className="primary" onClick={() => openClub(id)}>
+          <button className="primary" onClick={() => openClub(id, l.level)}>
             Open team
           </button>
         </div>
-        <dl className="fx-facts">
-          <div>
-            <dt>Cap space</dt>
-            <dd data-bad={cap.space < 0 || undefined}>{money(cap.space)}</dd>
-          </div>
-          <div>
-            <dt>Plan</dt>
-            <dd>{club.plan}</dd>
-          </div>
-        </dl>
+        {/* The cap and the plan belong to the parent club. */}
+        {!l.level && (
+          <dl className="fx-facts">
+            <div>
+              <dt>Cap space</dt>
+              <dd data-bad={cap.space < 0 || undefined}>{money(cap.space)}</dd>
+            </div>
+            <div>
+              <dt>Plan</dt>
+              <dd>{club.plan}</dd>
+            </div>
+          </dl>
+        )}
         <PlayerList l={l} list={best} />
       </Fit>
     </aside>

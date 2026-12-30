@@ -2,6 +2,10 @@
 
 December 29, 2026. **jsim19 owns the remaining sessions and releases. Michael is available for spot fixes.** Start with the [queue](docs/TEAM_PLAN.md). Use the [audit](docs/validation/2026-12-28-handoff.md) for reproduction, branch integration and update checks.
 
+## UI overhaul (feat/ui-overhaul)
+
+December 30. Local commits on this branch add stakes on Home, a pregame opening, a final horn, engraved trophies and an audit of every page on throwaway careers. Lint, types, all 1,135 JavaScript tests and Electron smoke pass. `keyboardSummer`, `draftShortlist`, `liveLines` and `abilityUI` in `tests/electron` fail the same way on main at 885bbba. Next: show only changed values in Player instructions and Ice time (`pages/Coaching.tsx`), fill the blank half of Inbox (`pages/Inbox.tsx`), and make low owner trust look urgent (`pages/Owner.tsx`). Only part of the screens at 1280×720 and 2560×1080 was looked at, and 5120×1440 was only measured.
+
 ## Replay priority for Codex (#218)
 
 December 30. The [solo approach candidate](docs/validation/218-rush-window.md) on #225 keeps all 16 paired drives in front of the goalie at the next choice. The combined shot rate is inside target but league 100 remains high. Review trailing passes and the short-handed goalie pull mismatch before promotion. Keep #218 open.

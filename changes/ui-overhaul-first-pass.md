@@ -18,3 +18,12 @@
 - Winning your conference or the championship puts the trophy in the banner on Home, in the recap and at the final horn. It is seen close and through, with every winner of the career engraved: the year, the club and, on the championship trophy, the players.
 - Your championship opens with a short scene of the trophy. Skip ends it.
 - The first star of a game carries one star, the second two and the third three.
+- Home and Inbox, Decisions show what is coming up after this week: expiring contracts, restricted players, unsigned picks, a missing head coach, open roster places and the trade deadline, each with its date and a button.
+- Free agency has its own banner on Home with the day, your cap space, open places and your own players without a contract.
+- League, Awards shows the leader's photo again.
+- The playoff bracket says how each series stands and which two teams can fill an open slot.
+- Tables use the full width when no card is beside them. In a small window the card and spare columns leave first, so nothing is cut at the side.
+- Restricted players are shown as cards with what they ask for. Abilities are cards too.
+- The AHL pages no longer show the NHL club's cap on a team card, and Home keeps your own row in the standings in sight.
+- Empty pages say what they are for in the middle of the page. In July, Scouting & Draft hides the tabs that have no prospects yet.
+- A retired player's page shows career totals. A player whose draft is not known no longer shows "Unknown".

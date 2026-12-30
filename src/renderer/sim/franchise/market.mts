@@ -1866,18 +1866,16 @@ export function rightsUntil(l: League, p: Player): string {
 export function dealText(l: League, p: Player): string {
   if (!p.contract)
     return p.status === "rights"
-      ? `Unsigned, rights until ${p.clubId ? rightsUntil(l, p) : ""}`
+      ? p.clubId
+        ? `Unsigned, rights until ${shortDate(rightsUntil(l, p))} ${rightsUntil(l, p).slice(0, 4)}`
+        : "Unsigned"
       : "No contract";
   const c = p.contract,
     ends = endsIn(l, p);
   const age = ageOf({ ...l, date: `${ends}-06-30` }, p);
   return [
     `${money(hit(p))} × ${c.years} year${c.years > 1 ? "s" : ""}`,
-    ...(payText(c)
-      ? [dollars(c.salary) + " NHL, " + payText(c)]
-      : c.openingHit
-        ? ["affiliate rate unknown"]
-        : []),
+    ...(payText(c) ? [dollars(c.salary) + " NHL, " + payText(c)] : []),
     ...(c.next
       ? [
           `then ${money(c.next.salary)} x ${c.next.years}${payText(c.next) ? ", " + payText(c.next) : ""}`,

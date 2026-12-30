@@ -434,7 +434,7 @@ function nextDay(l: League) {
       l,
       "Scouting",
       "New mock drafts",
-      "Who is expected to go where in the first round. They are on the Draft page, under Mocks.",
+      "Who is expected to go where in the first round. Open Scouting & Draft and choose Mock drafts.",
     );
   if (date === addDays(dates.market, -2) && l.phase === "Draft") {
     keepOwn(l);

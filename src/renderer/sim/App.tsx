@@ -384,8 +384,8 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
               <strong>{clubName(club)}</strong>
               <b className="team-short">{club.short}</b>
               <span>
-                <b>{recordText(row)}</b> {row.pts} points
-                {place > 0 && `, ${nth(place)} in the ${club.conference}`}
+                <b>{recordText(row)}</b> {row.pts} pts
+                {place > 0 && `, ${nth(place)} ${club.conference.replace(/ern$/, "")}`}
               </span>
             </div>
           </button>
