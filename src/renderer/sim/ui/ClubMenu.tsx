@@ -35,7 +35,11 @@ export function ClubMenu({
     start.current?.focus();
   };
   const key = (e: KeyboardEvent) => {
-    if (e.key === "Escape") return close();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      return close();
+    }
     const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLS, ArrowUp: -COLS }[e.key];
     if (!by) return;
     e.preventDefault();
@@ -43,14 +47,21 @@ export function ClubMenu({
     all[all.indexOf(document.activeElement as HTMLElement) + by]?.focus();
   };
   return (
-    <div className="fx-clubmenu" ref={box}>
+    <div
+      className="fx-clubmenu"
+      ref={box}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={start}
-        aria-label={`Trade with ${clubName(clubOf(l, value))}. Choose another club`}
+        aria-label={`Trade with ${clubName(clubOf(l, value))}. Choose another team`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {clubName(clubOf(l, value))} <ChevronDown size={18} aria-hidden="true" />
+        <Crest club={clubOf(l, value)} size={52} /> {clubName(clubOf(l, value))}{" "}
+        <ChevronDown size={18} aria-hidden="true" />
       </button>
       {open && (
         <div role="radiogroup" aria-label="Trade with" onKeyDown={key}>
@@ -63,7 +74,7 @@ export function ClubMenu({
               title={clubName(c)}
               tabIndex={c.id === value ? 0 : -1}
               onClick={() => {
-                onChange(c.id);
+                if (c.id !== value) onChange(c.id);
                 close();
               }}
             >

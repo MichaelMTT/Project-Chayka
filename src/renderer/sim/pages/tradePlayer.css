@@ -1,0 +1,97 @@
+.fx-trade .fx-panel > header:has(.fx-clubmenu) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fx-trade .fx-clubmenu > button .fx-crest {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.fx-trade .fx-clubmenu > button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.trade-piece {
+  border-bottom: 1px solid var(--bl-line);
+  padding: 0.22rem 0.12rem 0.34rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.16rem 0.4rem;
+}
+.trade-piece:focus-within {
+  outline: 1px solid var(--bl-accent);
+  outline-offset: -1px;
+}
+.fx-page .fx-trade .fx-assets .trade-piece label {
+  width: 100%;
+  gap: 0.1rem 0.42rem;
+  padding: 0.32rem;
+}
+.fx-page .fx-trade .fx-assets .trade-piece label > span:not(.fx-badge),
+.fx-page .fx-trade .fx-assets .trade-piece label > small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.fx-page .fx-trade .fx-assets .trade-piece label > small {
+  font-size: 0.83rem;
+  line-height: 1.35;
+}
+.fx-trade .fx-assets .trade-piece label > em {
+  font-size: 0.82rem;
+}
+.fx-trade .trade-piece button.trade-fit {
+  margin-left: 0.3rem;
+  min-height: 1.75rem;
+  padding: 0.15rem 0.38rem;
+  font-size: 0.8rem;
+  color: var(--bl-accent);
+  white-space: normal;
+}
+.trade-piece > small {
+  font-size: 0.8rem;
+}
+.trade-player-info {
+  margin: auto;
+  width: min(94vw, 53rem);
+  max-height: 91vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--bl-line);
+  border-radius: 0.5rem;
+  padding: 1rem 1.3rem;
+  background: var(--bl-base);
+  color: var(--bl-text);
+}
+.trade-player-info::backdrop {
+  background: #020812bf;
+}
+.trade-profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--bl-line);
+}
+.trade-profile-heading button {
+  margin-left: auto;
+}
+.trade-profile-heading h2 {
+  overflow-wrap: anywhere;
+}
+.trade-profile-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding-top: 0.85rem;
+}
+.trade-player-info .trade-profile-body .fx-radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+}
+.trade-profile-body p {
+  margin: 0.4rem 0 0.7rem;
+  line-height: 1.35;
+}
