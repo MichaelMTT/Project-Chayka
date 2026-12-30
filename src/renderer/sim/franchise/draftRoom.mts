@@ -1,14 +1,14 @@
-import { ageOf, endsIn, group, overall } from "./core.mts";
+import { ageOf, clubOf, endsIn, group, overall } from "./core.mts";
 import { restricted } from "./market.mts";
 import { projections } from "./projections.mts";
-import { boardScore, legacyClass, prospects, TELLS } from "./scouting.mts";
+import { boardScore, legacyClass, prospects, report, TELLS } from "./scouting.mts";
 import { boundEstimate, evenly, learningWord } from "./scoutViews.mts";
-import type { League, Player, Staff } from "./types.mts";
+import type { Confidence, League, Player, Staff } from "./types.mts";
 
 /**
  * The draft room: what each scout thinks alone, and what the club will need. Everything is read
  * from saved opinions and the staff's projections, so nothing here knows a true potential and nothing
- * is saved. Other clubs do not use any of it. All sizes are our own design.
+ * is saved. CPU picks use public depth with private prospect grades. All sizes are our own design.
  */
 
 // Boards
@@ -113,20 +113,24 @@ const first = (list: Player[], n: number) =>
 const average = (list: Player[], n: number) =>
   (list.reduce((sum, p) => sum + overall(p), 0) + (n - list.length) * ANYONE) / n;
 /** What a club will need when this draft class arrives, for every club and position */
-export function needs(l: League): Map<string, Need[]> {
-  const guess = projections(l);
+export function needs(l: League, by: "Staff" | "Media" = "Staff"): Map<string, Need[]> {
+  // Public depth holds young players at their published level. Private staff growth
+  // forecasts may inform our board, never a newspaper or an opposing GM.
+  const guess = by === "Staff" ? projections(l) : null;
+  const selected = new Set(l.draft?.made.map((m) => m.playerId));
   const books = new Map(
     l.clubs.map((c) => [c.id, { C: [], W: [], D: [], G: [] } as Record<Spot, Player[]>]),
   );
   for (const p of Object.values(l.players))
-    if (owned(p)) books.get(p.clubId!)?.[group(p.position) as Spot].push(p);
-  /** A rating three years from now, as the user's staff see it */
+    if (owned(p) && !selected.has(p.id)) books.get(p.clubId!)?.[group(p.position) as Spot].push(p);
+  /** A rating three years from now, from the chosen perspective */
   const later = (p: Player) => {
     const now = overall(p),
       age = ageOf(l, p),
       then = age + AHEAD;
     if (then >= DONE) return ANYONE;
-    const grown = age < GROWN ? (guess(p).middle - now) * Math.min(1, AHEAD / (GROWN - age)) : 0;
+    const grown =
+      guess && age < GROWN ? (guess(p).middle - now) * Math.min(1, AHEAD / (GROWN - age)) : 0;
     const level = now + grown - Math.max(0, then - AGEING + 1);
     return Math.max(ANYONE, leaving(l, p) ? (level + ANYONE) / 2 : level);
   };
@@ -180,3 +184,35 @@ export const needsOf = (l: League, clubId: string) => needs(l).get(clubId)!;
 export const thinAt = (list: Need[]) =>
   new Set(list.filter((x) => x.level === "Thin").map((x) => x.spot));
 export const spotOf = (p: Player) => group(p.position) as Spot;
+
+/** One close-call allowance per position per draft. Do not count a newly selected
+ * prospect as an established roster player, or give their new club sight of the true ceiling. */
+export function draftPriorities(l: League, owner: string, list: Need[], covered: Spot[] = []) {
+  const picked = new Set(covered);
+  for (const pick of l.draft?.made ?? [])
+    if (pick.clubId === owner && l.players[pick.playerId])
+      picked.add(spotOf(l.players[pick.playerId]));
+  const plan = l.config.nhlRules && l.config.clubIdentity ? clubOf(l, owner).plan : "Building";
+  const soon = plan === "Contending" ? 0.75 : plan === "Rebuilding" ? 0.25 : 0.5;
+  const bonus = new Map<Spot, number>();
+  for (const row of list) {
+    const now = row.now > row.clubs - Math.max(1, Math.round(row.clubs * SHARE));
+    if (!picked.has(row.spot))
+      bonus.set(row.spot, (now ? soon : 0) + (row.level === "Thin" ? 1 - soon : 0));
+  }
+  return (spot: Spot, confidence: Confidence) =>
+    (bonus.get(spot) ?? 0) * (confidence === "High" ? 1.5 : confidence === "Moderate" ? 1 : 0.25);
+}
+
+/** User's staff ranking before applying a manual shortlist. Keep consensus grades intact. */
+export function clubBoard(l: League, list = needsOf(l, l.user)) {
+  const priority = draftPriorities(l, l.user, list),
+    legacy = legacyClass(l);
+  return prospects(l)
+    .map((p) => {
+      const r = report(l, p);
+      const extra = legacy ? 0 : priority(spotOf(p), r.confidence);
+      return { id: p.id, value: r.rank / 2 + extra, extra };
+    })
+    .sort((a, b) => b.value - a.value || (legacy ? 0 : evenly(a.id, b.id)));
+}
