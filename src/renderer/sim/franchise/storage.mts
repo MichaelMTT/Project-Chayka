@@ -1,3 +1,4 @@
+import { validEmploymentFile } from "./jobTransfer.mts";
 import { validPlacement } from "./abroad.mts";
 import { legacySlot } from "./careerIdentity.mts";
 import { careerSnapshot, isCareerSnapshot, type CareerSnapshot } from "./careerMetrics.mts";
@@ -650,6 +651,25 @@ export function checkLeague(v: unknown): League {
   )
     fail("A mark for an estimated birthday is damaged.");
   if (!validSecondCareers(l)) fail("A former player on a staff is damaged.");
+  if (!validEmploymentFile(l)) fail("The GM employment history is damaged.");
+  for (const f of l.employment?.files ?? []) {
+    if (
+      f.drafted !== undefined &&
+      (!isRecord(f.drafted) ||
+        Object.entries(f.drafted).some(
+          ([id, v]) => !Object.hasOwn(l.players, id) || !validDraftView(v, l.date),
+        ))
+    )
+      fail("A former club draft report is damaged.");
+    if (
+      f.peaks !== undefined &&
+      (!isRecord(f.peaks) ||
+        Object.entries(f.peaks).some(
+          ([id, v]) => !Object.hasOwn(l.players, id) || !validPeaks(v, l.season),
+        ))
+    )
+      fail("A former club scouting report is damaged.");
+  }
   if (l.pastTrades !== undefined && !validPastTrades(l.pastTrades, l.date))
     fail("The past trades are damaged.");
   if (l.clubs.some((c) => ![c.field, c.trim].every((x) => /^#[0-9a-f]{6}$/i.test(x))))
