@@ -27,16 +27,21 @@ export type Question = { id: string; players: string[]; until: string } & (
   | { kind: "sheet"; sheet: Sheet }
   | { kind: "award"; hearing: Hearing }
 );
-function offerLastDay(l: League, deal: Deal) {
+export function offerLastDay(l: League, deal: Deal) {
   const expires = addDays(deal.date, 6);
   const { deadline } = seasonDates(l.season);
   return l.config.tradeDeadline && l.phase === "Regular season" && deadline < expires
     ? deadline
     : expires;
 }
+/** Retain historical deadline dates on the receiving club's calendar. */
+const addressedToClub = (l: League, d: Deal) => d.clubs[1] === l.user && d.clubs[0] !== l.user;
+export const offersForClub = (l: League) =>
+  l.offers.filter((d) => addressedToClub(l, d) && offerLastDay(l, d) >= l.date);
 export function questions(l: League): Question[] {
   const list: Question[] = [
     ...l.offers
+      .filter((d) => addressedToClub(l, d))
       .map((deal) => ({
         kind: "offer" as const,
         id: deal.id,
@@ -182,7 +187,7 @@ export function agenda(l: League): Entry[] {
       id: b.playerId,
       label: nameOf(b.playerId),
     });
-  for (const o of l.offers)
+  for (const o of l.offers.filter((d) => addressedToClub(l, d)))
     add(
       offerLastDay(l, o),
       "Trade offer",

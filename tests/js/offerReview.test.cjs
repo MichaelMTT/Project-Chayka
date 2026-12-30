@@ -1,0 +1,93 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+async function scenario() {
+  const x = Object.assign(
+    {},
+    ...(await Promise.all(
+      ["core", "create", "agenda", "offerReview", "storage", "market", "clubHistory"].map(
+        (name) => import("../../src/renderer/sim/franchise/" + name + ".mts"),
+      ),
+    )),
+  );
+  const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 3 });
+  const [partner, b] = l.clubs.filter((c) => c.id !== l.user).map((c) => c.id);
+  const clubs = [partner, l.user];
+  const players = clubs.map((id) => [
+    x.roster(l, id).find((p) => !p.contract.clause && p.position !== "G").id,
+  ]);
+  const d = { id: "live", date: l.date, clubs, players, picks: [[], []] };
+  l.offers = [d];
+  return { l, d, b, x };
+}
+test("pending proposal accepts once on the exact review and uses the current legality rules", async () => {
+  const { l, d, x } = await scenario(),
+    original = structuredClone(l);
+  const answer = x.reviewOffer(l, d);
+  const accepted = answer(l, "accept");
+  assert.equal(accepted.players[d.players[0][0]].clubId, l.user);
+  assert.equal(accepted.offers.length, 0);
+  assert.equal(x.clubTradeReports(accepted).length, 1);
+  assert.deepEqual(l, original);
+  assert.throws(() => answer(accepted, "accept"), /no longer current/);
+  const player = l.players[d.players[0][0]];
+  player.clubId = l.user;
+  assert.throws(() => answer(l, "accept"), /no longer with/);
+  assert.equal(l.offers.length, 1);
+  assert.equal(answer(l, "decline").offers.length, 0);
+});
+test("A to B to A and reload never restore the old league or authorize the old buttons", async () => {
+  const { l, d, b, x } = await scenario(),
+    answer = x.reviewOffer(l, d);
+  const away = { ...l, user: b };
+  assert.deepEqual(x.offersForClub(away), []);
+  assert.equal(
+    x.questions(away).some((q) => q.kind === "offer"),
+    false,
+  );
+  const back = x.checkLeague(JSON.parse(JSON.stringify({ ...away, user: l.user })));
+  back.office.trust = 38;
+  for (const action of ["accept", "decline"]) {
+    assert.throws(() => answer(away, action), /no longer current/);
+    assert.throws(() => x.reviewOffer(away, d)(away, action), /no longer current/);
+    assert.throws(() => answer(back, action), /no longer current/);
+  }
+  const declined = x.reviewOffer(back, back.offers[0])(back, "decline");
+  assert.deepEqual(declined, { ...back, offers: [] });
+  assert.equal(declined.office.trust, 38);
+});
+test("reject missing, ambiguous, modified or expired terms even with the original proposal ID", async () => {
+  const { l, d, x } = await scenario();
+  for (const edit of [
+    () => {
+      l.offers = [];
+    },
+    () => l.offers.push(structuredClone(d)),
+    () => {
+      d.retain = { [d.players[0][0]]: 0.25 };
+    },
+    () => {
+      d.moves = { [d.players[1][0]]: "minors" };
+    },
+    () => {
+      d.terms = { pick: { top: 5 } };
+    },
+    () => {
+      d.picks[0].push("pick");
+    },
+  ]) {
+    const restore = structuredClone(d);
+    l.offers = [d];
+    const answer = x.reviewOffer(l, d);
+    edit();
+    for (const action of ["accept", "decline"])
+      assert.throws(() => answer(l, action), /no longer current/);
+    for (const key of Object.keys(d)) delete d[key];
+    Object.assign(d, restore);
+  }
+  l.offers = [d];
+  l.date = x.addDays(d.date, 6);
+  assert.equal(x.offersForClub(l).length, 1);
+  l.date = x.addDays(d.date, 7);
+  assert.equal(x.offersForClub(l).length, 0);
+  assert.throws(() => x.reviewOffer(l, d)(l, "accept"), /no longer current/);
+});

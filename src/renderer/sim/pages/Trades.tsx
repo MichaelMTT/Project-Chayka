@@ -1,3 +1,5 @@
+import { reviewOffer } from "../franchise/offerReview.mts";
+import { offersForClub } from "../franchise/agenda.mts";
 import { useLayoutEffect, useMemo, useState, useRef } from "react";
 import { askToWaive, clauseStops } from "../franchise/clauses.mts";
 import {
@@ -69,6 +71,7 @@ import { ProScouting } from "./ProScouting";
 const tabs = tabsOf.Trades;
 export function Trades({ l }: { l: League }) {
   const [tab, setTab] = useTab("Trades", tabs);
+  const count = offersForClub(l).length;
   const saved = useFranchise((s) => s.draft);
   const draft = useMemo(() => saved ?? freshDeal(l), [saved, l]);
   return (
@@ -82,7 +85,7 @@ export function Trades({ l }: { l: League }) {
             list={l.conditions.length ? tabs : tabs.filter((t) => t !== "Conditional picks")}
             value={tab}
             onChange={setTab}
-            names={l.offers.length ? { Offers: `Offers (${l.offers.length})` } : undefined}
+            names={count ? { Offers: `Offers (${count})` } : undefined}
           />
         }
       />
@@ -924,17 +927,18 @@ function Terms({ l, d, onChange }: { l: League; d: Deal; onChange?: (d: Deal) =>
   );
 }
 function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
-  if (!l.offers.length)
+  const offers = offersForClub(l);
+  if (!offers.length)
     return (
       <Panel title="Offers to you">
         <Empty>No offers right now. Other clubs call when they want one of your players.</Empty>
       </Panel>
     );
-  const drop = (d: Deal) => use({ ...l, offers: l.offers.filter((o) => o.id !== d.id) });
   return (
     <Panel title="Offers to you">
       <div className="fx-offers">
-        {l.offers.map((d) => {
+        {offers.map((d) => {
+          const answer = reviewOffer(l, d);
           const v = judge(l, d);
           return (
             <section key={d.id}>
@@ -957,12 +961,14 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
                 <button
                   className="primary"
                   disabled={v.problems.length > 0}
-                  onClick={() => act((x) => trade(x, d, false), "Trade completed.")}
+                  onClick={() => act((x) => answer(x, "accept"), "Trade completed.")}
                 >
                   Accept
                 </button>
                 <button onClick={() => onCounter(d)}>Change it</button>
-                <button onClick={() => drop(d)}>Decline</button>
+                <button onClick={() => act((x) => answer(x, "decline"), "Offer declined.")}>
+                  Decline
+                </button>
               </div>
             </section>
           );

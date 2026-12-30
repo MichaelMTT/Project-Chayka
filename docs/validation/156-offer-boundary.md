@@ -1,0 +1,7 @@
+# Current-club offer and report checks (#156, #157)
+
+Base 64df7ff on top of #254 and the appointment planner. Both Trades and Inbox resolve a pending proposal on the live league, require the original review snapshot and current recipient, compare all terms, and recheck expiry and trade legality before acceptance. A decline removes only that proposal. A refresh or reload requires a fresh review. Visibility follows the receiving club, including calendar deadlines after they pass. History shows private trade notes and player estimates only for the club that made the deal.
+
+For a native reproduction after a build, run Electron on tests/electron/offerReview.cjs. A disposable generated league includes a second club's offer. Both screens can accept or decline the user's offer. Declining keeps the other offer. Acceptance can invalidate other offers involving the traded players. The focused tests cover changed and missing terms, duplicate IDs, stale buttons after a synthetic return, pending deadline visibility, and report scoping.
+
+Live employment remains disabled. A safe switch still needs a trusted owner decision and vacancy source, an unemployed representation, atomic migration of office and staff decisions, assistant permissions, negotiations and private scouting, and game boundaries for historical attribution. The current render check only guards these offer actions. It cannot protect all pending commands across tenures.
