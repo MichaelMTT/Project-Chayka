@@ -15,7 +15,7 @@ import {
 import { recallHelpsDevelopment } from "./advice.mts";
 import { cannotMoveDown } from "./clauses.mts";
 import { seasonDates } from "./create.mts";
-import { usualWorkload } from "./goalies.mts";
+import { starterShare } from "./goalies.mts";
 import { affiliateTeaches, JUDGED, minutesTeach, startsTeach } from "./growth.mts";
 import { iceRows } from "./iceTime.mts";
 import { repairLines } from "./lines.mts";
@@ -241,8 +241,7 @@ export function suggestedTarget(l: League, p: Player) {
   const { lines } = repairLines(l, club);
   if (p.position === "G") {
     if (!lines?.goalies.includes(p.id)) return planStarts[0];
-    const share =
-      club.workload === "own" ? 1 : (club.workload ?? usualWorkload(l, lines.goalies)) / 82;
+    const share = starterShare(l, club, lines.goalies);
     const expected = lines.goalies[0] === p.id ? share : 1 - share;
     return planStarts.reduce((best, v) =>
       Math.abs(v - expected) < Math.abs(best - expected) ? v : best,
