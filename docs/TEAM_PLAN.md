@@ -1,8 +1,25 @@
 # Team plan
 
-**jsim19 owns every remaining session and the release pipeline. Michael handles spot bug fixes only.** M and J are permanent issue identifiers. Either prefix can appear on a jsim19 branch. No file is reserved for Michael. This applies to the engine, franchise rules, UI, saves, tooling and releases. Released engines remain frozen.
+**December 30 priority override: replay and match simulation realism (#218) is Michael's exclusive Codex workstream until he redirects it.** Claude takes the UI and the rest of Michael’s tester queue; jsim19 continues his already assigned work and picks up additional non-overlapping tasks as coordinated. M and J remain permanent issue identifiers. No agent may silently take another contributor's active scope. Released engines remain frozen.
 
 Read [current status](../DEVELOPMENT_STATUS.md), check open branches and PRs, then look up the assigned ID in [acceptance criteria](SESSION_CRITERIA.md). The [handoff audit](validation/2026-12-28-handoff.md) has evidence and reproduction steps. Start with one unblocked item. Preserve the other person's active changes.
+
+## Current priority and ownership
+
+- **Codex / Michael's operator — P1 [#218 replay realism](https://github.com/MichaelMTT/Project-Chayka/issues/218):** use each verified allowance reset for this scope, not unrelated bug fixes, UI redesign, or packaging. Run a single bounded local Astra Medium session at a time; preserve at least 10% of the five-hour allowance and stop at a saveable point if the next turn could cross that reserve. Resume only after actual replenishment. The previous general spot-fix automation remains paused.
+- **Claude / Michael — UI first:** complete the active unpublished `michael/ui-rework` branch, reconcile #200 with the already merged event cards and held #216 center-ice change; #201 championship/MVP and #202 trade layout are locally implemented or partial, not closed. Claude can take remaining non-engine tester items in [#205](https://github.com/MichaelMTT/Project-Chayka/issues/205), coordinating with jsim19. Preserve published assets and the shared efficiency rules.
+- **jsim19 — assigned roadmap and other agreed tasks:** #214 M37 is currently his active planner PR; continue assigned roster, franchise, finance, staff and other non-overlapping work. Coordinate issues/files before starting; do not take #218 engine decisions or replay internals while Codex owns them. Release through the existing verified workflow only when explicitly coordinated.
+- **Overlap rules:** Codex owns simulation decisions, engine registry/versioning, recorded events and motion semantics and associated regression checks for #218. Claude owns renderer presentation; agree the recording contract before changing playback UI. #199's late/OT penalty research is in #217, not implemented; defer its gameplay adjustment until coordinated with the replay version sequence. #203/204 underlying lineup strategy and position rules affect the engine, so coordinate their interfaces before implementing. Do not merge concurrent changes blindly, edit another worktree, or disturb frozen versions.
+
+### Replay implementation sequence
+
+1. Carrier possession during live substitutions: #219 merged in engine 0.18.0, no carrier losses across 3,096 measured outgoing slots; 787 tests passed.
+2. Context-aware clear-lane rush: #220 merged in 0.19.0, backward decisions reduced from 17/35 to 7/29; 794 tests passed and 256-game scoring/shot sample within project goals. Remaining slot overshoot and legitimate pass distinctions need investigation. Engines 0.17.0 and 0.18.0 archived. Neither fix is in beta.39.
+3. Legal, visually continuous bench substitutions: test actual skater counts, bench approach/distance, active/departing/entering states, handling at stoppages and during play; avoid phantom extra players, instant replacements across the ice or possession discontinuities. Preserve fatigue and tactical choices. Prioritize deterministic repro cases over cosmetic patches.
+4. Broader offensive and defensive movement and tactic effects: realistic breakaways, rush support and entries/exits, forecheck, neutral-zone structure, defensive coverage, line matching, special teams and coach decisions. Ground the model in official rules and primary coaching resources with paired-seed measurements and actual recording evidence.
+5. Validate full native live games, regulation/OT/shootouts, saved/reopened and frozen-engine recordings, multiple viewing sizes, legal team counts and event/score consistency, scoring/shots/PP/PK ranges, and performance. Resolve or explicitly isolate #169 cross-runtime disagreement. Keep #218 open until acceptance is verified; no new release merely because a PR merged.
+
+Read [audit evidence](validation/218-replay-realism.md) and [solo rush validation](validation/218-solo-rush.md) first. Share concise checkpoints with the other contributors rather than broad competing edits. Beta.39 remains the last verified published release.
 
 ## Sessions
 
@@ -21,10 +38,10 @@ J24–J30 and J31–J36 are built through beta.36 except for the remaining links
 
 M53 and M54 are closed under #143 and #144. [M51](validation/M51.md) seeds verified opening picks and records unresolved holds. [M24](validation/M24.md) verifies affiliate depth, strength and creation time. PR #194 reconciled the two schema 12 save formats.
 
-The [tester queue](https://github.com/MichaelMTT/Project-Chayka/issues/205) tracks the December 29 feedback. #195 and #196 are merged. #197 covers automatic shopping of recent acquisitions, with #198–204 covering pick valuation, playoffs, the viewer, trades and lines.
+The [tester queue](https://github.com/MichaelMTT/Project-Chayka/issues/205) tracks the December 29 feedback. #195–198 are closed and released in beta.39. #199–204 remain open; Claude's unpublished UI covers parts of #200–202. Verify actual acceptance and integration before closure.
 
 ## Spot fixes and releases
 
-Michael can take a specific reported defect on a short michael/fix-topic branch. Record reproduction, build, seed, regression coverage and affected files. Check for overlap first. jsim19 keeps the roadmap moving and integrates fixes. Prioritize crashes, damaged careers, update failures and wrong rules. Give new sessions an unused ID after checking main and PRs.
+Use short isolated branches. Record reproduction, build, seed, regression coverage and affected files. The replay priority override above applies to Codex; other contributors coordinate non-overlapping spot fixes and roadmap work. Prioritize crashes, damaged careers, update failures and wrong rules within assigned scopes. Give new sessions an unused ID after checking main and PRs.
 
 Use one focused PR per change and [the local checks](../CONTRIBUTING.md). Batch related green merges into a tester beta. Give testers a scenario and record results. Ship urgent fixes separately when needed. Follow the release management skill and coordinate final versions. Assignment does not itself trigger publication.
