@@ -172,11 +172,122 @@ function differences(root, files) {
   }
   return count;
 }
+// A crash bypasses finally. Only reclaim our own incomplete copies of this exact
+// release. Never use a marker as a list of paths to delete.
+const pending = ".chayka-stage.json";
+function owner(dir, pid, target) {
+  const stat = fs.lstatSync(dir, { bigint: true });
+  if (!stat.isDirectory() || !stat.ino) return null;
+  return JSON.stringify({
+    name: path.basename(dir),
+    pid,
+    target,
+    id: [stat.dev, stat.ino, stat.birthtimeNs].join(":"),
+  });
+}
+function abandoned(dir, target) {
+  const marker = path.join(dir, pending);
+  if (
+    !fs.lstatSync(dir).isDirectory() ||
+    fs.lstatSync(path.join(dir, ".complete"), { throwIfNoEntry: false })
+  )
+    return false;
+  const stat = fs.lstatSync(marker);
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > 512) return false;
+  const text = fs.readFileSync(marker, "utf8");
+  const { pid } = JSON.parse(text);
+  if (!Number.isSafeInteger(pid) || pid < 1 || text !== owner(dir, pid, target)) return false;
+  try {
+    process.kill(pid, 0); // Existence probe only. A reused PID also keeps the stage.
+    return false;
+  } catch (error) {
+    return error.code === "ESRCH";
+  }
+}
+function recover(parent, stage, files, target, protectedPaths, buf) {
+  if (!fs.lstatSync(parent).isDirectory()) return;
+  const candidates = fs
+    .readdirSync(parent, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter(
+      (name) =>
+        /^build-[a-zA-Z0-9]{6}$/.test(name) &&
+        path.join(parent, name) !== stage &&
+        fs.existsSync(path.join(parent, name, pending)),
+    );
+  if (!candidates.length) return;
+  const entries = new Map(files.map((e) => [path.normalize(safe(e.name)), e]));
+  const dirs = new Set();
+  for (const key of entries.keys()) {
+    for (let d = path.dirname(key); d !== "." && !dirs.has(d); d = path.dirname(d)) dirs.add(d);
+  }
+  for (const name of candidates) {
+    const dir = path.join(parent, name);
+    try {
+      if (!abandoned(dir, target)) continue;
+      const real = fs.realpathSync(dir);
+      if (
+        protectedPaths.some((file) => {
+          const rel = path.relative(real, fs.realpathSync(file));
+          return (
+            !rel || (!path.isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + path.sep))
+          );
+        })
+      )
+        continue;
+      const remove = [];
+      function inspect(folder) {
+        for (const part of fs.readdirSync(folder)) {
+          const file = path.join(folder, part);
+          const key = path.relative(dir, file);
+          if (key === pending) continue;
+          const stat = fs.lstatSync(file);
+          if (stat.isDirectory() && dirs.has(key)) {
+            if (!inspect(file)) return false;
+            remove.push([file, true]);
+          } else {
+            const e = entries.get(key);
+            if (
+              !e ||
+              !stat.isFile() ||
+              stat.nlink !== 1 ||
+              stat.size !== e.size ||
+              !matches(file, e, buf)
+            )
+              return false;
+            remove.push([file, false]);
+          }
+        }
+        return true;
+      }
+      if (!inspect(dir) || !abandoned(dir, target)) continue;
+      for (const [file, directory] of remove) {
+        if (directory) fs.rmdirSync(file);
+        else fs.unlinkSync(file);
+      }
+      fs.unlinkSync(path.join(dir, pending));
+      fs.rmdirSync(dir);
+    } catch {
+      // Unknown, locked or concurrently removed: recovery must never block retry.
+    }
+  }
+}
 // Stage beside the other installed builds. Never alter the running game or career data.
-function reuse(root, stage, files) {
+function reuse(root, stage, files, protectedPaths) {
   const buf = Buffer.allocUnsafe(256 * 1024),
     missing = [],
     dirs = new Set();
+  const target = hash(JSON.stringify(files));
+  const stamp = owner(stage, process.pid, target);
+  if (stamp) fs.writeFileSync(path.join(stage, pending), stamp, { flag: "wx" });
+  if (protectedPaths) {
+    try {
+      recover(path.dirname(stage), stage, files, target, [root, ...protectedPaths], buf);
+    } catch {
+      /* Recovery is best effort. */
+    }
+  }
   for (const e of files) {
     const src = path.join(root, safe(e.name)),
       dest = path.join(stage, e.name);
@@ -203,22 +314,32 @@ if (!isMainThread && workerData?.chaykaScan)
       ? differences(workerData.root, workerData.files)
       : workerData.stage === null
         ? estimate(workerData.root, workerData.files)
-        : reuse(workerData.root, workerData.stage, workerData.files),
+        : reuse(workerData.root, workerData.stage, workerData.files, workerData.protectedPaths),
   );
 function verifyFiles(root, files) {
   return scan(path.resolve(root), null, files, true);
 }
-function scan(root, stage, files, verifyOnly = false) {
+function scan(root, stage, files, verifyOnly = false, protectedPaths = []) {
   return new Promise((resolve, reject) => {
     const w = new Worker(__filename, {
-      workerData: { chaykaScan: true, root, stage, files, verifyOnly },
+      workerData: { chaykaScan: true, root, stage, files, verifyOnly, protectedPaths },
     });
     w.once("message", resolve);
     w.once("error", reject);
     w.once("exit", () => reject(Error("Scan stopped")));
   });
 }
-async function stageUpdate({ root, parent, files, version, range, approve, preview, progress }) {
+async function stageUpdate({
+  root,
+  parent,
+  files,
+  version,
+  range,
+  approve,
+  preview,
+  progress,
+  protectedPaths = [],
+}) {
   const totalBytes = (entries) => entries.reduce((s, e) => s + e.length, 0);
   const plan = preview ? await scan(root, null, files) : null;
   if (plan && !(await preview(plan.length, totalBytes(plan)))) return null;
@@ -226,7 +347,7 @@ async function stageUpdate({ root, parent, files, version, range, approve, previ
   const stage = fs.mkdtempSync(path.join(parent, "build-"));
   let complete = false;
   try {
-    const changed = await scan(root, stage, files);
+    const changed = await scan(root, stage, files, false, protectedPaths);
     const total = totalBytes(changed);
     const confirmed =
       plan && plan.length === changed.length && plan.every((e, i) => e.name === changed[i].name);
@@ -243,6 +364,7 @@ async function stageUpdate({ root, parent, files, version, range, approve, previ
     )
       throw Error("Wrong build");
     fs.writeFileSync(path.join(stage, ".complete"), "Project Chayka", { flag: "wx" });
+    fs.rmSync(path.join(stage, pending), { force: true });
     complete = true;
     return path.join(stage, exe);
   } finally {
