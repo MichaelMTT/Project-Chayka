@@ -1,0 +1,96 @@
+/* Keep the free-agent badge and the report together in the sticky name column. */
+#root .pro-results .fx-sheet tbody tr {
+  height: 4.6rem;
+}
+#root .pro-results .fx-sheet :is(td, th) {
+  padding-inline: 0.34rem;
+}
+#root .pro-results button.pro-summary,
+#root button.pro-detail {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 0.55rem;
+  padding: 0;
+  height: auto;
+  white-space: normal;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+#root .pro-results button.pro-summary:hover strong,
+#root button.pro-detail:hover strong {
+  text-decoration: underline;
+}
+.pro-face {
+  display: inline-grid;
+  position: relative;
+  flex: none;
+  place-items: center;
+  width: 3.85rem;
+  height: 3.85rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--club-field, #243b53);
+}
+#root .pro-face :is(.pro-crop, .fx-badge, .fx-face) {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+#root .pro-face .pro-crop,
+#root .pro-face .fx-face {
+  display: block;
+}
+#root .pro-face > small {
+  display: none;
+}
+#root .pro-face:has(canvas[data-drawn]) > small {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 0.03rem 0 0.18rem;
+  text-align: center;
+  font-size: 0.65rem;
+  line-height: 1.05;
+  color: white;
+  background: #0b1d30e8;
+}
+#root button.pro-detail {
+  font-size: 1.25rem;
+  line-height: 1.15;
+  margin-bottom: 0.45rem;
+  overflow-wrap: anywhere;
+}
+#root button.pro-detail .pro-face {
+  width: 4.8rem;
+  height: 4.8rem;
+}
+#root .pro-bio,
+#root .pro-seen {
+  display: grid;
+  gap: 0.16rem;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+#root .pro-bio strong {
+  font-size: 1.02rem;
+  font-weight: 700;
+  max-width: clamp(9rem, 13vw, 18rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#root .pro-results :is(.pro-bio, .pro-seen) small {
+  font-size: 0.83rem;
+  font-weight: 450;
+  color: inherit;
+  opacity: 0.88;
+}
