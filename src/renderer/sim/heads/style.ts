@@ -72,7 +72,7 @@ const reach: Partial<Record<Slider, number>> = {
   earsOut: 0.8,
 };
 
-export function drawn(look: Look, age: number, cloth: string, trim: string): Drawn {
+export function drawn(look: Look, age: number, cloth: string, trim: string, shirt?: string): Drawn {
   const shape: Record<string, number> = {};
   for (const k of Object.keys(sliders) as Slider[])
     if (k !== "build") shape[k] = (look[k] / 5) * (reach[k] ?? 1);
@@ -94,8 +94,10 @@ export function drawn(look: Look, age: number, cloth: string, trim: string): Dra
     beard: look.woman ? { length: [0, 0, 0, 0], shadow: 0 } : growths[look.beard],
     brow: brow[look.brow],
     wears: look.wears === "Suit" ? "suit" : "sweater",
-    cloth: look.wears === "Suit" ? "#22262e" : cloth,
-    trim: look.wears === "Suit" ? cloth : trim,
+    // The editor supplies team colours for its custom sweater and a club tie for its suit.
+    cloth: look.wears === "Suit" && !shirt ? "#22262e" : cloth,
+    trim: look.wears === "Suit" && !shirt ? cloth : trim,
+    shirt: look.wears === "Suit" ? (shirt ?? "#e5e9ef") : undefined,
     glasses: rims[look.glasses],
   };
 }
