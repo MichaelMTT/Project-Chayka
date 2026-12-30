@@ -1,3 +1,4 @@
+import { clubBoard, draftPriorities, needs, spotOf, type Need } from "./draftRoom.mts";
 import { settleConditions } from "./conditions.mts";
 import {
   clamp,
@@ -25,6 +26,7 @@ import {
   confidenceWord,
   cpuScouting,
   estimate,
+  firstConfidence,
   evenly,
   learningWord,
   lookDays,
@@ -262,9 +264,10 @@ function take(l: League, turn: Turn, p: Player) {
       turn.clubId,
     );
 }
-function clubsChoice(l: League, turn: Turn) {
+function clubsChoice(l: League, turn: Turn, table: Map<string, Need[]> | null) {
   const pool = prospects(l);
-  const own = roster(l, turn.clubId);
+  const own = table ? [] : roster(l, turn.clubId);
+  const priority = table ? draftPriorities(l, turn.clubId, table.get(turn.clubId)!) : null;
   const counts = { C: 0, W: 0, D: 0, G: 0 };
   for (const p of own) counts[group(p.position)]++;
   const legacy = legacyClass(l);
@@ -274,7 +277,7 @@ function clubsChoice(l: League, turn: Turn) {
   for (const p of pool) {
     // Every club has its own board.
     const g = group(p.position);
-    const thin = counts[g] < (g === "G" ? 2 : 5) ? 1.5 : 0;
+    let thin = counts[g] < (g === "G" ? 2 : 5) ? 1.5 : 0;
     let peak: number,
       now: number,
       extra = 0;
@@ -283,12 +286,14 @@ function clubsChoice(l: League, turn: Turn) {
       now = quality(p);
       extra = (noise(p.id + turn.clubId, 7) - 0.5) * 8;
     } else {
-      const view = estimate(l, p, `club:${turn.clubId}`, skill(p), cpuScouting.coverage, 1);
+      const rating = skill(p);
+      const view = estimate(l, p, `club:${turn.clubId}`, rating, cpuScouting.coverage, 1);
+      if (priority) thin = priority(spotOf(p), firstConfidence(rating, cpuScouting.coverage));
       peak = qualityOf(boundEstimate(view.peak));
       now = qualityOf(boundEstimate(view.now));
     }
     const v = peak * 0.62 + now * 0.38 + thin + extra - (g === "G" ? 3 : 0);
-    if (v > top) [best, top] = [p, v];
+    if (v > top || (priority && v === top && evenly(p.id, best.id) < 0)) [best, top] = [p, v];
   }
   return best;
 }
@@ -296,17 +301,22 @@ function clubsChoice(l: League, turn: Turn) {
 function assistantsChoice(l: League) {
   const [first] = listed(l);
   if (first) return l.players[first];
-  const legacy = legacyClass(l);
-  return prospects(l)
-    .map((p) => ({ p, rank: report(l, p).rank }))
-    .sort((a, b) => b.rank - a.rank || (legacy ? 0 : evenly(a.p.id, b.p.id)))[0].p;
+  return l.players[clubBoard(l)[0].id];
 }
 /** Other clubs pick until the user is on the clock or the draft is over. all also picks for the user. */
 export function runDraft(l: League, all = false): League {
   const n = structuredClone(l);
   if (!n.draft) throw Error("The draft is not open.");
+  // The scouting pool changes on every turn. The pre-draft roster does not.
+  let table: Map<string, Need[]> | null = null;
   for (let t = onClock(n); t && (all || t.clubId !== n.user); t = onClock(n))
-    take(n, t, t.clubId === n.user ? assistantsChoice(n) : clubsChoice(n, t));
+    take(
+      n,
+      t,
+      t.clubId === n.user
+        ? assistantsChoice(n)
+        : clubsChoice(n, t, legacyClass(n) ? null : (table ??= needs(n, "Media"))),
+    );
   return n;
 }
 /** One pick of another club */
@@ -315,7 +325,7 @@ export function nextPick(l: League): League {
   if (!t) throw Error("The draft is not open.");
   if (t.clubId === l.user) throw Error("You are on the clock.");
   const n = structuredClone(l);
-  take(n, t, clubsChoice(n, t));
+  take(n, t, clubsChoice(n, t, legacyClass(n) ? null : needs(n, "Media")));
   return n;
 }
 export function draftPlayer(l: League, playerId: string): League {

@@ -33,6 +33,7 @@ export type Drawn = Figure & {
   wears: "suit" | "sweater";
   cloth: string;
   trim: string;
+  shirt?: string;
   glasses?: string;
 };
 export type View = { width: number; height: number; close?: number };
@@ -276,7 +277,7 @@ export class HeadPainter {
     for (const q of parts)
       for (const n of [q.tex, q.tex2]) if (n) texs.set(n, await this.texture(n));
 
-    // framed like the photos: head in the middle, shoulders cut by the lower edge
+    // Aim just below the chin so both lapels stay visible beneath the face.
     const over = view.height >= 600 ? 1.5 : 1.65,
       W = Math.round(view.width * over),
       Hh = Math.round(view.height * over);
@@ -284,7 +285,7 @@ export class HeadPainter {
       this.canvas.width = W;
       this.canvas.height = Hh;
     }
-    const at: V3 = [0, middle[1] - 0.42, middle[2] - 0.75],
+    const at: V3 = [0, middle[1] - 0.62, middle[2] - 0.75],
       tilt = 0.02,
       far = 13 / (view.close ?? 1);
     const cam: V3 = [at[0], at[1] + Math.sin(tilt) * far, at[2] + Math.cos(tilt) * far];
@@ -342,7 +343,7 @@ export class HeadPainter {
       three("grey", [0.5, 0.49, 0.47]);
       three("tone", linear(d.tone));
       three("field", linear(q.kind === kind.glasses ? d.glasses! : d.cloth));
-      three("trim", linear(d.trim));
+      three("trim", linear(d.shirt ?? d.trim));
       three("tie", linear(d.trim));
       three("iris", linear(d.eye));
       gl.uniform1f(u("agemix"), mix);

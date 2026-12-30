@@ -195,7 +195,7 @@ void main(){
     bool tieIs=length(u-ta-tb*tl)<.0205-.004*tl&&g>.02;
     if(g<.14&&!tieIs)a=field*(.50+g*16.)*(.76+.43*ns(P.xy*vec2(190.,85.)));
     else if(tieIs){float st=smoothstep(.45,.55,fract((P.y+P.x*.9)*5.5));a=mix(tie*.8,mix(tie,vec3(.7),.45),st*.0+smoothstep(.80,.83,fract((P.y+P.x*.9)*4.)))*(.75+.25*smoothstep(0.,.012,.0205-length(u-ta-tb*tl)));r=.5;sp=.7;}
-    else a=vec3(.78,.8,.84)*(.52+.49*g)*(.93+.14*ns(P.xy*155.));
+    else a=trim*(.52+.49*g)*(.93+.14*ns(P.xy*155.));
     a*=.67+.33*smoothstep(0.,.65,abs(P.x));
     a*=1.+.087*sin((P.x+P.y)*255.)+.068*cos((P.x-P.y)*193.);
   }

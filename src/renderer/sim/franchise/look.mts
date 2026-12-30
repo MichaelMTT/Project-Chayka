@@ -135,7 +135,7 @@ const calm: Partial<Record<Slider, number>> = {
  * The look of an invented person. It follows from the key alone, so it is the same in every session,
  * needs no place in the save, and never moves the random numbers of a career.
  */
-export function lookOf(key: string, wears: Look["wears"] = "Team sweater"): Look {
+export function lookOf(key: string, wears: Look["wears"] = "Suit"): Look {
   const r = (n: number) => trait(key, 700 + n);
   // the middle of the range is more common than its ends
   const near = (n: number, most: number) => Math.round((r(n) + r(n + 40) - 1) * 5 * most);

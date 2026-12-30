@@ -14,8 +14,9 @@ export const sizes = {
   large: { width: 720, height: 480, keep: 16 },
 } as const;
 export type Size = keyof typeof sizes;
-/** The photos have the head a little larger than the painter's own view. */
-const close = 1.09;
+/** Keep the jacket and shoulders in the square centre of both portrait sizes. */
+const close = 0.94;
+const portraitVersion = "shoulders-v1";
 
 let worker: Worker | null = null,
   broken = false,
@@ -86,8 +87,9 @@ function ask(key: string, d: Drawn, view: View, tell: (b: ImageBitmap | null) =>
     if (!mine.tell.length && at >= 0) queue.splice(at, 1);
   };
 }
-const make = (p: Portrait) => drawn(p.look, p.age, p.field, p.trim);
-export const keyOf = (p: Portrait) => JSON.stringify([p.look, p.age, p.field, p.trim]);
+const make = (p: Portrait) => drawn(p.look, p.age, p.field, p.trim, p.shirt);
+export const keyOf = (p: Portrait) =>
+  JSON.stringify([portraitVersion, p.look, p.age, p.field, p.trim, p.shirt]);
 
 export function ready(key: string, size: Size) {
   const map = kept[size],

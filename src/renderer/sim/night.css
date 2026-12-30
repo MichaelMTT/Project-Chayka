@@ -572,7 +572,8 @@ html[data-match="yes"] #root .management .toolbar {
   font: 800 2rem/1 var(--bl-wide);
   letter-spacing: -0.03em;
 }
-.work.fx-page.fx-trades .fx-top h1 {
+.work.fx-page.fx-trades .fx-top h1,
+.work.fx-page.fx-scouting .fx-top h1 {
   line-height: 1.35;
 }
 .fx-page .fx-panel > h2 {
