@@ -24,7 +24,24 @@ export const offersTo = (l: League, playerId: string) =>
 
 const answers = ["accept", "counter", "insult", "ended"];
 const clauses = ["NMC", "NTC", "M-NTC"];
-const terms = (o: { salary?: unknown; years?: unknown; clause?: unknown }) =>
+export function validPay(o: { salary?: unknown; oneWay?: unknown; minorSalary?: unknown }) {
+  return (
+    (o.oneWay === undefined || o.oneWay === true) &&
+    (o.minorSalary === undefined ||
+      (!o.oneWay &&
+        Number.isSafeInteger(o.minorSalary) &&
+        Number(o.minorSalary) > 0 &&
+        Number(o.minorSalary) < Number(o.salary)))
+  );
+}
+const terms = (o: {
+  oneWay?: unknown;
+  minorSalary?: unknown;
+  salary?: unknown;
+  years?: unknown;
+  clause?: unknown;
+}) =>
+  validPay(o) &&
   Number.isFinite(o.salary) &&
   Number(o.salary) > 0 &&
   Number.isInteger(o.years) &&

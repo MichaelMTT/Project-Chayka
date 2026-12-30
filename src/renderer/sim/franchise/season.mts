@@ -88,7 +88,7 @@ import {
   entryDeal,
   firstDealAt,
   incomingOffer,
-  buried,
+  recallCost,
   type Kind,
   kindOf,
   payroll,
@@ -922,7 +922,7 @@ export function upkeep(l: League, clubId: string) {
         (p) =>
           plays(p, kind) &&
           available(l, p) &&
-          Math.min(hit(p), buried) <= Math.max(space, l.config.minimum),
+          recallCost(l, p) <= Math.max(space, l.config.minimum),
       )
       .sort((a, b) => quality(b) - quality(a))[0];
     if (up) {

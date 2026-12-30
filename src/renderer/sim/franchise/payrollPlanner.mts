@@ -74,8 +74,15 @@ function nextYear(l: League, year: number, path: Path) {
     if (!c || draftEntryStarts(p, year)) continue;
     if (--c.years === 0) {
       if (c.next) {
-        const { salary, years, clause } = c.next;
-        p.contract = { salary: Math.max(salary, l.config.minimum), years, clause, entry: false };
+        const { salary, years, clause, oneWay, minorSalary } = c.next;
+        p.contract = {
+          salary: Math.max(salary, l.config.minimum),
+          years,
+          clause,
+          oneWay,
+          minorSalary,
+          entry: false,
+        };
       } else {
         p.contract = null;
         p.status = p.clubId && ageOn(p.birth, `${year}-07-01`) < 27 ? "rights" : "free";

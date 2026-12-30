@@ -47,6 +47,8 @@ export type RosterFile = {
     potential?: number;
     ratings?: Partial<Ratings>;
     salary?: number;
+    minorSalary?: number;
+    oneWay?: true;
     years?: number;
     minors?: boolean;
     /** Clause this season. Roster files carry the list size, not the club identities. */
@@ -86,6 +88,8 @@ export const csvColumns = [
   "minors",
   "height",
   "weight",
+  "minorSalary",
+  "oneWay",
 ];
 
 export function parseCsv(text: string): string[][] {
@@ -156,6 +160,8 @@ function fromCsv(text: string, name: string): unknown {
       potential: n("potential"),
       ratings: Object.fromEntries(keys.filter((k) => at(k) !== undefined).map((k) => [k, n(k)])),
       salary: n("salary"),
+      minorSalary: n("minorsalary"),
+      oneWay: at("oneway") === undefined ? undefined : /^(1|yes|true|y)$/i.test(at("oneway")!),
       years: n("years"),
       minors: /^(1|yes|true|y)$/i.test(at("minors") ?? ""),
     };
@@ -299,6 +305,22 @@ export function readRosterFile(raw: string, filename: string): Checked {
     if (!birth) noBirth++;
     const salary = range(p?.salary, 0, 100_000_000, "salary"),
       years = range(p?.years, 1, 15, "years");
+    const minorSalary = p?.minorSalary,
+      oneWay = p?.oneWay;
+    if (
+      (oneWay !== undefined || minorSalary !== undefined) &&
+      (!p.club ||
+        p.rights ||
+        !salary ||
+        !years ||
+        (oneWay !== undefined && oneWay !== true) ||
+        (minorSalary !== undefined &&
+          (oneWay ||
+            !Number.isSafeInteger(minorSalary) ||
+            minorSalary < 35000 ||
+            minorSalary >= salary)))
+    )
+      bad(at + ": give an assigned contract and either oneWay or a positive lower minorSalary.");
     const supported = p?.clause && ["NMC", "NTC", "M-NTC"].includes(p.clause.kind);
     if (p?.clause && !supported) notes.push(`Row ${i + 1}, ${at}: unsupported clause omitted.`);
     if (p?.club && !p.rights && years && years > 8)
@@ -318,6 +340,8 @@ export function readRosterFile(raw: string, filename: string): Checked {
       potential,
       ratings,
       salary,
+      minorSalary,
+      oneWay,
       years,
       minors: !!p?.minors,
       clause:
@@ -437,6 +461,8 @@ export function leagueFromFile(config: Config, checked: Checked, userShort: stri
       const made = makeContract(l, p, ageOf(l, p), c);
       p.contract = {
         ...made,
+        ...(x.minorSalary !== undefined && { minorSalary: x.minorSalary }),
+        ...(x.oneWay && { oneWay: true as const }),
         salary: Math.max(c.minimum, x.salary ?? made.salary),
         years: Math.min(8, x.years ?? made.years),
         ...(x.clause && { clause: { ...x.clause } }),
@@ -525,6 +551,8 @@ export function rosterFileFrom(l: League): RosterFile {
           // A new career generates its own potential. Only a full save carries the hidden value.
           ratings: p.ratings,
           salary: p.contract?.salary,
+          ...(p.contract?.minorSalary && { minorSalary: p.contract.minorSalary }),
+          ...(p.contract?.oneWay && { oneWay: true as const }),
           years: p.contract?.years,
           clause: clause
             ? {

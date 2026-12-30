@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { clubName, clubOf, money, overall, seasonLabel } from "../franchise/core.mts";
 import { honours, type Moment } from "../franchise/moments.mts";
-import { payroll } from "../franchise/market.mts";
+import { payroll, payText } from "../franchise/market.mts";
 import { roleAt } from "../franchise/tradeRole.mts";
 import type { League } from "../franchise/types.mts";
 import { Feature, Figures } from "../ui/Feature";
@@ -68,6 +68,7 @@ export function Moments({ l, m }: { l: League; m: Moment }) {
     );
   }
   const role = roleAt(l, p, l.user).text;
+  const structure = payText((m.how === "stays" ? p.contract?.next : p.contract) ?? {});
   return (
     <main className="work fx-page fx-moment">
       <Feature
@@ -89,13 +90,14 @@ export function Moments({ l, m }: { l: League; m: Moment }) {
       >
         <Figures
           rows={[
-            ["A season", money(m.salary)],
+            ["NHL salary", money(m.salary)],
             [m.years > 1 ? "Years" : "Year", m.years],
             ["Overall", overall(p)],
             ["By rating", role === "Extra" ? "Affiliate" : role],
           ]}
         />
         <p>
+          {structure && <strong>{structure}. </strong>}
           {m.how === "stays"
             ? "The new contract starts when this one ends."
             : `You have ${money(payroll(l, l.user).space)} of cap space left.`}
