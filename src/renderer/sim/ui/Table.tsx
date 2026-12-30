@@ -43,6 +43,7 @@ export function Table<T>({
   wide,
   tight,
   keepPlayerOrder,
+  cut,
 }: {
   rows: T[];
   cols: Col<T>[];
@@ -52,6 +53,8 @@ export function Table<T>({
   selected?: (row: T) => boolean;
   empty?: string;
   label: string;
+  /** The last row above a line, such as the last place in the playoffs. Only in the first order. */
+  cut?: (row: T) => boolean;
   /** Many columns: the card only shows in a very wide window */
   wide?: boolean;
   /** Many short columns: less room between them, so a row fits beside the card */
@@ -110,6 +113,7 @@ export function Table<T>({
               key={id(r)}
               className={selected?.(r) ? "selected" : undefined}
               data-review-id={keepPlayerOrder ? id(r) : undefined}
+              data-cut={(!t.sort && cut?.(r)) || undefined}
               data-lit={(card && r === row) || undefined}
               data-opens={card ? true : undefined}
               onMouseEnter={card ? () => point(id(r)) : undefined}

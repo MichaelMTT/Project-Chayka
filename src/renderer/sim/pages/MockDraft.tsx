@@ -55,7 +55,7 @@ export function MockDraft({ l }: { l: League }) {
   if (!all.length) {
     const next = stages.map((s) => mockDays(l.season)[s]).find((d) => d > l.date);
     return (
-      <Panel title="Mock drafts">
+      <Panel title="Mock drafts" className="fx-fill">
         <Empty>
           {next && l.phase !== "Free agency"
             ? `Nobody has written a mock draft yet. The next ones come on ${shortDate(next)}.`

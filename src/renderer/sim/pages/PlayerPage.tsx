@@ -172,7 +172,7 @@ export function PlayerPage({ l, p }: { l: League; p: Player }) {
   if (p.estimatedRating) facts.push(["Starting ratings", "Estimated from age and roster role"]);
   if (p.contract?.openingHit !== undefined)
     facts.push([
-      "Dec 27, 2026",
+      "Real contract",
       p.contract.openingHit === 0
         ? "Simulated contract"
         : "PuckPedia $" +

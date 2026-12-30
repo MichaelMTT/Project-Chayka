@@ -26,7 +26,7 @@ body:has(.management) {
   min-height: 3.35rem;
   padding: 0 var(--workspace-gutter);
   overflow-x: auto;
-  background: #101010;
+  background: var(--boards);
   border: 0;
   border-bottom: 1px solid var(--workspace-divider);
 }
@@ -106,7 +106,7 @@ body:has(.management) {
   white-space: nowrap;
 }
 .management .quick {
-  background: #171717;
+  background: var(--boards);
   border-color: var(--workspace-divider);
 }
 .management .quick input {
@@ -145,8 +145,8 @@ body:has(.management) {
 .viewport-overview .clubHeader {
   background: linear-gradient(
     100deg,
-    color-mix(in srgb, var(--club-accent) 17%, #171717),
-    #101010 70%
+    color-mix(in srgb, var(--club-accent) 17%, var(--boards)),
+    var(--boards) 70%
   );
   border: 0;
   border-bottom: 1px solid var(--workspace-divider);
@@ -253,8 +253,8 @@ body:has(.management) {
   border-top: 2px solid var(--club-accent);
   background: linear-gradient(
     140deg,
-    color-mix(in srgb, var(--club-accent) 22%, #1a1a1a),
-    #111111 78%
+    color-mix(in srgb, var(--club-accent) 22%, var(--raised)),
+    var(--boards) 78%
   );
 }
 .data-preview h2 {
@@ -351,12 +351,12 @@ body:has(.management) {
   min-height: clamp(10rem, 32dvh, 27rem);
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--club-accent) 18%, #181818),
-    #101010 80%
+    color-mix(in srgb, var(--club-accent) 18%, var(--boards)),
+    var(--boards) 80%
   );
 }
 .studio-page .studio-destinations button:hover {
-  background: color-mix(in srgb, var(--club-accent) 18%, #1b1b1b);
+  background: color-mix(in srgb, var(--club-accent) 18%, var(--raised));
 }
 .studio-destination-icon {
   width: clamp(1.6rem, 4dvh, 4rem);
@@ -387,12 +387,12 @@ body:has(.management) {
 .online-connect {
   background: linear-gradient(
     130deg,
-    color-mix(in srgb, var(--club-accent) 12%, #171717),
+    color-mix(in srgb, var(--club-accent) 12%, var(--boards)),
     transparent 76%
   );
 }
 .roster-screen .line-preview-player[draggable="true"]:hover {
-  background: color-mix(in srgb, var(--club-accent) 11%, #161616);
+  background: color-mix(in srgb, var(--club-accent) 11%, var(--boards));
 }
 @media (max-width: 62rem) {
   .data-split {

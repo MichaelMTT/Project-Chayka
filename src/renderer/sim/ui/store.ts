@@ -2,6 +2,7 @@ import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
 import { engine, engineFor } from "../engine/registry.mts";
+import { alertsOf, type Alert } from "../franchise/alerts.mts";
 import { recapOf, type Recap } from "../franchise/recap.mts";
 import { recordWatched, advance, type Target } from "../franchise/season.mts";
 import { coached } from "../franchise/plans.mts";
@@ -79,6 +80,8 @@ type State = {
   recap: Recap | null;
   /** The user's choice on this computer, for every career */
   recaps: boolean;
+  /** What needs a word after time has passed. They leave by themselves, and nothing is saved. */
+  alerts: Alert[];
 };
 const recapKey = "project-chayka-recap";
 const wantsRecap = () => {
@@ -103,6 +106,7 @@ export const useFranchise = create<State>(() => ({
   open: null,
   recap: null,
   recaps: wantsRecap(),
+  alerts: [],
 }));
 const set = useFranchise.setState,
   get = useFranchise.getState;
@@ -119,6 +123,8 @@ export const teamKey = "Prospect club",
   clubKey = "League club",
   seriesKey = "Playoff series";
 export const closeRecap = () => set({ recap: null });
+export const dropAlert = (id: string) =>
+  set((s) => ({ alerts: s.alerts.filter((a) => a.id !== id) }));
 export function showRecaps(on: boolean) {
   set({ recaps: on });
   try {
@@ -128,6 +134,7 @@ export function showRecaps(on: boolean) {
   }
 }
 function recapped(before: League, after: League) {
+  set({ alerts: alertsOf(before, after) });
   if (get().league !== after) return;
   if (!get().recaps) {
     if (newSeriesOutcome(before, after)) set({ page: "Home", player: null, game: null, trail: [] });
@@ -451,7 +458,7 @@ export async function moveOn(target: Target) {
   const { league, busy } = get();
   if (!league || busy) return;
   stop = false;
-  set({ busy: "Simulating", error: "", note: "", recap: null });
+  set({ busy: "Simulating", error: "", note: "", recap: null, alerts: [] });
   const kept: Archive[] = [];
   let shown = 0;
   try {

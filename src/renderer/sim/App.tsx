@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Banknote,
+  Bell,
   CalendarDays,
   ChartNoAxesCombined,
   FastForward,
@@ -8,6 +9,8 @@ import {
   House,
   Inbox as InboxIcon,
   ListOrdered,
+  Play,
+  Save,
   Search,
   Settings2,
   Telescope,
@@ -16,12 +19,14 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { findPlayers } from "./ui/find";
+import { Alerts, Notices } from "./ui/Alerts";
 import { engine } from "./engine/registry.mts";
-import { clubName, clubOf, longDate } from "./franchise/core.mts";
-import { recordText } from "./franchise/records.mts";
-import { blocker, userGame } from "./franchise/season.mts";
+import { briefing } from "./franchise/briefing.mts";
+import { clubName, clubOf, longDate, overall } from "./franchise/core.mts";
+import { conferenceOf, recordText } from "./franchise/records.mts";
+import { blocker, nextUserGame, userGame } from "./franchise/season.mts";
 import type { League } from "./franchise/types.mts";
 import { MatchCentre } from "./match/MatchCentre";
 import { Analytics } from "./pages/Analytics";
@@ -44,7 +49,8 @@ import { StaffPage } from "./pages/StaffPage";
 import { Start } from "./pages/Start";
 import { Transactions } from "./pages/Transactions";
 import { rowOf } from "./pages/text";
-import { Crest } from "./ui/parts";
+import { Badge } from "./ui/PlayerCard";
+import { Crest, Rating } from "./ui/parts";
 import {
   askFirst,
   back,
@@ -78,6 +84,14 @@ const icons = {
   Owner: Handshake,
   Settings: Settings2,
 };
+/** The pages by what the user comes to do. A line separates the groups. */
+const groups: Page[][] = [
+  ["Home", "Inbox", "Calendar"],
+  ["Roster", "Contracts", "Staff"],
+  ["Transactions", "Scouting", "Draft"],
+  ["League", "Analytics"],
+  ["Finances", "Owner", "Settings"],
+];
 const views = {
   Home,
   Inbox,
@@ -115,6 +129,17 @@ export function App() {
     root.setProperty("--club-accent", club?.trim ?? "#d6d6da");
     root.setProperty("--club-field", club?.field ?? "#38383c");
   }, [club?.trim, club?.field]);
+  // The colours of the room follow the part of the season.
+  useEffect(() => {
+    document.documentElement.dataset.phase = l?.phase ?? "";
+    document.documentElement.dataset.match = open ? "yes" : "";
+  }, [l?.phase, !!open]);
+  // A good message leaves by itself. An error stays until it is read.
+  useEffect(() => {
+    if (!note || error) return;
+    const t = setTimeout(() => useFranchise.setState({ note: "" }), 6000);
+    return () => clearTimeout(t);
+  }, [note, error]);
   const View = views[page];
   const seen = l && game ? l.schedule.find((g) => g.id === game) : undefined;
   const recapped = !!recap && !trail.length && hasNews(recap);
@@ -131,7 +156,20 @@ export function App() {
   };
   return (
     <>
+      {l && !open && (
+        <button
+          className="fx-skip"
+          onClick={() => {
+            const main = document.querySelector<HTMLElement>(".fx-body main, .fx-body section");
+            main?.setAttribute("tabindex", "-1");
+            main?.focus();
+          }}
+        >
+          Skip to the page
+        </button>
+      )}
       <Bar l={l} locked={!!open} onLeave={exit} />
+      {l && !open && !busy && <Alerts l={l} />}
       {ask && (
         <div className="fx-message" role="alertdialog" aria-label={ask.text}>
           <span>{ask.text}</span>
@@ -202,56 +240,77 @@ export function App() {
 /** What Back leads to: a player, a game or a page */
 const placeOf = (l: League, to: ReturnType<typeof useFranchise.getState>["trail"][number]) =>
   to.player && l.players[to.player] ? l.players[to.player].name : to.game ? "the game" : to.page;
+const nth = (n: number) =>
+  n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
 function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeave: () => void }) {
   const { page, player, game, busy, open } = useFranchise();
   // A replay may come from another engine than the one new games use.
   const info = open?.match.engine ?? engine().info;
   const row = l && rowOf(l, l.user);
   const club = l && clubOf(l, l.user);
+  const unread = useMemo(() => l?.news.filter((n) => !n.read).length ?? 0, [l?.news]);
+  const week = useMemo(() => (l ? briefing(l) : null), [l]);
+  const decisions = week ? week.items.length + week.more : 0;
+  const place = useMemo(
+    () =>
+      l && club && row?.gp
+        ? conferenceOf(l, club.conference).findIndex((r) => r.clubId === l.user) + 1
+        : 0,
+    [l],
+  );
   return (
     <header className="management">
-      <nav aria-label="Main">
-        <div className="brand">
-          <i />
-          Project Chayka
-        </div>
-        {l &&
-          pages.map((name) => {
-            const Icon = icons[name];
-            return (
-              <button
-                key={name}
-                title={name}
-                aria-label={name}
-                aria-current={!locked && page === name && !player && !game ? "page" : undefined}
-                disabled={!!busy}
-                onClick={() => {
-                  if (locked) onLeave();
-                  if (!useFranchise.getState().open) go(name);
-                }}
-              >
-                <Icon size={18} />
-                <span>{name}</span>
-              </button>
-            );
-          })}
-      </nav>
+      {l && (
+        <nav aria-label="Main">
+          {groups.map((group) => (
+            <div key={group[0]}>
+              {group.map((name) => {
+                const Icon = icons[name];
+                const count = name === "Inbox" ? unread : 0;
+                return (
+                  <button
+                    key={name}
+                    title={count ? `${name}, ${count} unread` : name}
+                    aria-label={name}
+                    aria-current={!locked && page === name && !player && !game ? "page" : undefined}
+                    data-inside={(!locked && page === name) || undefined}
+                    disabled={!!busy}
+                    onClick={() => {
+                      if (locked) onLeave();
+                      if (!useFranchise.getState().open) go(name);
+                    }}
+                  >
+                    <Icon size={20} aria-hidden="true" />
+                    <span>{name}</span>
+                    {count > 0 && <i aria-hidden="true">{count > 99 ? "99+" : count}</i>}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      )}
       {l && club && row && !locked && (
         <div className="toolbar">
           <div className="club-wire" aria-label="Your club">
-            <Crest club={club} size={28} />
-            <strong>{clubName(club)}</strong>
-            <span>{recordText(row)}</span>
-            <b>{row.pts} PTS</b>
+            <Crest club={club} size={48} />
+            <div>
+              <strong>{clubName(club)}</strong>
+              <span>
+                <b>{recordText(row)}</b> {row.pts} points
+                {place > 0 && `, ${nth(place)} in the ${club.conference}`}
+              </span>
+            </div>
           </div>
-          <div className="crumb">
+          <div className="crumb" data-busy={!!busy || undefined}>
             <time dateTime={l.date}>{longDate(busy && /^\d/.test(busy) ? busy : l.date)}</time>
             <span>{l.phase}</span>
-            {info.preview && <Preview />}
           </div>
+          {info.preview && <Preview />}
           <Finder l={l} />
-          <button disabled={!!busy} onClick={saveNow} title="Save this career">
-            Save
+          <Notices l={l} decisions={decisions} icon={<Bell size={18} aria-hidden="true" />} />
+          <button className="fx-save" disabled={!!busy} onClick={saveNow} title="Save this career">
+            <Save size={16} aria-hidden="true" /> Save
           </button>
           <Advance l={l} />
         </div>
@@ -309,15 +368,17 @@ function Finder({ l }: { l: League }) {
           {found.length ? (
             found.map((p) => (
               <button key={p.id} onClick={() => choose(p.id)}>
-                {p.name}
+                <Badge l={l} p={p} />
+                <strong>{p.name}</strong>
                 <span>
                   {p.position},{" "}
                   {p.clubId
-                    ? clubOf(l, p.clubId).short
+                    ? clubName(clubOf(l, p.clubId))
                     : p.status === "pool"
                       ? `${l.season + 1} draft`
                       : "no club"}
                 </span>
+                {p.status !== "pool" && <Rating v={overall(p)} />}
               </button>
             ))
           ) : (
@@ -341,29 +402,37 @@ function Advance({ l }: { l: League }) {
   }, [busy, l]);
   const stop = blocker(l),
     today = userGame(l),
+    next = nextUserGame(l),
     // Over a week or more the assistant looks after the roster before each game.
     long = stop && (stop.page !== "Roster" || !!l.assistant?.off);
   if (busy)
     return (
       <div className="fx-advance">
-        <button className="primary" onClick={halt}>
+        <span className="fx-advance-next">Simulating</span>
+        <button className="primary" data-running onClick={halt}>
           Stop
         </button>
       </div>
     );
   return (
     <div className="fx-advance" title={stop?.text}>
+      {next && (
+        <span className="fx-advance-next">
+          {today ? "Tonight" : "Next"}
+          <Crest club={clubOf(l, next.home === l.user ? next.away : next.home)} size={30} />
+        </span>
+      )}
       {stop ? (
         <button className="primary" onClick={() => go(stop.page as Page)}>
           Open {stop.page}
         </button>
       ) : today ? (
         <button className="primary" onClick={() => void watchGame(today)}>
-          <CalendarDays size={16} /> Watch game
+          <Play size={18} aria-hidden="true" /> Watch game
         </button>
       ) : (
         <button className="primary" onClick={() => void moveOn("game")}>
-          <FastForward size={16} />{" "}
+          <FastForward size={18} aria-hidden="true" />{" "}
           {l.phase === "Regular season" || l.phase === "Playoffs" ? "Next game" : "Continue"}
         </button>
       )}

@@ -33,7 +33,8 @@ import { StageHero, StagePanel, Summer } from "../ui/SeasonStage";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { go, moveOn, openGame, openPlayer, useFranchise, watchGame, type Page } from "../ui/store";
 import { HomeInbox } from "./Inbox";
-import { Matchup, WhoToWatch } from "./Preview";
+import { RaceList } from "./Awards";
+import { Matchup } from "./Preview";
 import { ScenarioStatus } from "./Scenarios";
 import { finishText, otherColumns, outcome } from "../franchise/eras.mts";
 
@@ -114,7 +115,7 @@ export function Home({ l }: { l: League }) {
       )}
       <SeriesResult l={l} />
       <ScenarioStatus l={l} />
-      <Grid className="fx-home-grid" rows="auto auto minmax(0,1fr)">
+      <Grid className="fx-home-grid" rows="minmax(0,var(--hero)) auto minmax(0,1fr)">
         {quiet && (
           <StageHero
             l={l}
@@ -130,7 +131,7 @@ export function Home({ l }: { l: League }) {
           />
         )}
         {shown && (
-          <Matchup l={l} g={shown}>
+          <Matchup l={l} g={shown} faces>
             <strong>
               {today
                 ? "Tonight"
@@ -245,14 +246,6 @@ export function Home({ l }: { l: League }) {
         )}
         <HomeInbox l={l} />
         {stage === "Deadline" && panel}
-        {game && !quiet && stage !== "Deadline" && (
-          <Panel
-            title="Who to watch"
-            more={<button onClick={() => openGame(game.id)}>Preview</button>}
-          >
-            <WhoToWatch l={l} away={game.away} home={game.home} />
-          </Panel>
-        )}
         <Leaders l={l} stats={stats} own={[...skaters, ...goalies]} best={best} />
         <Panel
           className="fx-home-club"
@@ -339,9 +332,10 @@ function Leaders({
   own: { p: Player; s: SeasonLine }[];
   best: Player[];
 }) {
-  const [by, setBy] = useState<"Club" | "Points" | "Goals" | "Assists">("Club");
-  const count = { Points: points, Goals: (s: SeasonLine) => s.g, Assists: (s: SeasonLine) => s.a };
-  const value = by === "Club" ? points : count[by];
+  const [by, setBy] = useState<"Awards" | "Club" | "Points" | "Goals">(
+    l.phase === "Regular season" && Object.keys(stats).length ? "Awards" : "Club",
+  );
+  const value = by === "Goals" ? (s: SeasonLine) => s.g : points;
   const list =
     by === "Club"
       ? own.map((x) => x.p)
@@ -353,18 +347,24 @@ function Leaders({
   const top = list[0];
   return (
     <Panel
-      title="Leaders"
-      more={<button onClick={() => go("League", "Statistics")}>Statistics</button>}
+      title={by === "Awards" ? "Awards race" : "Leaders"}
+      more={
+        <button onClick={() => go("League", by === "Awards" ? "Awards" : "Statistics")}>
+          {by === "Awards" ? "All races" : "Statistics"}
+        </button>
+      }
     >
       <div className="fx-fill fx-leaders">
         <Tabs
           label="Leaders"
-          list={["Club", "Points", "Goals", "Assists"] as const}
+          list={["Awards", "Club", "Points", "Goals"] as const}
           names={{ Club: clubOf(l, l.user).short }}
           value={by}
           onChange={setBy}
         />
-        {top ? (
+        {by === "Awards" ? (
+          <RaceList l={l} />
+        ) : top ? (
           <>
             <Star l={l} p={top} s={stats[top.id]} />
             <PlayerList

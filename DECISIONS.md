@@ -4,6 +4,8 @@ Newest first. Add one when a choice would otherwise be questioned again.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-30 | The look is one last stylesheet, `night.css`, over the older ones | Rewriting every older rule at once would have hidden which change broke a page |
+| 2026-12-30 | Trades show a rank by overall at the other club, not a fit | No rule says yet how a player fits a system, and a guess would read as a trade value |
 | 2026-12-24 | Ratings calibration (BL-001) waits for 0.2 | Lineup ratings feed salaries, trades, growth and scoring. Moving them alone would break results already matched to real totals |
 | 2026-12-24 | The value model adds up to club results instead of using shift regression | Shifts are not stored in a career. Credit shares can be explained and checked today |
 | 2026-12-24 | A trade carries its roster moves and is judged on the league after it | Checking parts one by one caused BL-011 and BL-012 |

@@ -15,6 +15,7 @@ import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
 import { World } from "./World";
 import { Cup } from "./Cup";
+import { Awards } from "./Awards";
 import { History } from "./History";
 import { SeriesPage } from "./SeriesPage";
 
@@ -22,6 +23,7 @@ const tabs = [
   "Standings",
   "Playoffs",
   "Statistics",
+  "Awards",
   "Affiliates",
   "Prospects",
   "World juniors",
@@ -39,6 +41,7 @@ export function LeaguePage({ l }: { l: League }) {
       {tab === "Standings" && <Standings l={l} />}
       {tab === "Playoffs" && <Playoffs l={l} />}
       {tab === "Statistics" && <Leaders l={l} />}
+      {tab === "Awards" && <Awards l={l} />}
       {tab === "Affiliates" && <Affiliates l={l} />}
       {tab === "Prospects" && <World l={l} />}
       {tab === "World juniors" && <Cup l={l} />}
@@ -108,7 +111,7 @@ function Standings({ l }: { l: League }) {
       ? [""]
       : [...new Set(l.clubs.map((c) => (by === "Division" ? c.division : c.conference)))];
   // Two or four tables beside each other show what decides a place. The whole league shows the rest.
-  const less = by === "League" ? [] : ["gf", "ga", "home", "away", "pct"];
+  const less = by === "League" ? [] : ["gf", "ga", "home", "away", "pct", "rw"];
   const across = Math.min(2, names.length);
   return (
     <div className="fx-fill">
@@ -140,6 +143,7 @@ function Standings({ l }: { l: League }) {
                 .map((r, i) => ({ ...r, rank: i + 1 }))}
               id={(r) => r.clubId}
               selected={(r) => r.clubId === l.user}
+              cut={by === "Conference" ? (r) => r.rank === l.config.playoffClubs / 2 : undefined}
               cols={cols(l).filter((c) => !less.includes(c.key))}
             />
           </Panel>
@@ -198,6 +202,7 @@ function Bracket({ l }: { l: League }) {
       </div>
     );
   const total = Math.log2(l.config.playoffClubs);
+  const over = l.history.find((h) => h.year === l.season);
   return (
     <div className="fx-fill fx-bracket">
       {Array.from({ length: total }, (_, k) => k + 1).map((n) => {
@@ -236,6 +241,15 @@ function Bracket({ l }: { l: League }) {
           </section>
         );
       })}
+      {over && (
+        <button className="fx-bracket-cup" onClick={() => openClub(over.champion)}>
+          <Crest club={clubOf(l, over.champion)} size={64} />
+          <span>
+            <strong>{clubName(clubOf(l, over.champion))}</strong>
+            <small>Champions</small>
+          </span>
+        </button>
+      )}
     </div>
   );
 }

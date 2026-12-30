@@ -95,7 +95,7 @@ export function Owner({ l }: { l: League }) {
             {m && a ? (
               <Panel title="Owner agreement">
                 <p>
-                  {m.plan} for {m.years} seasons. {a.priority} comes first.
+                  {m.plan} for {m.years} seasons. First priority: {a.priority.toLowerCase()}.
                 </p>
                 <p>
                   Patience {a.patience}/3 · Ambition {a.ambition}/3 · Spending {a.spending}/3 ·

@@ -137,8 +137,8 @@
   padding: 0.36rem 0.75rem;
 }
 .fx-page button[aria-pressed="true"] {
-  background: #fff;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
 }
 
 .fx-club {
@@ -221,13 +221,13 @@
   padding: 0.5rem 0.95rem;
   border: 0;
   background: transparent;
-  color: #c9c9cd;
+  color: var(--bl-soft);
   font: 700 1.12rem/1.1 var(--bl-display);
 }
 .fx-page .fx-tabs button[aria-selected="true"],
 .mx .fx-tabs button[aria-selected="true"] {
-  background: #fff !important;
-  color: #000;
+  background: var(--pick) !important;
+  color: var(--pick-ink);
 }
 .fx-pick {
   display: inline-flex;
@@ -245,13 +245,13 @@
   display: inline-block;
   min-width: 1.95rem;
   padding: 0.08rem 0.3rem;
-  background: #2b2b2e;
-  color: #d4d4d8;
+  background: var(--glass);
+  color: var(--bl-soft);
   font: 700 1rem/1.25 var(--bl-display);
   text-align: center;
 }
 .fx-rating[data-band="1"] {
-  background: #3b3b40;
+  background: var(--glass);
   color: #fff;
 }
 .fx-rating[data-band="2"] {
@@ -394,11 +394,11 @@
   font-weight: 600;
 }
 .fx-table tr[data-mine] td {
-  background: #f3f3f4;
-  color: #000;
+  background: var(--mine);
+  color: var(--pick-ink);
 }
 .fx-table tr[data-mine] td .fx-muted {
-  color: #444;
+  color: var(--pick-muted);
 }
 .fx-table td:first-child .fx-rank {
   display: inline-block;
@@ -406,7 +406,7 @@
   color: var(--bl-muted);
 }
 .fx-table tr[data-mine] .fx-rank {
-  color: #444;
+  color: var(--pick-muted);
 }
 .fx-columns {
   display: grid;
@@ -443,7 +443,7 @@
   color: #f0c75e;
 }
 .fx-gifts dd[data-tier="2"] {
-  color: #d5d8de;
+  color: var(--bl-soft);
 }
 .fx-gifts dd[data-tier="1"] {
   color: #d39a6a;
@@ -662,8 +662,8 @@ ol.fx-list li:not(:has(*))::before {
   opacity: 1;
 }
 .fx-page .fx-strip button[data-now] {
-  background: #fff;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
 }
 .fx-strip span {
   display: flex;
@@ -677,7 +677,7 @@ ol.fx-list li:not(:has(*))::before {
   font-size: 0.8rem;
 }
 [data-now] time {
-  color: #444;
+  color: var(--pick-muted);
 }
 [data-outcome="W"]:not(.form-pips *) {
   color: #62d79d;
@@ -708,7 +708,7 @@ ol.fx-list li:not(:has(*))::before {
 }
 .fx-news strong,
 .fx-page .fx-news button {
-  color: #c9c9cd;
+  color: var(--bl-soft);
   font-weight: 600;
 }
 .fx-news [data-new] :is(strong, button) {
@@ -760,7 +760,7 @@ ol.fx-list li:not(:has(*))::before {
 .fx-page.fx-recap {
   padding-bottom: 1.2rem;
   border-bottom: 1px solid var(--bl-line);
-  background: #111113;
+  background: var(--boards);
 }
 .fx-recap .fx-head h2 {
   margin: 0;
@@ -802,8 +802,8 @@ ol.fx-list li:not(:has(*))::before {
 }
 .fx-count {
   padding: 0.05rem 0.45rem;
-  background: #fff;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
   font-size: 1rem;
 }
 
@@ -833,7 +833,7 @@ ol.fx-list li:not(:has(*))::before {
   text-align: left;
 }
 .fx-mail strong {
-  color: #c9c9cd;
+  color: var(--bl-soft);
   font-weight: 600;
 }
 .fx-mail [data-new] strong {
@@ -850,11 +850,11 @@ ol.fx-list li:not(:has(*))::before {
   background: #ffffff14;
 }
 .fx-page .fx-mail button[aria-current] {
-  background: #fff;
-  color: #38383c;
+  background: var(--pick);
+  color: var(--glass);
 }
 .fx-mail button[aria-current] strong {
-  color: #000;
+  color: var(--pick-ink);
 }
 .fx-letter {
   position: sticky;
@@ -1012,11 +1012,11 @@ ol.fx-list li:not(:has(*))::before {
   border-bottom: 1px solid var(--bl-line);
 }
 .fx-assets label:has(:checked) {
-  background: #f3f3f4;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
 }
 .fx-assets label:has(:checked) small {
-  color: #333;
+  color: var(--pick-muted);
 }
 .fx-assets label span {
   font-weight: 700;
@@ -1102,8 +1102,8 @@ ol.fx-list li:not(:has(*))::before {
   color: var(--bl-muted);
 }
 .fx-draft .fx-list li[data-mine] {
-  background: #f3f3f4;
-  color: #000;
+  background: var(--mine);
+  color: var(--pick-ink);
 }
 .fx-calendar {
   display: grid;
@@ -1138,11 +1138,11 @@ ol.fx-list li:not(:has(*))::before {
   text-align: left;
 }
 .fx-page .fx-month button[aria-pressed="true"] {
-  background: #fff;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
 }
 .fx-month button[aria-pressed="true"] strong {
-  color: #000 !important;
+  color: var(--pick-ink) !important;
 }
 .fx-month [data-today] > span {
   text-decoration: underline;
@@ -1225,7 +1225,7 @@ ol.fx-list li:not(:has(*))::before {
   align-items: center;
   gap: 1.6rem;
   padding: 1.1rem clamp(1rem, 2.4vw, 3rem);
-  background: linear-gradient(100deg, var(--field), #0b0b0c 72%);
+  background: linear-gradient(100deg, var(--field), var(--bl-base) 72%);
 }
 .fx-player h1 {
   margin-top: 0.2rem !important;
@@ -1608,7 +1608,7 @@ ol.fx-list li:not(:has(*))::before {
   gap: 0.35rem;
   width: max-content;
   padding: 0.7rem 1rem;
-  background: #161617;
+  background: var(--boards);
   border: 1px solid var(--bl-line);
 }
 .mx-layers label {
@@ -1756,11 +1756,11 @@ ol.fx-list li:not(:has(*))::before {
   line-height: 1.25;
 }
 .mx-now button[aria-pressed="true"] {
-  background: #fff;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
 }
 .mx-now button[aria-pressed="true"] small {
-  color: #3c3c40;
+  color: var(--glass);
 }
 .mx-rest {
   display: grid;
@@ -2036,11 +2036,11 @@ ol.fx-list li:not(:has(*))::before {
   font-weight: 500;
 }
 .mx-plays [data-type="goal"] button {
-  background: #f3f3f4;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
 }
 .mx-plays [data-type="goal"] :is(strong, em, span) {
-  color: #000;
+  color: var(--pick-ink);
   font-weight: 700;
 }
 .mx-versus-head {
@@ -2146,15 +2146,15 @@ ol.fx-list li:not(:has(*))::before {
   min-width: 0;
   padding: 0.35rem 0.55rem;
   border: 0;
-  background: #1a1a1c;
+  background: var(--raised);
   text-align: left;
 }
 .le-spot:hover {
-  background: #2a2a2c;
+  background: var(--glass);
 }
 .le .le-spot[aria-pressed="true"] {
-  background: #fff;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
 }
 .le-spot small {
   grid-column: 1/-1;
@@ -2162,7 +2162,7 @@ ol.fx-list li:not(:has(*))::before {
   font-size: 0.72rem;
 }
 .le-spot[aria-pressed="true"] small {
-  color: #444;
+  color: var(--pick-muted);
 }
 .le-spot span {
   overflow: hidden;
@@ -2185,17 +2185,17 @@ ol.fx-list li:not(:has(*))::before {
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 0.8rem;
-  background: #f3f3f4;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
 }
 .le-choose :is(select, button) {
-  background: #fff;
-  color: #000;
+  background: var(--pick);
+  color: var(--pick-ink);
   border-color: #777;
 }
 .le-choose option {
-  background: #fff !important;
-  color: #000 !important;
+  background: var(--pick) !important;
+  color: var(--pick-ink) !important;
 }
 .mx-panel .le {
   grid-template-columns: 1fr;
@@ -2527,7 +2527,7 @@ form.fx-talks {
   cursor: pointer;
 }
 .work .fx-stage .fx-sheet tr[data-lit]:not(.selected) td {
-  background: color-mix(in srgb, var(--bl-field, #38383c) 45%, #1a1a1c);
+  background: color-mix(in srgb, var(--bl-field, var(--glass)) 45%, var(--raised));
   color: #fff;
 }
 .fx-spot {
@@ -2538,7 +2538,7 @@ form.fx-talks {
   min-width: 0;
   padding-bottom: 0.9rem;
   border: 1px solid var(--bl-line);
-  background: #0b0b0c;
+  background: var(--bl-base);
 }
 .fx-spot > :not(.fx-spot-hero, .fx-spot-tiles) {
   margin-inline: 1rem;
@@ -2661,7 +2661,7 @@ form.fx-talks {
   font-weight: 700;
 }
 .fx-spot-gifts li[data-tier="2"] {
-  border-color: #d5d8de;
+  border-color: var(--bl-soft);
 }
 .fx-spot-gifts li[data-tier="3"] {
   border-color: #f0c75e;
@@ -2675,7 +2675,7 @@ form.fx-talks {
   background: #77777f;
 }
 .fx-page .fx-skills i i[data-band="1"] {
-  background: #a4a4ac;
+  background: var(--bl-muted);
 }
 .fx-page .fx-skills i i[data-band="2"] {
   background: #4d9ac4;
@@ -2699,7 +2699,7 @@ form.fx-talks {
   height: 2.75rem;
   overflow: hidden;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--spot, #34343a) 70%, #000);
+  background: color-mix(in srgb, var(--spot, var(--glass)) 70%, #000);
   color: #fff;
   font: 700 1rem/1 var(--bl-display);
 }
@@ -2792,11 +2792,11 @@ form.fx-talks {
   padding: 0 1rem 0 0.6rem;
   overflow: hidden;
   border: 0;
-  background: linear-gradient(100deg, var(--spot), #0b0b0c 85%);
+  background: linear-gradient(100deg, var(--spot), var(--bl-base) 85%);
   text-align: left;
 }
 .fx-page .fx-star:hover:not(:disabled) {
-  background: linear-gradient(100deg, var(--spot), #2a2a2d 85%);
+  background: linear-gradient(100deg, var(--spot), var(--glass) 85%);
 }
 .fx-page .fx-star .fx-face {
   flex: none;
@@ -2832,7 +2832,7 @@ form.fx-talks {
   display: block;
   min-height: 0;
   padding: 0;
-  background: #0b0b0c;
+  background: var(--bl-base);
   border: 1px solid var(--bl-line);
 }
 .fx-card-hero {
@@ -2845,7 +2845,7 @@ form.fx-talks {
   min-height: 14rem;
   padding: 0 clamp(1rem, 2.4vw, 3rem) 0 clamp(0.6rem, 1.4vw, 1.6rem);
   overflow: hidden;
-  background: linear-gradient(100deg, var(--spot) 18%, #0b0b0c 88%);
+  background: linear-gradient(100deg, var(--spot) 18%, var(--bl-base) 88%);
 }
 .fx-card-hero > .fx-crest {
   position: absolute;
@@ -2940,7 +2940,7 @@ form.fx-talks {
   stroke: #77777f;
 }
 .fx-ring [data-band="1"] {
-  stroke: #a4a4ac;
+  stroke: var(--bl-muted);
 }
 .fx-ring [data-band="2"] {
   stroke: #4d9ac4;

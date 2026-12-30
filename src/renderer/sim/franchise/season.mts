@@ -530,20 +530,32 @@ function settleSeries(l: League, game: Game) {
       name,
     );
 }
-/** Who gets the awards as things are. The playoff award needs a champion. */
-export function awardsNow(l: League, champion?: string) {
+export type AwardRace = {
+  name: string;
+  /** What decides it */
+  name2: string;
+  /** Best first. `score` decides the order, and `value` is what the page shows. */
+  list: { playerId: string; score: number; value: string }[];
+};
+/** Everyone in the running for each award as things are. The playoff award needs a champion. */
+export function awardRaces(l: League, champion?: string): AwardRace[] {
   const table = standings(l);
   const lines = Object.entries(l.stats).map(([id, s]) => ({ p: l.players[id], s }));
-  const best = (
+  type Entry = (typeof lines)[number];
+  const race = (
     name: string,
     name2: string,
-    list: typeof lines,
-    value: (x: (typeof lines)[number]) => number,
-    show: (v: number) => string,
-  ) => {
-    const top = list.sort((a, b) => value(b) - value(a))[0];
-    return top ? [{ name, name2, playerId: top.p.id, value: show(value(top)) }] : [];
-  };
+    list: Entry[],
+    score: (x: Entry) => number,
+    show: (x: Entry) => string,
+  ): AwardRace => ({
+    name,
+    name2,
+    list: list
+      .map((x) => ({ playerId: x.p.id, score: score(x), value: show(x) }))
+      .sort((a, b) => b.score - a.score),
+  });
+  const pointsText = (x: Entry) => points(x.s) + " points";
   const skaters = lines.filter((x) => x.p.position !== "G");
   const enough = l.config.games * 0.4;
   const rankOf = (id: string | null) => {
@@ -551,60 +563,59 @@ export function awardsNow(l: League, champion?: string) {
     return at < 0 ? table.length : at;
   };
   return [
-    ...best(
-      "Scoring champion",
-      "points",
-      [...skaters],
-      (x) => points(x.s),
-      (v) => v + " points",
-    ),
-    ...best(
+    race("Scoring champion", "points", skaters, (x) => points(x.s), pointsText),
+    race(
       "Top goal scorer",
       "goals",
-      [...skaters],
+      skaters,
       (x) => x.s.g,
-      (v) => v + " goals",
+      (x) => x.s.g + " goals",
     ),
-    ...best(
+    race(
       "Top defenseman",
       "points by a defenseman",
       skaters.filter((x) => group(x.p.position) === "D"),
       (x) => points(x.s),
-      (v) => v + " points",
+      pointsText,
     ),
-    ...best(
+    race(
       "Top goalie",
       "save percentage",
       lines.filter((x) => x.p.position === "G" && x.s.gp >= enough),
       (x) => savePct(x.s) ?? 0,
-      (v) => v.toFixed(3).slice(1),
+      (x) => (savePct(x.s) ?? 0).toFixed(3).slice(1),
     ),
-    ...best(
+    race(
       "Top rookie",
       "points, first season",
       skaters.filter((x) => !x.p.career.length && ageOf(l, x.p) <= 22),
       (x) => points(x.s),
-      (v) => v + " points",
+      pointsText,
     ),
     // Points, with more weight for doing it on a good club
-    ...best(
+    race(
       "Most valuable player",
       "points for a leading club",
-      [...skaters],
+      skaters,
       (x) => points(x.s) * (1.25 - rankOf(x.p.clubId) / l.clubs.length / 2),
-      () => "",
-    ).map((a) => ({ ...a, value: points(l.stats[a.playerId]) + " points" })),
-    ...best(
+      pointsText,
+    ),
+    race(
       "Playoff MVP",
       "playoff points for the champions",
       Object.entries(l.playoffStats)
         .map(([id, s]) => ({ p: l.players[id], s }))
         .filter((x) => champion && x.p?.clubId === champion && x.p.position !== "G"),
       (x) => points(x.s),
-      (v) => v + " points",
+      pointsText,
     ),
   ];
 }
+/** Who gets the awards as things are */
+export const awardsNow = (l: League, champion?: string) =>
+  awardRaces(l, champion).flatMap(({ name, name2, list: [top] }) =>
+    top ? [{ name, name2, playerId: top.playerId, value: top.value }] : [],
+  );
 function closeSeason(l: League, champion: string, final: Series) {
   settleConditions(l, "season");
   reviewSeason(l, champion);

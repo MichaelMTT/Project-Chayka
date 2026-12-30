@@ -41,6 +41,12 @@ function Picture({
     />
   );
 }
+/** The address of a club's logo in the folder, for a canvas */
+export function useLogo(name: string, size: number) {
+  const { art, turn } = useArt();
+  const file = art?.logos.get(plain(name));
+  return file && pictureUrl(file, size, turn);
+}
 export function Crest({ club, size = 28 }: { club: Look; size?: number }) {
   const art = useArt((s) => s.art);
   const name = club.name ?? (club.city ?? "") + (club.nickname ?? "");

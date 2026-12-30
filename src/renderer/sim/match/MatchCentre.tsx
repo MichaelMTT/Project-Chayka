@@ -21,7 +21,7 @@ import { isShot, skaters } from "../analytics/derive.mts";
 import { finalPeriods } from "../franchise/recap.mts";
 import { decisionGoal } from "../franchise/decisionGoal.mts";
 import { clock, percent, savePct, share } from "../franchise/records.mts";
-import { Crest, Empty, Energy, Face, Pick, Tabs, Versus } from "../ui/parts";
+import { Crest, Empty, Energy, Face, Pick, Tabs, Versus, useLogo } from "../ui/parts";
 import { useFranchise } from "../ui/store";
 import { Bench } from "./Bench";
 import { changesOf, say, sheetNow, unitOn } from "./orders.mts";
@@ -60,6 +60,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
   /** The change whose numbers are open. Null is the newest. */
   const [chosen, setChosen] = useState<number | null>(null);
   const { setup } = match;
+  const logo = useLogo(setup.teams[0].name, 240);
   const change = (v: Partial<View>) => {
     const next = { ...view, ...v };
     setView(next);
@@ -103,6 +104,10 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
     return () => window.removeEventListener("keydown", key);
   });
   const final = match.over && !match.replay;
+  // The coach has nothing left to change, so the numbers of the game take that place.
+  useEffect(() => {
+    if (final) setTab((t) => (t === "Coach" || t === "Bench" ? "Box score" : t));
+  }, [final]);
   const [home, away] = setup.teams;
   const possession = shot?.frame.possession;
   const now = shot?.frame ?? state;
@@ -163,7 +168,7 @@ export function MatchCentre({ match, title, side, onBack, onFinish }: Props) {
       <div className="mx-body">
         <section className="mx-stage">
           <div className="mx-rink">
-            <Rink match={match} view={view} />
+            <Rink match={match} view={view} logo={logo} />
             {match.replay && <div className="mx-tag">Replay</div>}
             {match.waiting && <div className="mx-tag">Simulating</div>}
             <EventCard events={events} setup={setup} match={match} />
@@ -449,7 +454,7 @@ export function EventCard({
       role={replay ? undefined : "status"}
       aria-atomic="true"
     >
-      {player && face(player, 48)}
+      {player && face(player, 200)}
       <strong>{action}</strong>
       <div className="mx-event-player">
         <b>

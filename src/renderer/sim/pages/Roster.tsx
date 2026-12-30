@@ -92,11 +92,16 @@ function Affiliate({ l }: { l: League }) {
         </button>
         {editing && <button onClick={() => act((n) => setAffiliateLines(n))}>Best lines</button>}
         <span>
-          {record.w} W · {record.l} L · {record.otl} OT
-          {record.t !== undefined && ` · ${record.t} T`} · {record.pts} pts
+          <b>
+            {[record.w, record.l, ...(record.t === undefined ? [] : [record.t]), record.otl].join(
+              "-",
+            )}
+          </b>
+          , {record.pts} points
         </span>
         <span className="fx-muted">
-          {signed.length} available · {fill} tryouts dressed
+          {signed.length} available
+          {fill > 0 && `, ${fill} ${fill === 1 ? "tryout" : "tryouts"} dressed`}
         </span>
       </div>
       {missing && (
@@ -306,7 +311,10 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
   const ratingsView = useFranchise((s) => s.tab[view] === "yes");
   const kind = ratingsView ? "Ratings" : pos.value === "G" ? "Goalies" : "Skaters";
   type Row = { p: Player; s: League["stats"][string] | undefined };
-  const rows: Row[] = list.map((p) => ({ p, s: l.stats[p.id] }));
+  const rows: Row[] = list.map((p) => ({
+    p,
+    s: (minors ? l.affiliate?.stats : l.stats)?.[p.id],
+  }));
   const move: Col<Row> = {
     key: "move",
     label: "",
@@ -424,7 +432,10 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
           ...basicCols<Row>(l),
           ...(kind === "Ratings"
             ? [
-                ...ratings,
+                // A goalie is not judged by shots or faceoffs.
+                ...ratings.filter(
+                  (c) => pos.value !== "G" || ["goaltending", "skating", "puck"].includes(c.key),
+                ),
                 {
                   key: "gifts",
                   label: "Abilities",
