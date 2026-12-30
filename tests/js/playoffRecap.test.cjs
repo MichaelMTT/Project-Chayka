@@ -65,3 +65,18 @@ test("#201 a roster move cannot transfer points or change the scorer's playoff c
   assert.equal(l.players[winner].clubId, h.runnerUp);
   assert.deepEqual(playoffScorers(l, { ...h, year: h.year - 1 }), []);
 });
+
+test("#201 saved MVP criteria preserve legacy rules and acknowledge missing data", async () => {
+  const { playoffMvpRule } = await import("../../src/renderer/sim/franchise/playoffRecap.mts");
+  assert.equal(
+    playoffMvpRule("playoff points for the champions, then goals, then player ID"),
+    "Most playoff points by a skater on the winning team, then goals, then player ID.",
+  );
+  assert.equal(
+    playoffMvpRule("playoff points for the champions"),
+    "Playoff points among players on the winning team.",
+  );
+  assert.equal(playoffMvpRule("  Saved historical rule.  "), "Saved historical rule.");
+  assert.equal(playoffMvpRule("   "), "Selection criteria unavailable");
+  assert.equal(playoffMvpRule(), "Selection criteria unavailable");
+});
