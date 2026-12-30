@@ -1,4 +1,5 @@
 import { ageOf, clamp, group } from "./core.mts";
+import { isYou, pasts } from "./coach.mts";
 import { trait } from "./form.mts";
 import type { League, Player, Staff, StaffRole } from "./types.mts";
 
@@ -26,6 +27,7 @@ export const STAND_IN = 45;
 
 export type Special = { strong: Area; weak: Area };
 export function specialOf(l: League, s: Staff): Special {
+  if (isYou(s) && l.coach) return pasts[l.coach.past];
   const list = areasOf(s.role),
     key = `${l.config.seed} ${s.id}`;
   const strong = Math.floor(trait(key, 120) * list.length);

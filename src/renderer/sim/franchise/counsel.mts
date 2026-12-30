@@ -1,4 +1,5 @@
-﻿import type { Lines } from "../engine/contract.mts";
+﻿import { isYou } from "./coach.mts";
+import type { Lines } from "../engine/contract.mts";
 import { fitForLineup, lineupSpot } from "./advice.mts";
 import type { BriefingItem } from "./briefing.mts";
 import { ageOf, clubOf, healthy, overall, quality, roster } from "./core.mts";
@@ -11,7 +12,10 @@ import type { Deal, League, Player, Staff, StaffRole } from "./types.mts";
 export type Opinion = { role: StaffRole; staff?: Staff; yes?: boolean; text: string };
 
 function opinion(l: League, role: StaffRole, view: () => { yes?: boolean; text: string }): Opinion {
-  const staff = l.staff.find((s) => s.clubId === l.user && s.role === role);
+  const at = (post: StaffRole) => l.staff.find((s) => s.clubId === l.user && s.role === post);
+  let staff = at(role);
+  // Nobody asks themselves. The assistant speaks up when the user is the head coach.
+  if (staff && isYou(staff)) staff = at((role = "Assistant coach"));
   return staff ? { role, staff, ...view() } : { role, text: "" };
 }
 

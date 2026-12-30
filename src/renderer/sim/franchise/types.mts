@@ -1,3 +1,4 @@
+import type { Coach } from "./coach.mts";
 import type {
   Ability,
   EngineInfo,
@@ -112,6 +113,10 @@ export type Player = {
   position: Position;
   alternate?: Position;
   estimatedRating?: boolean;
+  /** Came with the roster, so a drawn face would pretend to be a real person. Left out for the invented. */
+  real?: true;
+  /** Import supplied no birthday. The estimate is only for age calculations. */
+  estimatedBirth?: true;
   height?: number;
   weight?: number;
   shoots: "L" | "R";
@@ -201,6 +206,8 @@ export type Staff = {
   former?: boolean;
   /** The retired player they used to be, from secondCareers.mts */
   playerId?: string;
+  /** Carries the name of a real coach */
+  real?: true;
 };
 /** Starts asked of the first goalie in 82 games. With "own" the user's lines decide every game. */
 export type Workload = 45 | 55 | 62 | "own";
@@ -607,6 +614,8 @@ export type League = {
   /** Only in the view of the AHL that affiliate.mts makes. Never saved. */
   level?: "AHL";
   id: string;
+  /** The user as a person, from coach.mts. Left out until they make one. */
+  coach?: Coach;
   config: Config;
   /** Where the roster came from */
   source: { kind: "original" | "import"; label: string; statement?: string };

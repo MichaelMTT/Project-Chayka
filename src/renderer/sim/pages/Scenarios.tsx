@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   ageOf,
   averageOverall,
@@ -21,7 +21,6 @@ import type { Config, League } from "../franchise/types.mts";
 import { Grid, Panel } from "../ui/Layout";
 import { PlayerList } from "../ui/PlayerCard";
 import { Crest } from "../ui/parts";
-import { enter, useFranchise } from "../ui/store";
 
 export const ownRules = "Your own rules";
 /** The choices at the top of New career */
@@ -32,15 +31,15 @@ export function ScenarioStart({
   name,
   config,
   make,
-  onBack,
+  onLeague,
 }: {
   name: string;
   config: Config;
   make: (config: Config, user?: string) => League;
-  onBack: () => void;
+  /** The league it makes, or null when it cannot be made */
+  onLeague: (l: League | null) => void;
 }) {
   const s = scenarios.find((x) => x.name === name)!;
-  const busy = useFranchise((x) => x.busy);
   const { l, error } = useMemo(() => {
     try {
       return { l: startScenario(s.id, config, make), error: "" };
@@ -49,6 +48,7 @@ export function ScenarioStart({
     }
     // `make` is new on each render and follows from the league it makes.
   }, [s, config]);
+  useEffect(() => onLeague(l), [l]);
   const own = l && roster(l, l.user);
   return (
     <Grid cols="minmax(0,1.2fr) minmax(0,1fr)" className="fx-scenario">
@@ -96,12 +96,6 @@ export function ScenarioStart({
             {error}
           </p>
         )}
-        <div className="fx-actions">
-          <button className="primary" disabled={!l || !!busy} onClick={() => l && enter(l)}>
-            Start career
-          </button>
-          <button onClick={onBack}>Back</button>
-        </div>
       </Panel>
       <Panel title="Best players of the club">
         {l && own && (

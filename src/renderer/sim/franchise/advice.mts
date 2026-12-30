@@ -1,3 +1,4 @@
+import { isYou } from "./coach.mts";
 import { iceShares, minutesOf } from "../../engine/minutes.mts";
 import type { Lines } from "../engine/contract.mts";
 import { addDays, ageOf, available, clubOf, healthy, overall, roster } from "./core.mts";
@@ -228,7 +229,7 @@ export function recallAdvice(l: League, playerId: string): Advice[] {
   const p = l.players[playerId];
   if (p?.clubId !== l.user || p.status !== "minors") return [];
   const staff = advisers(p).flatMap(
-    (role) => l.staff.find((s) => s.clubId === l.user && s.role === role) ?? [],
+    (role) => l.staff.find((s) => s.clubId === l.user && s.role === role && !isYou(s)) ?? [],
   );
   if (!available(l, p)) {
     const m = medical(l, p);
