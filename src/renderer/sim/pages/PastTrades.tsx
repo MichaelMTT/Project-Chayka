@@ -1,3 +1,4 @@
+import { clubTradeReports } from "../franchise/clubHistory.mts";
 import { useState } from "react";
 import { clubName, clubOf, money, overall, seasonLabel, shortDate } from "../franchise/core.mts";
 import {
@@ -21,7 +22,7 @@ const fullDate = (d: string) => `${shortDate(d)} ${d.slice(0, 4)}`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** The user's trades: what was known then, and what came of it */
 export function PastTrades({ l }: { l: League }) {
-  const all = l.pastTrades ?? [];
+  const all = clubTradeReports(l);
   const [id, setId] = useState("");
   if (!all.length)
     return (
@@ -66,7 +67,7 @@ export function PastTrades({ l }: { l: League }) {
           },
         ]}
       />
-      <Detail key={chosen.id} l={l} t={chosen} />
+      <Detail key={JSON.stringify([l.id, l.user, chosen.id])} l={l} t={chosen} />
     </Grid>
   );
 }
@@ -79,7 +80,6 @@ function Detail({ l, t }: { l: League; t: PastTrade }) {
     <Panel title={`${fullDate(t.date)}, trade with ${clubName(clubOf(l, t.clubs[1]))}`}>
       <div className="fx-mocknotes" tabIndex={0} role="group" aria-label="The trade">
         <p>
-          {t.clubs[0] !== l.user && `You ran ${clubName(clubOf(l, t.clubs[0]))}. `}
           {t.place && `You were number ${t.place} in the league that day. `}
           {ready
             ? `Since then, playoffs included, the players you got have ${plural(got.points, "point")} in ${plural(got.gp, "game")}, and those you gave ${plural(gave.points, "point")} in ${plural(gave.gp, "game")}.`
@@ -115,7 +115,10 @@ function Note({ l, t }: { l: League; t: PastTrade }) {
       className="fx-actions"
       onSubmit={(e) => {
         e.preventDefault();
-        act((x) => noteTrade(x, t.id, text), "Reason saved.");
+        act((x) => {
+          if (x !== l) throw Error("Reopen this report before saving a note.");
+          return noteTrade(x, t.id, text);
+        }, "Reason saved.");
       }}
     >
       <label className="fx-tradenote">
