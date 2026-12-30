@@ -622,7 +622,10 @@ export function awardRaces(l: League, champion?: string): AwardRace[] {
       "playoff points for the champions, then goals, then player ID",
       Object.entries(l.playoffStats)
         .map(([id, s]) => ({ p: l.players[id], s }))
-        .filter((x) => champion && x.p?.clubId === champion && x.p.position !== "G" && x.s.gp > 0)
+        // A later roster move cannot transfer a playoff line to the new club.
+        .filter(
+          (x) => champion && x.s.clubId === champion && x.p && x.p.position !== "G" && x.s.gp > 0,
+        )
         // The stable points sort in race preserves this order on ties, even after a save
         // round trip. Compare IDs directly so the result never depends on the locale.
         .sort((a, b) => b.s.g - a.s.g || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0)),
