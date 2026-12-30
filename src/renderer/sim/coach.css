@@ -1,4 +1,4 @@
-/* The coach creator and the steps of a new career */
+/* The GM editor and the steps of a new career */
 .nc-steps {
   display: flex;
   gap: 0.35rem;
@@ -166,6 +166,8 @@
   min-height: 0;
 }
 .ce-head canvas {
+  object-fit: contain;
+  object-position: center bottom;
   width: 100%;
   height: 100%;
   display: block;
