@@ -109,6 +109,12 @@ export type Vow = {
   /** The warning cleared, but fewer than eight games remain in the new sample. */
   recovered?: true;
 };
+export type InjuryEpisode = {
+  description: string;
+  until: string;
+  days?: number;
+  slipped?: boolean;
+};
 export type Player = {
   id: string;
   name: string;
@@ -136,7 +142,9 @@ export type Player = {
   status: "club" | "minors" | "rights" | "free" | "pool" | "retired";
   contract: Contract | null;
   /** `days` is what was expected at first. `slipped` is set when the date has moved once. */
-  injury: { description: string; until: string; days?: number; slipped?: boolean } | null;
+  injury: (InjuryEpisode & { overlapping?: InjuryEpisode[] }) | null;
+  /** The club following medical updates and the report it last reviewed. Never changes eligibility. */
+  recoveryWatch?: { clubId: string; checked: string; window: [string, string] };
   /** Days of this regular season lost to injury, until the next camp */
   away?: number;
   /** Club games still to sit out */
@@ -260,6 +268,8 @@ export type Club = {
   recentIce?: Record<string, number[]>;
   /** Left out means the assistant decides */
   workload?: Workload;
+  /** Explicit NHL goalie-coach permission for back-to-backs with the listed starter. */
+  goalieRest?: true;
   /** The user's choice for one game */
   start?: { game: string; id: string };
   plan: "Contending" | "Building" | "Rebuilding";

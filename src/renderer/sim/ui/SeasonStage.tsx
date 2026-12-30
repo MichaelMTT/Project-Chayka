@@ -1,3 +1,4 @@
+import { offersForClub } from "../franchise/agenda.mts";
 import type { CSSProperties, ReactNode } from "react";
 import {
   clubName,
@@ -289,7 +290,7 @@ export function StagePanel({
     );
   }
   if (stage === "Deadline") {
-    const n = l.offers.length;
+    const n = offersForClub(l).length;
     return (
       <Panel
         title="Trade deadline"

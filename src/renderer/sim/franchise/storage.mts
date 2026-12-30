@@ -412,11 +412,48 @@ export function checkLeague(v: unknown): League {
   )
     fail("The days a player was hurt are damaged.");
   if (
+    Object.values(l.players).some((p) => {
+      const watch = p?.recoveryWatch;
+      return (
+        watch !== undefined &&
+        (!isRecord(watch) ||
+          typeof watch.clubId !== "string" ||
+          !l.clubs.some((c) => c.id === watch.clubId) ||
+          !validDate(watch.checked) ||
+          watch.checked > l.date ||
+          !Array.isArray(watch.window) ||
+          watch.window.length !== 2 ||
+          !watch.window.every(validDate) ||
+          watch.window[0] > watch.window[1])
+      );
+    })
+  )
+    fail("A medical follow-up is damaged.");
+  if (
     Object.values(l.players).some(
       (p) => p?.plan !== undefined && !validPlan(l, p, isRecord, validDate),
     )
   )
     fail("A development plan is damaged.");
+  for (const p of Object.values(l.players)) {
+    const injury = p?.injury;
+    if (!injury || injury.overlapping === undefined) continue;
+    if (
+      !Array.isArray(injury.overlapping) ||
+      [injury, ...injury.overlapping].some(
+        (x) =>
+          !isRecord(x) ||
+          typeof x.description !== "string" ||
+          !x.description.trim() ||
+          !validDate(x.until) ||
+          x.until > injury.until ||
+          (x.days !== undefined && (!Number.isSafeInteger(x.days) || x.days < 1)) ||
+          (x.slipped !== undefined && typeof x.slipped !== "boolean") ||
+          (x !== injury && "overlapping" in x),
+      )
+    )
+      fail("A player's overlapping injuries are damaged.");
+  }
   const { views, drafted, peaks, mocks, secondOpinionScout, secondOpinionActivity } = l.scouting;
   if (
     secondOpinionScout !== undefined &&
@@ -478,6 +515,8 @@ export function checkLeague(v: unknown): League {
     if (c.workload !== undefined && ![45, 55, 62, "own"].includes(c.workload))
       fail("A goalie workload is damaged.");
   for (const c of l.clubs) {
+    if (c.goalieRest !== undefined && (c.goalieRest !== true || c.workload !== "own"))
+      fail("A goalie coach permission is damaged.");
     const wrong = iceProblem(c.iceTime);
     if (wrong) fail(wrong);
   }

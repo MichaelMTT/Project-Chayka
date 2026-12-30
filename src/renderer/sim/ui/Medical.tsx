@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { mainOf } from "../franchise/affiliate.mts";
-import { healthy, shortDate } from "../franchise/core.mts";
+import { available, healthy, shortDate } from "../franchise/core.mts";
 import { medical, talk, windowText, type Medical, type Opinion } from "../franchise/medical.mts";
+import { recoveryStatus, setRecoveryWatch } from "../franchise/recoveryWatch.mts";
+import { restPreview } from "../franchise/restPreview.mts";
 import { specialOf } from "../franchise/specialities.mts";
 import { ratingOf } from "../franchise/staff.mts";
 import type { League, Player, Staff } from "../franchise/types.mts";
@@ -9,7 +11,7 @@ import { basicCols, clubCol, nameCol } from "./bits";
 import { Grid, Panel } from "./Layout";
 import { Badge } from "./PlayerCard";
 import { Empty } from "./parts";
-import { openPlayer, setLevel } from "./store";
+import { act, openPlayer, setLevel } from "./store";
 import { Table } from "./Table";
 
 type Row = { p: Player; m: Medical };
@@ -24,8 +26,84 @@ const note = (l: League, s: Staff) => {
       ? ", weak at estimates"
       : "";
 };
+const units = {
+  forwards: "Forward line",
+  defence: "Defensive pair",
+  powerPlay: "Power play unit",
+  penaltyKill: "Penalty kill unit",
+  extra: "Extra attacker unit",
+};
+
+function BenchCoverage({ shown, playerId }: { shown: League; playerId: string }) {
+  const preview = restPreview(shown, playerId);
+  if (!preview) return null;
+  if (preview.problems.length) return <p className="fx-muted">{preview.problems[0]}</p>;
+  return (
+    <section aria-label="Current lineup cover">
+      <h4>Current lineup cover</h4>
+      {preview.goalies.length > 0 ? (
+        <p>
+          Available goalie pair: {preview.goalies.map((id) => shown.players[id].name).join(" and ")}
+        </p>
+      ) : preview.cover.length > 0 ? (
+        <ul>
+          {preview.cover.map(({ unit, row, slot, playerId: id }) => (
+            <li key={unit + row + ":" + slot}>
+              {units[unit]}
+              {unit !== "extra" && " " + (row + 1)},{" "}
+              {unit === "forwards"
+                ? ["LW", "C", "RW"][slot]
+                : unit === "defence"
+                  ? ["LD", "RD"][slot]
+                  : "spot " + (slot + 1)}{" "}
+              — {shown.players[id].name}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>The current lineup has no recorded spot for this player.</p>
+      )}
+    </section>
+  );
+}
+
+function Recovered({ l, farm }: { l: League; farm: boolean }) {
+  const bench = farm ? "minors" : "club";
+  const players = Object.values(l.players).filter(
+    (p) => p.status === bench && recoveryStatus(l, p) === "recovered",
+  );
+  if (!players.length) return null;
+  return (
+    <section aria-label="Recovery updates">
+      <h4>Recovery updates</h4>
+      <ul className="fx-minis">
+        {players.map((p) => (
+          <li key={p.id}>
+            <button onClick={() => openPlayer(p.id)}>
+              <span>
+                <strong>{p.name}</strong>
+                <small>
+                  {available(l, p)
+                    ? "Recovered and available"
+                    : "Recovered, other roster restrictions apply"}
+                </small>
+              </span>
+            </button>
+            <button
+              aria-label={"Dismiss recovery update for " + p.name}
+              onClick={() => act((live) => setRecoveryWatch(live, p.id, bench, false))}
+            >
+              Dismiss
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** What the staff think of one injured player of the user's club */
-function Report({ l, p, m }: Row & { l: League }) {
+function Report({ l, shown, p, m }: Row & { l: League; shown: League }) {
   const trainer = l.staff.find((s) => s.clubId === l.user && s.role === "Trainer");
   const { wish, advice } = talk(p, m);
   const facts: [string, string][] = [
@@ -38,11 +116,14 @@ function Report({ l, p, m }: Row & { l: League }) {
     ],
     ["Team doctor", `${windowText(m.doctor!.window)}, ${about(m.doctor!)}`],
     ...(m.split ? [["Do they agree?", "No, they are days apart"] as [string, string]] : []),
-    ["Could play through it", m.cleared ? "Yes, at the last check" : "No"],
+    ["Game eligibility", "Out until recovered"],
     ["Player", wish],
-    ["Answer", advice],
+    ["Trainer advice", m.cleared ? "Wait for full recovery." : advice],
     ["Medical checks", `Last ${shortDate(m.checked)}, next ${shortDate(m.next)}`],
   ];
+  const bench = shown.level ? "minors" : "club";
+  const status = recoveryStatus(l, p);
+  const onFollow = (follow: boolean) => act((live) => setRecoveryWatch(live, p.id, bench, follow));
   return (
     <Panel title={p.name} more={<button onClick={() => openPlayer(p.id)}>Full profile</button>}>
       <dl className="fx-facts">
@@ -53,6 +134,26 @@ function Report({ l, p, m }: Row & { l: League }) {
           </div>
         ))}
       </dl>
+      {p.status === bench && (
+        <>
+          <p className="fx-muted">
+            {status === "updated"
+              ? "The medical report has been updated since you last reviewed it."
+              : status === "following"
+                ? "Following recovery for this player."
+                : "Follow recovery to keep track of new medical reports and the player's return here."}
+          </p>
+          <div className="fx-actions">
+            {status !== "following" && (
+              <button onClick={() => onFollow(true)}>
+                {status === "updated" ? "Mark report reviewed" : "Follow recovery"}
+              </button>
+            )}
+            {status && <button onClick={() => onFollow(false)}>Stop following</button>}
+          </div>
+          <BenchCoverage shown={shown} playerId={p.id} />
+        </>
+      )}
     </Panel>
   );
 }
@@ -106,6 +207,7 @@ export function Injuries({ l: shown }: { l: League }) {
       <Grid>
         <Panel title={`Nobody on your ${team} is hurt. Around the league`}>
           {elsewhere}
+          <Recovered l={l} farm={farm} />
           {others}
         </Panel>
       </Grid>
@@ -123,6 +225,7 @@ export function Injuries({ l: shown }: { l: League }) {
                     <strong>{p.name}</strong>
                     <small>
                       {p.position}, {m.conditions[0].toLowerCase()}, {m.term.toLowerCase()}
+                      {recoveryStatus(l, p) === "updated" ? " · New report" : ""}
                     </small>
                   </span>
                   <b>{windowText(m.main.window)}</b>
@@ -131,12 +234,13 @@ export function Injuries({ l: shown }: { l: League }) {
             ))}
           </ul>
           {elsewhere}
+          <Recovered l={l} farm={farm} />
           <p className="fx-muted">
             Return dates are estimates and can be wrong. A better trainer gives a narrower one.
             Injured players sit out until they are healed.
           </p>
         </Panel>
-        <Report l={l} {...row} />
+        <Report l={l} shown={shown} {...row} />
       </Grid>
       <Panel title="Around the league">{others}</Panel>
     </Grid>

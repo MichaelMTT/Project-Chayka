@@ -1,7 +1,9 @@
+import { reviewOffer } from "../franchise/offerReview.mts";
+import { offersForClub } from "../franchise/agenda.mts";
 import type { Question } from "../franchise/agenda.mts";
 import { termsText } from "../franchise/conditions.mts";
 import { clubName, clubOf, money, overall, shortDate } from "../franchise/core.mts";
-import { judge, pickLabel, trade } from "../franchise/market.mts";
+import { judge, pickLabel } from "../franchise/market.mts";
 import {
   answerAward,
   answerSheet,
@@ -28,6 +30,8 @@ export function Answer({ l, q }: { l: League; q: Question }) {
   );
 }
 function Offer({ l, d, until }: { l: League; d: Deal; until: string }) {
+  if (!offersForClub(l).includes(d)) return null;
+  const answer = reviewOffer(l, d);
   const them = clubOf(l, d.clubs[0]),
     { problems } = judge(l, d);
   return (
@@ -73,17 +77,11 @@ function Offer({ l, d, until }: { l: League; d: Deal; until: string }) {
         <button
           className="primary"
           disabled={problems.length > 0}
-          onClick={() => act((x) => trade(x, d, false), "Trade completed.")}
+          onClick={() => act((x) => answer(x, "accept"), "Trade completed.")}
         >
           Accept
         </button>
-        <button
-          onClick={() =>
-            act((x) => ({ ...x, offers: x.offers.filter((o) => o.id !== d.id) }), "Offer declined.")
-          }
-        >
-          Decline
-        </button>
+        <button onClick={() => act((x) => answer(x, "decline"), "Offer declined.")}>Decline</button>
         <button
           onClick={() => {
             // The trade page shows the user's side first.

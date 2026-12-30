@@ -1,3 +1,4 @@
+import { StaffAdvice } from "./StaffAdvice";
 import { UserRound } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { isYou } from "../franchise/coach.mts";
@@ -95,6 +96,7 @@ function Talks({
             {playerOf(l, s) && `${playedText(playerOf(l, s)!)}. `}
             {own ? "The pay changes now, and the years follow this contract." : ""}
           </p>
+          <StaffAdvice l={l} s={s} terms={terms} />
           <MoneyInput
             label="Salary"
             value={terms.salary}
@@ -199,13 +201,14 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
       text: true,
       value: (s) => s.role,
       show: (s) => (
-        <span className="fx-wrap">
+        <div className="fx-wrap">
           {s.role}
           <small className="fx-muted fx-special" title={specialText(l, s)}>
             <span>+ {specialOf(l, s).strong}</span>
             <span>− {specialOf(l, s).weak}</span>
           </small>
-        </span>
+          <StaffAdvice l={l} s={s} />
+        </div>
       ),
     },
     {
@@ -327,6 +330,7 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
                         </Sure>
                       )}
                     </div>
+                    <StaffAdvice l={l} s={s} />
                   </li>
                 ))}
               </ul>

@@ -1,9 +1,9 @@
 import type { MatchReport, MatchSetup, Position } from "../engine/contract.mts";
 import { affiliateIdentity } from "./affiliateClubs.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
-import { addDays, available, clubOf, group, logMove, tell } from "./core.mts";
+import { available, clubOf, group, logMove, tell } from "./core.mts";
 import { makePlayer, makeSchedule } from "./create.mts";
-import { daysOut } from "./injuries.mts";
+import { gameRecovery } from "./injuries.mts";
 import { setupFor } from "./lines.mts";
 import { backText } from "./medical.mts";
 import { markRole } from "./morale.mts";
@@ -245,17 +245,21 @@ export function fileAffiliate(
   setup?: MatchSetup,
   v = viewOf(l),
 ) {
-  fileGame(v, g, r, (days) => addDays(l.date, days), setup);
+  // A previously built affiliate view can predate a new medical report.
+  // Start from the career's current recovery, even when the setup is older.
+  if (l.config.injuries)
+    for (const { player } of r.injuries)
+      if (l.players[player] && v.players[player])
+        v.players[player].injury = l.players[player].injury;
+  fileGame(v, g, r, (days, clubId) => gameRecovery(l, clubId, days), setup);
   for (const book of [l.affiliate.stats, l.affiliate.playoffStats])
     for (const id of Object.keys(book)) if (isTryout(id)) delete book[id];
   if (setup) learnTogether(v, setup);
   const added = new Set(serveSuspensions(v, g, r));
   for (const x of r.injuries) {
     const p = l.players[x.player];
-    if (!l.config.injuries || !p) continue;
-    const days = daysOut(l, p.clubId, x.days);
-    p.injury = { description: x.description, until: addDays(l.date, days), days };
-    v.players[p.id].injury = p.injury;
+    if (!l.config.injuries || !p || !v.players[p.id]?.injury) continue;
+    p.injury = v.players[p.id].injury;
     if (p.clubId === l.user)
       tell(
         l,

@@ -1,3 +1,4 @@
+import { clubTradeReports } from "./clubHistory.mts";
 import { termsText } from "./conditions.mts";
 import { addDays, ageOf, overall } from "./core.mts";
 import { pickLabel } from "./market.mts";
@@ -130,10 +131,11 @@ export function settlePicks(l: League) {
     });
 }
 
-export const canNote = (l: League, t: PastTrade) => l.date <= addDays(t.date, NOTE_DAYS);
+export const canNote = (l: League, t: PastTrade) =>
+  clubTradeReports(l).includes(t) && l.date <= addDays(t.date, NOTE_DAYS);
 /** The user's reason for a trade. After a while it stays as it is. */
 export function noteTrade(l: League, id: string, text: string): League {
-  const t = l.pastTrades?.find((x) => x.id === id);
+  const t = clubTradeReports(l).find((x) => x.id === id);
   if (!t) throw Error("That trade is not on record.");
   if (!canNote(l, t)) throw Error(`A note can be written for ${NOTE_DAYS} days after a trade.`);
   const note = text.trim().slice(0, NOTE_LENGTH);

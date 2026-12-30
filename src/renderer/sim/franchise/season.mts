@@ -76,7 +76,7 @@ import {
 import { markRole, settleMorale } from "./morale.mts";
 import { whisper } from "./rumors.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
-import { daysOut, setback } from "./injuries.mts";
+import { gameRecovery, setback } from "./injuries.mts";
 import { backText } from "./medical.mts";
 import { capForecast, forecastDay, forecastText, moveCap } from "./salaryCap.mts";
 import { repairLines, setupFor } from "./lines.mts";
@@ -162,7 +162,7 @@ export function blocker(l: League): { text: string; page: string } | null {
 }
 export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchSetup) {
   const { user } = l;
-  fileGame(l, game, r, (days) => addDays(l.date, days), setup);
+  fileGame(l, game, r, (days, clubId) => gameRecovery(l, clubId, days), setup);
   clubGame(l, game, r.final.players);
   const thrownOut = new Set(r.suspensions?.map((s) => s.player));
   watchPromises(l, game, r.final.players, setup, thrownOut);
@@ -189,9 +189,6 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   for (const x of r.injuries) {
     const p = l.players[x.player];
     if (!l.config.injuries || !p?.injury) continue;
-    const days = daysOut(l, p.clubId, x.days);
-    p.injury.until = addDays(l.date, days);
-    p.injury.days = days;
     if (p.clubId === user)
       tell(
         l,

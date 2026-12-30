@@ -15,7 +15,7 @@ import {
 import { recallHelpsDevelopment } from "./advice.mts";
 import { cannotMoveDown } from "./clauses.mts";
 import { seasonDates } from "./create.mts";
-import { usualWorkload } from "./goalies.mts";
+import { starterShare } from "./goalies.mts";
 import { affiliateTeaches, JUDGED, minutesTeach, startsTeach } from "./growth.mts";
 import { iceRows } from "./iceTime.mts";
 import { repairLines } from "./lines.mts";
@@ -241,8 +241,7 @@ export function suggestedTarget(l: League, p: Player) {
   const { lines } = repairLines(l, club);
   if (p.position === "G") {
     if (!lines?.goalies.includes(p.id)) return planStarts[0];
-    const share =
-      club.workload === "own" ? 1 : (club.workload ?? usualWorkload(l, lines.goalies)) / 82;
+    const share = starterShare(l, club, lines.goalies);
     const expected = lines.goalies[0] === p.id ? share : 1 - share;
     return planStarts.reduce((best, v) =>
       Math.abs(v - expected) < Math.abs(best - expected) ? v : best,
@@ -501,13 +500,23 @@ export function watchPlans(
     if (learning && toi > 0 && heldLearningSlot(lines, p.id, learning.slot)) {
       learning.games++;
       if (learning.games === learningGames) {
+        // Even strength includes temporary slots. Report time without awarding credit from it.
+        const slots = report.slotTime;
+        const index = [...forwardSlots, ...defenceSlots].findIndex(
+          (slot) => slot === learning.slot,
+        );
+        const seconds = slots?.version === 1 ? slots.players[p.id]?.even[index] : undefined;
+        const evidence =
+          seconds !== undefined && Number.isFinite(seconds) && seconds >= 0 && seconds <= toi + 1e-6
+            ? ` In the final qualifying game, they spent ${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")} in the ${learning.slot} slot at even strength.`
+            : "";
         p.alternate = learning.slot;
         delete plan.learning;
         planLetter(
           l,
           p,
           `${p.name} can now play ${p.alternate}`,
-          `They learned ${p.alternate} in ${learningGames} regular-season games.`,
+          `They learned ${p.alternate} in ${learningGames} regular-season games.${evidence}`,
         );
       }
     }

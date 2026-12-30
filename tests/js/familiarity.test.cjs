@@ -200,3 +200,43 @@ test("#204 proposed graded relief is monotone, bounded and cannot turn draw skil
   assert.equal(trial(0.92, 0.92, "Alternate"), 0.92);
   assert.equal(trial(1, 1, "Practised"), 1);
 });
+
+test("#204 completion reports only recorded even-strength slot time without changing credit", async () => {
+  const x = await load(),
+    { l, id } = fixture(x);
+  const start = x.setLineLock(x.setLines(l, null), { unit: "forwards", row: 0, slot: 1 }, id);
+  const g = start.schedule.find((g) => g.home === start.user || g.away === start.user);
+  start.date = g.date;
+  start.players[id].plan.learning.games = 39;
+  function finish(slotTime) {
+    const n = structuredClone(start);
+    x.watchPlans(
+      n,
+      "club",
+      g,
+      { slotTime, final: { players: { [id]: { toi: 900 } }, goalies: [] }, injuries: [] },
+      x.setupFor(n, g),
+    );
+    assert.equal(n.players[id].alternate, "C");
+    const saved = reopen(x, n);
+    const letter = saved.news.find((m) => m.title === saved.players[id].name + " can now play C");
+    const body = letter.body;
+    letter.body = "";
+    return { body, saved };
+  }
+  const old = finish(undefined);
+  assert.equal(old.body, "They learned C in 40 regular-season games.");
+  for (const [seconds, shown] of [
+    [743.2, "12:23.2"],
+    [0, "0:00.0"],
+  ]) {
+    const row = {
+      even: [800 - seconds, seconds, 0, 0, 0, 0, 0],
+      pp: [0, 100, 0, 0, 0, 0, 0],
+      pk: Array(7).fill(0),
+    };
+    const current = finish({ version: 1, players: { [id]: row } });
+    assert.ok(current.body.includes(shown + " in the C slot at even strength."));
+    assert.deepEqual(current.saved, old.saved);
+  }
+});
