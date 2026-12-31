@@ -63,7 +63,16 @@ const range = (l, wait = 0) => {
   return [Math.min(...prices), Math.max(...prices)].map((v) => +v.toFixed(2));
 };
 const tally = (obj, key) => (obj[key] = (obj[key] ?? 0) + 1);
+let expected;
 globalThis.checkOwners = (s, d) => {
+  for (const [i, id] of d.clubs.entries()) {
+    const { count, contracts, used, floorShortfall } = x.payroll(s, id);
+    const after = expected[i].after;
+    assert.deepEqual(
+      [count, contracts, used, floorShortfall],
+      [after.count, after.contracts, after.used, after.floorShortfall],
+    );
+  }
   for (const [i, ids] of d.picks.entries())
     for (const id of ids) assert.equal(s.picks.find((p) => p.id === id)?.owner, d.clubs[1 - i]);
   for (const [i, ids] of d.players.entries())
@@ -111,6 +120,8 @@ for (const seed of seeds.split(",").map(Number)) {
       highestContracts: 0,
       illegal: 0,
       belowAsk: [],
+      deadlineDeals: [],
+      deadlineClubs: [],
     };
     globalThis.observeTrade = (s, d) => {
       assert.ok(!d.clubs.includes(s.user));
@@ -131,6 +142,7 @@ for (const seed of seeds.split(",").map(Number)) {
                 : "early",
       );
       const verdict = x.judge(s, d);
+      expected = verdict.caps;
       const result = x.project(s, d).after;
       if (verdict.problems.length) r.illegal++;
       if (!verdict.ok)
@@ -148,6 +160,20 @@ for (const seed of seeds.split(",").map(Number)) {
       r.players += players.length;
       r.starsMoved += players.filter(x.isStar).length;
       r.protectedMoved += players.filter((p) => x.isStar(p) && !x.availableForTrade(s, p)).length;
+      if (window) {
+        const target = s.players[d.players[1][0]];
+        r.deadlineDeals.push({
+          date: s.date,
+          clubs: d.clubs,
+          plans: d.clubs.map((id) => x.clubOf(s, id).plan),
+          target: x.overall(target),
+          players: players.length,
+          active: d.clubs.map((id) => x.payroll(s, id).count),
+          rental: x.yearsLeft(target) === 1 && !x.restricted(s, target),
+          picks: d.picks.flat().map((id) => s.picks.find((p) => p.id === id).round),
+          retained: Object.values(d.retain ?? {}).some((v) => v > 0),
+        });
+      }
       if (window) r.expiring += players.filter((p) => x.yearsLeft(p) === 1).length;
       if (d.picks.flat().length) r.pickDeals++;
       for (const id of d.picks.flat()) {
@@ -183,7 +209,15 @@ for (const seed of seeds.split(",").map(Number)) {
       }
     };
     const progress = (s) => {
-      if (s.date === deadline) r.deadline = range(s);
+      if (s.date === deadline) {
+        r.deadline = range(s);
+        r.deadlineClubs = s.clubs
+          .filter((c) => c.id !== s.user)
+          .map((c) => {
+            const { contracts, count, space, floorShortfall } = x.payroll(s, c.id);
+            return { id: c.id, contracts, count, space, floorShortfall };
+          });
+      }
       if (s.date === dates.open)
         r.openFloorMiss = s.clubs.filter(
           (c) => c.id !== s.user && x.payroll(s, c.id).floorShortfall > 0,
