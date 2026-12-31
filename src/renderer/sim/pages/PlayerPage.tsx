@@ -466,8 +466,13 @@ export function PlayerPage({
         </dl>
         {p.worldOrigin && (
           <p className="fx-muted" data-origin>
-            Recruited from {p.worldOrigin.team} · {p.worldOrigin.league} · {p.worldOrigin.date} ·
-            Simulated release{" "}
+            {p.status === "rights" && p.worldOrigin.league === "NCAA"
+              ? "College team"
+              : "Recruited from"}{" "}
+            {p.worldOrigin.team} · {p.worldOrigin.league} · {p.worldOrigin.date} ·
+            {p.status === "rights" && p.worldOrigin.league === "NCAA"
+              ? "Unsigned prospect"
+              : "Simulated release"}{" "}
             {p.worldOrigin.line && (
               <>
                 {" "}

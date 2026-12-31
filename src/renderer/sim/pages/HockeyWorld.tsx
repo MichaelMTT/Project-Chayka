@@ -167,9 +167,7 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
         hint="Find league or team"
         end={
           <>
-            {!list.some((e) => e.name === "NCAA") && (
-              <button onClick={() => showCollege(true)}>NCAA D1 rosters</button>
-            )}
+            <button onClick={() => showCollege(true)}>NCAA D1 rosters</button>
             {outside > 0 && <button onClick={() => setManaging(true)}>Manage leagues</button>}
           </>
         }

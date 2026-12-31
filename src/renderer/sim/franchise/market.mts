@@ -618,6 +618,13 @@ export function offerContract(
     p = l.players[playerId];
   const stop = canTalk(l, p, clubId);
   if (stop) throw Error(stop);
+  if (
+    p.worldOrigin?.league === "NCAA" &&
+    p.status === "rights" &&
+    l.season === 2026 &&
+    (l.date < "2026-09-16" || (l.date >= "2027-03-01" && l.date < "2027-07-01"))
+  )
+    throw Error("The opening college signing window has closed.");
   if (!Number.isInteger(offer.years) || offer.years < 1 || offer.years > maxTerm(l, p, clubId))
     throw Error(`A contract runs from 1 to ${maxTerm(l, p, clubId)} years.`);
   if (!Number.isFinite(offer.salary) || offer.salary < l.config.minimum)
