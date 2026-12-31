@@ -23,7 +23,7 @@ const event = (id, fields = {}) => ({
   ...fields,
 });
 
-for (const version of ["0.32.0", "0.33.0", "0.34.0"])
+for (const version of ["0.32.0", "0.33.0", "0.34.0", "0.35.0"])
   test(
     version + " shot origins, outcomes, danger, and strength respect the recorded play",
     async () => {

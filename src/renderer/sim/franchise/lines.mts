@@ -1,3 +1,21 @@
+import { roles, roleRatings } from "../../engine/systems.mts";
+import { planGames } from "./plans.mts";
+import type { PlayerSheet } from "../engine/contract.mts";
+export function trainingRole(p: Player): PlayerSheet["familiarity"] {
+  const project = p.plan?.learning;
+  if (
+    !project ||
+    !p.clubId ||
+    p.plan?.clubId !== p.clubId ||
+    !Number.isSafeInteger(project.games) ||
+    p.alternate ||
+    p.position === "G" ||
+    !(p.status === "club" || p.status === "minors") ||
+    project.games < planGames
+  )
+    return;
+  return { slot: project.slot, tier: project.games >= 3 * planGames ? 2 : 1 };
+}
 import { completeUnits, deployments, shortKeys, shortUnits } from "./unitLines.mts";
 import { atPosition } from "./positions.mts";
 import { lineLockStatus, storeLocks } from "./lineLocks.mts";
@@ -39,6 +57,26 @@ export function fit(p: Player, slot: Position) {
   if (p.position === slot) return overall(p);
   if (p.alternate === slot) return overallAs(p.ratings, slot);
   if ((p.position === "G") !== (slot === "G")) return 0;
+  return overallAs(
+    roleRatings(
+      {
+        position: p.position,
+        alternate: p.alternate,
+        ratings: p.ratings,
+        familiarity: trainingRole(p),
+      },
+      roles.indexOf(slot),
+    ),
+    slot,
+  );
+}
+// Preserve the coach’s existing preference for reliable cover in automatic selections.
+// Once a trainee earns partial credit use the effective grade for that assignment.
+function deploymentScore(p: Player, slot: Position) {
+  if (p.position === slot) return overall(p);
+  if (p.alternate === slot) return overallAs(p.ratings, slot);
+  if ((p.position === "G") !== (slot === "G")) return 0;
+  if (trainingRole(p)?.slot === slot) return fit(p, slot);
   const a = group(p.position),
     b = group(slot);
   return overallAs(p.ratings, slot) - (a === b ? 1 : (a === "D") !== (b === "D") ? 14 : 3);
@@ -46,14 +84,14 @@ export function fit(p: Player, slot: Position) {
 // The centre rating already includes faceoffs. Penalize a weak draw by three points per
 // ten below that rating. Being able to take draws alone never promotes a fourth-liner.
 function selection(p: Player, slot: Position) {
-  const rating = fit(p, slot);
+  const rating = deploymentScore(p, slot);
   if (slot !== "C" || rating <= 0) return rating;
   const short = Math.max(0, rating - p.ratings.faceoffs);
   return Math.max(1, rating - 0.3 * short - Number(p.position !== "C"));
 }
 /** Forwards at forward, defensemen on defence and goalies in net */
 const sameSide = (p: Player, slot: Position) =>
-  fit(p, slot) > 0 && (group(p.position) === "D") === (group(slot) === "D");
+  deploymentScore(p, slot) > 0 && (group(p.position) === "D") === (group(slot) === "D");
 const attack = (p: Player) => p.ratings.shooting + p.ratings.passing + p.ratings.puck;
 const guard = (p: Player) => p.ratings.defence * 1.6 + p.ratings.skating + p.ratings.physical * 0.4;
 /**
@@ -88,7 +126,7 @@ function selectLines(players: Player[], locks: LineLock[], preference?: Preferen
     let best: Player | undefined;
     let high = -Infinity;
     for (const p of left) {
-      if (anyone ? fit(p, slot) <= 0 : !sameSide(p, slot)) continue;
+      if (anyone ? deploymentScore(p, slot) <= 0 : !sameSide(p, slot)) continue;
       const value = score(p, slot);
       if (value > high) {
         best = p;
@@ -212,8 +250,11 @@ function keepPromises(l: League, club: Club, from: Lines, ready: Player[]): Line
         const value =
           // Prefer like-for-like promise changes, including the displaced player's new job.
           1000 * (Number(atPosition(p, slot)) + Number(at >= 0 && atPosition(other, spots[col]))) +
-          weight[key][row] * (fit(p, slot) - fit(other, slot)) +
-          (at < 0 ? 0 : weight[key][at] * (fit(other, spots[col]) - fit(p, spots[col])));
+          weight[key][row] * (deploymentScore(p, slot) - deploymentScore(other, slot)) +
+          (at < 0
+            ? 0
+            : weight[key][at] *
+              (deploymentScore(other, spots[col]) - deploymentScore(p, spots[col])));
         if (!best || value > best.value) best = { row, i, value };
       });
     if (!best) return;
@@ -225,7 +266,8 @@ function keepPromises(l: League, club: Club, from: Lines, ready: Player[]): Line
     for (let row = best.row + 1; row < (at < 0 ? rows.length : at); row++) {
       const other = rows[row][down],
         better =
-          fit(known.get(out)!, spots[down]) > fit(known.get(other)!, spots[down]) || stay.has(out);
+          deploymentScore(known.get(out)!, spots[down]) >
+            deploymentScore(known.get(other)!, spots[down]) || stay.has(out);
       if (locked.has(other) || stay.has(other) || !better) continue;
       rows[row][down] = out;
       out = other;
@@ -574,6 +616,7 @@ export function sheetFor(l: League, club: Club, date = l.date): TeamSheet {
         number: p.number,
         position: p.position,
         ...(p.alternate && { alternate: p.alternate }),
+        ...(trainingRole(p) && { familiarity: trainingRole(p) }),
         shoots: p.shoots,
         ratings: { ...p.ratings },
         fragility: fragility(l, p),

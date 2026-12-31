@@ -35,6 +35,8 @@ export type PlayerSheet = {
   number: number;
   position: Position;
   alternate?: Position;
+  /** Recorded at puck drop. Only the assigned even-strength role uses this credit. */
+  familiarity?: { slot: Position; tier: 1 | 2 };
   shoots: "L" | "R";
   ratings: Ratings;
   /** 100 is fully rested. Recent games lower it. Left out means 100. */

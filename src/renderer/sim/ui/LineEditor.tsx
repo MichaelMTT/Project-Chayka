@@ -238,7 +238,7 @@ export function LineEditor({
     const grade = p && slotRating(p, s);
     const shifted = grade && grade.penalty > 0;
     const note = shifted
-      ? `Out of position, −${grade.penalty}% to skills. Estimated overall ${grade.rating}, normally ${grade.base}.`
+      ? `Out of position, -${grade.penalty}% to ${grade.affected.join(", ")}. Estimated overall ${grade.rating}, normally ${grade.base}.`
       : "";
     const selected = held !== null && slotKey(held) === key;
     const title = p
@@ -317,7 +317,7 @@ export function LineEditor({
             <span className="lineup-card-meta">
               <b>{native}</b>
               {lock && <strong className="lineup-lock">{lockText}</strong>}
-              {shifted && <span title="Out of position">OOP −{grade.penalty}%</span>}
+              {shifted && <span title={note}>OOP −{grade.penalty}%</span>}
             </span>
             {energy && p.position !== "G" && <Energy value={energy[p.id]} />}
           </>

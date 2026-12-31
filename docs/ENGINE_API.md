@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.34.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.35.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -41,6 +41,12 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 | `rules.overtime` | 3 on 3 and a shootout | Regular season only. `skaters` a side in five minutes of overtime, 0 for none, and `shootout`. Without a shootout a tied game ends with `finish` `TIE`. Added to 0.12.0: without the field a game plays exactly as before |
 
 Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and the type `coaching`, sent when a change reaches the ice.
+
+## Assigned positions in 0.35.0
+
+A player sheet can carry a training slot and tier, sampled at puck drop. Ten qualifying games remove one third of the penalty and thirty remove two thirds. Forty qualify the alternate through the existing development plan. Older sheets have no partial credit. The assigned even-strength slot changes on deployment. Temporary coverage and faceoff selection do not set a new role. Special teams, reduced units and six-skater deployments use normal ratings.
+
+The tuning assumptions are 1% for switching sides, 2% between centre and wing, and 8% across the defence/forward boundary. Only passing, puck handling and the duties of the assigned slot (shooting for wings, defence for defencemen, defence and draws for centres) are reduced. The editor uses displayed ratings and the match applies the same factors to its usual quality scale before fatigue. Natural and qualified players face no deduction. The role's own attribute weights determine the displayed overall.
 
 ## Skating around the goals in 0.34.0
 
@@ -91,7 +97,8 @@ Since 0.25.0, the first `activeCount` IDs in `onIce` are the active participants
 | Version | Where | Contract |
 | --- | --- | --- |
 | 0.33.0 | `sim/engine/frozen/live-0.33.0` | 2 |
-| 0.34.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.35.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.34.0 | `sim/engine/frozen/live-0.34.0` | 2 |
 | 0.31.0 and 0.32.0 | `sim/engine/frozen/live-<version>` | 2 |
 | 0.29.0 | `sim/engine/frozen/live-0.29.0/index.mts` | 2 |
 | 0.25.0 | `sim/engine/frozen/live-0.25.0/index.mts` | 2 |

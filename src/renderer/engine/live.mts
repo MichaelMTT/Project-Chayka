@@ -58,6 +58,7 @@ import {
   deepCheck,
   expected,
   fit,
+  roleRatings,
   legs,
   readPass,
   readPowerPlay,
@@ -165,6 +166,15 @@ export class Skater implements Moving {
   orders: Instruction = {};
   /** What is left of the ratings in a place this skater does not know */
   fit = 1;
+  private assigned = -1;
+
+  private effective: PlayerSheet["ratings"];
+  assign(slot: number) {
+    if (this.assigned === slot) return;
+    this.assigned = slot;
+    this.fit = fit(this.sheet.position, slot, this.sheet.alternate, this.sheet.familiarity);
+    this.effective = roleRatings(this.sheet, slot);
+  }
   /** Holding a place in the club's shape, so the target may only drift */
   held = false;
   /** Close enough to that place to ease into it */
@@ -181,7 +191,8 @@ export class Skater implements Moving {
   private gifts: Partial<Record<AbilityKey, number>> = {};
   constructor(sheet: PlayerSheet, i: number, back: boolean, n: number) {
     // Ratings are read through the curve once, so every rule below compares quality.
-    this.sheet = sheet = { ...sheet, ratings: played(sheet.ratings, sheet.position) };
+    this.effective = played(sheet.ratings, sheet.position);
+    this.sheet = sheet = { ...sheet, ratings: this.effective };
     this.id = sheet.id;
     this.name = sheet.name;
     this.i = i;
@@ -198,7 +209,7 @@ export class Skater implements Moving {
   }
   /** A rating as it plays now. Tired legs cost up to a tenth. */
   r(k: keyof PlayerSheet["ratings"]) {
-    return this.sheet.ratings[k] * (0.9 + 0.001 * this.energy) * this.fit;
+    return this.effective[k] * (0.9 + 0.001 * this.energy);
   }
 }
 type Team = {
@@ -875,15 +886,10 @@ export class LiveMatch {
         const index = outgoing.findIndex((p) => p.slot === on.slot);
         const [off] = outgoing.splice(Math.max(0, index), 1);
         off.slot = on.slot;
-        off.fit =
-          special || reduced || this.threes
-            ? 1
-            : fit(off.sheet.position, off.slot, off.sheet.alternate);
+        // Retiring skaters keep their previous assignment while skating to the bench.
         return { off, on, start: this.tick };
       });
-      for (const p of next)
-        p.fit =
-          special || reduced || this.threes ? 1 : fit(p.sheet.position, p.slot, p.sheet.alternate);
+      for (const p of next) p.assign(special || reduced || this.threes || t.six ? -1 : p.slot);
       t.ice.sort((a, b) => a.slot - b.slot);
       if (routes.length) this.routes.set(t, routes);
       return;
@@ -906,11 +912,7 @@ export class LiveMatch {
         p.vy = 8;
       }
     t.ice = next.sort((a, b) => a.slot - b.slot);
-    for (const p of next)
-      p.fit =
-        special || reduced || this.threes || t.six
-          ? 1
-          : fit(p.sheet.position, p.slot, p.sheet.alternate);
+    for (const p of next) p.assign(special || reduced || this.threes || t.six ? -1 : p.slot);
     if (t.fresh && !special) {
       t.fresh = false;
       this.emit("coaching", null, "New lines are out.", { side: t.side });
@@ -1107,10 +1109,7 @@ export class LiveMatch {
         const off = t.ice.find((p) => p !== extra && p.slot < 3) ?? t.ice.find((p) => p !== extra);
         if (off) {
           extra.slot = off.slot;
-          extra.fit =
-            t.special || t.reduced || this.threes
-              ? 1
-              : fit(extra.sheet.position, extra.slot, extra.sheet.alternate);
+          extra.assign(t.special || t.reduced || this.threes ? -1 : extra.slot);
           off.slot = 5;
           extra = off;
           t.ice.sort((a, b) => a.slot - b.slot);
@@ -3506,7 +3505,7 @@ export class LiveMatch {
           : { x: gate(t.i, slot), y: BENCH_Y, vx: 0, vy: 8 },
       );
     // Whoever joins is an extra skater or fills in for a moment.
-    p!.fit = 1;
+    p!.assign(-1);
     t.ice.push(p!);
     t.ice.sort((a, b) => a.slot - b.slot);
   }

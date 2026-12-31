@@ -62,6 +62,7 @@ test("contact slides along the frame and a second skater cannot shove a stationa
 test("same 0.33 lead-ins keep the skater outside the goal at 5v5 and on the power play", async () => {
   const { LiveMatch: Old } = await import(path + "sim/engine/frozen/live-0.33.0/live.mts");
   const { LiveMatch } = await import(path + "engine/live.mts");
+  const { LiveMatch: Routed } = await import(path + "sim/engine/frozen/live-0.34.0/live.mts");
   for (const [seed, start, id, strength] of [
     [7001, 372, "p714", "5v5"],
     [7002, 504, "p888", "5v5"],
@@ -71,7 +72,11 @@ test("same 0.33 lead-ins keep the skater outside the goal at 5v5 and on the powe
       const game = new Old(await setup(seed), false);
       game.run(start, () => {});
       assert.equal(game.strength(), strength);
-      if (current) Object.setPrototypeOf(game, LiveMatch.prototype);
+      if (current) {
+        Object.setPrototypeOf(game, Routed.prototype);
+        game.push = LiveMatch.prototype.push;
+        game.skate = LiveMatch.prototype.skate;
+      }
       const p = game.teams.flatMap((t) => t.ice).find((q) => q.id === id);
       let hits = 0;
       for (let i = 0; i < 60; i++) {

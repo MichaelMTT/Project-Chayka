@@ -190,6 +190,38 @@ test("moving a wing to centre applies the same actual penalty the editor shows, 
     assert.equal(p.fit, fit(player.position, 1, alternate));
   }
 });
+test("#204 queued assignments change live draw skill on deployment only, and restore on return", async () => {
+  const [{ LiveMatch }] = await modules;
+  const input = setup(),
+    l = structuredClone(input.teams[0].lines),
+    row = l.forwards[0];
+  const player = input.teams[0].players.find((p) => p.id === row[0]);
+  player.position = "LW";
+  delete player.alternate;
+  player.familiarity = { slot: "C", tier: 1 };
+  const saved = JSON.stringify(input);
+  const game = new LiveMatch(JSON.parse(saved), true),
+    team = game.teams[0],
+    p = team.byId.get(player.id);
+  const natural = p.r("faceoffs"),
+    speed = p.r("skating");
+  game.phase = "play";
+  [row[0], row[1]] = [row[1], row[0]];
+  game.setLines(0, l);
+  assert.equal(p.r("faceoffs"), natural);
+  game.phase = "dead";
+  game.setLines(0, l);
+  assert.equal(p.slot, 1);
+  assert.ok(Math.abs(p.r("faceoffs") - natural * (1 - (0.02 * 2) / 3)) < 1e-9);
+  assert.equal(p.r("skating"), speed);
+  const inRole = p.r("faceoffs");
+  p.slot = 2;
+  assert.equal(p.r("faceoffs"), inRole);
+  p.slot = 1;
+  game.setLines(0, input.teams[0].lines);
+  assert.equal(p.r("faceoffs"), natural);
+  assert.equal(JSON.stringify(input), saved);
+});
 test("invalid, replaced and cancelled orders never become deployments. Live, fast and reopened games agree", async () => {
   const [, { engine, engineFor }] = await modules;
   const { MatchController } = await import(root + "match/controller.mts");
@@ -249,7 +281,7 @@ test("invalid, replaced and cancelled orders never become deployments. Live, fas
       ),
     );
     const replay = await verify(saved, engineFor);
-    assert.equal(replay.info.version, "0.34.0");
+    assert.equal(replay.info.version, "0.35.0");
     assert.deepEqual(await replay.result(saved.setup, saved.log), quick);
     assert.deepEqual(input, before);
   } finally {

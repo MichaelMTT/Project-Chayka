@@ -1,3 +1,4 @@
+import { trainingRole } from "../franchise/lines.mts";
 import { backText } from "../franchise/medical.mts";
 import { useMemo, useState } from "react";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
@@ -125,7 +126,11 @@ export function Coaching({ l }: { l: League }) {
                     following: farm && !mainOf(l).affiliate.benches[l.user]?.tactics,
                   }}
                   lines={lines}
-                  players={fit.map((p) => ({ ...sheet(p), alternate: p.alternate }))}
+                  players={fit.map((p) => ({
+                    ...sheet(p),
+                    alternate: p.alternate,
+                    familiarity: trainingRole(p),
+                  }))}
                   unavailable={unavailable}
                   locks={lineLockStatus(l, club).map((s) => ({
                     ...s,

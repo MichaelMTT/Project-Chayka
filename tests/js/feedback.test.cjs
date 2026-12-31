@@ -88,7 +88,7 @@ for (const legacy of [true, false])
       const saved = legacy ? await require("./pre033Inputs.cjs")(5) : null;
       const [setup, states, events] = saved
         ? await playSetup(saved.engine, saved.setup)
-        : await play(x, 2, [], 7006); // One forecheck change, at the start of the third.
+        : await play(x, 2, [], 7014); // One forecheck change, at the start of the third.
       const before = JSON.stringify([setup, events, states]);
       const units = (ev) =>
         x.measures(setup, states, ev, "away").filter((m) => ["line", "pair"].includes(m.key));

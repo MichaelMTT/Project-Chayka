@@ -1,4 +1,4 @@
-import { fit } from "../../engine/systems.mts";
+import { fit, roleRatings, roles } from "../../engine/systems.mts";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
 import { deployments } from "../franchise/unitLines.mts";
 import { overallAs } from "../franchise/core.mts";
@@ -15,9 +15,18 @@ export const special = (g: keyof Lines) => g !== "forwards" && g !== "defence" &
 /** Project only the engine's positional modifier. Energy and live effects are separate. */
 export function slotRating(p: PlayerSheet, s: Spot) {
   const slot = s.group === "forwards" ? s.at : s.group === "defence" ? 3 + s.at : -1;
-  const factor = slot < 0 ? 1 : fit(p.position, slot, p.alternate);
+  const factor = fit(p.position, slot, p.alternate, p.familiarity);
   const base = overallAs(p.ratings, p.position);
-  return { base, rating: Math.round(base * factor), penalty: Math.round(100 * (1 - factor)) };
+  const ratings = roleRatings(p, slot);
+  const affected = (Object.keys(ratings) as (keyof typeof ratings)[]).filter(
+    (k) => p.ratings[k] !== ratings[k],
+  );
+  return {
+    base,
+    rating: overallAs(ratings, roles[slot] ?? p.position),
+    penalty: Math.round(1000 * (1 - factor)) / 10,
+    affected,
+  };
 }
 
 /** A card-to-card gesture always exchanges two actual spots. The picker can instead

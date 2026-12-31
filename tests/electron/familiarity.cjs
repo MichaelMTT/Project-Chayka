@@ -52,7 +52,7 @@ async function test() {
     (p) => p.position === "LW" && canPlan(original, p),
   );
   delete p.alternate;
-  const l = setLineLock(
+  let l = setLineLock(
     setLines(
       savePlan(original, p.id, { where: "club", target: 18 }, undefined, { learning: "C" }),
       null,
@@ -62,18 +62,47 @@ async function test() {
   );
   // Exercise load and presentation independently from the match-count test.
   l.players[p.id].plan.learning.games = 32;
+  const drag = process.argv.includes("--drag");
+  if (drag) l = setLineLock(l, { unit: "forwards", row: 0, slot: 1 }, null);
   await load();
   await run(`await new Promise((resolve,reject)=>{
  const req=indexedDB.open("project-chayka",1);
  req.onerror=()=>reject(req.error);
  req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").add(${JSON.stringify(l)});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
+  if (drag) {
+    const show = async () => {
+      await load();
+      await run(
+        'await press("Continue");await press("Lines & Systems");await until(()=>document.querySelector(".lineup-card"));await wait(400)',
+      );
+      await run(`window.cards=()=>[...document.querySelectorAll(".lineup-card")];
+      window.player=()=>cards().find(e=>e.title.includes(${JSON.stringify(p.name)}));
+      window.swap=async (a,b)=>{const dataTransfer=new DataTransfer();for(const [el,t] of [[a,"dragstart"],[b,"dragover"],[b,"drop"],[a,"dragend"]])el.dispatchEvent(new DragEvent(t,{dataTransfer,bubbles:true,cancelable:true}));await wait(350)};
+      await until(player)`);
+    };
+    await show();
+    const natural = await run("return player().title");
+    assert.doesNotMatch(natural, /Out of position/);
+    await run('await swap(player(),cards().find(e=>e.title.startsWith("Line 1, centre")))');
+    const before = await run("return player().title");
+    assert.match(before, /0\.7%.*faceoffs/);
+    await run(
+      'document.querySelector(".fx-save").click();await until(()=>document.body.innerText.includes("Career saved."))',
+    );
+    await show();
+    assert.equal(await run("return player().title"), before);
+    await run('await swap(player(),cards().find(e=>e.title.startsWith("Line 1, left wing")))');
+    assert.equal(await run("return player().title"), natural);
+    console.log(before, natural, "restored after save and reload");
+    return;
+  }
   const open = async () => {
     await load();
     await run(
       `await press("Continue");await press("Lines & Systems");await until(()=>document.querySelector(".fx-spot"));await document.fonts.ready;await wait(600)`,
     );
     const card = await run(
-      `const line=[...document.querySelectorAll('button[data-locked]')].find(b=>b.getAttribute("aria-label")?.includes(${JSON.stringify(p.name)}));if(!line)throw Error("No pinned skater");line.focus();await wait(200);return document.querySelector('.fx-spot-hero').innerText`,
+      `const line=[...document.querySelectorAll('button.lineup-hit')].find(b=>b.getAttribute("aria-label")?.includes(${JSON.stringify(p.name)}));if(!line)throw Error("No pinned skater");line.focus();await wait(200);return document.querySelector('.fx-spot-hero').innerText`,
     );
     assert.ok(card.includes(p.name) && card.includes("32/40"), card);
   };
@@ -102,7 +131,7 @@ async function test() {
     win.setContentSize(width, height);
     const overflow = await run(`
  await until(()=>innerWidth===${width}&&innerHeight===${height});await wait(250);
- return [document.scrollingElement,document.querySelector("main"),...document.querySelectorAll("main .fx-actions,main .fx-top,main .fx-fill,main .fx-grid")].filter(e=>e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2).map(e=>[e.className,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight])`);
+ return [document.scrollingElement,document.querySelector("main"),...document.querySelectorAll("main .fx-actions,main .fx-top,main .fx-fill,main .fx-grid")].filter(e=>e.scrollWidth>e.clientWidth+2||(e.scrollHeight>e.clientHeight+2 && !(e.matches("main.fx-playerpage") && /auto|scroll/.test(getComputedStyle(e).overflowY) && (e.scrollTop=e.scrollHeight,e.scrollTop+e.clientHeight>=e.scrollHeight-2)))).map(e=>[e.className,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight])`);
     console.log(width, JSON.stringify(overflow));
     const facts = await run(
       `const plan=document.querySelector('.fx-ownplan');plan.scrollIntoView({block:'nearest'}); await wait(130);return [plan.innerText,document.querySelector('main').innerText]`,

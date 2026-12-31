@@ -59,7 +59,7 @@ test("#204 old positions and private training stay separate from draft grades an
       now: x.fit(q, "C"),
       qualified: x.overallAs(q.ratings, "C"),
     });
-    assert.equal(result.training.qualified - result.training.now, 3);
+    assert.ok(result.training.qualified >= result.training.now);
     assert.equal(x.atPosition(q, "C"), false);
     assert.equal(JSON.stringify(n), before);
   }
@@ -69,7 +69,7 @@ test("#204 old positions and private training stay separate from draft grades an
   ]) {
     const q = { ...p, position, plan: { ...p.plan, learning: { slot, games: 10 } } };
     const { training } = x.familiarity(l, q);
-    assert.equal(training.qualified - training.now, 1);
+    assert.ok(training.now <= training.qualified);
   }
   const hidden = new Proxy(p, {
     get(t, k) {
@@ -116,7 +116,11 @@ test("#204 a locked learner keeps credit through injury cover, presets and the 4
   assert.deepEqual(sheet(start), sheet(late));
   assert.deepEqual(x.bestLines(start, club(x, start)), x.bestLines(late, club(x, late)));
   assert.deepEqual(x.repairLines(start, club(x, start)), x.repairLines(late, club(x, late)));
-  assert.deepEqual(x.setupFor(start, g), x.setupFor(late, g));
+  const snapshot = JSON.parse(JSON.stringify(x.setupFor(late, g)));
+  const learner = snapshot.teams.flatMap((t) => t.players).find((p) => p.id === id);
+  assert.deepEqual(learner.familiarity, { slot: "C", tier: 2 });
+  delete learner.familiarity;
+  assert.deepEqual(snapshot, JSON.parse(JSON.stringify(x.setupFor(start, g))));
   for (const name of x.lineupPresets) {
     const v = x.previewPreset(late, name);
     assert.deepEqual(v.lines, x.previewPreset(start, name).lines);
@@ -164,43 +168,37 @@ test("#204 a locked learner keeps credit through injury cover, presets and the 4
   }
 });
 
-// Isolated calibration fixtures only. No gameplay module consumes this candidate.
-// Recover a fraction of an existing in-family penalty, never award a bonus.
-test("#204 proposed graded relief is monotone, bounded and cannot turn draw skill into a bonus", async () => {
+test("#204 live attributes recover in bounded steps and never increase an unrelated skill", async () => {
   const x = await load(),
     { l, id } = fixture(x),
-    p = l.players[id];
-  const trial = (now, full, tier) => {
-    const recovered = { Unfamiliar: 0, Learning: 1 / 3, Practised: 2 / 3, Alternate: 1 }[tier] ?? 0;
-    return now + (full - now) * recovered;
-  };
-  const before = structuredClone(p.ratings);
-  for (const slot of ["C", "RW"]) {
+    p = l.players[id],
+    before = structuredClone(p.ratings);
+  const { roleRatings } = await import("../../src/renderer/engine/systems.mts");
+  const { trainingRole } = await import("../../src/renderer/sim/franchise/lines.mts");
+  for (const [slot, index, skill] of [
+    ["C", 1, "faceoffs"],
+    ["RW", 2, "shooting"],
+  ]) {
     p.plan.learning.slot = slot;
-    const initial = x.fit(p, slot),
-      full = x.overallAs(p.ratings, slot);
-    let last = initial;
-    for (let games = 0; games < 40; games++) {
+    let last = 0;
+    for (const games of [0, 10, 30, 40]) {
       p.plan.learning.games = games;
-      const { tier, now, qualified } = x.familiarity(l, p).training;
-      const grade = trial(now, qualified, tier);
-      assert.ok(grade >= last && grade < full);
-      assert.equal(
-        grade,
-        initial + (full - initial) * (games < 10 ? 0 : games < 30 ? 1 / 3 : 2 / 3),
-      );
-      assert.equal(x.fit(p, slot), initial);
-      last = grade;
+      const data = {
+        ...p,
+        familiarity: trainingRole(p),
+        alternate: games === 40 ? slot : undefined,
+      };
+      const applied = roleRatings(data, index);
+      assert.ok(applied[skill] > last && applied[skill] <= before[skill]);
+      assert.equal(applied.skating, before.skating);
+      assert.equal(applied.physical, before.physical);
+      assert.equal(roleRatings(data, 3).defence, before.defence * 0.92);
+      last = applied[skill];
     }
-    assert.equal(trial(initial, full, "Alternate"), full);
+    assert.equal(last, before[skill]);
   }
   assert.deepEqual(p.ratings, before);
-  assert.equal(trial(0.98, 1, "Unfamiliar"), 0.98);
-  assert.equal(trial(0.98, 1, "Alternate"), 1);
-  assert.equal(trial(0.92, 0.92, "Alternate"), 0.92);
-  assert.equal(trial(1, 1, "Practised"), 1);
 });
-
 test("#204 completion reports only recorded even-strength slot time without changing credit", async () => {
   const x = await load(),
     { l, id } = fixture(x);

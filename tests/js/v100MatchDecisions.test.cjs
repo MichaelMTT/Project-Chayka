@@ -3,6 +3,12 @@ const assert = require("node:assert/strict");
 const fixture = require("./replayLineup.cjs");
 const root = "../../src/renderer/sim/";
 
+// Exact timestamps and the three-stage overtime sequence were recorded on 0.34.
+const recorded = async () =>
+  (await import(root + "engine/registry.mts")).engineFor({
+    id: "blue-line-live",
+    version: "0.34.0",
+  });
 async function setup(seed) {
   const { completeUnits } = await import(root + "franchise/unitLines.mts");
   const input = fixture(seed);
@@ -10,13 +16,31 @@ async function setup(seed) {
   return input;
 }
 
-test("both benches report the power play immediately on a box return or a new penalty", async () => {
+test("active engine announces the correct units when a penalty starts", async () => {
   const { engine } = await import(root + "engine/registry.mts");
+  const session = await engine().open(await setup(7001));
+  try {
+    const { states } = await session.advance(Infinity);
+    const changes = states.filter(
+      (s, i) => ["5v4", "4v5"].includes(s.strength) && states[i - 1]?.strength === "5v5",
+    );
+    assert.ok(changes.length);
+    for (const s of changes)
+      assert.deepEqual(
+        s.units.map((u) => u.special),
+        s.strength === "5v4" ? ["pp", "pk"] : ["pk", "pp"],
+      );
+  } finally {
+    session.close();
+  }
+});
+test("both benches report the power play immediately on a box return or a new penalty", async () => {
+  const engine = await recorded();
   for (const [seed, at, previous, strength, special] of [
     [7006, 3164.4, "4v4", "5v4", ["pp", "pk"]],
     [7001, 1912.6, "5v5", "4v5", ["pk", "pp"]],
   ]) {
-    const session = await engine().open(await setup(seed));
+    const session = await engine.open(await setup(seed));
     try {
       const { states } = await session.advance(Infinity);
       const after = states.find(
@@ -35,11 +59,11 @@ test("both benches report the power play immediately on a box return or a new pe
 });
 
 test("7025 waits through OT 4v3 and live 4v4 for the queued away trio, including on reopen", async () => {
-  const { engine, engineFor } = await import(root + "engine/registry.mts");
+  const { engineFor } = await import(root + "engine/registry.mts");
   const { MatchController } = await import(root + "match/controller.mts");
   const { archive, verify } = await import(root + "franchise/replay.mts");
   const input = await setup(7025);
-  const c = await MatchController.open(engine(), input);
+  const c = await MatchController.open(await recorded(), input);
   try {
     const request = { unit: "threeOnThree", index: 1 };
     const receipt = await c.send("away", { type: "next-unit", request });

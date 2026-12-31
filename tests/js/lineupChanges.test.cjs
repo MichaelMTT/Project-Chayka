@@ -77,7 +77,17 @@ test("slot grades show actual skill penalties immediately on swaps and honor alt
     const p = l.players[x.unitOf(roster, s)[s.at]];
     const grade = x.slotRating(p, s);
     assert.equal(grade.penalty, expected);
-    assert.equal(grade.rating, Math.round((grade.base * (100 - expected)) / 100));
+    const role =
+      s.group === "defence"
+        ? ["LD", "RD"][s.at]
+        : s.group === "forwards"
+          ? ["LW", "C", "RW"][s.at]
+          : p.position;
+    const adjusted = { ...p.ratings };
+    for (const key of grade.affected) adjusted[key] *= 1 - expected / 100;
+    assert.equal(grade.rating, x.overallAs(adjusted, role));
+    assert.equal(grade.rating, x.fit(p, role));
+    assert.equal(grade.affected.includes("physical"), false);
   };
   check(wing, 0, lines);
   check(wing, 8);
