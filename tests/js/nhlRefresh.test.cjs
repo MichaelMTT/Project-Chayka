@@ -170,3 +170,35 @@ test("cache paths must be absolute and outside the source checkout", async () =>
     /outside Git worktrees/,
   );
 });
+
+test("offline roster review compares dated snapshots without implicit requests or writes", async (t) => {
+  const { refresh } = await helpers;
+  const cache = await makeCache(t);
+  const selected = ["NJD"];
+  t.mock.method(globalThis, "fetch", () => assert.fail("unexpected network request"));
+  await assert.rejects(refresh({ cache, selected }), /No offline NHL snapshot/);
+  for (const id of [1, 2]) {
+    await refresh({
+      cache,
+      selected,
+      fresh: true,
+      clock: () => new Date(Date.UTC(2026, 10, id)),
+      fetcher: async () => Response.json(roster(player(id))),
+    });
+  }
+  const before = await readdir(cache);
+  const report = await refresh({ cache, selected });
+  assert.equal(report.fetched, 0);
+  assert.equal(report.cacheHits, 1);
+  assert.deepEqual(
+    report.additions.map((p) => p.id),
+    [2],
+  );
+  assert.deepEqual(
+    report.removals.map((p) => p.id),
+    [1],
+  );
+  await assert.rejects(refresh({ cache, selected, fresh: true }), /authorized source adapter/);
+  assert.deepEqual(await readdir(cache), before);
+  assert.equal(globalThis.fetch.mock.callCount(), 0);
+});

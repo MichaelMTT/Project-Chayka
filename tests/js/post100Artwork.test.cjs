@@ -40,9 +40,18 @@ function harness(t) {
       "require",
       "process",
       fs.readFileSync(path.resolve(__dirname, "../../src/main/chayka-art.cjs"), "utf8"),
-    )(art, (k) => (k === "electron" ? electron : require(k)), {
-      execPath: path.join(current, "Project Chayka.exe"),
-    });
+    )(
+      art,
+      (k) =>
+        k === "electron"
+          ? electron
+          : k === "./chayka-art-pack.cjs"
+            ? require("../../src/main/chayka-art-pack.cjs")
+            : require(k),
+      {
+        execPath: path.join(current, "Project Chayka.exe"),
+      },
+    );
     art.start({});
     return handlers;
   }
@@ -110,4 +119,72 @@ test("the local directory keeps two distinct players with a shared name and date
       ["2", "", undefined],
     ],
   );
+});
+
+test("selected NHL metadata persists and a damaged refresh uses the last valid local snapshot", async (t) => {
+  const { root, parent, pack, start, setting } = harness(t);
+  const { digest } = require("../../src/main/chayka-art-pack.cjs");
+  const metadata = path.join(root, "metadata");
+  fs.mkdirSync(metadata);
+  const save = (stamp, asOf, players) => {
+    const payload = { schema: 1, provider: "nhl-api", league: "NHL", clubs: [], players };
+    const sha256 = digest(payload);
+    const file = path.join(metadata, "nhl-pack-v1-" + stamp + "-" + sha256 + ".json");
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ manifest: { schema: 1, sha256, createdAt: asOf }, payload }),
+    );
+    return file;
+  };
+  const player = {
+    nhlId: 1,
+    observations: [
+      {
+        kind: "roster",
+        name: "Test Player",
+        birthDate: "2001-01-01",
+        headshot: "https://example.test/a.png",
+      },
+    ],
+  };
+  save("20261230000000000", "2026-12-30T00:00:00Z", [player]);
+  const art = pack(parent, "Shared");
+  const linked = await start(metadata)["art:nhl"](null, "choose");
+  assert.equal(linked.nhl.asOf, "2026-12-30");
+  assert.equal(linked.name, path.basename(art));
+  assert(!JSON.stringify(linked.nhl).includes("https"));
+  assert.equal(start()["art:read"]().nhl.players.length, 1);
+  const next = save("20261231000000000", "2026-12-31T00:00:00Z", [player]);
+  assert.equal((await start()["art:nhl"](null, "refresh")).nhl.asOf, "2026-12-31");
+  fs.writeFileSync(next, "partial");
+  assert.equal((await start()["art:nhl"](null, "refresh")).nhl.asOf, "2026-12-30");
+  await assert.rejects(start(root)["art:nhl"](null, "choose"), /verified/);
+  await start()["art:choose"]();
+  assert.equal(JSON.parse(fs.readFileSync(setting)).nhlFolder, metadata);
+  const disconnected = await start()["art:nhl"](null, "forget");
+  assert.equal(disconnected.nhl, undefined);
+  assert.equal(disconnected.name, path.basename(art));
+});
+
+test("normalized names, verified birth corrections and explicit NHL aliases reuse only unambiguous local art", async () => {
+  const { artFrom, faceOf } = await import("../../src/renderer/sim/franchise/art.mts");
+  const { matchNhlPhotos } = await import("../../src/renderer/sim/franchise/nhlPhotos.mts");
+  const csv =
+    "game_id,first_name,last_name,birth_date,portrait_file\n27422,Test,Corrected,2007-04-18,portraits/a.png\n101,José,Local,2000-01-01,portraits/b.png\n102,James,River,2000-01-01,portraits/c.png\n103,Jamie,Namesake,2000-01-01,portraits/d.png\n104,Jamie,Namesake,2000-01-01,portraits/e.png";
+  const portraits =
+    "game_id,first_name,last_name,birth_date,portrait_file,provider,source_id,as_of\n102,James,River,2000-01-01,portraits/c.png,nhl-api,3,2026-12-29";
+  const art = artFrom({ players: csv });
+  const players = [
+    { nhlId: 1, name: "Test Corrected", birthDate: "2007-04-19" },
+    { nhlId: 2, name: "Jose Local", birthDate: "2000-01-01" },
+    { nhlId: 3, name: "Jim River", birthDate: "2000-01-01" },
+    { nhlId: 4, name: "Jamie Namesake", birthDate: "2000-01-01" },
+  ];
+  assert.equal(
+    matchNhlPhotos(art, csv, { asOf: "2026-12-31", sha256: "fixture", players }, portraits).photos,
+    3,
+  );
+  assert.equal(faceOf(art, { name: "Test Corrected", birth: "2007-04-19" }), "portraits/a.png");
+  assert.equal(faceOf(art, { name: "Jim River", birth: "2000-01-01" }), "portraits/c.png");
+  assert.equal(faceOf(art, { name: "Jamie Namesake", birth: "2000-01-01" }), undefined);
 });

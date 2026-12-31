@@ -4,8 +4,43 @@ import { plain, type Art } from "../franchise/art.mts";
 import { Picture } from "./parts";
 import { dress, looksFor, originalLooks, localTeams, faceOf } from "../franchise/art.mts";
 import type { League } from "../franchise/types.mts";
-import { canUseArt, chooseArt, forgetArt, useArt } from "./art";
+import { changeNhlMetadata, canUseArt, chooseArt, forgetArt, useArt } from "./art";
 import { act, fail } from "./store";
+
+function NhlArtworkMetadata() {
+  const { nhl, nhlUnavailable } = useArt();
+  return (
+    <>
+      <h3>NHL artwork metadata</h3>
+      {nhl ? (
+        <p>
+          {nhl.asOf} · {nhl.total} roster identities, {nhl.photos} local portrait mappings.
+        </p>
+      ) : (
+        <p>
+          {nhlUnavailable
+            ? "The selected pack has no verified snapshot."
+            : "Choose a local NHL metadata pack to match portraits already in your artwork folder."}
+        </p>
+      )}
+      <div className="fx-actions">
+        <button onClick={() => changeNhlMetadata("choose").catch(fail)}>
+          Choose NHL metadata folder
+        </button>
+        {(nhl || nhlUnavailable) && (
+          <>
+            <button onClick={() => changeNhlMetadata("refresh").catch(fail)}>
+              Reload metadata
+            </button>
+            <button onClick={() => changeNhlMetadata("forget").catch(fail)}>
+              Disconnect metadata
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
 
 /** Settings for pictures from a folder of the user. */
 export function ArtFolder() {
@@ -23,6 +58,7 @@ export function ArtFolder() {
         <div className="fx-actions">
           <button onClick={() => chooseArt().catch(fail)}>Choose folder</button>
         </div>
+        <NhlArtworkMetadata />
       </>
     );
   const found = art.logos.size + art.faces.size + art.flags.size + coaches.size + leagues.size;
@@ -49,6 +85,7 @@ export function ArtFolder() {
         <button onClick={() => chooseArt().catch(fail)}>Choose another folder</button>
         <button onClick={() => forgetArt().catch(fail)}>Stop using it</button>
       </div>
+      <NhlArtworkMetadata />
       {csv && <RosterIndex key={turn} csv={csv} art={art} />}
     </>
   );

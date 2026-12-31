@@ -1,3 +1,4 @@
+import { matchNhlPhotos, type NhlMetadata } from "../franchise/nhlPhotos.mts";
 import { fillLocalPhotos } from "../franchise/localPhotos.mts";
 import { parseCsv } from "../franchise/importer.mts";
 import { create } from "zustand";
@@ -8,6 +9,8 @@ type Folder = {
   name: string;
   tables: Tables & { leagues?: string; portraits?: string };
   warning?: string;
+  nhl?: NhlMetadata;
+  nhlUnavailable?: boolean;
 };
 function leagueMarks(csv?: string) {
   const [head = [], ...rows] = csv ? parseCsv(csv) : [];
@@ -31,7 +34,8 @@ function leagueMarks(csv?: string) {
 type Bridge = {
   read: () => Promise<Folder | null>;
   choose: () => Promise<Folder | null>;
-  forget: () => Promise<void>;
+  forget: () => Promise<Folder | null>;
+  nhl?: (action: "choose" | "refresh" | "forget") => Promise<Folder | null>;
 };
 /** Missing in a plain browser, where the game always draws its own crests. */
 const bridge = (globalThis as { chaykaArt?: Bridge }).chaykaArt;
@@ -48,6 +52,8 @@ export const useArt = create<{
   leagues: Map<string, string>;
   name: string;
   turn: number;
+  nhl?: ReturnType<typeof matchNhlPhotos>;
+  nhlUnavailable?: boolean;
 }>(() => ({
   art: null,
   coaches: new Map(),
@@ -57,19 +63,29 @@ export const useArt = create<{
   turn: 0,
 }));
 const show = (f: Folder | null) =>
-  useArt.setState((s) => ({
-    art: f?.name ? fillLocalPhotos(artFrom(f.tables), f.tables) : null,
-    warning: f?.warning ?? "",
-    leagues: leagueMarks(f?.tables.leagues),
-    players: f?.tables.players,
-    background:
-      f?.tables.players && f.tables.teams
-        ? { players: f.tables.players, teams: f.tables.teams }
-        : undefined,
-    coaches: coachFaces(f?.tables.coaches),
-    name: f?.name ?? "",
-    turn: s.turn + 1,
-  }));
+  useArt.setState((s) => {
+    const art = f?.name ? fillLocalPhotos(artFrom(f.tables), f.tables) : null;
+    const nhl =
+      f?.nhl &&
+      (art
+        ? matchNhlPhotos(art, f.tables.players, f.nhl, f.tables.portraits)
+        : { matched: 0, photos: 0, total: f.nhl.players.length, asOf: f.nhl.asOf });
+    return {
+      art,
+      nhl,
+      nhlUnavailable: f?.nhlUnavailable,
+      warning: f?.warning ?? "",
+      leagues: leagueMarks(f?.tables.leagues),
+      players: f?.tables.players,
+      background:
+        f?.tables.players && f.tables.teams
+          ? { players: f.tables.players, teams: f.tables.teams }
+          : undefined,
+      coaches: coachFaces(f?.tables.coaches),
+      name: f?.name ?? "",
+      turn: s.turn + 1,
+    };
+  });
 export const readArt = async () => {
   if (bridge) show(await bridge.read());
 };
@@ -78,8 +94,11 @@ export const chooseArt = async () => {
   if (f) show(f);
 };
 export const forgetArt = async () => {
-  await bridge?.forget();
-  show(null);
+  show((await bridge?.forget()) ?? null);
+};
+export const changeNhlMetadata = async (action: "choose" | "refresh" | "forget") => {
+  const f = await bridge?.nhl?.(action);
+  if (f || action === "forget") show(f ?? null);
 };
 /** Larger than on screen, so cropped photos and dense displays stay sharp. */
 export const pictureUrl = (file: string, size: number, turn: number) =>
