@@ -190,7 +190,23 @@ export type MatchSetup = {
   };
 };
 
+/** A one-shot bench order. The next legal change at this strength consumes it. */
+export const unitLabels = {
+  forwards: "Line",
+  defence: "Pair",
+  powerPlay: "Power play",
+  penaltyKill: "Penalty kill",
+  threeOnThree: "3-on-3",
+  fourOnFour: "4-on-4",
+  powerPlayFour: "4-on-3",
+  penaltyKillThree: "Three-man kill",
+} as const;
+export type UnitKey = keyof typeof unitLabels;
+export type NextUnit = { unit: UnitKey; index: number };
+export const unitLabel = (q: NextUnit) => unitLabels[q.unit] + " " + (q.index + 1);
+
 export type Command =
+  | { type: "next-unit"; request: NextUnit | null }
   | { type: "tactics"; tactics: Partial<Tactics> }
   | { type: "lines"; lines: Lines }
   | { type: "matching"; rules: MatchRule[] }
@@ -258,6 +274,8 @@ export type MatchEvent = {
   clock: number;
   type: EventType;
   side: Side | null;
+  /** Only emitted once all requested skaters have actually entered. */
+  deployed?: NextUnit;
   /** Main player: shooter, passer, faceoff winner, penalised player */
   player?: string;
   /** Goalie, receiver, faceoff loser, fouled player */
@@ -361,7 +379,7 @@ export type GameState = {
   netEmpty: [boolean, boolean];
   timeouts: [number, number];
   /** Units on the ice, as indices into Lines. special replaces them on a power play. */
-  units: { forwards: number; defence: number; special: "pp" | "pk" | null }[];
+  units: { forwards: number; defence: number; special: "pp" | "pk" | null; reduced?: UnitKey }[];
   /** 0 spent to 100 fresh. null when the engine does not model it. */
   energy: Record<string, number> | null;
   players: Record<string, StatLine>;

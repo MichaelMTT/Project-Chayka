@@ -30,8 +30,9 @@ function observe(game) {
 
 test("0.31 accounts for every active slot without changing 0.29 playback", async (t) => {
   const { LiveMatch: Prior } = await import(root + "engine/frozen/live-0.29.0/live.mts");
-  const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const { engineFor, engine } = await import(root + "engine/registry.mts");
+  // Compare the recorded trajectory before 0.33 changed zone entry decisions.
+  const { LiveMatch } = await import("../../src/renderer/sim/engine/frozen/live-0.32.0/live.mts");
+  const { engineFor } = await import(root + "engine/registry.mts");
   const { digest } = await import(root + "engine/digest.mts");
   let extra = 0,
     pp = 0,
@@ -71,7 +72,7 @@ test("0.31 accounts for every active slot without changing 0.29 playback", async
       log.push(...batch.events);
     }
     const prev = old.report(engineFor(fixture.engine).info, log);
-    const now = game.report(engine().info, log);
+    const now = game.report(engineFor({ id: "blue-line-live", version: "0.32.0" }).info, log);
     const { pressureTrace, slotTime, engine: info, ...rest } = now;
     assert.equal(pressureTrace.version, 1);
     assert.equal(info.version, "0.32.0");
@@ -104,11 +105,11 @@ test("0.31 accounts for every active slot without changing 0.29 playback", async
 
 test("coached result, tracked replay and saved slot time agree, old archives stay absent", async () => {
   const { archive, verify } = await import(root + "franchise/replay.mts");
-  const { engineFor, engine } = await import(root + "engine/registry.mts");
+  const { engineFor } = await import(root + "engine/registry.mts");
   const fix = saved("coached"),
     { setup, log } = fix;
-  const quick = await engine().result(setup, log);
-  const session = await engine().open(setup, log);
+  const quick = await engineFor({ id: "blue-line-live", version: "0.32.0" }).result(setup, log);
+  const session = await engineFor({ id: "blue-line-live", version: "0.32.0" }).open(setup, log);
   await session.advance(Infinity);
   assert.deepEqual(session.report().slotTime, quick.slotTime);
   session.close();
