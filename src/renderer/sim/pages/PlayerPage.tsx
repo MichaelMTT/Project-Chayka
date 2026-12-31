@@ -1,3 +1,4 @@
+import { PlayerTransactions } from "./PlayerTransactions";
 import { CareerWatch } from "../ui/WorldWatch";
 import { playingTeam } from "../franchise/people.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
@@ -153,12 +154,19 @@ export function PlayerPage({
   const juniorOnly =
     !pool && !lines.length && !totals.length && (inWorld(l, p) || !!worldLines(l, p).length);
   const where = placeText(l, p);
-  // A prospect or a retired player has too little for tabs.
+  // Transaction history remains available after retirement and before signing.
   const signed = p.status === "club" || p.status === "minors";
-  const [tab, show] = useState<(typeof views)[number] | "Development">(first);
+  const [tab, show] = useState<(typeof views)[number] | "Development" | "Transactions">(first);
   const eligibleReport = developmentEligible(l, p);
   const view =
-    tab === "Development" ? (eligibleReport ? tab : "Overview") : pool ? "Overview" : tab;
+    tab === "Development"
+      ? eligibleReport
+        ? tab
+        : "Overview"
+      : pool && tab !== "Transactions"
+        ? "Overview"
+        : tab;
+  const showBio = view === "Overview" || view === "Personality";
   const photo = useHasFace(l, p);
   const team = playingTeam(l, p);
   const badge = team ?? club;
@@ -391,23 +399,16 @@ export function PlayerPage({
             Renounce rights
           </Sure>
         )}
-        {(!pool || eligibleReport) && (
-          <Tabs
-            label="Player"
-            list={
-              eligibleReport
-                ? [
-                    ...(pool ? views.slice(0, 1) : signed ? views : views.slice(0, 3)),
-                    "Development" as const,
-                  ]
-                : signed
-                  ? views
-                  : views.slice(0, 3)
-            }
-            value={view}
-            onChange={show}
-          />
-        )}
+        <Tabs
+          label="Player"
+          list={[
+            ...(pool ? views.slice(0, 1) : signed ? views : views.slice(0, 3)),
+            ...(eligibleReport ? ["Development" as const] : []),
+            "Transactions" as const,
+          ]}
+          value={view}
+          onChange={show}
+        />
       </div>
       <header className="fx-card" style={{ "--spot": badge?.field ?? "#34343a" } as CSSProperties}>
         <div className="fx-card-hero">
@@ -494,18 +495,15 @@ export function PlayerPage({
               : "minmax(0,1fr) 8.1rem"
         }
         className={pool || view !== "Overview" ? "fx-onerow" : ""}
-        cols={
-          offers && view !== "Development" && view !== "Statistics" && view !== "Abilities"
-            ? "minmax(0,1fr) minmax(18rem,26%)"
-            : undefined
-        }
+        cols={offers && showBio ? "minmax(0,1fr) minmax(18rem,26%)" : undefined}
       >
-        {offers && view !== "Development" && view !== "Statistics" && view !== "Abilities" && (
+        {offers && showBio && (
           <Panel label="Contract negotiations" className="fx-offerbox">
             <Talks key={p.id + p.contract?.years} l={l} p={p} />
             <PlayerPlan key={p.id} l={l} p={p} />
           </Panel>
         )}
+        {view === "Transactions" && <PlayerTransactions l={l} p={p} />}
         {view === "Development" && <DevelopmentReport l={l} p={p} />}
         {view === "Abilities" && (
           <Panel title="Abilities" className="fx-abilitybox">
@@ -526,7 +524,7 @@ export function PlayerPage({
             )}
           </Panel>
         )}
-        {view !== "Development" && view !== "Statistics" && view !== "Abilities" && (
+        {showBio && (
           <div
             className={
               view === "Overview" && !pool
