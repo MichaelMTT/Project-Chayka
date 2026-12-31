@@ -993,7 +993,7 @@ export function waive(l: League, p: Player) {
   }
   p.clubId = to.id;
   p.status = "club";
-  logMove(l, "Waivers", `${p.name} claimed from ${clubOf(l, from).short}`, to.id);
+  logMove(l, "Waiver claim", `${p.name} claimed by ${clubName(clubOf(l, to.id))}`, from, to.id);
 }
 /** Keeps a club of the computer able to dress a team: recalls, minimum-salary signings and cuts. */
 export function upkeep(l: League, clubId: string) {

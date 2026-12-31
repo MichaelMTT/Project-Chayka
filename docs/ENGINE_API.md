@@ -46,7 +46,7 @@ Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and
 
 - Optional `lines.threeOnThree`, `fourOnFour`, `powerPlayFour` and `penaltyKillThree` each contain two rows. Slot order is defined in `contract.mts`. Without a short unit the coach fills the strength from the existing sheet. Five-on-five position fit now uses the better of primary and optional alternate.
 - Engines listing `next-unit` in `info.models` accept `{ type: "next-unit", request: { unit: "forwards", index: 1 } }` to queue line 2. One request per bench waits for the next legal change at its strength. A newer order replaces it, and `request: null` cancels it. Skaters who have already changed stay on the ice until their next change. Only a coaching event with `deployed` confirms the full unit has entered. An order can expire without deploying when the game ends.
-- A carrier with speed through an open lane can carry instead of passing behind the rush. A closing defender or offside risk keeps a regroup available. Tired trios facing pressure past centre are more likely to dump for a change. These are simulation choices, not measured NHL frequencies. See `tests/js/nextChange.test.cjs` for the seeded comparison and archive check.
+- A carrier with speed through an open lane can carry instead of passing behind the rush. A closing opponent or offside risk keeps a regroup available. Tired trios facing pressure past centre are more likely to dump for a change. These are simulation choices, not measured NHL frequencies. See `tests/js/nextChange.test.cjs` for the seeded comparison and archive check.
 
 ## Ratings
 

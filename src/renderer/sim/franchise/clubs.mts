@@ -212,7 +212,6 @@ export function clubsBuyOut(l: League) {
     const { space, dead } = payroll(l, club.id);
     if (!bad || space > l.config.cap * 0.25 || dead > l.config.cap * mostDead || roll(l) < 0.4)
       continue;
-    logMove(l, "Buyout", bad.name, club.id);
     buyOut(l, bad);
   }
 }
@@ -411,7 +410,7 @@ export function handOver(l: League, p: Player) {
   }
   p.clubId = to.c.id;
   p.status = "club";
-  logMove(l, "Waivers", `${p.name} claimed by ${to.c.short}`, from, to.c.id);
+  logMove(l, "Waiver claim", `${p.name} claimed by ${clubName(to.c)}`, from, to.c.id);
   return true;
 }
 function depthContracts(l: League, own: Player[]) {

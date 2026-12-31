@@ -26,13 +26,13 @@ The source table above covers generated content and dependencies. The supplied f
 
 Starting with 1.0.0, packages include generated content and licensed dependencies only. Local pictures and roster databases are never required to build. Do not fetch an earlier portable game as a source of assets.
 
-Before updating, keep any artwork you have permission to use in a durable folder outside managed game builds. In Settings → App settings choose that folder. Automatic detection next to the old executable does not save a preference. A new build will use generated artwork unless you selected a folder or provided one beside that executable.
+Use **Set up local rosters** at launch or **Settings → Artwork**. Choose your own Chayka Assets folder or its parent. Keep the folder outside versioned builds. Existing careers retain their players and contracts. Browse local players shows named and dated player rows with their source IDs, including unavailable players. The source list alone establishes neither free agency nor signing rights.
 
-The desktop game looks for `Chayka Assets` beside the executable or in the project root during development. Choosing a different folder or stopping the integration overrides that default across launches. Images stay in the folder. New careers and exports keep the selected names, colours and player data. Existing careers retain their rosters.
+A previously selected folder has priority. **Stop using it** disables automatic discovery. Otherwise the Windows app looks in the profile's Chayka Assets directory, the shared installation directory (%LOCALAPPDATA%\Programs\Project Chayka\Chayka Assets), then next to the running executable. Development builds also look at the project root. A single older managed installation with a readable pack can supply it after a beta.39 upgrade. The game warns when using a versioned location, preserves that directory during cleanup, and asks for a choice when old folders compete. Put a permitted pack in the shared directory once for later updates. The updater does not fetch a third-party collection. Never move your only copy while testing.
 
 A full local lineup for each selected club enables NHL careers and exhibitions. The game matches non-legend NHL rows by team and uses the supplied positions, numbers, names, birth dates and mapped countries. Fully rated teams select the strongest 12 forwards, six defensemen and two goalies, then fill extra roster spots by overall. Other teams use file order by position. Overflow stays with the affiliate. Chayka generates missing ratings, contracts and additional depth. Without complete lineups, the folder can still provide club branding.
 
-Pictures are PNG or JPEG. Six tables in the folder's `data` directory say what they are. Each is optional, and other columns are ignored.
+Pictures are PNG or JPEG. The tables in the folder's `data` directory say what they are. Each is optional, and other columns are ignored.
 
 | Table | Columns | Used for |
 | --- | --- | --- |
@@ -41,6 +41,8 @@ Pictures are PNG or JPEG. Six tables in the folder's `data` directory say what t
 | `players.csv` | `first_name,last_name,birth_date,portrait_file,team,league,position,jersey,country_id,legend` | All leagues. Both names and an exact birthday are required. Conflicting game IDs or photos are rejected. See [the local audit](validation/222-portrait-studio.md) |
 | `ratings.csv` | `game_id,birth_date,portrait_id,overall,hand` and Blue-Line attributes | Starting ratings for matching players |
 | `coaches.csv` | `first_name,last_name,team`, optional `portrait_file` | Head coach name by club, and a photo |
+| `leagues.csv` | `key,logo_file` | League marks under logos/leagues, including NHL and AHL |
+| `portraits.csv` | `game_id,first_name,last_name,birth_date,portrait_file,provider,source_id,as_of` | Optional licensed local files under portraits, with the local player ID, provider ID and ISO source date. Only fills a gap for an unambiguous identity. Existing photos take priority. No URL fetching |
 | `nations.csv` | `nation,flag_file` | Flags by the three letters the game uses |
 
 Optional `players.csv` evidence can identify an unsigned NHL player through `status=UFA` or

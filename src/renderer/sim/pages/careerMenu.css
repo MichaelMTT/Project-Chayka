@@ -263,6 +263,7 @@
   cursor: pointer;
   padding-block: 0.45rem;
 }
+.local-index select,
 .local-index input {
   width: 100%;
   margin-bottom: 0.55rem;

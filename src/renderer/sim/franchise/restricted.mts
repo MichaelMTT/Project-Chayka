@@ -439,6 +439,9 @@ export function restrictedDay(l: League) {
     const ask = asks(l, p, p.clubId!);
     if (!fullBook(l, p.clubId!) && ask.salary <= payroll(l, p.clubId!).space)
       sign(l, p, p.clubId!, ask);
-    else if (last) release(p);
+    else if (last) {
+      logMove(l, "Release", p.name + " released after restricted negotiations", p.clubId!);
+      release(p);
+    }
   }
 }

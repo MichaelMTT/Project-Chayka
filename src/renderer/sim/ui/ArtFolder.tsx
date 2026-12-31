@@ -40,7 +40,7 @@ export function ArtFolder() {
       </p>
       <p className="fx-muted">
         {teams
-          ? `${current ? "NHL and AHL opening roster" : "32-team roster with simulated contracts"} · ${players.length} indexed players, ${players.filter((p) => faceOf(art, p)).length} photo matches. `
+          ? `${current ? "NHL and AHL opening roster" : "32-team roster with simulated contracts"} · ${players.length} indexed players, ${players.filter((p) => faceOf(art, p)).length} linked photos. `
           : "Full 32-team rosters are missing. "}
         Career rosters use eligible players only. Missing files use generated art. Existing careers
         keep their rosters.
@@ -129,16 +129,22 @@ function RosterIndex({ csv, art }: { csv: string; art: Art }) {
 }
 function LocalRows({ csv, art }: { csv: string; art: Art }) {
   const records = useMemo(() => localIndex(csv, art), [csv, art]);
+  const [league, pick] = useState(""),
+    options = useMemo(
+      () => [...new Set(records.map((r) => r.league).filter(Boolean))].sort(),
+      [records],
+    );
   const [term, change] = useState(""),
     [page, move] = useState(0);
   const rows = useMemo(() => {
     const q = plain(term);
+    const selected = league ? records.filter((r) => r.league === league) : records;
     return q
-      ? records.filter((p) =>
+      ? selected.filter((p) =>
           plain([p.name, p.league, p.team, p.birth, p.id].join(" ")).includes(q),
         )
-      : records;
-  }, [records, term]);
+      : selected;
+  }, [records, term, league]);
   const start = page * 8;
   return (
     <div>
@@ -146,6 +152,19 @@ function LocalRows({ csv, art }: { csv: string; art: Art }) {
         Source file only. Teams are listed as supplied. This list does not assign contracts, rights
         or free-agent status.
       </p>
+      <select
+        aria-label="Filter local players by league"
+        value={league}
+        onChange={(e) => {
+          pick(e.target.value);
+          move(0);
+        }}
+      >
+        <option value="">All leagues</option>
+        {options.map((n) => (
+          <option key={n}>{n}</option>
+        ))}
+      </select>
       <input
         type="search"
         placeholder="Name, team, league or ID"

@@ -30,6 +30,7 @@ export function LocalWorld({
   source: BackgroundSource;
   back: () => void;
 }) {
+  const logos = useArt((s) => s.leagues);
   const index = registry(source);
   const [name, choose] = useState("");
   const league = index.leagues.find((w) => w.name === name) ?? index.leagues[0];
@@ -48,6 +49,9 @@ export function LocalWorld({
     <div className="fx-fill">
       <div className="fx-actions">
         {exit}
+        <Picture className="fx-crest" size={30} file={logos.get(league.name.toUpperCase())}>
+          {null}
+        </Picture>
         <Pick
           label="Local league"
           list={index.leagues.map((w) => w.name)}
