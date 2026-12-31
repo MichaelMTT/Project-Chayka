@@ -1,3 +1,4 @@
+import { calendarGames } from "./franchise/preseason.mts";
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -209,7 +210,7 @@ export function App() {
   const View = views[page];
   // A game knows its league, whatever the switch says.
   const inside = l && game && isAffiliateGame(game) ? affiliateView(l) : l;
-  const seen = inside && game ? inside.schedule.find((g) => g.id === game) : undefined;
+  const seen = inside && game ? calendarGames(inside).find((g) => g.id === game) : undefined;
   const news = recap?.[level];
   const recapped = !!news && recap?.origin === trail.at(-1) && hasNews(news);
   const watching = open && !open.match.over && !!open.game;
@@ -620,9 +621,12 @@ function Advance({ l, level }: { l: League; level: Level }) {
       ) : (
         <button className="primary" onClick={() => void moveOn(farm ? "farm" : "game")}>
           <FastForward size={18} aria-hidden="true" />{" "}
-          {next && (v.phase === "Regular season" || v.phase === "Playoffs")
-            ? "Advance to " + shortDate(next.date)
-            : "Continue"}
+          {!farm && l.preseason && v.phase === "Training camp"
+            ? "To " +
+              shortDate(next && next.date < l.schedule[0].date ? next.date : l.schedule[0].date)
+            : next && (v.phase === "Regular season" || v.phase === "Playoffs")
+              ? "Advance to " + shortDate(next.date)
+              : "Continue"}
         </button>
       )}
       <select
@@ -645,7 +649,11 @@ function Advance({ l, level }: { l: League; level: Level }) {
         </option>
         <option value="week">One week</option>
         <option value="month">One month</option>
-        <option value="phase">To the end of this phase</option>
+        <option value="phase">
+          {l.preseason && l.phase === "Training camp"
+            ? "To opening night"
+            : "To the end of this phase"}
+        </option>
       </select>
     </div>
   );

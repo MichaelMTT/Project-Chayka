@@ -12,6 +12,7 @@ import {
 import { campHandoff, issueInvitation } from "./jobTransfer.mts";
 import { cupDays, cupGames, cupSetup, fileCup, openCup } from "./cup.mts";
 import { settleConditions } from "./conditions.mts";
+import { calendarGames, isExhibition, regularOpener } from "./preseason.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
   addDays,
@@ -127,11 +128,11 @@ import type { Focus, Game, League, Player, Position, Ratings, Season, Series } f
 import { rated } from "./scale.mts";
 import { playWorld } from "./world.mts";
 
-export const gamesOn = (l: League, date: string) => l.schedule.filter((g) => g.date === date);
+export const gamesOn = (l: League, date: string) => calendarGames(l).filter((g) => g.date === date);
 export const userGame = (l: League) =>
-  l.schedule.find((g) => g.date === l.date && !g.result && [g.home, g.away].includes(l.user));
+  calendarGames(l).find((g) => g.date === l.date && !g.result && [g.home, g.away].includes(l.user));
 export const nextUserGame = (l: League) =>
-  l.schedule.find((g) => !g.result && [g.home, g.away].includes(l.user));
+  calendarGames(l).find((g) => !g.result && [g.home, g.away].includes(l.user));
 
 /** Something the user has to settle before the calendar can move. */
 export function blocker(l: League): { text: string; page: string } | null {
@@ -170,6 +171,20 @@ export function blocker(l: League): { text: string; page: string } | null {
 }
 export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchSetup) {
   const { user } = l;
+  if (isExhibition(game)) {
+    if (
+      !l.preseason ||
+      l.phase !== "Training camp" ||
+      game.date !== l.date ||
+      !l.preseason.games.includes(game)
+    )
+      throw Error("This exhibition is not on today's schedule.");
+    fileGame(l, game, r, (days, clubId) => gameRecovery(l, clubId, days), setup, l.preseason.stats);
+    if (setup) learnTogether(l, setup);
+    reportInjuries(l, r);
+    l.engine = r.engine.id;
+    return;
+  }
   const finishRecords = beforeRecords(l, game, r);
   fileGame(l, game, r, (days, clubId) => gameRecovery(l, clubId, days), setup);
   finishRecords();
@@ -197,6 +212,12 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
         id,
       );
   }
+  reportInjuries(l, r);
+  if (game.series) settleSeries(l, game);
+  l.engine = r.engine.id;
+}
+function reportInjuries(l: League, r: MatchReport) {
+  const { user } = l;
   for (const x of r.injuries) {
     const p = l.players[x.player];
     if (!l.config.injuries || !p?.injury) continue;
@@ -209,8 +230,6 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
         p.id,
       );
   }
-  if (game.series) settleSeries(l, game);
-  l.engine = r.engine.id;
 }
 /** Files a finished AHL game, and moves its series on. `v` is the view, when the caller has one. */
 export function recordFarm(
@@ -258,7 +277,7 @@ export function recordWatched(
     recordFarm(n, farm, r, setup);
     return n;
   }
-  const game = n.schedule.find((g) => g.id === gameId);
+  const game = calendarGames(n).find((g) => g.id === gameId);
   if (!game) throw Error("That game is not on the schedule.");
   recordGame(n, game, r, setup);
   return n;
@@ -323,6 +342,7 @@ export async function advance(
     if (note) break;
     if (
       target === "day" ||
+      (phase === "Training camp" && !!n.preseason && n.phase === "Regular season") ||
       (end && n.date >= end) ||
       (target === "phase" && n.phase !== phase) ||
       (target === "game" && userGame(n)) ||
@@ -489,7 +509,7 @@ function nextDay(l: League, handoff?: (l: League) => void) {
     clubsShop(l, date < addDays(dates.market, 10) ? l.clubs.length : 8);
     if (roll(l) < 0.05) incomingOffer(l);
     if (date === dates.camp) openCamp(l, handoff);
-  } else if (l.phase === "Training camp" && date === dates.open) {
+  } else if (l.phase === "Training camp" && date === regularOpener(l)) {
     if (l.config.nhlRules)
       for (const c of l.clubs)
         if (c.id !== l.user) {
@@ -571,6 +591,8 @@ export const roundName = (l: League, round: number) => {
 };
 /** What a game belongs to. One already played may be from before the phase the career is in. */
 export function stageOf(l: League, g: Game) {
+  if (isExhibition(g)) return "Preseason";
+  if (l.phase === "Training camp" && l.preseason) return "Regular season";
   const s = l.series.find((x) => x.id === g.series);
   return s ? roundName(l, s.round) : g.result ? "Regular season" : l.phase;
 }
@@ -853,6 +875,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
   for (const book of [l.affiliate.stats, l.affiliate.playoffStats])
     for (const [id, line] of Object.entries(book))
       if (l.players[id]) (l.players[id].minors ??= []).push(line);
+  delete l.preseason;
   l.stats = {};
   l.playoffStats = {};
   l.series = [];

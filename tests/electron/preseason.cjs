@@ -1,0 +1,97 @@
+// Run after build:game. Optional supplied folder is read locally, never photographed.
+const { app, BrowserWindow, ipcMain } = require("electron");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const art = require("../../src/main/chayka-art.cjs");
+const folder = process.argv[2] || null;
+const dir = fs.mkdtempSync(path.join(app.getPath("temp"), "chayka-preseason-"));
+app.setPath("userData", dir);
+fs.writeFileSync(path.join(dir, "art.json"), JSON.stringify({ folder }));
+app
+  .whenReady()
+  .then(async () => {
+    const win = new BrowserWindow({
+      show: false,
+      width: 1920,
+      height: 1080,
+      useContentSize: true,
+      webPreferences: {
+        offscreen: true,
+        backgroundThrottling: false,
+        preload: path.resolve(__dirname, "../../src/main/chayka-preload.cjs"),
+      },
+    });
+    art.start(win);
+    ipcMain.handle("beta:action", () => null);
+    const run = (code) => win.webContents.executeJavaScript("(async()=>{" + code + "})()");
+    async function load() {
+      await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
+      await run(`
+window.wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+window.until=async f=>{for(let i=0;i<550;i++){if(f())return;await wait(70)}throw Error(document.body.innerText.slice(0,460))};
+window.button=t=>t==="Save"?document.querySelector(".fx-save"):[...document.querySelectorAll("button")].find(b=>b.offsetParent && !b.disabled && (b.innerText.trim()===t || b.getAttribute("aria-label")===t));
+window.press=async t=>{await until(()=>button(t));button(t).click();await wait(260)};
+window.date=()=>document.querySelector("time")?.dateTime;
+window.move=async target=>{
+const was=date(),s=document.querySelector('[aria-label="Advance the calendar"]');
+if(!s||s.disabled)throw Error("Calendar unavailable");
+s.value=target;
+s.dispatchEvent(new Event("change",{bubbles:true}));
+await until(()=>date()!==was && !button("Stop"));
+await wait(550);return date()};
+await until(()=>button("Continue")||document.body.innerText.includes("No careers yet"));
+`);
+    }
+    async function photo(name) {
+      if (folder) return;
+      await run("await wait(500)");
+      const png = await win.webContents.capturePage();
+      fs.writeFileSync(path.join(dir, name + ".png"), png.toPNG());
+      console.log(name, dir, png.getSize());
+    }
+    await load();
+    await run(
+      'await press("New career");await press("Next");await press("Start career");await until(()=>button("League"));await wait(1000)',
+    );
+    assert.equal(await run("return date()"), "2026-09-16");
+    if (folder) assert(await run('return document.body.innerText.includes("Bruins")'));
+    await photo("Training-camp");
+    await run('await press("Schedule")');
+    assert.equal(
+      await run(
+        'return [...document.querySelectorAll(".fx-date button")].filter(b=>b.innerText.includes("Preseason")).length',
+      ),
+      4,
+    );
+    await photo("Preseason-calendar");
+    await run(
+      'await press("Home");document.querySelector(".fx-advance .primary").click();await until(()=>button("Watch game"));',
+    );
+    assert.equal(await run("return date()"), "2026-09-19");
+    assert.equal(await run('return await move("day")'), "2026-09-20");
+    await photo("Exhibition-review");
+    await run(
+      'await press("Save");await until(()=>document.body.innerText.includes("Career saved."))',
+    );
+    await load();
+    await run('await press("Continue");await until(()=>button("League"))');
+    assert.equal(await run("return date()"), "2026-09-20");
+    assert.equal(await run('return await move("phase")'), "2026-09-29");
+    await photo("Opening-night");
+    assert.equal(await run('return await move("day")'), "2026-09-30");
+    await run(
+      'await press("Save");await until(()=>document.body.innerText.includes("Career saved."))',
+    );
+    await load();
+    await run('await press("Continue");await until(()=>button("League"))');
+    assert.equal(await run("return date()"), "2026-09-30");
+    console.log("Preseason, calendar, first regular games and two reloads passed");
+  })
+  .then(
+    () => app.exit(0),
+    (err) => {
+      console.error(err);
+      app.exit(1);
+    },
+  );

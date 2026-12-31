@@ -1,4 +1,5 @@
 import { addDays, clubName, clubOf, daysBetween, money, parseMoney } from "./core.mts";
+import { regularOpener } from "./preseason.mts";
 import { seasonDates } from "./create.mts";
 import { trait } from "./form.mts";
 import { headlines, type RecordEvent } from "./recordBook.mts";
@@ -1157,7 +1158,7 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
     }
   const days: [string, Voice, string, Subject][] = [
     [
-      dates.open,
+      regularOpener(l),
       grandpa,
       "Opening night. Hockey is back. I have been ready since April and dressed since noon.",
       { kind: "page", page: "Calendar" },

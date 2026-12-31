@@ -29,7 +29,7 @@ test("short units derive for schema 15, carry edited players through reload and 
   old.schema = 15;
   for (const key of x.shortKeys) delete club(x, old).lines[key];
   const next = reopen(x, old);
-  assert.equal(next.schema, 16);
+  assert.equal(next.schema, 17);
   assert.deepEqual(reopen(x, next), next);
   const edit = (n) => {
     const before = sheet(x, n);

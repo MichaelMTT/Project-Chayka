@@ -5,7 +5,7 @@ import { noAffiliate } from "./affiliate.mts";
 import { overall, tell } from "./core.mts";
 import { converted, ratingFor } from "../../engine/curve.mts";
 
-export const SCHEMA = 16;
+export const SCHEMA = 17;
 /** The last format before the AHL was played like the NHL. Everything older is brought to it first. */
 const BEFORE = 14;
 /**
@@ -53,7 +53,9 @@ export function upgrade(v: unknown): unknown {
   ) as typeof l;
   // Schema 16 permits explicit short units. Derive missing ones with the healthy lineup
   // in repairLines, leaving every archived game and manual assignment intact.
-  return bench?.schema === 15 ? { ...bench, schema: SCHEMA } : bench;
+  const lines = bench?.schema === 15 ? { ...bench, schema: 16 } : bench;
+  // Schema 17 keeps exhibitions separate. Existing calendars stay exactly where they are.
+  return lines?.schema === 16 ? { ...lines, schema: SCHEMA } : lines;
 }
 /** A damaged player is left as he is. checkLeague refuses the career afterwards. */
 function spread(l: League) {

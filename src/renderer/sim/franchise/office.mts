@@ -11,6 +11,7 @@ import {
   roster,
   tell,
 } from "./core.mts";
+import { regularOpener } from "./preseason.mts";
 import { seasonDates } from "./create.mts";
 import { trait } from "./form.mts";
 import { divisionPairs } from "./postseason.mts";
@@ -233,7 +234,8 @@ const leagueShare = (l: League) =>
     (economy.tickets + economy.concessions) * (1 - Math.min(1, l.config.games / usualGames)));
 
 const payDays = (l: League) => {
-  const { open, playoffs } = seasonDates(l.season);
+  const { playoffs } = seasonDates(l.season);
+  const open = regularOpener(l);
   return { days: daysBetween(open, playoffs), day: daysBetween(open, l.date) };
 };
 /** One day of the regular season. Every season has the same number of pay days for everyone. */

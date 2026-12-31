@@ -1,3 +1,4 @@
+import { calendarGames } from "./preseason.mts";
 import { markRole } from "./morale.mts";
 import {
   neutralStaff,
@@ -35,7 +36,7 @@ export function benchStaff(l: League, clubId: string): BenchStaff {
 
 const recent = (l: League, clubId: string, date: string, days: number) => {
   const from = addDays(date, -days);
-  return l.schedule.filter(
+  return calendarGames(l).filter(
     (g) => g.date >= from && g.date < date && !!g.result && [g.home, g.away].includes(clubId),
   );
 };
