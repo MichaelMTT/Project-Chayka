@@ -29,7 +29,30 @@ test("International release is unique and respects source blocks, database, wind
   );
   assert.throws(() => enterMarket({ ...l, date: l.season + 1 + "-03-01" }, e, r, t), /window/);
   assert.throws(() => enterMarket({ ...l, database: {} }, e, r, t), /full league/);
+  const { worldViewGrade } = load("worldRecruit");
+  const { listingTarget } = load("worldWatch");
+  const before = worldViewGrade(l, e, r, t);
+  assert.deepEqual(Object.keys(before), ["local", "range"]);
+  assert.equal(before.range, undefined);
+  const w = { ...listingTarget(l, e, r), visits: 3, completed: l.date };
+  const known = worldViewGrade({ ...l, worldWatch: [w] }, e, r, t);
+  assert.match(known.range, /^\d+–\d+$/);
+  assert.equal(known.local, before.local);
+  for (const diff of [{ visits: 1 }, { season: l.season - 1 }, { club: "other" }])
+    assert.equal(
+      worldViewGrade({ ...l, worldWatch: [{ ...w, ...diff }] }, e, r, t).range,
+      undefined,
+    );
   const { league, id } = enterMarket(l, e, r, t);
+  assert.equal(
+    load("core").overall(league.players[id]),
+    load("worldGrade").worldGrade(
+      e.name,
+      r.id,
+      r.position,
+      load("core").ageOn(r.birth, l.season + "-12-31"),
+    ).nhl,
+  );
   assert(!l.players[id]);
   const p = league.players[id];
   assert.equal(p.worldOrigin.id, r.id);
@@ -104,4 +127,21 @@ test("Undrafted releases use the draft cohort, signing year and mandatory first 
   assert.equal(signed.status, "minors");
   assert.equal(signed.worldOrigin.id, p.worldOrigin.id);
   assert.equal(worldEntry(signed), 0);
+});
+
+test("Model uses NHL ability once and keeps relative grades and scout bands separate", () => {
+  const { worldGrade: g } = load("worldGrade");
+  for (const pos of ["G", "LD", "C"]) {
+    for (let i = 1; i <= 100; i++) {
+      const a = g("SHL", String(i), pos, 26),
+        b = g("Mestis", String(i), pos, 26);
+      assert.ok(a.nhl > b.nhl);
+      assert.deepEqual(a, g("SHL", String(i), pos, 26));
+      assert.equal(g("SHL", String(i), pos, 26, 89).nhl, 89);
+      assert.equal(g("Mestis", String(i), pos, 26, 89).nhl, 89);
+      assert.ok(g("SHL", String(i), pos, 18).nhl < a.nhl);
+    }
+  }
+  assert.equal(g("unknown", "1", "G", 20), undefined);
+  assert.equal(g("SHL", "1", "D", null), undefined);
 });

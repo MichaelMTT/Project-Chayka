@@ -172,7 +172,8 @@ async function main() {
       const rows=[...document.querySelectorAll("tr[data-row]")], row=rows.find(r=>"${name}"==="OHL"||(${part === "young" ? "r.cells[0].innerText.includes('Jimi Suomi')" : "+r.cells[2].innerText>=28&&+r.cells[2].innerText<36"}));
       if(!row)throw Error(rows[0].innerText);
       row.querySelector("button.fx-name").click();await wait(400);
-      return [row.innerText,document.querySelector("[data-recruit]")?.innerText,!!document.querySelector("[data-negotiate]")]`);
+      const grade=document.querySelector("[data-league-grade]")?.innerText;if(!grade?.includes("League OVR")||grade.includes("Projected NHL OVR"))throw Error("Bad pre-scout disclosure: "+grade);
+return [row.innerText,document.querySelector("[data-recruit]")?.innerText,!!document.querySelector("[data-negotiate]")]`);
       console.log(result);
       assert.equal(result[2], name === "SHL");
     }
@@ -248,8 +249,9 @@ async function main() {
   await run(viewWatch);
   await shot("watchlist");
   const check =
-    'const b=document.querySelector("[data-reviewed]").closest("tr").querySelector("button.fx-name");b.click();await until(()=>document.querySelector("[data-world-report]"));return document.querySelector("[data-world-report]").innerText';
+    'const b=document.querySelector("[data-reviewed]").closest("tr").querySelector("button.fx-name");b.click();await until(()=>document.querySelector("[data-world-report]"));return document.querySelector("[data-world-report]").innerText+" "+document.querySelector("[data-league-grade]").innerText';
   const first = await run(check);
+  assert.match(first, /Projected NHL OVR [0-9]+–[0-9]+/);
   console.log("completed", first);
   await shot("junior-reviewed");
   await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));

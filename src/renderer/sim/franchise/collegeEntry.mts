@@ -1,3 +1,4 @@
+import { worldGrade } from "./worldGrade.mts";
 import { artRows, plain, type Tables } from "./art.mts";
 import type { CollegeRow } from "./college.mts";
 import type { League } from "./types.mts";
@@ -67,7 +68,21 @@ export function collegeOffer(l: League, row: CollegeRow, t?: Tables) {
   const block = reserveListBlock(l, payroll(l, l.user));
   if (block) return block;
   const box = { rng: hash([l.config.seed, id, birth].join("/")), serial: l.serial };
-  const p = makePlayer(box, position, 71, ageOn(birth, l.date), l.date, skills?.ratings);
+  const p = makePlayer(
+    box,
+    position,
+    worldGrade(
+      "NCAA",
+      "person/" + id,
+      position,
+      ageOn(birth, "2026-12-31"),
+      undefined,
+      "first round",
+    )!.nhl,
+    ageOn(birth, l.date),
+    l.date,
+    skills?.ratings,
+  );
   if (l.players[p.id]) return "Existing career identity.";
   Object.assign(p, skills ?? { estimatedRating: true }, {
     name: row.name,

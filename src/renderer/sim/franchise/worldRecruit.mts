@@ -4,8 +4,9 @@ import { ageOn, contractSeason, overall } from "./core.mts";
 import { localRatings } from "./localRatings.mts";
 import { makePlayer } from "./create.mts";
 import { hash } from "./affiliate.mts";
-import { depth } from "./scale.mts";
-import { ratingFor } from "../../engine/curve.mts";
+import { worldGrade } from "./worldGrade.mts";
+import { overallAs } from "./core.mts";
+import { findWatch, listingTarget } from "./worldWatch.mts";
 import { birthdays, opening } from "./opening2026.mts";
 import { eligibility } from "./worldEligibility.mts";
 import type { Entry, Listed } from "./hockeyWorld.mts";
@@ -132,22 +133,59 @@ export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
       "The game assumes an undrafted player with no prior NHL contract, no NHL rights held and transfer clearance where records are missing. Opening talks releases the player into league-wide free agency even without a deal.",
   };
 }
+function grade(l: League, e: Entry, r: Listed, t: Tables) {
+  const data = sources.get(t) ?? index(t);
+  sources.set(t, data);
+  const bio = data.players.find(
+    (p) =>
+      "person/" + p.game_id === r.id &&
+      p.birth_date === r.birth &&
+      p.position === r.position &&
+      plain(p.first_name + p.last_name) === plain(r.name),
+  );
+  if (!bio) return;
+  const profile = data.ratings.get(key(bio)),
+    skills = profile && localRatings(profile, r.position);
+  const grade = worldGrade(
+    e.name,
+    r.id,
+    r.position,
+    ageOn(r.birth, l.season + "-12-31"),
+    skills ? overallAs(skills.ratings, r.position) : undefined,
+  );
+  return grade && { ...grade, skills };
+}
+export function worldViewGrade(l: League, e: Entry, r: Listed, t?: Tables) {
+  if (!t || r.p || e.tournament) return;
+  const result = grade(l, e, r, t);
+  if (!result) return;
+  let report;
+  try {
+    report = findWatch(l, listingTarget(l, e, r));
+  } catch {
+    return;
+  }
+  return {
+    local: result.local,
+    range:
+      report?.completed &&
+      report.league === e.id &&
+      report.season === l.season &&
+      report.visits === 3
+        ? result.range
+        : undefined,
+  };
+}
 export function enterMarket(l: League, e: Entry, r: Listed, t: Tables) {
   const route = recruitment(l, e, r, t);
   if (!route.ready) throw Error(route.reason);
   const data = sources.get(t)!,
     bio = data.players.find((p) => "person/" + p.game_id === r.id)!;
-  const profile = data.ratings.get(key(bio)),
-    skills = profile && localRatings(profile, r.position);
+  const value = grade(l, e, r, t);
+  if (!value) throw Error("Check player age and league.");
+  const { skills } = value;
   const box = { rng: hash([l.config.seed, r.id, r.birth].join("/")), serial: l.serial };
-  const p = makePlayer(
-    box,
-    r.position,
-    Math.round(ratingFor(depth.free[0])),
-    ageOn(r.birth, l.date),
-    l.date,
-    skills?.ratings,
-  );
+  const p = makePlayer(box, r.position, value.nhl, ageOn(r.birth, l.date), l.date, skills?.ratings);
   if (l.players[p.id]) throw Error("Career identity already exists.");
   Object.assign(
     p,

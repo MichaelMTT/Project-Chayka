@@ -1,6 +1,6 @@
 import { useArt } from "../ui/art";
 import { act, openPlayer } from "../ui/store";
-import { enterMarket, recruitment } from "../franchise/worldRecruit.mts";
+import { enterMarket, recruitment, worldViewGrade } from "../franchise/worldRecruit.mts";
 import { WorldControls } from "../ui/WorldWatch";
 import { seasonLabel, shortDate } from "../franchise/core.mts";
 import { seasonView, type Entry, type Listed, type WorldTeam } from "../franchise/hockeyWorld.mts";
@@ -31,7 +31,8 @@ export function WorldPerson({
   r: Listed;
 }) {
   const source = useArt((s) => s.background),
-    route = recruitment(l, e, r, source);
+    route = recruitment(l, e, r, source),
+    grade = worldViewGrade(l, e, r, source);
   const goalie = r.position === "G",
     s = r.line;
   const mates = (seasonView(l, e).people ?? []).filter(
@@ -129,6 +130,14 @@ export function WorldPerson({
             ) : null}
             <p>{route.reason}</p>
           </div>
+          {grade && (
+            <p data-league-grade>
+              League OVR {grade.local} · modeled {e.name} grade.{" "}
+              {grade.range
+                ? "Projected NHL OVR " + grade.range + " · low confidence."
+                : "Complete a scouting report for an NHL projection."}
+            </p>
+          )}
           <WorldControls l={l} e={e} r={r} />
           <dl className="fx-worldnumbers">
             {numbers.map(([k, v]) => (
