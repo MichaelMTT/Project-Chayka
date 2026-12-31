@@ -765,7 +765,13 @@ export type League = {
     made: { overall: number; pickId: string; clubId: string; playerId: string }[];
   } | null;
   news: News[];
-  moves: { date: string; kind: string; text: string; clubs: string[] }[];
+  moves: {
+    date: string;
+    kind: string;
+    text: string;
+    clubs: string[];
+    participants?: { id: string; name: string }[];
+  }[];
   /** Oldest first. Only populated when a new receipt displaces an existing one. */
   earlierMoves?: League["moves"];
   recordBook?: import("./recordBook.mts").RecordLedger;

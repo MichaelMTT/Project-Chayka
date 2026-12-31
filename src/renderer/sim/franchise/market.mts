@@ -16,7 +16,7 @@ import {
   group,
   healthy,
   hit,
-  logMove,
+  logPlayers,
   dollars,
   money,
   onReserve,
@@ -673,7 +673,7 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
       ? ", reports to AHL"
       : ", reports to NHL";
   const text = `${p.name}, ${offer.years} year${offer.years > 1 ? "s" : ""} at ${money(offer.salary)}${payText(deal) ? ", " + payText(deal) : ""}${destination}`;
-  logMove(l, extension ? "Extension" : "Signing", text, clubId);
+  logPlayers(l, p, extension ? "Extension" : "Signing", text, clubId);
   if (clubId === l.user)
     tell(l, "Contract", `${p.name} ${extension ? "extends" : "signs"}`, text + ".", p.id);
 }
@@ -705,8 +705,9 @@ export function buyOut(l: League, p: Player) {
       amount: Math.round(r.amount / 3 / 1000) * 1000,
       years: r.years * 2,
     });
-  logMove(
+  logPlayers(
     l,
+    p,
     "Buyout",
     `${p.name}, ${money(cost.amount)} a season for ${cost.years} seasons`,
     clubId,
@@ -754,10 +755,10 @@ export function toMinors(l: League, p: Player) {
   if (cannotMoveDown(l, p)) throw Error(`${p.name} has a no-movement clause.`);
   if (needsWaivers(l, p)) {
     l.waivers.push({ playerId: p.id, clubId: p.clubId!, date: l.date, claims: [] });
-    logMove(l, "Waivers", `${p.name} placed on waivers`, p.clubId!);
+    logPlayers(l, p, "Waivers", `${p.name} placed on waivers`, p.clubId!);
   } else {
     p.status = "minors";
-    logMove(l, "Assignment", `${p.name} sent to the affiliate`, p.clubId!);
+    logPlayers(l, p, "Assignment", `${p.name} sent to the affiliate`, p.clubId!);
   }
 }
 export function callUp(l: League, playerId: string) {
@@ -771,7 +772,7 @@ export function callUp(l: League, playerId: string) {
   if (recallCost(l, p) > cap.space) throw Error("There is not enough cap space.");
   return change(l, (n) => {
     n.players[playerId].status = "club";
-    logMove(n, "Recall", `${p.name} recalled`, n.user);
+    logPlayers(n, p, "Recall", `${p.name} recalled`, n.user);
   });
 }
 export function claim(l: League, playerId: string) {
@@ -820,8 +821,9 @@ export function settleWaivers(l: League, worstFirst: string[]) {
       p.clubId = winner;
       p.status = "club";
       freshNumber(l, p);
-      logMove(
+      logPlayers(
         l,
+        p,
         "Waiver claim",
         `${p.name} claimed by ${clubName(clubOf(l, winner))}`,
         w.clubId,
@@ -837,7 +839,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
         );
     } else {
       p.status = "minors";
-      logMove(l, "Assignment", `${p.name} cleared waivers`, w.clubId);
+      logPlayers(l, p, "Assignment", `${p.name} cleared waivers`, w.clubId);
       if (w.clubId === l.user)
         tell(l, "Club", `${p.name} cleared waivers`, "Assigned to the affiliate.", p.id);
     }
@@ -885,12 +887,23 @@ export function playerValue(l: League, p: Player, forClub: string | null, cost =
 
 // Shopping and offer sheets use a nonnegative asset price. In an actual trade
 // the cap cost of an underwater contract must survive even in a large package.
-function tradePrice(l: League, p: Player, forClub: string | null, cost: number) {
+// Public roster comparison in neutral units. No private ceiling or team premium.
+// The fixed benchmark is first overall, not the largest row in the current list.
+export const marketIndex = (l: League, p: Player) =>
+  (tradePrice(l, p, null, hit(p), true) * 100) / 45;
+
+function tradePrice(
+  l: League,
+  p: Player,
+  forClub: string | null,
+  cost: number,
+  visibleOnly = false,
+) {
   const age = ageOf(l, p),
     ovr = quality(p) + extra(p) * 0.5;
   const plan = forClub === null ? "Building" : clubOf(l, forClub).plan;
   const future =
-    age < 26
+    age < 26 && !visibleOnly
       ? (promise(p) - ovr) * (plan === "Rebuilding" ? 0.55 : plan === "Contending" ? 0.25 : 0.4)
       : 0;
   const decline = Math.max(0, age - 30) * (plan === "Rebuilding" ? 1.1 : 0.6);
@@ -1173,7 +1186,22 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
     problems.push("Add something to the trade.");
   const share = (id: string) => d.retain?.[id] ?? 0;
   /** What the new club would pay, and what the old one keeps */
-  const cost = (id: string) => hit(l.players[id]) - kept(l.players[id], share(id));
+  // Value only the remaining part of this year's retention. The legal
+  // payroll projection still transfers the full annual cap hit. Future
+  // contracted years carry a full season, never the extension's new rate.
+  const relief = (id: string) => {
+    const p = l.players[id],
+      amount = kept(p, share(id));
+    if (!amount || !l.config.nhlRules || l.phase !== "Regular season") return amount;
+    const { open, playoffs } = seasonDates(l.season);
+    const remaining = clamp(
+      daysBetween(l.date, playoffs) / Math.max(1, daysBetween(open, playoffs)),
+      0,
+      1,
+    );
+    return amount * (1 - (1 - remaining) / Math.max(1, p.contract?.years ?? 1));
+  };
+  const cost = (id: string) => hit(l.players[id]) - relief(id);
   const locked = lockedPicks(l);
   const { after, auto } = project(l, d);
   const caps: Verdict["caps"] = [];
@@ -1308,11 +1336,11 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
   const price = pickPrices(l);
   const costOfSlot = firstRoundCost(l, d, locked, read);
   let valuesEarly = false;
-  let tradesDown = false;
+
   const reserve = (k: Pick, slot: number) => {
     const factor = costOfSlot(k, slot);
     if (factor > 1) valuesEarly = true;
-    if (factor < 1) tradesDown = true;
+
     return factor;
   };
   const value = (i: number, forClub: string | null, firstAsked = 0) => {
@@ -1338,13 +1366,17 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
     const list = [
       ...players,
       ...(i === 0 && forClub !== null
-        ? pickCredits(picks, firstAsked, Math.max(0, ...players))
+        ? pickCredits(picks, firstAsked, Math.max(0, ...players), pickPreference(l, forClub))
         : picks),
     ].sort((x, y) => y - x);
+    // Two additional early selections can both be used, unlike surplus
+    // roster pieces. pickCredits still prices the lead and discounts depth.
+    const draftSwap = !d.players[0].length && !d.players[1].length;
+    const weight = draftSwap ? 0.92 : 0.82;
     const total =
       forClub === null
         ? list.reduce((sum, v) => sum + v, 0)
-        : list.reduce((n, v, k) => n + (v < 0 ? v : v * 0.82 ** k), 0);
+        : list.reduce((n, v, k) => n + (v < 0 ? v : v * weight ** k), 0);
     const liability = players.reduce((sum, v) => sum + Math.max(0, -v), 0);
     return { first, total, liability };
   };
@@ -1352,9 +1384,7 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
   const burden = d.players[1].reduce(
     (n, id) =>
       n +
-      (kept(l.players[id], share(id)) / l.config.cap) *
-        130 *
-        Math.min(4, l.players[id].contract?.years ?? 0) ** 0.5,
+      (relief(id) / l.config.cap) * 130 * Math.min(4, l.players[id].contract?.years ?? 0) ** 0.5,
     0,
   );
   // A club also looks at the lineup it would be left with. One that rebuilds does not mind losing.
@@ -1382,8 +1412,8 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
   // from one club and immediately sell it to another for more. Use the same
   // undiscounted price on both legs, independent of who currently holds it.
   const need =
-    // A flexible seller must still receive fair neutral value from a CPU bidder.
-    l.config.nhlRules && (a === l.user || tradesDown)
+    // The same neutral floor applies regardless of who proposed the trade.
+    l.config.nhlRules
       ? Math.max(asking, get + value(1, null).total - value(0, null).total)
       : asking;
   const gap = need - get;
@@ -1552,7 +1582,13 @@ export function swap(l: League, d: Deal) {
     if (to === "minors") toMinors(l, l.players[id]);
     else {
       l.players[id].status = "club";
-      logMove(l, "Recall", `${l.players[id].name} recalled`, l.players[id].clubId!);
+      logPlayers(
+        l,
+        l.players[id],
+        "Recall",
+        `${l.players[id].name} recalled`,
+        l.players[id].clubId!,
+      );
     }
   for (const { id, to } of auto) {
     if (to === "minors" && l.config.nhlRules) {
@@ -1560,8 +1596,9 @@ export function swap(l: League, d: Deal) {
       continue;
     }
     l.players[id].status = to;
-    logMove(
+    logPlayers(
       l,
+      l.players[id],
       to === "club" ? "Recall" : "Assignment",
       `${l.players[id].name} ${to === "club" ? "recalled" : "sent to the affiliate"}`,
       l.players[id].clubId!,
@@ -1569,7 +1606,13 @@ export function swap(l: League, d: Deal) {
   }
   const names = d.clubs.map((id) => clubOf(l, id).short);
   const line = `${names[0]} send ${text[0]} to ${names[1]} for ${text[1]}`;
-  logMove(l, "Trade", line, ...d.clubs);
+  logPlayers(
+    l,
+    d.players.flat().map((id) => l.players[id]),
+    "Trade",
+    line,
+    ...d.clubs,
+  );
   if (d.clubs.includes(l.user)) tell(l, "Trade", "Trade completed", line + ".");
   for (const id of d.clubs) {
     const club = clubOf(l, id);

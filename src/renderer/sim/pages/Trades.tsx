@@ -1,5 +1,5 @@
 import { Linked } from "./Inbox";
-import { transactionRows, nameIndex, peopleIn } from "../franchise/transactions.mts";
+import { transactionRows, nameIndex, peopleIn, receiptParts } from "../franchise/transactions.mts";
 import { reviewTrade } from "../ui/tradeReview";
 import { reviewOffer } from "../franchise/offerReview.mts";
 import { offersForClub } from "../franchise/agenda.mts";
@@ -27,6 +27,7 @@ import {
   trade,
   tradeBlock,
   tradeNeeds,
+  marketIndex,
   toggleBlock,
   type Fix,
   type Verdict,
@@ -210,14 +211,31 @@ export function Log({ l }: { l: League }) {
             label: "Details",
             text: true,
             value: (r) => r.text,
-            show: (r) => (
-              <Linked
-                l={l}
-                text={r.text}
-                players={r.kind === "Staff" ? [] : peopleIn(names, r.text)}
-                clubs={r.clubs.map((id) => clubOf(l, id))}
-              />
-            ),
+            show: (r) =>
+              r.participants ? (
+                receiptParts(r).map((part, i) =>
+                  part.id && l.players[part.id]?.id === part.id ? (
+                    <button key={i} className="fx-name" onClick={() => openPlayer(part.id!)}>
+                      {part.text}
+                    </button>
+                  ) : (
+                    <Linked
+                      key={i}
+                      l={l}
+                      text={part.text}
+                      players={[]}
+                      clubs={r.clubs.map((id) => clubOf(l, id))}
+                    />
+                  ),
+                )
+              ) : (
+                <Linked
+                  l={l}
+                  text={r.text}
+                  players={r.kind === "Staff" ? [] : peopleIn(names, r.text)}
+                  clubs={r.clubs.map((id) => clubOf(l, id))}
+                />
+              ),
           },
         ]}
       />
@@ -512,6 +530,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
           {list.map((p) => {
             const fit = fitsAt[1 - i](p);
             const stats = tradeStats(l, p);
+            const index = marketIndex(l, p);
             const selected = clean.players[i].includes(p.id);
             return (
               <div className="trade-piece" key={p.id} data-selected={selected || undefined}>
@@ -569,7 +588,27 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                 >
                   {roleAt(l, p, clean.clubs[1 - i]).text}
                 </small>
-                {stats && <small className="trade-piece-stats">{stats}</small>}
+                <small
+                  className="trade-piece-stats trade-index"
+                  title="Current play and contract, with first overall worth 100. Team needs and projected development can change the asking price."
+                >
+                  <span>
+                    Market {index.toFixed(1)}
+                    {index > 100
+                      ? " · " + (index / 100).toFixed(2) + "× No. 1"
+                      : index < 0
+                        ? " · Cap cost"
+                        : ""}
+                  </span>
+                  <meter
+                    min={0}
+                    max={100}
+                    value={Math.max(0, Math.min(100, index))}
+                    aria-label="Market value against first overall"
+                    aria-valuetext={index.toFixed(1)}
+                  />
+                  {stats && <span>{stats}</span>}
+                </small>
               </div>
             );
           })}
@@ -633,7 +672,14 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                         ) + "%",
                     }}
                   />
-                  <span>{verdict.text}</span>
+                  <span>
+                    {verdict.text}
+                    {!verdict.problems.length && verdict.need > 0 && verdict.get > verdict.need
+                      ? " Offer covers " +
+                        Math.round((100 * verdict.get) / verdict.need) +
+                        "% of their ask."
+                      : ""}
+                  </span>
                 </div>
                 <Room l={l} d={clean} />
                 {verdict.problems.slice(1).map((p) => (
@@ -761,14 +807,22 @@ function Openers({ l }: { l: League }) {
     </div>
   );
 }
-const orders = ["Best first", "Youngest first", "Cheapest first", "Most expensive first"] as const;
+const orders = [
+  "Best first",
+  "Market value",
+  "Youngest first",
+  "Cheapest first",
+  "Most expensive first",
+] as const;
 type Order = (typeof orders)[number];
 const inOrder = (l: League, by: Order, a: Player, b: Player) =>
   by === "Youngest first"
     ? ageOf(l, a) - ageOf(l, b)
-    : by === "Best first"
-      ? 0
-      : (hit(a) - hit(b)) * (by === "Cheapest first" ? 1 : -1);
+    : by === "Market value"
+      ? marketIndex(l, b) - marketIndex(l, a)
+      : by === "Best first"
+        ? 0
+        : (hit(a) - hit(b)) * (by === "Cheapest first" ? 1 : -1);
 const kinds = ["Everything", "Roster", "Affiliate", "Unsigned rights", "Picks"] as const;
 type Kind = (typeof kinds)[number];
 function rosterMoveText(l: League, p: Player, to: "club" | "minors", applyWaivers: boolean) {

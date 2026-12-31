@@ -115,6 +115,16 @@
   overflow-wrap: anywhere;
 }
 
+.trade-piece .trade-index {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.trade-index meter {
+  width: 5rem;
+  max-width: 100%;
+}
 .trade-piece-stats {
   grid-column: 1 / -1;
 }

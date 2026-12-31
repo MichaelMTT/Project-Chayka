@@ -1,5 +1,5 @@
 import { cannotMoveDown } from "./clauses.mts";
-import { available, clubOf, logMove, overall, quality, roster } from "./core.mts";
+import { available, clubOf, logPlayers, overall, quality, roster } from "./core.mts";
 import { promisesNow } from "./promises.mts";
 import { planOf } from "./plans.mts";
 import {
@@ -97,7 +97,7 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
       list.find((p) => !needsWaivers(l, p) && quality(p) >= quality(list[0]) - close) ?? list[0];
     if (best) {
       best.status = "club";
-      logMove(l, "Recall", `${best.name} recalled`, l.user);
+      logPlayers(l, best, "Recall", `${best.name} recalled`, l.user);
       steps.push({ kind: "recall", playerId: best.id, reason });
       called.add(best.id);
     } else {
