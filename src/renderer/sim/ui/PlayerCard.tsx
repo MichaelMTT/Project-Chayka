@@ -392,15 +392,16 @@ function answers(
   if (topic === "coaching") {
     const s = seasonOf(l, p)?.s;
     return {
-      list:
-        p.position === "G"
-          ? now.list
-          : [
+      list: [
+        basic[0],
+        basic[1],
+        ...(p.position === "G"
+          ? now.list.slice(0, 2)
+          : ([
               ["Points", s ? points(s) : 0],
-              ["Ice time", s?.gp ? clock(s.toi / s.gp) : "—"],
-              ["+/-", s?.plusMinus ?? "—"],
-              ["Faceoffs", s && s.fow + s.fol > 0 ? percent(s.fow / (s.fow + s.fol), 0) : "—"],
-            ],
+              ["Ice time", s?.gp ? clock(s.toi / s.gp) : "-"],
+            ] as Fact[])),
+      ],
       about: now.about,
       facts: [
         ["Plays", listedPositions(p)],
@@ -408,6 +409,7 @@ function answers(
         basic[2],
         ["Morale", signed && moodText(moraleOf(p))],
         ["Role by rating", role],
+        ...(p.position === "G" ? now.list.slice(2) : ([["+/-", s?.plusMinus ?? "-"]] as Fact[])),
       ],
     };
   }
