@@ -8,6 +8,8 @@ const file = path.join(dir, "pack.json");
 fs.copyFileSync(process.argv[2], file);
 const companion = path.join(path.dirname(process.argv[2]), "artwork.json");
 if (fs.existsSync(companion)) fs.copyFileSync(companion, path.join(dir, "artwork.json"));
+const sports = path.join(path.dirname(process.argv[2]), "sports.json");
+if (fs.existsSync(sports)) fs.copyFileSync(sports, path.join(dir, "sports.json"));
 process.argv[2] = file;
 app.once("browser-window-created", (_, win) => {
   win.once("show", () => win.hide());
@@ -25,6 +27,13 @@ await click("Next");
 return document.querySelector("[data-unofficial]")?.checked;
 })()`);
       assert.equal(status, false);
+      if (fs.existsSync(sports))
+        assert.equal(
+          await win.webContents.executeJavaScript(
+            '(async()=>{document.querySelector("[data-unofficial]").click();await new Promise(r=>setTimeout(r,300));return document.querySelector("[data-sports]")?.checked})()',
+          ),
+          false,
+        );
       if (fs.existsSync(companion))
         assert(
           JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "art.json"), "utf8"))

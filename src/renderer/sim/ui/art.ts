@@ -5,7 +5,14 @@ import { create } from "zustand";
 import { artFrom, type Art, type Tables } from "../franchise/art.mts";
 import { coachFaces } from "./coaches.mts";
 
+type Sports = {
+  edition: string;
+  fields: import("../franchise/backgroundIndex.mts").BackgroundLeague[];
+  games: Record<string, number>;
+  images: Record<string, string>;
+};
 type Folder = {
+  sports?: Sports;
   name: string;
   tables: Tables & { leagues?: string; portraits?: string };
   warning?: string;
@@ -44,6 +51,7 @@ export const canUseArt = !!bridge;
 export const useArt = create<{
   art: Art | null;
   /** Only parse this pair for local leagues on explicit request. Cleared with the folder. */
+  sports?: Sports;
   players?: string;
   background?: Pick<Tables, "players" | "teams">;
   /** Photos of head coaches */
@@ -76,6 +84,7 @@ const show = (f: Folder | null) =>
       nhlUnavailable: f?.nhlUnavailable,
       warning: f?.warning ?? "",
       leagues: leagueMarks(f?.tables.leagues),
+      sports: f?.sports,
       players: f?.tables.players,
       background:
         f?.tables.players && f.tables.teams

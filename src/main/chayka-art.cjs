@@ -74,6 +74,7 @@ function read() {
   return {
     name: path.basename(folder),
     tables: out,
+    sports: app.isPackaged ? undefined : app.chaykaSports,
     ...metadata,
     warning: [
       warning,

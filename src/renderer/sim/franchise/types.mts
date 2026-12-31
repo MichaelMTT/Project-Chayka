@@ -784,6 +784,7 @@ export type League = {
   /** Only new verified 2026 starts. Absent on existing saves and custom worlds. */
   realCompetitions?: true;
   unofficialLeagues?: true;
+  sportsEdition?: string;
   world?: {
     season: number;
     date: string;

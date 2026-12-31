@@ -44,4 +44,5 @@ if (!fs.existsSync(setting)) {
   }
   fs.writeFileSync(setting, JSON.stringify(initial), { flag: "wx" });
 }
+app.chaykaSports = require("./hockey-preview.cjs").loadSports(path.dirname(file));
 require("../src/main/chayka.cjs");

@@ -504,6 +504,8 @@ function Create({
   });
   const [id, setId] = useState("NOR");
   const [own, setOwn] = useState(true);
+  const sports = useArt((s) => s.sports);
+  const [expand, setExpand] = useState(false);
   const [unofficial, setUnofficial] = useState(false);
   const [data, setData] = useState<Checked | null>(null);
   const [error, setError] = useState("");
@@ -583,7 +585,10 @@ function Create({
         : data
           ? leagueFromFile(config, data, chosen)
           : make(c, chosen.toLowerCase());
-      if (l?.realCompetitions && unofficial && !scenario && !data) l.unofficialLeagues = true;
+      if (l?.realCompetitions && unofficial && !scenario && !data) {
+        l.unofficialLeagues = true;
+        if (expand && sports) l.sportsEdition = sports.edition;
+      }
       if (l) enter(newCareer(managedBy(l, gm)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -893,6 +898,23 @@ function Create({
                 depth in this career
               </label>
             )}
+            {unofficial &&
+              sports &&
+              teams?.length === 32 &&
+              !scenario &&
+              config.startYear === 2026 &&
+              config.nhlRules && (
+                <label className="fx-check">
+                  <input
+                    data-sports
+                    type="checkbox"
+                    checked={expand}
+                    onChange={(e) => setExpand(e.target.checked)}
+                  />
+                  API-Sports 2026 · Add {sports.fields.length} league directories with simulated
+                  schedules and standings. No imported players.
+                </label>
+              )}
             <div className="fx-form fx-rules">
               <label>
                 Name

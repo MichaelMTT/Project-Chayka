@@ -20,6 +20,8 @@ import { Grid, Panel } from "../ui/Layout";
 import { Empty, Pick, Picture, Tabs } from "../ui/parts";
 import { Table, type Col } from "../ui/Table";
 
+const useSports = (l: League) =>
+  useArt((s) => (l.sportsEdition && l.sportsEdition === s.sports?.edition ? s.sports : undefined));
 type Row = { person: BackgroundPerson; team: string; age: number; line: WorldLine };
 const pct = ({ sa, ga }: WorldLine) => (sa && ga != null ? 1 - ga / sa : null);
 const points = (r: Row) => r.line.g + r.line.a;
@@ -33,12 +35,16 @@ export function LocalWorld({
   source: BackgroundSource;
   back?: () => void;
 }) {
+  const sports = useSports(l);
   const logos = useArt((s) => s.leagues);
   const index = useMemo(() => {
-    if (l.realCompetitions && l.unofficialLeagues) return unofficialIndex(source);
+    if (l.realCompetitions && l.unofficialLeagues) {
+      const data = unofficialIndex(source);
+      return sports ? { ...data, leagues: [...data.leagues, ...sports.fields] } : data;
+    }
     const data = registry(source);
     return l.realCompetitions ? { ...data, leagues: verifiedLeagues(data.leagues) } : data;
-  }, [source, l.realCompetitions, l.unofficialLeagues]);
+  }, [source, l.realCompetitions, l.unofficialLeagues, sports]);
   const [name, choose] = useState("");
   const league = index.leagues.find((w) => w.name === name) ?? index.leagues[0];
   const exit = back && <button onClick={back}>Back to prospects</button>;
@@ -65,7 +71,11 @@ export function LocalWorld({
             logos.get(league.name.toUpperCase())
           }
         >
-          {null}
+          {sports?.images[league.name] ? (
+            <img data-provider width={30} height={30} alt="" src={sports.images[league.name]} />
+          ) : sports && league.name === "NCAA" ? (
+            <small data-neutral>NC</small>
+          ) : null}
         </Picture>
         <Pick
           label="Local league"
@@ -77,6 +87,13 @@ export function LocalWorld({
       </div>
       {l.unofficialLeagues && (
         <p className="fx-muted" data-pack>
+          {l.sportsEdition && !sports && "Original API-Sports pack unavailable. "}
+          {sports && sports.games[league.name] != null && (
+            <>
+              API-Sports · {sports.games[league.name]} listed games for reference only · Game rules
+              simulated ·{" "}
+            </>
+          )}
           Unofficial · {kindOf(league.name)} · {league.clubs.length} teams ·{" "}
           {league.clubs.reduce((n, c) => n + c.players.length, 0)} local player listings ·{" "}
           {league.clubs.some((c) => c.players.length)
@@ -181,6 +198,7 @@ function Competition({
   const person = selected?.person;
   const directory = l.unofficialLeagues && clubs.every((c) => !c.players.length);
   const names = new Map(clubs.map((c) => [c.id, c.name]));
+  const sports = useSports(l);
   const marks = new Map(clubs.map((c) => [c.id, art?.logos.get(plain(c.localName ?? c.name))]));
   return (
     <div className="fx-fill">
@@ -265,6 +283,16 @@ function Competition({
                         {null}
                       </Picture>
                     )}{" "}
+                    {!marks.get(r.team) &&
+                      sports?.images[league.name + "/" + names.get(r.team)] && (
+                        <img
+                          data-provider
+                          width={18}
+                          height={18}
+                          alt=""
+                          src={sports.images[league.name + "/" + names.get(r.team)]}
+                        />
+                      )}
                     {names.get(r.team)}
                   </td>
                   <td>{r.gp}</td>
