@@ -142,7 +142,9 @@ export type Player = {
   ceiling?: number;
   clubId: string | null;
   /** club plays, minors is the affiliate, rights is an unsigned draftee, pool is the coming draft */
-  status: "club" | "minors" | "rights" | "free" | "pool" | "retired";
+  status: "club" | "minors" | "rights" | "free" | "pool" | "retired" | "affiliate";
+  /** AHL employment only. No NHL rights or cap charge. Missing pay or term means undisclosed. */
+  ahlDeal?: { clubId: string; salary?: number; through?: number };
   contract: Contract | null;
   /** `days` is what was expected at first. `slipped` is set when the date has moved once. */
   injury: (InjuryEpisode & { overlapping?: InjuryEpisode[] }) | null;
@@ -662,7 +664,7 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
-  schema: 17;
+  schema: 18;
   /** Only in the view of the AHL that affiliate.mts makes. Never saved. */
   level?: "AHL";
   id: string;

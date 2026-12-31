@@ -61,28 +61,20 @@ export function openingAffiliateRate(key: string, club: string, years: number) {
 
 // Documented AHL-only deals, duplicate identities and departures. Keep the original
 // match requirement, but don't synthesize an NHL deal or release these players to FA.
-// The game has no separate AHL-only payroll. See docs/validation/opening-dec30.md.
-const excludedDepth = new Set([
+// See docs/validation/opening-dec30.md. Positive matches only.
+const affiliateDeals = new Set([
   "BOS/23021-2003-03-12",
-  "BOS/23354-2003-01-28",
-  "BOS/27743-1998-10-22",
   "BOS/31117-1998-10-22",
   "DAL/12117-1991-02-22",
-  "DAL/13611-1998-10-16",
-  "DAL/21625-2002-01-01",
-  "DAL/22777-2003-01-08",
   "DAL/25150-1997-06-24",
-  "DAL/26156-1998-12-18",
   "DAL/7608-1992-07-25",
   "NYI/11571-1996-02-27",
   "NYI/21154-2003-11-28",
   "NYI/25982-1999-10-03",
   "NYI/26130-2002-06-02",
   "NYI/26154-2000-01-18",
-  "NYI/26987-2004-12-27",
   "NYI/28444-1998-08-08",
   "NYI/29457-2001-03-26",
-  "OTT/22782-2004-03-09",
   "OTT/23755-2004-01-29",
   "OTT/7415-1993-03-10",
   "WSH/15944-2000-03-21",
@@ -93,11 +85,25 @@ const excludedDepth = new Set([
   "WSH/21214-2003-10-05",
   "WSH/21638-2003-08-10",
   "WSH/22872-1998-08-27",
-  "WSH/26689-1998-06-15",
   "WSH/27801-1998-07-19",
   "WSH/31490-2001-03-25",
   "WSH/7510-1992-06-30",
 ]);
+const excludedDepth = new Set([
+  ...affiliateDeals,
+  ...[
+    "BOS/23354-2003-01-28",
+    "BOS/27743-1998-10-22",
+    "DAL/13611-1998-10-16",
+    "DAL/21625-2002-01-01",
+    "DAL/22777-2003-01-08",
+    "DAL/26156-1998-12-18",
+    "NYI/26987-2004-12-27",
+    "OTT/22782-2004-03-09",
+    "WSH/26689-1998-06-15",
+  ],
+]);
+export const verifiedAhl = (key: string, club: string) => affiliateDeals.has(club + "/" + key);
 export function skipOpeningDepth(key: string, club: string, salary: number) {
   return salary === 0 && excludedDepth.has(club + "/" + key);
 }

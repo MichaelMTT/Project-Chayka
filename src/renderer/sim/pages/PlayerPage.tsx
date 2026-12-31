@@ -20,7 +20,7 @@ import { awardsOf } from "../franchise/form.mts";
 import { friendsOf } from "../franchise/friends.mts";
 import { leadership, letterOf } from "../franchise/leaders.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
-import { callUp, dealText, release, toggleBlock } from "../franchise/market.mts";
+import { callUp, seekingNhl, dealText, release, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
 import {
   moodText,
@@ -82,7 +82,7 @@ export function PlayerPage({
   const { seen, now, ceiling, peak, confidence } = known(l, p);
   const drafted = p.drafted?.clubId === l.user ? l.scouting.drafted?.[p.id] : undefined;
   const mine = p.clubId === l.user;
-  const offers = (mine || p.status === "free") && !pool;
+  const offers = (mine || seekingNhl(p)) && !pool;
   const mood = moraleReasons(l, p);
   const close = p.clubId && p.status === "club" ? friendsOf(l, p.clubId).get(p.id)! : [];
   const goalie = p.position === "G";
@@ -390,7 +390,9 @@ export function PlayerPage({
               {badge && (
                 <button
                   className="fx-name"
-                  onClick={() => openClub(badge.id, team && p.status === "minors" ? "AHL" : "NHL")}
+                  onClick={() =>
+                    openClub(badge.id, team && (p.status === "minors" || p.ahlDeal) ? "AHL" : "NHL")
+                  }
                 >
                   {(badge.city + " " + badge.nickname).trim()}
                 </button>

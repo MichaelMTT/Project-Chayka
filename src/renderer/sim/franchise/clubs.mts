@@ -65,7 +65,7 @@ export function quits(l: League, p: Player) {
 export function retirements(l: League) {
   const gone: Player[] = [];
   for (const p of Object.values(l.players)) {
-    if (p.status === "retired" || p.status === "pool" || p.contract) continue;
+    if (p.status === "retired" || p.status === "pool" || p.contract || p.ahlDeal) continue;
     if (roll(l) >= quits(l, p)) continue;
     if (p.clubId === l.user || quality(p) >= rated.good) gone.push(p);
     retire(l, p);

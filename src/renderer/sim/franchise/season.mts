@@ -805,6 +805,12 @@ function openMarket(l: League) {
   // A draft nobody finished is completed by the assistant.
   if (l.draft && onClock(l)) Object.assign(l, runDraft(l, true));
   l.phase = "Free agency";
+  // With no confirmed term, simulate a season at the affiliate and revisit in July.
+  for (const p of Object.values(l.players))
+    if (p.ahlDeal && (p.ahlDeal.through ?? l.season) <= l.season) {
+      delete p.ahlDeal;
+      p.status = "free";
+    }
   for (const p of prospects(l)) {
     p.status = "free";
     delete l.scouting.knowledge[p.id];

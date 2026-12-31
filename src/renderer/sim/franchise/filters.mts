@@ -172,7 +172,8 @@ export const byContract = <T extends Has>(): Facet<T> => ({
     { id: "last", name: "Last season", fits: (r) => r.p.contract?.years === 1 },
     { id: "some", name: "2 or 3 seasons", fits: (r) => [2, 3].includes(r.p.contract?.years ?? 0) },
     { id: "long", name: "4 seasons or more", fits: (r) => (r.p.contract?.years ?? 0) >= 4 },
-    { id: "none", name: "Unsigned", fits: (r) => !r.p.contract },
+    { id: "ahl", name: "AHL only", fits: (r) => !!r.p.ahlDeal },
+    { id: "none", name: "Unsigned", fits: (r) => !r.p.contract && !r.p.ahlDeal },
   ],
 });
 /** Where the player would stand at a club, by overall alone */

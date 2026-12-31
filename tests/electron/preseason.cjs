@@ -57,6 +57,51 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
     assert.equal(await run("return date()"), "2026-09-16");
     if (folder) assert(await run('return document.body.innerText.includes("Bruins")'));
     await photo("Training-camp");
+    await run(`
+      await press("Roster");
+      await until(()=>document.querySelector('button[title="Assign to AHL. Waivers required"]'));
+      document.querySelector('button[title="Assign to AHL. Waivers required"]').click();
+      await until(()=>button("Place on waivers"));
+    `);
+    await photo("Camp-waiver-review");
+    const moved = await run(`
+      await press("Cancel");
+      const cut=document.querySelector('button[title="Assign to AHL. Waiver-exempt"]');
+      if(!cut)return false;
+      window.cutName=cut.closest("tr").querySelector("td").innerText.trim();
+      cut.click();
+      await until(()=>document.body.innerText.includes("assigned to the AHL."));
+      return true;
+    `);
+    console.log("Camp waiver preview passed. Exempt assignment", moved);
+    await run(`
+      document.querySelectorAll(".fx-level button")[1].click();
+      await wait(550);
+      await press("Roster");
+      if(window.cutName) {
+        const recall=()=>[...document.querySelectorAll("tr")].find(row=>row.querySelector("td")?.innerText.trim()===cutName)?.querySelector(".fx-recall button:last-child");
+        await until(recall);
+        recall().click();
+        await until(()=>document.body.innerText.includes("recalled to the NHL."));
+      }
+      await press("AHL contracts (${folder ? 2 : 0})");
+      await until(()=>document.querySelector('[aria-label="AHL candidate"]'));
+      const pick=document.querySelector('[aria-label="AHL candidate"]');
+      pick.value=[...pick.options].find(o=>!o.text.includes(" G ")).value;
+      pick.dispatchEvent(new Event("change",{bubbles:true}));
+      await wait(350);
+      [...document.querySelectorAll("button")].find(b=>b.innerText.startsWith("Sign AHL SPC")).click();
+      await until(()=>button("AHL contracts (${folder ? 3 : 1})"));
+      await wait(400);
+    `);
+    await photo("AHL-contracts");
+    await run(
+      'await press("NHL offer");await until(()=>document.body.innerText.includes("NHL contract offer"))',
+    );
+    await photo("NHL-offer");
+    await run(
+      'document.querySelectorAll(".fx-level button")[0].click();await wait(350);await press("Home")',
+    );
     await run('await press("Schedule")');
     assert.equal(
       await run(
@@ -86,7 +131,10 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
     await load();
     await run('await press("Continue");await until(()=>button("League"))');
     assert.equal(await run("return date()"), "2026-09-30");
-    console.log("Preseason, calendar, first regular games and two reloads passed");
+    await run(
+      `document.querySelectorAll(".fx-level button")[1].click();await wait(500);await press("Roster");await until(()=>button("AHL contracts (${folder ? 3 : 1})"));`,
+    );
+    console.log("Preseason, affiliate, first regular games and two reloads passed");
   })
   .then(
     () => app.exit(0),

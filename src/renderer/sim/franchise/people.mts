@@ -57,6 +57,10 @@ export function playingTeam(l: League, p: Player) {
     return team ?? null;
   }
   const player = l.level ? main.players[p.id] : p;
+  if (player?.ahlDeal) {
+    const team = main.clubs.find((c) => c.id === player.ahlDeal!.clubId);
+    return team ? { id: team.id, ...affiliateIdentity(main, team) } : null;
+  }
   if (!player?.contract || (player.status !== "club" && player.status !== "minors")) return null;
   const club = main.clubs.find((c) => c.id === player.clubId);
   if (!club) return null;

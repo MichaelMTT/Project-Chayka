@@ -60,6 +60,7 @@ export const placeText = (l: League, p: Player) =>
   ({
     club: "",
     minors: "Affiliate",
+    affiliate: "AHL contract",
     rights: isRestricted(l, p) ? "Restricted free agent" : "Unsigned pick",
     free: "Free agent",
     pool: `${l.season + 1} draft prospect`,

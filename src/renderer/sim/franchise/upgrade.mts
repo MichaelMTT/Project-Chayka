@@ -5,7 +5,7 @@ import { noAffiliate } from "./affiliate.mts";
 import { overall, tell } from "./core.mts";
 import { converted, ratingFor } from "../../engine/curve.mts";
 
-export const SCHEMA = 17;
+export const SCHEMA = 18;
 /** The last format before the AHL was played like the NHL. Everything older is brought to it first. */
 const BEFORE = 14;
 /**
@@ -55,7 +55,9 @@ export function upgrade(v: unknown): unknown {
   // in repairLines, leaving every archived game and manual assignment intact.
   const lines = bench?.schema === 15 ? { ...bench, schema: 16 } : bench;
   // Schema 17 keeps exhibitions separate. Existing calendars stay exactly where they are.
-  return lines?.schema === 16 ? { ...lines, schema: SCHEMA } : lines;
+  const camp = lines?.schema === 16 ? { ...lines, schema: 17 } : lines;
+  // Older assignments contain no evidence of a separate AHL employment contract.
+  return camp?.schema === 17 ? { ...camp, schema: SCHEMA } : camp;
 }
 /** A damaged player is left as he is. checkLeague refuses the career afterwards. */
 function spread(l: League) {

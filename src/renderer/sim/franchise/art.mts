@@ -4,6 +4,7 @@ import {
   openingAffiliateRate,
   openingAssignment,
   skipOpeningDepth,
+  verifiedAhl,
 } from "./openingRefresh2026.mts";
 import { openingExtensions } from "./openingExtensions2026.mts";
 import { localRatings, type LocalRatings } from "./localRatings.mts";
@@ -46,6 +47,7 @@ export type LocalTeam = {
   players: Identity[];
   coach?: string;
   current?: OpeningPlayer[];
+  affiliateOnly?: (Identity & { through?: number })[];
 };
 export type Art = {
   teams: Map<string, LocalTeam>;
@@ -167,6 +169,9 @@ export function artFrom(t: Tables): Art {
   const profiles = new Map(rows(t.ratings).map((r) => [profileKey(r), r]));
   const current = new Map(art.clubs.map((c) => [c.short, [] as OpeningPlayer[]]));
   const extensions = new Map(openingExtensions.map((row) => [row.id + "-" + row.birth, row]));
+  const affiliateOnly = new Map(
+    art.clubs.map((c) => [c.short, [] as NonNullable<LocalTeam["affiliateOnly"]>]),
+  );
   const matched = new Set<string>();
   const collect = (id: string, bio: Identity) => {
     const key = id + "-" + bio.birth;
@@ -176,7 +181,15 @@ export function artFrom(t: Tables): Art {
     const dest = current.get(club);
     if (!dest) return;
     matched.add(key);
-    if (skipOpeningDepth(key, club, facts.salary)) return;
+    if (skipOpeningDepth(key, club, facts.salary)) {
+      if (verifiedAhl(key, club))
+        affiliateOnly.get(club)!.push({
+          ...bio,
+          birth: birthdays[id] ?? bio.birth,
+          ...(key === "11571-1996-02-27" && { through: 2027 }),
+        });
+      return;
+    }
     const birth = birthdays[id] ?? bio.birth;
     const face = faceOf(art, bio);
     if (face && birth !== bio.birth) remember(plain(bio.name) + birth, face);
@@ -255,7 +268,10 @@ export function artFrom(t: Tables): Art {
           }),
       });
     }
-    for (const t of art.teams.values()) t.current = current.get(t.look.short);
+    for (const t of art.teams.values()) {
+      t.current = current.get(t.look.short);
+      t.affiliateOnly = affiliateOnly.get(t.look.short);
+    }
   }
   for (const r of rows(t.nations))
     if (r.nation && isPicture(r.flag_file)) art.flags.set(r.nation.toUpperCase(), r.flag_file);

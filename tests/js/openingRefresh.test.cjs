@@ -87,7 +87,7 @@ test("The complete overlay keeps the original identity gate and skips unsupporte
     ...tables,
     players: tables.players.replace("13611,1998-10-16", "13611,1998-10-15"),
   });
-  assert.ok([...incomplete.teams.values()].every((t) => !t.current));
+  assert.ok([...incomplete.teams.values()].every((t) => !t.current && !t.affiliateOnly));
 });
 
 test("supplied careers apply the last known assignment, preserve active and future pay and do not replay moves at load", async () => {
@@ -102,6 +102,17 @@ test("supplied careers apply the last known assignment, preserve active and futu
     assert.ok(l.source.label.includes(x.openingRefreshDate));
     assert.deepEqual(teams, before);
     const people = Object.values(l.players);
+    const farm = people.filter((p) => p.ahlDeal);
+    assert.equal(farm.length, 25);
+    assert.equal(farm.filter((p) => p.ahlDeal.through).length, 1);
+    assert.equal(farm.find((p) => p.name === "Player 11571").ahlDeal.through, 2027);
+    for (const p of farm) {
+      assert.equal(p.clubId, null);
+      assert.equal(p.contract, null);
+      assert.equal(p.ahlDeal.salary, undefined);
+      assert.equal(p.status, "affiliate");
+      assert.throws(() => x.callUp(l, p.id), /NHL contract/);
+    }
     const verify = (name, birth, club, dest) => {
       const rows = people.filter((p) => p.name === name && p.birth === birth);
       assert.equal(rows.length, 1, name);

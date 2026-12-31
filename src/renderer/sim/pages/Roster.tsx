@@ -1,11 +1,18 @@
 import { useMemo, useState } from "react";
 import { isTryout, mainOf } from "../franchise/affiliate.mts";
-import { ageOf, clubName, clubOf, healthy, overall, roster } from "../franchise/core.mts";
+import { ageOf, dollars, clubName, clubOf, healthy, overall, roster } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
 import { GOALIE_KNOWN, goalieKind, JUDGED, kinds, outlooks, trend } from "../franchise/growth.mts";
 import { projections } from "../franchise/projections.mts";
 import { moraleOf } from "../franchise/morale.mts";
-import { callUp, needsWaivers, payroll } from "../franchise/market.mts";
+import {
+  affiliatePayroll,
+  ahlQuote,
+  signAffiliate,
+  callUp,
+  needsWaivers,
+  payroll,
+} from "../franchise/market.mts";
 import { RecallAdvice, recallKey } from "./RecallAdvice";
 import { RosterPlan } from "./RosterPlan";
 import { coaching } from "../franchise/season.mts";
@@ -28,7 +35,7 @@ import {
 import { FilterBar, FilterTable, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { atPosition } from "../franchise/positions.mts";
 import { heightText, sizeOf } from "../franchise/size.mts";
-import { act, keep, useFranchise, useTab } from "../ui/store";
+import { act, openPlayer, keep, useFranchise, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
 import { tabsOf } from "../ui/pages.mts";
@@ -39,7 +46,17 @@ export function Roster({ l: shown }: { l: League }) {
     farm = !!shown.level;
   const [tab, setTab] = useTab("Roster", tabs);
   const [asking, setAsking] = useState(false);
-  const own = useMemo(() => roster(l, l.user, farm ? "minors" : "club"), [l, farm]);
+  const own = useMemo(
+    () =>
+      farm
+        ? Object.values(l.players).filter(
+            (p) => p.ahlDeal?.clubId === l.user || (p.clubId === l.user && p.status === "minors"),
+          )
+        : roster(l, l.user),
+    [l, farm],
+  );
+  const book = affiliatePayroll(l);
+  const [hiring, setHiring] = useState(false);
   const fill = roster(shown, l.user).filter((p) => isTryout(p.id)).length;
   // Players out for a week or more do not count against the limit. Home leaves them out too.
   const { count } = payroll(l, l.user);
@@ -54,17 +71,73 @@ export function Roster({ l: shown }: { l: League }) {
         }
         tabs={<Tabs label="Roster" list={tabs} value={tab} onChange={setTab} />}
       >
+        {farm && (
+          <button aria-expanded={hiring} onClick={() => setHiring(!hiring)}>
+            AHL contracts ({book.contracts})
+          </button>
+        )}
         {!farm && (
           <button aria-expanded={asking} onClick={() => setAsking(!asking)}>
             Ask the assistant
           </button>
         )}
       </Top>
+      {farm && hiring && <AffiliateContracts l={l} book={book} />}
       {asking && !farm && <RosterPlan l={l} close={() => setAsking(false)} />}
       {tab === "Players" && <Players l={l} list={own} minors={farm} />}
       {tab === "Development" && <Development l={l} minors={farm} />}
       {tab === "Injuries" && <Injuries l={shown} />}
     </main>
+  );
+}
+function AffiliateContracts({ l, book }: { l: League; book: ReturnType<typeof affiliatePayroll> }) {
+  const choices = Object.values(l.players)
+    .filter((p) => ahlQuote(l, p))
+    .sort((a, b) => overall(b) - overall(a));
+  const [selected, select] = useState("");
+  const player = choices.find((p) => p.id === selected) ?? choices[0];
+  return (
+    <section className="fx-talks">
+      <h2>AHL standard contracts</h2>
+      <p>
+        {book.loans} NHL assignments · {book.contracts} AHL only · {dollars(book.pay)} disclosed
+        annual pay{book.undisclosed > 0 && " · " + book.undisclosed + " undisclosed"} · {book.open}{" "}
+        open depth spots
+      </p>
+      <p>
+        An AHL deal uses affiliate payroll. It grants no NHL rights or recall. Use NHL offer to
+        negotiate a separate contract.
+      </p>
+      {book.open && player ? (
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <select
+            aria-label="AHL candidate"
+            value={player.id}
+            onChange={(e) => select(e.target.value)}
+          >
+            {choices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} · {p.position} · {ageOf(l, p)} yrs · {overall(p)} OVR
+              </option>
+            ))}
+          </select>
+          <button
+            className="primary"
+            onClick={() =>
+              act((x) => signAffiliate(x, player.id), player.name + " signed an AHL contract.")
+            }
+          >
+            Sign AHL SPC · {dollars(ahlQuote(l, player)!)} for the season
+          </button>
+        </div>
+      ) : (
+        <p>
+          {book.open
+            ? "No eligible depth players available."
+            : "Affiliate depth target reached. NHL assignments remain available."}
+        </p>
+      )}
+    </section>
   );
 }
 const columns = ["Skaters", "Goalies", "Ratings"] as const;
@@ -84,7 +157,14 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
     still: true,
     value: () => null,
     show: ({ p }) =>
-      minors ? (
+      p.ahlDeal ? (
+        <button
+          title="AHL contract. Requires a new NHL deal before recall."
+          onClick={() => openPlayer(p.id)}
+        >
+          NHL offer
+        </button>
+      ) : minors ? (
         <span className="fx-recall">
           <button aria-label={`Ask staff about ${p.name}`} onClick={() => keep(recallKey, p.id)}>
             Ask
@@ -158,7 +238,7 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
         key: "waivers",
         name: "No waivers",
         title: "Can go to the affiliate and back without another club claiming them",
-        fits: (r) => !needsWaivers(l, r.p),
+        fits: (r) => !r.p.ahlDeal && !needsWaivers(l, r.p),
       },
       {
         key: "hurt",

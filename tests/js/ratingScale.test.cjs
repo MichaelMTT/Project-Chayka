@@ -69,7 +69,7 @@ test("an older career is converted once, with everyone in the same order and on 
   const copy = JSON.stringify(old),
     n = x.upgrade(old);
   assert.equal(JSON.stringify(old), copy, "the stored career was touched");
-  assert.equal(n.schema, 17);
+  assert.equal(n.schema, 18);
   assert.equal(x.upgrade(n), n);
   const list = Object.values(old.players).map((p) => ({ p, q: n.players[p.id] }));
   for (const { p, q } of list) {
