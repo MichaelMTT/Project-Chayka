@@ -116,9 +116,20 @@ export function firstRoundCost(
 // Full credit near parity, then taper extras with the quality gap. Each fourth or later
 // pick competes for scouting time and future contract slots. Keep returns
 // positive and order independent, without a hard asset-count veto.
-export function pickCredits(values: number[], first: number, player: number) {
+export function pickCredits(values: number[], first: number, player: number, preference = 1) {
   values.sort((a, b) => b - a);
-  const quality =
-    first > 0 ? Math.min(1, Math.max(player, values[0] ?? 0) / (0.7 * first)) ** 3 : 1;
+  // A second valuable option can bridge a drop in the middle of the first.
+  // Very early selections and packages led by late picks retain the steep
+  // discount. Avoid paying twice for the same option in a one-pick offer.
+  const lead = Math.max(player, values[0] ?? 0);
+  const support = player >= (values[0] ?? 0) ? values[0] : Math.max(player, values[1] ?? 0);
+  // Keep this relative to the asking price so a club's general preference
+  // for picks doesn't count twice. The lead must still cover a material share.
+  const bridge =
+    first > 0
+      ? clamp(((support ?? 0) / first - 0.22) / 0.15, 0, 1) *
+        clamp(((support ?? 0) / preference - 3.15) / 2.5, 0, 1)
+      : 0;
+  const quality = first > 0 ? Math.min(1, lead / ((0.7 - 0.29 * bridge) * first)) ** 3 : 1;
   return values.map((v, i) => v * quality ** i * 0.4 ** Math.max(0, i - 2));
 }

@@ -8,10 +8,12 @@ import type { League, Pick } from "./types.mts";
 // Neutral trade units, interpolated between draft slots. See docs/validation/198-pick-valuation.md.
 const anchors = [
   [1, 45],
-  [3, 31],
+  // Scale the public Perri market landmarks into the game's 45-unit currency.
+  [2, 45 * 0.7269],
+  [3, 29],
   [5, 24],
-  [11, 16],
-  [14, 12],
+  [11, 14.4],
+  [14, 45 * 0.2646],
   [21, 9.5],
   [26, 7],
   [32, 6],
@@ -19,7 +21,14 @@ const anchors = [
 export const roundValue = (round: number) => [0, 11, 4.4, 2.4, 1.5, 1, 0.7, 0.5][round] ?? 0.5;
 function units(round: number, slot: number, size: number) {
   const fraction = slot / Math.max(1, size - 1);
-  if (round !== 1) return roundValue(round) * (1.35 - 0.7 * fraction);
+  // Shared round boundaries prevent a later pick gaining value just
+  // because the round number changes. Offer sheet compensation is separate.
+  if (round !== 1) {
+    const edges = [0, 0, 6, 3.05, 1.79, 1.22, 0.84, 0.59, 0.41];
+    const start = edges[round];
+    if (start === undefined || round >= 8) return 0.4;
+    return start + ((edges[round + 1] - start) * (slot + 1)) / size;
+  }
   const x = 1 + 31 * fraction;
   for (let i = 1; i < anchors.length; i++) {
     const [end, b] = anchors[i],

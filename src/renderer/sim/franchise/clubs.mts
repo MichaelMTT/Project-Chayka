@@ -8,7 +8,7 @@ import {
   clubName,
   group,
   hit,
-  logMove,
+  logPlayers,
   overall,
   pick,
   roll,
@@ -461,7 +461,7 @@ export function handOver(l: League, p: Player) {
   }
   p.clubId = to.c.id;
   p.status = "club";
-  logMove(l, "Waiver claim", `${p.name} claimed by ${clubName(to.c)}`, from, to.c.id);
+  logPlayers(l, p, "Waiver claim", `${p.name} claimed by ${clubName(to.c)}`, from, to.c.id);
   return true;
 }
 function depthContracts(l: League, own: Player[]) {
@@ -473,7 +473,7 @@ export function trimClub(l: League, clubId: string, limit = contractLimit) {
   const own = Object.values(l.players).filter((p) => p.clubId === clubId && p.contract);
   for (const p of depthContracts(l, own).slice(0, Math.max(0, own.length - limit))) {
     release(p);
-    logMove(l, "Release", p.name + " released", clubId);
+    logPlayers(l, p, "Release", p.name + " released", clubId);
   }
 }
 /** Before camp, clubs under the salary floor spend, or take contracts other clubs want to be rid of. */
@@ -531,7 +531,7 @@ export function floorSignings(l: League, id: string) {
       if (salary <= saved || salary < asks(l, p, id).salary) continue;
       if (spare) {
         release(spare);
-        logMove(l, "Release", spare.name + " released", id);
+        logPlayers(l, spare, "Release", spare.name + " released", id);
       }
       if (cut) toMinors(l, cut);
       sign(l, p, id, { salary, years: 1 });

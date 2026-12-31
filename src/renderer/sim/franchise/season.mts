@@ -29,6 +29,7 @@ import {
   hit,
   money,
   logMove,
+  logPlayers,
   overall,
   pick,
   roll,
@@ -180,8 +181,9 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   for (const id of serveSuspensions(l, game, r)) {
     const p = l.players[id],
       s = p.suspension!;
-    logMove(
+    logPlayers(
       l,
+      p,
       "Suspension",
       `${p.name}, ${s.games} game${s.games > 1 ? "s" : ""} for ${s.reason.toLowerCase()}`,
       p.clubId!,
@@ -766,8 +768,9 @@ function pruneDraftViews(l: League) {
 function setFree(l: League, p: Player) {
   if (p.clubId) {
     const rights = p.status === "rights";
-    logMove(
+    logPlayers(
       l,
+      p,
       rights ? "Rights expiry" : "Contract expiry",
       `${p.name}, ${rights ? "signing rights expired" : "contract expired"}`,
       p.clubId,
@@ -941,7 +944,7 @@ function camp(l: League, clubId: string) {
     if (payroll(l, clubId).dead > l.config.cap * mostDead) waive(l, p);
     else if (hit(p) > l.config.minimum * 2) buyOut(l, p);
     else {
-      logMove(l, "Release", `${p.name}, released at training camp`, clubId);
+      logPlayers(l, p, "Release", `${p.name}, released at training camp`, clubId);
       release(p);
     }
   });
@@ -1035,14 +1038,21 @@ export function waive(l: League, p: Player) {
   if (!to) {
     if (l.config.nhlRules) toMinors(l, p);
     else {
-      logMove(l, "Release", `${p.name}, released after going unclaimed`, from);
+      logPlayers(l, p, "Release", `${p.name}, released after going unclaimed`, from);
       release(p);
     }
     return;
   }
   p.clubId = to.id;
   p.status = "club";
-  logMove(l, "Waiver claim", `${p.name} claimed by ${clubName(clubOf(l, to.id))}`, from, to.id);
+  logPlayers(
+    l,
+    p,
+    "Waiver claim",
+    `${p.name} claimed by ${clubName(clubOf(l, to.id))}`,
+    from,
+    to.id,
+  );
 }
 /** Keeps a club of the computer able to dress a team: recalls, minimum-salary signings and cuts. */
 export function upkeep(l: League, clubId: string) {
@@ -1061,7 +1071,7 @@ export function upkeep(l: League, clubId: string) {
       .sort((a, b) => quality(b) - quality(a))[0];
     if (up) {
       up.status = "club";
-      logMove(l, "Recall", `${up.name} recalled`, clubId);
+      logPlayers(l, up, "Recall", `${up.name} recalled`, clubId);
     } else signSomeone(l, clubId, kind);
   }
   for (let i = 0; i < 12 && payroll(l, clubId).count > l.config.roster; i++) {

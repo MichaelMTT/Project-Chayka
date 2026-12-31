@@ -1,0 +1,1 @@
+Trade offers now distinguish premium picks from bundles of later selections, show player market estimates against a fixed first-overall benchmark and keep the identities of players with the same name in new transactions.
