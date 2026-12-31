@@ -1,0 +1,90 @@
+import { artRows, plain } from "./art.mts";
+// Reconfirm the local identity against the dated draft link and NHL club roster.
+// https://records.nhl.com/{cgy,sjs,sea}/overview/roster
+const confirmed = [
+  ["27498", "Carson Carels", "CGY", 6, "2008-06-23", "University of North Dakota"],
+  ["27583", "Keaton Verhoeff", "SJS", 9, "2008-06-19", "University of North Dakota"],
+  ["29574", "Chase Reid", "SEA", 7, "2007-12-30", "Michigan State University"],
+] as const;
+// Local 2026-27 men's D1 listing only. Never materialize these rows as career players.
+const label = (x: unknown) => (typeof x === "string" && x.trim().length <= 128 ? x.trim() : "");
+const count = (x: unknown) =>
+  typeof x === "number" && Number.isSafeInteger(x) && x >= 0 ? x : null;
+export function collegeRows(input: unknown, local?: string) {
+  const players = artRows(local);
+  if (!Array.isArray(input) || !input.length || input.length > 4000)
+    throw Error("Choose the D1 player listing.");
+  const seen = new Set<string>(),
+    schools = new Map<number, string>();
+  return input
+    .map((row) => {
+      if (
+        !row ||
+        row.provider !== "Magisterial" ||
+        row.season !== "2027" ||
+        row.season_label !== "2026-27" ||
+        row.sport !== "ice-hockey" ||
+        row.gender !== "men" ||
+        row.division !== "D1" ||
+        row.listing_status !== "listed" ||
+        !count(row.id) ||
+        !count(row.team_id) ||
+        !label(row.name) ||
+        !label(row.team) ||
+        row.key !== "magisterial:player:" + row.id ||
+        seen.has(row.key) ||
+        (schools.has(row.team_id) && schools.get(row.team_id) !== row.team)
+      )
+        throw Error("Inconsistent D1 identity or season.");
+      seen.add(row.key);
+      schools.set(row.team_id, row.team);
+      const key: string = row.key,
+        school: number = row.team_id,
+        name = label(row.name),
+        team = label(row.team);
+      const position = label(row.position) || "Unknown",
+        r = row.nhlRights;
+      const rights =
+        row.rightsStatus === "documented" &&
+        r &&
+        /^[A-Z]{3}$/.test(label(r.club)) &&
+        /^2026-(08-04|12-30)$/.test(label(r.evidenceDate)) &&
+        Array.isArray(r.sources) &&
+        r.sources.some((s: unknown) => label(s).startsWith("https://www.nhl.com/"))
+          ? { club: label(r.club), date: label(r.evidenceDate) }
+          : null;
+      const match = confirmed.find(
+        ([id, who, club, pick, birth, university]) =>
+          position === "D" &&
+          who === name &&
+          university === team &&
+          rights?.club === club &&
+          r.draftPick2026 === pick &&
+          players.some(
+            (p) =>
+              p.game_id === id &&
+              p.birth_date === birth &&
+              plain(p.first_name + p.last_name) === plain(name) &&
+              ["LD", "RD"].includes(p.position),
+          ),
+      );
+      const stats = row.stats;
+      return {
+        birth: match?.[4],
+        key,
+        school,
+        name,
+        team,
+        position,
+        rights,
+        year: label(row.class_year) || "Unknown",
+        gp: count(position === "G" ? stats?.g_gp : stats?.gp),
+        goals: count(stats?.g),
+        assists: count(stats?.a),
+        saves: count(stats?.sv),
+        against: count(stats?.ga),
+      };
+    })
+    .sort((a, b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name));
+}
+export type CollegeRow = ReturnType<typeof collegeRows>[number];

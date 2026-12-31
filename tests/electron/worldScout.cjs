@@ -1,5 +1,5 @@
 // Hockey World in the built game, with a local roster folder and optionally a directory pack.
-// electron tests/electron/hockeyWorld.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database|recruit|young]
+// electron tests/electron/worldScout.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database|recruit|young|college] [D1-listed.json]
 // Without the last one it runs every part. They do not depend on each other.
 // Screenshots can show third-party artwork. Keep them out of the repository.
 const { app, BrowserWindow, ipcMain } = require("electron");
@@ -65,6 +65,36 @@ async function main() {
      if(${!!sports}){(await until(()=>document.querySelector("[data-sports]"))).click()}
      await press("Start career");await until(()=>button("League"));await wait(1200)`,
   );
+  if (part === "college") {
+    await run(
+      'await press("Free Agents & Waivers");await until(()=>document.querySelector(".fx-frenzy-board")?.innerText.includes("210 imported"));await press("Opening pool (293)");await until(()=>document.querySelector("dialog[open]")?.innerText.includes("5 verified free agents and 205"));document.querySelector("dialog[open]").close();await league("NCAA");await press("D1 rosters")',
+    );
+    const dev = win.webContents.debugger;
+    dev.attach();
+    const { root } = await dev.sendCommand("DOM.getDocument");
+    const { nodeId } = await dev.sendCommand("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: 'input[aria-label="Open D1 listing"]',
+    });
+    await dev.sendCommand("DOM.setFileInputFiles", {
+      nodeId,
+      files: [path.resolve(process.argv[6])],
+    });
+    dev.detach();
+    const details =
+      await run(`await until(()=>document.querySelector("[data-college]"));const report=()=>document.querySelector("[data-college]").innerText;
+    const input=document.querySelector('[aria-label="Find college players"]');
+
+    await until(()=>document.querySelector("[data-college] .fx-noface svg")?.getBoundingClientRect().width>0);
+    await fill(input,"Verhoeff");await until(()=>report().includes("2008-06-19"));await until(()=>document.querySelector("[data-college] img.fx-face")?.naturalWidth>0);const before=report();
+    await press("Add to shortlist");await fill(input,"");await press("Shortlist (1)");await until(()=>report()===before.replace("Add to shortlist","Remove from shortlist"));
+    return [document.querySelector('[aria-label="College scouting"]').innerText.slice(0,330),before]`);
+    assert.match(details[0], /62 schools.*1716 players.*15 dated NHL links.*3 confirmed birthdays/);
+    assert.match(details[1], /SJS/);
+    assert.match(details[1], /Contact unavailable/);
+    console.log("College and opening market passed");
+    return;
+  }
   if (part === "recruit" || part === "young") {
     for (const name of ["OHL", "SHL"]) {
       const result =

@@ -1,3 +1,4 @@
+import { College } from "./College";
 import { useEffect, useState } from "react";
 import { seasonLabel, shortDate } from "../franchise/core.mts";
 import {
@@ -61,6 +62,8 @@ export const SeasonPick = ({ season, list }: { season: number; list: number[] })
 
 export function WorldLeaguePage({ l, e }: { l: League; e: Entry }) {
   const { season, list, view } = useWorldSeason(l, e);
+  const [showCollege, openCollege] = useState(false);
+  const college = e.name === "NCAA" && showCollege;
   const [tab, setTab] = useTab(worldViewKey, views);
   useEffect(() => rememberLeague(e.id), [e.id]);
   const done = view.total ? Math.round((100 * view.played) / view.total) : 0;
@@ -75,40 +78,49 @@ export function WorldLeaguePage({ l, e }: { l: League; e: Entry }) {
             <PlaceMark code={e.country} /> {placeName(e.country)} · {e.level ?? "Level not listed"}
           </p>
         </div>
-        <dl>
-          <div>
-            <dt>Season</dt>
-            <dd>
-              <SeasonPick season={season} list={list} />
-            </dd>
-          </div>
-          <div>
-            <dt>Teams</dt>
-            <dd>{e.teams.length || "Unknown"}</dd>
-          </div>
-          <div>
-            <dt>Players</dt>
-            <dd>
-              {view.ageHolds
-                ? view.people?.length + " active · " + view.ageHolds + " held for age review"
-                : e.coverage}
-            </dd>
-          </div>
-          {view.total > 0 && (
+        {!college && (
+          <dl>
             <div>
-              <dt>Games played</dt>
+              <dt>Season</dt>
               <dd>
-                <progress max={100} value={done} aria-label="Season progress" /> {view.played} of{" "}
-                {view.total}
+                <SeasonPick season={season} list={list} />
               </dd>
             </div>
-          )}
-        </dl>
-        {e.kind !== "missing" && (
+            <div>
+              <dt>Teams</dt>
+              <dd>{e.teams.length || "Unknown"}</dd>
+            </div>
+            <div>
+              <dt>Players</dt>
+              <dd>
+                {view.ageHolds
+                  ? view.people?.length + " active · " + view.ageHolds + " held for age review"
+                  : e.coverage}
+              </dd>
+            </div>
+            {view.total > 0 && (
+              <div>
+                <dt>Games played</dt>
+                <dd>
+                  <progress max={100} value={done} aria-label="Season progress" /> {view.played} of{" "}
+                  {view.total}
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
+        {e.name === "NCAA" && (
+          <button onClick={() => openCollege(!college)}>
+            {college ? "League view" : "D1 rosters"}
+          </button>
+        )}
+        {!college && e.kind !== "missing" && (
           <Tabs label={worldViewKey} list={views} value={tab} onChange={setTab} />
         )}
       </header>
-      {e.kind === "missing" ? (
+      {college ? (
+        <College />
+      ) : e.kind === "missing" ? (
         <Empty>
           This career has no complete club list for {e.name}, so there is nothing to show. A local
           roster folder that lists every club adds it.
