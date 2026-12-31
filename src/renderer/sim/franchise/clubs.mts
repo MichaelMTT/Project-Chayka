@@ -2,6 +2,7 @@ import { storeLocks } from "./lineLocks.mts";
 import { recentlyTraded } from "./friends.mts";
 import {
   addDays,
+  daysBetween,
   ageOf,
   available,
   clamp,
@@ -33,6 +34,7 @@ import {
   dressed,
   swap,
   judge,
+  closingMarket,
   lockedPicks,
   payroll,
   toMinors,
@@ -43,12 +45,13 @@ import {
   project,
   release,
   restricted,
+  retainLimit,
   sign,
   standing,
 } from "./market.mts";
 import { isShopped } from "./rumors.mts";
-import { gained, ratingOnly, strength } from "./lift.mts";
-import type { Deal, League, Player } from "./types.mts";
+import { gained, ratingOnly, rosterStrength, strength } from "./lift.mts";
+import type { Club, Deal, League, Player } from "./types.mts";
 import { rated, prospect } from "./scale.mts";
 
 /** The decisions of clubs run by the computer, and the players who end their careers. */
@@ -286,6 +289,19 @@ function tryTrade(l: League) {
           ? choices
           : choices.sort((a, b) => quality(b) - quality(a)).slice(0, 8),
   );
+  return negotiate(l, buyer, seller, target, recent);
+}
+
+function negotiate(
+  l: League,
+  buyer: Club,
+  seller: Club,
+  target: Player,
+  recent: Set<string>,
+  market?: ReturnType<typeof closingMarket>,
+) {
+  const closing = !!market;
+  const review = market?.review ?? ((d: Deal) => judge(l, d));
   const deal: Deal = {
     id: "d" + ++l.serial,
     date: l.date,
@@ -313,9 +329,22 @@ function tryTrade(l: League) {
       )
       .map((p) => ({ pick: false, id: p.id, v: playerValue(l, p, seller.id) })),
   ].filter((x) => x.v > 0.4 && x.v < price * 1.3);
-  // The money has to work, so a player often comes back the other way.
   const cap = payroll(l, buyer.id);
-  if (hit(target) > cap.space || cap.count >= l.config.roster) {
+  // A pending UFA can move with salary kept by the seller. Cover only
+  // the larger of the buyer's shortfall and the seller's floor constraint.
+  // The normal verdict still checks both limits, existing retentions and clauses.
+  const salary = hit(target);
+  const sending = closing ? payroll(l, seller.id) : null;
+  const room = sending ? Math.max(0, sending.used + sending.relief - l.config.floor) : Infinity;
+  const short = salary - Math.min(Math.max(0, cap.space), room);
+  const canKeep = closing && yearsLeft(target) === 1 && !restricted(l, target);
+  const share = (amount: number) =>
+    amount > 0 && salary > 0 ? Math.ceil((100 * amount) / salary) / 100 : 0;
+  let difference = short;
+  if (
+    (!closing && (salary > cap.space || cap.count >= l.config.roster)) ||
+    (closing && short > 0 && (!canKeep || share(short) > retainLimit.share))
+  ) {
     const back = roster(l, buyer.id)
       .filter(
         (p) =>
@@ -325,19 +354,22 @@ function tryTrade(l: League) {
           (!l.config.nhlRules || !isStar(p) || p.request) &&
           !clauseStops(l, p, seller.id) &&
           available(l, p) &&
-          hit(target) - hit(p) <= Math.max(0, cap.space) &&
+          short - hit(p) <= (canKeep ? salary * retainLimit.share : 0) &&
           playerValue(l, p, seller.id) < price * 1.1,
       )
       .sort((a, b) => quality(a) - quality(b));
     if (!back.length) return false;
-    deal.players[0].push(pick(l, back.slice(0, 4)).id);
+    const outgoing = closing ? back[0] : pick(l, back.slice(0, 4));
+    deal.players[0].push(outgoing.id);
+    difference -= hit(outgoing);
   }
+  if (canKeep && difference > 0) deal.retain = { [target.id]: share(difference) };
   // Add the piece that comes closest to a fair price, at most three times.
   for (let i = 0; i < 4; i++) {
-    const v = judge(l, deal);
+    const v = review(deal);
     if (v.problems.some((p) => !p.startsWith("Add something"))) return false;
     if (v.ok) {
-      const paid = judge(l, {
+      const paid = review({
         ...deal,
         clubs: [seller.id, buyer.id],
         players: [deal.players[1], deal.players[0]],
@@ -348,7 +380,20 @@ function tryTrade(l: League) {
       // Nobody gives up a future to end up with a weaker lineup.
       if (!ratingOnly.has(buyer.id)) {
         const { after } = project(l, deal);
-        if (strength(after, buyer.id) - strength(l, buyer.id) < 1) return false;
+        const upgrade = strength(after, buyer.id) - strength(l, buyer.id);
+        // A rental can improve a bottom pair or fourth line by a fraction
+        // of a goal. Only consider that depth for a modest return.
+        const availableStrength = (league: League) =>
+          rosterStrength(roster(league, buyer.id).filter((q) => available(league, q)));
+        if (
+          upgrade < 1 &&
+          (!closing ||
+            upgrade < 0 ||
+            (upgrade === 0 && availableStrength(after) <= availableStrength(l)) ||
+            deal.picks[0].some((id) => l.picks.find((k) => k.id === id)!.round <= 2) ||
+            deal.players[0].some((id) => promise(l.players[id]) >= rated.good))
+        )
+          return false;
       }
       swap(l, deal);
       if (quality(target) >= rated.star)
@@ -372,10 +417,94 @@ function tryTrade(l: League) {
   }
   return false;
 }
+// Near the cutoff a selling club calls teams that can actually use the
+// player. A failed negotiation need not exhaust the other interested clubs.
+function deadlineCalls(l: League, days: number) {
+  const market = closingMarket(l);
+  const chances = market.chances;
+  const clubs = others(l);
+  const recent = recentlyTraded(l);
+  const buyers = clubs.filter((c) => chances.get(c.id)! >= 0.5);
+  const targets = clubs
+    .flatMap((seller) => {
+      const odds = chances.get(seller.id)!;
+      if (odds >= 0.5) return [];
+      const own = roster(l, seller.id);
+      const goalies = own.filter((p) => p.position === "G").length;
+      return own
+        .filter((p) => {
+          if (
+            recent.has(p.id) ||
+            !available(l, p) ||
+            !availableForTrade(l, p) ||
+            (p.position === "G" && goalies <= 2)
+          )
+            return false;
+          const rental = yearsLeft(p) === 1 && !restricted(l, p);
+          const veteran = ageOf(l, p) >= 30 && yearsLeft(p) <= 2 && !isStar(p) && !p.contract?.next;
+          // A club out of the race can listen on a veteran with one
+          // more season. Keep developing and newly extended players.
+          const extra =
+            ageOf(l, p) >= 25 &&
+            !p.contract?.next &&
+            !isStar(p) &&
+            own.filter((q) => group(q.position) === group(p.position) && quality(q) > quality(p))
+              .length >= dressed[group(p.position)];
+          if (!rental && !veteran && !extra && !isShopped(l, p) && !p.request) return false;
+          // Contenders on the bubble have more reason to wait. Most discussions
+          // can wait for deadline day when no further offers can arrive tomorrow.
+          const willingness = 1 - odds * (seller.plan === "Rebuilding" ? 1 : 2);
+          const sellerInterest =
+            rental || p.request || extra || isShopped(l, p) || seller.plan === "Rebuilding"
+              ? 1
+              : 1 - odds;
+          return roll(l) < (sellerInterest * willingness) / (1 + days) ** 2;
+        })
+        .map((p) => ({ seller, p, priority: roll(l) }));
+    })
+    .sort((a, b) => a.priority - b.priority);
+  for (const { seller, p } of targets) {
+    if (p.clubId !== seller.id || p.status !== "club" || !available(l, p) || recent.has(p.id))
+      continue;
+    const calls = buyers
+      .flatMap((buyer) => {
+        if (clauseStops(l, p, buyer.id)) return [];
+        const same = roster(l, buyer.id).filter((q) => group(q.position) === group(p.position));
+        const gain = gained(
+          same.filter((q) => available(l, q)),
+          p,
+        );
+        if (gain <= 0) return [];
+        const fit =
+          chances.get(buyer.id)! *
+          (buyer.plan === "Contending" ? 1.2 : buyer.plan === "Building" ? 1 : 0.8);
+        return [{ buyer, score: gain * fit * (0.75 + roll(l) * 0.5) }];
+      })
+      .sort((a, b) => b.score - a.score);
+    for (const { buyer } of calls.slice(0, 3)) {
+      if (negotiate(l, buyer, seller, p, recent, market)) {
+        for (const id of recentlyTraded(l)) recent.add(id);
+        break;
+      }
+    }
+  }
+}
+
 /** Quiet for most of the season, busy before the deadline, around the draft and when the market opens. */
 export function clubsTrade(l: League) {
   const { deadline, draft, market } = seasonDates(l.season);
   const within = (day: string, days: number) => l.date <= day && l.date > addDays(day, -days);
+  if (
+    l.phase === "Regular season" &&
+    l.config.nhlRules &&
+    l.config.clubIdentity &&
+    l.config.tradeDeadline &&
+    within(deadline, 3) &&
+    l.schedule.some((g) => g.result)
+  ) {
+    deadlineCalls(l, daysBetween(l.date, deadline));
+    return;
+  }
   let deals = 0;
   if (l.phase === "Regular season") {
     if (l.date > deadline && l.config.tradeDeadline) return;

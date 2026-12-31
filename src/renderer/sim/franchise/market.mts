@@ -1,3 +1,4 @@
+import { deadlineChances } from "./deadline.mts";
 import { capForecast } from "./salaryCap.mts";
 import { draftEvidence, firstRoundCost, pickCredits } from "./pickMarket.mts";
 import { neutralPicks, roundValue } from "./pickProjection.mts";
@@ -1004,6 +1005,7 @@ function tradePrice(
   forClub: string | null,
   cost: number,
   visibleOnly = false,
+  race?: () => number,
 ) {
   const age = ageOf(l, p),
     ovr = quality(p) + extra(p) * 0.5;
@@ -1040,7 +1042,12 @@ function tradePrice(
         value += next * 25 * extraTerm;
       }
     }
-    if (yearsLeft(p) === 1 && !restricted(l, p) && plan !== "Contending") value *= 0.7;
+    if (yearsLeft(p) === 1 && !restricted(l, p)) {
+      // Between the same established rental endpoints, use the actual race
+      // when the cutoff arrives. A summer plan can be out of date by March.
+      if (race && forClub && value > 0) value *= 0.7 + 0.3 * race();
+      else if (plan !== "Contending") value *= 0.7;
+    }
   }
   // Injury, rumors or asking to leave cannot make a bad contract cheaper to take.
   if (value <= 0) return l.config.nhlRules ? value : 0;
@@ -1274,7 +1281,18 @@ function directionCost(l: League, after: League, d: Deal, swing: number) {
 export function judge(l: League, d: Deal): Verdict {
   return assess(l, d, draftEvidence(l, d.clubs[1]));
 }
-function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Verdict {
+// One closing session per day. Standings are unchanged during these
+// negotiations. Roster needs, draft assets and payroll update on every call.
+export function closingMarket(l: League) {
+  const chances = deadlineChances(l);
+  return { chances, review: (d: Deal) => assess(l, d, draftEvidence(l, d.clubs[1]), chances) };
+}
+function assess(
+  l: League,
+  d: Deal,
+  read: ReturnType<typeof draftEvidence>,
+  chances?: ReadonlyMap<string, number>,
+): Verdict {
   const problems: string[] = [],
     fixes: Fix[] = [];
   const [a, b] = d.clubs;
@@ -1455,6 +1473,18 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
 
     return factor;
   };
+  const cutoff = seasonDates(l.season).deadline;
+  let odds: number | undefined;
+  const race =
+    l.config.nhlRules &&
+    l.config.clubIdentity &&
+    l.config.tradeDeadline &&
+    l.phase === "Regular season" &&
+    l.date >= addDays(cutoff, -2) &&
+    l.date <= cutoff &&
+    l.schedule.some((g) => g.result)
+      ? () => (odds ??= (chances ?? deadlineChances(l)).get(b)!)
+      : undefined;
   const value = (i: number, forClub: string | null, firstAsked = 0) => {
     const factor =
       i === 1 && forClub !== null && l.config.nhlRules && l.config.clubIdentity
@@ -1473,7 +1503,14 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
       return amount;
     });
     const players = d.players[i].map((id) =>
-      tradePrice(l, l.players[id], forClub, forClub === d.clubs[i] ? hit(l.players[id]) : cost(id)),
+      tradePrice(
+        l,
+        l.players[id],
+        forClub,
+        forClub === d.clubs[i] ? hit(l.players[id]) : cost(id),
+        false,
+        race,
+      ),
     );
     const list = [
       ...players,
