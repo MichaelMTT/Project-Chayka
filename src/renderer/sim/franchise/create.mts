@@ -2,7 +2,7 @@ import { knownAffiliates } from "./affiliateClubs.mts";
 import { openingCaptains } from "./openingCaptains.mts";
 import { ratingSummary } from "./localRatings.mts";
 import { shape } from "./ratingShape.mts";
-import { payroll } from "./market.mts";
+import { firstDealAt, payroll } from "./market.mts";
 import { additionsDec30, openingRefreshDate } from "./openingRefresh2026.mts";
 import { plain } from "./art.mts";
 import { openingPoints } from "./opening2026.mts";
@@ -525,6 +525,7 @@ export function createLeague(
           depth: tier,
           assignment,
           minorSalary,
+          entrySeason,
           salary,
           years,
           extension,
@@ -540,9 +541,16 @@ export function createLeague(
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
       if (current && identity) {
-        const { salary, years, extension, openingShare, minorSalary } = identity as OpeningPlayer;
+        const { salary, years, extension, openingShare, minorSalary, entrySeason } =
+          identity as OpeningPlayer;
         if (salary && years) {
-          p.contract = { salary, years, entry: age <= 23 && salary <= 1_050_000 && years <= 3 };
+          // A published entry deal can exceed the older salary threshold or start at 24.
+          p.contract = {
+            salary,
+            years,
+            entry: entrySeason !== undefined || (age <= 23 && salary <= 1_050_000 && years <= 3),
+          };
+          if (entrySeason !== undefined) p.firstDeal = firstDealAt(p, entrySeason);
           if (minorSalary) p.contract.minorSalary = minorSalary;
           if (openingShare) {
             const payer = clubs.find((c) => c.short === openingShare.club);

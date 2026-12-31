@@ -1,6 +1,6 @@
 # Supplied roster update through December 30, 2026
 
-For a new 2026 league using the complete supplied 32-club NHL setup, the [December 27 base](M32.md) receives 28 verified assignment decisions and three additional contracts. The calendar still starts in October. The new opening pool has 1,554 candidates with 1,309 known cap charges. The simulation chooses depth from that pool, so candidate counts exceed contract counts. Confirmed recalls take priority within each position group. Confirmed loans rank behind untracked players. Each affiliate still needs a playable lineup. Injuries, emergency status expiry and suspensions are not replayed into October.
+For a new 2026 league using the complete supplied 32-club NHL setup, the [December 27 base](M32.md) receives 28 verified assignment decisions and 14 additional contracts. The calendar still starts in October. The new opening pool has 1,531 candidates with 1,320 known cap charges. The simulation chooses depth from that pool, so candidate counts exceed contract counts. Confirmed recalls take priority within each position group. Confirmed loans rank behind untracked players. Each affiliate still needs a playable lineup. Injuries, emergency status expiry and suspensions are not replayed into October.
 
 ## Contracts
 
@@ -11,11 +11,43 @@ For a new 2026 league using the complete supplied 32-club NHL setup, the [Decemb
 - No additional contiguous extension was verified for these dates. All 40 existing signed future deals remain separate in `contract.next`. Clause schedules, performance bonuses and unreported terms remain unverified. Existing opening estimates persist.
 - **Deferred**. [St. Louis signed junior forward Maddox Dagenais](https://www.nhl.com/blues/news/blues-sign-dagenais-to-entry-level-contract) on December 30. The club confirms three years, without an effective first charged season or cap figure. The game models unsigned rights and active pro contracts. Neither accurately represents a signed junior still in Quebec with possible entry slide. Do not turn him into an AHL signing or mark him unsigned.
 
+## Affiliate contract review
+
+Of the 245 original AHL rows without NHL terms, 34 leave the new-career selection pool. The original id and birthday must still match to recognize the supplied folder. No excluded player becomes a free agent. The simulation does not have an AHL-only employment category, so an excluded player with an affiliate contract stays outside the NHL organization model.
+
+- **Dallas**. [Texas](https://www.texasstars.com/news/detail/recent-signings-in-stars-organization) and the [AHL contract chart](https://capwages.com/teams/dallas_stars) identify Sgarbossa, McKenzie and Becker as AHL signings. [Lind](https://abbotsford.canucks.com/media/news/canucks-announce-2026-27-opening-night-roster) signed with Abbotsford, [Wheatcroft](https://www.chicagowolves.com/wp-content/uploads/2026/10/WOLVES-BIOS-10-11.pdf#page=16) with Chicago and [Tuomaala](https://www.lhc.eu/article/422atjp-30c01/view) with Linköping. [Milwaukee](https://www.milwaukeeadmirals.com/team/roster/) lists Karow. His contract type remains unresolved.
+- **Ottawa**. [Harrington](https://bellevillesens.com/2026-belleville-sens-offseason-player-tracker/) and [Hookey](https://chl.ca/ohl-attack/article/attack-captain-landen-hookey-signs-ahl-contract-with-belleville-senators/) have AHL deals. [Hamara](https://www.sportsnet.ca/hockey/nhl/players/tomas-hamara/85c6eaf9-82f9-4b04-85e7-e20303f77b3f) moved to [Mountfield HK](https://www.mountfieldhk.cz/hrac.asp?id=2192&sezona=2027).
+- **Islanders**. [Hamilton's AHL contracts](https://capwages.com/teams/new_york_islanders) cover Highmore, Sharpe, Fanti, Scanlin, Ellis, Rowe and Thiesing. [Tappara](https://www.tappara.fi/fi-fi/article/uutiset/jesse-pulkkinen-tapparan-takalinjoille/7696/) signed Pulkkinen.
+- **Washington**. [Hershey's AHL contracts](https://capwages.com/teams/washington_capitals) cover Smith, Bitten, Bjorklund, Jackson, Biakabutuka, Luypen, McCallum, Parsons, Morrison, Cruikshank and Beck. The Bears confirm the deals for [Bjorklund](https://www.hersheybears.com/news/bears-sign-goaltender-garin-bjorklund-to-ahl-deal), [Biakabutuka and Parsons](https://www.hersheybears.com/news/bears-add-pair-of-defensemen-for-2026-27-season) and [Cruikshank](https://www.hersheybears.com/news/bears-re-sign-grant-cruikshank-for-2026-27-season). [McDonald was released](https://www.hersheybears.com/news/bears-grant-jon-mcdonald-mutual-release-from-ahl-contract).
+- **Boston**. Providence confirms AHL contracts for [Wanner](https://www.providencebruins.com/post/providence-bruins-recall-ryan-tattle-and-max-wanner-from-mariners) and [Andreev](https://www.providencebruins.com/post/providence-bruins-sign-max-andreev-to-one-year-ahl-contract). The Andreev and Andreyev rows share the same birthday and club. [Olomouc](https://www.hc-olomouc.cz/) announced Väisänen. Additional [Providence AHL deals](https://capwages.com/teams/boston_bruins) remain in the unverified depth pool pending sufficient replacements to dress both lineups.
+
+These exclusions remove 25 AHL contract rows, one alias and eight changes of affiliation or releases. They do not supply 34 new cap hits. The 211 remaining candidates without recorded NHL terms can still receive simulated depth contracts. In the supplied seed 47 start, this count fell from 132 to 116. Dallas, Ottawa, the Islanders and Washington each have recorded hits for all selected players. This does not establish that each organization is complete.
+
+### Additional signed players
+
+The [Texas roster](https://www.texasstars.com/news/detail/texas-stars-announce-2026-27-opening-night-roster), [December recall of MacDonell](https://www.texasstars.com/news/detail/angus-macdonell-recalled-from-idaho-and-reassigned-to-texas), [Belleville roster](https://bellevillesens.com/roster/), [Hamilton roster](https://www.hamiltonhammers.com/players/) and [Providence roster](https://www.providencebruins.com/post/providence-bruins-announce-opening-night-roster) establish affiliate placement. Individual contract pages establish the active charges and affiliate rates below. The first entry season is used for waiver eligibility, including any slide seasons. The years remaining include 2026-27. Future extensions remain separate.
+
+| Club | Contract                                                                        | First entry season | Years left | 2026-27 NHL cap hit | AHL annual rate |
+| ---- | ------------------------------------------------------------------------------- | -----------------: | ---------: | ------------------: | --------------: |
+| DAL  | [Jack Anderson](https://puckpedia.com/signing/10270)                            |               2026 |          2 |          $1,050,000 |         $85,000 |
+| DAL  | [Christian Fitzgerald](https://puckpedia.com/signing/10325)                     |               2026 |          1 |            $952,500 |         $85,000 |
+| DAL  | [Emil Hemming](https://puckpedia.com/player/Emil-Hemming)                       |               2024 |          3 |            $941,667 |         $85,000 |
+| DAL  | [Angus MacDonell](https://puckpedia.com/signing/9530)                           |               2025 |          2 |            $950,000 |         $82,500 |
+| DAL  | [Aram Minnetian](https://puckpedia.com/signing/10288)                           |               2026 |          3 |          $1,075,000 |         $82,500 |
+| OTT  | [Matthew Andonovski](https://puckpedia.com/player/matthew-andonovski/contracts) |               2024 |          2 |            $924,166 |         $82,500 |
+| OTT  | [Blake Montgomery](https://puckpedia.com/signing/10331)                         |               2026 |          3 |          $1,075,000 |         $85,000 |
+| OTT  | [Hoyt Stanley](https://puckpedia.com/signing/10302)                             |               2026 |          3 |          $1,075,000 |         $82,500 |
+| NYI  | [Kashawn Aitcheson](https://puckpedia.com/player/Kashawn-Aitcheson)             |               2026 |          3 |          $1,075,000 |         $85,000 |
+| NYI  | [Cole Eiserman](https://puckpedia.com/player/COLE-EISERMAN)                     |               2026 |          3 |          $1,075,000 |         $85,000 |
+| BOS  | [Attilio Biasca](https://puckpedia.com/player/attilio-biasca)                   |               2026 |          2 |            $980,000 |         $85,000 |
+
+Use the season breakdown for MacDonell and Andonovski. Their current charges differ from the original contract averages. [Hemming's breakdown](https://capwages.com/players/emil-hemming) reflects two slides. The game uses the cap hit for Fitzgerald and Biasca, excluding performance bonuses. No trade protections, salary guarantees or additional extensions were inferred.
+
 ## Organization coverage
 
 All linked NHL club news indexes contained dated entries in the December 27–30 window. The [NHL trade tracker](https://www.nhl.com/news/topic/trade-coverage/2026-27-nhl-trades) showed December 16 as the latest completed trade when checked. [The AHL transaction index](https://theahl.com/stats/transactions/0/94) did not expose its interactive rows to this review. Asterisked moves use corroborating secondary reporting and the [moves tracker](https://capwages.com/moves). Prefer club announcements when dates differ. A dash means no applicable assignment verified here. It does not certify an unchanged roster. For every team, AHL-only contracts, unsigned prospect rights and all active terms remain incompletely audited.
 
-The first three counts are base candidates, base known cap hits and future extensions. NHL and AHL count only this update’s destinations, including the new contracts. Day numbers are in December.
+The first three counts are base candidates, base known cap hits and future extensions. NHL and AHL count only the 28 original moves and the Petersen, James and Lorenz additions. The 11 additional affiliate contracts are listed separately above. Day numbers are in December.
 
 | Club news | Base | Hits | Next | NHL | AHL | Evidence and exceptions |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
