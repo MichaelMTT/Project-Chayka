@@ -228,11 +228,18 @@ test("supplied careers apply the last known assignment, preserve active and futu
 
 test("Dec 30 UFA matches require positive evidence and a complete opening roster", async () => {
   const { x, tables } = await setup();
-  const names = ["James Van Riemsdyk", "Travis Hamonic", "Austin Watson", "Jonathan Drouin"];
+  const names = [
+    "James Van Riemsdyk",
+    "Travis Hamonic",
+    "Austin Watson",
+    "Tanner Pearson",
+    "Jonathan Drouin",
+  ];
   const candidates = [
     "6399,1989-05-04,James,Van Riemsdyk,LW,25,,",
     "6736,1990-08-16,Travis,Hamonic,RD,3,,",
     "7552,1992-01-13,Austin,Watson,RW,52,,",
+    "8839,1992-08-10,Tanner,Pearson,LW,27,,",
     "10832,1995-03-28,Jonathan,Drouin,LW,27,,",
     "6391,1991-08-02,Evander,Kane,LW,9,,",
     "12431,1998-04-19,Patrik,Laine,RW,29,,",
@@ -276,6 +283,7 @@ test("market records reject conflicting identities, rights and club assignments 
     "6399,1989-05-04,James,Van Riemsdyk,LW,25,,,RFA",
     "6736,1990-08-16,Travis,Hamonic,RD,3,,,,DET",
     "7552,1992-01-13,Austin,Watson,RW,52,SHL,",
+    "8839,1992-08-10,Tanner,Pearson,LW,27,AHL,Assigned",
     "10832,1995-03-28,Wrong,Drouin,LW,27,,",
     "6391,1991-08-02,Evander,Kane,LW,9,,UFA,RFA",
     "123,1988-03-01,Alias,One,LW,25,NHL,UFA",
