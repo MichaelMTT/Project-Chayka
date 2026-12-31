@@ -1,3 +1,4 @@
+import { openingRefreshDate } from "../franchise/openingRefresh2026.mts";
 import { RosterSetup } from "../ui/ArtFolder";
 import { Trophy, Plus, Settings, Upload, Play } from "lucide-react";
 import { CareerHub } from "./CareerHub";
@@ -821,7 +822,7 @@ function Create({
                             config.nhlRules &&
                             config.clubIdentity &&
                             config.startYear === 2026
-                            ? "NHL and AHL · Dec 27, 2026. PuckPedia cap hits and verified extensions where available. Opening cap gaps are team estimates. Missing deals, clauses and unrated players are simulated."
+                            ? `NHL and AHL · Dec 27 base with selected moves through ${openingRefreshDate}. Verified contracts and extensions where available. Missing deals, clauses and ratings are simulated.`
                             : `NHL, ${teams.length} teams, ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
                           : own && looks
                             ? "Teams from the artwork folder with generated players."

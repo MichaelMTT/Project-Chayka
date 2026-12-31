@@ -52,3 +52,36 @@ export function fillLocalPhotos(art: Art, tables: Tables & { portraits?: string 
   }
   return art;
 }
+
+/** Named, dated local player records, including players with no evidence of an NHL contract.
+ * Preserve separate rows and IDs. An ambiguous person never inherits a photo from a namesake.
+ */
+export function localIndex(csv: string, art: Art) {
+  const names = new Map<string, number>();
+  const players = artRows(csv).flatMap((r) => {
+    const key = photoKey(r);
+    if (
+      !key ||
+      !r.position ||
+      !["C", "LW", "RW", "LD", "RD", "G", "D", "F", "W"].includes(r.position.toUpperCase())
+    )
+      return [];
+    names.set(key, (names.get(key) ?? 0) + 1);
+    return [
+      {
+        key,
+        id: r.game_id || "",
+        name: r.first_name + " " + r.last_name,
+        birth: r.birth_date,
+        role: r.position,
+        team: r.team || "",
+        league: r.league || "",
+        legend: r.legend === "1",
+      },
+    ];
+  });
+  return players.map((p) => ({
+    ...p,
+    photo: names.get(p.key) === 1 ? art.faces.get(p.key) : undefined,
+  }));
+}

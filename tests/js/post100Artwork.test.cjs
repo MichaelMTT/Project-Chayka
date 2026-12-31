@@ -96,3 +96,18 @@ test("supplemental local headshots require ID, name and DOB, never override a ma
     assert.equal(get(bad).size, 1);
   assert.equal(get(photos, players + "\n3,Rae,West,2000-01-01,").size, 1);
 });
+
+test("the local directory keeps two distinct players with a shared name and date, excluding blank mascots and avoiding guessed photos", async () => {
+  const { localIndex } = await import("../../src/renderer/sim/franchise/localPhotos.mts");
+  const { artFrom } = await import("../../src/renderer/sim/franchise/art.mts");
+  const csv =
+    "game_id,first_name,last_name,position,birth_date,team,league,portrait_file\n1,Jo,North,RW,2002-10-12,Red,AHL,one.png\n2,Jo,North,G,2002-10-12,,,two.png\n3,,,Mascot,2002-01-01,,,mask.png";
+  const rows = localIndex(csv, artFrom({ players: csv }));
+  assert.deepEqual(
+    rows.map((r) => [r.id, r.team, r.photo]),
+    [
+      ["1", "Red", undefined],
+      ["2", "", undefined],
+    ],
+  );
+});

@@ -1,3 +1,7 @@
+import { useMemo, useState } from "react";
+import { localIndex } from "../franchise/localPhotos.mts";
+import { plain, type Art } from "../franchise/art.mts";
+import { Picture } from "./parts";
 import { dress, looksFor, originalLooks, localTeams, faceOf } from "../franchise/art.mts";
 import type { League } from "../franchise/types.mts";
 import { canUseArt, chooseArt, forgetArt, useArt } from "./art";
@@ -5,7 +9,7 @@ import { act, fail } from "./store";
 
 /** Settings for pictures from a folder of the user. */
 export function ArtFolder() {
-  const { art, name, warning, coaches, leagues } = useArt();
+  const { art, name, warning, coaches, leagues, players: csv, turn } = useArt();
   if (!canUseArt)
     return <p className="fx-muted">Your own pictures work in the installed game only.</p>;
   if (!art)
@@ -36,14 +40,16 @@ export function ArtFolder() {
       </p>
       <p className="fx-muted">
         {teams
-          ? `${current ? "NHL and AHL opening roster" : "32-team roster with simulated contracts"} · ${players.length} players, ${players.filter((p) => faceOf(art, p)).length} photo matches. `
+          ? `${current ? "NHL and AHL opening roster" : "32-team roster with simulated contracts"} · ${players.length} indexed players, ${players.filter((p) => faceOf(art, p)).length} photo matches. `
           : "Full 32-team rosters are missing. "}
-        Missing files use generated art. Existing careers keep their rosters.
+        Career rosters use eligible players only. Missing files use generated art. Existing careers
+        keep their rosters.
       </p>
       <div className="fx-actions">
         <button onClick={() => chooseArt().catch(fail)}>Choose another folder</button>
         <button onClick={() => forgetArt().catch(fail)}>Stop using it</button>
       </div>
+      {csv && <RosterIndex key={turn} csv={csv} art={art} />}
     </>
   );
 }
@@ -109,5 +115,80 @@ export function RosterSetup() {
         {art ? "Change folder" : "Set up local rosters"}
       </button>
     </section>
+  );
+}
+
+function RosterIndex({ csv, art }: { csv: string; art: Art }) {
+  const [open, toggle] = useState(false);
+  return (
+    <details onToggle={(e) => toggle(e.currentTarget.open)} className="local-index">
+      <summary>Browse local players</summary>
+      {open && <LocalRows csv={csv} art={art} />}
+    </details>
+  );
+}
+function LocalRows({ csv, art }: { csv: string; art: Art }) {
+  const records = useMemo(() => localIndex(csv, art), [csv, art]);
+  const [term, change] = useState(""),
+    [page, move] = useState(0);
+  const rows = useMemo(() => {
+    const q = plain(term);
+    return q
+      ? records.filter((p) =>
+          plain([p.name, p.league, p.team, p.birth, p.id].join(" ")).includes(q),
+        )
+      : records;
+  }, [records, term]);
+  const start = page * 8;
+  return (
+    <div>
+      <p className="fx-muted">
+        Source file only. Teams are listed as supplied. This list does not assign contracts, rights
+        or free-agent status.
+      </p>
+      <input
+        type="search"
+        placeholder="Name, team, league or ID"
+        aria-label="Search local players"
+        value={term}
+        onChange={(e) => {
+          change(e.target.value);
+          move(0);
+        }}
+      />
+      <div className="fx-actions">
+        <button onClick={() => move(page - 1)} disabled={!page}>
+          Previous
+        </button>
+        <span role="status">
+          {rows.length ? start + 1 : 0}–{Math.min(start + 8, rows.length)} of {rows.length}
+        </span>
+        <button onClick={() => move(page + 1)} disabled={start + 8 >= rows.length}>
+          Next
+        </button>
+      </div>
+      <ul>
+        {rows.slice(start, start + 8).map((p, i) => (
+          <li key={start + i}>
+            <Picture file={p.photo} size={40} className="fx-face">
+              <span className="fx-muted" aria-label="No photo">
+                {p.role}
+              </span>
+            </Picture>
+            <span>
+              <strong>{p.name}</strong> · {p.role}
+              <br />
+              {[p.team, p.league, p.legend ? "Legend" : ""].filter(Boolean).join(" · ") ||
+                "Team unknown"}
+              <br />
+              <small className="fx-muted">
+                {p.birth}
+                {p.id && " · ID " + p.id}
+              </small>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -40,6 +40,7 @@ export const canUseArt = !!bridge;
 export const useArt = create<{
   art: Art | null;
   /** Only parse this pair for local leagues on explicit request. Cleared with the folder. */
+  players?: string;
   background?: Pick<Tables, "players" | "teams">;
   /** Photos of head coaches */
   coaches: Map<string, string>;
@@ -60,6 +61,7 @@ const show = (f: Folder | null) =>
     art: f?.name ? fillLocalPhotos(artFrom(f.tables), f.tables) : null,
     warning: f?.warning ?? "",
     leagues: leagueMarks(f?.tables.leagues),
+    players: f?.tables.players,
     background:
       f?.tables.players && f.tables.teams
         ? { players: f.tables.players, teams: f.tables.teams }
