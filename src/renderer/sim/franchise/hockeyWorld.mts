@@ -39,6 +39,7 @@ export type Sports = {
   games: Record<string, number>;
   images: Record<string, string>;
 };
+import { eligibility } from "./worldEligibility.mts";
 export type WorldData = { tables?: BackgroundSource; sports?: Sports };
 
 export const groups = [
@@ -375,6 +376,7 @@ export type SeasonView = {
   people: Listed[] | null;
   /** Local listings left out because the career has the same person */
   excluded: number;
+  ageHolds?: number;
   rules: string;
 };
 const twoPoints = "2 points for a win, 1 for an overtime loss";
@@ -492,6 +494,10 @@ function localView(l: League, field: BackgroundLeague, season: number): SeasonVi
     },
     scoreless: false,
     excluded,
+    ageHolds: field.clubs.reduce(
+      (n, c) => n + c.players.filter((p) => eligibility(field.name, p.birth, season).hold).length,
+      0,
+    ),
     rules: twoPoints,
     // The folder only knows today's rosters, so nobody is put on a team of an earlier season.
     people: now
@@ -506,6 +512,14 @@ function localView(l: League, field: BackgroundLeague, season: number): SeasonVi
               age: age >= 0 ? age : null,
               team: c.id,
               line: stats.get(r.id),
+              ...(r.link &&
+              l.realCompetitions &&
+              r.link.season === String(l.season) &&
+              r.link.career === l.id &&
+              l.players[r.link.player]?.birth === r.birth &&
+              l.players[r.link.player]?.name === r.name
+                ? { p: l.players[r.link.player] }
+                : {}),
             };
           }),
         )

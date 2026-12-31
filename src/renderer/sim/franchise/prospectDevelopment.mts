@@ -1,4 +1,5 @@
 import { addDays, ageOf, clubName, daysBetween, group, overall } from "./core.mts";
+import { eligibility } from "./worldEligibility.mts";
 import { backgroundSeason } from "./backgroundRounds.mts";
 import { unofficialIndex } from "./unofficial.mts";
 import { verifiedLeagues, verifiedName } from "./realLeagues.mts";
@@ -24,7 +25,12 @@ export function prospectAssignments(l: League, source?: BackgroundSource) {
     const link = affiliation(l, p, source);
     if (!link) return null;
     const club = verifiedName(link.league, link.club);
-    if (!club) return null;
+    if (!club || eligibility(link.league, p.birth, l.season).hold) return null;
+    if (
+      l.database &&
+      l.database[registry(source).leagues.find((w) => w.name === link.league)?.id ?? ""] !== "full"
+    )
+      return null;
     fields ??= l.unofficialLeagues
       ? unofficialIndex(source).leagues
       : verifiedLeagues(registry(source).leagues);

@@ -31,7 +31,16 @@ export const tabsOf = {
   Trades: ["Trade", "Offers", "Conditional picks", "Log", "Pro scouting"],
   /** Everyone who can join without a trade */
   "Free agents": ["Available", "Everyone", "Offer sheets", "Waivers"],
-  Draft: ["Overview", "Prospects", "Shortlist", "Compare", "Boards", "Mocks", "Scouts"],
+  Draft: [
+    "Overview",
+    "Prospects",
+    "Shortlist",
+    "Compare",
+    "Boards",
+    "Mocks",
+    "Scouts",
+    "Watchlist",
+  ],
   League: ["Standings", "Playoffs", "Awards", "Clubs", "Other leagues", "History", "Transactions"],
   "Other leagues": ["Prospect leagues", "Drafted prospects", "Statistics", "World juniors"],
   Statistics: ["Leaders", "Skaters", "Goalies", "Value", "Clubs", "Games"],

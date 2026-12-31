@@ -1,3 +1,4 @@
+import { WorldControls } from "../ui/WorldWatch";
 import { seasonLabel, shortDate } from "../franchise/core.mts";
 import { seasonView, type Entry, type Listed, type WorldTeam } from "../franchise/hockeyWorld.mts";
 import { threes } from "../franchise/records.mts";
@@ -99,6 +100,7 @@ export function WorldPerson({
       </header>
       <Grid cols="minmax(0,1fr) minmax(0,1.6fr)">
         <Panel title={`${seasonLabel(l.season)}, simulated`}>
+          <WorldControls l={l} e={e} r={r} />
           <dl className="fx-worldnumbers">
             {numbers.map(([k, v]) => (
               <div key={k}>
@@ -108,8 +110,8 @@ export function WorldPerson({
             ))}
           </dl>
           <p className="fx-muted">
-            Players in each role get equal chances in this simulation, so these numbers say nothing
-            about ability. Ratings, contract, draft history and earlier seasons are not listed.
+            Equal chances by role. Simulated totals do not establish ability or NHL eligibility. No
+            verified contract, draft history or potential.
           </p>
         </Panel>
         <PeopleTable

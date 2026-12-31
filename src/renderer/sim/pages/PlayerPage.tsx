@@ -1,3 +1,4 @@
+import { CareerWatch } from "../ui/WorldWatch";
 import { playingTeam } from "../franchise/people.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useState, type CSSProperties, type ReactNode } from "react";
@@ -337,6 +338,7 @@ export function PlayerPage({
             <span className="fx-muted">{eligible.size} left to sign</span>
           </>
         )}
+        {l.realCompetitions && <CareerWatch l={l} p={p} />}
         {p.clubId && ["club", "minors", "rights"].includes(p.status) && (
           <button onClick={() => propose(p.id)}>
             {mine ? "Offer in a trade" : "Propose a trade"}

@@ -21,7 +21,15 @@ import { observedRate } from "../franchise/worldProgress.mts";
 import { useArt } from "./art";
 import { Name } from "./bits";
 import { Crest, Flag, Picture } from "./parts";
-import { openClub, openDirectory, openListing, openPage, openTeam, openWorld } from "./store";
+import {
+  openPlayer,
+  openClub,
+  openDirectory,
+  openListing,
+  openPage,
+  openTeam,
+  openWorld,
+} from "./store";
 import { Table, type Col } from "./Table";
 
 /** The optional directory, only for the career that was started with this edition of it */
@@ -309,7 +317,11 @@ export function PeopleTable({
       filter={filter}
       sort={{ key: goalies ? "gp" : "pts", dir: -1 }}
       empty={empty}
-      onSelectRow={rows.some((r) => !r.p) ? (r) => openListing(e.id, r.team, r.id) : undefined}
+      onSelectRow={
+        rows.some((r) => !r.p)
+          ? (r) => (r.p ? openPlayer(r.p.id) : openListing(e.id, r.team, r.id))
+          : undefined
+      }
     />
   );
 }

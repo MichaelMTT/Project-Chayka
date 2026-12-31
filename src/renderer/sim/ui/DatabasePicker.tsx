@@ -228,8 +228,8 @@ export function DatabasePicker({
         </p>
         <h3>What to know</h3>
         <p className="fx-muted">
-          Outside players can be followed, but not scouted, drafted or signed. Draft prospects are a
-          part of every career.
+          Full leagues let scouts review named players. Results only hides players. Only career
+          players with confirmed eligibility can be drafted or signed.
         </p>
         <p className="fx-muted">You can change this later in League, Hockey World.</p>
       </Panel>

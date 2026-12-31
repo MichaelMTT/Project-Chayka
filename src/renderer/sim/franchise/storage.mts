@@ -1,3 +1,4 @@
+import { validWatch } from "./worldWatch.mts";
 import { validDatabase } from "./database.mts";
 import { validHistory } from "./transactions.mts";
 import { acceptInvitation } from "./season.mts";
@@ -403,6 +404,7 @@ export function checkLeague(v: unknown): League {
   if (!l || typeof l !== "object" || l.schema !== SCHEMA) fail("Unknown format.");
   if (!validHistory(l.moves) || (l.earlierMoves !== undefined && !validHistory(l.earlierMoves)))
     fail("Invalid transaction history.");
+  if (l.worldWatch !== undefined && !validWatch(l.worldWatch)) fail("Invalid world watchlist.");
   if (l.database !== undefined && !validDatabase(l.database))
     fail("The choice of leagues is damaged.");
   if (typeof l.id !== "string" || !/^bl-[\w-]+$/.test(l.id)) fail("The career id is invalid.");

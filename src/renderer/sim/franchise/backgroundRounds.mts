@@ -1,10 +1,20 @@
+import { eligibility } from "./worldEligibility.mts";
 import { hash } from "./affiliate.mts";
 import { addDays, between, daysBetween, pick, roll } from "./core.mts";
 import type { League, Position, WorldLine } from "./types.mts";
 import type { WorldStanding } from "./world.mts";
 
-type Club = { id: string; name: string; players: readonly { id: string; position: Position }[] };
-type Side = { row: WorldStanding; skaters: WorldLine[]; goalies: WorldLine[] };
+type Club = {
+  id: string;
+  name: string;
+  players: readonly { id: string; position: Position; birth?: string }[];
+};
+type Side = {
+  overage: Set<WorldLine>;
+  row: WorldStanding;
+  skaters: WorldLine[];
+  goalies: WorldLine[];
+};
 type Box = { rng: number };
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -23,8 +33,10 @@ function record(box: Box, side: Side, gf: number, ga: number, late: boolean) {
   row[gf > ga ? "w" : late ? "otl" : "l"]++;
   row.pts = row.w * 2 + row.otl;
 
+  let slots = 3;
   if (goalies.length) {
     const goalie = pick(box, goalies);
+    if (side.overage.has(goalie)) slots--;
     goalie.gp++;
     goalie.w = (goalie.w ?? 0) + Number(gf > ga);
     goalie.ga = (goalie.ga ?? 0) + ga;
@@ -36,6 +48,14 @@ function record(box: Box, side: Side, gf: number, ga: number, late: boolean) {
   for (let i = 0; i < Math.min(18, dressed.length); i++) {
     const j = between(box, i, dressed.length - 1);
     [dressed[i], dressed[j]] = [dressed[j], dressed[i]];
+    if (side.overage.has(dressed[i])) {
+      if (slots === 0) {
+        dressed.splice(i, 1);
+        i--;
+        continue;
+      }
+      slots--;
+    }
     dressed[i].gp++;
   }
   dressed.length = 18;
@@ -56,23 +76,35 @@ function record(box: Box, side: Side, gf: number, ga: number, late: boolean) {
 /** Rebuild only the selected competition through the career date. No player ratings or save state. */
 export function backgroundSeason(
   l: Pick<League, "season" | "date" | "config">,
-  league: { simulatedGames?: number; id: string; clubs: readonly Club[] },
+  league: { name?: string; simulatedGames?: number; id: string; clubs: readonly Club[] },
 ): { games: number; table: WorldStanding[]; stats: Map<string, WorldLine> } {
   const stats = new Map<string, WorldLine>();
   const sides = [...league.clubs].sort(byId).map((club): Side => {
     const team = club.id;
     const row = { team, gp: 0, w: 0, l: 0, otl: 0, pts: 0, gf: 0, ga: 0 };
+    const overage = new Set<WorldLine>();
     const skaters: WorldLine[] = [],
       goalies: WorldLine[] = [];
     for (const p of [...club.players].sort(
       (a, b) => byId(a, b) || (a.position < b.position ? -1 : Number(a.position > b.position)),
     )) {
-      if (stats.has(p.id)) continue;
+      if (
+        stats.has(p.id) ||
+        (p.birth && league.name && eligibility(league.name, p.birth, l.season).hold)
+      )
+        continue;
       const line = { season: l.season, team, gp: 0, g: 0, a: 0 };
+      if (
+        league.name &&
+        ["OHL", "WHL", "QMJHL"].includes(league.name) &&
+        p.birth &&
+        l.season - Number(p.birth.slice(0, 4)) === 20
+      )
+        overage.add(line);
       stats.set(p.id, line);
       (p.position === "G" ? goalies : skaters).push(line);
     }
-    return { row, skaters, goalies };
+    return { row, skaters, goalies, overage };
   });
   const games = league.simulatedGames ?? Math.max(0, 2 * (sides.length - 1));
   // Fix one club, rotate the rest, then repeat with venues reversed. Odd fields rotate a bye.

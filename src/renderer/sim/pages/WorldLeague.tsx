@@ -88,7 +88,11 @@ export function WorldLeaguePage({ l, e }: { l: League; e: Entry }) {
           </div>
           <div>
             <dt>Players</dt>
-            <dd>{e.coverage}</dd>
+            <dd>
+              {view.ageHolds
+                ? view.people?.length + " active · " + view.ageHolds + " held for age review"
+                : e.coverage}
+            </dd>
           </div>
           {view.total > 0 && (
             <div>
@@ -312,7 +316,17 @@ function Players({ l, e, view }: { l: League; e: Entry; view: SeasonView }) {
   );
   if (!view.people)
     return <Empty>Players of earlier seasons are not kept. Choose the current season.</Empty>;
-  if (!view.people.length) return <Empty>No named players are listed for this league.</Empty>;
+  if (!view.people.length)
+    return (
+      <Empty>
+        No named players are listed for this league.{" "}
+        {e.trimmed
+          ? "Choose Full in Manage leagues to scout players."
+          : view.ageHolds
+            ? "Player listings are held for age review."
+            : "No roster data is available for scouting."}
+      </Empty>
+    );
   return (
     <div className="fx-fill">
       <FilterBar of={f} hint="Find a player or team">

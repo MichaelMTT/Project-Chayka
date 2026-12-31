@@ -46,7 +46,10 @@ const spots: Position[] = [
   ...(["LD", "RD", "LD", "RD", "LD", "RD", "G", "G"] as const),
 ];
 const young = (l: League, p: Player) =>
-  inWorld(l, p) && ageOn(p.birth, l.season + "-12-31") < 20 && p.nation in cupNations;
+  inWorld(l, p) &&
+  ageOn(p.birth, l.season + "-12-31") >= 14 &&
+  ageOn(p.birth, l.season + "-12-31") < 20 &&
+  p.nation in cupNations;
 function camp(l: League, nation: string): Player[] {
   const box = { rng: hash([l.config.seed, "cup", nation, l.season].join("/")), serial: 0 };
   return spots.map((position, i) => ({

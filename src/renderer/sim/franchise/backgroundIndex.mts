@@ -1,4 +1,5 @@
 import { photoKey, plain, artRows as rows, type Tables } from "./art.mts";
+import { eligibility } from "./worldEligibility.mts";
 import { verifiedName } from "./realLeagues.mts";
 import { inWorld } from "./world.mts";
 import type { League, Player, Position } from "./types.mts";
@@ -138,6 +139,12 @@ export function eligibleBackground(l: Pick<League, "players">, league: Backgroun
   let excluded = 0;
   const clubs = league.clubs.map((c) => {
     const players = c.players.filter((p) => {
+      if (
+        "season" in l &&
+        typeof l.season === "number" &&
+        eligibility(league.name, p.birth, l.season).hold
+      )
+        return false;
       if (!existing.has(plain(p.name) + p.birth)) return true;
       if (!p.link || !("realCompetitions" in l) || !l.realCompetitions) return false;
       const q = l.players[p.link.player],
