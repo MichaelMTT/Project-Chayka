@@ -153,7 +153,7 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
         <div className="fx-actions">
           <button onClick={() => showCollege(false)}>Back to Hockey World</button>
         </div>
-        <College />
+        <College l={l} />
       </>
     );
   if (managing) return <Manage l={l} onDone={() => setManaging(false)} />;

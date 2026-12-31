@@ -70,6 +70,16 @@ export function collegeRows(input: unknown, local?: string) {
       );
       const stats = row.stats;
       return {
+        unsignedId:
+          match &&
+          rights?.date === "2026-12-30" &&
+          r.contractStatus === "unsigned" &&
+          r.expiry == null &&
+          r.sources.includes(
+            "https://www.nhl.com/news/2026-nhl-draft-1st-round-pick-signings-tracker",
+          )
+            ? String(match[0])
+            : undefined,
         birth: match?.[4] as string | undefined,
         key,
         school,

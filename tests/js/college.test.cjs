@@ -78,3 +78,61 @@ test("optional local dates preserve precise positions, rights and original rows"
   for (const change of [{ key: "wrong" }, { teamId: 55 }, { season: "2025-26" }])
     assert.throws(() => withBirthDates(rows, [{ ...d, ...change }]));
 });
+
+test("College offer rechecks club, date, identity, contract and roster before a single transition", () => {
+  const load = (n) => require("../../src/renderer/sim/franchise/" + n + ".mts");
+  const { createLeague, defaultConfig } = load("create"),
+    { signCollege } = load("collegeEntry");
+  const l = createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, seed: 221, games: 28 });
+  l.realCompetitions = true;
+  l.config.nhlRules = true;
+  l.season = 2026;
+  l.date = "2026-12-30";
+  Object.assign(
+    l.clubs.find((c) => c.id === l.user),
+    { city: "San Jose", nickname: "Sharks" },
+  );
+  const bio = {
+    players:
+      "game_id,first_name,last_name,birth_date,position,contract\n27583,Keaton,Verhoeff,2008-06-19,RD,",
+  };
+  const source = {
+    ...row,
+    team: "University of North Dakota",
+    name: "Keaton Verhoeff",
+    position: "D",
+    rightsStatus: "documented",
+    nhlRights: {
+      club: "SJS",
+      draftPick2026: 9,
+      evidenceDate: "2026-12-30",
+      contractStatus: "unsigned",
+      sources: ["https://www.nhl.com/news/2026-nhl-draft-1st-round-pick-signings-tracker"],
+    },
+  };
+  const [r] = collegeRows([source], bio.players);
+  const before = JSON.stringify(l);
+  const sign = (league = l, p = r, t = bio) => signCollege(league, p, t, 1025000);
+  assert.throws(() => sign({ ...l, date: "2027-03-01" }));
+  assert.throws(() => sign({ ...l, user: "other" }));
+  assert.throws(() => sign(l, { ...r, birth: undefined }));
+  assert.throws(() => sign(l, r, { players: bio.players + "2028" }));
+  assert.throws(() =>
+    sign(
+      l,
+      collegeRows(
+        [{ ...source, nhlRights: { ...source.nhlRights, contractStatus: null } }],
+        bio.players,
+      )[0],
+    ),
+  );
+  const { league, id } = sign();
+  const p = league.players[id];
+  assert.equal(p.status, "minors");
+  assert.equal(p.contract.entry, true);
+  assert.equal(p.contract.minorSalary, 87500);
+  assert.equal(p.contract.years, 3);
+  assert.equal(p.clubId, l.user);
+  assert.throws(() => sign(JSON.parse(JSON.stringify(league))));
+  assert.equal(JSON.stringify(l), before);
+});

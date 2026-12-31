@@ -4,7 +4,54 @@ import { useState } from "react";
 import { collegeRows, withBirthDates, type CollegeRow } from "../franchise/college.mts";
 import { useArt } from "../ui/art";
 
-export function College() {
+import type { League } from "../franchise/types.mts";
+import { collegeOffer, signCollege } from "../franchise/collegeEntry.mts";
+import { act, openPlayer } from "../ui/store";
+function Offer({ l, p }: { l: League; p: CollegeRow }) {
+  const t = useArt((s) => s.background),
+    [active, setActive] = useState(false),
+    [salary, setSalary] = useState(1025000);
+  const route = collegeOffer(l, p, t);
+  if (typeof route === "string" || !t)
+    return <p>{typeof route === "string" ? route : "Local file required."}</p>;
+  if (!active) return <button onClick={() => setActive(true)}>Negotiate entry contract</button>;
+  return (
+    <>
+      <p>
+        Opening snapshot · Three years · $87,500 AHL. Accepting ends college play in this career.
+        The player reports to the AHL.
+      </p>
+      <select
+        aria-label="Annual NHL salary"
+        value={salary}
+        onChange={(e) => setSalary(Number(e.target.value))}
+      >
+        {[975000, 1000000, 1025000].map((n) => (
+          <option key={n} value={n}>
+            ${n.toLocaleString("en-US")}
+          </option>
+        ))}
+      </select>
+      <button onClick={() => setActive(false)}>Keep in college</button>
+      <button
+        onClick={() => {
+          let id = "";
+          if (
+            act((current) => {
+              const result = signCollege(current, p, t, salary);
+              id = result.id;
+              return result.league;
+            }, "Entry contract signed.")
+          )
+            openPlayer(id);
+        }}
+      >
+        Offer entry contract
+      </button>
+    </>
+  );
+}
+export function College({ l }: { l: League }) {
   const art = useArt((s) => s.art);
   const local = useArt((s) => s.players);
   const [busy, setBusy] = useState(false),
@@ -50,8 +97,14 @@ export function College() {
     }
   }
   const teams = new Map(rows.map((p) => [String(p.school), p.team]));
+  const signed = new Set(
+    Object.values(l.players)
+      .map((p) => p.worldOrigin?.id)
+      .filter(Boolean),
+  );
   const list = rows.filter(
     (p) =>
+      (!p.unsignedId || !signed.has("person/" + p.unsignedId)) &&
       (!team || String(p.school) === team) &&
       (!only || follow.includes(p.key)) &&
       [p.name, p.team, p.rights?.club].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
@@ -164,10 +217,7 @@ export function College() {
                 <p>
                   NHL rights{" "}
                   {p.rights
-                    ? p.rights.club +
-                      " as reported " +
-                      p.rights.date +
-                      " · current status unverified"
+                    ? p.rights.club + " as reported " + p.rights.date + " · dated snapshot"
                     : "unknown"}
                 </p>
                 <h4>Scouting summary</h4>
@@ -181,10 +231,7 @@ export function College() {
                         ? (p.saves ?? "—") + " saves · " + (p.against ?? "—") + " GA"
                         : (p.goals ?? "—") + " G · " + (p.assists ?? "—") + " A")}
                 </p>
-                <p>
-                  Contact unavailable. Confirm departure from college, draft eligibility, current
-                  NHL rights and contract status first.
-                </p>
+                <Offer key={p.key} l={l} p={p} />
                 <button
                   onClick={() =>
                     setFollow(

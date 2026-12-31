@@ -119,7 +119,7 @@ export function WorldLeaguePage({ l, e }: { l: League; e: Entry }) {
         )}
       </header>
       {college ? (
-        <College />
+        <College l={l} />
       ) : e.kind === "missing" ? (
         <Empty>
           This career has no complete club list for {e.name}, so there is nothing to show. A local

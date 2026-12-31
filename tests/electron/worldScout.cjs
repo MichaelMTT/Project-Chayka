@@ -60,7 +60,7 @@ async function main() {
   if (part === "prospects") return prospects();
   if (part === "database") return database();
   await run(
-    `await press("New career");await until(()=>document.querySelector(".fx-pickclub"));await press("Next");
+    `await press("New career");await until(()=>document.querySelector(".fx-pickclub"));if(${part === "college"})[...document.querySelectorAll(".fx-pickclub button")].find(b=>b.innerText.includes("Sharks")).click();await press("Next");
      const opt=document.querySelector("[data-unofficial]");if(opt)opt.click();
      if(${!!sports}){(await until(()=>document.querySelector("[data-sports]"))).click()}
      await press("Start career");await until(()=>button("League"));await wait(1200)`,
@@ -86,12 +86,14 @@ async function main() {
     const input=document.querySelector('[aria-label="Find college players"]');
 
     await until(()=>document.querySelector("[data-college] .fx-noface svg")?.getBoundingClientRect().width>0);
+    await fill(input,"Carson Carels");await until(()=>report().includes("Only the Calgary Flames"));if(button("Negotiate entry contract"))throw Error("wrong club");
+    await fill(input,"Cullen Potter");await until(()=>report().includes("Contact unavailable"));if(button("Negotiate entry contract"))throw Error("unverified contract");
     await fill(input,"Verhoeff");await until(()=>report().includes("2008-06-19"));await until(()=>document.querySelector("[data-college] img.fx-face")?.naturalWidth>0);const before=report();
     await press("Add to shortlist");await fill(input,"");await press("Shortlist (1)");await until(()=>report()===before.replace("Add to shortlist","Remove from shortlist"));
     return [document.querySelector('[aria-label="College scouting"]').innerText.slice(0,330),before]`);
     assert.match(details[0], /62 schools.*1716 players.*15 dated NHL links.*3 confirmed birthdays/);
     assert.match(details[1], /SJS/);
-    assert.match(details[1], /Contact unavailable.*departure from college/);
+    assert.match(details[1], /Negotiate entry contract/);
     assert.match(details[1], /Skill chart unavailable/);
     for (const [width, height] of [
       [1440, 900],
@@ -119,6 +121,47 @@ async function main() {
         'await until(()=>document.querySelector("[data-college]").closest("section").innerText.includes("1606 confirmed birthdays"))',
       );
     }
+    await run(
+      `await press("Negotiate entry contract");await press("Keep in college");await press("Negotiate entry contract");await press("Offer entry contract");await until(()=>document.querySelector("[data-origin]"));await wait(500)`,
+    );
+    assert.match(
+      await run('return document.querySelector("main").innerText'),
+      /San Jose Barracuda[\s\S]*Keaton Verhoeff[\s\S]*NCAA/,
+    );
+    await run(
+      'await press("Add to watchlist");await until(()=>button("Remove from watchlist"));await wait(700)',
+    );
+    await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
+    await run(helpers);
+    await run(
+      'await press("Continue");await press("Scouting & Draft");await press("Watchlist");(await until(()=>document.querySelector(' +
+        JSON.stringify('[aria-label="Player watchlist"] button.fx-name') +
+        '))).click();await until(()=>document.querySelector("[data-origin]"))',
+    );
+    assert.match(
+      await run('return document.querySelector("main").innerText'),
+      /San Jose Barracuda[\s\S]*Keaton Verhoeff[\s\S]*NCAA/,
+    );
+    await run('await league("NCAA");await press("D1 rosters")');
+    {
+      dev.attach();
+      const { root } = await dev.sendCommand("DOM.getDocument");
+      const { nodeId } = await dev.sendCommand("DOM.querySelector", {
+        nodeId: root.nodeId,
+        selector: 'input[aria-label="Open D1 listing"]',
+      });
+      await dev.sendCommand("DOM.setFileInputFiles", {
+        nodeId,
+        files: [path.resolve(process.argv[6])],
+      });
+      dev.detach();
+    }
+    await run(
+      'await until(()=>document.querySelector("[data-college]"));await fill(document.querySelector(' +
+        JSON.stringify('[aria-label="Find college players"]') +
+        '),"Verhoeff");await until(()=>!document.querySelector("[data-college]"))',
+    );
+
     console.log("College and opening market passed");
     return;
   }

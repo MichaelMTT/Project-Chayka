@@ -25,7 +25,7 @@ The Windows builds are unsigned. Windows may show a warning. Verify your downloa
 
 ## Optional roster snapshots
 
-Under **League → Hockey World**, choose **NCAA D1 rosters** (or **NCAA → D1 rosters** when the league is listed). Open your authorized 2026–27 men's D1-listed.json. If you have an authorized matching College Hockey News crosswalk, select Optional birth dates and open enrichment.json. Both files stay local and must be reopened after leaving the page. This is a local file picker, with no API key or download. The scouting summary and shortlist are for this page only. The dated NHL links do not change career rights. See the [patch notes](changes/1.0.2.md) for the required data and limitations.
+Under **League → Hockey World**, choose **NCAA D1 rosters** (or **NCAA → D1 rosters** when the league is listed). Open your authorized 2026–27 men's D1-listed.json. If you have an authorized matching College Hockey News crosswalk, select Optional birth dates and open enrichment.json. Both files stay local and must be reopened after leaving the page. This is a local file picker, with no API key or download. The scouting summary and shortlist are for this page only. The three matching unsigned first-round picks can take a rights-holder offer in the opening season. Only an accepted deal moves a player into the career. See the [patch notes](changes/1.0.2.md) for the required data and limitations.
 
 The expanded free-agent pool needs the complete supported December roster including its original source_table column. Older, reduced local exports can still use generated depth. Start a new career to apply new roster information.
 
