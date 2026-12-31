@@ -70,7 +70,7 @@ export function collegeRows(input: unknown, local?: string) {
       );
       const stats = row.stats;
       return {
-        birth: match?.[4],
+        birth: match?.[4] as string | undefined,
         key,
         school,
         name,
@@ -86,5 +86,31 @@ export function collegeRows(input: unknown, local?: string) {
       };
     })
     .sort((a, b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name));
+}
+/** Optional private crosswalk. Never infer rights, eligibility, or a more precise position from it. */
+export function withBirthDates(rows: CollegeRow[], input: unknown): CollegeRow[] {
+  if (!Array.isArray(input) || !input.length || input.length > 4000)
+    throw Error("Invalid birth date file.");
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const dates = new Map<string, string | undefined>();
+  for (const item of input) {
+    const row = byKey.get(item?.key);
+    if (!row || item.season !== "2026-27" || row.school !== item.teamId)
+      throw Error("Wrong player, school or season.");
+    const value = label(item.birthDate),
+      group = row.position === "C" ? "F" : row.position;
+    const valid =
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      value <= "2026-12-31" &&
+      Number.isFinite(Date.parse(value)) &&
+      new Date(value).toISOString().slice(0, 10) === value &&
+      ["F", "D", "G"].includes(group) &&
+      group === item.positionPublished &&
+      label(item.source).startsWith("https://www.collegehockeynews.com/reports/roster/") &&
+      (!row.birth || row.birth === value) &&
+      !dates.has(row.key);
+    dates.set(row.key, valid ? value : undefined);
+  }
+  return rows.map((row) => (dates.has(row.key) ? { ...row, birth: dates.get(row.key) } : row));
 }
 export type CollegeRow = ReturnType<typeof collegeRows>[number];

@@ -1,6 +1,6 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const { collegeRows } = require("../../src/renderer/sim/franchise/college.mts");
+const { collegeRows, withBirthDates } = require("../../src/renderer/sim/franchise/college.mts");
 const row = {
   id: 123,
   key: "magisterial:player:123",
@@ -54,4 +54,27 @@ test("a dated rights source can inform a report but cannot grant an age or offer
   assert.equal(p.goals, 0);
   assert.equal(p.assists, 1);
   assert.ok(!("contract" in p));
+});
+
+test("optional local dates preserve precise positions, rights and original rows", () => {
+  const rows = collegeRows([{ ...row, position: "C" }]);
+  const d = {
+    key: row.key,
+    teamId: 44,
+    season: row.season_label,
+    positionPublished: "F",
+    source: "https://www.collegehockeynews.com/reports/roster/Example/1",
+    birthDate: "2005-03-01",
+  };
+  assert.deepEqual(withBirthDates(rows, [d]), [{ ...rows[0], birth: d.birthDate }]);
+  assert.equal(rows[0].birth, undefined);
+  for (const input of [
+    [d, d],
+    [{ ...d, birthDate: "2003-02-29" }],
+    [{ ...d, positionPublished: "G" }],
+    [{ ...d, source: "" }],
+  ])
+    assert.equal(withBirthDates(rows, input)[0].birth, undefined);
+  for (const change of [{ key: "wrong" }, { teamId: 55 }, { season: "2025-26" }])
+    assert.throws(() => withBirthDates(rows, [{ ...d, ...change }]));
 });

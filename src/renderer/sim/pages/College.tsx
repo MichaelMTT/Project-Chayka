@@ -1,23 +1,41 @@
 import { faceOf } from "../franchise/art.mts";
 import { MissingFace, Picture } from "../ui/parts";
 import { useState } from "react";
-import { collegeRows, type CollegeRow } from "../franchise/college.mts";
+import { collegeRows, withBirthDates, type CollegeRow } from "../franchise/college.mts";
 import { useArt } from "../ui/art";
 
 export function College() {
   const art = useArt((s) => s.art);
   const local = useArt((s) => s.players);
-  const [rows, setRows] = useState<CollegeRow[]>([]),
+  const [busy, setBusy] = useState(false),
+    [base, setBase] = useState<CollegeRow[]>([]),
+    [rows, setRows] = useState<CollegeRow[]>([]),
     [error, setError] = useState(""),
     [query, search] = useState(""),
     [team, choose] = useState(""),
     [id, scout] = useState(""),
     [follow, setFollow] = useState<string[]>([]),
     [only, setOnly] = useState(false);
+  async function dates(file: File) {
+    setBusy(true);
+    try {
+      if (file.size > 4000000) throw Error();
+      const input = JSON.parse(await file.text());
+      const updated = withBirthDates(base, input);
+      setRows(updated);
+      setError("");
+    } catch {
+      setError("Birth dates not applied. Check the player IDs, schools and season.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function open(file: File) {
+    setBusy(true);
     try {
       if (file.size > 8000000) throw Error();
       const result = collegeRows(JSON.parse(await file.text()), local);
+      setBase(result);
       setRows(result);
       search("");
       choose("");
@@ -27,6 +45,8 @@ export function College() {
       setError("");
     } catch {
       setError("Could not read the 2026–27 D1 listing. Check the season, division and player IDs.");
+    } finally {
+      setBusy(false);
     }
   }
   const teams = new Map(rows.map((p) => [String(p.school), p.team]));
@@ -50,6 +70,7 @@ export function College() {
       </p>
       <input
         type="file"
+        disabled={busy}
         aria-label="Open D1 listing"
         accept=".json"
         onChange={(event) => {
@@ -58,6 +79,22 @@ export function College() {
           event.target.value = "";
         }}
       />
+      {rows.length > 0 && (
+        <label>
+          Optional birth dates{" "}
+          <input
+            type="file"
+            disabled={busy}
+            aria-label="Open local birth dates"
+            accept=".json"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void dates(file);
+              event.target.value = "";
+            }}
+          />
+        </label>
+      )}
       {error && <p role="alert">{error}</p>}
       {rows.length > 0 && (
         <>
@@ -145,8 +182,8 @@ export function College() {
                         : (p.goals ?? "—") + " G · " + (p.assists ?? "—") + " A")}
                 </p>
                 <p>
-                  Contact unavailable. Draft eligibility, current rights and contract status need
-                  confirmation.
+                  Contact unavailable. Confirm departure from college, draft eligibility, current
+                  NHL rights and contract status first.
                 </p>
                 <button
                   onClick={() =>

@@ -91,7 +91,7 @@ async function main() {
     return [document.querySelector('[aria-label="College scouting"]').innerText.slice(0,330),before]`);
     assert.match(details[0], /62 schools.*1716 players.*15 dated NHL links.*3 confirmed birthdays/);
     assert.match(details[1], /SJS/);
-    assert.match(details[1], /Contact unavailable/);
+    assert.match(details[1], /Contact unavailable.*departure from college/);
     assert.match(details[1], /Skill chart unavailable/);
     for (const [width, height] of [
       [1440, 900],
@@ -102,6 +102,22 @@ async function main() {
         'await wait(300);const e=document.querySelector("[data-college]").closest("section");return e.scrollWidth-e.clientWidth',
       );
       assert.ok(overflow <= 2, "D1 panel overflow " + overflow);
+    }
+    if (process.argv[7]) {
+      dev.attach();
+      const { root } = await dev.sendCommand("DOM.getDocument");
+      const { nodeId } = await dev.sendCommand("DOM.querySelector", {
+        nodeId: root.nodeId,
+        selector: 'input[aria-label="Open local birth dates"]',
+      });
+      await dev.sendCommand("DOM.setFileInputFiles", {
+        nodeId,
+        files: [path.resolve(process.argv[7])],
+      });
+      dev.detach();
+      await run(
+        'await until(()=>document.querySelector("[data-college]").closest("section").innerText.includes("1606 confirmed birthdays"))',
+      );
     }
     console.log("College and opening market passed");
     return;
