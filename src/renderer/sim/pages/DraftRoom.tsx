@@ -13,7 +13,7 @@ import {
 } from "../franchise/draftRoom.mts";
 import type { League, Staff } from "../franchise/types.mts";
 import { Grid, Panel } from "../ui/Layout";
-import { Flag } from "../ui/parts";
+import { Face, Flag } from "../ui/parts";
 import { openPlayer } from "../ui/store";
 import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { Table, type Col } from "../ui/Table";
@@ -109,6 +109,7 @@ export function Boards({
       value: (r) => r.p.name,
       show: (r) => (
         <button className="fx-name" onClick={() => openPlayer(r.p.id)}>
+          <Face l={l} p={r.p} size={40} />
           <Flag nation={r.p.nation} size={22} />
           {r.p.name}
         </button>

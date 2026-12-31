@@ -125,6 +125,8 @@ export type Player = {
   estimatedRating?: boolean;
   /** Came with the roster, so a drawn face would pretend to be a real person. Left out for the invented. */
   real?: true;
+  /** Version of the face derived from the career seed and generated draft ID. */
+  prospectFace?: 1;
   /** Import supplied no birthday. The estimate is only for age calculations. */
   estimatedBirth?: true;
   /** Season explicitly marked rookie-eligible by the imported NHL roster. */

@@ -1,5 +1,13 @@
 # Development status
 
+## Fictional draft portraits
+
+On the isolated prospect branch, new draft classes store a face version and reuse the existing GM studio. Players without the marker keep the previous appearance rules. Scout rankings and mock drafts request visible thumbnails. Pro scouting uses the same real-photo fallback as the player card.
+
+The Electron checks in `tests/electron/prospectFaces.cjs` and `tests/electron/proScouting.cjs` passed on disposable careers. Four generated prospects opened from Scout rankings. One retained its silhouette after reload and in two signed roster snapshots. A complete trade playthrough remains untested. The card renders at 720 × 480 with alpha. No new art pack or weights.
+
+Alternating eight-club runs against 2f511c5 (seeds 4102–4117, four quick-engine weeks each) matched after excluding the new marker, including RNG. The first class of 80 added 1,360 uncompressed JSON bytes. After two warmup pairs, creation medians were 5.15 and 5.10 ms, weekly medians 23.75 and 22.85 ms. These timings exclude rendering and are too short to establish a speed gain. Review hairline quality against the original art reference before a wider rollout.
+
 ## Local compact leagues check
 
 The supplied career test in `tests/electron/realLeagues.cjs` now checks all 12 local skater and goalie tables after Continue at 1024 x 768 and 125% zoom. It also checks the OHL standings at 940 x 640. These passed with disposable profiles. Long names wrap in `src/renderer/sim/game.css`. Rerun the check on the integrated build with the optional league pack disabled, then test the expanded view separately. No release or save migration is part of this change.

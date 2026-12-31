@@ -73,12 +73,42 @@ export function playerLook(
   return { look, age, ...(colours ? { field: colours.field, trim: colours.trim } : suitFor(seed)) };
 }
 
+/** Version one. Keep legacy faces and edited GM looks unchanged. The frame of
+ * the head varies together, while smaller features keep their own variation. */
+export function prospectLook(k: string, age: number): Look {
+  const base = lookOf(k);
+  const frame = Math.round((trait(k, 901) + trait(k, 902) - 1) * 3);
+  const cut = (v: number) => Math.min(5, Math.max(-5, v));
+  base.width = cut(Math.round(base.width * 0.75) + frame);
+  base.jaw = cut(Math.round(base.jaw * 0.75) + frame);
+  base.chinWidth = cut(base.chinWidth + Math.sign(frame));
+  base.cheeks = cut(base.cheeks - Math.sign(frame));
+  // Allow the same range of longer styles across skin tones.
+  const style = trait(k, 903);
+  if (style < 0.12) base.hair = "Hockey flow";
+  else if (style < 0.2) base.hair = "Swept back";
+  else if (style < 0.27) base.hair = "Curly";
+  else if (style < 0.31) base.hair = "Long";
+  const look = aged(base, age, k);
+  // Facial hair comes in at different ages. Keep the underlying sculpt fixed.
+  const onset = 18 + Math.floor(trait(k, 904) * 4);
+  if (age < onset) look.beard = "None";
+  else if (age < onset + 2 && base.beard !== "None") look.beard = "Stubble";
+  return look;
+}
+
 /** Recorded games supply their own colours even when the player has since moved. */
 export function portraitOf(l: League, p: Player, game?: Sweater | null): Portrait | null {
-  if (p.real || !says(l)) return null;
+  const generated = p.prospectFace === 1;
+  if (p.real || (!generated && !says(l))) return null;
   const k = key(l, p.id),
     age = ageOf(l, p);
-  return playerLook(k, age, game === undefined ? playingTeam(l, p) : game, aged(lookOf(k), age, k));
+  return playerLook(
+    k,
+    age,
+    game === undefined ? playingTeam(l, p) : game,
+    generated ? prospectLook(k, age) : aged(lookOf(k), age, k),
+  );
 }
 export function staffPortrait(l: League, s: Staff): Portrait | null {
   if (isYou(s) && l.coach)
