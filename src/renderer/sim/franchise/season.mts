@@ -47,6 +47,7 @@ import {
   worth,
 } from "./create.mts";
 import {
+  capTrade,
   clubsBuyOut,
   clubsTrade,
   handOver,
@@ -86,6 +87,8 @@ import { capForecast, forecastDay, forecastText, moveCap } from "./salaryCap.mts
 import { repairLines, setupFor } from "./lines.mts";
 import {
   asks,
+  assignmentSavings,
+  buyoutCost,
   buyOut,
   clubsShop,
   entryDeal,
@@ -349,10 +352,9 @@ export type Played = (
 export async function playGames(l: League, engine: SimulationEngine, played?: Played) {
   // Nobody plays twice in a day, so the games can run side by side. They are filed in order.
   const today = gamesOn(l, l.date).filter((g) => !g.result);
-  const setups = today.map((g) => {
-    for (const id of [g.home, g.away]) if (id !== l.user) fitCap(l, id, (p) => waive(l, p));
-    return setupFor(l, g);
-  });
+  // A cap trade may also change another team playing today.
+  for (const g of today) for (const id of [g.home, g.away]) if (id !== l.user) fitCap(l, id);
+  const setups = today.map((g) => setupFor(l, g));
   const farm = l.affiliate.schedule.filter((g) => g.date === l.date && !g.result),
     view = farm.length ? viewOf(l) : l,
     farmSetups = farm.map((g) => affiliateSetup(l, g, view));
@@ -489,7 +491,7 @@ function nextDay(l: League, handoff?: (l: League) => void) {
     if (l.config.nhlRules)
       for (const c of l.clubs)
         if (c.id !== l.user) {
-          fitCap(l, c.id, (p) => waive(l, p));
+          fitCap(l, c.id);
           floorSignings(l, c.id);
         }
     l.phase = "Regular season";
@@ -505,8 +507,7 @@ function nextDay(l: League, handoff?: (l: League) => void) {
     l.phase === "Playoffs" ||
     (l.phase === "Training camp" && l.config.nhlRules)
   )
-    for (const { id } of l.clubs)
-      if (id !== l.user && payroll(l, id).space < 0) fitCap(l, id, (p) => waive(l, p));
+    for (const { id } of l.clubs) if (id !== l.user && payroll(l, id).space < 0) fitCap(l, id);
   tidyPlans(l, date === dates.camp && l.phase === "Training camp");
 }
 
@@ -927,6 +928,12 @@ function camp(l: League, clubId: string) {
       else if (p.status === "club" && available(l, p) && !cannotMoveDown(l, p)) toMinors(l, p);
     });
   }
+  if (l.config.nhlRules) {
+    // Cover pending camp cuts now. Daily compliance checks include their full charges.
+    if (!l.waivers.some((w) => w.clubId === clubId)) fitCap(l, clubId);
+    else upkeep(l, clubId);
+    return;
+  }
   fitCap(l, clubId, (p) => {
     // Another club with room takes a useful player over. Only the rest are bought out.
     if (handOver(l, p)) return;
@@ -943,12 +950,11 @@ function camp(l: League, clubId: string) {
  * Sheds the worst deals until the club is under the cap and can still dress a team. A star goes only
  * when nobody else is left, because no club gives one away for being a little too expensive.
  */
-export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
+export function fitCap(l: League, clubId: string, shed?: (p: Player) => void) {
   upkeep(l, clubId);
-  if (l.config.nhlRules && l.waivers.some((w) => w.clubId === clubId && w.date === l.date)) return;
   for (let i = 0; i < 20 && payroll(l, clubId).space < 0; i++) {
     // Someone on the minimum saves nothing, because his replacement costs as much.
-    const worst = roster(l, clubId)
+    const candidates = roster(l, clubId)
       .filter(
         (p) =>
           healthy(l, p) &&
@@ -960,18 +966,61 @@ export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
         (a, b) =>
           Number(quality(a) >= rated.leading) - Number(quality(b) >= rated.leading) ||
           hit(b) - worth(quality(b), l.config) - (hit(a) - worth(quality(a), l.config)),
-      )[0];
+      );
+    const worst = candidates[0];
     if (!worst) return;
-    const pending = l.waivers.length;
-    shed(worst);
-    // A pending assignment still counts against the cap. Recheck after it settles
-    // rather than waiving the whole roster while waiting for savings.
-    if (l.waivers.length > pending) return;
+    if (!shed && l.config.nhlRules) {
+      if (!freeCapRoom(l, clubId, candidates)) return;
+    } else {
+      const pending = l.waivers.length;
+      if (shed) shed(worst);
+      else waive(l, worst);
+      if (l.waivers.length > pending) {
+        // A waiver frees a roster spot immediately, but no cap space until settlement.
+        upkeep(l, clubId);
+        return;
+      }
+    }
     upkeep(l, clubId);
   }
 }
-/** During the season a club over the cap loses a player on waivers to the club with most room. */
+/** Only act on immediate savings. A pending waiver is neither salary relief nor a dressed skater. */
+function freeCapRoom(l: League, clubId: string, candidates: Player[]) {
+  const ready = roster(l, clubId).filter((p) => available(l, p));
+  const replacement = (p: Player) => (shortOf(ready.filter((q) => q !== p)) ? l.config.minimum : 0);
+  const assignment = candidates.find(
+    (p) => quality(p) < rated.leading && assignmentSavings(l, p) > replacement(p),
+  );
+  if (assignment) {
+    toMinors(l, assignment);
+    return true;
+  }
+  const open =
+    l.phase !== "Playoffs" &&
+    !(
+      l.phase === "Regular season" &&
+      l.config.tradeDeadline &&
+      l.date > seasonDates(l.season).deadline
+    );
+  const depth = candidates.filter((p) => quality(p) < rated.leading);
+  if (open) {
+    if (capTrade(l, clubId, depth)) return true;
+    const leaders = candidates.filter((p) => quality(p) >= rated.leading);
+    if (capTrade(l, clubId, leaders)) return true;
+  }
+  // The simulation has no buyout window. As a last resort only, buy out a
+  // non-leading player under the same rules as the GM if the real
+  // remaining charge plus a replacement costs less than keeping the player.
+  const bad = depth
+    .filter((p) => hit(p) > buyoutCost(p).amount + replacement(p))
+    .sort((a, b) => hit(b) - hit(a))[0];
+  if (!bad) return false;
+  buyOut(l, bad);
+  return true;
+}
+/** NHL assignments go through the same claim window as a manual send-down. */
 export function waive(l: League, p: Player) {
+  if (l.config.nhlRules) return toMinors(l, p);
   const from = p.clubId!;
   const to = l.clubs
     .filter((c) => c.id !== from && c.id !== l.user)
@@ -1038,7 +1087,12 @@ export function signSomeone(
       throw Error("Move a contract before signing another player. The limit is 50.");
     trimClub(l, clubId, contractLimit - 1);
   }
-  const budget = Math.max(l.config.minimum, payroll(l, clubId).space);
+  // A reviewed emergency contract is explicitly for the minimum. Do not
+  // spend the rest of the GM's budget on the first missing position.
+  const budget =
+    contractType === "one-way"
+      ? l.config.minimum
+      : Math.max(l.config.minimum, payroll(l, clubId).space);
   const emergencySalary = (p: Player) =>
     quality(p) < rated.regular ? l.config.minimum : asks(l, p, clubId).salary;
   let free = Object.values(l.players)

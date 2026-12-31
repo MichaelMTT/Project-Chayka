@@ -316,18 +316,22 @@ export function asks(l: League, p: Player, clubId: string): Ask {
   // Good players want long deals, but few run past the age of 37.
   const wish = wishYears(ovr) + termShift(l, p);
   const years = clamp(Math.min(wish, age < 24 ? 3 : 8, 38 - age), 1, maxTerm(l, p, clubId));
+  // Discount the legal opening ask, including growth. Otherwise stars over
+  // the individual maximum never see a change in the price a team can offer.
+  salary = Math.min(
+    maxSalary(l),
+    salary * (1 + ((l.config.capGrowth ?? 0) / 100) * (years - 1) * 0.3),
+  );
   // A late depth signing can be a bargain. A regular taking a multi-year deal
   // prices seasons beyond this market and can afford to wait for another club.
   if (p.status === "free") {
     const opened = seasonDates(l.phase === "Free agency" ? l.season : l.season - 1).market;
     const weeks = Math.max(0, daysBetween(opened, l.date) / 7);
     const floor = quality(p) >= rated.regular ? (years >= 3 ? 0.93 : 0.82) : 0.4;
-    const late = clamp(1.03 - weeks * 0.045, floor, 1);
+    const late = 1 - (1 - floor) * clamp((weeks - 2 / 3) / 13, 0, 1);
     salary *= late;
     if (late < 1) parts.push({ label: "Still unsigned", by: late - 1 });
   }
-  // The cap rises during a long deal, and agents count on part of that.
-  salary *= 1 + ((l.config.capGrowth ?? 0) / 100) * (years - 1) * 0.3;
   return {
     salary: clamp(Math.round(salary / 25000) * 25000, l.config.minimum, maxSalary(l)),
     years,

@@ -135,3 +135,59 @@ test("rookie race uses recorded appearances and explicit opening eligibility aft
   saved.season++;
   assert.deepEqual(ids(saved), [debut.id]);
 });
+
+test("cap repair keeps a signed top-six winger, replaces a pending goalie and counts his full charge", async () => {
+  const x = await load(),
+    l = league(x);
+  const id = l.clubs.find((c) => c.id !== l.user).id;
+  const team = x.roster(l, id);
+  const scorer = team.find((p) => p.position === "RW");
+  Object.assign(scorer, {
+    ratings: Object.fromEntries(Object.keys(scorer.ratings).map((key) => [key, 85])),
+    birth: "1996-10-08",
+    firstDeal: { age: 20, season: 2016 },
+    contract: { salary: 8_800_000, years: 5, entry: false, openingHit: 8_800_000 },
+  });
+  const goalie = team.find((p) => p.position === "G");
+  goalie.firstDeal = { age: 20, season: 2016 };
+  goalie.contract = { salary: 2_000_000, years: 2, entry: false };
+  const before = x.payroll(l, id);
+  x.waive(l, goalie);
+  assert.equal(x.payroll(l, id).used, before.used);
+  assert.ok(x.shortOf(team.filter((p) => x.available(l, p))));
+  l.config.cap = before.used - 500_000;
+  x.fitCap(l, id);
+  assert.ok(x.payroll(l, id).space >= 0);
+  assert.equal(x.shortOf(x.roster(l, id).filter((p) => x.available(l, p))), null);
+  assert.ok(x.payroll(l, id).count <= l.config.roster);
+  assert.equal(scorer.status, "club");
+  assert.ok(l.dead.every((d) => d.playerId !== scorer.id));
+  assert.equal(scorer.clubId, id);
+  assert.equal(scorer.contract.salary, 8_800_000);
+  assert.equal(scorer.contract.years, 5);
+  assert.equal(l.waivers.length, 1);
+  assert.equal(l.waivers[0].playerId, goalie.id);
+  assert.equal(
+    x.payroll(l, id).active,
+    x.roster(l, id).reduce((sum, p) => sum + x.hit(p), 0),
+  );
+  const next = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  next.date = x.addDays(next.date, 1);
+  x.settleWaivers(next, []);
+  assert.equal(next.players[goalie.id].status, "minors");
+  assert.equal(next.players[goalie.id].contract.years, 2);
+  assert.equal(next.waivers.length, 0);
+});
+
+test("a minimum emergency review never spends unused space on a high-priced free agent", async () => {
+  const x = await load(),
+    l = league(x);
+  const p = Object.values(l.players).find((p) => p.status === "free" && p.position === "C");
+  p.ratings = Object.fromEntries(Object.keys(p.ratings).map((key) => [key, 85]));
+  l.config.cap *= 2;
+  assert.ok(x.asks(l, p, l.user).salary > l.config.minimum);
+  const signed = x.signSomeone(l, l.user, "C", new Set(), "one-way");
+  assert.equal(signed.contract.salary, l.config.minimum);
+  assert.equal(signed.contract.oneWay, true);
+  assert.equal(p.status, "free");
+});
