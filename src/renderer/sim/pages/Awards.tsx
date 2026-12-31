@@ -18,6 +18,13 @@ export const racesNow = (l: League) => {
     (a, b) => +(b.name === "Most valuable player") - +(a.name === "Most valuable player"),
   );
 };
+function RaceValue({ value }: { value?: string }) {
+  if (!value) return null;
+  if (value === "No games" || value === "No shots faced") {
+    return <small style={{ whiteSpace: "normal", textAlign: "right" }}>{value}</small>;
+  }
+  return <b>{value.split(" ")[0]}</b>;
+}
 const place = (race: AwardRace, id: string) => race.list.findIndex((x) => x.playerId === id) + 1;
 const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
@@ -95,7 +102,7 @@ export function Awards({ l }: { l: League }) {
                     <strong>{r.name}</strong>
                     <small>{first ? first.name : "Not enough games yet"}</small>
                   </span>
-                  <b>{r.list[0]?.value.split(" ")[0]}</b>
+                  <RaceValue value={r.list[0]?.value} />
                 </button>
               );
             })}
@@ -250,7 +257,7 @@ export function RaceList({ l }: { l: League }) {
                     : ""}
                 </small>
               </span>
-              <b>{first?.value.split(" ")[0]}</b>
+              <RaceValue value={first?.value} />
             </button>
           </li>
         );
