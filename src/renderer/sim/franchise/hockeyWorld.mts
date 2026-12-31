@@ -246,7 +246,7 @@ const cup = (l: League): Entry => ({
     players: l.cup?.teams[id]?.length ?? null,
   })),
 });
-const missing = (name: string): Entry => {
+export const missing = (name: string): Entry => {
   const [group, country, level] = describe(name);
   return {
     id: "missing:" + name,

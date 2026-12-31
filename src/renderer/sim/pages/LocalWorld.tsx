@@ -50,9 +50,9 @@ export function LocalNotice({ l, e, view }: { l: League; e: Entry; view: SeasonV
           ? `${kindOf(e.name)}: shown as a round robin, not in the event's own format. `
           : ""}
         {e.trimmed
-          ? "This career loads results only, 0 local player listings. Change it with Manage leagues in the directory."
+          ? "This career loads results only, 0 local player listings."
           : listed
-            ? `${listed} local player listings, completeness unknown. Vacant places use unnamed players, so team goals can be higher than the sum of the roster.`
+            ? `${listed} player listings. Generated depth is marked fictional.`
             : "Directory only, 0 local player listings. Results use unnamed players."}
       </p>
       {reference != null && (

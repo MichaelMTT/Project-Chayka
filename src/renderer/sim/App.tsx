@@ -32,6 +32,8 @@ import {
 import { pageLabel } from "./ui/labels.mts";
 import { matches } from "./franchise/filters.mts";
 import "./navigation.css";
+import { D1, D3 } from "./franchise/collegeData.mts";
+import { openListing } from "./ui/store";
 import { findPlayers } from "./ui/find";
 import { Ticker } from "./ui/Ticker";
 import { Alerts, Notices } from "./ui/Alerts";
@@ -505,6 +507,23 @@ const Preview = () => (
 function Finder({ l, level }: { l: League; level: Level }) {
   const [q, set] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const college =
+    q.trim().length >= 2
+      ? [...D1, ...D3]
+          .filter(
+            (x) =>
+              matches(x.name, q) &&
+              (!x.unsignedId ||
+                !Object.values(l.players).some(
+                  (p) => p.worldOrigin?.id === "person/" + x.unsignedId,
+                )),
+          )
+          .slice(0, 6)
+      : [];
+  const jump = (x: (typeof college)[number]) => {
+    openListing(D3.includes(x) ? "local-d3" : "local-d1", String(x.school), x.key);
+    set("");
+  };
   const found = q.trim() ? findPlayers(l, q) : [];
   const teams = q.trim()
     ? (level === "AHL" ? affiliateView(l) : l).clubs
@@ -545,6 +564,7 @@ function Finder({ l, level }: { l: League; level: Level }) {
           if (e.key === "Enter") {
             if (teams[0]) team(teams[0].id);
             else if (found[0]) choose(found[0].id);
+            else if (college[0]) jump(college[0]);
           }
         }}
       />
@@ -576,7 +596,16 @@ function Finder({ l, level }: { l: League; level: Level }) {
                   {p.status !== "pool" && <Rating v={overall(p)} />}
                 </button>
               ))
-            : !teams.length && <p>No matching players or teams</p>}
+            : !teams.length && !college.length && <p>No matching players or teams</p>}
+          {college.map((x) => (
+            <button key={x.key} onClick={() => jump(x)}>
+              <span>{D3.includes(x) ? "D3" : "D1"}</span>
+              <strong>{x.name}</strong>
+              <span>
+                {x.position} · {x.team}
+              </span>
+            </button>
+          ))}
         </section>
       )}
     </div>

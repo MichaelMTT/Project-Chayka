@@ -1,4 +1,3 @@
-import { College } from "./College";
 import { useEffect, useState } from "react";
 import { seasonLabel, shortDate } from "../franchise/core.mts";
 import {
@@ -62,8 +61,6 @@ export const SeasonPick = ({ season, list }: { season: number; list: number[] })
 
 export function WorldLeaguePage({ l, e }: { l: League; e: Entry }) {
   const { season, list, view } = useWorldSeason(l, e);
-  const [showCollege, openCollege] = useState(false);
-  const college = e.name === "NCAA" && showCollege;
   const [tab, setTab] = useTab(worldViewKey, views);
   useEffect(() => rememberLeague(e.id), [e.id]);
   const done = view.total ? Math.round((100 * view.played) / view.total) : 0;
@@ -78,7 +75,7 @@ export function WorldLeaguePage({ l, e }: { l: League; e: Entry }) {
             <PlaceMark code={e.country} /> {placeName(e.country)} · {e.level ?? "Level not listed"}
           </p>
         </div>
-        {!college && (
+        {
           <dl>
             <div>
               <dt>Season</dt>
@@ -108,19 +105,12 @@ export function WorldLeaguePage({ l, e }: { l: League; e: Entry }) {
               </div>
             )}
           </dl>
-        )}
-        {e.name === "NCAA" && (
-          <button onClick={() => openCollege(!college)}>
-            {college ? "League view" : "D1 rosters"}
-          </button>
-        )}
-        {!college && e.kind !== "missing" && (
+        }
+        {e.kind !== "missing" && (
           <Tabs label={worldViewKey} list={views} value={tab} onChange={setTab} />
         )}
       </header>
-      {college ? (
-        <College l={l} />
-      ) : e.kind === "missing" ? (
+      {e.kind === "missing" ? (
         <Empty>
           This career has no complete club list for {e.name}, so there is nothing to show. A local
           roster folder that lists every club adds it.
@@ -333,7 +323,7 @@ function Players({ l, e, view }: { l: League; e: Entry; view: SeasonView }) {
       <Empty>
         No named players are listed for this league.{" "}
         {e.trimmed
-          ? "Choose Full in Manage leagues to scout players."
+          ? "Results only for this career."
           : view.ageHolds
             ? "Player listings are held for age review."
             : "No roster data is available for scouting."}

@@ -1,12 +1,9 @@
+import { D1, D3 } from "../franchise/collegeData.mts";
+import { openDirectory } from "../ui/store";
 import { faceOf } from "../franchise/art.mts";
 import { MissingFace, Picture } from "../ui/parts";
 import { useState } from "react";
-import {
-  openingCollege,
-  collegeRows,
-  withBirthDates,
-  type CollegeRow,
-} from "../franchise/college.mts";
+import { collegeRows, withBirthDates, type CollegeRow } from "../franchise/college.mts";
 import { useArt } from "../ui/art";
 
 import type { League } from "../franchise/types.mts";
@@ -59,9 +56,30 @@ function Offer({ l, p }: { l: League; p: CollegeRow }) {
     </>
   );
 }
-function Grade({ l, p }: { l: League; p: CollegeRow }) {
+function Grade({ l, p, d3 }: { l: League; p: CollegeRow; d3: boolean }) {
   const view = collegeGrade(l, p);
-  if (!view) return <p>League OVR unavailable · check the season, birth date and sample.</p>;
+  if (!view)
+    return (
+      <>
+        <p>League OVR unavailable · insufficient dated evidence.</p>
+        {l.season === 2026 && (
+          <Assign
+            l={l}
+            t={{
+              club: l.user,
+              league: d3 ? "local-d3" : "local-d1",
+              season: l.season,
+              career: false,
+              name: p.name,
+              team: String(p.school),
+              position: p.position,
+              birth: p.birth ?? "",
+              id: p.key + "/" + p.school + "/" + p.position,
+            }}
+          />
+        )}
+      </>
+    );
   return (
     <div data-d1-grade>
       <p>
@@ -88,70 +106,38 @@ function restoreD1(local?: string) {
   }
   return { base: [], rows: [] };
 }
-export function College({ l }: { l: League }) {
-  const art = useArt((s) => s.art);
-  const local = useArt((s) => s.players);
-  const [saved] = useState(() => restoreD1(local));
-  const [keep, remember] = useState(!!saved.rows.length);
-  const [busy, setBusy] = useState(false),
-    [base, setBase] = useState<CollegeRow[]>(saved.base),
-    [rows, setRows] = useState<CollegeRow[]>(saved.rows),
-    [error, setError] = useState(saved.error ?? ""),
+export function College({
+  l,
+  d3 = false,
+  school = "",
+  initial = "",
+}: {
+  l: League;
+  d3?: boolean;
+  school?: string;
+  initial?: string;
+}) {
+  const art = useArt((s) => s.art),
+    local = useArt((s) => s.players);
+  const [pool] = useState(() => {
+    if (d3) return D3;
+    const saved = new Map(restoreD1(local).rows.map((x) => [x.key, x]));
+    return D1.map((x) => {
+      const prev = saved.get(x.key);
+      return !x.unsignedId &&
+        prev?.school === x.school &&
+        prev.name === x.name &&
+        prev.position === x.position
+        ? { ...x, birth: prev.birth, rights: prev.rights }
+        : x;
+    });
+  });
+  const [schools, toggle] = useState(false),
     [query, search] = useState(""),
-    [team, choose] = useState(""),
-    [id, scout] = useState(""),
+    [team, choose] = useState(school),
+    [id, scout] = useState(initial),
     [follow, setFollow] = useState<string[]>([]),
     [only, setOnly] = useState(false);
-  async function dates(file: File) {
-    setBusy(true);
-    try {
-      if (file.size > 4000000) throw Error();
-      const input = JSON.parse(await file.text());
-      const updated = withBirthDates(base, input);
-      setRows(updated);
-      setError("");
-      if (keep) {
-        try {
-          const data = JSON.parse(localStorage.getItem(cache) ?? "null");
-          if (data?.list) localStorage.setItem(cache, JSON.stringify({ ...data, dates: input }));
-        } catch {
-          setError("Birth dates loaded only for this visit.");
-        }
-      }
-    } catch {
-      setError("Birth dates not applied. Check the player IDs, schools and season.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function open(file: File) {
-    setBusy(true);
-    try {
-      if (file.size > 8000000) throw Error();
-      const list = JSON.parse(await file.text());
-      const result = collegeRows(list, local);
-      setBase(result);
-      setRows(result);
-      search("");
-      choose("");
-      scout("");
-      setFollow([]);
-      setOnly(false);
-      setError("");
-      if (keep) {
-        try {
-          localStorage.setItem(cache, JSON.stringify({ list }));
-        } catch {
-          setError("File loaded only for this visit. Local storage full.");
-        }
-      }
-    } catch {
-      setError("Could not read the 2026–27 D1 listing. Check the season, division and player IDs.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  const pool = rows.length ? rows : openingCollege();
   const teams = new Map(pool.map((p) => [String(p.school), p.team]));
   const signed = new Set(
     Object.values(l.players)
@@ -185,54 +171,55 @@ export function College({ l }: { l: League }) {
       aria-label="College scouting"
       style={{ overflow: "auto", padding: "1rem" }}
     >
-      <h2>NCAA Division I · 2026–27</h2>
-      <p>
-        {rows.length
-          ? "Local D1 listing loaded."
-          : "Four opening prospects only. For full coverage open an authorized D1-listed.json."}{" "}
-        Active rights are tradable in supplied NHL careers. Other listings are scouting records.
-      </p>
-      <label>
-        <input
-          type="checkbox"
-          checked={keep}
-          onChange={(e) => {
-            remember(e.target.checked);
-            if (!e.target.checked) localStorage.removeItem(cache);
+      <div className="fx-actions">
+        <button onClick={() => openDirectory()}>Hockey World</button>
+        <h2>{d3 ? "NCAA Division III" : "NCAA Division I"} · 2026-27</h2>
+        <button
+          aria-pressed={!schools}
+          onClick={() => {
+            toggle(false);
+            choose("");
+            search("");
+            setOnly(false);
           }}
-        />
-        Remember future imports on this device (uncheck to forget)
-      </label>
-      <p></p>
-      <input
-        type="file"
-        disabled={busy}
-        aria-label="Open D1 listing"
-        accept=".json"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void open(file);
-          event.target.value = "";
-        }}
-      />
-      {rows.length > 0 && (
-        <label>
-          Optional birth dates{" "}
-          <input
-            type="file"
-            disabled={busy}
-            aria-label="Open local birth dates"
-            accept=".json"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void dates(file);
-              event.target.value = "";
-            }}
-          />
-        </label>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {pool.length > 0 && (
+        >
+          Players
+        </button>
+        <button aria-pressed={schools} onClick={() => toggle(true)}>
+          Teams
+        </button>
+      </div>
+      <p>
+        Roster snapshot · Magisterial API · Only confirmed active rights can be traded in supplied
+        NHL careers.
+      </p>
+      {schools ? (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))",
+            gap: 6,
+          }}
+        >
+          {[...teams]
+            .sort((a, b) => a[1].localeCompare(b[1]))
+            .map(([k, v]) => (
+              <button
+                key={k}
+                style={{ whiteSpace: "normal" }}
+                onClick={() => {
+                  choose(k);
+                  toggle(false);
+                  search("");
+                  setOnly(false);
+                  scout("");
+                }}
+              >
+                {v}
+              </button>
+            ))}
+        </div>
+      ) : (
         <>
           <p>
             {teams.size} schools · {pool.length} players · {pool.filter((x) => x.rights).length}{" "}
@@ -265,7 +252,7 @@ export function College({ l }: { l: League }) {
               marginTop: "1rem",
             }}
           >
-            <div style={{ maxHeight: "40vh", overflow: "auto" }}>
+            <div key={team + query} style={{ maxHeight: "48vh", overflow: "auto" }}>
               {list.map((x) => (
                 <button
                   key={x.key}
@@ -306,7 +293,7 @@ export function College({ l }: { l: League }) {
                       : "unknown"}
                 </p>
                 <h4>Scouting summary</h4>
-                <p>Skill chart unavailable for local listings.</p>
+                <p>Skill chart unavailable for snapshot listings.</p>
                 <p>
                   {!p.gp
                     ? "No recorded appearances"
@@ -321,8 +308,12 @@ export function College({ l }: { l: League }) {
                     <button onClick={() => openPlayer(linked.id)}>Open career profile</button>
                   )}
                 </>
-                <Grade key={"grade" + p.key} l={l} p={p} />
-                <Offer key={p.key} l={l} p={p} />
+                <Grade d3={d3} key={"grade" + p.key} l={l} p={p} />
+                {p.unsignedId ? (
+                  <Offer key={p.key} l={l} p={p} />
+                ) : (
+                  <p>Signing unavailable · eligibility or active rights unconfirmed.</p>
+                )}
                 <button
                   onClick={() =>
                     setFollow(
