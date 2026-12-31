@@ -24,7 +24,7 @@ function Badge({ name }: { name: string }) {
 }
 export function WorldClubs({ l, p }: { l: League; p: Player }) {
   const source = useArt((s) => s.background);
-  if (!inWorld(l, p)) return null;
+  if (l.realCompetitions || !inWorld(l, p)) return null;
   const local = !p.abroad && affiliation(l, p, source);
   const offer = offerAbroad(l, p);
   const rights =
@@ -132,7 +132,7 @@ function Trend({ l, p }: { l: League; p: Player }) {
 }
 export function WorldProgress({ l, p }: { l: League; p: Player }) {
   const lines = worldLines(l, p),
-    now = inWorld(l, p);
+    now = !l.realCompetitions && inWorld(l, p);
   if (!lines.length && !now) return null;
   const goalie = p.position === "G";
   return (

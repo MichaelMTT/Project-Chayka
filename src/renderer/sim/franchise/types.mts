@@ -781,6 +781,8 @@ export type League = {
   /** Careers from before 0.3.0 have none until their next day */
   office?: Office;
   /** The prospect leagues this season, played up to date. Careers from before 0.5.0 have none until their next day. */
+  /** Only new verified 2026 starts. Absent on existing saves and custom worlds. */
+  realCompetitions?: true;
   world?: {
     season: number;
     date: string;

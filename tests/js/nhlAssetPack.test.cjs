@@ -49,6 +49,18 @@ test("32-club pack refresh, offline reuse, failed refresh and prior-version reco
   assert.equal(calls, 65);
   assert.equal(first.payload.coverage.clubs, 32);
   assert.equal(first.payload.coverage.active, 32);
+  const { nhl } = await import("../../scripts/league-nhl.mjs");
+  const reader = require("../../src/main/chayka-art-pack.cjs");
+  assert.deepEqual((await nhl(dir, first.file)).payload, first.payload);
+  assert.equal(reader.artworkMetadata(directory).players.length, 32);
+  const invalid = path.join(dir, "unsupported.json");
+  const payload = { ...first.payload, schema: 2 };
+  await fs.writeFile(
+    invalid,
+    JSON.stringify({ payload, manifest: { ...first.manifest, sha256: reader.digest(payload) } }),
+  );
+  assert.equal(reader.readPackFile(invalid), null);
+  await assert.rejects(nhl(dir, invalid), /Invalid offline NHL asset pack/);
   assert.equal(first.payload.coverage.listedProspects, 32);
   assert.equal(first.payload.coverage.activeLocalPortraitsPresent, 1);
   assert.equal(first.payload.coverage.activeHeadshotReferences, 1);

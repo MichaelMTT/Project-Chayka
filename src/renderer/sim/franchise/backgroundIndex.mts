@@ -12,6 +12,7 @@ const labels = [
   "USHL",
   "SHL",
   "Liiga",
+  "Mestis",
   "HockeyAllsvenskan",
   "DEL",
   "Extraliga ledniho hokeje",

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { verifiedLeagues, markKey, missingLeagues } from "../franchise/realLeagues.mts";
 import { faceOf } from "../franchise/art.mts";
 import {
   registry,
@@ -28,20 +29,24 @@ export function LocalWorld({
 }: {
   l: League;
   source: BackgroundSource;
-  back: () => void;
+  back?: () => void;
 }) {
   const logos = useArt((s) => s.leagues);
-  const index = registry(source);
+  const index = useMemo(() => {
+    const data = registry(source);
+    return l.realCompetitions ? { ...data, leagues: verifiedLeagues(data.leagues) } : data;
+  }, [source, l.realCompetitions]);
   const [name, choose] = useState("");
   const league = index.leagues.find((w) => w.name === name) ?? index.leagues[0];
-  const exit = <button onClick={back}>Back to prospects</button>;
+  const exit = back && <button onClick={back}>Back to prospects</button>;
   if (!league)
     return (
       <div>
         {exit}
         <Empty>
-          Each league needs at least two teams with rosters. Check the team and player tables in
-          Settings.
+          {l.realCompetitions
+            ? "No complete club list is available. Each recognized club needs a local roster."
+            : "Each league needs at least two teams with rosters. Check the team and player tables in Settings."}
         </Empty>
       </div>
     );
@@ -49,7 +54,11 @@ export function LocalWorld({
     <div className="fx-fill">
       <div className="fx-actions">
         {exit}
-        <Picture className="fx-crest" size={30} file={logos.get(league.name.toUpperCase())}>
+        <Picture
+          className="fx-crest"
+          size={30}
+          file={logos.get(markKey(league.name)) ?? logos.get(league.name.toUpperCase())}
+        >
           {null}
         </Picture>
         <Pick
@@ -60,6 +69,19 @@ export function LocalWorld({
         />
         <span className="fx-muted">Read-only · Local roster snapshot · Simulated results only</span>
       </div>
+      {l.realCompetitions && (
+        <details className="fx-muted" data-local-coverage>
+          <summary>{index.leagues.length} leagues with all recognized clubs · Coverage</summary>
+          <p>
+            Team lists come from the local folder. Rosters may be incomplete or out of date.
+            Schedules and standings use game rules. Career prospects develop separately, without an
+            assumed club.
+          </p>
+          {missingLeagues(index.leagues).length > 0 && (
+            <p>Missing clubs or rosters · {missingLeagues(index.leagues).join(", ")}</p>
+          )}
+        </details>
+      )}
       <Competition key={league.id} l={l} league={league} rejected={index.rejected} />
     </div>
   );
