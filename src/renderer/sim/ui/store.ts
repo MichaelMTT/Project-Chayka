@@ -58,6 +58,10 @@ type Stop = {
   y: number;
   tab: Record<string, string | undefined>;
 };
+type Ahead = Pick<Stop, "page" | "player" | "game" | "y"> & {
+  tab: Record<string, string>;
+  stop: Stop;
+};
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 export type Ask = { text: string; yes: string; run: () => unknown };
 type State = {
@@ -69,6 +73,10 @@ type State = {
   player: string | null;
   game: string | null;
   trail: Stop[];
+  /** What Back left, for Forward. Any other step empties it. */
+  ahead: Ahead[];
+  /** Leagues opened in Hockey World, the last one first. On this computer, for every career. */
+  recentLeagues: string[];
   reviewedExtensions?: ReadonlySet<string>;
   draft: Deal | null;
   busy: string;
@@ -125,6 +133,15 @@ const wantsRecap = () => {
     return true;
   }
 };
+const leaguesKey = "project-chayka-world-leagues";
+function savedLeagues(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(leaguesKey) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
 export const useFranchise = create<State>(() => ({
   league: null,
   page: "Home",
@@ -132,6 +149,8 @@ export const useFranchise = create<State>(() => ({
   player: null,
   game: null,
   trail: [],
+  ahead: [],
+  recentLeagues: savedLeagues(),
   draft: null,
   busy: "",
   error: "",
@@ -170,6 +189,10 @@ export const fail = (e: unknown) => set({ error: message(e) });
 /** What the League page shows: a junior or college club, one of their leagues, a club of the main league */
 export const teamKey = "Prospect club",
   worldKey = "Prospect league",
+  /** Someone listed in the local folder, who is not in the career */
+  personKey = "World player",
+  worldViewKey = "World view",
+  worldSeasonKey = "World season",
   clubKey = "League club",
   seriesKey = "Playoff series";
 export const celebrate = (moment: Moment) => set({ moment, note: "" });
@@ -191,12 +214,12 @@ function recapped(before: League, after: League) {
   // Draft day starts with the lottery, which is on Home.
   if (!before.draft && after.draft) {
     keep(levelKey, "NHL");
-    set({ page: "Home", player: null, game: null, trail: [] });
+    set({ page: "Home", player: null, game: null, trail: [], ahead: [] });
   }
   const farm = [affiliateView(before), affiliateView(after)] as const;
   if (!get().recaps) {
     const news = levelOf() === "AHL" ? newSeriesOutcome(...farm) : newSeriesOutcome(before, after);
-    if (news) set({ page: "Home", player: null, game: null, trail: [] });
+    if (news) set({ page: "Home", player: null, game: null, trail: [], ahead: [] });
     return;
   }
   // A recap belongs to the page that advanced the calendar. If a player or game
@@ -216,6 +239,7 @@ export const go = (page: Page, tab?: string, level?: Level) => {
     player: null,
     game: null,
     trail: [],
+    ahead: [],
     error: "",
     note: "",
     recap: null,
@@ -226,6 +250,7 @@ export const go = (page: Page, tab?: string, level?: Level) => {
       ...tabState(page, tab),
       ...(level && { [levelKey]: level }),
       [teamKey]: "",
+      [personKey]: "",
       [seriesKey]: "",
     },
   }));
@@ -260,6 +285,7 @@ const visit = (
         tab: Object.fromEntries(Object.keys(tab).map((k) => [k, s.tab[k]])),
       },
     ].slice(-30),
+    ahead: [],
   }));
   window.scrollTo(0, 0);
 };
@@ -360,7 +386,7 @@ export function setLevel(level: Level) {
     tab: { ...tab, [levelKey]: level, [seriesKey]: "" },
     error: "",
     note: "",
-    ...(game && { game: null, player: null, trail: [] }),
+    ...(game && { game: null, player: null, trail: [], ahead: [] }),
   });
 }
 const leagueOf = (id: string) => ({ [levelKey]: isAffiliateGame(id) ? "AHL" : "NHL" });
@@ -380,10 +406,51 @@ export const openClub = (id: string, teamLevel?: Level) => {
 export const openSeries = (id: string) =>
   visit(null, null, "League", { League: "Playoffs", [seriesKey]: id, ...leagueOf(id) });
 const inLeagues = { ...tabState("League", "Other leagues/Prospect leagues"), [levelKey]: "NHL" };
-export const openTeam = (team: string) =>
-  visit(null, null, "League", { ...inLeagues, [teamKey]: team });
+/** Opens a team in Hockey World. Without its league, the first one that has the team is shown. */
+export const openTeam = (team: string, league?: string) =>
+  visit(null, null, "League", {
+    ...inLeagues,
+    [teamKey]: team,
+    [personKey]: "",
+    [worldSeasonKey]: "",
+    ...(league && { [worldKey]: league }),
+  });
 export const openWorld = (league: string) =>
-  visit(null, null, "League", { ...inLeagues, [teamKey]: "", [worldKey]: league });
+  visit(null, null, "League", {
+    ...inLeagues,
+    [teamKey]: "",
+    [personKey]: "",
+    [worldKey]: league,
+    [worldViewKey]: "",
+    [worldSeasonKey]: "",
+  });
+export const openListing = (league: string, team: string, id: string) =>
+  visit(null, null, "League", {
+    ...inLeagues,
+    [worldKey]: league,
+    [teamKey]: team,
+    [personKey]: id,
+  });
+/** Every league, or those of one country */
+export const openDirectory = (country?: string) =>
+  visit(null, null, "League", {
+    ...inLeagues,
+    [teamKey]: "",
+    [personKey]: "",
+    [worldKey]: "",
+    ...(country && { [filterKey + "Hockey World"]: JSON.stringify({ country }) }),
+  });
+export function rememberLeague(id: string) {
+  const { recentLeagues } = get();
+  if (recentLeagues[0] === id) return;
+  const list = [id, ...recentLeagues.filter((x) => x !== id)].slice(0, 6);
+  set({ recentLeagues: list });
+  try {
+    localStorage.setItem(leaguesKey, JSON.stringify(list));
+  } catch {
+    // Without storage the list lasts until the game closes.
+  }
+}
 /** Something a page has to find again when the user comes back to it */
 export const keep = (key: string, value: string) => {
   set((s) => ({ tab: { ...s.tab, [key]: value } }));
@@ -398,9 +465,22 @@ export const switchPlayer = (id: string, detail: number) => {
 };
 /** Returns to where the user was. A page under a player or game stayed open, so its filters are kept. */
 export const back = () => {
-  const { trail, tab } = get(),
+  const { trail, tab, page, player, game, ahead } = get(),
     last = trail.at(-1);
   set({
+    ...(last && {
+      ahead: [
+        ...ahead,
+        {
+          page,
+          player,
+          game,
+          y: window.scrollY,
+          tab: Object.fromEntries(Object.keys(last.tab ?? {}).map((k) => [k, tab[k] ?? ""])),
+          stop: last,
+        },
+      ],
+    }),
     tab: Object.fromEntries(
       Object.entries({ ...tab, ...last?.tab }).filter((x): x is [string, string] => x[1] != null),
     ),
@@ -424,6 +504,31 @@ export const back = () => {
     if (origin?.isConnected && "focus" in origin && typeof origin.focus === "function")
       origin.focus({ preventScroll: true });
   });
+};
+/** Undoes Back */
+export const forward = () => {
+  const { ahead, tab } = get(),
+    next = ahead.at(-1);
+  if (!next) return;
+  set((s) => ({
+    page: next.page,
+    player: next.player,
+    game: next.game,
+    tab: { ...tab, ...next.tab },
+    ahead: ahead.slice(0, -1),
+    // Tabs may have changed since, and Back has to return to them as they are now.
+    trail: [
+      ...s.trail,
+      {
+        ...next.stop,
+        y: window.scrollY,
+        tab: Object.fromEntries(Object.keys(next.tab).map((k) => [k, tab[k]])),
+      },
+    ],
+    error: "",
+    note: "",
+  }));
+  requestAnimationFrame(() => window.scrollTo(0, next.y));
 };
 export const freshDeal = (l: League, foe?: string): Deal => ({
   id: "draft",
@@ -494,6 +599,7 @@ export async function changeClub(shown: League, id: string) {
     player: null,
     game: null,
     trail: [],
+    ahead: [],
     draft: null,
     ask: null,
     alerts: [],
@@ -598,6 +704,7 @@ export function enter(l: League) {
     player: null,
     game: null,
     trail: [],
+    ahead: [],
     draft: null,
     recap: null,
     tab: savedFilters(),
@@ -623,6 +730,7 @@ export async function leave() {
     player: null,
     game: null,
     trail: [],
+    ahead: [],
     draft: null,
     recap: null,
     error: "",

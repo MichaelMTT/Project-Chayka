@@ -34,6 +34,10 @@ window.wait=ms=>new Promise(r=>setTimeout(r,ms));
 window.until=async f=>{for(let i=0;i<500;i++){if(f())return;await wait(60)}throw Error(document.body.innerText.slice(0,400))};
 window.button=t=>[...document.querySelectorAll("button")].find(b=>b.offsetParent&&!b.disabled&&b.textContent.trim()===t);
 window.press=async t=>{await until(()=>button(t));button(t).click();await wait(300)};
+window.world=async()=>{await press("League");await press("Hockey World");if(!document.querySelector(".fx-leagues"))await press("Hockey World");await until(()=>document.querySelector(".fx-leagues"))};
+window.fields=()=>[...document.querySelectorAll(".fx-leagues tr[data-league]")].map(r=>({id:r.dataset.league,name:r.querySelector("button").innerText.trim().split("\\n").pop()})).filter(e=>!["main","affiliate","cup"].includes(e.id)&&!e.id.startsWith("missing:"));
+window.openField=async e=>{if(!document.querySelector(".fx-leagues"))await world();document.querySelector('.fx-leagues tr[data-league="'+CSS.escape(e.id)+'"] button').click();await until(()=>document.querySelector(".fx-worldhead h2")?.innerText.trim()===e.name&&standings())};
+window.standings=()=>document.querySelector('.fx-world .fx-sheet table, .fx-world table.fx-sheet')&&[...document.querySelectorAll('.fx-worldhome .fx-sheet tbody tr')].map(t=>({team:t.cells[1].querySelector(".fx-club > span:last-child").innerText.trim(),gp:t.cells[2].innerText,pts:t.cells[6].innerText}));
 await until(()=>button("Continue")||document.body.innerText.includes("No careers yet"))`);
     }
     const out = path.resolve(process.argv[3]);
@@ -76,14 +80,19 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
       'document.querySelectorAll(".fx-level button")[0].click();await until(()=>document.querySelector(".fx-top h1")?.innerText.trim()==="NHL")',
     );
     async function open() {
-      await run(
-        'await press("League");await press("Other leagues");await until(()=>document.querySelector("[data-pack]"));window.pickLeague=[...document.querySelectorAll("label.fx-pick")].find(e=>e.querySelector("span").textContent==="Local league").querySelector("select")',
+      await run("await world()");
+      const listed = await run("return fields()");
+      assert.deepEqual(
+        listed.map((e) => e.id).sort(),
+        pack.fields
+          .slice(2)
+          .map((w) => w.id)
+          .sort(),
       );
-      assert.equal(await run("return pickLeague.options.length"), pack.fields.length - 2);
     }
-    async function select(name) {
+    async function select(w) {
       return run(
-        `pickLeague.value=${JSON.stringify(name)};pickLeague.dispatchEvent(new Event("change",{bubbles:true}));await wait(280);return [...document.querySelectorAll('[aria-label="Local standings"] tbody tr')].map(t=>[t.cells[0].innerText.trim(),t.cells[1].innerText,t.cells[5].innerText])`,
+        `await openField(${JSON.stringify({ id: w.id, name: w.name })});return standings().map(r=>[r.team,r.gp,r.pts])`,
       );
     }
     await open();
@@ -95,13 +104,13 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
       );
       const summary = await run('return document.querySelector("[data-pack]").innerText');
       assert(
-        summary.includes(count + " local player listings"),
+        summary.includes((count || "0") + " local player listings"),
         w.name + " " + count + " " + summary,
       );
       if (sports?.games[w.name]) assert(summary.includes(sports.games[w.name] + " listed games"));
     }
     for (const w of pack.fields.slice(2)) {
-      const rows = (first[w.id] = await select(w.name));
+      const rows = (first[w.id] = await select(w));
       assert.deepEqual(rows.map((r) => r[0]).sort(), w.clubs.map((c) => c.name).sort());
       await checkListings(w);
       assert.ok(rows.some((r) => Number(r[1]) > 0));
@@ -121,7 +130,7 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
     assert.equal(await run('return document.querySelector("time").dateTime'), day);
     await open();
     for (const w of pack.fields.slice(2)) {
-      assert.deepEqual(await select(w.name), first[w.id]);
+      assert.deepEqual(await select(w), first[w.id]);
       await checkListings(w);
     }
     await snap("reload");

@@ -31,7 +31,8 @@ import {
   natures,
 } from "../franchise/morale.mts";
 import { rumorOf } from "../franchise/rumors.mts";
-import { inWorld, teamOf, worldLines } from "../franchise/world.mts";
+import { currentTeam } from "../franchise/hockeyWorld.mts";
+import { inWorld, worldLines } from "../franchise/world.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
 import { staffJob } from "../franchise/secondCareers.mts";
 import { backText } from "../franchise/medical.mts";
@@ -59,7 +60,7 @@ import {
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
-import { Person, span } from "../ui/bits";
+import { Person, span, Team } from "../ui/bits";
 import { WorldProgress } from "../ui/WorldProgress";
 import { Peers } from "./ProspectBoard";
 import { recallKey } from "./RecallAdvice";
@@ -160,6 +161,7 @@ export function PlayerPage({
   const photo = useHasFace(l, p);
   const team = playingTeam(l, p);
   const badge = team ?? club;
+  const plays = currentTeam(l, p);
   const bio: [string, ReactNode][] = [
     ["Born", `${shortDate(p.birth)} ${p.birth.slice(0, 4)}, age ${ageOf(l, p)}`],
     [
@@ -193,7 +195,28 @@ export function PlayerPage({
       ["Potential", ceiling],
       ["Scouted", seen && `${seen.known}%`],
       ["Confidence", confidence],
-      ["Plays for", seen && !l.realCompetitions && teamOf(p)],
+      [
+        "NHL rights",
+        p.status === "rights" && club && (
+          <button className="fx-name" onClick={() => openClub(club.id, "NHL")}>
+            <span className="fx-club">
+              <Crest club={club} size={24} />
+              {clubName(club)}
+            </span>
+          </button>
+        ),
+      ],
+      [
+        "Current team",
+        plays ? (
+          <>
+            <Team name={plays.team} />
+            <small className="fx-muted"> {plays.league.name}</small>
+          </>
+        ) : (
+          (pool || (p.status === "rights" && !p.contract)) && "Not listed"
+        ),
+      ],
       [
         "Cap hit",
         p.contract &&
@@ -407,6 +430,7 @@ export function PlayerPage({
                     openClub(badge.id, team && (p.status === "minors" || p.ahlDeal) ? "AHL" : "NHL")
                   }
                 >
+                  {p.status === "rights" && "Rights: "}
                   {(badge.city + " " + badge.nickname).trim()}
                 </button>
               )}

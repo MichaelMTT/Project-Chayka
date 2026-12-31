@@ -33,7 +33,7 @@ export const tabsOf = {
   "Free agents": ["Available", "Everyone", "Offer sheets", "Waivers"],
   Draft: ["Overview", "Prospects", "Shortlist", "Compare", "Boards", "Mocks", "Scouts"],
   League: ["Standings", "Playoffs", "Awards", "Clubs", "Other leagues", "History", "Transactions"],
-  "Other leagues": ["Prospect leagues", "World juniors"],
+  "Other leagues": ["Prospect leagues", "Drafted prospects", "Statistics", "World juniors"],
   Statistics: ["Leaders", "Skaters", "Goalies", "Value", "Clubs", "Games"],
   "Front office": ["Owner", "Finances", "Staff"],
 } as const;
