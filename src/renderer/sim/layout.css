@@ -164,9 +164,19 @@ dl.fx-spread {
 dl.fx-facts.fx-spread > div {
   align-items: center;
 }
+/* A short table must keep the same row height as a full page. */
 table.fx-spread {
-  height: 100%;
+  height: auto;
+  min-height: 0;
 }
+table.fx-spread tbody tr {
+  height: var(--player-row-height, 2.55rem);
+}
+ul:is(.fx-staff, .fx-awards, .fx-minis).fx-spread {
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+
 .fx-page .fx-spread > li > button {
   height: 100%;
 }
@@ -1440,7 +1450,7 @@ table.fx-spread {
   white-space: nowrap;
 }
 .fx-page .fx-awards.fx-spread {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
 }
 .fx-awards.fx-spread .fx-badge {
   width: min(7rem, 14vh);

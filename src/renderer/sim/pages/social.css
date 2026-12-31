@@ -159,6 +159,10 @@
   grid-template-columns: minmax(0, 1fr) 3.9rem 3.9rem;
 }
 
+.fx-post button.fx-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .fx-post .social-author {
   color: inherit;
   text-align: left;

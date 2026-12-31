@@ -468,7 +468,7 @@
   position: relative;
   container-type: inline-size;
 }
-.unit-ice canvas {
+.unit-ice > canvas {
   display: block;
   width: 100%;
   height: auto;
@@ -621,6 +621,14 @@
   color: white;
   background: #102238;
   font: 750 max(11px, 0.75rem)/1 var(--bl-display);
+}
+/* Keep a skater identifiable while the portrait worker paints the first frame. */
+.unit-face:has(canvas.fx-face:not([data-drawn])) b {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(0.85rem, 4cqi, 1.35rem);
+  border-radius: inherit;
 }
 #root .lineup-editor .unit-skater .unit-surname {
   z-index: 2;
