@@ -105,8 +105,8 @@ export function InstructionTable({
                     }
                   >
                     {instructionChoices[k].map((v) => (
-                      <option key={v} value={v}>
-                        {v === "Team default" ? "Normal" : v}
+                      <option key={v} value={v} aria-label={v} title={v}>
+                        {v === "Team default" ? "—" : v}
                       </option>
                     ))}
                   </select>

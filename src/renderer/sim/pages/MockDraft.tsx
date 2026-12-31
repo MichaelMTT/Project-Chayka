@@ -5,7 +5,7 @@ import type { League, Mock, MockPick } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
 import { Empty, Flag, Pick } from "../ui/parts";
-import { openPlayer } from "../ui/store";
+import { openPage, openPlayer } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
 const sides: Record<Mock["by"], string> = { Media: "The media", Staff: "Your staff" };
@@ -61,6 +61,12 @@ export function MockDraft({ l }: { l: League }) {
             ? `Nobody has written a mock draft yet. The next ones come on ${shortDate(next)}.`
             : "The next mock drafts come in the middle of next season."}
         </Empty>
+        {l.phase !== "Free agency" && (
+          <div className="fx-actions">
+            <button onClick={() => openPage("Draft", "Boards")}>Scout rankings</button>
+            <button onClick={() => openPage("Draft", "Shortlist")}>Shortlist</button>
+          </div>
+        )}
       </Panel>
     );
   }

@@ -230,8 +230,9 @@ export function Coaching({ l }: { l: League }) {
         </Grid>
       )}
       {tab === "Instructions" && (
-        <Grid cols="minmax(0,1fr) 21.5rem">
+        <Grid className="fx-coach-orders" cols="minmax(0,1fr) 21.5rem">
           <Panel label="Player instructions">
+            <p className="fx-muted">— follows team settings. Highlighted orders override them.</p>
             <InstructionTable
               players={own.map(sheet)}
               value={club.instructions}

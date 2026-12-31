@@ -32,10 +32,10 @@ const standing: Col<WorldStanding & { rank: number }>[] = [
     show: (r) => <Team name={r.team} />,
   },
   { key: "gp", label: "GP", value: (r) => r.gp },
+  { key: "pts", label: "PTS", value: (r) => r.pts, show: (r) => <b>{r.pts}</b> },
   { key: "w", label: "W", value: (r) => r.w },
   { key: "l", label: "L", value: (r) => r.l },
   { key: "otl", label: "OTL", value: (r) => r.otl },
-  { key: "pts", label: "PTS", value: (r) => r.pts, show: (r) => <b>{r.pts}</b> },
   { key: "gf", label: "GF", value: (r) => r.gf },
   { key: "ga", label: "GA", value: (r) => r.ga },
 ];
@@ -143,7 +143,7 @@ export function World({ l }: { l: League }) {
           onChange={setKind}
         />
       </FilterBar>
-      <Grid cols="minmax(0,1.9fr) minmax(0,1fr)">
+      <Grid className="prospect-tables" cols="minmax(0,1.9fr) minmax(0,1fr)">
         <Table<R>
           wide
           key={kind}
@@ -158,7 +158,13 @@ export function World({ l }: { l: League }) {
         />
         <Panel title={league ? league.name : "Standings"}>
           {(league ? [league] : worldLeagues).map((w) => (
-            <section key={w.id} className="fx-worldtable">
+            <section
+              key={w.id}
+              className="fx-worldtable"
+              role="region"
+              aria-label={w.name + " standings"}
+              tabIndex={0}
+            >
               {!league && (
                 <h3>
                   <button className="fx-name" onClick={() => keep(worldKey, w.name)}>

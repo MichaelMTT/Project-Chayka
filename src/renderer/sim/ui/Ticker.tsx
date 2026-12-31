@@ -1,5 +1,5 @@
 import { Pause, Play } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clubOf } from "../franchise/core.mts";
 import { ticker, type Item, type Section } from "../franchise/ticker.mts";
 import type { League } from "../franchise/types.mts";
@@ -11,7 +11,41 @@ import { openClub, openGame, openPlayer } from "./store";
 import { useReducedMotion } from "./motion";
 
 /** Pixels a second. Slow enough to read a line before it leaves. */
-const speed = 38;
+const speedKey = "project-chayka-ticker-speed";
+const speedEvent = "chayka-ticker-speed";
+function speedSetting() {
+  try {
+    const n = Number(localStorage.getItem(speedKey));
+    return n === 10 || n === 26 ? n : 16;
+  } catch {
+    return 16;
+  }
+}
+export function TickerSpeed() {
+  const [speed, setSpeed] = useState<number>(speedSetting);
+  return (
+    <label className="fx-pick fx-ticker-setting">
+      News ticker speed
+      <select
+        value={speed}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          setSpeed(n);
+          try {
+            localStorage.setItem(speedKey, String(n));
+          } catch {
+            /* Only for this session. */
+          }
+          window.dispatchEvent(new CustomEvent(speedEvent, { detail: n }));
+        }}
+      >
+        <option value={10}>Slow</option>
+        <option value={16}>Standard</option>
+        <option value={26}>Fast</option>
+      </select>
+    </label>
+  );
+}
 const key = "project-chayka-ticker";
 const wantsMotion = () => {
   try {
@@ -37,15 +71,65 @@ export function Ticker({ l, busy }: { l: League; busy: boolean }) {
     : moving
       ? "Stop the ticker"
       : "Start the ticker";
-  const [width, setWidth] = useState(0);
+  const [speed, setSpeed] = useState<number>(speedSetting);
   const strip = useRef<HTMLDivElement>(null);
+  const [loops, setLoops] = useState(false);
   useLayoutEffect(() => {
-    const el = strip.current;
-    if (!el) return;
-    const watch = new ResizeObserver(() => setWidth(el.offsetWidth));
+    const change = (e: Event) => setSpeed((e as CustomEvent<number>).detail);
+    window.addEventListener(speedEvent, change);
+    return () => window.removeEventListener(speedEvent, change);
+  }, []);
+  useLayoutEffect(() => {
+    const el = strip.current,
+      view = el?.parentElement?.parentElement;
+    if (!el || !view) return;
+    const watch = new ResizeObserver(() => setLoops(el.offsetWidth > view.clientWidth));
     watch.observe(el);
+    watch.observe(view);
     return () => watch.disconnect();
   }, [sections.length > 0]);
+  // Keep the distance already read when the viewport or the speed changes.
+  useLayoutEffect(() => {
+    const el = strip.current,
+      run = el?.parentElement,
+      view = run?.parentElement;
+    if (!el || !run || !view || !moving || !loops) return;
+    let animation: Animation | undefined;
+    const stop = () => {
+      if (!animation) return;
+      const offset = (Number(animation.currentTime ?? 0) * speed) / 1000;
+      animation.cancel();
+      animation = undefined;
+      view.scrollLeft = (view.scrollLeft + offset) % Math.max(1, el.getBoundingClientRect().width);
+    };
+    const start = () => {
+      stop();
+      const width = el.getBoundingClientRect().width;
+      if (!width) return;
+      const offset = view.scrollLeft;
+      view.scrollLeft = 0;
+      animation = run.animate(
+        [{ transform: "translateX(0)" }, { transform: "translateX(-" + width + "px)" }],
+        { duration: (1000 * width) / speed, iterations: Infinity },
+      );
+      animation.currentTime = (offset * 1000) / speed;
+      sync();
+    };
+    function sync() {
+      if (view?.matches(":hover") || view?.contains(document.activeElement)) animation?.pause();
+      else animation?.play();
+    }
+    const watch = new ResizeObserver(start);
+    watch.observe(el);
+    start();
+    const events = ["mouseenter", "mouseleave", "focusin", "focusout"];
+    for (const event of events) view.addEventListener(event, sync);
+    return () => {
+      watch.disconnect();
+      for (const event of events) view.removeEventListener(event, sync);
+      stop();
+    };
+  }, [moving, speed, loops, l.date, l.phase, sections.length > 0]);
   if (!sections.length) return null;
   const toggle = () => {
     setMoving(!wantsMoving);
@@ -67,16 +151,12 @@ export function Ticker({ l, busy }: { l: League; busy: boolean }) {
         {moving ? <Pause size={14} /> : <Play size={14} />}
       </button>
       <div className="fx-ticker-window" data-moving={moving || undefined}>
-        <div
-          className="fx-ticker-run"
-          key={l.date + l.phase}
-          style={{ "--time": Math.max(20, width / speed) + "s" } as CSSProperties}
-        >
+        <div className="fx-ticker-run" key={l.date + l.phase}>
           <div ref={strip}>
             <Strip l={l} sections={sections} />
           </div>
           {/* The second copy follows the first, so the band has no gap. */}
-          {moving && (
+          {loops && !reduced && (
             <div aria-hidden="true" inert>
               <Strip l={l} sections={sections} copy />
             </div>

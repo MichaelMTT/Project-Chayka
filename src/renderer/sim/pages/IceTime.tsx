@@ -160,6 +160,7 @@ export function IceTime({
           </div>
         </Panel>
         <Panel label="Minutes of every skater">
+          <p className="fx-muted">— follows the team split. Highlighted minutes override it.</p>
           <table className="fx-table mx-instructions fx-spread">
             <thead>
               <tr>
@@ -206,8 +207,8 @@ export function IceTime({
                           }
                         >
                           {instructionChoices[k].map((v) => (
-                            <option key={v} value={v}>
-                              {v === "Team default" ? "Normal" : v}
+                            <option key={v} value={v} aria-label={v} title={v}>
+                              {v === "Team default" ? "—" : v}
                             </option>
                           ))}
                         </select>
@@ -312,7 +313,8 @@ function MinutesAdvice({ l }: { l: League }) {
           {review && (
             <footer>
               <span>
-                Resets recent averages. The order stays until you change it. Choose Normal to undo.
+                Resets recent averages. The order stays until you change it. Choose Team default to
+                reset.
               </span>
               <button
                 className="primary"

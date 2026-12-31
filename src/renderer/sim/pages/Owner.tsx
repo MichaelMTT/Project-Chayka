@@ -55,9 +55,12 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
       <Grid cols="minmax(16rem,1fr) minmax(0,2.4fr)">
         <Panel title="Trust in you">
           <div className="fx-fill fx-trustbox">
-            <div className="fx-trust">
+            <div className="fx-trust" data-urgent={o.trust < 25 || undefined}>
               <Ring value={o.trust} text={String(o.trust)} label="Trust" />
-              <strong>{trustText(o.trust)}</strong>
+              <strong>
+                {o.trust < 25 ? "⚠ " : ""}
+                {trustText(o.trust)}
+              </strong>
               <span className="fx-muted">{o.trust} of 100</span>
             </div>
             <h3>

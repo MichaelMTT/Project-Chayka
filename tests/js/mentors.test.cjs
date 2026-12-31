@@ -139,7 +139,7 @@ test("develop without mentors preserves the entire career and RNG from main", as
         // Two pages were renamed since. Only these sentences of the news changed.
         // The AHL season has another shape and length since schema 15, so it is left out.
         JSON.stringify({ ...l, schema: 11, affiliate: undefined })
-          .replaceAll("on the Coaching page, under Captains", "on the Roster page, under Leaders")
+          .replaceAll("in Lines & Systems under Captains", "on the Roster page, under Leaders")
           .replaceAll(
             "Review the agreement in the Front office",
             "Review the agreement on the Owner page",

@@ -195,6 +195,12 @@ function Message({ l, n }: { l: League; n: News }) {
         <p>
           <Linked l={l} text={n.body} players={players} clubs={clubs} />
         </p>
+        {n.kind === "Injury" && main?.status === "minors" && main.clubId === l.user && (
+          <div className="fx-actions">
+            <button onClick={() => openPage("Roster", "Injuries", "AHL")}>AHL injury report</button>
+            <button onClick={() => openPage("Coaching", "Lines", "AHL")}>AHL lines</button>
+          </div>
+        )}
         {asks && <Answer key={asks.id} l={l} q={asks} />}
         {n.kind === "Injury" && main && <AbsencePlan l={l} p={main} />}
         {(about.kind !== "player" || about.id !== main?.id) && (

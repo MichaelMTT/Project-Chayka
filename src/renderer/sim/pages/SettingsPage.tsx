@@ -1,3 +1,4 @@
+import { TickerSpeed } from "../ui/Ticker";
 import { useLayoutEffect, useRef, useState } from "react";
 import { engine } from "../engine/registry.mts";
 import { money, seasonLabel } from "../franchise/core.mts";
@@ -58,6 +59,7 @@ function AppSettings() {
           Reduces menu animation and pauses the league ticker. The game also follows your system’s
           reduced motion preference.
         </p>
+        <TickerSpeed />
         <h3>After simulating</h3>
         <label className="fx-check">
           <input type="checkbox" checked={recaps} onChange={(e) => showRecaps(e.target.checked)} />
@@ -87,7 +89,7 @@ function AppSettings() {
             ["+, −", "Faster or slower"],
             ["C", "Next camera"],
             ["N", "Player names"],
-            ["H", "Next highlight"],
+            ["H", "Next moment"],
           ].map(([k, v]) => (
             <div key={k}>
               <dt>{v}</dt>

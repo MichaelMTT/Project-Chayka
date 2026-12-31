@@ -1095,17 +1095,6 @@ ol.fx-fit {
 .fx-ticker-run {
   width: max-content;
 }
-[data-moving] > .fx-ticker-run {
-  animation: fx-ticker var(--time) linear infinite;
-}
-.fx-ticker-window:is(:hover, :focus-within) > .fx-ticker-run {
-  animation-play-state: paused;
-}
-@keyframes fx-ticker {
-  to {
-    transform: translateX(-50%);
-  }
-}
 .fx-ticker section {
   margin: 0;
   padding: 0;

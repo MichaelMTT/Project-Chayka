@@ -48,7 +48,7 @@ export function Players({ l }: { l: League }) {
             <span className="fx-muted">
               {l.level
                 ? `Affiliate of the ${clubName(clubOf(main, id))}`
-                : `${club.plan}. ${money(cap.space)} cap space`}
+                : `Team direction: ${club.plan} · ${money(cap.space)} cap space`}
             </span>
           </span>
           {coach && !l.level && (

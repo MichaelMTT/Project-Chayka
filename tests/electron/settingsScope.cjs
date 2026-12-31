@@ -56,7 +56,7 @@ smoke.play = async (win) => {
       panel().scrollHeight <= panel().clientHeight + 1;
     window.verifyApp = () => {
       const text = panel().innerText;
-      if (!["Display", "Show a recap", "Artwork", ${JSON.stringify(withArt ? "Test art" : "Choose folder")}, "Controls", "Next highlight"].every(
+      if (!["Display", "Show a recap", "Artwork", ${JSON.stringify(withArt ? "Test art" : "Choose folder")}, "Controls", "Next moment"].every(
         (word) => text.includes(word)
       ) || text.includes("Commissioner tools") || !fits()) throw Error(text);
     };

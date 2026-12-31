@@ -118,7 +118,7 @@ export function Leaders({ l }: { l: League }) {
     );
   };
   return (
-    <Grid cols="minmax(0,3fr) minmax(16rem,1fr)" className="fx-room">
+    <Grid cols="minmax(0,3fr) minmax(16rem,1fr)" className="fx-room fx-captains">
       <Table
         wide
         label="Leaders"
