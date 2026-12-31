@@ -39,6 +39,7 @@ export function Confirmation({ request }: { request: Ask & { origin: HTMLElement
       <button
         ref={confirm}
         onClick={async () => {
+          if (useFranchise.getState().ask !== request) return;
           dismiss();
           try {
             await request.run();

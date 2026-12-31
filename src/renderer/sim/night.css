@@ -3241,3 +3241,17 @@ html[data-match="yes"] #root > .fx-message:not(dialog) {
   min-height: 9.5rem;
   flex: none;
 }
+
+#root > dialog.fx-message[open] {
+  flex-wrap: wrap;
+  max-height: 85vh;
+  overflow: auto;
+  width: min(36rem, 90vw);
+  padding: 1.25rem;
+}
+#root > dialog.fx-message > span {
+  flex: 1 1 100%;
+  white-space: pre-line;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}

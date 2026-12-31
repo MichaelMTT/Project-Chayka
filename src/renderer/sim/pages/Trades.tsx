@@ -1,3 +1,4 @@
+import { reviewTrade } from "../ui/tradeReview";
 import { reviewOffer } from "../franchise/offerReview.mts";
 import { offersForClub } from "../franchise/agenda.mts";
 import { useLayoutEffect, useMemo, useState, useRef } from "react";
@@ -629,17 +630,19 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             <button
               className="primary"
               disabled={!verdict.ok}
-              onClick={() => {
-                const awaitingClearance = Object.entries(clean.moves ?? {}).some(
-                  ([id, to]) => to === "minors" && needsWaivers(l, l.players[id]),
-                );
-                const note = awaitingClearance
-                  ? "Trade completed. AHL assignments are pending for players on waivers."
-                  : "Trade completed.";
-                if (act((x) => trade(x, clean), note)) onChange(freshDeal(l, clean.clubs[1]));
-              }}
+              onClick={(e) =>
+                reviewTrade(l, clean, e.currentTarget, () => {
+                  const awaitingClearance = Object.entries(clean.moves ?? {}).some(
+                    ([id, to]) => to === "minors" && needsWaivers(l, l.players[id]),
+                  );
+                  const note = awaitingClearance
+                    ? "Trade completed. AHL assignments are pending for players on waivers."
+                    : "Trade completed.";
+                  if (act((x) => trade(x, clean), note)) onChange(freshDeal(l, clean.clubs[1]));
+                })
+              }
             >
-              Complete trade
+              Review trade
             </button>
             <button
               disabled={!some || verdict.ok || verdict.problems.length > 0}
@@ -1002,7 +1005,11 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
                 <button
                   className="primary"
                   disabled={v.problems.length > 0}
-                  onClick={() => act((x) => answer(x, "accept"), "Trade completed.")}
+                  onClick={(e) =>
+                    reviewTrade(l, d, e.currentTarget, () =>
+                      act((x) => answer(x, "accept"), "Trade completed. See Trade history."),
+                    )
+                  }
                 >
                   Accept
                 </button>

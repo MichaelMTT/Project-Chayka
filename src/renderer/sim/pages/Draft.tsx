@@ -8,7 +8,14 @@ import { ClubCell } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Badge } from "../ui/PlayerCard";
 import { Empty, Pick, Tabs } from "../ui/parts";
-import { act, celebrate, useFranchise, openPage, openPlayerFromButton, useTab } from "../ui/store";
+import {
+  askFirst,
+  act,
+  celebrate,
+  openPage,
+  openPlayerFromButton,
+  useTab,
+} from "../ui/store";
 import { byClub } from "../franchise/filters.mts";
 import { FilterBar, NoneLeft, useFilter } from "../ui/Filters";
 import { Table } from "../ui/Table";
@@ -48,10 +55,27 @@ function Live({ l, clock }: { l: League; clock: Turn }) {
     <button
       className="primary"
       aria-label={`Draft ${r.p.name}`}
-      onClick={() => {
-        act((x) => draftPlayer(x, r.p.id));
-        if (!useFranchise.getState().error) celebrate({ kind: "pick", id: r.p.id });
-      }}
+      onClick={(e) =>
+        askFirst(
+          {
+            text:
+              "Round " +
+              clock.round +
+              " • Pick " +
+              clock.overall +
+              "\nSelect " +
+              r.p.name +
+              " (" +
+              r.p.position +
+              ")? This pick cannot be undone.",
+            yes: "Draft " + r.p.name,
+            run: () => {
+              if (act((x) => draftPlayer(x, r.p.id))) celebrate({ kind: "pick", id: r.p.id });
+            },
+          },
+          e.currentTarget,
+        )
+      }
     >
       Draft
     </button>
