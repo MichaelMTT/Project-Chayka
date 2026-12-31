@@ -1,5 +1,10 @@
 import { additions, birthdays, opening } from "./opening2026.mts";
-import { additionsDec30, openingAffiliateRate, openingAssignment } from "./openingRefresh2026.mts";
+import {
+  additionsDec30,
+  openingAffiliateRate,
+  openingAssignment,
+  skipOpeningDepth,
+} from "./openingRefresh2026.mts";
 import { openingExtensions } from "./openingExtensions2026.mts";
 import { localRatings, type LocalRatings } from "./localRatings.mts";
 import { clubName } from "./core.mts";
@@ -27,6 +32,8 @@ export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "
 export type OpeningPlayer = Identity & {
   assignment?: "club" | "minors";
   minorSalary?: number;
+  /** First signed entry season for waiver eligibility, including slide years. */
+  entrySeason?: number;
   openingShare?: { club: string; amount: number };
   extension?: { startSeason: number; capHit: number; years: number };
   alternate?: Position;
@@ -168,6 +175,8 @@ export function artFrom(t: Tables): Art {
     const { club, ...facts } = data;
     const dest = current.get(club);
     if (!dest) return;
+    matched.add(key);
+    if (skipOpeningDepth(key, club, facts.salary)) return;
     const birth = birthdays[id] ?? bio.birth;
     const face = faceOf(art, bio);
     if (face && birth !== bio.birth) remember(plain(bio.name) + birth, face);
@@ -182,7 +191,6 @@ export function artFrom(t: Tables): Art {
       ...(minorSalary && { minorSalary }),
       ...(extension?.club === club && { extension }),
     });
-    matched.add(key);
   };
   const seen = new Set<string>();
   const rostered = new Set<string>();

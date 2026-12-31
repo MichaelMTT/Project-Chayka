@@ -63,6 +63,33 @@ test("December assignment changes join the original id, birth and organization o
   assert.ok(partial.freeAgents.some((p) => p.name === "Cal Petersen" && p.birth === "1994-10-19"));
 });
 
+test("The complete overlay keeps the original identity gate and skips unsupported NHL contracts", async () => {
+  const { x, tables } = await setup();
+  const depth = [...x.opening].filter(([key, row]) =>
+    x.skipOpeningDepth(key, row.club, row.salary),
+  );
+  assert.equal(depth.length, 34);
+  const art = x.artFrom(tables);
+  const candidates = [...art.teams.values()].flatMap((team) => team.current);
+  assert.equal(candidates.length, 1531);
+  assert.equal(candidates.filter((p) => p.salary > 0).length, 1320);
+  for (const [key, row] of depth) {
+    assert.equal(row.salary, 0);
+    assert.equal(x.skipOpeningDepth(key, row.club, 850000), false);
+    assert.equal(x.skipOpeningDepth(key, "OTHER", 0), false);
+    assert.equal(x.skipOpeningDepth(key + "0", row.club, 0), false);
+    const name = "Player " + key.split("-")[0];
+    assert.ok(!candidates.some((p) => p.name === name), key);
+    assert.ok(!art.freeAgents.some((p) => p.name === name), key);
+  }
+  // Even an excluded player is required to identify the correct snapshot.
+  const incomplete = x.artFrom({
+    ...tables,
+    players: tables.players.replace("13611,1998-10-16", "13611,1998-10-15"),
+  });
+  assert.ok([...incomplete.teams.values()].every((t) => !t.current));
+});
+
 test("supplied careers apply the last known assignment, preserve active and future pay and do not replay moves at load", async () => {
   const { x, tables } = await setup();
   const art = x.artFrom(tables);
@@ -94,8 +121,13 @@ test("supplied careers apply the last known assignment, preserve active and futu
       assert.equal(p.contract.salary, a.salary);
       assert.equal(p.contract.minorSalary, a.minorSalary);
       assert.equal(p.contract.years, a.years);
-      assert.equal(p.contract.entry, club !== "DAL");
-      assert.equal(p.openingRookie, club === "DAL" ? undefined : 2026);
+      assert.equal(p.contract.entry, a.entrySeason !== undefined);
+      assert.equal(p.entrySeason, undefined);
+      if (a.entrySeason) {
+        assert.equal(p.firstDeal.season, a.entrySeason);
+        assert.equal(x.needsWaivers(l, p), false);
+      }
+      assert.equal(p.openingRookie, a.rookieEligible ? 2026 : undefined);
       assert.equal(p.contract.next, undefined);
     }
     assert.ok(
@@ -103,6 +135,27 @@ test("supplied careers apply the last known assignment, preserve active and futu
         (p) => p.name === "Cal Petersen" && p.birth === "1997-10-19" && p.status === "free",
       ),
     );
+    for (const [name, club, hit, minor, years, first] of [
+      ["Jack Anderson", "DAL", 1050000, 85000, 2, 2026],
+      ["Christian Fitzgerald", "DAL", 952500, 85000, 1, 2026],
+      ["Emil Hemming", "DAL", 941667, 85000, 3, 2024],
+      ["Angus MacDonell", "DAL", 950000, 82500, 2, 2025],
+      ["Aram Minnetian", "DAL", 1075000, 82500, 3, 2026],
+      ["Matthew Andonovski", "OTT", 924166, 82500, 2, 2024],
+      ["Blake Montgomery", "OTT", 1075000, 85000, 3, 2026],
+      ["Hoyt Stanley", "OTT", 1075000, 82500, 3, 2026],
+      ["Kashawn Aitcheson", "NYI", 1075000, 85000, 3, 2026],
+      ["Cole Eiserman", "NYI", 1075000, 85000, 3, 2026],
+      ["Attilio Biasca", "BOS", 980000, 85000, 2, 2026],
+    ]) {
+      const p = people.find((p) => p.name === name);
+      assert.equal(x.clubOf(l, p.clubId).short, club, name);
+      assert.equal(p.status, "minors", name);
+      assert.equal(p.contract.openingHit, hit, name);
+      assert.equal(p.contract.minorSalary, minor, name);
+      assert.equal(p.contract.years, years, name);
+      assert.equal(p.firstDeal.season, first, name);
+    }
     const meier = verify("Player 11879", "1996-10-08", "NJD", "club");
     assert.equal(x.hit(meier), 8_800_000);
     assert.equal(meier.contract.years, 5);
@@ -128,6 +181,11 @@ test("supplied careers apply the last known assignment, preserve active and futu
     }
     assert.equal(rates.size, 0);
     for (const club of l.clubs) {
+      if (["DAL", "OTT", "NYI", "WSH"].includes(club.short))
+        assert.ok(
+          people.filter((p) => p.clubId === club.id).every((p) => p.contract?.openingHit > 0),
+          club.short,
+        );
       assert.equal(x.roster(l, club.id).length, l.config.roster, club.short);
       assert.ok(x.payroll(l, club.id).contracts <= 50, club.short);
       for (const where of ["club", "minors"]) {
