@@ -663,7 +663,14 @@ export function createLeague(
       );
     else fixNumbers(l, organization);
   }
-  for (let i = 0; i < config.clubs * 3; i++) {
+  const register = current && real![0].marketRows;
+  const imported = new Set(freeAgents.map((p) => plain(p.name) + p.birth));
+  if (register && [...register.verified, ...register.assumed].every((id) => imported.has(id)))
+    l.openingMarket = register;
+  const coverage = l.openingMarket
+    ? l.openingMarket.assumed.length + l.openingMarket.verified.length
+    : 0;
+  for (let i = 0; i < config.clubs * 3 - coverage; i++) {
     const p = makePlayer(
       l,
       pick(l, ["C", "LW", "RW", "LD", "RD", "G"] as Position[]),

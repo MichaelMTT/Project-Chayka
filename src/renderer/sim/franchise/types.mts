@@ -666,6 +666,12 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
+  openingMarket?: {
+    rows: number;
+    held: { reason: string; name: string; source: string }[];
+    assumed: string[];
+    verified: string[];
+  };
   schema: 18;
   /** Only in the view of the AHL that affiliate.mts makes. Never saved. */
   level?: "AHL";

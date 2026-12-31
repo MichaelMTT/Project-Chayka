@@ -1667,3 +1667,36 @@ body:has(.fx-lottery) #root > .fx-ticker {
     display: inline-grid;
   }
 }
+
+.fx-opening-register {
+  margin: auto;
+  width: min(36rem, 90vw);
+  max-height: 80vh;
+  padding: 1.3rem;
+  color: inherit;
+  background: #121f30;
+  border: 1px solid #546980;
+  border-radius: 1rem;
+  overflow: auto;
+}
+.fx-opening-register::backdrop {
+  background: #02060bbf;
+}
+.fx-opening-register form {
+  position: sticky;
+  top: -1.3rem;
+  padding: 1rem 0;
+  background: #121f30;
+}
+.fx-opening-register form button {
+  float: right;
+}
+.fx-opening-register summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+  font-weight: 700;
+}
+.fx-opening-register details div {
+  padding: 0.22rem 0.6rem;
+  overflow-wrap: anywhere;
+}

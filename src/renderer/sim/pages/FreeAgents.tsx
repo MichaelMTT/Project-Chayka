@@ -1,3 +1,4 @@
+import { plain } from "../franchise/art.mts";
 import { Linked } from "./Inbox";
 import { nameIndex, peopleIn } from "../franchise/transactions.mts";
 import { clubOf, money, overall, roster, shortDate } from "../franchise/core.mts";
@@ -157,7 +158,27 @@ function Everyone({ l }: { l: League }) {
             label: "Player source",
             any: "All sources",
             choices: [
-              { id: "real", name: "Real players", fits: (r) => !!r.p.real },
+              {
+                id: "real",
+                name: l.openingMarket ? "Imported players" : "Real players",
+                fits: (r) => !!r.p.real,
+              },
+              ...(l.openingMarket
+                ? [
+                    {
+                      id: "snapshot",
+                      name: "Unassigned at import",
+                      fits: ({ p }: R) =>
+                        !!p.real && l.openingMarket!.assumed.includes(plain(p.name) + p.birth),
+                    },
+                    {
+                      id: "verified",
+                      name: "Verified at import",
+                      fits: ({ p }: R) =>
+                        !!p.real && l.openingMarket!.verified.includes(plain(p.name) + p.birth),
+                    },
+                  ]
+                : []),
               { id: "generated", name: "Generated players", fits: (r) => !r.p.real },
             ],
           },

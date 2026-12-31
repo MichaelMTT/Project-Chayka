@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { plain } from "../franchise/art.mts";
 import {
   ageOf,
   clubName,
@@ -22,6 +24,48 @@ import { Badge } from "../ui/PlayerCard";
 import { Crest, Empty, Rating } from "../ui/parts";
 import { moveOn, openPlayer, useFranchise, useTab } from "../ui/store";
 
+function sourceLabel(l: League, p: Player) {
+  if (!p.real) return "Generated player";
+  return l.openingMarket?.assumed.includes(plain(p.name) + p.birth)
+    ? "Unassigned in export"
+    : "Real player";
+}
+function Snapshot({ info }: { info: NonNullable<League["openingMarket"]> }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button onClick={() => dialog.current?.showModal()}>Opening pool ({info.rows})</button>
+      <dialog className="fx-opening-register" aria-labelledby="opening-rows" ref={dialog}>
+        <form method="dialog">
+          <button>Close</button>
+          <h2 id="opening-rows">Opening pool</h2>
+        </form>
+        <p>December 30, 2026 roster · {info.rows} unassigned records</p>
+        <p>
+          {info.verified.length} verified free agents and {info.assumed.length} players available by
+          roster assumption. An empty team field does not verify real-world contract status. Offers
+          and ratings without source data are estimates.
+        </p>
+        <h3>Unavailable at the start ({info.held.length})</h3>
+        {Array.from(new Set(info.held.map((x) => x.reason))).map((reason) => {
+          const rows = info.held.filter((x) => x.reason === reason);
+          return (
+            <details key={reason}>
+              <summary>
+                {reason} ({rows.length})
+              </summary>
+              {rows.map((x, i) => (
+                <div key={i}>
+                  {x.name} · ID {x.source}
+                </div>
+              ))}
+            </details>
+          );
+        })}
+      </dialog>
+    </>
+  );
+}
 const groups = [
   ["Centres", "C"],
   ["Wingers", "W"],
@@ -67,12 +111,14 @@ export function FreeAgency({ l }: { l: League }) {
                 "Imported identities with estimated contract demands"
               ) : (
                 <>
-                  {real.length} real &middot; {available.length - real.length} generated
+                  {real.length} {l.openingMarket ? "imported" : "real"} &middot;{" "}
+                  {available.length - real.length} generated
                 </>
               )}
             </small>
           </div>
-          {real.length > 0 && (
+          {l.openingMarket && <Snapshot info={l.openingMarket} />}
+          {real.length > 0 && available.length > real.length && (
             <button onClick={() => setSource(filtered ? "all" : "real")}>
               {filtered ? "Show all" : "Real players"} ({filtered ? available.length : real.length})
             </button>
@@ -160,7 +206,7 @@ function Star({ l, p }: { l: League; p: Player }) {
       p={p}
       // The light is already the user's: this is who they could be here.
       clubId={rival?.clubId ?? l.user}
-      label={p.real ? "Real player" : "Generated player"}
+      label={sourceLabel(l, p)}
       title={
         <button className="fx-name" onClick={() => openPlayer(p.id)}>
           {p.name}
@@ -168,8 +214,8 @@ function Star({ l, p }: { l: League; p: Player }) {
       }
     >
       <p>
-        {p.real ? "Real player" : "Generated player"} &middot; {listedPositions(p)}, age{" "}
-        {ageOf(l, p)}. Looks for {wants.join(" and ")}.
+        {sourceLabel(l, p)} &middot; {listedPositions(p)}, age {ageOf(l, p)}. Looks for{" "}
+        {wants.join(" and ")}.
       </p>
       <Figures
         rows={[
