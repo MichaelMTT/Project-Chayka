@@ -1,5 +1,12 @@
 # Development status
 
+## JSIM · Player transactions (#287)
+
+From v1.0.1, the profile reads current and archived receipts plus ID-backed trade reports and draft records. It writes no history. Retirement status and current overseas placement are shown at the precision available. Text-only names cannot establish identity.
+
+A disposable v1.0.0 career upgraded from schema 15 to 18 and retained its one attributable trade through reload. Run the focused playerTransactions tests in tests/js and tests/electron after building. Before #288, agree with core how to identify CPU pick transfers and substitutions beyond the saved user reports in pastTrades.mts. Integration remains open on #292.
+
+
 ## Fictional draft portraits
 
 On the isolated prospect branch, new draft classes store a face version and reuse the existing GM studio. Players without the marker keep the previous appearance rules. Scout rankings and mock drafts request visible thumbnails. Pro scouting uses the same real-photo fallback as the player card.
