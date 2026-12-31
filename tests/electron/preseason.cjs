@@ -57,6 +57,40 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
     assert.equal(await run("return date()"), "2026-09-16");
     if (folder) assert(await run('return document.body.innerText.includes("Bruins")'));
     await photo("Training-camp");
+    if (folder && process.argv.includes("--opening-market")) {
+      const expected = ["Austin Watson", "James Van Riemsdyk", "Jonathan Drouin", "Travis Hamonic"];
+      await run('await press("Free Agents & Waivers");await until(()=>button("Real players (4)"))');
+      assert.match(
+        await run('return document.querySelector(".fx-frenzy-board header").innerText'),
+        /4 real.*96 generated/,
+      );
+      const names = await run(
+        'await press("Real players (4)");await until(()=>button("Show all (100)"));return [...document.querySelectorAll(".fx-frenzy-board li strong")].map(b=>b.title).sort()',
+      );
+      assert.deepEqual(names, expected);
+      await run(
+        'await press("Save");await until(()=>document.body.innerText.includes("Career saved."))',
+      );
+      const saved = await run(`return new Promise((resolve,reject)=>{
+        const db=indexedDB.open("project-chayka",1);
+        db.onerror=()=>reject(db.error);
+        db.onsuccess=()=>{
+          const req=db.result.transaction("careers").objectStore("careers").getAll();
+          req.onerror=()=>reject(req.error);
+          req.onsuccess=()=>{
+            const all=Object.values(req.result[0].players);
+            db.result.close();
+            const free=all.filter(p=>p.status==="free");
+            const imported=free.filter(p=>p.real);
+            resolve([free.length,imported.map(p=>p.name).sort(),imported.every(p=>!p.contract&&!p.clubId&&!p.ahlDeal&&all.filter(q=>q.birth===p.birth&&q.name===p.name).length===1)]);
+          };
+        };
+      })`);
+      assert.deepEqual(saved, [100, expected, true]);
+      console.log(
+        "Opening market saved with four distinct unsigned imports and 96 generated players",
+      );
+    }
     await run(`
       await press("Roster");
       await until(()=>document.querySelector('button[title="Assign to AHL. Waivers required"]'));
