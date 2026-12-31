@@ -1,5 +1,5 @@
 import { additions, birthdays, opening } from "./opening2026.mts";
-import { additionsDec30, openingAssignment } from "./openingRefresh2026.mts";
+import { additionsDec30, openingAffiliateRate, openingAssignment } from "./openingRefresh2026.mts";
 import { openingExtensions } from "./openingExtensions2026.mts";
 import { localRatings, type LocalRatings } from "./localRatings.mts";
 import { clubName } from "./core.mts";
@@ -173,11 +173,13 @@ export function artFrom(t: Tables): Art {
     if (face && birth !== bio.birth) remember(plain(bio.name) + birth, face);
     const extension = extensions.get(key);
     const assignment = openingAssignment(key, club);
+    const minorSalary = openingAffiliateRate(key, club, facts.years);
     dest.push({
       ...bio,
       ...facts,
       birth,
       ...(assignment && { assignment, depth: assignment === "club" ? 0 : 2 }),
+      ...(minorSalary && { minorSalary }),
       ...(extension?.club === club && { extension }),
     });
     matched.add(key);

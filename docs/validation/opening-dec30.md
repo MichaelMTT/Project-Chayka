@@ -53,6 +53,24 @@ The first three counts are base candidates, base known cap hits and future exten
 | [WSH](https://www.nhl.com/capitals/news/) | 56 | 44 | 3 | 0 | 0 | — |
 | Total | 1551 | 1306 | 40 | 15 | 16 | 31 final destinations |
 
+## Contract evidence review
+
+The [40 recorded extensions](../../src/renderer/sim/franchise/openingExtensions2026.mts) match the signing clubs and terms in the linked announcements. PuckPedia signing records agree on all 40 signing dates and cap hits. The ending season minus the term plus one gives 2027–28 in every case. Use the date of signing, which can differ from the date a club publishes the news. No additional contiguous extension was established for December 28–30.
+
+Seven records with extensions have AHL source rows. These annual amounts belong only to 2026–27. The six lower rates apply to new complete supplied starts. None is carried forward to an extension.
+
+| Player and current terms | AHL rate (USD) |
+| --- | ---: |
+| [Tristan Luneau](https://puckpedia.com/signing/8588) | 82,500 |
+| [Sandis Vilmanis](https://puckpedia.com/player/sandis-vilmanis/contracts) | 82,500 |
+| [Zach Metsa](https://puckpedia.com/player/zach-metsa/contracts) | 300,000 |
+| [Artem Duda](https://puckpedia.com/signing/9255) | 82,500 |
+| [Jared Wright](https://puckpedia.com/signing/9629) | 82,500 |
+| [Alex Gagne](https://puckpedia.com/signing/10093) | 85,000 |
+| [Jack St. Ivany](https://puckpedia.com/signing/8860) | 850,000 |
+
+St. Ivany already receives the full amount. For Wright, [CapWages](https://capwages.com/players/jared-wright) shows the existing $942,500 current cap charge while [PuckPedia](https://puckpedia.com/signing/9629) shows a $905,000 cap hit and $942,500 cash. Both show $82,500 in the minors. Leave the disputed NHL amount unchanged. [Duda's extension](https://www.nhl.com/news/utah-signs-defenseman-artem-duda-to-two-year-extension-release-10-23-26) changes from two-way to one-way. The game has no annual pay-structure schedule for a single extension. No flat future affiliate rate was inferred.
+
 ## Repeat the refresh
 
 1. Check the dates since this cutoff, overlapping the previous day. Record recalls, returns, effective contract seasons and conflicting reports against club and affiliate notices. A placement on waivers or absence from a roster alone never establishes a change of club.

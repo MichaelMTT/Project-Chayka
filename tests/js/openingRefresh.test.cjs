@@ -51,6 +51,9 @@ test("December assignment changes join the original id, birth and organization o
     assert.equal(x.openingAssignment(key, "UNKNOWN"), undefined);
     assert.equal(x.openingAssignment(key + "1", club), undefined);
   }
+  assert.equal(x.openingAffiliateRate("27883-1998-10-19", "BUF", 2), undefined);
+  assert.equal(x.openingAffiliateRate("27883-1998-10-19", "LA", 1), undefined);
+  assert.equal(x.openingAffiliateRate("27883-1998-10-18", "BUF", 1), undefined);
   // A missing original identity must still disable the entire overlay.
   const partial = x.artFrom({
     ...tables,
@@ -103,12 +106,27 @@ test("supplied careers apply the last known assignment, preserve active and futu
     const meier = verify("Player 11879", "1996-10-08", "NJD", "club");
     assert.equal(x.hit(meier), 8_800_000);
     assert.equal(meier.contract.years, 5);
+    // These are 2026-27 affiliate rates, never the 2027-28 extension rates.
+    const rates = new Map([
+      ["22549", 82500],
+      ["25482", 82500],
+      ["27883", 300000],
+      ["29694", 82500],
+      ["31151", 82500],
+      ["31439", 85000],
+    ]);
     for (const deal of x.openingExtensions) {
       const p = people.find((p) => p.name === "Player " + deal.id);
       assert.equal(p.contract.salary, x.opening.get(deal.id + "-" + deal.birth).salary);
+      if (rates.has(deal.id)) {
+        assert.equal(p.contract.minorSalary, rates.get(deal.id), deal.id);
+        assert.equal(p.minorSalary, undefined);
+        rates.delete(deal.id);
+      }
       assert.deepEqual(p.contract.next, { years: deal.years, salary: deal.capHit });
       assert.equal(l.season + p.contract.years, deal.startSeason);
     }
+    assert.equal(rates.size, 0);
     for (const club of l.clubs) {
       assert.equal(x.roster(l, club.id).length, l.config.roster, club.short);
       assert.ok(x.payroll(l, club.id).contracts <= 50, club.short);
@@ -131,6 +149,9 @@ test("supplied careers apply the last known assignment, preserve active and futu
       assert.deepEqual(saved.players[p.id].contract, p.contract);
       assert.equal(saved.players[p.id].status, p.status);
     }
+    const metsa = people.find((p) => p.name === "Player 27883");
+    delete metsa.contract.minorSalary;
+    assert.equal(reload().players[metsa.id].contract.minorSalary, undefined);
     meier.contract.salary = 7_000_000;
     assert.equal(reload().players[meier.id].contract.salary, 7_000_000);
   }

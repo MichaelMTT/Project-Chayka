@@ -44,6 +44,21 @@ export function openingAssignment(key: string, club: string) {
   return row && row[2] === club ? row[3] : undefined;
 }
 
+// Annual AHL pay on the last year of the active deal. The extension may have
+// a different structure in each season. Keep these rates off contract.next.
+// Sources in docs/validation/opening-dec30.md.
+const affiliateRates = new Map<string, number>([
+  ["ANA/22549-2004-01-12", 82_500],
+  ["FLA/25482-2004-01-23", 82_500],
+  ["BUF/27883-1998-10-19", 300_000],
+  ["UT/29694-2004-04-08", 82_500],
+  ["LA/31151-2002-11-22", 82_500],
+  ["COL/31439-2002-08-12", 85_000],
+]);
+export function openingAffiliateRate(key: string, club: string, years: number) {
+  return years === 1 ? affiliateRates.get(club + "/" + key) : undefined;
+}
+
 // Already under contract for 2026–27. Cap charge is distinct from cash pay.
 // An extension belongs in openingExtensions2026, joined to the running deal.
 export const additionsDec30: { club: string; player: OpeningPlayer }[] = [
