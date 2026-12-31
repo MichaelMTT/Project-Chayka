@@ -1,0 +1,1 @@
+League → History → Trades now links earlier and later club reports for the same players and draft picks. Follow a pick to its recorded selection and the player’s next saved trade. Links can skip moves outside the club’s archive.
