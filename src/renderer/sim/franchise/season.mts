@@ -15,6 +15,7 @@ import { settleConditions } from "./conditions.mts";
 import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
   addDays,
+  ageOn,
   draftEntryStarts,
   ageOf,
   available,
@@ -106,7 +107,7 @@ import {
   contractLimit,
   sign,
 } from "./market.mts";
-import { fileGame, points, savePct, standings } from "./records.mts";
+import { blank, fileGame, points, savePct, standings } from "./records.mts";
 import { lastCall, restrictedDay, waiting } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { leagueDraft } from "./postseason.mts";
@@ -595,7 +596,7 @@ export type AwardRace = {
   list: { playerId: string; score: number; value: string }[];
 };
 /** Everyone in the running for each award as things are. The playoff award needs a champion. */
-export function awardRaces(l: League, champion?: string): AwardRace[] {
+export function awardRaces(l: League, champion?: string, provisionalGoalies = false): AwardRace[] {
   const table = standings(l);
   const lines = Object.entries(l.stats).map(([id, s]) => ({ p: l.players[id], s }));
   type Entry = (typeof lines)[number];
@@ -615,6 +616,14 @@ export function awardRaces(l: League, champion?: string): AwardRace[] {
   const pointsText = (x: Entry) => points(x.s) + " points";
   const skaters = lines.filter((x) => x.p.position !== "G");
   const enough = l.config.games * 0.4;
+  const goalies = Object.values(l.players).flatMap((p) => {
+    if (p.position !== "G") return [];
+    const s = l.stats[p.id];
+    if (s && s.gp >= enough && savePct(s) !== null) return [{ p, s }];
+    return provisionalGoalies && (s?.gp || (p.status === "club" && p.clubId))
+      ? [{ p, s: s ?? blank(l.season, false, p.clubId!) }]
+      : [];
+  });
   const rankOf = (id: string | null) => {
     const at = table.findIndex((r) => r.clubId === id);
     return at < 0 ? table.length : at;
@@ -638,14 +647,19 @@ export function awardRaces(l: League, champion?: string): AwardRace[] {
     race(
       "Top goalie",
       "save percentage",
-      lines.filter((x) => x.p.position === "G" && x.s.gp >= enough),
+      goalies,
       (x) => savePct(x.s) ?? 0,
-      (x) => (savePct(x.s) ?? 0).toFixed(3).slice(1),
+      ({ s }) => {
+        const pct = savePct(s);
+        if (pct === null) return s.gp ? "No shots faced" : "No games";
+        const value = pct.toFixed(3).replace(/^0/, "");
+        return s.gp < enough ? value + " provisional" : value;
+      },
     ),
     race(
       "Top rookie",
       "points, first season",
-      skaters.filter((x) => !x.p.career.length && ageOf(l, x.p) <= 22),
+      skaters.filter(({ p }) => rookieEligible(l, p)),
       (x) => points(x.s),
       pointsText,
     ),
@@ -673,6 +687,15 @@ export function awardRaces(l: League, champion?: string): AwardRace[] {
       pointsText,
     ),
   ];
+}
+/** Pre-import major-league appearances are unknown unless the roster provides eligibility. */
+function rookieEligible(l: League, p: Player) {
+  if (ageOn(p.birth, `${l.season}-09-15`) > 22 || p.career.some((line) => line.gp > 0))
+    return false;
+  if (!p.real || l.level === "AHL") return true;
+  return (
+    p.openingRookie === l.season || (p.drafted !== null && p.drafted.year > l.config.startYear)
+  );
 }
 /** Who gets the awards as things are */
 export const awardsNow = (l: League, champion?: string) =>
@@ -739,7 +762,16 @@ function pruneDraftViews(l: League) {
 }
 
 /** The contract is over, and with it a wish to be traded. */
-function setFree(p: Player) {
+function setFree(l: League, p: Player) {
+  if (p.clubId) {
+    const rights = p.status === "rights";
+    logMove(
+      l,
+      rights ? "Rights expiry" : "Contract expiry",
+      `${p.name}, ${rights ? "signing rights expired" : "contract expired"}`,
+      p.clubId,
+    );
+  }
   release(p);
   delete p.request;
 }
@@ -789,7 +821,7 @@ function openMarket(l: League) {
     if (p.clubId === l.user) left.push(p.name);
     if (restricted(l, p) && (p.clubId === l.user || quality(p) >= rated.replacement))
       Object.assign(p, { status: "rights", contract: null });
-    else setFree(p);
+    else setFree(l, p);
   }
   retirements(l);
   pruneDraftViews(l);
@@ -829,8 +861,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
     const age = ageOf(l, p),
       ovr = quality(p);
     delete p.abroad;
-    if (p.status === "rights" && !entryDeal(p)) setFree(p);
-    if (p.status === "rights" && age >= 22) setFree(p);
+    if (p.status === "rights" && (!entryDeal(p) || age >= 22)) setFree(l, p);
     // Nobody signed them over the summer, so older players and those short of the level stop.
     const done =
       p.status === "free" &&
@@ -902,7 +933,10 @@ function camp(l: League, clubId: string) {
     // A buyout costs cap for twice the years, so a club with many of them gives players away.
     if (payroll(l, clubId).dead > l.config.cap * mostDead) waive(l, p);
     else if (hit(p) > l.config.minimum * 2) buyOut(l, p);
-    else release(p);
+    else {
+      logMove(l, "Release", `${p.name}, released at training camp`, clubId);
+      release(p);
+    }
   });
 }
 /**
@@ -911,6 +945,7 @@ function camp(l: League, clubId: string) {
  */
 export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
   upkeep(l, clubId);
+  if (l.config.nhlRules && l.waivers.some((w) => w.clubId === clubId && w.date === l.date)) return;
   for (let i = 0; i < 20 && payroll(l, clubId).space < 0; i++) {
     // Someone on the minimum saves nothing, because his replacement costs as much.
     const worst = roster(l, clubId)
@@ -927,7 +962,11 @@ export function fitCap(l: League, clubId: string, shed: (p: Player) => void) {
           hit(b) - worth(quality(b), l.config) - (hit(a) - worth(quality(a), l.config)),
       )[0];
     if (!worst) return;
+    const pending = l.waivers.length;
     shed(worst);
+    // A pending assignment still counts against the cap. Recheck after it settles
+    // rather than waiving the whole roster while waiting for savings.
+    if (l.waivers.length > pending) return;
     upkeep(l, clubId);
   }
 }
@@ -944,7 +983,14 @@ export function waive(l: League, p: Player) {
         c.count < l.config.roster,
     )
     .sort((a, b) => b.space - a.space)[0];
-  if (!to) return release(p);
+  if (!to) {
+    if (l.config.nhlRules) toMinors(l, p);
+    else {
+      logMove(l, "Release", `${p.name}, released after going unclaimed`, from);
+      release(p);
+    }
+    return;
+  }
   p.clubId = to.id;
   p.status = "club";
   logMove(l, "Waivers", `${p.name} claimed from ${clubOf(l, from).short}`, to.id);
@@ -979,7 +1025,7 @@ export function upkeep(l: League, clubId: string) {
   }
 }
 const plays = (p: Player, kind: Kind) => (kind === "C" ? p.position === "C" : kindOf(p) === kind);
-/** Signs the best free player for the minimum, or brings in someone from a lower league. */
+/** Fills an emergency vacancy within the budget or brings in someone from a lower league. */
 export function signSomeone(
   l: League,
   clubId: string,
@@ -992,6 +1038,9 @@ export function signSomeone(
       throw Error("Move a contract before signing another player. The limit is 50.");
     trimClub(l, clubId, contractLimit - 1);
   }
+  const budget = Math.max(l.config.minimum, payroll(l, clubId).space);
+  const emergencySalary = (p: Player) =>
+    quality(p) < rated.regular ? l.config.minimum : asks(l, p, clubId).salary;
   let free = Object.values(l.players)
     .filter(
       (p) =>
@@ -1001,14 +1050,15 @@ export function signSomeone(
         ageOf(l, p) >= 19 &&
         !not.has(p.id),
     )
-    .sort((a, b) => quality(b) - quality(a))[0];
+    .sort((a, b) => quality(b) - quality(a))
+    .find((p) => emergencySalary(p) <= budget);
   if (!free) {
     const position = { G: "G", D: pick(l, ["LD", "RD"]), C: "C", F: pick(l, ["LW", "RW"]) }[kind];
     free = makePlayer(l, position as Position, between(l, 60, 66), between(l, 22, 29), l.date);
     l.players[free.id] = free;
   }
   sign(l, free, clubId, {
-    salary: l.config.minimum,
+    salary: emergencySalary(free),
     years: 1,
     ...(contractType === "one-way" && { twoWay: false }),
   });

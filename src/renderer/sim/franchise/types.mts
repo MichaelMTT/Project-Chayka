@@ -127,6 +127,8 @@ export type Player = {
   real?: true;
   /** Import supplied no birthday. The estimate is only for age calculations. */
   estimatedBirth?: true;
+  /** Season explicitly marked rookie-eligible by the imported NHL roster. */
+  openingRookie?: number;
   height?: number;
   weight?: number;
   shoots: "L" | "R";

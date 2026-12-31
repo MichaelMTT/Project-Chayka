@@ -16,6 +16,7 @@ import {
 } from "../franchise/core.mts";
 import { activeClause, clauseNames, clauseText } from "../franchise/clauses.mts";
 import {
+  affiliateSigningBlock,
   affiliateSalary,
   affiliateMinimum,
   affiliateMaximum,
@@ -507,6 +508,14 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { mood, gap, ends, patience: left } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
+  const initialAhl = twoWay && !entry && p.status === "free";
+  const ahlBlock = initialAhl ? affiliateSigningBlock(l, p, salary, minorSalary) : null;
+  const nhlFull = p.status === "free" && payroll(l, l.user).count >= l.config.roster;
+  const destinationBlock = offer.assign
+    ? ahlBlock
+    : nhlFull
+      ? "The NHL roster is full. Make room or choose an eligible two-way AHL signing."
+      : null;
   const rival = bidFor(l, p.id),
     agent = agentFor(l, p),
     { by, rounds, why } = swayOn(l, p),
@@ -567,7 +576,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               use(r.league);
               markExtensionReviewed(p.id);
               const signed = r.league.players[p.id];
-              if (r.reply.answer === "accept" && bigSigning(r.league, signed))
+              if (r.reply.answer === "accept" && !offer.assign && bigSigning(r.league, signed))
                 return celebrate({
                   kind: "signed",
                   id: p.id,
@@ -633,7 +642,11 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                       setAffiliate(v === "Two-way");
                       setClause("none");
                       setPromise("none");
-                      setAssign(false);
+                      setAssign(
+                        v === "Two-way" &&
+                          nhlFull &&
+                          !affiliateSigningBlock(l, p, salary, minorSalary),
+                      );
                     }}
                   />
                 )}
@@ -671,17 +684,23 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                   onChange={setRate}
                 />
               </div>
-              {p.status === "free" && (
-                <Pick
-                  label="Initial assignment"
-                  value={assign ? "AHL" : "NHL"}
-                  list={["NHL", "AHL"] as const}
-                  onChange={(v) => setAssign(v === "AHL")}
-                />
+              {initialAhl && (
+                <>
+                  <Pick
+                    label="Initial assignment"
+                    value={assign ? "AHL" : "NHL"}
+                    list={["NHL", "AHL"] as const}
+                    onChange={(v) => setAssign(v === "AHL")}
+                  />
+                  <p className="fx-muted">
+                    {ahlBlock ??
+                      "An AHL signing reports directly to the affiliate without waivers."}
+                  </p>
+                </>
               )}
               <p className="fx-muted">
-                NHL cap hit {dollars(salary)}. AHL pay {dollars(minorSalary)}. Normal waiver rules
-                apply.{extension ? " Assignment stays unchanged." : ""}
+                NHL cap hit {dollars(salary)}. AHL pay {dollars(minorSalary)}.
+                {extension ? " Assignment stays unchanged." : ""}
               </p>
             </>
           )}
@@ -711,7 +730,8 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               />
               <span>{ends && mood === "talks" ? "Wants more" : moods[mood]}</span>
             </div>
-            <button className="primary" disabled={!!busy}>
+            {destinationBlock && <p role="status">{destinationBlock}</p>}
+            <button className="primary" disabled={!!busy || !!destinationBlock}>
               Send offer
             </button>
           </div>

@@ -180,7 +180,12 @@ export function Start() {
             const looks = art && looksFor(art, 32);
             const teams = art && looks ? localTeams(art, looks) : undefined;
             const l = teams
-              ? createLeague({ ...defaultConfig(), name: "NHL", seed: 47 }, undefined, teams)
+              ? createLeague(
+                  { ...defaultConfig(), name: "NHL", seed: 47 },
+                  undefined,
+                  teams,
+                  art?.freeAgents,
+                )
               : createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, seed: 47 });
             void demo(setupFor(l, l.schedule[0]));
           }}
@@ -552,7 +557,7 @@ function Create({
   const make = (rules: Config, user?: string) => {
     const from = own && art ? looksFor(art, rules.clubs) : null,
       known = art && from ? localTeams(art, from) : undefined;
-    if (known) return createLeague(rules, user, known);
+    if (known) return createLeague(rules, user, known, art?.freeAgents);
     return from ? dress(createLeague(rules, user), from) : createLeague(rules, user);
   };
   // A scenario sets its own rules, whatever was typed under the user's own.
