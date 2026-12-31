@@ -117,6 +117,113 @@ test("develop without mentors preserves the entire career and RNG from main", as
   const x = await load();
   const l = small(x);
   await require("./legacyAbilityInputs.cjs")(l);
+  // Seed 218's opening benches at ecb7e36, before position-first selection.
+  // Restore only the changed assignments and the pre-short-unit shape BEFORE
+  // development. The original digest still covers every saved slot afterwards.
+  const original = {
+    nor: {
+      forwards: [
+        ["p5", "p1", "p9"],
+        ["p6", "p3", "p10"],
+        ["p11", "p2", "p4"],
+        ["p7", "p21", "p8"],
+      ],
+      extra: ["p5", "p1", "p6", "p16", "p9", "p3"],
+    },
+    har: {
+      forwards: [
+        ["p40", "p36", "p44"],
+        ["p41", "p37", "p45"],
+        ["p42", "p39", "p46"],
+        ["p57", "p56", "p43"],
+      ],
+      defence: [
+        ["p51", "p48"],
+        ["p52", "p49"],
+        ["p50", "p53"],
+      ],
+      powerPlay: [
+        ["p48", "p40", "p36", "p41", "p37"],
+        ["p51", "p45", "p44", "p42", "p43"],
+      ],
+      extra: ["p40", "p36", "p41", "p48", "p44", "p37"],
+    },
+    ced: {
+      defence: [
+        ["p86", "p87"],
+        ["p83", "p84"],
+        ["p85", "p88"],
+      ],
+      extra: ["p75", "p71", "p73", "p86", "p80", "p76"],
+    },
+    ash: {
+      forwards: [
+        ["p110", "p106", "p114"],
+        ["p115", "p107", "p111"],
+        ["p112", "p108", "p117"],
+        ["p109", "p126", "p116"],
+      ],
+      extra: ["p114", "p106", "p110", "p118", "p107", "p115"],
+    },
+    lak: {
+      forwards: [
+        ["p145", "p141", "p149"],
+        ["p150", "p142", "p146"],
+        ["p147", "p143", "p151"],
+        ["p148", "p161", "p144"],
+      ],
+      defence: [
+        ["p156", "p153"],
+        ["p154", "p157"],
+        ["p158", "p155"],
+      ],
+      powerPlay: [
+        ["p154", "p149", "p145", "p150", "p141"],
+        ["p156", "p146", "p142", "p144", "p147"],
+      ],
+    },
+    rid: {
+      forwards: [
+        ["p184", "p176", "p180"],
+        ["p181", "p177", "p185"],
+        ["p182", "p178", "p186"],
+        ["p183", "p179", "p187"],
+      ],
+      defence: [
+        ["p188", "p189"],
+        ["p191", "p192"],
+        ["p198", "p193"],
+      ],
+      extra: ["p184", "p176", "p180", "p188", "p181", "p177"],
+    },
+    pts: {
+      forwards: [
+        ["p219", "p211", "p215"],
+        ["p220", "p212", "p221"],
+        ["p217", "p213", "p218"],
+        ["p216", "p214", "p222"],
+      ],
+      defence: [
+        ["p223", "p226"],
+        ["p224", "p225"],
+        ["p227", "p228"],
+      ],
+      extra: ["p219", "p211", "p212", "p223", "p220", "p215"],
+    },
+    gra: {
+      defence: [
+        ["p261", "p262"],
+        ["p258", "p259"],
+        ["p263", "p260"],
+      ],
+      extra: ["p250", "p247", "p246", "p261", "p254", "p248"],
+    },
+  };
+  for (const c of l.clubs) {
+    const { forwards, defence, powerPlay, penaltyKill, goalies, extra } = c.lines;
+    c.lines = { forwards, defence, powerPlay, penaltyKill, goalies, extra, ...original[c.id] };
+  }
+  x.checkLeague(l);
   // Keep the schema 11 inputs for this development fixture. #231 replaced the
   // opening owner targets and their message, which are unrelated to mentors.
   l.office.goals.splice(

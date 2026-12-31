@@ -33,12 +33,16 @@ function hurt(x, l, kind, left, days = 60) {
 test("two of the staff disagree about a recall, each with evidence, a limit and a date", async () => {
   const x = await load(),
     l = league(x);
-  // Better than those on the fourth line, but not good enough for many minutes
-  const list = ready(x, l, "F")
-    .map(x.overall)
-    .sort((a, b) => a - b);
-  const p = make(x, l, "F", 20, list[7]);
+  // The old 80-rated centre displaced a 74-rated right wing. Best lines now
+  // keeps the winger and only recommends a recall that improves centre depth.
+  const p = make(x, l, "F", 20, 80);
+  assert.equal(p.position, "C");
+  assert.equal(say(x, l, p)["Head coach"].yes, false);
+  // Recreate the original third-line assignment and development opportunity.
+  for (const key of Object.keys(p.ratings)) p.ratings[key] = 83;
   const at = say(x, l, p);
+  assert.match(at["Head coach"].why, /play on line 3/);
+  assert.match(at["Assistant coach"].why, /14:11/);
   assert.deepEqual(Object.keys(at), ["Head coach", "Assistant coach", "Trainer"]);
   assert.equal(at["Head coach"].yes, true);
   assert.equal(at["Assistant coach"].yes, false);

@@ -261,7 +261,28 @@ test("recall advice keeps the Part 1 results for 36 affiliate players across thr
     [17, "f16292334ae107c43c7d2965926d0c429bcf7498a6632dc2a526bdd78818e66a"],
     [42, "676a0ff4c8a8e4739862f2a68a6820b21f0e5e189fd8027402153ef53ac5dd4e"],
   ]) {
-    const l = league(x, seed);
+    let l = league(x, seed);
+    if (seed === 17) {
+      // The new default dresses Schaefer at RD. Check the real advice before
+      // restoring the original pairs, which used two lefties on the right.
+      const club = x.clubOf(l, l.user);
+      assert.deepEqual(x.bestLines(l, club).defence[2], ["p15", "p18"]);
+      const defenders = x.roster(l, l.user, "minors").filter((p) => p.position.endsWith("D"));
+      assert.equal(defenders.length, 4);
+      for (const p of defenders)
+        assert.match(x.recallAdvice(l, p.id)[0].why, /Shane Schaefer \(76\)/);
+      const pairs = [
+        ["p13", "p17"],
+        ["p14", "p15"],
+        ["p16", "p23"],
+      ];
+      // Use the ordinary lock path to preserve the original six on defence.
+      l = x.setLines(l, null);
+      for (const [row, pair] of pairs.entries())
+        for (const [slot, id] of pair.entries())
+          l = x.setLineLock(l, { unit: "defence", row, slot }, id);
+      assert.deepEqual(x.bestLines(l, x.clubOf(l, l.user)).defence, pairs);
+    }
     const views = x.roster(l, l.user, "minors").map((p) => x.recallAdvice(l, p.id));
     assert.equal(createHash("sha256").update(JSON.stringify(views)).digest("hex"), expected);
   }
