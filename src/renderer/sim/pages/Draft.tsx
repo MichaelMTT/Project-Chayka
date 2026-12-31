@@ -8,14 +8,7 @@ import { ClubCell } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Badge } from "../ui/PlayerCard";
 import { Empty, Pick, Tabs } from "../ui/parts";
-import {
-  askFirst,
-  act,
-  celebrate,
-  openPage,
-  openPlayerFromButton,
-  useTab,
-} from "../ui/store";
+import { askFirst, act, celebrate, openPage, openPlayerFromButton, useTab } from "../ui/store";
 import { byClub } from "../franchise/filters.mts";
 import { FilterBar, NoneLeft, useFilter } from "../ui/Filters";
 import { Table } from "../ui/Table";

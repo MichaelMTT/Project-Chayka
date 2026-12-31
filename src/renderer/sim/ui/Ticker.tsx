@@ -116,8 +116,13 @@ export function Ticker({ l, busy }: { l: League; busy: boolean }) {
       sync();
     };
     function sync() {
-      if (view?.matches(":hover") || view?.contains(document.activeElement)) animation?.pause();
-      else animation?.play();
+      if (view?.matches(":hover") || view?.contains(document.activeElement)) {
+        if (animation) {
+          const now = animation.currentTime;
+          animation.pause();
+          animation.currentTime = now;
+        }
+      } else animation?.play();
     }
     const watch = new ResizeObserver(start);
     watch.observe(el);

@@ -309,7 +309,7 @@ function ShotMap({ setup, events, onEvent, until, engine }: Data) {
           ) : (
             <Empty>
               {attempts.length
-                ? "No attempts match these filters."
+                ? "No shot attempts for these filters."
                 : "No shot attempts recorded yet."}
             </Empty>
           )}

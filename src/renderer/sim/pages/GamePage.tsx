@@ -166,6 +166,7 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
             disabled={!match}
             aria-describedby={!match ? "replay-reason" : undefined}
             title={!match ? error || "Loading the recording" : undefined}
+            data-watch-recording=""
             onClick={() => void replayGame(game)}
           >
             Watch the game

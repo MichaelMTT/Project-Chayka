@@ -185,6 +185,27 @@ export function App() {
       window.removeEventListener("auxclick", previous);
     };
   }, [trail, ask, busy, open, moment]);
+  const returningFromReplay = useRef(false);
+  useEffect(() => {
+    if (open) {
+      returningFromReplay.current = !!open.match.recorded;
+      return;
+    }
+    if (!returningFromReplay.current) return;
+    returningFromReplay.current = false;
+    const watch = document.querySelector<HTMLButtonElement>("[data-watch-recording]");
+    if (!watch) return;
+    const restore = () => {
+      if (document.activeElement === document.body && watch.isConnected) watch.focus();
+    };
+    if (!watch.disabled) return restore();
+    const ready = new MutationObserver(() => {
+      ready.disconnect();
+      restore();
+    });
+    ready.observe(watch, { attributes: true, attributeFilter: ["disabled"] });
+    return () => ready.disconnect();
+  }, [open, page, game]);
   const View = views[page];
   // A game knows its league, whatever the switch says.
   const inside = l && game && isAffiliateGame(game) ? affiliateView(l) : l;

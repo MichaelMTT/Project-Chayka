@@ -845,3 +845,64 @@
   align-self: center;
   object-fit: contain;
 }
+
+#root dialog.fx-assignment[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-width: min(90vw, 31rem);
+  padding: 1.4rem;
+  background: #102237;
+  color: #fff;
+  border: 1px solid #66778b;
+  border-radius: 0.8rem;
+}
+#root dialog.fx-assignment::backdrop {
+  background: #050f1bc7;
+}
+#root dialog.fx-assignment .fx-sure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  max-width: none;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+#root dialog.fx-assignment .fx-sure span {
+  flex-basis: 100%;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+#root .fx-moments .fx-actions {
+  flex-wrap: wrap;
+}
+
+#root .fx-playerpage .fx-numbers:has(> .fx-devbox) {
+  grid-template-rows: minmax(14rem, 1fr) minmax(8rem, 1fr);
+  min-height: 25rem;
+}
+#root .fx-playerpage .fx-devbox .fx-panel-body {
+  overflow: auto;
+}
+#root .fx-playerpage .fx-devbox .fx-development {
+  min-height: 158px;
+  flex-shrink: 0;
+  max-height: 225px;
+}
+#root .fx-start .fx-saves li[data-club][data-featured-gm]:first-child {
+  grid-template-columns: minmax(0, 38%) max-content minmax(0, 1fr);
+  column-gap: clamp(0.6rem, 1.2vw, 1.6rem);
+}
+#root .fx-start .fx-saves li[data-club]:first-child:has(> .fx-sure) > .fx-sure {
+  grid-column: 1/-1;
+  grid-row: 3;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+@media (max-width: 1150px) {
+  #root .fx-start .fx-saves li[data-club][data-featured-gm]:first-child > button.primary {
+    padding-inline: 0.8rem;
+    font-size: 1rem;
+  }
+}

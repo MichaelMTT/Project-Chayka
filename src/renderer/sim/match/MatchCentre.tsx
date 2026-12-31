@@ -78,6 +78,11 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
   const [coachJump, setCoachJump] = useState(0);
   const coachPanel = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLElement>(null);
+  const replaying = !!match.replay;
+  useEffect(() => {
+    if (replaying && document.activeElement === document.body)
+      stage.current?.querySelector<HTMLButtonElement>(".mx-transport .primary")?.focus();
+  }, [replaying]);
   function openCoach(section: CoachSection) {
     setCoachTab(section);
     setTab("Coach");

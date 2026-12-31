@@ -39,6 +39,7 @@ export function SendDown({ l, p, compact }: { l: League; p: Player; compact?: bo
   const waivers = needsWaivers(l, p);
   return (
     <Sure
+      modal
       when={waivers}
       title={(compact ? "Assign to AHL. " : "") + (waivers ? "Waivers required" : "Waiver-exempt")}
       ask={`${p.name} must clear waivers before joining the AHL affiliate. Another team may claim them.`}

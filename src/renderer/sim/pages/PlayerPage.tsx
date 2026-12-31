@@ -286,7 +286,8 @@ export function PlayerPage({
         ...expected.map((e) => e.range[1]),
         open ? projectedHigh : 0,
       ) + 2;
-  const x = (i: number) => 20 + (i / Math.max(1, chart.length - 1)) * 260,
+  const plotWidth = Math.max(260, (chart.length - 1) * 64);
+  const x = (i: number) => 30 + (i / Math.max(1, chart.length - 1)) * plotWidth,
     y = (v: number) => 110 - ((v - low) / (high - low)) * 95;
   return (
     <main className="work fx-page fx-playerpage">
@@ -557,10 +558,22 @@ export function PlayerPage({
             {view === "Statistics" && (
               <Panel title="Development" className="fx-devbox">
                 <svg
-                  viewBox="0 0 300 130"
+                  viewBox={`0 -24 ${plotWidth + 60} 158`}
+                  style={{ minWidth: plotWidth + 60 }}
                   className="fx-development"
                   role="img"
-                  aria-label={"Overall by season: " + chart.map((g) => g.overall).join(", ")}
+                  aria-label={
+                    "Overall by season: " +
+                    chart
+                      .map(
+                        (g, i) =>
+                          (i === chart.length - 1 ? "Now" : seasonLabel(g.season)) +
+                          " " +
+                          g.overall,
+                      )
+                      .join(", ") +
+                    (open ? ". Projected peak " + ceiling : "")
+                  }
                 >
                   {expected.map((e) => {
                     const i = chart.findIndex((g) => g.season === e.season);
@@ -586,19 +599,13 @@ export function PlayerPage({
                   {open && (
                     <>
                       <rect
-                        x={expected.length ? 274 : 20}
-                        width={expected.length ? 12 : 260}
+                        x={expected.length ? plotWidth + 24 : 30}
+                        width={expected.length ? 12 : plotWidth}
                         y={y(projectedHigh)}
                         height={Math.max(1, y(projectedLow) - y(projectedHigh))}
                         fill="#ffffff1f"
                       />
-                      <text
-                        x="280"
-                        y={y(projectedHigh) - 4}
-                        textAnchor="end"
-                        fontSize="9"
-                        fill="#b0b0b4"
-                      >
+                      <text x={plotWidth + 30} y={-6} textAnchor="end" fontSize="9" fill="#b0b0b4">
                         Projected peak {ceiling}
                       </text>
                     </>
