@@ -1,0 +1,102 @@
+const { app, BrowserWindow, ipcMain } = require("electron");
+const fs = require("node:fs"),
+  path = require("node:path"),
+  assert = require("node:assert/strict");
+const art = require("../../src/main/chayka-art.cjs");
+const folder = path.resolve(process.argv[2]);
+assert(fs.existsSync(path.join(folder, "data", "players.csv")));
+const dir = fs.mkdtempSync(path.join(app.getPath("temp"), "chayka-real-leagues-"));
+app.setPath("userData", dir);
+fs.writeFileSync(path.join(dir, "art.json"), JSON.stringify({ folder }));
+app
+  .whenReady()
+  .then(async () => {
+    const win = new BrowserWindow({
+      show: false,
+      width: 1440,
+      height: 900,
+      webPreferences: {
+        offscreen: true,
+        backgroundThrottling: false,
+        preload: path.resolve(__dirname, "../../src/main/chayka-preload.cjs"),
+      },
+    });
+    art.start(win);
+    ipcMain.handle("beta:action", () => null);
+    const run = (code) => win.webContents.executeJavaScript("(async()=>{" + code + "})()");
+    async function load() {
+      await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
+      await run(`
+window.wait=ms=>new Promise(r=>setTimeout(r,ms));
+window.until=async f=>{for(let i=0;i<500;i++){if(f())return;await wait(60)}throw Error(document.body.innerText.slice(0,400))};
+window.button=t=>[...document.querySelectorAll("button")].find(b=>b.offsetParent&&!b.disabled&&b.textContent.trim()===t);
+window.press=async t=>{await until(()=>button(t));button(t).click();await wait(300)};
+await until(()=>button("Continue")||document.body.innerText.includes("No careers yet"))`);
+    }
+    const out = path.resolve(process.argv[3]);
+    const pack = JSON.parse(fs.readFileSync(path.join(out, "pack.json"), "utf8"));
+    const shots = path.join(out, "screenshots");
+    fs.mkdirSync(shots, { recursive: true });
+    const snap = async (label) => {
+      await run("await document.fonts.ready;await wait(250)");
+      fs.writeFileSync(
+        path.join(shots, label + ".png"),
+        (await win.webContents.capturePage({ stayHidden: true })).toPNG(),
+      );
+    };
+    await load();
+    await run(
+      'await press("New career");await until(()=>document.querySelector(".fx-pickclub")?.innerText.includes("Bruins"));await press("Next");const opt=document.querySelector("[data-unofficial]");if(!opt||opt.checked)throw Error("Expected explicit opt-in");opt.click();opt.scrollIntoView({block:"center"})',
+    );
+    await snap("01-opt-in");
+    await run('await press("Start career");await until(()=>button("League"));await wait(1800)');
+    const day = await run(
+      `const s=document.querySelector('[aria-label="Advance the calendar"]'),today=()=>document.querySelector("time").dateTime,was=today();s.value="week";s.dispatchEvent(new Event("change",{bubbles:true}));await until(()=>today()!==was&&button("Settings")&&!button("Stop"));await wait(1800);return today()`,
+    );
+    console.log("Advanced", day);
+    await run(
+      'await press("League");await press("Standings");await until(()=>document.querySelectorAll(".fx-ranks tbody .fx-club").length===32)',
+    );
+    await snap("nhl");
+    await run(
+      'document.querySelectorAll(".fx-level button")[1].click();await until(()=>document.querySelector(".fx-top h1")?.innerText.trim()==="AHL" && document.querySelectorAll(".fx-ranks tbody .fx-club").length===32)',
+    );
+    await snap("ahl");
+    await run(
+      'document.querySelectorAll(".fx-level button")[0].click();await until(()=>document.querySelector(".fx-top h1")?.innerText.trim()==="NHL")',
+    );
+    async function open() {
+      await run(
+        'await press("League");await press("Other leagues");await until(()=>document.querySelector("[data-pack]"));window.pickLeague=[...document.querySelectorAll("label.fx-pick")].find(e=>e.querySelector("span").textContent==="Local league").querySelector("select")',
+      );
+      assert.equal(await run("return pickLeague.options.length"), pack.fields.length - 2);
+    }
+    async function select(name) {
+      return run(
+        `pickLeague.value=${JSON.stringify(name)};pickLeague.dispatchEvent(new Event("change",{bubbles:true}));await wait(280);return [...document.querySelectorAll('[aria-label="Local standings"] tbody tr')].map(t=>[t.cells[0].innerText.trim(),t.cells[1].innerText,t.cells[5].innerText])`,
+      );
+    }
+    await open();
+    const first = {};
+    for (const w of pack.fields.slice(2)) {
+      const rows = (first[w.id] = await select(w.name));
+      assert.deepEqual(rows.map((r) => r[0]).sort(), w.clubs.map((c) => c.name).sort());
+      assert.ok(rows.some((r) => Number(r[1]) > 0));
+      await snap(w.id);
+      console.log(w.id, rows.length);
+    }
+    await load();
+    await run('await press("Continue");await until(()=>button("League"))');
+    assert.equal(await run('return document.querySelector("time").dateTime'), day);
+    await open();
+    for (const w of pack.fields.slice(2)) assert.deepEqual(await select(w.name), first[w.id]);
+    await snap("reload");
+    console.log("All 21 fields survived reload");
+  })
+  .then(
+    () => app.exit(0),
+    (e) => {
+      console.error(e);
+      app.exit(1);
+    },
+  );

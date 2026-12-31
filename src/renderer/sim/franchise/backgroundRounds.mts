@@ -56,7 +56,7 @@ function record(box: Box, side: Side, gf: number, ga: number, late: boolean) {
 /** Rebuild only the selected competition through the career date. No player ratings or save state. */
 export function backgroundSeason(
   l: Pick<League, "season" | "date" | "config">,
-  league: { id: string; clubs: readonly Club[] },
+  league: { simulatedGames?: number; id: string; clubs: readonly Club[] },
 ): { games: number; table: WorldStanding[]; stats: Map<string, WorldLine> } {
   const stats = new Map<string, WorldLine>();
   const sides = [...league.clubs].sort(byId).map((club): Side => {
@@ -74,15 +74,16 @@ export function backgroundSeason(
     }
     return { row, skaters, goalies };
   });
-  const games = Math.max(0, 2 * (sides.length - 1));
+  const games = league.simulatedGames ?? Math.max(0, 2 * (sides.length - 1));
   // Fix one club, rotate the rest, then repeat with venues reversed. Odd fields rotate a bye.
   const ring: (Side | undefined)[] = [...sides];
   if (ring.length % 2) ring.push(undefined);
-  const leg = ring.length - 1;
+
+  const rounds = games + (sides.length % 2 ? games / (sides.length - 1) : 0);
   const start = l.season + "-10-07";
   const span = daysBetween(start, l.season + 1 + "-03-28");
-  for (let round = 0; games && round < 2 * leg; round++) {
-    const date = addDays(start, Math.floor((span * round) / (2 * leg - 1)));
+  for (let round = 0; games && round < rounds; round++) {
+    const date = addDays(start, Math.floor((span * round) / (rounds - 1)));
     if (date > l.date) break;
     for (let i = 0; i < ring.length / 2; i++) {
       const a = ring[i],

@@ -21,7 +21,7 @@ const labels = [
   "ECHL",
   "PWHL",
 ] as const;
-const allowed = new Map(labels.map((label) => [plain(label), label]));
+
 const slots: readonly Position[] = ["C", "LW", "RW", "LD", "RD", "G"];
 export type BackgroundPerson = {
   id: string;
@@ -30,8 +30,18 @@ export type BackgroundPerson = {
   position: Position;
   link?: { career: string; season: string; player: string };
 };
-export type BackgroundClub = { id: string; name: string; players: BackgroundPerson[] };
-export type BackgroundLeague = { id: string; name: string; clubs: BackgroundClub[] };
+export type BackgroundClub = {
+  localName?: string;
+  id: string;
+  name: string;
+  players: BackgroundPerson[];
+};
+export type BackgroundLeague = {
+  simulatedGames?: number;
+  id: string;
+  name: string;
+  clubs: BackgroundClub[];
+};
 export type BackgroundSource = Pick<Tables, "teams" | "players">;
 
 function duplicateKeys(keys: string[]) {
@@ -51,7 +61,9 @@ const compare = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.
 /** Read opt-in local metadata, never pictures, skill estimates, rights or contracts.
  * A source ID identifies one row only inside this folder. It is not a career player ID.
  */
-export function backgroundIndex(source: BackgroundSource) {
+export function backgroundIndex(source: BackgroundSource, events?: string[]) {
+  const names = events ? [...labels, ...events] : labels;
+  const allowed = new Map(names.map((label) => [plain(label), label]));
   const teams = rows(source.teams),
     players = rows(source.players);
   const ids = duplicateKeys(teams.map((r) => r.team_id)),
@@ -102,10 +114,10 @@ export function backgroundIndex(source: BackgroundSource) {
     });
   }
   const list: BackgroundLeague[] = [];
-  for (const label of labels) {
+  for (const label of names) {
     const league = leagues.get(plain(label));
     if (!league) continue;
-    league.clubs = league.clubs.filter((c) => c.players.length).sort(compare);
+    league.clubs = league.clubs.filter((c) => events || c.players.length).sort(compare);
     if (league.clubs.length < 2 || league.clubs.length > 64) {
       rejected += league.clubs.reduce((n, c) => n + c.players.length, 0);
       continue;
