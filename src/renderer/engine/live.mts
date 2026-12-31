@@ -2183,12 +2183,15 @@ export class LiveMatch {
     // Compare the projected catch with a solo drive, after normal shot selection.
     const x = p.x * d,
       speed = p.vx * d;
+    const finish = x >= NET - 20 && Math.abs(p.y) < 10;
+    // In three-on-three OT a regroup is still useful under pressure or
+    // before reaching the slot. A skater already there can finish at low speed.
+    const otFinish =
+      this.threes && t.count === 3 && foe.count === 3 && finish && speed > 0 && press === 0;
     if (
-      t.count === 5 &&
-      foe.count === 5 &&
+      ((t.count === 5 && foe.count === 5 && speed >= 15) || otFinish) &&
       !t.pulled &&
       !foe.pulled &&
-      speed >= 15 &&
       x > NET - 35 &&
       x < NET - 8 &&
       Math.abs(p.y + p.vy * AHEAD) <= 12 &&
@@ -2200,7 +2203,7 @@ export class LiveMatch {
         goalChance(netView(best.at, d)) <
           goalChance({ ...netView(p, d), breakaway: true, pressure: press })
       ) {
-        if (x >= NET - 20 && Math.abs(p.y) < 10) this.shoot(p, t, press, false);
+        if (finish) this.shoot(p, t, press, false);
         else {
           // Leave a stopping distance in front of the keeper. The steering
           // controller slows on approach and the skater still carries momentum.
