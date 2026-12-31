@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, Fragment } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { decisionGoal } from "../franchise/decisionGoal.mts";
 import { periodsOf } from "../franchise/recap.mts";
 import { Stars } from "../ui/Trophy";
@@ -17,6 +17,7 @@ import { Crest, Empty, Tabs } from "../ui/parts";
 import { Badge, PlayerList } from "../ui/PlayerCard";
 import { Person } from "../ui/bits";
 import { closeRecap, openClub, openSeries, back, go, reopen, replayGame } from "../ui/store";
+import type { MatchEvent } from "../engine/contract.mts";
 
 /** Loads a stored game and runs it to the end so every report can read it. */
 export function useFinishedGame(gameId: string | null) {
@@ -104,7 +105,41 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
   const own = [game.home, game.away].includes(l.user);
   const { match, error } = useFinishedGame(own ? game.id : null);
   const winner = match?.report && decisionGoal(match.report);
-  const [tab, setTab] = useState<"Summary" | "Moments" | "Box score" | "Analytics">("Summary");
+  type ReportTab = "Summary" | "Moments" | "Box score" | "Analytics";
+  const [tab, setTab] = useState<ReportTab>("Summary");
+  const [analyticsOpened, setAnalyticsOpened] = useState(false);
+  const [shotReplay, setShotReplay] = useState(false);
+  const analytics = useRef<HTMLDivElement>(null);
+  const returnButton = useRef<HTMLButtonElement>(null);
+  const shotOrigin = useRef<HTMLElement | null>(null);
+  const restoreFocus = useRef(false);
+  function changeTab(next: ReportTab) {
+    if (next === "Analytics") setAnalyticsOpened(true);
+    if (next !== "Moments") setShotReplay(false);
+    setTab(next);
+  }
+  function watchShot(event: MatchEvent) {
+    const { activeElement } = document;
+    shotOrigin.current =
+      activeElement instanceof HTMLElement &&
+      analytics.current?.contains(activeElement) &&
+      activeElement.matches(".ax-shot-list button")
+        ? activeElement
+        : null;
+    setShotReplay(true);
+    setTab("Moments");
+    match?.watch(event);
+  }
+  useLayoutEffect(() => {
+    if (tab === "Moments" && shotReplay) returnButton.current?.focus();
+    if (tab !== "Analytics" || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const target =
+      shotOrigin.current ??
+      analytics.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    target?.focus();
+    shotOrigin.current = null;
+  }, [tab, shotReplay]);
   // Always the end of the game, wherever a moment on the Moments tab has gone.
   const state = match?.report?.final;
   // The report and the recording list the same goals in the same order.
@@ -144,7 +179,7 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
               label="Game report"
               list={["Summary", "Moments", "Box score", "Analytics"] as const}
               value={tab}
-              onChange={setTab}
+              onChange={changeTab}
             />
           )
         }
@@ -159,6 +194,17 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
           </>
         ) : (
           <button onClick={back}>Back</button>
+        )}
+        {tab === "Moments" && shotReplay && (
+          <button
+            ref={returnButton}
+            onClick={() => {
+              restoreFocus.current = true;
+              changeTab("Analytics");
+            }}
+          >
+            Back to shot map
+          </button>
         )}
         {own && (
           <button
@@ -295,14 +341,17 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
           ))}
         </Grid>
       )}
-      {tab === "Analytics" && match && (
-        <Reports
-          engine={match.engine}
-          setup={match.setup}
-          tape={match.tape}
-          events={match.tape.events}
-          until={match.tape.end}
-        />
+      {analyticsOpened && match && (
+        <div className="fx-fill" ref={analytics} hidden={tab !== "Analytics"}>
+          <Reports
+            engine={match.engine}
+            setup={match.setup}
+            tape={match.tape}
+            events={match.tape.events}
+            until={match.tape.end}
+            onEvent={watchShot}
+          />
+        </div>
       )}
     </main>
   );
