@@ -229,8 +229,8 @@ function Games({ l }: { l: League }) {
   if (!chosen)
     return (
       <Empty>
-        Play or simulate a game with your {l.level ? "affiliate" : "club"} to see its shot map,
-        heatmap and passing network.
+        Play or simulate a game with your {l.level ? "affiliate" : "club"} to see shot locations,
+        expected goals and team possession.
         <button onClick={() => openPage("Calendar", undefined, l.level)}>Open the schedule</button>
       </Empty>
     );
@@ -251,6 +251,7 @@ function Games({ l }: { l: League }) {
       </div>
       {match ? (
         <Reports
+          engine={match.engine}
           setup={match.setup}
           tape={match.tape}
           events={match.tape.events}
