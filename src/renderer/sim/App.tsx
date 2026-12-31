@@ -1,6 +1,8 @@
+import { calendarGames } from "./franchise/preseason.mts";
 import {
   ArrowLeft,
   ArrowLeftRight,
+  ArrowRight,
   Bell,
   Building2,
   CalendarDays,
@@ -67,6 +69,7 @@ import { Crest, Rating } from "./ui/parts";
 import {
   askFirst,
   back,
+  forward,
   closeMatch,
   finishGame,
   go,
@@ -140,6 +143,7 @@ export function App() {
     open,
     busy,
     trail,
+    ahead,
     recap,
     moment,
   } = useFranchise();
@@ -166,17 +170,22 @@ export function App() {
     return () => clearTimeout(t);
   }, [note, error]);
   useEffect(() => {
-    if (!trail.length || ask || busy || open || moment) return;
+    if ((!trail.length && !ahead.length) || ask || busy || open || moment) return;
     const previous = (event: MouseEvent | KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (
+      const pressed = (key: string, button: number) =>
         "key" in event
-          ? !(event.altKey && event.key === "ArrowLeft" && !event.repeat)
-          : event.button !== 3
-      )
-        return;
+          ? event.altKey && event.key === key && !event.repeat
+          : event.button === button;
+      const step =
+        trail.length && pressed("ArrowLeft", 3)
+          ? back
+          : ahead.length && pressed("ArrowRight", 4)
+            ? forward
+            : null;
+      if (!step) return;
       event.preventDefault();
-      back();
+      step();
     };
     window.addEventListener("keydown", previous);
     window.addEventListener("auxclick", previous);
@@ -184,7 +193,7 @@ export function App() {
       window.removeEventListener("keydown", previous);
       window.removeEventListener("auxclick", previous);
     };
-  }, [trail, ask, busy, open, moment]);
+  }, [trail, ahead, ask, busy, open, moment]);
   const returningFromReplay = useRef(false);
   useEffect(() => {
     if (open) {
@@ -209,7 +218,7 @@ export function App() {
   const View = views[page];
   // A game knows its league, whatever the switch says.
   const inside = l && game && isAffiliateGame(game) ? affiliateView(l) : l;
-  const seen = inside && game ? inside.schedule.find((g) => g.id === game) : undefined;
+  const seen = inside && game ? calendarGames(inside).find((g) => g.id === game) : undefined;
   const news = recap?.[level];
   const recapped = !!news && recap?.origin === trail.at(-1) && hasNews(news);
   const watching = open && !open.match.over && !!open.game;
@@ -316,7 +325,8 @@ const placeOf = (l: League, to: ReturnType<typeof useFranchise.getState>["trail"
 const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
 function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeave: () => void }) {
-  const { page, player, game, busy, open, trail, moment, saveStatus, recap } = useFranchise();
+  const { page, player, game, busy, open, trail, ahead, moment, saveStatus, recap } =
+    useFranchise();
   const previous = trail.at(-1);
   const backTitle = l && previous ? "Back to " + placeOf(l, previous) : "Back";
 
@@ -391,6 +401,18 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
             <ArrowLeft size={18} aria-hidden="true" />
             {!player && !game && <span>Back</span>}
           </button>
+          {ahead.length > 0 && (
+            <button
+              className="fx-history fx-forward"
+              onClick={forward}
+              title="Forward (Alt+Right)"
+              aria-keyshortcuts="Alt+ArrowRight"
+              aria-label="Forward"
+              disabled={!!busy || !!moment}
+            >
+              <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          )}
           <button
             className="club-wire"
             title={clubName(club)}
@@ -620,9 +642,12 @@ function Advance({ l, level }: { l: League; level: Level }) {
       ) : (
         <button className="primary" onClick={() => void moveOn(farm ? "farm" : "game")}>
           <FastForward size={18} aria-hidden="true" />{" "}
-          {next && (v.phase === "Regular season" || v.phase === "Playoffs")
-            ? "Advance to " + shortDate(next.date)
-            : "Continue"}
+          {!farm && l.preseason && v.phase === "Training camp"
+            ? "To " +
+              shortDate(next && next.date < l.schedule[0].date ? next.date : l.schedule[0].date)
+            : next && (v.phase === "Regular season" || v.phase === "Playoffs")
+              ? "Advance to " + shortDate(next.date)
+              : "Continue"}
         </button>
       )}
       <select
@@ -645,7 +670,11 @@ function Advance({ l, level }: { l: League; level: Level }) {
         </option>
         <option value="week">One week</option>
         <option value="month">One month</option>
-        <option value="phase">To the end of this phase</option>
+        <option value="phase">
+          {l.preseason && l.phase === "Training camp"
+            ? "To opening night"
+            : "To the end of this phase"}
+        </option>
       </select>
     </div>
   );

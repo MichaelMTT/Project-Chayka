@@ -1,8 +1,19 @@
+import { startPreseason } from "../franchise/preseason.mts";
+import { openingRefreshDate } from "../franchise/openingRefresh2026.mts";
+import { RosterSetup } from "../ui/ArtFolder";
 import { Trophy, Plus, Settings, Upload, Play } from "lucide-react";
 import { CareerHub } from "./CareerHub";
 import "./careerMenu.css";
 import "./careerIdentity.css";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { clubName, recordText2 } from "./text";
 import { dress, localTeams, looksFor, originalLooks, type LocalTeam } from "../franchise/art.mts";
 import { ratingSummary } from "../franchise/localRatings.mts";
@@ -51,6 +62,10 @@ import {
   type GM,
   type Profiles,
 } from "../franchise/managers.mts";
+import { DatabasePicker } from "../ui/DatabasePicker";
+import { preset, sizeOf, withDepth, type Database } from "../franchise/database.mts";
+import type { Chooser } from "../franchise/hockeyWorld.mts";
+import { useAvailable } from "../ui/world";
 import { DrawnFace } from "../ui/DrawnFace";
 import { Crest, Pick, Rating } from "../ui/parts";
 import { Badge } from "../ui/PlayerCard";
@@ -180,7 +195,12 @@ export function Start() {
             const looks = art && looksFor(art, 32);
             const teams = art && looks ? localTeams(art, looks) : undefined;
             const l = teams
-              ? createLeague({ ...defaultConfig(), name: "NHL", seed: 47 }, undefined, teams)
+              ? createLeague(
+                  { ...defaultConfig(), name: "NHL", seed: 47 },
+                  undefined,
+                  teams,
+                  art?.freeAgents,
+                )
               : createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, seed: 47 });
             void demo(setupFor(l, l.schedule[0]));
           }}
@@ -223,6 +243,7 @@ export function Start() {
       </Top>
       <Grid cols="minmax(0,1.9fr) minmax(18rem,1fr)">
         <Panel title="Saved careers">
+          <RosterSetup />
           {saved && !saved.length && (
             <div className="gm-welcome">
               <svg
@@ -464,8 +485,39 @@ function CreateGM({
   );
 }
 
-type Step = "Club" | "League";
-/** Club and league rules, one after the other. Every step is ready as it opens. */
+/** The outside leagues. A source that is switched on joins the choice already made. */
+function WorldStep({
+  kind,
+  value,
+  onChange,
+  sources,
+}: {
+  kind: Chooser;
+  value: Database | undefined;
+  onChange: (v: Database | undefined) => void;
+  sources: ReactNode;
+}) {
+  const list = useAvailable(kind);
+  const before = useRef(list);
+  useEffect(() => {
+    const old = before.current;
+    before.current = list;
+    if (old === list || !value) return;
+    const size = sizeOf(old, value);
+    const added = list.filter((e) => !old.some((o) => o.id === e.id)).map((e) => e.id);
+    onChange(
+      size === "Custom" || size === "Large"
+        ? withDepth(list, value, added, "full")
+        : preset(list, size),
+    );
+  }, [list]);
+  return (
+    <DatabasePicker l={kind} list={list} value={value} onChange={onChange} sources={sources} />
+  );
+}
+type Step = "Club" | "World" | "League";
+const stepNames: Record<Step, string> = { Club: "Team", World: "Database", League: "Rules" };
+/** Club, outside leagues and league rules, one after the other. Every step is ready as it opens. */
 function Create({
   managers,
   onProfiles,
@@ -496,6 +548,10 @@ function Create({
   });
   const [id, setId] = useState("NOR");
   const [own, setOwn] = useState(true);
+  const sports = useArt((s) => s.sports);
+  const [expand, setExpand] = useState(false);
+  const [unofficial, setUnofficial] = useState(false);
+  const [database, setDatabase] = useState<Database>();
   const [data, setData] = useState<Checked | null>(null);
   const [error, setError] = useState("");
   const [start, setStart] = useState(first);
@@ -505,6 +561,10 @@ function Create({
   const put = (v: Partial<Config>) => setConfig((o) => ({ ...o, ...v }));
   const looks = art && looksFor(art, c.clubs);
   const teams = !data && own && art && looks ? localTeams(art, looks) : undefined;
+  const folder = useArt((s) => !!s.background);
+  /** The start that becomes the real NHL and AHL, which the extra sources need */
+  const official =
+    teams?.length === 32 && start === ownRules && c.startYear === 2026 && !!c.nhlRules;
   const plain = originalLooks(c.clubs);
   // The id is the short name of the original club, whatever the club looks like.
   const clubs = data
@@ -552,7 +612,7 @@ function Create({
   const make = (rules: Config, user?: string) => {
     const from = own && art ? looksFor(art, rules.clubs) : null,
       known = art && from ? localTeams(art, from) : undefined;
-    if (known) return createLeague(rules, user, known);
+    if (known) return createLeague(rules, user, known, art?.freeAgents);
     return from ? dress(createLeague(rules, user), from) : createLeague(rules, user);
   };
   // A scenario sets its own rules, whatever was typed under the user's own.
@@ -574,13 +634,22 @@ function Create({
         : data
           ? leagueFromFile(config, data, chosen)
           : make(c, chosen.toLowerCase());
-      if (l) enter(newCareer(managedBy(l, gm)));
+      if (l?.realCompetitions && unofficial && !scenario && !data) {
+        l.unofficialLeagues = true;
+        if (expand && sports) l.sportsEdition = sports.edition;
+      }
+      if (l && !scenario && database) l.database = database;
+      if (l) enter(newCareer(managedBy(scenario ? l : startPreseason(l), gm)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
   const scenario = start !== ownRules,
-    steps: readonly Step[] = scenario ? ["Club"] : ["Club", "League"],
+    steps: readonly Step[] = scenario
+      ? ["Club"]
+      : folder
+        ? ["Club", "World", "League"]
+        : ["Club", "League"],
     at = steps.indexOf(step),
     last = at === steps.length - 1;
   const club =
@@ -593,6 +662,7 @@ function Create({
   const stop = {
     Club: scenario ? (made ? "" : "This start is not ready.") : (data?.errors?.[0] ?? ""),
 
+    World: "",
     League: wrong[0] ?? "",
   };
   const blocked = steps.slice(0, at + 1).some((s) => stop[s]);
@@ -625,7 +695,7 @@ function Create({
                   onClick={() => setStep(s)}
                 >
                   <i>{i + 1}</i>
-                  {s === "Club" ? "Team" : s}
+                  {stepNames[s]}
                 </button>
               </li>
             ))}
@@ -638,9 +708,17 @@ function Create({
             Start career
           </button>
         ) : (
-          <button className="primary" disabled={blocked} onClick={() => setStep(steps[at + 1])}>
-            Next
-          </button>
+          <>
+            {step === "World" && (
+              // The rules are ready as they are, so nobody has to look at them.
+              <button disabled={blocked || !!wrong.length || !!busy} onClick={create}>
+                Start career
+              </button>
+            )}
+            <button className="primary" disabled={blocked} onClick={() => setStep(steps[at + 1])}>
+              Next
+            </button>
+          </>
         )}
       </Top>
       <section className="nc-identity" aria-label="Career general manager">
@@ -785,6 +863,7 @@ function Create({
                         }
                       />
                     )}
+                    {!data && !looks && canUseArt && <RosterSetup />}
                     {!data && looks && (
                       <label className="fx-check">
                         <input
@@ -809,9 +888,11 @@ function Create({
                         ? `${data.file.name}: ${data.file.clubs.length} teams, ${data.file.players.length} players`
                         : teams
                           ? teams.length === 32 &&
-                            teams.every((t) => t.current) &&
+                            teams.every((t) => t.current?.length) &&
+                            config.nhlRules &&
+                            config.clubIdentity &&
                             config.startYear === 2026
-                            ? "NHL and AHL · Dec 27, 2026. PuckPedia cap hits and verified extensions where available. Opening cap gaps are team estimates. Missing deals, clauses and unrated players are simulated."
+                            ? `NHL and AHL · Dec 27 base with selected moves through ${openingRefreshDate}. Verified contracts and extensions where available. Missing deals, clauses and ratings are simulated.`
                             : `NHL, ${teams.length} teams, ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
                           : own && looks
                             ? "Teams from the artwork folder with generated players."
@@ -865,6 +946,47 @@ function Create({
         </Grid>
       )}
 
+      {step === "World" && (
+        <WorldStep
+          kind={{
+            realCompetitions: official || undefined,
+            unofficialLeagues: (official && unofficial) || undefined,
+            sportsEdition: official && unofficial && expand ? sports?.edition : undefined,
+          }}
+          value={database}
+          onChange={setDatabase}
+          sources={
+            official && (
+              <div className="db-sources">
+                <h3>Extra sources</h3>
+                <label className="fx-check">
+                  <input
+                    data-unofficial
+                    type="checkbox"
+                    checked={unofficial}
+                    onChange={(e) => setUnofficial(e.target.checked)}
+                  />
+                  Unofficial local leagues, with partial tournaments and unnamed players
+                </label>
+                {unofficial && sports && (
+                  <label className="fx-check">
+                    <input
+                      data-sports
+                      type="checkbox"
+                      checked={expand}
+                      onChange={(e) => setExpand(e.target.checked)}
+                    />
+                    API-Sports 2026, {sports.fields.length} more leagues without named players
+                  </label>
+                )}
+                <p className="fx-muted">
+                  Sources belong to the career from its start. Leagues can be changed later.
+                </p>
+              </div>
+            )
+          }
+        />
+      )}
       {step === "League" && (
         <Grid cols="minmax(0,1.6fr) minmax(0,1fr)">
           <Panel title="League rules">

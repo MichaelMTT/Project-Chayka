@@ -194,7 +194,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                 </ul>
               </Panel>
             )}
-            <Panel title={a ? "Owner reviews" : "Earlier seasons"}>
+            <Panel title={a ? "Reviews from the owner" : "Earlier seasons"}>
               {o.updates
                 ?.filter((u) => u.season === l.season && u.stage !== "Final")
                 .map((u) => (

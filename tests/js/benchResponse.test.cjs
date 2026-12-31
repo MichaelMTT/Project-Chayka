@@ -63,8 +63,9 @@ test("7002 reverse explanation survives reopen with identical 0.31 gameplay", as
     team.tactics.forecheck = "2-1-2";
   }
   const { LiveMatch: Prior } = await import(sim + "engine/frozen/live-0.31.0/live.mts");
-  const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const { engine, engineFor } = await import(sim + "engine/registry.mts");
+  // Compare the recorded trajectory before 0.33 changed zone entry decisions.
+  const { LiveMatch } = await import("../../src/renderer/sim/engine/frozen/live-0.32.0/live.mts");
+  const { engineFor } = await import(sim + "engine/registry.mts");
   const { archive, verify } = await import(sim + "franchise/replay.mts");
   const { pressureNote } = await import(sim + "franchise/pressureNote.mts");
   const [old, now] = [Prior, LiveMatch].map((E) => new E(structuredClone(setup), true));
@@ -88,7 +89,7 @@ test("7002 reverse explanation survives reopen with identical 0.31 gameplay", as
     assert.equal(index, draws.length);
   }
   const prior = old.report(engineFor({ id: "blue-line-live", version: "0.31.0" }).info, events);
-  const report = now.report(engine().info, events);
+  const report = now.report(engineFor({ id: "blue-line-live", version: "0.32.0" }).info, events);
   const { pressureTrace, engine: info, ...rest } = report;
   assert.deepEqual({ ...rest, engine: prior.engine }, prior);
   assert.equal(pressureNote(setup, prior, "home"), null);

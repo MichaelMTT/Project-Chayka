@@ -1,4 +1,4 @@
-import type { Tactics } from "../sim/engine/contract.mts";
+import type { PlayerSheet, Position, Ratings, Tactics } from "../sim/engine/contract.mts";
 
 /**
  * What a system adds next to where it puts the skaters. Every entry gives something and takes
@@ -77,11 +77,39 @@ export const crowded = (t: Tactics) => crowd[t.offence];
 export const expected = (style: Tactics["shooting"], own?: string) =>
   (style === "Shoot on sight" ? 0.12 : style === "Shoot more" ? 0.06 : 0) +
   (own === "Shoot more" ? 0.08 : own === "Shoot less" ? -0.05 : 0);
-/** What is left of a skater's play in a place they do not know, at even strength. */
-export function fit(position: string, slot: number): number {
-  const back = slot === 3 || slot === 4;
-  if (/D$/.test(position) !== back) return 0.92;
-  return slot === 1 && position !== "C" ? 0.98 : 1;
+export const roles: Position[] = ["LW", "C", "RW", "LD", "RD"];
+// Positioning costs apply to play in the assigned role. Keep raw speed, strength and goaltending.
+const duties: (keyof Ratings)[][] = [
+  ["puck", "passing", "shooting"],
+  ["faceoffs", "passing", "puck", "defence"],
+  ["puck", "passing", "shooting"],
+  ["defence", "passing", "puck"],
+  ["defence", "passing", "puck"],
+];
+export function fit(
+  position: string,
+  slot: number,
+  alternate?: string,
+  learning?: PlayerSheet["familiarity"],
+) {
+  const role = roles[slot];
+  if (!role || position === "G" || position === role || alternate === role) return 1;
+  if (position.endsWith("D") !== role.endsWith("D")) return 0.92;
+  const tier =
+    !alternate && learning?.slot === role && (learning.tier === 1 || learning.tier === 2)
+      ? learning.tier
+      : 0;
+  return 1 - ((role === "C" || position === "C" ? 0.02 : 0.01) * (3 - tier)) / 3;
+}
+export function roleRatings(
+  p: Pick<PlayerSheet, "position" | "alternate" | "ratings" | "familiarity">,
+  slot: number,
+) {
+  const factor = fit(p.position, slot, p.alternate, p.familiarity);
+  if (factor === 1) return p.ratings;
+  const ratings = { ...p.ratings };
+  for (const key of duties[slot]) ratings[key] *= factor;
+  return ratings;
 }
 
 /**

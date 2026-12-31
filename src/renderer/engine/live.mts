@@ -16,6 +16,10 @@ import {
   type MatchEvent,
   type MatchReport,
   type MatchRule,
+  type UnitKey,
+  type NextUnit,
+  unitLabel,
+  unitLabels,
   type MatchSetup,
   type PlayerSheet,
   type Side,
@@ -26,6 +30,8 @@ import {
   type TeamStat,
 } from "../sim/engine/contract.mts";
 import {
+  aroundGoal,
+  slideAtGoal,
   board,
   Box,
   clamp,
@@ -52,6 +58,7 @@ import {
   deepCheck,
   expected,
   fit,
+  roleRatings,
   legs,
   readPass,
   readPowerPlay,
@@ -159,6 +166,15 @@ export class Skater implements Moving {
   orders: Instruction = {};
   /** What is left of the ratings in a place this skater does not know */
   fit = 1;
+  private assigned = -1;
+
+  private effective: PlayerSheet["ratings"];
+  assign(slot: number) {
+    if (this.assigned === slot) return;
+    this.assigned = slot;
+    this.fit = fit(this.sheet.position, slot, this.sheet.alternate, this.sheet.familiarity);
+    this.effective = roleRatings(this.sheet, slot);
+  }
   /** Holding a place in the club's shape, so the target may only drift */
   held = false;
   /** Close enough to that place to ease into it */
@@ -175,7 +191,8 @@ export class Skater implements Moving {
   private gifts: Partial<Record<AbilityKey, number>> = {};
   constructor(sheet: PlayerSheet, i: number, back: boolean, n: number) {
     // Ratings are read through the curve once, so every rule below compares quality.
-    this.sheet = sheet = { ...sheet, ratings: played(sheet.ratings, sheet.position) };
+    this.effective = played(sheet.ratings, sheet.position);
+    this.sheet = sheet = { ...sheet, ratings: this.effective };
     this.id = sheet.id;
     this.name = sheet.name;
     this.i = i;
@@ -192,7 +209,7 @@ export class Skater implements Moving {
   }
   /** A rating as it plays now. Tired legs cost up to a tenth. */
   r(k: keyof PlayerSheet["ratings"]) {
-    return this.sheet.ratings[k] * (0.9 + 0.001 * this.energy) * this.fit;
+    return this.effective[k] * (0.9 + 0.001 * this.energy);
   }
 }
 type Team = {
@@ -231,6 +248,9 @@ type Team = {
   pair: number;
   unit: number;
   special: "pp" | "pk" | null;
+  queued?: NextUnit;
+  sending?: NextUnit;
+  reduced?: UnitKey;
   lineTime: number[];
   /** Seconds each power-play unit has played */
   unitTime: number[];
@@ -563,7 +583,22 @@ export class LiveMatch {
       goalies: [this.teams[0].goalie.id, this.teams[1].goalie.id],
       netEmpty: [this.teams[0].pulled, this.teams[1].pulled],
       timeouts: [Number(this.teams[0].timeout), Number(this.teams[1].timeout)],
-      units: this.teams.map((t) => ({ forwards: t.line, defence: t.pair, special: t.special })),
+      // A box return changes strength before either bench can rotate. Report
+      // the live manpower, keeping the last deployment for rotation decisions.
+      units: this.teams.map((t) => {
+        const other = this.teams[1 - t.i].count;
+        const group = this.group(t, t.count, other);
+        return {
+          forwards: t.line,
+          defence: t.pair,
+          special: t.count > other ? "pp" : t.count < other ? "pk" : null,
+          ...(group !== "forwards" &&
+            group !== "powerPlay" &&
+            group !== "penaltyKill" && {
+              reduced: group,
+            }),
+        };
+      }),
       energy,
       players,
       teams: [{ ...this.teams[0].t }, { ...this.teams[1].t }],
@@ -708,6 +743,15 @@ export class LiveMatch {
     }
     return next;
   }
+  private group(t: Team, mine: number, theirs: number): UnitKey {
+    if (mine === theirs) {
+      if (mine === 3 && t.lines.threeOnThree) return "threeOnThree";
+      if (mine === 4 && t.lines.fourOnFour) return "fourOnFour";
+      return "forwards";
+    }
+    if (mine > theirs) return mine === 4 && t.lines.powerPlayFour ? "powerPlayFour" : "powerPlay";
+    return mine === 3 && t.lines.penaltyKillThree ? "penaltyKillThree" : "penaltyKill";
+  }
   /** Picks who should be on the ice and sends them over the boards. */
   private deploy(t: Team, whistle: boolean, only?: "forwards" | "defence") {
     this.routes.delete(t);
@@ -715,28 +759,47 @@ export class LiveMatch {
     if (whistle) t.count = this.men(t.box.short, foe.box.short);
     const mine = t.count,
       theirs = whistle ? this.men(foe.box.short, t.box.short) : foe.count;
-    const special = this.threes ? null : mine > theirs ? "pp" : mine < theirs ? "pk" : null;
-    if (special && t.special !== special) t.unit = special === "pp" || t.unit > 1 ? 0 : t.unit;
+    const group = this.group(t, mine, theirs);
+    const special = mine > theirs ? "pp" : mine < theirs ? "pk" : null;
+    const reduced =
+      group === "forwards" || group === "powerPlay" || group === "penaltyKill" ? undefined : group;
+    if (!t.sending && reduced && t.reduced !== reduced) t.unit = 0;
+    t.reduced = reduced;
+    if (!t.sending && special && t.special !== special)
+      t.unit = special === "pp" || t.unit > 1 ? 0 : t.unit;
     t.special = special;
     const at = (id: string) => t.byId.get(id)!;
     const L = t.lines;
-    const f = L.forwards[t.line].map(at),
-      d = L.defence[t.pair].map(at);
+    // Keep published line indices on the previous rotation until all handoffs
+    // succeed. Cancelling a route must not force it at the next whistle.
+    const order = t.sending;
+    const f = L.forwards[order?.unit === "forwards" ? order.index : t.line].map(at),
+      d = L.defence[order?.unit === "defence" ? order.index : t.pair].map(at),
+      chosen = order?.unit === group ? order.index : t.unit;
     const want: [slot: number, p: Skater | undefined][] = this.sixOut(t, mine)
       ? L.extra!.map((id, k): [number, Skater] => [k, at(id)])
-      : special === "pp"
-        ? L.powerPlay[t.unit].map((id, k): [number, Skater] => [[3, 0, 1, 2, 4][k], at(id)])
-        : special === "pk"
-          ? L.penaltyKill[t.unit].map((id, k): [number, Skater] => [[1, 0, 3, 4][k], at(id)])
-          : [
-              [1, f[1]],
-              [3, d[0]],
-              [0, f[0]],
-              [4, d[1]],
-              [2, f[2]],
-            ];
+      : reduced
+        ? L[reduced]![chosen].map((id, k): [number, Skater] => [
+            (reduced === "powerPlayFour"
+              ? [3, 0, 1, 2]
+              : reduced === "penaltyKillThree"
+                ? [1, 3, 4]
+                : [1, 0, 3, 4])[k],
+            at(id),
+          ])
+        : special === "pp"
+          ? L.powerPlay[chosen].map((id, k): [number, Skater] => [[3, 0, 1, 2, 4][k], at(id)])
+          : special === "pk"
+            ? L.penaltyKill[chosen].map((id, k): [number, Skater] => [[1, 0, 3, 4][k], at(id)])
+            : [
+                [1, f[1]],
+                [3, d[0]],
+                [0, f[0]],
+                [4, d[1]],
+                [2, f[2]],
+              ];
     const plan =
-      t.six || this.threes
+      t.six || this.threes || reduced || t.sending
         ? want
         : this.share(
             t,
@@ -748,7 +811,7 @@ export class LiveMatch {
       special === "pk" && mine === 3
         ? plan.filter(([s]) => s !== 0)
         : plan.slice(0, t.six ? 6 : mine);
-    if (this.threes && slots.length === 4 && mine === 4) slots[3] = [2, f[2]];
+
     const next: Skater[] = [];
     const put = (slot: number, p: Skater) => {
       p.slot = slot;
@@ -823,10 +886,10 @@ export class LiveMatch {
         const index = outgoing.findIndex((p) => p.slot === on.slot);
         const [off] = outgoing.splice(Math.max(0, index), 1);
         off.slot = on.slot;
-        off.fit = special || this.threes ? 1 : fit(off.sheet.position, off.slot);
+        // Retiring skaters keep their previous assignment while skating to the bench.
         return { off, on, start: this.tick };
       });
-      for (const p of next) p.fit = special || this.threes ? 1 : fit(p.sheet.position, p.slot);
+      for (const p of next) p.assign(special || reduced || this.threes || t.six ? -1 : p.slot);
       t.ice.sort((a, b) => a.slot - b.slot);
       if (routes.length) this.routes.set(t, routes);
       return;
@@ -849,8 +912,7 @@ export class LiveMatch {
         p.vy = 8;
       }
     t.ice = next.sort((a, b) => a.slot - b.slot);
-    for (const p of next)
-      p.fit = special || this.threes || t.six ? 1 : fit(p.sheet.position, p.slot);
+    for (const p of next) p.assign(special || reduced || this.threes || t.six ? -1 : p.slot);
     if (t.fresh && !special) {
       t.fresh = false;
       this.emit("coaching", null, "New lines are out.", { side: t.side });
@@ -923,8 +985,53 @@ export class LiveMatch {
               : 42) + (o === "Short shifts" ? -10 : o === "Long shifts" ? 14 : 0);
     return base * TICKS;
   }
+  /** A queued choice overrides the automatic rotation, never an icing lock or carrier. */
+  private sendQueued(t: Team, whistle: boolean, stay = false) {
+    const q = t.queued,
+      foe = this.teams[1 - t.i];
+    if (!q || t.noChange || t.pulled || (!whistle && !this.canExchange())) return false;
+    const mine = whistle ? this.men(t.box.short, foe.box.short) : t.count;
+    const theirs = whistle ? this.men(foe.box.short, t.box.short) : foe.count;
+    const group = this.group(t, mine, theirs);
+    const even = q.unit === "forwards" || q.unit === "defence";
+    if (even ? mine !== 5 || theirs !== 5 : q.unit !== group) return false;
+    if (!whistle) {
+      if (stay && q.unit !== "forwards") return false;
+      if (this.puck.x * this.dir(t.i) <= (this.with === t.side ? -10 : 45)) return false;
+    }
+    const row = t.lines[q.unit]?.[q.index];
+    if (!row || row.length > mine || row.some((id) => !this.ready(t, t.byId.get(id)))) return false;
+    const only = !whistle && (q.unit === "forwards" || q.unit === "defence") ? q.unit : undefined;
+    if (
+      !whistle &&
+      t.ice.some(
+        (p) =>
+          this.involved(p) &&
+          (!only || (only === "forwards") === p.slot < 3) &&
+          !row.includes(p.id),
+      )
+    )
+      return false;
+    t.sending = q;
+    this.deploy(t, whistle, only);
+    if (!this.routes.has(t)) this.confirmUnit(t);
+    return true;
+  }
+  private confirmUnit(t: Team) {
+    const q = t.sending;
+    t.sending = undefined;
+    if (!q || q !== t.queued || !t.lines[q.unit]?.[q.index]?.every((id) => t.byId.get(id)?.on))
+      return;
+    if (q.unit === "forwards") t.line = q.index;
+    else if (q.unit === "defence") t.pair = q.index;
+    else t.unit = q.index;
+    t.queued = undefined;
+    this.emit("coaching", null, unitLabel(q) + " is on the ice.", { side: t.side, deployed: q });
+  }
   private rotate(t: Team, whistle: boolean, stay = false) {
+    t.sending = undefined;
     if (whistle && t.noChange) return;
+    if (this.sendQueued(t, whistle, stay)) return;
     const old = (ps: Skater[]) =>
       ps.length > 0 &&
       ps.reduce(
@@ -939,6 +1046,13 @@ export class LiveMatch {
       if (whistle) this.deploy(t, true);
       else if (old(f) && waits(0, 3)) this.deploy(t, false, "forwards");
       else if (old(d) && waits(3, 5)) this.deploy(t, false, "defence");
+      return;
+    }
+    if (t.reduced) {
+      if (old(t.ice)) {
+        t.unit = 1 - t.unit;
+        this.deploy(t, whistle);
+      } else if (whistle) this.deploy(t, true);
       return;
     }
     if (t.special) {
@@ -970,6 +1084,7 @@ export class LiveMatch {
   private pull(t: Team, on: boolean, whistle: boolean) {
     if (t.pulled === on) return;
     this.routes.clear();
+    for (const u of this.teams) u.sending = undefined;
     t.pulled = on;
     if (on) {
       this.leaving.set(t.goalie, this.tick + 80);
@@ -994,7 +1109,7 @@ export class LiveMatch {
         const off = t.ice.find((p) => p !== extra && p.slot < 3) ?? t.ice.find((p) => p !== extra);
         if (off) {
           extra.slot = off.slot;
-          extra.fit = t.special || this.threes ? 1 : fit(extra.sheet.position, extra.slot);
+          extra.assign(t.special || t.reduced || this.threes ? -1 : extra.slot);
           off.slot = 5;
           extra = off;
           t.ice.sort((a, b) => a.slot - b.slot);
@@ -1029,7 +1144,6 @@ export class LiveMatch {
     t.wantTimeout = false;
     for (const p of t.roster) p.energy = Math.min(p.top, p.energy + 18);
     this.dead.left += 60;
-    t.noChange = false;
     this.emit("timeout", null, "Timeout.", { side: t.side, importance: 1 });
   }
   /** Settles what a bench asked for while the puck was live. */
@@ -1055,7 +1169,23 @@ export class LiveMatch {
     t.fresh = true;
     const d = new Set(lines.defence.flat());
     for (const p of t.roster) (p as { back: boolean }).back = d.has(p.id);
-    if (this.phase === "dead") this.deploy(t, true);
+    t.sending = undefined;
+    if (this.phase === "dead" && !t.noChange && !this.pending) this.deploy(t, true);
+  }
+  queueUnit(i: number, request: NextUnit | null) {
+    if (this.phase === "shootout") throw Error("The shootout has started.");
+    const t = this.teams[i];
+    if (request !== null) {
+      if (!request || !Object.hasOwn(unitLabels, request.unit) || !Number.isInteger(request.index))
+        throw Error("Unknown unit.");
+      const row = t.lines[request.unit]?.[request.index];
+      if (!row) throw Error("Unknown unit.");
+      if (row.some((id) => !this.ready(t, t.byId.get(id))))
+        throw Error("A skater in this unit is unavailable.");
+    }
+    if (t.sending) this.routes.delete(t);
+    t.sending = undefined;
+    t.queued = request ?? undefined;
   }
   setMatching(i: number, rules: MatchRule[]) {
     this.teams[i].matching = rules;
@@ -1143,11 +1273,12 @@ export class LiveMatch {
     this.bench();
     // The visitors change first and the home club answers.
     this.rotate(this.teams[1], true);
+    const homeOrder = this.teams[0].queued;
     this.rotate(this.teams[0], true);
     for (const t of this.teams) {
       const other = this.teams[1 - t.i];
       if (t.count !== this.men(t.box.short, other.box.short)) this.deploy(t, true);
-      if (t.i === 0 && !t.special && !t.noChange)
+      if (t.i === 0 && !t.special && !t.reduced && !t.noChange && (!homeOrder || t.queued))
         for (const r of t.matching)
           if (
             r.unit === "forwards" &&
@@ -1159,7 +1290,6 @@ export class LiveMatch {
             this.deploy(t, true);
           }
     }
-    for (const t of this.teams) t.noChange = false;
   }
   private dot(x: number, y: number): XY {
     return { x, y: y >= 0 ? 22 : -22 };
@@ -1290,6 +1420,7 @@ export class LiveMatch {
     const [a, b] = this.teams.map((t) => this.taker(t));
     const { spot } = this.dead;
     this.phase = "play";
+    for (const t of this.teams) t.noChange = false;
     Object.assign(this.puck, { x: spot.x, y: spot.y, vx: 0, vy: 0, z: 0 });
     const chance = clamp(
       0.5 + (a.r("faceoffs") + a.a("draws") - b.r("faceoffs") - b.a("draws")) * 0.0055 + 0.004,
@@ -1810,6 +1941,21 @@ export class LiveMatch {
     return foe.ice.every(behind) && t.ice.every((q) => q === p || behind(q));
   }
 
+  /** Check the next second of the rush, including a checker cutting across the lane. */
+  private openEntry(p: Skater, t: Team, x: number, press: number) {
+    const d = this.dir(p.i),
+      speed = d * p.vx;
+    if (x < 0 || x > 38 || speed < 12 || press > 0.22 || t.pulled) return false;
+    if (x <= 25 && t.ice.some((q) => q !== p && q.x * d > 25.5)) return false;
+    return this.teams[1 - p.i].ice.every((q) => {
+      const dx = q.x - p.x,
+        dy = q.y - p.y,
+        vx = q.vx - p.vx,
+        vy = q.vy - p.vy;
+      const time = clamp(-(dx * vx + dy * vy) / (vx * vx + vy * vy || 1), 0, 1);
+      return length(dx + vx * time, dy + vy * time) > 9;
+    });
+  }
   private choose(p: Skater, t: Team, x: number) {
     const rng = this.rng,
       d = this.dir(p.i),
@@ -1874,19 +2020,35 @@ export class LiveMatch {
               ? 0.13
               : 0.22;
       const early = t.ice.some((q) => q !== p && q.x * d > 27);
-      if (
-        rng() <
+      const three = t.count === 3 && foe.count === 3 && !t.pulled && !foe.pulled;
+      const free = this.openEntry(p, t, x, press);
+      // Three skaters have more room to regroup. A tired unit facing a closed lane
+      // can buy time for a line change once the carrier has crossed centre.
+      const change =
+        three &&
+        !free &&
+        (block > 0 || press > 0.32) &&
+        t.ice.some((q) => this.tick - q.shiftStart >= this.shiftLimit(t, q));
+      const dumpChance =
         base * (0.35 + block * 0.4) +
-          (early ? 0.45 : 0) +
-          (t.plan === "protect" ? 0.15 : 0) -
-          (t.special === "pp" ? 0.12 : 0)
-      )
-        return this.dump(p, t, d, s);
+        (early ? 0.45 : 0) +
+        (t.plan === "protect" ? 0.15 : 0) -
+        (t.special === "pp" ? 0.12 : 0);
+      const chance = !three
+        ? dumpChance
+        : free
+          ? 0
+          : change
+            ? Math.min(0.85, dumpChance + 0.22)
+            : early
+              ? dumpChance
+              : dumpChance * 0.5;
+      if (rng() < chance) return this.dump(p, t, d, s);
       if (entry === "Drop pass" && x > 8 && (block > 0 || press > 0.2) && rng() < 0.42) {
         const back = t.ice
           .filter((q) => q !== p && q.down <= this.tick && (q.x - p.x) * d < -5 && gap(q, p) <= 23)
           .sort((a, b) => gap(a, p) - gap(b, p))[0];
-        if (back) return this.send(p, back, t, press);
+        if (back && !free) return this.send(p, back, t, press);
       }
     }
     // No way through: turn it back to a defenseman and come again.
@@ -1900,7 +2062,7 @@ export class LiveMatch {
           gap(p, q) < 45 &&
           this.freedom(p, q) > 6,
       );
-      if (out) return this.send(p, out, t, press);
+      if (out && !this.openEntry(p, t, x, press)) return this.send(p, out, t, press);
     }
     if (rng() < 0.25 + press * 0.3) if (this.pass(p, t, press)) return;
     this.plot(p, t);
@@ -1939,7 +2101,7 @@ export class LiveMatch {
   }
   private chem(p: Skater) {
     const t = this.teams[p.i];
-    if (t.special || this.threes) return 0;
+    if (t.special || t.reduced || this.threes) return 0;
     const v = p.slot < 3 ? t.chemistry.forwards[t.line] : t.chemistry.defence[t.pair];
     // Linemates of a leader play a little better together.
     let lead = 0;
@@ -2012,16 +2174,25 @@ export class LiveMatch {
       }
     }
     if (!best || top < 0.45 - press * 0.5) return false;
+    // A free teammate well behind the rush is not a reason to surrender a
+    // clear entry. Still allow lateral support and a faster skater arriving.
+    if ((p.x - best.at.x) * d > 3 && this.openEntry(p, t, p.x * d, press)) {
+      this.aim = [p.x * d + 32, clamp((p.y + p.vy * AHEAD) * d, -34, 34)];
+      return true;
+    }
     // A trailing outlet can be wide open without offering a better chance.
     // Compare the projected catch with a solo drive, after normal shot selection.
     const x = p.x * d,
       speed = p.vx * d;
+    const finish = x >= NET - 20 && Math.abs(p.y) < 10;
+    // In three-on-three OT a regroup is still useful under pressure or
+    // before reaching the slot. A skater already there can finish at low speed.
+    const otFinish =
+      this.threes && t.count === 3 && foe.count === 3 && finish && speed > 0 && press === 0;
     if (
-      t.count === 5 &&
-      foe.count === 5 &&
+      ((t.count === 5 && foe.count === 5 && speed >= 15) || otFinish) &&
       !t.pulled &&
       !foe.pulled &&
-      speed >= 15 &&
       x > NET - 35 &&
       x < NET - 8 &&
       Math.abs(p.y + p.vy * AHEAD) <= 12 &&
@@ -2033,7 +2204,7 @@ export class LiveMatch {
         goalChance(netView(best.at, d)) <
           goalChance({ ...netView(p, d), breakaway: true, pressure: press })
       ) {
-        if (x >= NET - 20 && Math.abs(p.y) < 10) this.shoot(p, t, press, false);
+        if (finish) this.shoot(p, t, press, false);
         else {
           // Leave a stopping distance in front of the keeper. The steering
           // controller slows on approach and the skater still carries momentum.
@@ -2794,7 +2965,7 @@ export class LiveMatch {
         tactics: t.tactics,
         plan: t.plan,
         // Six attackers set up like a power play. Without the puck they defend as five.
-        edge: this.threes ? 0 : mine && t.pulled ? this.upBy(t) : t.count - foe.count,
+        edge: mine && t.pulled ? this.upBy(t) : t.count - foe.count,
         count: t.count,
       };
       const inZone = read.zone > 0;
@@ -3120,10 +3291,16 @@ export class LiveMatch {
         }
         if (d > BODY) continue;
         const shove = ((BODY - d) * 0.25) / d;
+        const px = p.x,
+          py = p.y,
+          qx = q.x,
+          qy = q.y;
         p.x -= dx * shove;
         p.y -= dy * shove;
         q.x += dx * shove;
         q.y += dy * shove;
+        slideAtGoal(p, px, py);
+        slideAtGoal(q, qx, qy);
       }
     }
     if (this.leaving.size)
@@ -3139,8 +3316,11 @@ export class LiveMatch {
   }
   private crowd: Skater[] = [];
   private push(p: Skater, top: number, grip: number) {
-    let dx = p.tx - p.x,
-      dy = p.ty - p.y;
+    const x = p.x,
+      y = p.y;
+    const corner = !p.goalie && Math.abs(x) > 70 ? aroundGoal(p, p.tx, p.ty) : undefined;
+    let dx = (corner?.x ?? p.tx) - x,
+      dy = (corner?.y ?? p.ty) - y;
     const far = length(dx, dy);
     if (p.down > this.tick) dx = dy = 0;
     const pace = far < 0.4 ? 0 : Math.min(top * p.effort, far * 1.9);
@@ -3158,6 +3338,7 @@ export class LiveMatch {
     p.x += p.vx * DT;
     p.y += p.vy * DT;
     if (Math.abs(p.x) > 70 || Math.abs(p.y) > 38) board(p, 1.5, 0);
+    if (!p.goalie) slideAtGoal(p, x, y);
   }
 
   // Time
@@ -3247,17 +3428,26 @@ export class LiveMatch {
       if (!t.special) t.lineTime[t.line] += DT;
       else if (t.special === "pp") t.unitTime[t.unit] += DT;
       if (this.tick % TICKS === 0) this.rest(t, 0.5 * (0.84 + t.staff.trainer / 375));
+      const shortBefore = t.box.short;
       const over = t.box.run(DT);
       if (over.length) {
-        for (const s of over)
-          if (s.short && (this.threes || this.fours ? t.count < 5 : 5 - t.box.short > t.count)) {
-            // A penalty release changes authorized strength for both unit plans.
-            // The box return itself still joins immediately on the opposite boards.
-            this.routes.clear();
-            t.count++;
-            this.join(t, t.byId.get(s.player));
-            for (const u of this.teams) if (t.count === this.teams[1 - t.i].count) u.special = null;
+        // A second minor or a waiting penalty can start on this same tick.
+        // Only a net reduction in penalties being served frees a skater.
+        let returns = Math.min(shortBefore - t.box.short, 5 - t.count);
+        for (const s of over) {
+          if (returns <= 0) break;
+          if (!s.short || t.box.list.some((q) => q.short && q.player === s.player)) continue;
+          returns--;
+          // A live OT return adds a skater until the next whistle.
+          this.routes.clear();
+          t.count++;
+          this.join(t, t.byId.get(s.player));
+          for (const u of this.teams) {
+            u.sending = undefined;
+            u.reduced = undefined;
           }
+          for (const u of this.teams) if (t.count === this.teams[1 - t.i].count) u.special = null;
+        }
         this.dirty = true;
       }
     }
@@ -3315,7 +3505,7 @@ export class LiveMatch {
           : { x: gate(t.i, slot), y: BENCH_Y, vx: 0, vy: 8 },
       );
     // Whoever joins is an extra skater or fills in for a moment.
-    p!.fit = 1;
+    p!.assign(-1);
     t.ice.push(p!);
     t.ice.sort((a, b) => a.slot - b.slot);
   }
@@ -3353,7 +3543,10 @@ export class LiveMatch {
     return this.puck.x * this.dir(t.i) > (this.with === t.side ? -10 : 45);
   }
   private exchange() {
-    if (!this.canExchange()) return this.routes.clear();
+    if (!this.canExchange()) {
+      for (const t of this.routes.keys()) t.sending = undefined;
+      return this.routes.clear();
+    }
     for (const [t, queue] of this.routes) {
       const { off, on, start } = queue[0];
       // Recheck the clearance between successive routes. Never force a swap at a timeout.
@@ -3366,6 +3559,7 @@ export class LiveMatch {
         this.tick - start > 8 * TICKS
       ) {
         this.routes.delete(t);
+        t.sending = undefined;
         continue;
       }
       const x = gate(t.i, off.slot);
@@ -3398,6 +3592,7 @@ export class LiveMatch {
       if (queue.length) queue[0].start = this.tick;
       else {
         this.routes.delete(t);
+        this.confirmUnit(t);
         if (t.fresh && !t.special) {
           t.fresh = false;
           this.emit("coaching", null, "New lines are out.", { side: t.side });
@@ -3420,6 +3615,7 @@ export class LiveMatch {
           ? x > -10 && !(x > 25 && t.special !== "pk" && this.holder && !this.holder.back)
           : x > 45
       ) {
+        if (t.queued && this.sendQueued(t, false, !!this.holder && !mine)) continue;
         const tired = t.ice.some((p) => this.tick - p.shiftStart > this.shiftLimit(t, p));
         // While they have the puck the defensemen stay. A pair that leaves then opens the way.
         if (tired && this.holder?.i !== t.i) this.rotate(t, false, !!this.holder);
@@ -3434,7 +3630,7 @@ export class LiveMatch {
   }
   /** Changes the group that does not have the puck. */
   private rotateAround(t: Team, holder: Skater) {
-    if (t.six) return;
+    if (t.six || t.reduced) return;
     const group = holder.slot < 3 ? "defence" : "forwards";
     const own = t.ice.filter((p) =>
       group === "forwards" ? p.slot < 3 : p.slot === 3 || p.slot === 4,

@@ -49,6 +49,65 @@ export function lane(p: XY, a: XY, b: XY): [distance: number, along: number] {
   return [length(p.x - a.x - dx * u, p.y - a.y - dy * u), u];
 }
 
+// The cage runs from the goal line to 3.4 ft behind it. Allow a foot around
+// the frame for skaters' centres, leaving room to cross behind the goal.
+const FRONT = 88,
+  BACK = 93.4,
+  POST = 4.4;
+
+/** Turn around the first obstructing corner. Re-evaluate each stride so a new
+ * puck target can cancel the detour without changing the tactical assignment. */
+export function aroundGoal(p: Moving, tx: number, ty: number): XY | undefined {
+  const side = Math.sign(p.x),
+    x = Math.abs(p.x),
+    end = tx * side;
+  if (
+    (x <= FRONT && end <= FRONT) ||
+    (x >= BACK && end >= BACK) ||
+    (p.y >= POST && ty >= POST) ||
+    (p.y <= -POST && ty <= -POST)
+  )
+    return;
+
+  // Clip the intended segment against the two slabs. Parallel paths already
+  // outside either slab returned above.
+  const dx = end - x,
+    dy = ty - p.y;
+  const enterX = dx ? ((dx > 0 ? FRONT : BACK) - x) / dx : -Infinity;
+  const exitX = dx ? ((dx > 0 ? BACK : FRONT) - x) / dx : Infinity;
+  const enterY = dy ? ((dy > 0 ? -POST : POST) - p.y) / dy : -Infinity;
+  const exitY = dy ? ((dy > 0 ? POST : -POST) - p.y) / dy : Infinity;
+  if (Math.max(enterX, enterY, 0) >= Math.min(exitX, exitY, 1)) return;
+  // An unreachable target inside the mesh (e.g. a loose puck) should be
+  // approached from this side. Contact below handles the last stride.
+  if (Math.min(exitX, exitY) > 1) return;
+  // When both faces are visible, aim at the far corner. Otherwise a skater
+  // can reach the first post and keep braking there instead of turning.
+  const endVisible = x <= FRONT || x >= BACK;
+  const flankVisible = Math.abs(p.y) >= POST;
+  const across = endVisible && (!flankVisible || exitY < exitX);
+  const post = across
+    ? Math.sign(exitY < exitX ? dy : p.y + dy * enterX || p.vy || side)
+    : Math.sign(p.y);
+  const behind = across ? x >= BACK : exitX < exitY ? dx > 0 : x + dx * enterY > (BACK + FRONT) / 2;
+  return { x: side * (behind ? BACK + 1 : FRONT - 1), y: post * (POST + 1) };
+}
+
+/** Keep the tangential part of a stride or shove. Even at full speed a
+ * 0.1-second step is shorter than the cage plus clearance. */
+export function slideAtGoal(p: Moving, fromX: number, fromY: number) {
+  const x = Math.abs(p.x);
+  if (x <= FRONT || x >= BACK || Math.abs(p.y) >= POST) return;
+  if (Math.abs(fromY) >= POST && Math.abs(fromX) > FRONT && Math.abs(fromX) < BACK) {
+    p.y = Math.sign(fromY) * POST;
+    if (p.vy * p.y < 0) p.vy = 0;
+  } else {
+    const back = Math.abs(fromX) >= BACK;
+    p.x = Math.sign(p.x) * (back ? BACK : FRONT);
+    if ((back ? -1 : 1) * p.vx * p.x > 0) p.vx = 0;
+  }
+}
+
 // Penalties
 export type Sentence = {
   player: string;

@@ -12,35 +12,18 @@ import {
 } from "../franchise/proScouting.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Grid, Panel } from "../ui/Layout";
-import { Empty, Pick, Face, Crest } from "../ui/parts";
+import { Empty, Pick } from "../ui/parts";
 import { act, openPlayer, propose, useFranchise } from "../ui/store";
 import { Table } from "../ui/Table";
 import { Badge } from "../ui/PlayerCard";
-import { DrawnFace } from "../ui/DrawnFace";
-import { portraitOf, playerLook, playingTeam } from "../franchise/people.mts";
-import { lookOf } from "../franchise/look.mts";
 import "./proScouting.css";
 
-/** Face owns exact custom/photo lookup and broken-image handling. For a missing
- * real photo, visibly label a synthetic placeholder. Never treat it as a match. */
+/** Keep the same identity and real-photo fallback as the player card. */
 function ScoutFace({ l, p }: { l: League; p: Player }) {
-  const club = clubOf(l, p.clubId!);
-  const seed = "pro avatar " + l.config.seed + " " + p.id;
   return (
     <span className="pro-face">
       <span className="pro-crop">
-        {portraitOf(l, p) ? (
-          <Badge l={l} p={p} />
-        ) : (
-          <Face l={l} p={p} size={64}>
-            <DrawnFace
-              of={playerLook(seed, ageOf(l, p), playingTeam(l, p), lookOf(seed))}
-              size={64}
-            >
-              <Crest club={club} size={40} />
-            </DrawnFace>
-          </Face>
-        )}
+        <Badge l={l} p={p} />
       </span>
     </span>
   );
@@ -131,6 +114,7 @@ export function ProScouting({ l }: { l: League }) {
         </p>
         <Table
           label="Pro targets"
+          onSelectRow={(r) => select(r.id)}
           size={12}
           rows={rows}
           id={(r) => r.id}

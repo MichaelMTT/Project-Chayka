@@ -1,0 +1,38 @@
+/** Junior eligibility is a birth cohort, not age on the day of the game.
+ * No club assignment, draft or employment rights follow from this screen. */
+export function eligibility(league: string, birth: string, season: number) {
+  const cohort = season - Number(birth.slice(0, 4));
+  if (["OHL", "WHL", "QMJHL", "USHL"].includes(league)) {
+    if (cohort > 20) return { hold: true, note: "Aged out of junior. Next team unknown." };
+    if (cohort < 16)
+      return { hold: true, note: "Exceptional status or call-up needs confirmation." };
+    if (cohort === 20) return { hold: false, note: "Overage cohort. Club limits require review." };
+    return { hold: false, note: "Junior age cohort only. Registration unverified." };
+  }
+  if (league === "IIHF World Junior Championship") {
+    const year = cohort + 1;
+    return year < 15 || year > 20
+      ? { hold: true, note: "Outside the World Junior age window." }
+      : { hold: false, note: "World Junior age only. National eligibility unverified." };
+  }
+  if (league === "IIHF World Championship" || league === "IIHF Women's World Championship")
+    return {
+      hold: cohort + 1 < 18,
+      note:
+        cohort + 1 < 18
+          ? "Senior waiver or age evidence required."
+          : "National eligibility unverified.",
+    };
+  if (league === "MHL (Russia)" && season === 2026)
+    return {
+      hold: birth < "2006-06-01" || cohort < 17,
+      note: "Russian junior eligibility and dispensations require review.",
+    };
+  if (league === "SM-sarja U20 (Finland)" && season === 2026)
+    return { hold: cohort > 21, note: "Finnish junior overage limits require review." };
+  if ((league === "SuperElit U20 (Sweden)" || league === "ELJ (Czech-Republic)") && season === 2026)
+    return { hold: cohort > 20, note: "Junior category and exceptions require review." };
+  if (league === "NCAA")
+    return { hold: false, note: "College eligibility and seasons used are unknown." };
+  return { hold: false, note: "League registration and eligibility unverified." };
+}

@@ -1,12 +1,16 @@
+import { validWatch } from "./worldWatch.mts";
+import { validDatabase } from "./database.mts";
+import { validHistory } from "./transactions.mts";
 import { acceptInvitation } from "./season.mts";
 import { validEmploymentFile } from "./jobTransfer.mts";
 import { validPlacement } from "./abroad.mts";
 import { legacySlot } from "./careerIdentity.mts";
 import { careerSnapshot, isCareerSnapshot, type CareerSnapshot } from "./careerMetrics.mts";
 export { newCareer } from "./careerIdentity.mts";
+import { validPreseason } from "./preseason.mts";
 import { validLineLocks } from "./lineLocks.mts";
 import { validNotes } from "./agents.mts";
-import { validAffiliate } from "./affiliateCheck.mts";
+import { validAffiliate, validBenchLines } from "./affiliateCheck.mts";
 import { validCoach } from "./coach.mts";
 import { validOffers, validPay } from "./offers.mts";
 import { validPastTrades } from "./pastTrades.mts";
@@ -398,6 +402,11 @@ export function checkLeague(v: unknown): League {
     throw Error("This is not a usable Project Chayka career. " + m);
   };
   if (!l || typeof l !== "object" || l.schema !== SCHEMA) fail("Unknown format.");
+  if (!validHistory(l.moves) || (l.earlierMoves !== undefined && !validHistory(l.earlierMoves)))
+    fail("Invalid transaction history.");
+  if (l.worldWatch !== undefined && !validWatch(l.worldWatch)) fail("Invalid world watchlist.");
+  if (l.database !== undefined && !validDatabase(l.database))
+    fail("The choice of leagues is damaged.");
   if (typeof l.id !== "string" || !/^bl-[\w-]+$/.test(l.id)) fail("The career id is invalid.");
   for (const k of [
     "clubs",
@@ -449,6 +458,22 @@ export function checkLeague(v: unknown): League {
         p?.contract?.openingHit !== undefined &&
         (!Number.isSafeInteger(p.contract.openingHit) || p.contract.openingHit < 0),
     ) ||
+    Object.values(l.players).some((p) => {
+      if (p?.status !== "affiliate") return p?.ahlDeal !== undefined;
+      const a = p.ahlDeal;
+      return (
+        !a ||
+        p.clubId !== null ||
+        p.contract !== null ||
+        !!p.abroad ||
+        !l.clubs.some((c) => c.id === a.clubId) ||
+        l.waivers.some((w) => w.playerId === p.id) ||
+        (a.salary === undefined ? !p.real : !Number.isSafeInteger(a.salary) || a.salary <= 0) ||
+        (a.through === undefined
+          ? !p.real
+          : !Number.isSafeInteger(a.through) || a.through < l.season)
+      );
+    }) ||
     !l.scouting ||
     !l.affiliate ||
     Object.values(l.players).some((p) => {
@@ -809,9 +834,12 @@ export function checkLeague(v: unknown): League {
     )
   )
     fail("The assistant review season is damaged.");
+  if (l.clubs.some((c) => c.lines != null && !validBenchLines(c.lines)))
+    fail("The saved lineup is damaged.");
   if (l.clubs.some((c) => !validLineLocks(l, c))) fail("The line locks are damaged.");
   if (l.level !== undefined || !validAffiliate(l, isRecord)) fail("The AHL season is damaged.");
   if (l.schedule.some((g) => !clubs.has(g.home) || !clubs.has(g.away)))
     fail("The schedule names an unknown club.");
+  if (!validPreseason(l)) fail("The preseason calendar or statistics are damaged.");
   return hockeyOffice(l);
 }

@@ -3,14 +3,25 @@ const assert = require("node:assert/strict");
 async function game() {
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
   const setup = require("./replayLineup.cjs")();
-  const m = new LiveMatch(setup, true);
+  // Keep this timed route on its recorded movement and skill scale. Run the
+  // current gate rules against the same moving skaters.
+  const { LiveMatch: Recorded } =
+    await import("../../src/renderer/sim/engine/frozen/live-0.34.0/live.mts");
+  const m = new Recorded(setup, true);
+  m.exchange = LiveMatch.prototype.exchange;
   m.setTactics(0, { ...setup.teams[0].tactics, entry: "Carry in" });
   // Preserve the original lead-in through earlier power plays. Exercise the current
   // selection, approach and exchange from the tick of the five-on-five decision.
   const { LiveMatch: Prior } =
     await import("../../src/renderer/sim/engine/frozen/live-0.20.0/live.mts");
   m.canExchange = Prior.prototype.evenChange;
+  const { LiveMatch: OldPath } =
+    await import("../../src/renderer/sim/engine/frozen/live-0.33.0/live.mts");
+  m.push = OldPath.prototype.push;
+  m.skate = OldPath.prototype.skate;
   m.run(2159, () => {});
+  delete m.push;
+  delete m.skate;
   delete m.canExchange;
   m.run(2160, () => {});
   return m;

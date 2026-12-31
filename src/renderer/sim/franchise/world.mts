@@ -35,10 +35,12 @@ export const teamOf = (p: Player) => {
 };
 const expanded = [...worldLeagues, alpine];
 export const competitions = (l: League) =>
-  Object.values(l.players).some((p) => p.abroad) ||
-  (l.world?.season === l.season && alpine.clubs.some((t) => l.world?.table[t]))
-    ? expanded
-    : worldLeagues;
+  l.realCompetitions
+    ? []
+    : Object.values(l.players).some((p) => p.abroad) ||
+        (l.world?.season === l.season && alpine.clubs.some((t) => l.world?.table[t]))
+      ? expanded
+      : worldLeagues;
 export const leagueOfTeam = (team: string) => expanded.find((w) => w.clubs.includes(team));
 
 const plans = new Map<string, Map<string, Game[]>>();

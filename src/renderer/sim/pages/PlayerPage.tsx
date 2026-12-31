@@ -1,3 +1,4 @@
+import { CareerWatch } from "../ui/WorldWatch";
 import { playingTeam } from "../franchise/people.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useState, type CSSProperties, type ReactNode } from "react";
@@ -20,7 +21,7 @@ import { awardsOf } from "../franchise/form.mts";
 import { friendsOf } from "../franchise/friends.mts";
 import { leadership, letterOf } from "../franchise/leaders.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
-import { callUp, dealText, release, toggleBlock } from "../franchise/market.mts";
+import { callUp, seekingNhl, dealText, release, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
 import {
   moodText,
@@ -31,7 +32,8 @@ import {
   natures,
 } from "../franchise/morale.mts";
 import { rumorOf } from "../franchise/rumors.mts";
-import { inWorld, teamOf, worldLines } from "../franchise/world.mts";
+import { currentTeam } from "../franchise/hockeyWorld.mts";
+import { inWorld, worldLines } from "../franchise/world.mts";
 import { sizeOf, sizeText } from "../franchise/size.mts";
 import { staffJob } from "../franchise/secondCareers.mts";
 import { backText } from "../franchise/medical.mts";
@@ -59,13 +61,15 @@ import {
 import { ClauseEditor } from "../ui/ClauseEditor";
 import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
-import { Person, span } from "../ui/bits";
+import { Person, span, Team } from "../ui/bits";
 import { WorldProgress } from "../ui/WorldProgress";
 import { Peers } from "./ProspectBoard";
 import { recallKey } from "./RecallAdvice";
 import { affiliateView } from "../franchise/affiliate.mts";
 import "./PlayerAbilities.css";
 
+import { DevelopmentReport } from "../ui/DevelopmentReport";
+import { developmentEligible } from "../franchise/prospectDevelopment.mts";
 const views = ["Overview", "Statistics", "Abilities", "Personality"] as const;
 
 export function PlayerPage({
@@ -82,7 +86,7 @@ export function PlayerPage({
   const { seen, now, ceiling, peak, confidence } = known(l, p);
   const drafted = p.drafted?.clubId === l.user ? l.scouting.drafted?.[p.id] : undefined;
   const mine = p.clubId === l.user;
-  const offers = (mine || p.status === "free") && !pool;
+  const offers = (mine || seekingNhl(p)) && !pool;
   const mood = moraleReasons(l, p);
   const close = p.clubId && p.status === "club" ? friendsOf(l, p.clubId).get(p.id)! : [];
   const goalie = p.position === "G";
@@ -151,11 +155,14 @@ export function PlayerPage({
   const where = placeText(l, p);
   // A prospect or a retired player has too little for tabs.
   const signed = p.status === "club" || p.status === "minors";
-  const [tab, show] = useState(first);
-  const view = pool ? "Overview" : tab;
+  const [tab, show] = useState<(typeof views)[number] | "Development">(first);
+  const eligibleReport = developmentEligible(l, p);
+  const view =
+    tab === "Development" ? (eligibleReport ? tab : "Overview") : pool ? "Overview" : tab;
   const photo = useHasFace(l, p);
   const team = playingTeam(l, p);
   const badge = team ?? club;
+  const plays = currentTeam(l, p);
   const bio: [string, ReactNode][] = [
     ["Born", `${shortDate(p.birth)} ${p.birth.slice(0, 4)}, age ${ageOf(l, p)}`],
     [
@@ -189,7 +196,28 @@ export function PlayerPage({
       ["Potential", ceiling],
       ["Scouted", seen && `${seen.known}%`],
       ["Confidence", confidence],
-      ["Plays for", seen && teamOf(p)],
+      [
+        "NHL rights",
+        p.status === "rights" && club && (
+          <button className="fx-name" onClick={() => openClub(club.id, "NHL")}>
+            <span className="fx-club">
+              <Crest club={club} size={24} />
+              {clubName(club)}
+            </span>
+          </button>
+        ),
+      ],
+      [
+        "Current team",
+        plays ? (
+          <>
+            <Team name={plays.team} />
+            <small className="fx-muted"> {plays.league.name}</small>
+          </>
+        ) : (
+          (pool || (p.status === "rights" && !p.contract)) && "Not listed"
+        ),
+      ],
       [
         "Cap hit",
         p.contract &&
@@ -310,6 +338,7 @@ export function PlayerPage({
             <span className="fx-muted">{eligible.size} left to sign</span>
           </>
         )}
+        {l.realCompetitions && <CareerWatch l={l} p={p} />}
         {p.clubId && ["club", "minors", "rights"].includes(p.status) && (
           <button onClick={() => propose(p.id)}>
             {mine ? "Offer in a trade" : "Propose a trade"}
@@ -362,10 +391,19 @@ export function PlayerPage({
             Renounce rights
           </Sure>
         )}
-        {!pool && (
+        {(!pool || eligibleReport) && (
           <Tabs
             label="Player"
-            list={signed ? views : views.slice(0, 3)}
+            list={
+              eligibleReport
+                ? [
+                    ...(pool ? views.slice(0, 1) : signed ? views : views.slice(0, 3)),
+                    "Development" as const,
+                  ]
+                : signed
+                  ? views
+                  : views.slice(0, 3)
+            }
             value={view}
             onChange={show}
           />
@@ -390,8 +428,11 @@ export function PlayerPage({
               {badge && (
                 <button
                   className="fx-name"
-                  onClick={() => openClub(badge.id, team && p.status === "minors" ? "AHL" : "NHL")}
+                  onClick={() =>
+                    openClub(badge.id, team && (p.status === "minors" || p.ahlDeal) ? "AHL" : "NHL")
+                  }
                 >
+                  {p.status === "rights" && "Rights: "}
                   {(badge.city + " " + badge.nickname).trim()}
                 </button>
               )}
@@ -439,17 +480,18 @@ export function PlayerPage({
         }
         className={pool || view !== "Overview" ? "fx-onerow" : ""}
         cols={
-          offers && view !== "Statistics" && view !== "Abilities"
+          offers && view !== "Development" && view !== "Statistics" && view !== "Abilities"
             ? "minmax(0,1fr) minmax(18rem,26%)"
             : undefined
         }
       >
-        {offers && view !== "Statistics" && view !== "Abilities" && (
+        {offers && view !== "Development" && view !== "Statistics" && view !== "Abilities" && (
           <Panel label="Contract negotiations" className="fx-offerbox">
             <Talks key={p.id + p.contract?.years} l={l} p={p} />
             <PlayerPlan key={p.id} l={l} p={p} />
           </Panel>
         )}
+        {view === "Development" && <DevelopmentReport l={l} p={p} />}
         {view === "Abilities" && (
           <Panel title="Abilities" className="fx-abilitybox">
             {p.abilities?.length ? (
@@ -469,7 +511,7 @@ export function PlayerPage({
             )}
           </Panel>
         )}
-        {view !== "Statistics" && view !== "Abilities" && (
+        {view !== "Development" && view !== "Statistics" && view !== "Abilities" && (
           <div
             className={
               view === "Overview" && !pool

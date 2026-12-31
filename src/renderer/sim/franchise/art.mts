@@ -1,4 +1,12 @@
 import { additions, birthdays, opening } from "./opening2026.mts";
+import {
+  additionsDec30,
+  openingAffiliateRate,
+  openingAssignment,
+  skipOpeningDepth,
+  verifiedAhl,
+} from "./openingRefresh2026.mts";
+import { verifiedOpeningUfa } from "./openingUfas2026.mts";
 import { openingExtensions } from "./openingExtensions2026.mts";
 import { localRatings, type LocalRatings } from "./localRatings.mts";
 import { clubName } from "./core.mts";
@@ -22,8 +30,14 @@ export type Look = {
   division: string;
 };
 export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
-  Partial<LocalRatings>;
+  Partial<LocalRatings> & { rookieEligible?: true };
+/** Import-only scope. Never stored on a career player. */
+export type FreeAgentIdentity = Identity & { openingOnly?: true };
 export type OpeningPlayer = Identity & {
+  assignment?: "club" | "minors";
+  minorSalary?: number;
+  /** First signed entry season for waiver eligibility, including slide years. */
+  entrySeason?: number;
   openingShare?: { club: string; amount: number };
   extension?: { startSeason: number; capHit: number; years: number };
   alternate?: Position;
@@ -36,9 +50,11 @@ export type LocalTeam = {
   players: Identity[];
   coach?: string;
   current?: OpeningPlayer[];
+  affiliateOnly?: (Identity & { through?: number })[];
 };
 export type Art = {
   teams: Map<string, LocalTeam>;
+  freeAgents: FreeAgentIdentity[];
   /** Clubs a career can wear, eight to a division */
   clubs: Look[];
   /** By club name */
@@ -82,6 +98,7 @@ function rows(text: string | undefined): Record<string, string>[] {
 export function artFrom(t: Tables): Art {
   const art: Art = {
     teams: new Map(),
+    freeAgents: [],
     clubs: [],
     logos: new Map(),
     faces: new Map(),
@@ -129,9 +146,21 @@ export function artFrom(t: Tables): Art {
     if (conflict.has(key)) art.faces.delete(key);
     else art.faces.set(key, file);
   };
+  const seenIds = new Set<string>(),
+    duplicateIds = new Set<string>();
+  const people = new Set<string>(),
+    duplicates = new Set<string>();
   for (const r of players) {
+    // Conflicting rows matter even if the other entry has a bad jersey, a non-NHL
+    // assignment or only an ID. Never create a second, unsigned copy.
+    if (r.game_id) {
+      if (seenIds.has(r.game_id)) duplicateIds.add(r.game_id);
+      seenIds.add(r.game_id);
+    }
     const id = photoKey(r);
     if (!id) continue;
+    if (people.has(id)) duplicates.add(id);
+    people.add(id);
     if (r.game_id) {
       if (ids.has(id) && ids.get(id) !== r.game_id) {
         conflict.add(id);
@@ -155,6 +184,9 @@ export function artFrom(t: Tables): Art {
   const profiles = new Map(rows(t.ratings).map((r) => [profileKey(r), r]));
   const current = new Map(art.clubs.map((c) => [c.short, [] as OpeningPlayer[]]));
   const extensions = new Map(openingExtensions.map((row) => [row.id + "-" + row.birth, row]));
+  const affiliateOnly = new Map(
+    art.clubs.map((c) => [c.short, [] as NonNullable<LocalTeam["affiliateOnly"]>]),
+  );
   const matched = new Set<string>();
   const collect = (id: string, bio: Identity) => {
     const key = id + "-" + bio.birth;
@@ -163,24 +195,52 @@ export function artFrom(t: Tables): Art {
     const { club, ...facts } = data;
     const dest = current.get(club);
     if (!dest) return;
+    matched.add(key);
+    if (skipOpeningDepth(key, club, facts.salary)) {
+      if (verifiedAhl(key, club))
+        affiliateOnly.get(club)!.push({
+          ...bio,
+          birth: birthdays[id] ?? bio.birth,
+          ...(key === "11571-1996-02-27" && { through: 2027 }),
+        });
+      return;
+    }
     const birth = birthdays[id] ?? bio.birth;
     const face = faceOf(art, bio);
     if (face && birth !== bio.birth) remember(plain(bio.name) + birth, face);
     const extension = extensions.get(key);
-    dest.push({ ...bio, ...facts, birth, ...(extension?.club === club && { extension }) });
-    matched.add(key);
+    const assignment = openingAssignment(key, club);
+    const minorSalary = openingAffiliateRate(key, club, facts.years);
+    dest.push({
+      ...bio,
+      ...facts,
+      birth,
+      ...(assignment && { assignment, depth: assignment === "club" ? 0 : 2 }),
+      ...(minorSalary && { minorSalary }),
+      ...(extension?.club === club && { extension }),
+    });
   };
   const seen = new Set<string>();
+  const unsigned = new Map<string, FreeAgentIdentity>();
+  const declared = ["freeagent", "ufa"];
   for (const r of players) {
     const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
     const team = art.teams.get(plain(r.team ?? ""));
     const league = plain(r.league ?? "");
-    if (
-      r.legend === "1" ||
-      (!["nhl", "ahl"].includes(league) && !opening.has(r.game_id + "-" + r.birth_date))
-    )
-      continue;
+    const known = opening.has(r.game_id + "-" + r.birth_date);
     const id = key + r.birth_date;
+    const status = plain(r.status ?? "");
+    const openingOnly = !r.team && !status && verifiedOpeningUfa(r.game_id, id);
+    const market =
+      !team &&
+      (league === "nhl" || !league) &&
+      (!status || declared.includes(status)) &&
+      (declared.includes(plain(r.team ?? "")) ||
+        (!r.team && (declared.includes(status) || openingOnly))) &&
+      !r.rights &&
+      !r.rights_team &&
+      !r.contract;
+    if (r.legend === "1" || (!market && !["nhl", "ahl"].includes(league) && !known)) continue;
     if (
       !r.first_name ||
       !r.last_name ||
@@ -189,11 +249,9 @@ export function artFrom(t: Tables): Art {
       !["C", "LW", "RW", "LD", "RD", "G"].includes(r.position) ||
       !Number.isInteger(+r.jersey) ||
       +r.jersey < 1 ||
-      +r.jersey > 98 ||
-      seen.has(id)
+      +r.jersey > 98
     )
       continue;
-    seen.add(id);
     const profile = profiles.get(profileKey(r));
     const bio: Identity = {
       ...(profile && localRatings(profile, r.position as Position)),
@@ -202,15 +260,47 @@ export function artFrom(t: Tables): Art {
       number: +r.jersey,
       position: r.position as Position,
       nation: countries.get(r.country_id) ?? "UNK",
+      ...(r.nhl_rookie_eligible === "1" && { rookieEligible: true }),
     };
-    if (league === "nhl") team?.players.push(bio);
-    collect(r.game_id, bio);
+    if (
+      market &&
+      !known &&
+      !conflict.has(id) &&
+      !duplicates.has(id) &&
+      !duplicateIds.has(r.game_id) &&
+      photoKey(r)
+    )
+      unsigned.set(id, openingOnly ? { ...bio, openingOnly: true } : bio);
+    if (!seen.has(id) && (!market || known)) {
+      seen.add(id);
+      if (league === "nhl") team?.players.push(bio);
+      collect(r.game_id, bio);
+    }
   }
   for (const [id, birth, name, number, nation] of additions)
     collect(id, { name, birth, number, nation, position: opening.get(id + "-" + birth)!.position });
+  const complete = matched.size === opening.size;
+  art.freeAgents = [...unsigned.values()].filter((bio) => !bio.openingOnly || complete);
   // Never overlay an incomplete or custom folder with a partial league.
-  if (matched.size === opening.size)
-    for (const t of art.teams.values()) t.current = current.get(t.look.short);
+  if (complete) {
+    // Supplemental contracts cannot be prerequisites for recognizing an older folder.
+    for (const { club, player } of additionsDec30) {
+      const key = plain(player.name) + player.birth;
+      const local = unsigned.get(key);
+      current.get(club)!.push({
+        ...player,
+        ...(local?.ratings &&
+          local.position === player.position && {
+            ratings: local.ratings,
+            shoots: local.shoots,
+          }),
+      });
+    }
+    for (const t of art.teams.values()) {
+      t.current = current.get(t.look.short);
+      t.affiliateOnly = affiliateOnly.get(t.look.short);
+    }
+  }
   for (const r of rows(t.nations))
     if (r.nation && isPicture(r.flag_file)) art.flags.set(r.nation.toUpperCase(), r.flag_file);
   return art;
@@ -258,7 +348,7 @@ export function dress(o: League, looks: Look[]): League {
     return s;
   };
   for (const n of l.news) Object.assign(n, { title: swap(n.title), body: swap(n.body) });
-  for (const m of l.moves) m.text = swap(m.text);
+  for (const m of [...l.moves, ...(l.earlierMoves ?? [])]) m.text = swap(m.text);
   return l;
 }
 

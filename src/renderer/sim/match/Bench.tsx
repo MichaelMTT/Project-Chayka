@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   sideIndex,
+  unitLabel,
+  unitLabels,
+  type UnitKey,
+  type TeamSheet,
   type Command,
   type GameState,
   type Receipt,
@@ -49,14 +53,90 @@ export function useBench(match: MatchController, side: Side, state: GameState) {
 }
 export function tookEffect(match: MatchController, r: Receipt) {
   if (r.status === "rejected") return "Rejected";
+  if (r.command.type === "next-unit" && !r.command.request) return "Cancelled";
   if (r.effect === "recorded") return `Received, not modelled by ${match.engine.name}`;
   const e = match.effect(r);
   if (e === "replaced") return "Replaced by a newer change";
   if (e)
     return `On the ice at ${periodName(e.period, match.setup.rules.playoff)} ${clock(e.clock)}`;
+  if (r.command.type === "next-unit")
+    return match.finished ? "Did not deploy" : "Queued for next legal change";
   return "Applies at the " + r.applies;
 }
 
+/** One order at a time. Current bench receipts survive a tab switch or rewind. */
+export function NextChange({
+  match,
+  side,
+  sheet,
+  deliver,
+}: {
+  match: MatchController;
+  side: Side;
+  sheet: TeamSheet;
+  deliver: (commands: Command[]) => Promise<void>;
+}) {
+  if (match.recorded || !match.engine.models.includes("next-unit") || match.finished) return null;
+  const last = match.receipts.find(
+    (r) => r.side === side && r.status === "accepted" && r.command.type === "next-unit",
+  );
+  const pending =
+    last && last.command.type === "next-unit" && !match.effect(last) ? last.command.request : null;
+  const off = !!match.advanceTarget || match.tape.state(match.seen)?.strength === "Shootout";
+  return (
+    <div className="mx-send" role="group" aria-label="Next change">
+      <label style={{ minWidth: 0, width: "100%" }}>
+        Next change{" "}
+        <select
+          disabled={off}
+          aria-label="Queue next unit"
+          style={{ width: "100%" }}
+          value={pending ? pending.unit + "-" + pending.index : ""}
+          onChange={(e) => {
+            const [unit, k] = e.target.value.split("-");
+            void deliver([
+              {
+                type: "next-unit",
+                request: unit ? { unit: unit as UnitKey, index: Number(k) } : null,
+              },
+            ]);
+          }}
+        >
+          <option value="">Automatic rotation</option>
+          {(Object.keys(unitLabels) as UnitKey[]).flatMap(
+            (unit) =>
+              sheet.lines[unit]?.map((ids, index) => (
+                <option key={unit + "-" + index} value={unit + "-" + index}>
+                  {unitLabel({ unit, index })} -{" "}
+                  {ids
+                    .map((id) =>
+                      sheet.players
+                        .find((p) => p.id === id)
+                        ?.name.split(" ")
+                        .at(-1),
+                    )
+                    .join(", ")}
+                </option>
+              )) ?? [],
+          )}
+        </select>
+      </label>
+      {pending && (
+        <>
+          <span role="status">
+            {unitLabel(pending)} queued for the next legal change at that strength.
+          </span>
+          <button
+            disabled={off}
+            onClick={() => void deliver([{ type: "next-unit", request: null }])}
+          >
+            Cancel queue
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 /** Quick changes, what the numbers show, and the game before and since a change */
 export function Bench({
   match,
@@ -145,6 +225,7 @@ export function Bench({
       {live && (
         <section aria-label="Quick changes">
           <h3>Quick changes</h3>
+          <NextChange match={match} side={side} sheet={sheet} deliver={deliver} />
           <div className="mx-quick">
             {quick.map((q) => (
               <button

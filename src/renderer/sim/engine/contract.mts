@@ -34,6 +34,9 @@ export type PlayerSheet = {
   name: string;
   number: number;
   position: Position;
+  alternate?: Position;
+  /** Recorded at puck drop. Only the assigned even-strength role uses this credit. */
+  familiarity?: { slot: Position; tier: 1 | 2 };
   shoots: "L" | "R";
   ratings: Ratings;
   /** 100 is fully rested. Recent games lower it. Left out means 100. */
@@ -72,6 +75,11 @@ export type Lines = {
   powerPlay: string[][];
   /** Two forwards then two defenders */
   penaltyKill: string[][];
+  /** Two units apiece. Older sheets derive these groups from the regular lines. */
+  threeOnThree?: string[][]; // C, W, D
+  fourOnFour?: string[][]; // C, W, LD, RD
+  powerPlayFour?: string[][]; // point, left flank, bumper, right flank
+  penaltyKillThree?: string[][]; // C, LD, RD
   /**
    * LW, C, RW, point, net front and a sixth skater, for when the goalie is pulled. Left out means the bench
    * adds its best rested shooter to whoever is out.
@@ -184,7 +192,23 @@ export type MatchSetup = {
   };
 };
 
+/** A one-shot bench order. The next legal change at this strength consumes it. */
+export const unitLabels = {
+  forwards: "Line",
+  defence: "Pair",
+  powerPlay: "Power play",
+  penaltyKill: "Penalty kill",
+  threeOnThree: "3-on-3",
+  fourOnFour: "4-on-4",
+  powerPlayFour: "4-on-3",
+  penaltyKillThree: "Three-man kill",
+} as const;
+export type UnitKey = keyof typeof unitLabels;
+export type NextUnit = { unit: UnitKey; index: number };
+export const unitLabel = (q: NextUnit) => unitLabels[q.unit] + " " + (q.index + 1);
+
 export type Command =
+  | { type: "next-unit"; request: NextUnit | null }
   | { type: "tactics"; tactics: Partial<Tactics> }
   | { type: "lines"; lines: Lines }
   | { type: "matching"; rules: MatchRule[] }
@@ -252,6 +276,8 @@ export type MatchEvent = {
   clock: number;
   type: EventType;
   side: Side | null;
+  /** Only emitted once all requested skaters have actually entered. */
+  deployed?: NextUnit;
   /** Main player: shooter, passer, faceoff winner, penalised player */
   player?: string;
   /** Goalie, receiver, faceoff loser, fouled player */
@@ -355,7 +381,7 @@ export type GameState = {
   netEmpty: [boolean, boolean];
   timeouts: [number, number];
   /** Units on the ice, as indices into Lines. special replaces them on a power play. */
-  units: { forwards: number; defence: number; special: "pp" | "pk" | null }[];
+  units: { forwards: number; defence: number; special: "pp" | "pk" | null; reduced?: UnitKey }[];
   /** 0 spent to 100 fresh. null when the engine does not model it. */
   energy: Record<string, number> | null;
   players: Record<string, StatLine>;
@@ -504,6 +530,21 @@ export function checkLines(l: Lines, known: Map<string, { position: Position }>)
   if (l.extra && (l.extra.length !== 6 || new Set(l.extra).size !== 6))
     out.push("The extra-attacker unit needs six different skaters.");
   const skaters = [...even, ...(l.extra ?? []), ...l.powerPlay.flat(), ...l.penaltyKill.flat()];
+  for (const [rows, size, label] of [
+    [l.threeOnThree, 3, "3-on-3"],
+    [l.fourOnFour, 4, "4-on-4"],
+    [l.powerPlayFour, 4, "4-on-3"],
+    [l.penaltyKillThree, 3, "Three-man penalty kill"],
+  ] as const) {
+    if (rows === undefined) continue;
+    if (
+      !Array.isArray(rows) ||
+      rows.length !== 2 ||
+      rows.some((r) => !Array.isArray(r) || r.length !== size || new Set(r).size !== size)
+    )
+      out.push(`${label} needs two units of ${size} different skaters.`);
+    else skaters.push(...rows.flat());
+  }
   if (skaters.some((id) => !known.has(id))) out.push("A line includes someone who is not dressed.");
   if (skaters.some((id) => known.get(id)?.position === "G"))
     out.push("A goalie is in a skater spot.");

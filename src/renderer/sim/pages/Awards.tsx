@@ -2,7 +2,7 @@ import { Fit } from "../ui/Fit";
 import { useMemo, useState, type CSSProperties } from "react";
 import { ageOf, clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import { playoffMvpRule } from "../franchise/playoffRecap.mts";
-import { points, recordText, savePct, standings, threes } from "../franchise/records.mts";
+import { blank, points, recordText, savePct, standings, threes } from "../franchise/records.mts";
 import { awardRaces, type AwardRace } from "../franchise/season.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Person } from "../ui/bits";
@@ -13,7 +13,7 @@ import { celebrate, openPlayer, openPage } from "../ui/store";
 
 /** The races that can have a leader before there is a champion, the biggest award first */
 export const racesNow = (l: League) => {
-  const list = awardRaces(l).filter((r) => r.name !== "Playoff MVP");
+  const list = awardRaces(l, undefined, true).filter((r) => r.name !== "Playoff MVP");
   return [...list].sort(
     (a, b) => +(b.name === "Most valuable player") - +(a.name === "Most valuable player"),
   );
@@ -93,7 +93,10 @@ export function Awards({ l }: { l: League }) {
                   {first ? <Badge l={l} p={first} /> : <span className="fx-badge" />}
                   <span>
                     <strong>{r.name}</strong>
-                    <small>{first ? first.name : "Not enough games yet"}</small>
+                    <small>
+                      {first?.name ??
+                        (r.name === "Top goalie" ? "No goalie results yet" : "No results yet")}
+                    </small>
                   </span>
                   <b>{r.list[0]?.value.split(" ")[0]}</b>
                 </button>
@@ -134,7 +137,7 @@ export function Awards({ l }: { l: League }) {
             ) : (
               <Empty>
                 {race.name === "Top goalie"
-                  ? `Goalies are counted from ${Math.ceil(l.config.games * 0.4)} games.`
+                  ? "The chase starts when a second goalie records a save percentage."
                   : "The race starts with the first games."}
               </Empty>
             )}
@@ -153,13 +156,13 @@ function Leader({ l, race }: { l: League; race: AwardRace }) {
       <Panel title={race.name}>
         <Empty>
           {race.name === "Top goalie"
-            ? `The race starts when a goalie has played ${Math.ceil(l.config.games * 0.4)} games.`
+            ? "The race starts once a goalie plays and faces a shot."
             : "The race starts with the first games."}
         </Empty>
       </Panel>
     );
   const p = l.players[first.playerId],
-    s = l.stats[p.id],
+    s = l.stats[p.id] ?? blank(l.season, false, p.clubId!),
     club = p.clubId ? clubOf(l, p.clubId) : null,
     row = club && standings(l).find((r) => r.clubId === club.id);
   const own = race.list.filter((x) => l.players[x.playerId].clubId === l.user).slice(0, 3);
@@ -203,6 +206,9 @@ function Leader({ l, race }: { l: League; race: AwardRace }) {
           {gap !== null &&
             (gap ? ` Leads by ${gap}.` : ` Level with ${l.players[second.playerId].name}.`)}
         </p>
+        {race.name === "Top goalie" && s.gp < l.config.games * 0.4 && (
+          <p>Early results. Award eligibility starts at {Math.ceil(l.config.games * 0.4)} games.</p>
+        )}
         <dl>
           {facts.map(([k, v]) => (
             <div key={k}>

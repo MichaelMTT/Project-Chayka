@@ -630,6 +630,16 @@
   }
 }
 
+/* Keep long club names inside the standings rail at minimum window size. */
+#root [aria-label="Local standings"] td[data-text] {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  #root [aria-label="Local standings"] :is(th, td) {
+    padding-inline: 0.1rem;
+  }
+}
+
 /* Keep both axes available in narrow prospect leagues. */
 #root .fx-worldtable {
   overflow: auto;

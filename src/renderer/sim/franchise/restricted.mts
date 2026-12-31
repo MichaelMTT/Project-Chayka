@@ -5,7 +5,7 @@ import {
   clamp,
   clubName,
   clubOf,
-  logMove,
+  logPlayers,
   money,
   overall,
   pick,
@@ -24,6 +24,7 @@ import {
   payroll,
   sheetTerm,
   fullBook,
+  reserveListBlock,
   sheetPickValue,
   playerValue,
   release,
@@ -79,8 +80,9 @@ function file(l: League, p: Player, by: "club" | "player") {
     // Nobody can be awarded more than the highest salary there is.
     player: Math.min(maxSalary(l), round(ask * 1.18)),
   });
-  logMove(
+  logPlayers(
     l,
+    p,
     "Arbitration",
     `${by === "club" ? "Club files" : "Player files"}: ${p.name}`,
     p.clubId!,
@@ -134,7 +136,13 @@ function settleAward(l: League, h: Hearing, accept: boolean) {
   l.hearings = l.hearings.filter((x) => x !== h);
   if (accept) return sign(l, p, h.clubId, h.award!);
   release(p);
-  logMove(l, "Arbitration", `${p.name} released after a ${money(h.award!.salary)} award`, h.clubId);
+  logPlayers(
+    l,
+    p,
+    "Arbitration",
+    `${p.name} released after a ${money(h.award!.salary)} award`,
+    h.clubId,
+  );
   if (h.clubId === l.user)
     tell(l, "Contract", `${p.name} is a free agent`, "You refused the award.", p.id);
 }
@@ -198,6 +206,8 @@ export function canSheet(l: League, p: Player, clubId: string): string | null {
   if (!isRestricted(l, p) || p.clubId === clubId)
     return "Offer sheets are for other clubs' restricted free agents.";
   if (fullBook(l, clubId)) return "The limit is 50 contracts.";
+  const block = reserveListBlock(l, payroll(l, clubId));
+  if (block) return block;
   if (hearingOf(l, p.id)) return "The player has chosen arbitration.";
   if (sheetOf(l, p.id)) return "The player has already signed an offer sheet.";
   if ((l.talks[p.id]?.until ?? "") > l.date)
@@ -218,7 +228,7 @@ function openSheet(l: League, p: Player, to: string, t: Terms, picks: string[]) 
   };
   l.sheets.push(sheet);
   const text = `${p.name} signs an offer sheet with ${clubName(clubOf(l, to))}: ${t.years} year${t.years > 1 ? "s" : ""} at ${money(t.salary)}`;
-  logMove(l, "Offer sheet", text, sheet.from, to);
+  logPlayers(l, p, "Offer sheet", text, sheet.from, to);
   if (sheet.from === l.user)
     tell(
       l,
@@ -286,14 +296,22 @@ function settleSheet(l: League, s: Sheet, match: boolean) {
   const p = l.players[s.playerId];
   l.sheets = l.sheets.filter((x) => x !== s);
   if (match) {
-    logMove(l, "Offer sheet", `${clubName(clubOf(l, s.from))} match for ${p.name}`, s.from, s.to);
+    logPlayers(
+      l,
+      p,
+      "Offer sheet",
+      `${clubName(clubOf(l, s.from))} match for ${p.name}`,
+      s.from,
+      s.to,
+    );
     if (s.to === l.user)
       tell(l, "Contract", `${p.name} stays put`, "Their club matched your offer sheet.", p.id);
     return sign(l, p, s.from, s);
   }
   for (const id of s.picks) l.picks.find((k) => k.id === id)!.owner = s.from;
-  logMove(
+  logPlayers(
     l,
+    p,
     "Offer sheet",
     `${clubName(clubOf(l, s.from))} let ${p.name} go for ${roundsText(compensation(l, s.salary)).toLowerCase()}`,
     s.from,
@@ -407,7 +425,7 @@ export function restrictedDay(l: League) {
       h.award = decide(l, h);
       const p = l.players[h.playerId],
         text = `${money(h.award.salary)} for ${h.award.years} year${h.award.years > 1 ? "s" : ""}`;
-      logMove(l, "Arbitration", `${p.name} awarded ${text}`, h.clubId);
+      logPlayers(l, p, "Arbitration", `${p.name} awarded ${text}`, h.clubId);
       if (h.clubId !== l.user)
         settleAward(
           l,
@@ -439,6 +457,9 @@ export function restrictedDay(l: League) {
     const ask = asks(l, p, p.clubId!);
     if (!fullBook(l, p.clubId!) && ask.salary <= payroll(l, p.clubId!).space)
       sign(l, p, p.clubId!, ask);
-    else if (last) release(p);
+    else if (last) {
+      logPlayers(l, p, "Release", p.name + " released after restricted negotiations", p.clubId!);
+      release(p);
+    }
   }
 }

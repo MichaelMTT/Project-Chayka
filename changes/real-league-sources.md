@@ -1,0 +1,1 @@
+New 2026 careers with all 32 local NHL rosters and NHL rules show background leagues only when every recognized club has a local listing. Coverage identifies missing leagues. Existing saves keep their competitions. Added offline source auditing and logo aliases. See [coverage](../docs/validation/league-sources.md).

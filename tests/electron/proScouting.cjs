@@ -138,7 +138,7 @@ async function test() {
   if (!folder)
     assert.ok(
       await run(
-        'const f=rowFaces()[2];await until(()=>f.querySelector("canvas[data-drawn]"));return f.closest("button").innerText.includes("Avatar")',
+        'const f=rowFaces()[2];return !f.querySelector("canvas") && !!f.querySelector(".fx-badge")',
       ),
     );
   for (const [id, src] of result.rows)

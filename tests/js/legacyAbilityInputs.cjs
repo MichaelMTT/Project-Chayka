@@ -5,6 +5,9 @@ module.exports = async function legacyAbilityInputs(league) {
   const { quality, clamp } = await import("../../src/renderer/sim/franchise/core.mts");
   const { trait } = await import("../../src/renderer/sim/franchise/form.mts");
   for (const p of Object.values(league.players)) {
+    // These fixtures also predate versioned prospect faces. Restore the input,
+    // leaving the complete post-operation career and original digests intact.
+    delete p.prospectFace;
     if (p.abilities.length <= 3) continue;
     const mean = clamp(1.1 + (quality(p) - 77) * 0.11, 1, 2.7);
     const tiers = [23, 24, 25]

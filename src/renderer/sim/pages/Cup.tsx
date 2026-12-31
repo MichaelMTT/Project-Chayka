@@ -62,9 +62,9 @@ export function Cup({ l }: { l: League }) {
   return (
     <div className="fx-fill">
       <p className="fx-muted">
-        Six national teams of players under 20 meet from December 26 to January 5, on the game
-        engine. Teams come from the prospect leagues. Players already under contract stay with their
-        clubs.
+        Six national teams compete from December 26 to January 5. The simulation selects eligible
+        unsigned players under 20 from your career and adds generated camp players. Players under
+        contract stay with their clubs.
       </p>
       {!cup ? (
         <Empty>The first tournament of this career starts on December 26.</Empty>

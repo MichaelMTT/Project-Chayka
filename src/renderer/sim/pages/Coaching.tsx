@@ -1,3 +1,4 @@
+import { trainingRole } from "../franchise/lines.mts";
 import { backText } from "../franchise/medical.mts";
 import { useMemo, useState } from "react";
 import type { Lines, PlayerSheet } from "../engine/contract.mts";
@@ -27,7 +28,7 @@ import { Badge, Spotlight } from "../ui/PlayerCard";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { LineEditor } from "../ui/LineEditor";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
-import { act, coach, useTab } from "../ui/store";
+import { act, coach, openPlayerFromButton, useTab } from "../ui/store";
 
 import { tabsAt, tabsOf } from "../ui/pages.mts";
 
@@ -125,7 +126,11 @@ export function Coaching({ l }: { l: League }) {
                     following: farm && !mainOf(l).affiliate.benches[l.user]?.tactics,
                   }}
                   lines={lines}
-                  players={fit.map((p) => ({ ...sheet(p), alternate: p.alternate }))}
+                  players={fit.map((p) => ({
+                    ...sheet(p),
+                    alternate: p.alternate,
+                    familiarity: trainingRole(p),
+                  }))}
                   unavailable={unavailable}
                   locks={lineLockStatus(l, club).map((s) => ({
                     ...s,
@@ -134,6 +139,7 @@ export function Coaching({ l }: { l: League }) {
                   onLock={(spot, id) => coach(l, (n) => setLineLock(n, spot, id))}
                   onChange={(x) => coach(l, (n) => setLines(n, x))}
                   onPoint={setSeen}
+                  onProfile={openPlayerFromButton}
                   picture={(id) => <Badge l={l} p={l.players[id]} size="big" />}
                 />
                 <Promised l={l} />

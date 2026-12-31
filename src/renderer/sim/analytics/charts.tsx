@@ -138,10 +138,14 @@ function ShotMap({ setup, events, onEvent, until, engine }: Data) {
           onChange={setPeriod}
         />
         <Pick
-          label="Skaters"
+          label="On-ice strength"
           value={strength}
-          list={[all, ...strengths, absent]}
-          names={{ all: "All counts" }}
+          list={[
+            all,
+            ...strengths,
+            ...(strength === absent || attempts.some((s) => !s.strength) ? [absent] : []),
+          ]}
+          names={{ all: "All strengths", [absent]: "Skater count not recorded" }}
           onChange={setStrength}
         />
         <Pick
@@ -321,8 +325,20 @@ function ShotMap({ setup, events, onEvent, until, engine }: Data) {
 
 function Flow({ setup, tape, until, engine }: Data) {
   const rows = flowRows(tape.state(until), until, engine);
+  const missing = rows.filter((row) => row.home === null || row.away === null);
+  const splitMissing = missing.some((r) => r.key === "entriesCarried" || r.key === "dumpIns");
+  const otherMissing = missing.some((r) => r.key !== "entriesCarried" && r.key !== "dumpIns");
   const formatted = (value: number | null, seconds: boolean) =>
-    value === null ? absent : seconds ? clock(value) : String(value);
+    value === null ? (
+      <>
+        <span aria-hidden="true">&mdash;</span>
+        <span className="sr-only">Not recorded</span>
+      </>
+    ) : seconds ? (
+      clock(value)
+    ) : (
+      String(value)
+    );
   return (
     <section className="ax ax-flow">
       <header>
@@ -350,7 +366,19 @@ function Flow({ setup, tape, until, engine }: Data) {
           </tbody>
         </table>
       ) : (
-        <Empty>Team totals are unavailable at this point.</Empty>
+        <Empty>No team totals have been recorded at this point in the game.</Empty>
+      )}
+      {splitMissing && (
+        <p className="ax-shot-caption">
+          {engine?.id === "blue-line-preview"
+            ? "This preview counts failed entries too, so controlled entries and dump-ins cannot be separated."
+            : "This recording lacks a reliable split between controlled entries and dump-ins. A dash means the count is unknown."}
+        </p>
+      )}
+      {otherMissing && (
+        <p className="ax-shot-caption">
+          A dash means this recording has no usable team total for that statistic.
+        </p>
       )}
       {rows.some(
         (row) => row.key === "entriesCarried" && row.home !== null && row.away !== null,
@@ -446,8 +474,10 @@ export function GoalieTable({ setup, tape, until }: Data) {
         <tbody>
           {rows.map(({ p, t, s }) => (
             <tr key={p.id}>
-              <td>
-                {p.name} <span className="fx-muted">{t.short}</span>
+              <td title={p.name}>
+                <span className="sr-only">{p.name}</span>
+                <span aria-hidden="true">{last(p.name)}</span>{" "}
+                <span className="fx-muted">{t.short}</span>
               </td>
               <td>{clock(s.toi)}</td>
               <td>{s.sa}</td>
@@ -467,13 +497,20 @@ export function GoalieTable({ setup, tape, until }: Data) {
 export const reports = ["Shots & xG", "Flow", "Lines"] as const;
 export function Reports(d: Data) {
   const [tab, setTab] = useState<(typeof reports)[number]>("Shots & xG");
+  const [columns, setColumns] = useState<"Standard" | "Advanced">("Standard");
   return (
     <div className="fx-fill ax-reports">
       <Tabs label="Game analytics" list={reports} value={tab} onChange={setTab} />
       {tab === "Shots & xG" && <ShotMap key={d.setup.matchId} {...d} />}
       {tab === "Flow" && <Flow {...d} />}
       {tab === "Lines" && (
-        <div className="fx-fill ax-lines">
+        <div className="fx-fill ax-lines" data-columns={columns}>
+          <Tabs
+            label="Line and goalie statistics"
+            list={["Standard", "Advanced"] as const}
+            value={columns}
+            onChange={setColumns}
+          />
           <UnitTable {...d} />
           <GoalieTable {...d} />
         </div>

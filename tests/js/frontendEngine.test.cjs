@@ -311,33 +311,42 @@ test("the moments of a finished game can be watched one by one or in a row", asy
   c.close();
 });
 
-test("the overtime winner replays before the viewer ends the match", async () => {
-  const x = await load();
-  const engine = x.engineFor({ id: "blue-line-live", version: "0.12.0" });
-  const league = x.createLeague({
-    ...x.defaultConfig(),
-    clubs: 8,
-    playoffClubs: 4,
-    games: 28,
-    seed: 15,
-  });
-  await require("./legacyAbilityInputs.cjs")(league);
-  const c = await x.MatchController.open(engine, x.setupFor(league, league.schedule[0]), {
-    mode: "Goals only",
-    speed: 1,
-    autoReplay: true,
-  });
-  try {
-    c.play(true);
-    await watch(c, () => {
-      if (c.intermission) c.play(true);
-      return c.over || (c.tape.done && c.replay?.event.t === c.tape.end);
-    });
-    assert.equal(c.replay?.event.type, "goal");
-    assert.equal(c.replay.to, c.tape.end);
-    await watch(c, () => c.over);
-    assert.equal(c.time, c.tape.end);
-  } finally {
-    c.close();
-  }
-});
+for (const legacy of [true, false])
+  test(
+    (legacy ? "Recorded 0.12" : "Current") +
+      " overtime winner replays before the viewer ends the match",
+    async () => {
+      const x = await load();
+      // The original seed 15 lineup no longer reaches overtime after reselection.
+      const { engine, setup } = legacy
+        ? await require("./pre033Inputs.cjs")(15)
+        : { engine: x.liveEngine, setup: setupOf(x, 2) };
+      const c = await x.MatchController.open(engine, setup, {
+        mode: "Goals only",
+        speed: 1,
+        autoReplay: true,
+      });
+      try {
+        c.play(true);
+        await watch(c, () => {
+          if (c.intermission) c.play(true);
+          return c.over || (c.tape.done && c.replay?.event.t === c.tape.end);
+        });
+        assert.equal(c.replay?.event.type, "goal");
+        assert.equal(c.replay.event.period, 4);
+        assert.equal(c.replay.to, c.tape.end);
+        assert.equal(c.over, false);
+        await watch(c, () => c.replay?.finalHold !== undefined);
+        assert.equal(c.replay.finalHold, 0.5);
+        assert.equal(c.time, c.tape.end);
+        c.tick(0.25);
+        assert.equal(c.over, false);
+        // The controller publishes the report after yielding to paint the last batch.
+        await watch(c, () => c.over && !!c.report);
+        assert.equal(c.report.finish, "OT");
+        assert.equal(c.time, c.tape.end);
+      } finally {
+        c.close();
+      }
+    },
+  );

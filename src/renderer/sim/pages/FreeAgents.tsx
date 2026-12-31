@@ -1,3 +1,5 @@
+import { Linked } from "./Inbox";
+import { nameIndex, peopleIn } from "../franchise/transactions.mts";
 import { clubOf, money, overall, roster, shortDate } from "../franchise/core.mts";
 import { talksWith, claim, dealText, payroll, needsWaivers } from "../franchise/market.mts";
 import type { League, Player } from "../franchise/types.mts";
@@ -112,7 +114,10 @@ function Exposed({ l }: { l: League }) {
   );
 }
 function Wire({ l }: { l: League }) {
-  const list = l.moves.filter((m) => m.kind === "Waivers").slice(0, 30);
+  const index = nameIndex(l);
+  const list = l.moves
+    .filter((m) => m.kind === "Waivers" || m.kind === "Waiver claim")
+    .slice(0, 30);
   if (!list.length) return <Empty>Nobody has been on waivers yet.</Empty>;
   return (
     <ul className="fx-list">
@@ -122,7 +127,14 @@ function Wire({ l }: { l: League }) {
             {shortDate(m.date)}
           </time>
           <Crest club={clubOf(l, m.clubs.at(-1)!)} size={30} />
-          <span>{m.text}</span>
+          <span>
+            <Linked
+              l={l}
+              players={peopleIn(index, m.text)}
+              clubs={m.clubs.map((id) => clubOf(l, id))}
+              text={m.text}
+            />
+          </span>
         </li>
       ))}
     </ul>
@@ -140,6 +152,15 @@ function Everyone({ l }: { l: League }) {
         search: nameOfRow,
         facets: [
           byPosition(),
+          {
+            key: "origin",
+            label: "Player source",
+            any: "All sources",
+            choices: [
+              { id: "real", name: "Real players", fits: (r) => !!r.p.real },
+              { id: "generated", name: "Generated players", fits: (r) => !r.p.real },
+            ],
+          },
           byAge(l),
           byPrice("Asking", (r) => r.ask.salary),
           byRole(l),

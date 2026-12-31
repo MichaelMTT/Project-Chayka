@@ -1,3 +1,4 @@
+import { calendarGames, isExhibition } from "../franchise/preseason.mts";
 import { clubsOf } from "../franchise/filters.mts";
 import { useMemo } from "react";
 import { agenda, type Entry } from "../franchise/agenda.mts";
@@ -28,6 +29,7 @@ export function Calendar({ l }: { l: League }) {
   const first = new Date(month + "-01T12:00:00Z").getUTCDay();
   const days = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
   const games = gamesOn(l, date);
+  const calendar = calendarGames(l);
   const step = (n: number) => {
     const d = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1 + n, 1, 12));
     setDate(d.toISOString().slice(0, 10));
@@ -66,7 +68,7 @@ export function Calendar({ l }: { l: League }) {
             ))}
             {Array.from({ length: days }, (_, i) => {
               const day = `${month}-${String(i + 1).padStart(2, "0")}`;
-              const g = l.schedule.find((x) => x.date === day && [x.home, x.away].includes(club));
+              const g = calendar.find((x) => x.date === day && [x.home, x.away].includes(club));
               const home = g?.home === club,
                 foe = g && clubOf(l, home ? g.away : g.home);
               const r = g?.result;
@@ -82,6 +84,7 @@ export function Calendar({ l }: { l: League }) {
                     aria-pressed={day === date}
                     aria-label={[
                       longDate(day),
+                      g && isExhibition(g) && "Preseason",
                       foe && `${home ? "against" : "at"} ${clubName(foe)}`,
                       ...plan.map((e) => e.short),
                     ]
@@ -99,11 +102,15 @@ export function Calendar({ l }: { l: League }) {
                         </span>
                       </em>
                     )}
-                    {plan.length > 0 && (
-                      <small>
-                        {plan[0].short}
-                        {plan.length > 1 && ` +${plan.length - 1}`}
-                      </small>
+                    {g && isExhibition(g) ? (
+                      <small>Preseason</small>
+                    ) : (
+                      plan.length > 0 && (
+                        <small>
+                          {plan[0].short}
+                          {plan.length > 1 && ` +${plan.length - 1}`}
+                        </small>
+                      )
                     )}
                   </button>
                   {r && (
@@ -124,7 +131,9 @@ export function Calendar({ l }: { l: League }) {
         <div className="fx-fill">
           <Panel
             className="fx-day"
-            title={longDate(date)}
+            title={
+              games[0] && isExhibition(games[0]) ? "Preseason · " + shortDate(date) : longDate(date)
+            }
             more={
               <>
                 <button aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}>

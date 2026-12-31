@@ -54,14 +54,18 @@ test("#222 prospects keep their faces through reload, promotion and staff servic
     const wears = q.contract && ["club", "minors"].includes(q.status) ? "Team sweater" : "Suit";
     assert.equal(portrait.look.wears, wears);
     const seed = l.config.seed + " " + q.id;
-    const old = x.aged(x.lookOf(seed, "Team sweater"), portrait.age, seed);
+    const old = q.prospectFace
+      ? x.prospectLook(seed, portrait.age)
+      : x.aged(x.lookOf(seed, "Team sweater"), portrait.age, seed);
     assert.deepEqual(portrait.look, { ...old, wears });
     return [portrait.field, portrait.shirt, portrait.trim];
   });
   for (const column of [0, 1, 2]) assert.ok(new Set(palette.map((p) => p[column])).size >= 3);
   assert.equal(x.portraitOf(l, { ...p, real: true }), null);
   assert.equal(x.staffPortrait(l, { ...member, real: true }), null);
-  assert.equal(x.portraitOf({ ...l, source: { kind: "import" } }, p), null);
+  const legacy = { ...l, source: { kind: "import" } };
+  assert.equal(x.portraitOf(legacy, { ...p, prospectFace: undefined }), null);
+  assert.deepEqual(x.portraitOf(legacy, p), photo);
   assert.equal(l.rng, copy.rng);
 });
 test("player sweaters follow pro assignments, not rights, staff jobs or subsequent trades", async () => {
@@ -219,7 +223,7 @@ test("#222 schema 14 creator and AHL bench survive migration, switches and later
   old.schema = 14;
   old.affiliate = { lines, stats: {}, schedule: [{ ...g, score: [3, 2], finish: "OT" }, ...rest] };
   const upgraded = x.checkLeague(roundTrip(old));
-  assert.equal(upgraded.schema, 15);
+  assert.equal(upgraded.schema, 18);
   assert.deepEqual(upgraded.affiliate.benches[l.user].lines, roundTrip(lines));
   assert.deepEqual(upgraded.affiliate.schedule[0].result.score, [3, 2]);
   assert.deepEqual(upgraded.coach, old.coach);
@@ -283,4 +287,58 @@ test("#222 imported affiliate photos follow the person, while new prospects keep
   assert.equal(restored.players[guessed.id].estimatedBirth, true);
   assert.deepEqual(x.portraitOf(restored, restored.players[prospect.id]), photo);
   assert.equal(restored.rng, l.rng);
+});
+
+test("generated classes retain identity through birthdays, rights and trades without advancing the RNG", async () => {
+  const x = await load(),
+    l = make(x);
+  const original = Object.values(l.players).filter((p) => p.status === "pool");
+  x.makeClass(l, l.season + 1);
+  const prospects = Object.values(l.players).filter((p) => p.status === "pool");
+  assert.equal(prospects.length, original.length * 2);
+  assert.ok(prospects.every((p) => p.prospectFace === 1 && !p.real));
+  assert.ok(
+    Object.values(l.players)
+      .filter((p) => p.status !== "pool")
+      .every((p) => !p.prospectFace),
+  );
+  const snapshot = JSON.stringify(l);
+  const faces = prospects.map((p) => x.portraitOf(l, p).look);
+  assert.ok(faces.every((face) => x.isLook(face) && face.wears === "Suit"));
+  assert.equal(new Set(faces.map((face) => JSON.stringify(face))).size, faces.length);
+  for (const field of ["skin", "hair", "eyeColor", "brow", "width", "jaw", "noseWidth"])
+    assert.ok(new Set(faces.map((face) => face[field])).size >= 4, field);
+  assert.equal(JSON.stringify(l), snapshot);
+  const p = original[0],
+    [home, away] = l.clubs;
+  const signed = Object.values(l.players).find((q) => q.contract);
+  const rights = { ...p, clubId: home.id, status: "rights" };
+  const pro = { ...rights, status: "club", contract: signed.contract };
+  const first = x.portraitOf(l, p);
+  assert.deepEqual(x.portraitOf(l, rights), first);
+  const next = x.portraitOf(l, pro);
+  assert.deepEqual(next.look, { ...first.look, wears: "Team sweater" });
+  assert.equal(next.field, home.field);
+  const traded = x.portraitOf(l, { ...pro, clubId: away.id });
+  assert.equal(traded.field, away.field);
+  assert.deepEqual(traded.look, next.look);
+  const older = x.portraitOf(
+    { ...l, date: String(Number(l.date.slice(0, 4)) + 12) + l.date.slice(4) },
+    pro,
+  );
+  assert.equal(older.age, next.age + 12);
+  for (const field of [
+    ...Object.keys(x.sliders),
+    "hair",
+    "hairColor",
+    "eyeColor",
+    "skin",
+    "mix",
+    "brow",
+  ])
+    assert.deepEqual(older.look[field], next.look[field]);
+  assert.equal(x.portraitOf(l, { ...pro, real: true }), null);
+  const old = x.portraitOf(l, { ...p, prospectFace: undefined });
+  const key = l.config.seed + " " + p.id;
+  assert.deepEqual(old.look, x.aged(x.lookOf(key), old.age, key));
 });

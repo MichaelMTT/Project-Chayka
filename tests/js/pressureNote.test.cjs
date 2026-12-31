@@ -16,9 +16,10 @@ const fixture = () => {
 test("postgame pressure uses the accepted order, game roster and score at the assignment on reopen", async () => {
   const { setup, log } = fixture();
   const { pressureNote } = await import(sim + "franchise/pressureNote.mts");
-  const { engine, engineFor } = await import(sim + "engine/registry.mts");
+  const { engineFor } = await import(sim + "engine/registry.mts");
   const { archive, verify } = await import(sim + "franchise/replay.mts");
-  const r = await engine().result(setup, log);
+  // Compare the recorded trajectory before 0.33 changed zone entry decisions.
+  const r = await engineFor({ id: "blue-line-live", version: "0.32.0" }).result(setup, log);
   const saved = JSON.parse(
     JSON.stringify(
       archive(

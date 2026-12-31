@@ -576,9 +576,12 @@ export class MatchController {
     return memo.found;
   }
   #find(r: Receipt, memo: { from: number }): Effect | undefined {
-    const type = { lines: "coaching", goalie: "goalie-change", timeout: "timeout" }[
-      r.command.type as string
-    ];
+    const type = {
+      "next-unit": "coaching",
+      lines: "coaching",
+      goalie: "goalie-change",
+      timeout: "timeout",
+    }[r.command.type as string];
     const newer = this.receipts
       .slice(0, this.receipts.indexOf(r))
       .filter(
@@ -588,7 +591,17 @@ export class MatchController {
     let at: { t: number; period: number; clock: number } | undefined;
     if (type)
       at = this.tape.events.find(
-        (e) => e.type === type && e.side === r.side && e.t >= r.at && e.t <= this.seen,
+        (e) =>
+          e.type === type &&
+          e.side === r.side &&
+          e.t >= r.at &&
+          e.t <= this.seen &&
+          (r.command.type === "next-unit"
+            ? e.t > r.at &&
+              !!e.deployed &&
+              e.deployed.unit === r.command.request?.unit &&
+              e.deployed.index === r.command.request.index
+            : !e.deployed),
       );
     else {
       // Matching has no event of its own. It decides from the bench's next change on. A skater who

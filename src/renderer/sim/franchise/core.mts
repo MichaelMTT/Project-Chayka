@@ -126,7 +126,21 @@ export function tell(
   l.news.unshift({ id: ++l.serial, date: l.date, kind, title, body, playerId });
   l.news.length = Math.min(l.news.length, 250);
 }
+/** Save identities in receipt order, independent of later trades, retirements or namesakes. */
+export function logPlayers(
+  l: League,
+  players: Player | Player[],
+  kind: string,
+  text: string,
+  ...clubs: string[]
+) {
+  logMove(l, kind, text, ...clubs);
+  l.moves[0].participants = (Array.isArray(players) ? players : [players]).map(({ id, name }) => ({
+    id,
+    name,
+  }));
+}
 export function logMove(l: League, kind: string, text: string, ...clubs: string[]) {
   l.moves.unshift({ date: l.date, kind, text, clubs });
-  l.moves.length = Math.min(l.moves.length, 600);
+  while (l.moves.length > 600) (l.earlierMoves ??= []).push(l.moves.pop()!);
 }

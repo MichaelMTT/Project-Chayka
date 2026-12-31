@@ -1,4 +1,5 @@
 import { addDays, healthy } from "./core.mts";
+import { regularOpener, campCalendar } from "./preseason.mts";
 import { seasonDates } from "./create.mts";
 import { cupDays } from "./cup.mts";
 import { medical, windowText } from "./medical.mts";
@@ -87,7 +88,21 @@ export function seasonEntries(l: League): Entry[] {
     out: Entry[] = [];
   const add = (date: string, short: string, text: string, about?: Subject) =>
     void out.push({ date, short, text, ...(about && { about }) });
-  add(d.open, "Opening night", "The regular season starts.");
+  if (l.preseason) {
+    add(
+      campCalendar(l.season).camp,
+      "Training camp",
+      "Set your lines for four preseason games.",
+      page("Coaching", "Lines"),
+    );
+    add(
+      addDays(regularOpener(l), -1),
+      "Roster check",
+      "Review cuts, waivers and cap space before opening night.",
+      page("Roster", "Players"),
+    );
+  }
+  add(regularOpener(l), "Opening night", "The regular season starts.");
   const cup = cupDays(l.season);
   add(
     cup.group[0],

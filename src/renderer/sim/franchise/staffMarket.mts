@@ -344,7 +344,7 @@ export function staffCamp(l: League, make: Make) {
   l.staff = l.staff.filter((s) => s.clubId || roll(l) > 0.3);
   for (const s of l.staff) if (!s.clubId) delete s.former;
   const before = l.staff.length;
-  while (l.staff.filter((s) => !s.clubId).length < 24)
+  while (l.staff.filter((s) => !s.clubId).length < 38)
     l.staff.push(
       make(
         l,

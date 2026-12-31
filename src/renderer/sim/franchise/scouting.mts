@@ -1,3 +1,4 @@
+import { visitWorld } from "./worldWatch.mts";
 import { clubBoard, draftPriorities, needs, spotOf, type Need } from "./draftRoom.mts";
 import { settleConditions } from "./conditions.mts";
 import {
@@ -181,7 +182,11 @@ export function scoutSecondOpinions(l: League) {
 
 export function scoutDay(l: League) {
   const pool = prospects(l);
-  if (!pool.length) return;
+  if (!pool.length) {
+    if (l.worldWatch?.length)
+      for (const s of l.staff) if (s.role === "Scout" && s.clubId === l.user) visitWorld(l, s);
+    return;
+  }
   const legacy = legacyClass(l);
   const open = (p: Player) => (l.scouting.knowledge[p.id] ?? 0) < DONE;
   const due = (p: Player) => {
@@ -215,7 +220,8 @@ export function scoutDay(l: League) {
         : null;
     const priority =
       recent && !recent.some((v) => v.date === l.date) ? secondOpinionTarget(l, s.id) : undefined;
-    for (let i = 0; i < 4; i++) {
+    const reserved = visitWorld(l, s);
+    for (let i = 0; i < (reserved ? 3 : 4); i++) {
       if (!legacy && !list.length) {
         list = pool.filter(open);
         followUp = !list.length;

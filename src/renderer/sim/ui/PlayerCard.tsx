@@ -1,4 +1,3 @@
-import { playingTeam } from "../franchise/people.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { sizeOf, sizeText } from "../franchise/size.mts";
@@ -42,7 +41,6 @@ import { WorldClubs } from "./WorldProgress";
 import { worldLines } from "../franchise/world.mts";
 import { backText, medical, windowText } from "../franchise/medical.mts";
 import type { League, Player } from "../franchise/types.mts";
-import { Jersey } from "./Jersey";
 import { Crest, Empty, Face, Flag, Rating } from "./parts";
 import { corners, skillNames, skillsOf } from "./skills";
 import { Fit } from "./Fit";
@@ -60,24 +58,15 @@ export const placeText = (l: League, p: Player) =>
   ({
     club: "",
     minors: "Affiliate",
+    affiliate: "AHL contract",
     rights: isRestricted(l, p) ? "Restricted free agent" : "Unsigned pick",
     free: "Free agent",
     pool: `${l.season + 1} draft prospect`,
     retired: "Retired",
   })[p.status];
-/** The photo or drawn face, or the sweater of a real player without a photo */
+/** The photo or drawn face, or a generic silhouette when no image is available */
 export function Portrait({ l, p, size }: { l: League; p: Player; size: number }) {
-  const club = playingTeam(l, p);
-  return (
-    <Face l={l} p={p} size={size}>
-      <Jersey
-        name={p.name}
-        number={p.number}
-        field={club?.field ?? "#3a3a40"}
-        trim={club?.trim ?? "#a8a8b0"}
-      />
-    </Face>
-  );
+  return <Face l={l} p={p} size={size} />;
 }
 /** Overall and potential as the user may know them. A prospect only has what the scouts think. */
 export function known(l: League, p: Player) {
@@ -392,15 +381,16 @@ function answers(
   if (topic === "coaching") {
     const s = seasonOf(l, p)?.s;
     return {
-      list:
-        p.position === "G"
-          ? now.list
-          : [
+      list: [
+        basic[0],
+        basic[1],
+        ...(p.position === "G"
+          ? now.list.slice(0, 2)
+          : ([
               ["Points", s ? points(s) : 0],
-              ["Ice time", s?.gp ? clock(s.toi / s.gp) : "—"],
-              ["+/-", s?.plusMinus ?? "—"],
-              ["Faceoffs", s && s.fow + s.fol > 0 ? percent(s.fow / (s.fow + s.fol), 0) : "—"],
-            ],
+              ["Ice time", s?.gp ? clock(s.toi / s.gp) : "-"],
+            ] as Fact[])),
+      ],
       about: now.about,
       facts: [
         ["Plays", listedPositions(p)],
@@ -408,6 +398,7 @@ function answers(
         basic[2],
         ["Morale", signed && moodText(moraleOf(p))],
         ["Role by rating", role],
+        ...(p.position === "G" ? now.list.slice(2) : ([["+/-", s?.plusMinus ?? "-"]] as Fact[])),
       ],
     };
   }

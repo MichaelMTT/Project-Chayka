@@ -125,8 +125,12 @@ export type Player = {
   estimatedRating?: boolean;
   /** Came with the roster, so a drawn face would pretend to be a real person. Left out for the invented. */
   real?: true;
+  /** Version of the face derived from the career seed and generated draft ID. */
+  prospectFace?: 1;
   /** Import supplied no birthday. The estimate is only for age calculations. */
   estimatedBirth?: true;
+  /** Season explicitly marked rookie-eligible by the imported NHL roster. */
+  openingRookie?: number;
   height?: number;
   weight?: number;
   shoots: "L" | "R";
@@ -140,7 +144,9 @@ export type Player = {
   ceiling?: number;
   clubId: string | null;
   /** club plays, minors is the affiliate, rights is an unsigned draftee, pool is the coming draft */
-  status: "club" | "minors" | "rights" | "free" | "pool" | "retired";
+  status: "club" | "minors" | "rights" | "free" | "pool" | "retired" | "affiliate";
+  /** AHL employment only. No NHL rights or cap charge. Missing pay or term means undisclosed. */
+  ahlDeal?: { clubId: string; salary?: number; through?: number };
   contract: Contract | null;
   /** `days` is what was expected at first. `slipped` is set when the date has moved once. */
   injury: (InjuryEpisode & { overlapping?: InjuryEpisode[] }) | null;
@@ -660,7 +666,7 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
-  schema: 15;
+  schema: 18;
   /** Only in the view of the AHL that affiliate.mts makes. Never saved. */
   level?: "AHL";
   id: string;
@@ -683,6 +689,7 @@ export type League = {
   players: Record<string, Player>;
   staff: Staff[];
   schedule: Game[];
+  preseason?: { games: Game[]; stats: Record<string, SeasonLine> };
   stats: Record<string, SeasonLine>;
   playoffStats: Record<string, SeasonLine>;
   lotteryWins?: { id: string; year: number }[];
@@ -763,7 +770,15 @@ export type League = {
     made: { overall: number; pickId: string; clubId: string; playerId: string }[];
   } | null;
   news: News[];
-  moves: { date: string; kind: string; text: string; clubs: string[] }[];
+  moves: {
+    date: string;
+    kind: string;
+    text: string;
+    clubs: string[];
+    participants?: { id: string; name: string }[];
+  }[];
+  /** Oldest first. Only populated when a new receipt displaces an existing one. */
+  earlierMoves?: League["moves"];
   recordBook?: import("./recordBook.mts").RecordLedger;
   history: Season[];
   /** Records and retired numbers, from legacy.mts. Left out until a season has ended. */
@@ -771,6 +786,13 @@ export type League = {
   /** Careers from before 0.3.0 have none until their next day */
   office?: Office;
   /** The prospect leagues this season, played up to date. Careers from before 0.5.0 have none until their next day. */
+  /** Only new verified 2026 starts. Absent on existing saves and custom worlds. */
+  realCompetitions?: true;
+  unofficialLeagues?: true;
+  sportsEdition?: string;
+  /** The outside leagues to load, from database.mts. Without it every league in the folder is loaded. */
+  worldWatch?: import("./worldWatch.mts").Watch[];
+  database?: import("./database.mts").Database;
   world?: {
     season: number;
     date: string;

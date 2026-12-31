@@ -1,0 +1,152 @@
+import { eligibility } from "./worldEligibility.mts";
+import { plain } from "./art.mts";
+import { tell } from "./core.mts";
+import type { League, Player, Staff } from "./types.mts";
+import type { Listed, Entry } from "./hockeyWorld.mts";
+
+export type Follow = {
+  id: string;
+  name: string;
+  birth: string;
+  position: string;
+  league: string;
+  team: string;
+  club: string;
+  season: number;
+  career: boolean;
+};
+export type Watch = Follow & {
+  scout?: string;
+  visits?: number;
+  last?: string;
+  author?: string;
+  summary?: string;
+  completed?: string;
+};
+export function validWatch(list: unknown): list is Watch[] {
+  if (!Array.isArray(list) || list.length > 1000) return false;
+  return list.every(
+    (w) =>
+      w &&
+      ["id", "name", "birth", "position", "league", "team", "club"].every(
+        (k) => typeof w[k] === "string" && w[k].length <= 200,
+      ) &&
+      typeof w.career === "boolean" &&
+      Number.isSafeInteger(w.season) &&
+      (!w.scout || typeof w.scout === "string") &&
+      [w.author, w.completed, w.last, w.summary].every(
+        (v) => v === undefined || typeof v === "string",
+      ) &&
+      (w.visits === undefined || (Number.isInteger(w.visits) && w.visits >= 0 && w.visits <= 3)),
+  );
+}
+export function listingTarget(l: League, e: Entry, r: Listed): Follow {
+  if (
+    r.p ||
+    e.kind !== "local" ||
+    !e.field ||
+    e.trimmed ||
+    eligibility(e.name, r.birth, l.season).hold ||
+    !e.field.clubs.some(
+      (c) =>
+        c.id === r.team &&
+        c.players.some((p) => p.id === r.id && p.name === r.name && p.birth === r.birth),
+    )
+  )
+    throw Error("No active local player listing.");
+  return {
+    id: r.id,
+    league: e.id,
+    team: r.team,
+    club: l.user,
+    name: r.name,
+    birth: r.birth,
+    position: r.position,
+    season: l.season,
+    career: false,
+  };
+}
+export function proTarget(l: League, p: Player): Follow {
+  return {
+    id: p.id,
+    league: p.status === "minors" || p.status === "affiliate" ? "affiliate" : "main",
+    team: p.clubId ?? p.ahlDeal?.clubId ?? "",
+    club: l.user,
+    name: p.name,
+    birth: p.birth,
+    position: p.position,
+    season: l.season,
+    career: true,
+  };
+}
+const identity = (w: Follow) => JSON.stringify([w.club, w.career, w.id, w.birth, plain(w.name)]);
+export const findWatch = (l: League, t: Follow) =>
+  l.worldWatch?.find((w) => identity(w) === identity(t));
+export const activeWatch = (l: League, t: Follow) =>
+  t.club === l.user &&
+  (t.career
+    ? !!l.players[t.id] && identity(proTarget(l, l.players[t.id])) === identity(t)
+    : t.season === l.season && (!l.database || l.database[t.league] === "full"));
+export const scoutsFor = (l: League) =>
+  l.staff.filter(
+    (s) =>
+      s.role === "Scout" &&
+      s.clubId === l.user &&
+      !Object.hasOwn(l.scouting.assigned, s.id) &&
+      l.scouting.secondOpinionScout?.scoutId !== s.id,
+  );
+export function updateWatch(
+  l: League,
+  t: Follow,
+  action: "add" | "remove" | "assign" | "stop",
+  scout?: string,
+): League {
+  const prior = findWatch(l, t);
+  const rest = (l.worldWatch ?? []).filter((w) => w !== prior);
+  if (action === "remove") return { ...l, worldWatch: rest };
+  if (!activeWatch(l, t)) throw Error("Choose an active player in a full league.");
+  if (rest.length >= 1000) throw Error("Remove a player from the watchlist first.");
+  if (action === "assign" && !scoutsFor(l).some((s) => s.id === scout))
+    throw Error("Choose an available scout.");
+  if (action === "assign" && rest.some((w) => w.scout === scout && activeWatch(l, w)))
+    throw Error("That scout has a player under review.");
+  const next: Watch =
+    action === "assign" ? { ...t, scout, visits: 0 } : action === "stop" ? { ...t } : (prior ?? t);
+  return { ...l, worldWatch: [...rest, next] };
+}
+// One of the scout's four daily visits. No extra ratings, development or player records.
+export function visitWorld(l: League, s: Staff) {
+  if (!l.worldWatch?.length || !scoutsFor(l).some((a) => a.id === s.id)) return false;
+  const w = l.worldWatch.find((r) => r.scout === s.id && activeWatch(l, r) && !r.completed);
+  if (!w || w.last === l.date) return false;
+  const next = { ...w, visits: (w.visits ?? 0) + 1, last: l.date, author: s.name };
+  if (next.visits >= 3) {
+    next.completed = l.date;
+    delete next.scout;
+    if (w.career) {
+      const p = l.players[w.id],
+        line = (p.status === "minors" || p.status === "affiliate" ? l.affiliate.stats : l.stats)[
+          w.id
+        ];
+      next.summary = line?.gp
+        ? line.gp +
+          " GP · " +
+          (p.position === "G"
+            ? line.sa
+              ? ((line.sa - line.ga) / line.sa).toFixed(3) + " SV%"
+              : "No shots faced"
+            : line.g + line.a + " points · " + (line.toi / 60 / line.gp).toFixed(1) + " min/game")
+        : "No current regular-season line at this level.";
+    }
+    tell(
+      l,
+      "Scouting",
+      w.name + " · Review complete",
+      s.name +
+        " completed three scouting visits. Open Scouting & Draft → Watchlist to review the evidence.",
+      w.career ? w.id : undefined,
+    );
+  }
+  l.worldWatch = l.worldWatch.map((r) => (r === w ? next : r));
+  return true;
+}

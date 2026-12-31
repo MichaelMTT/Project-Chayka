@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.29.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.35.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -42,6 +42,22 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 
 Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and the type `coaching`, sent when a change reaches the ice.
 
+## Assigned positions in 0.35.0
+
+A player sheet can carry a training slot and tier, sampled at puck drop. Ten qualifying games remove one third of the penalty and thirty remove two thirds. Forty qualify the alternate through the existing development plan. Older sheets have no partial credit. The assigned even-strength slot changes on deployment. Temporary coverage and faceoff selection do not set a new role. Special teams, reduced units and six-skater deployments use normal ratings.
+
+The tuning assumptions are 1% for switching sides, 2% between centre and wing, and 8% across the defence/forward boundary. Only passing, puck handling and the duties of the assigned slot (shooting for wings, defence for defencemen, defence and draws for centres) are reduced. The editor uses displayed ratings and the match applies the same factors to its usual quality scale before fatigue. Natural and qualified players face no deduction. The role's own attribute weights determine the displayed overall.
+
+## Skating around the goals in 0.34.0
+
+Skaters take a route around the posts when the cage blocks their assigned path. Contact along the frame preserves tangential motion. This changes future play, so 0.33.0 recordings use their original paths. See [the matched replay checks](validation/218-goal-frame.md).
+
+## Bench orders and entries in 0.33.0
+
+- Optional `lines.threeOnThree`, `fourOnFour`, `powerPlayFour` and `penaltyKillThree` each contain two rows. Slot order is defined in `contract.mts`. Without a short unit the coach fills the strength from the existing sheet. Five-on-five position fit now uses the better of primary and optional alternate.
+- Engines listing `next-unit` in `info.models` accept `{ type: "next-unit", request: { unit: "forwards", index: 1 } }` to queue line 2. One request per bench waits for the next legal change at its strength. A newer order replaces it, and `request: null` cancels it. Skaters who have already changed stay on the ice until their next change. Only a coaching event with `deployed` confirms the full unit has entered. An order can expire without deploying when the game ends.
+- A carrier with speed through an open lane can carry instead of passing behind the rush. A closing opponent or offside risk keeps a regroup available. Tired trios facing pressure past centre are more likely to dump for a change. These are simulation choices, not measured NHL frequencies. See `tests/js/nextChange.test.cjs` for the seeded comparison and archive check.
+
 ## Ratings
 
 Since 0.5.0 the engine reads ratings through `curve.mts` once, when a player joins the game. All its rules compare the quality behind a rating. An engine before 0.5.0 expects the older, narrower ratings.
@@ -80,7 +96,11 @@ Since 0.25.0, the first `activeCount` IDs in `onIce` are the active participants
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.29.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.33.0 | `sim/engine/frozen/live-0.33.0` | 2 |
+| 0.35.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.34.0 | `sim/engine/frozen/live-0.34.0` | 2 |
+| 0.31.0 and 0.32.0 | `sim/engine/frozen/live-<version>` | 2 |
+| 0.29.0 | `sim/engine/frozen/live-0.29.0/index.mts` | 2 |
 | 0.25.0 | `sim/engine/frozen/live-0.25.0/index.mts` | 2 |
 | 0.24.0 | `sim/engine/frozen/live-0.24.0` | 2 |
 | 0.23.0 | `sim/engine/frozen/live-0.23.0` | 2 |

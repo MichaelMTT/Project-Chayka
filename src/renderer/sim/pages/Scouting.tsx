@@ -1,3 +1,4 @@
+import { WorldWatchlist } from "../ui/WorldWatch";
 import { useMemo } from "react";
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
@@ -46,7 +47,11 @@ export function Scouting({ l }: { l: League }) {
   const between = l.phase === "Free agency" && !of.board.length;
   const shownTabs = between
     ? tabs.filter(
-        (t) => t === "Overview" || t === "Scouts" || (t === "Mocks" && l.scouting.mocks?.length),
+        (t) =>
+          t === "Watchlist" ||
+          t === "Overview" ||
+          t === "Scouts" ||
+          (t === "Mocks" && l.scouting.mocks?.length),
       )
     : tabs;
   const tab = shownTabs.includes(chosenTab) ? chosenTab : "Overview";
@@ -114,6 +119,7 @@ export function Scouting({ l }: { l: League }) {
           />
         }
       />
+      {tab === "Watchlist" && <WorldWatchlist l={l} />}
       {tab === "Overview" && <DraftOverview l={l} of={of} />}
       {tab === "Prospects" && (
         <ProspectList l={l} of={of}>

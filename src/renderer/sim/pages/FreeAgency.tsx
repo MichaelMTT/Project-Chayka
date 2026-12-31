@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   ageOf,
   clubName,
@@ -21,7 +20,7 @@ import { Feature, Figures } from "../ui/Feature";
 import { Fit } from "../ui/Fit";
 import { Badge } from "../ui/PlayerCard";
 import { Crest, Empty, Rating } from "../ui/parts";
-import { moveOn, openPlayer, useFranchise } from "../ui/store";
+import { moveOn, openPlayer, useFranchise, useTab } from "../ui/store";
 
 const groups = [
   ["Centres", "C"],
@@ -32,16 +31,19 @@ const groups = [
 /** Free agency as a day at the office: the player everyone talks about, who is left, and who signed */
 export function FreeAgency({ l }: { l: League }) {
   const busy = useFranchise((s) => s.busy);
-  const [chosen, setChosen] = useState("");
   const open = l.phase === "Free agency";
   const day = daysBetween(seasonDates(l.season).market, l.date) + 1;
+  const [source, setSource] = useTab("Free agent source", ["all", "real"] as const);
+  const available = bestFree(l, () => true);
+  const real = available.filter((p) => p.real);
+  const filtered = source === "real" && real.length > 0;
+  const pool = filtered ? real : available;
   const boards = groups.map(
-    ([name, at]) => [name, bestFree(l, (p) => group(p.position) === at).slice(0, 14)] as const,
+    ([name, at]) => [name, pool.filter((p) => group(p.position) === at).slice(0, 14)] as const,
   );
   const all = boards.flatMap(([, list]) => list);
   // Someone with another offer cannot wait, so they come before the best player.
   const top =
-    all.find((p) => p.id === chosen) ??
     all.filter((p) => bidFor(l, p.id)).sort((a, b) => overall(b) - overall(a))[0] ??
     [...all].sort((a, b) => overall(b) - overall(a))[0];
   const news = signings(l);
@@ -50,9 +52,31 @@ export function FreeAgency({ l }: { l: League }) {
   return (
     <div className="fx-frenzy">
       <Star l={l} p={top} />
-      <section className="fx-frenzy-board" aria-label="Best available">
+      <section
+        className="fx-frenzy-board"
+        data-real={filtered || undefined}
+        aria-label={filtered ? "Real free agents" : "Best available"}
+      >
         <header>
-          <h2>{open ? `Free agency, day ${day}` : "Best available"}</h2>
+          <div>
+            <h2>
+              {open ? `Free agency, day ${day}` : filtered ? "Real free agents" : "Best available"}
+            </h2>
+            <small className="fx-muted">
+              {filtered ? (
+                "Imported identities with estimated contract demands"
+              ) : (
+                <>
+                  {real.length} real &middot; {available.length - real.length} generated
+                </>
+              )}
+            </small>
+          </div>
+          {real.length > 0 && (
+            <button onClick={() => setSource(filtered ? "all" : "real")}>
+              {filtered ? "Show all" : "Real players"} ({filtered ? available.length : real.length})
+            </button>
+          )}
           {open && (
             <button disabled={!!busy || !!blocker(l)} onClick={() => void moveOn("day")}>
               Next day
@@ -60,36 +84,38 @@ export function FreeAgency({ l }: { l: League }) {
           )}
         </header>
         <div>
-          {boards.map(([name, list]) => (
-            <section key={name}>
-              <h3>{name}</h3>
-              {list.length ? (
-                <Fit as="ul" aria-label={name}>
-                  {list.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        aria-pressed={p === top}
-                        data-rival={!!bidFor(l, p.id) || undefined}
-                        onClick={() => setChosen(p.id)}
-                        onDoubleClick={() => openPlayer(p.id)}
-                      >
-                        <Badge l={l} p={p} size="small" />
-                        <span>
-                          <strong>{p.name}</strong>
-                          <small>
-                            {money(talksWith(l, p).demand.salary)}, {roleAt(l, p, l.user).text}
-                          </small>
-                        </span>
-                        <Rating v={overall(p)} />
-                      </button>
-                    </li>
-                  ))}
-                </Fit>
-              ) : (
-                <Empty>None left.</Empty>
-              )}
-            </section>
-          ))}
+          {boards
+            .filter(([, list]) => !filtered || list.length)
+            .map(([name, list]) => (
+              <section key={name}>
+                <h3>{name}</h3>
+                {list.length ? (
+                  <Fit as="ul" aria-label={name}>
+                    {list.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          aria-current={p === top || undefined}
+                          data-rival={!!bidFor(l, p.id) || undefined}
+                          onClick={() => openPlayer(p.id)}
+                        >
+                          <Badge l={l} p={p} size="small" />
+                          <span>
+                            <strong title={p.name}>{p.name}</strong>
+                            <small>
+                              {p.real ? "Est. " : ""}
+                              {money(talksWith(l, p).demand.salary)}, {roleAt(l, p, l.user).text}
+                            </small>
+                          </span>
+                          <Rating v={overall(p)} />
+                        </button>
+                      </li>
+                    ))}
+                  </Fit>
+                ) : (
+                  <Empty>None left.</Empty>
+                )}
+              </section>
+            ))}
         </div>
       </section>
       <section className="fx-wire" aria-label="Latest signings">
@@ -134,17 +160,22 @@ function Star({ l, p }: { l: League; p: Player }) {
       p={p}
       // The light is already the user's: this is who they could be here.
       clubId={rival?.clubId ?? l.user}
-      label="In the spotlight"
-      title={p.name}
+      label={p.real ? "Real player" : "Generated player"}
+      title={
+        <button className="fx-name" onClick={() => openPlayer(p.id)}>
+          {p.name}
+        </button>
+      }
     >
       <p>
-        {listedPositions(p)}, {ageOf(l, p)} years old. Looks for {wants.join(" and ")}.
+        {p.real ? "Real player" : "Generated player"} &middot; {listedPositions(p)}, age{" "}
+        {ageOf(l, p)}. Looks for {wants.join(" and ")}.
       </p>
       <Figures
         rows={[
-          ["Overall", overall(p)],
+          [p.estimatedRating ? "Est. overall" : "Overall", overall(p)],
           ["With you", role],
-          ["Asks a season", money(demand.salary)],
+          [p.real ? "Est. annual ask" : "Asks a season", money(demand.salary)],
           [demand.years > 1 ? "Years" : "Year", demand.years],
         ]}
       />

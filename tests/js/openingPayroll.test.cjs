@@ -72,7 +72,7 @@ test("opening balance stays fixed through roster moves and expires without chang
   previous.schema = 11;
   for (const c of previous.clubs) delete c.openingAdjustment;
   const old = x.checkLeague(previous);
-  assert.equal(old.schema, 15);
+  assert.equal(old.schema, 18);
   assert.equal(previous.schema, 11);
   assert.deepEqual(x.checkLeague(old), old);
   assert.equal(old.players[p.id].contract.salary, p.contract.salary);

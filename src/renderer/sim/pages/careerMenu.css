@@ -235,3 +235,50 @@
   line-height: 1.45;
   margin: 0;
 }
+
+.roster-setup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid #6685a34d;
+  line-height: 1.4;
+}
+.roster-setup > div {
+  flex: 1 1 16rem;
+}
+.roster-setup strong {
+  color: #e9bc66;
+}
+.roster-setup .fx-muted {
+  margin-top: 0.2rem;
+}
+
+.local-index {
+  margin-top: 0.8rem;
+}
+.local-index summary {
+  color: #e9bc66;
+  cursor: pointer;
+  padding-block: 0.45rem;
+}
+.local-index select,
+.local-index input {
+  width: 100%;
+  margin-bottom: 0.55rem;
+}
+.local-index ul {
+  padding: 0;
+  list-style: none;
+}
+.local-index li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid #6685a34d;
+}

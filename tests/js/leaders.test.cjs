@@ -224,3 +224,50 @@ test("careers without letters open, and damaged letters are refused", async () =
     assert.throws(() => x.checkLeague(c), /captains are damaged/, JSON.stringify(bad));
   }
 });
+
+test("the supplied opening keeps an explicit vacancy and three observed alternates through settlement and reload", async () => {
+  const x = await load(),
+    l = league(x);
+  const { openingCaptains } = await import(f + "openingCaptains.mts");
+  const club = x.clubOf(l, l.user),
+    skaters = x.roster(l, l.user).filter((p) => p.position !== "G");
+  const names = ["Lucas Raymond", "Moritz Seider", "Alex DeBrincat"];
+  const ids = skaters.slice(0, 3).map((p, i) => {
+    p.real = true;
+    p.name = names[i];
+    return p.id;
+  });
+  const oldShort = club.short;
+  club.short = "DET";
+  delete club.leaders;
+  openingCaptains(l);
+  club.short = oldShort;
+  assert.deepEqual(club.leaders, { captain: null, alternates: ids });
+  l.phase = "Regular season";
+  x.settleLeaders(l);
+  const restored = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.deepEqual(mine(x, restored), { captain: null, alternates: ids });
+  assert.throws(() => x.toggleAlternate(restored, skaters[3].id), /three alternates/);
+  assert.throws(() => x.nameCaptain(restored, skaters[3].id), /Take an A/);
+  assert.equal(mine(x, x.nameCaptain(restored, ids[0])).alternates.length, 2);
+  const advice = mine(x, x.nameSuggested(restored));
+  assert.ok(ids.includes(advice.captain));
+  assert.equal(advice.alternates.length, 2);
+});
+test("opening letters do not guess between namesakes or override saved choices", async () => {
+  const x = await load(),
+    l = league(x);
+  const { openingCaptains } = await import(f + "openingCaptains.mts");
+  const club = x.clubOf(l, l.user),
+    skaters = x.roster(l, l.user).filter((p) => p.position !== "G");
+  club.short = "BOS";
+  delete club.leaders;
+  ["David Pastrnak", "Charlie McAvoy", "Charlie McAvoy", "Hampus Lindholm"].forEach((name, i) =>
+    Object.assign(skaters[i], { name, real: true }),
+  );
+  openingCaptains(l);
+  assert.deepEqual(club.leaders, { captain: skaters[0].id, alternates: [skaters[3].id] });
+  club.leaders = { captain: null, alternates: [] };
+  openingCaptains(l);
+  assert.deepEqual(club.leaders, { captain: null, alternates: [] });
+});

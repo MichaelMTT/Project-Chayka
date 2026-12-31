@@ -1,9 +1,13 @@
+import { knownAffiliates } from "./affiliateClubs.mts";
+import { openingCaptains } from "./openingCaptains.mts";
 import { ratingSummary } from "./localRatings.mts";
 import { shape } from "./ratingShape.mts";
-import { payroll } from "./market.mts";
+import { firstDealAt, payroll } from "./market.mts";
+import { additionsDec30, openingRefreshDate } from "./openingRefresh2026.mts";
+import { plain } from "./art.mts";
 import { openingPoints } from "./opening2026.mts";
 import { seedOpeningPicks } from "./openingPicks2026.mts";
-import type { Identity, LocalTeam, OpeningPlayer } from "./art.mts";
+import type { FreeAgentIdentity, Identity, LocalTeam, OpeningPlayer } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
 import { noAffiliate, scheduleAffiliates } from "./affiliate.mts";
 import {
@@ -306,6 +310,7 @@ export function makeClass(l: League, year: number) {
       ),
     );
     p.status = "pool";
+    p.prospectFace = 1;
     p.abilities = [];
     p.home = hometown(l, p);
     l.players[p.id] = p;
@@ -380,7 +385,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 15,
+    schema: 18,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -455,6 +460,7 @@ export function createLeague(
   config: Config,
   user = clubSeeds[0][2].toLowerCase(),
   real?: LocalTeam[],
+  freeAgents: FreeAgentIdentity[] = [],
 ): League {
   const current =
     !!real?.length &&
@@ -478,6 +484,16 @@ export function createLeague(
     .map((seed, i) => makeClub(box, seed[2].toLowerCase(), seed, Math.floor(i / per)));
   if (teams) clubs.forEach((club, i) => Object.assign(club, teams[i].look));
   const l = emptyLeague(config, clubs, box.rng);
+  // A missing contract overlay does not make the 32 real clubs fictional.
+  if (
+    real?.length === 32 &&
+    config.startYear === 2026 &&
+    config.nhlRules &&
+    knownAffiliates(clubs)
+  ) {
+    l.realCompetitions = true;
+    if (l.config.name === defaultConfig().name) l.config.name = "NHL";
+  }
   if (!clubs.some((c) => c.id === user)) throw Error("Choose a club in this league.");
   l.user = user;
   for (const [i, club] of clubs.entries()) {
@@ -508,22 +524,35 @@ export function createLeague(
         const {
           ratings,
           depth: tier,
+          assignment,
+          minorSalary,
+          entrySeason,
           salary,
           years,
           extension,
           openingShare,
+          rookieEligible,
           ...bio
         } = identity as OpeningPlayer;
         Object.assign(p, bio, { real: true }, ratings && { ratings: { ...ratings } });
+        if (rookieEligible) p.openingRookie = l.season;
         if (ratings)
           p.potential = clamp(p.potential + variedCeiling(config, p, l.date), overall(p), 99);
       }
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
       if (current && identity) {
-        const { salary, years, extension, openingShare } = identity as OpeningPlayer;
+        const { salary, years, extension, openingShare, minorSalary, entrySeason } =
+          identity as OpeningPlayer;
         if (salary && years) {
-          p.contract = { salary, years, entry: age <= 23 && salary <= 1_050_000 && years <= 3 };
+          // A published entry deal can exceed the older salary threshold or start at 24.
+          p.contract = {
+            salary,
+            years,
+            entry: entrySeason !== undefined || (age <= 23 && salary <= 1_050_000 && years <= 3),
+          };
+          if (entrySeason !== undefined) p.firstDeal = firstDealAt(p, entrySeason);
+          if (minorSalary) p.contract.minorSalary = minorSalary;
           if (openingShare) {
             const payer = clubs.find((c) => c.short === openingShare.club);
             if (payer && payer !== club) {
@@ -550,6 +579,13 @@ export function createLeague(
         ? byRating(local.players, (p) => overallAs(p.ratings!, p.position))
         : [...local.players];
       const unit = (pos: Position) => (pos === "G" ? "G" : pos.endsWith("D") ? "D" : "F");
+      // Honor confirmed moves within each position group. Preserve the rating
+      // order of untracked players and enough depth to dress the affiliate.
+      if (current) {
+        const priority = (p: OpeningPlayer) =>
+          p.assignment === "club" ? 0 : p.assignment === "minors" ? 2 : 1;
+        remaining.sort((a, b) => priority(a as OpeningPlayer) - priority(b as OpeningPlayer));
+      }
       let active = 0;
       for (const [[slot], list] of lineup)
         for (const [target, spread] of list) {
@@ -637,12 +673,64 @@ export function createLeague(
     );
     l.players[p.id] = p;
   }
+  if (teams)
+    for (const identity of freeAgents) {
+      // A previously unsigned local row can now have an NHL contract.
+      if (
+        current &&
+        additionsDec30.some(
+          ({ player }) =>
+            player.birth === identity.birth && plain(player.name) === plain(identity.name),
+        )
+      )
+        continue;
+      const { ratings, rookieEligible, openingOnly, ...bio } = identity;
+      if (openingOnly && !current) continue;
+      const age = ageOn(bio.birth, l.date);
+      // Preserve supplied ratings. Otherwise estimate from the same pool as fictional depth.
+      const p = makePlayer(
+        l,
+        bio.position,
+        Math.round(ratingFor(depth.free[0])),
+        age,
+        l.date,
+        ratings,
+      );
+      Object.assign(p, bio, { real: true }, !ratings && { estimatedRating: true });
+      if (rookieEligible) p.openingRookie = l.season;
+      l.players[p.id] = p;
+    }
+  if (current)
+    real!.forEach((t, i) => {
+      for (const { ratings, rookieEligible, through, ...bio } of t.affiliateOnly ?? []) {
+        const p = makePlayer(
+          l,
+          bio.position,
+          Math.round(ratingFor(68)),
+          ageOn(bio.birth, l.date),
+          l.date,
+          ratings,
+        );
+        Object.assign(
+          p,
+          bio,
+          {
+            real: true,
+            status: "affiliate",
+            ahlDeal: { clubId: clubs[i].id, ...(through && { through }) },
+          },
+          !ratings && { estimatedRating: true },
+        );
+        if (rookieEligible) p.openingRookie = l.season;
+        l.players[p.id] = p;
+      }
+    });
   finishLeague(l, !!teams, !!current);
   if (teams) {
     l.source = {
       kind: "import",
       label: current
-        ? "Dec 27, 2026 · NHL and AHL · PuckPedia cap hits and terms, estimates and club adjustments"
+        ? `Dec 27 base, selected moves through ${openingRefreshDate} · Cap hits, estimates and club adjustments`
         : ratingSummary(teams) + " and simulated contracts",
     };
     openOffice(l);
@@ -741,7 +829,17 @@ export function finishLeague(l: League, supplied = false, current = false) {
     for (let i = 0; i < 3; i++) l.staff.push(makeStaff(l, role, null));
   for (let y = 1; y <= (config.draftHorizon ?? 3); y++)
     l.picks.push(...makePicks(l, config.startYear + y));
-  if (current) seedOpeningPicks(l);
+  if (current) {
+    seedOpeningPicks(l);
+    openingCaptains(l);
+  }
+  // Broaden the applicant pool without changing any seeded schedule, draft or player ids.
+  const pool = { rng: (config.seed ^ 0x6bad7123) >>> 0, serial: 0 };
+  for (const role of ["Head coach", "Assistant coach", "Goalie coach", "Scout", "Trainer"] as const)
+    for (let i = 0; i < 4; i++) {
+      const s = makeStaff(pool, role, null);
+      l.staff.push({ ...s, id: "candidate-" + s.id });
+    }
   l.schedule = makeSchedule(
     l,
     l.clubs.map((c) => c.id),

@@ -23,54 +23,65 @@ const event = (id, fields = {}) => ({
   ...fields,
 });
 
-test("shot origins, outcomes, danger, and strength respect the recorded play", async () => {
-  const { shotAttempts, shotTotals } = await load();
-  const shots = shotAttempts(
-    [
-      event(1, { type: "goal" }),
-      event(2, { side: "away", period: 2, xg: 0.119999 }),
-      event(3, { period: 2, x: 4, y: -12, to: { x: -3, y: -12 }, xg: null, outcome: "blocked" }),
-      event(4, { outcome: "missed", xg: 0.4 }),
-      event(5, { type: "goal", other: undefined }),
-      event(6, { type: "goal", xg: undefined }), // Notification paired with a shot on old tapes.
-      event(7, { x: undefined, strength: undefined }),
-      event(8, { type: "shootout", period: 5 }),
-      event(9, { period: 4 }),
-      event(11),
-    ],
-    10,
-    false,
-    goalies,
-    live,
-  );
-  assert.deepEqual(
-    shots.map((s) => s.event.id),
-    [1, 2, 3, 4, 5, 7, 9],
-  );
-  assert.deepEqual(shots[1].spot, { x: -55, y: 17 });
-  assert.deepEqual(shots[2].spot, { x: -4, y: 12 });
-  assert.equal(shots[0].danger, "High danger");
-  assert.equal(shots[1].danger, "Normal danger");
-  assert.equal(shots[1].strength, "4 on 5");
-  assert.equal(shots[2].xg, null);
-  assert.equal(shots[3].danger, null);
-  assert.equal(shots[4].danger, null);
-  assert.equal(shots[5].spot, null);
-  assert.equal(shots[5].strength, null);
-  const totals = shotTotals(shots, "home");
-  assert.deepEqual(
-    { ...totals, xg: totals.xg.toFixed(2) },
-    {
-      attempts: 6,
-      onGoal: 4,
-      goals: 2,
-      blocked: 1,
-      unknownOutcome: 0,
-      known: 5,
-      xg: "0.88",
+for (const version of ["0.32.0", "0.33.0", "0.34.0", "0.35.0"])
+  test(
+    version + " shot origins, outcomes, danger, and strength respect the recorded play",
+    async () => {
+      const { shotAttempts, shotTotals } = await load();
+      const shots = shotAttempts(
+        [
+          event(1, { type: "goal" }),
+          event(2, { side: "away", period: 2, xg: 0.119999 }),
+          event(3, {
+            period: 2,
+            x: 4,
+            y: -12,
+            to: { x: -3, y: -12 },
+            xg: null,
+            outcome: "blocked",
+          }),
+          event(4, { outcome: "missed", xg: 0.4 }),
+          event(5, { type: "goal", other: undefined }),
+          event(6, { type: "goal", xg: undefined }), // Notification paired with a shot on old tapes.
+          event(7, { x: undefined, strength: undefined }),
+          event(8, { type: "shootout", period: 5 }),
+          event(9, { period: 4 }),
+          event(11),
+        ],
+        10,
+        false,
+        goalies,
+        { ...live, version },
+      );
+      assert.deepEqual(
+        shots.map((s) => s.event.id),
+        [1, 2, 3, 4, 5, 7, 9],
+      );
+      assert.deepEqual(shots[1].spot, { x: -55, y: 17 });
+      assert.deepEqual(shots[2].spot, { x: -4, y: 12 });
+      assert.equal(shots[0].danger, "High danger");
+      assert.equal(shots[1].danger, "Normal danger");
+      assert.equal(shots[1].strength, "4 on 5");
+      assert.equal(shots[2].xg, null);
+      assert.equal(shots[3].danger, null);
+      assert.equal(shots[4].danger, null);
+      assert.equal(shots[5].spot, null);
+      assert.equal(shots[5].strength, null);
+      const totals = shotTotals(shots, "home");
+      assert.deepEqual(
+        { ...totals, xg: totals.xg.toFixed(2) },
+        {
+          attempts: 6,
+          onGoal: 4,
+          goals: 2,
+          blocked: 1,
+          unknownOutcome: 0,
+          known: 5,
+          xg: "0.88",
+        },
+      );
     },
   );
-});
 
 test("historical and unknown engine semantics stay distinct", async () => {
   const { shotAttempts } = await load();
@@ -121,11 +132,16 @@ test("seed 12 shot totals reconcile with the current game report and frozen lega
     games: 28,
     seed: 12,
   });
-  const setup = setupFor(league, league.schedule[0]);
-  const keepers = new Set(
-    setup.teams.flatMap((t) => t.players.filter((p) => p.position === "G").map((p) => p.id)),
-  );
-  for (const matchEngine of [engine(), engineFor({ id: "blue-line-live", version: "0.2.0" })]) {
+  const legacy = await require("./pre033Inputs.cjs")(12);
+  for (const [matchEngine, setup] of [
+    [engine(), setupFor(league, league.schedule[0])],
+    [legacy.engine, legacy.setup],
+    [engineFor({ id: "blue-line-live", version: "0.2.0" }), legacy.setup],
+  ]) {
+    const keepers = new Set(
+      setup.teams.flatMap((t) => t.players.filter((p) => p.position === "G").map((p) => p.id)),
+    );
+
     const report = await matchEngine.result(setup);
     const shots = shotAttempts(
       report.events,
@@ -142,7 +158,7 @@ test("seed 12 shot totals reconcile with the current game report and frozen lega
         totals.goals,
         report.final.byPeriod[i].slice(0, 4).reduce((a, b) => a + b, 0),
       );
-      if (matchEngine === engine()) {
+      if (matchEngine === engine() || matchEngine === legacy.engine) {
         assert.ok(Math.abs(totals.xg - report.final.teams[i].xg) < 0.0001);
         const highDanger = setup.teams[1 - i].players
           .filter((p) => keepers.has(p.id))

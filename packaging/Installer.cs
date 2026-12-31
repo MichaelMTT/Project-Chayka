@@ -59,7 +59,7 @@ class Setup {
             shortcut.WorkingDirectory=dir;
             shortcut.Save();
             window.Close();
-            if(MessageBox.Show(Name+" is installed. Open it now?",Name,MessageBoxButtons.YesNo)==DialogResult.Yes)
+            if(MessageBox.Show(Name+" is installed. Open it now?\n\nOriginal teams and generated artwork are included. To use your own players, coach photos and logos, choose Set up local rosters on the main menu. Keep Chayka Assets outside the versioned build folder.",Name,MessageBoxButtons.YesNo)==DialogResult.Yes)
                 Process.Start(new ProcessStartInfo(exe){WorkingDirectory=dir});
             return 0;
         }catch(Exception ex){

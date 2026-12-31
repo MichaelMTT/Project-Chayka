@@ -296,7 +296,8 @@ test("second positions count only games dressed in the learning slot with ice ti
   await game(x, l, p, { slot: "RW" });
   assert.equal(p.alternate, "RW");
   assert.equal(p.plan.learning, undefined);
-  assert.equal(x.fit(p, "RW"), before + 1);
+  assert.ok(x.fit(p, "RW") >= before);
+  assert.equal(x.fit(p, "RW"), x.overallAs(p.ratings, "RW"));
   await game(x, l, p, { slot: "RW" });
   const letters = l.news.filter((n) => n.title === `${p.name} can now play RW`);
   assert.equal(letters.length, 1);

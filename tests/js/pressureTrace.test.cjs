@@ -16,8 +16,9 @@ function fixture(kind, forecheck) {
 
 test("late pressure records only extra carrier checks with unchanged 0.31 motion and draws", async (t) => {
   const { LiveMatch: Prior } = await import(sim + "engine/frozen/live-0.31.0/live.mts");
-  const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const { engineFor, engine } = await import(sim + "engine/registry.mts");
+  // Compare the recorded trajectory before 0.33 changed zone entry decisions.
+  const { LiveMatch } = await import("../../src/renderer/sim/engine/frozen/live-0.32.0/live.mts");
+  const { engineFor } = await import(sim + "engine/registry.mts");
   const oldEngine = engineFor({ id: "blue-line-live", version: "0.31.0" });
   let frames = 0,
     drawCount = 0;
@@ -92,13 +93,13 @@ test("late pressure records only extra carrier checks with unchanged 0.31 motion
       assert.deepEqual(game.take(), batch);
     }
     const prev = old.report(oldEngine.info, events),
-      now = game.report(engine().info, events);
+      now = game.report(engineFor({ id: "blue-line-live", version: "0.32.0" }).info, events);
     const { pressureTrace, engine: info, ...rest } = now;
     assert.deepEqual({ ...rest, engine: prev.engine }, prev);
     assert.equal(info.version, "0.32.0");
     assert.equal(observed.length, forecheck === "1-1-3" ? 1 : 0);
     assert.deepEqual(pressureTrace, { version: 1, assignments: observed });
-    const quick = await engine().result(setup, log);
+    const quick = await engineFor({ id: "blue-line-live", version: "0.32.0" }).result(setup, log);
     assert.deepEqual(quick.pressureTrace, pressureTrace);
     assert.deepEqual(quick.final, prev.final);
   }
@@ -107,7 +108,7 @@ test("late pressure records only extra carrier checks with unchanged 0.31 motion
 
 test("recorded commands retain the snapshot on reopen and old reports stay absent", async () => {
   const { archive, verify } = await import(sim + "franchise/replay.mts");
-  const { engineFor, engine } = await import(sim + "engine/registry.mts");
+  const { engineFor } = await import(sim + "engine/registry.mts");
   const { setup, log } = fixture("receiver", "1-1-3");
   const save = async (e) =>
     JSON.parse(
@@ -122,7 +123,7 @@ test("recorded commands retain the snapshot on reopen and old reports stay absen
       ),
     );
   const old = await save(engineFor({ id: "blue-line-live", version: "0.31.0" })),
-    now = await save(engine());
+    now = await save(engineFor({ id: "blue-line-live", version: "0.32.0" }));
   assert.equal("pressureTrace" in old, false);
   assert.equal(old.digest, now.digest);
   const selected = await verify(now, engineFor);

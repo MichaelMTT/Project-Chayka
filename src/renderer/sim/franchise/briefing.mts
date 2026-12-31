@@ -1,5 +1,6 @@
 import { questions, seasonEntries, type Question } from "./agenda.mts";
 import { addDays, quality } from "./core.mts";
+import { regularOpener } from "./preseason.mts";
 import { seasonDates } from "./create.mts";
 import { canTalk, payroll, restricted, rightsUntil } from "./market.mts";
 import { lastDay } from "./promises.mts";
@@ -30,7 +31,7 @@ export function ahead(l: League): Ahead[] {
   const dates = seasonDates(l.season),
     // The new season starts at camp.
     camp = l.phase === "Training camp" ? null : dates.camp,
-    open = l.phase === "Training camp" ? dates.open : seasonDates(l.season + 1).open;
+    open = l.phase === "Training camp" ? regularOpener(l) : seasonDates(l.season + 1).open;
   const own = Object.values(l.players).filter((p) => p.clubId === l.user);
   const list: Ahead[] = [];
   const add = (item: Ahead) => {

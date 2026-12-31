@@ -1,5 +1,15 @@
 # Position familiarity and the match boundary (#204)
 
+## Live 0.35 update
+
+The original profile-only assessment below is historical. Lines and live five-on-five assignments now use the same role-specific ratings. The game assumptions are 1% for the opposite side, 2% between centre and wing, and 8% across the forward–defence boundary. Familiarity in the selected role recovers a third at 10 qualifying games and two thirds at 30. Qualification or a natural slot removes the adjustment. Raw ratings never change. The coach retains a separate preference for reliable cover. Temporary rotations and faceoff duties do not change the assignment.
+
+On the disposable Electron fixture, dragging a 92 LW with 32 qualifying games to centre showed 90 and a 0.7% reduction in puck handling, passing, defence and faceoffs. Reopening preserved the change and returning to LW restored 92. The six-size profile test checks that the bottom is reachable on scrolling laptop layouts. Run tests/electron/familiarity.cjs with Electron, once with --drag and once without.
+
+The 779e7f5 engine recorded five local comparison games with scripts/engine-fixtures.mjs. The frozen 0.34 registry replay matched states, frames, reports and events for all five, including a coached game with nine commands. A generated live-engine calendar (seed 47, 32 clubs, 82 games, six workers, preseason enabled in a disposable careerlab adapter) ran from camp to next camp across 2,700 games. This single headless run checks continuity only.
+
+## Original profile-only assessment
+
 Implementation base 34593ba2f8581fb23aa390f30309a9cbdb2ce874. Review against the tester request in #204, the J25 plan criteria and docs/ENGINE_API.md. Keep #204 open for graduated match effects.
 
 ## Decisions the player can make

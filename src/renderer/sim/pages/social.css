@@ -6,7 +6,7 @@
   overflow-y: auto;
   overflow-x: hidden;
 }
-#root .fx-social .fx-post > p button {
+#root .fx-social .fx-post [data-entity] {
   white-space: normal;
   overflow-wrap: anywhere;
   max-width: 100%;
@@ -157,4 +157,19 @@
 }
 #root .fx-social .social-art[data-art="final"] :is(figcaption, div) {
   grid-template-columns: minmax(0, 1fr) 3.9rem 3.9rem;
+}
+
+.fx-post button.fx-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fx-post .social-author {
+  color: inherit;
+  text-align: left;
+  max-width: 100%;
+  white-space: normal;
+}
+.fx-post .fx-name:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
 }

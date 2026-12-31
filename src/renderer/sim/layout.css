@@ -164,9 +164,19 @@ dl.fx-spread {
 dl.fx-facts.fx-spread > div {
   align-items: center;
 }
+/* A short table must keep the same row height as a full page. */
 table.fx-spread {
-  height: 100%;
+  height: auto;
+  min-height: 0;
 }
+table.fx-spread tbody tr {
+  height: var(--player-row-height, 2.55rem);
+}
+ul:is(.fx-staff, .fx-awards, .fx-minis).fx-spread {
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+
 .fx-page .fx-spread > li > button {
   height: 100%;
 }
@@ -202,7 +212,7 @@ table.fx-spread {
   padding-top: 0.5rem;
 }
 .fx-stage .fx-sheet tbody tr {
-  --row: clamp(1.95rem, calc((100cqh - 2.8rem) / var(--rows, 20)), 4.4rem);
+  --row: var(--player-row-height, 2.55rem);
   height: var(--row);
 }
 .fx-sheet :is(td, th) {
@@ -1440,7 +1450,7 @@ table.fx-spread {
   white-space: nowrap;
 }
 .fx-page .fx-awards.fx-spread {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
 }
 .fx-awards.fx-spread .fx-badge {
   width: min(7rem, 14vh);
@@ -1910,4 +1920,501 @@ table.fx-spread {
 .fx-planoption select {
   min-width: 0;
   max-width: 100%;
+}
+
+/* Hockey World */
+.fx-world > .fx-worldhead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  padding: 0.15rem 0 0.45rem;
+  border-bottom: 1px solid var(--bl-line);
+  background: none;
+}
+.fx-worldhead h2 {
+  margin: 0;
+  font: 800 1.75rem/1.05 var(--bl-display);
+}
+.fx-worldhead p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.2rem 0 0;
+  color: var(--bl-soft);
+}
+.fx-worldhead dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.5rem;
+  margin: 0 0 0 auto;
+}
+.fx-worldhead dt {
+  color: var(--bl-muted);
+  font-size: var(--bl-detail);
+}
+.fx-worldhead dd {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.6rem;
+  margin: 0;
+  font-weight: 650;
+}
+.fx-worldhead progress {
+  width: 5rem;
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  appearance: none;
+}
+.fx-worldhead progress::-webkit-progress-bar {
+  background: #cfe4f72e;
+}
+.fx-worldhead progress::-webkit-progress-value {
+  background: var(--bl-accent);
+}
+.fx-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--bl-muted);
+}
+.fx-crumbs li:not(:first-child)::before {
+  margin-right: 0.45rem;
+  content: "/";
+}
+.fx-crumbs [aria-current] {
+  color: var(--bl-text);
+}
+#root .fx-world > .fx-card {
+  --spot: #24507a;
+}
+/* No photo: a plain head and shoulders in the same place, never somebody else's face */
+#root .fx-card-art .fx-noface {
+  display: grid;
+  align-items: end;
+  width: clamp(8.6rem, 26vh, 17.4rem);
+  color: #ffffff5c;
+}
+#root .fx-card-art .fx-noface svg {
+  width: 100%;
+  height: 100%;
+}
+.fx-world .fx-noface {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--bl-muted);
+}
+.fx-globe {
+  color: var(--bl-muted);
+}
+.fx-worldrecent {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  overflow: hidden;
+}
+.fx-page .fx-worldrecent button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  white-space: nowrap;
+}
+.fx-places,
+.fx-worldteams {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fx-page .fx-places button {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.15rem 0.45rem;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+.fx-page .fx-places button[aria-pressed="true"] {
+  background: var(--mine);
+  color: #fff;
+}
+.fx-page .fx-places button:hover:not(:disabled) {
+  background: #cfe4f71c;
+}
+.fx-places small {
+  color: var(--bl-muted);
+}
+.fx-places [aria-pressed="true"] small {
+  color: var(--pick-muted);
+}
+.fx-worldteams li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.1rem;
+  border-bottom: 1px solid var(--bl-line);
+}
+.fx-worldteams small {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-world :is(.fx-worldteams, .fx-leagues) .fx-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.fx-world :is(.fx-worldteams, .fx-leagues, .fx-worldgames, .fx-worldleaders) .fx-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-world .fx-leagues,
+.fx-world .fx-worldgames {
+  width: 100%;
+  table-layout: fixed;
+}
+.fx-world .fx-leagues tr {
+  height: 2.35rem;
+}
+.fx-world .fx-leagues thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #1a2b40;
+}
+.fx-world .fx-leagues :is(td, th) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-leagues thead th:nth-child(1) {
+  width: 32%;
+}
+.fx-leagues thead th:nth-child(2) {
+  width: 17%;
+}
+.fx-leagues thead th:nth-child(4) {
+  width: 3.6rem;
+}
+.fx-leagues thead th:nth-child(5) {
+  width: 27%;
+}
+.fx-world .fx-leaguegroup th {
+  padding-top: 0.7rem;
+  color: var(--bl-soft);
+  font: 700 1rem/1.2 var(--bl-display);
+}
+.fx-leagues tr[data-opens] {
+  cursor: pointer;
+}
+.fx-leagues tr[data-opens]:hover td {
+  background: #223750;
+}
+.fx-worldgames tr {
+  height: 2.1rem;
+}
+.fx-worldgames .fx-worldscore {
+  width: 4.2rem;
+}
+.fx-world .fx-worldgames td {
+  overflow: hidden;
+  padding-inline: 0.2rem;
+}
+.fx-world .fx-worldgames td:nth-child(2) {
+  text-align: center;
+  white-space: nowrap;
+}
+.fx-worldgames td:nth-child(2) > small {
+  display: block;
+  white-space: normal;
+}
+.fx-world :is(.fx-leaguegroup, .fx-worldday) th {
+  background: none;
+}
+.fx-world .fx-worldday th {
+  padding: 0.35rem 0.2rem 0.1rem;
+  color: var(--bl-muted);
+  font-size: var(--bl-detail);
+}
+.fx-world .fx-worldgames :is(.fx-name, .fx-club) {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+.fx-worldleaders section + section {
+  margin-top: 0.8rem;
+}
+.fx-world .fx-worldleaders li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.6rem;
+}
+.fx-worldnote {
+  margin-top: 0.8rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--bl-line);
+  color: var(--bl-muted);
+  font-size: var(--bl-detail);
+}
+.fx-worldrules {
+  margin: 0.3rem 0 0;
+}
+.fx-worlddays {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+  align-content: start;
+  gap: 0.8rem 1.6rem;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.fx-worldform {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+.fx-worldform b {
+  min-width: 1.7rem;
+  border-radius: 3px;
+  background: #cfe4f71c;
+  text-align: center;
+}
+.fx-worldform [data-result="W"],
+.fx-worldtrend[data-trend="Up"] {
+  color: var(--good);
+}
+.fx-worldtrend[data-trend="Down"] {
+  color: #ffbe86;
+}
+.fx-worldnumbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.8rem;
+  margin: 0 0 1rem;
+}
+.fx-worldnumbers dt {
+  color: var(--bl-muted);
+}
+.fx-worldnumbers dd {
+  margin: 0;
+  font: 800 1.9rem/1 var(--bl-display);
+}
+.fx-worldwhere {
+  display: grid;
+  justify-items: start;
+  line-height: 1.15;
+}
+td:not([data-text]) > .fx-worldwhere {
+  justify-items: end;
+}
+/* The same column widths for a roster of three and of thirty */
+#root .fx-world .fx-sheet[aria-label] table:has(th[data-col="gp"]) {
+  width: 100%;
+}
+#root
+  .fx-world
+  .fx-sheet
+  :is(th, td):is(
+    [data-col="gp"],
+    [data-col="w"],
+    [data-col="l"],
+    [data-col="otl"],
+    [data-col="g"],
+    [data-col="a"],
+    [data-col="pts"],
+    [data-col="age"],
+    [data-col="pos"],
+    [data-col="sa"],
+    [data-col="ga"],
+    [data-col="gf"],
+    [data-col="rank"]
+  ) {
+  width: 3rem;
+}
+@media (max-width: 1250px) {
+  /* The countries are beside the list. */
+  .fx-leagues :is(th, td):nth-child(2):not([colspan]) {
+    display: none;
+  }
+  #root .fx-world .fx-worldhome {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) !important;
+  }
+  .fx-worldhome > :first-child {
+    grid-row: 1 / 3;
+  }
+  /* Both kinds of games are on their own tab. */
+  #root .fx-worldhome .fx-worldnext {
+    display: none;
+  }
+  #root .fx-worldhome > .fx-grid {
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+}
+@media (max-width: 800px) {
+  #root .fx-world .fx-worldhome {
+    grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr) !important;
+  }
+  #root .fx-worldhome .fx-sheet :is(td, th) {
+    padding-inline: 0.2rem;
+  }
+  #root .fx-worldhome .fx-sheet :is(td, th):not([data-text]) {
+    width: 2.3rem;
+  }
+}
+/* Points and the rate stay when there is no room for every column. */
+@media (max-width: 900px) {
+  .fx-world
+    .fx-sheet[aria-label="Drafted prospects"]
+    :is([data-col="g"], [data-col="a"], [data-col="last"], [data-col="grown"]) {
+    display: none;
+  }
+}
+
+/* The choice of outside leagues */
+.fx-page .db-leagues {
+  width: 100%;
+  table-layout: fixed;
+}
+.db-leagues thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #1a2b40;
+}
+.db-leagues thead th:nth-child(2),
+.db-leagues thead th:nth-child(3) {
+  width: 4.4rem;
+}
+.db-leagues thead th:nth-child(4) {
+  width: 17rem;
+}
+.db-leagues tbody tr {
+  height: 2.6rem;
+}
+.db-leagues tbody th {
+  background: none;
+  color: var(--bl-text);
+  font-weight: 650;
+}
+.db-leagues tbody th > span {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.db-leagues tbody [data-choice] th > span {
+  padding-left: 1.2rem;
+}
+.db-leagues th > span > span {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+}
+.db-leagues th small {
+  color: var(--bl-muted);
+  font-weight: 400;
+}
+.db-leagues .db-country > * {
+  background: #ffffff0a;
+}
+.db-leagues [data-depth="off"] :is(th, td:not(:last-child)) {
+  opacity: 0.62;
+}
+.db-depth {
+  display: grid;
+  grid-template-columns: 1fr 1.9fr 1fr;
+  border-radius: 5px;
+  background: #ffffff0f;
+}
+#root .db input[type="search"] {
+  width: 15rem;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0.3rem 0.6rem;
+  font: 400 0.95rem/1.2 var(--bl-body);
+}
+#root .db-depth button {
+  text-align: center;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0;
+  font-size: var(--bl-detail);
+  white-space: nowrap;
+}
+#root .db-depth button:first-child {
+  border-radius: 5px 0 0 5px;
+}
+#root .db-depth button:last-child {
+  border-radius: 0 5px 5px 0;
+}
+#root .db-depth button + button {
+  border-left: 0;
+}
+#root .db-depth button[aria-pressed="true"] {
+  background: var(--bl-accent);
+  color: #0b1523;
+  font-weight: 750;
+}
+#root .db-depth button:focus-visible {
+  z-index: 1;
+}
+.db-sources {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+.db-sum strong {
+  font: 800 1.9rem/1 var(--bl-display);
+}
+.db-sum dl {
+  margin: 0.6rem 0 1rem;
+}
+.db-sum dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--bl-line);
+}
+.db-sum dt {
+  color: var(--bl-soft);
+}
+.db-sum dd {
+  margin: 0;
+  font-weight: 750;
+}
+@media (max-width: 1100px) {
+  #root .db {
+    grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 2fr) !important;
+  }
+  #root .db > :nth-child(2) {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+  .db-leagues thead th:nth-child(4) {
+    width: 14.5rem;
+  }
 }

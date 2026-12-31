@@ -16,12 +16,13 @@ export type ShotAttempt = {
 const liveRules = (engine?: AnalyticsEngine) => {
   if (engine?.id !== "blue-line-live") return null;
   const minor = Number(/^0\.(\d+)\.0$/.exec(engine.version)?.[1]);
-  // Recorded live engines through 0.32 alternate ends. The first used a different danger rule.
-  return minor >= 2 && minor <= 32 ? minor : null;
+  // Recorded live engines through 0.35 alternate ends. The first used a different danger rule.
+  return minor >= 2 && minor <= 35 ? minor : null;
 };
 
 const confirmedEntrySplit = (engine?: AnalyticsEngine) =>
-  engine?.id === "blue-line-live" && ["0.31.0", "0.32.0"].includes(engine.version);
+  engine?.id === "blue-line-live" &&
+  ["0.31.0", "0.32.0", "0.33.0", "0.34.0", "0.35.0"].includes(engine.version);
 
 function strengthOf(event: MatchEvent) {
   if (!event.side) return null;

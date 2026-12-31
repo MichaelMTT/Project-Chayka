@@ -22,10 +22,19 @@ import {
 const info: EngineInfo = {
   id: "blue-line-live",
   name: "Blue Line Live",
-  version: "0.32.0",
+  version: "0.35.0",
   contract: CONTRACT_VERSION,
   preview: false,
-  models: ["matching", "instruction", "tactics", "lines", "goalie", "empty-net", "timeout"],
+  models: [
+    "next-unit",
+    "matching",
+    "instruction",
+    "tactics",
+    "lines",
+    "goalie",
+    "empty-net",
+    "timeout",
+  ],
 };
 const TICKS = 10;
 const badRule = (r: MatchRule) => {
@@ -134,6 +143,10 @@ function session(input: MatchSetup, tape: TimedCommand[] = [], tracking = true):
           receipt.applies = "next change";
           break;
         }
+        case "next-unit":
+          game.queueUnit(i, structuredClone(command.request));
+          if (command.request) receipt.applies = "next change";
+          break;
         case "matching":
           if (command.rules.some(badRule)) throw Error("Unknown unit.");
           game.setMatching(i, structuredClone(command.rules));

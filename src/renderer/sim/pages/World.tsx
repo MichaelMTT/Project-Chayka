@@ -1,15 +1,11 @@
 import { observedRate } from "../franchise/worldProgress.mts";
-import { useArt } from "../ui/art";
-import { LocalWorld } from "./LocalWorld";
 import { useState } from "react";
 import { ageOf, clubOf } from "../franchise/core.mts";
 import { threes } from "../franchise/records.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
-import { leagueOfTeam, worldTable, type WorldStanding } from "../franchise/world.mts";
-import { competitions } from "../franchise/world.mts";
+import { competitions, worldTable, type WorldStanding } from "../franchise/world.mts";
 import { ClubCell, nameCol, Team } from "../ui/bits";
-import { keep, teamKey, useFranchise, worldKey } from "../ui/store";
-import { WorldClub } from "./WorldClub";
+import { keep, openWorld, useFranchise } from "../ui/store";
 import { Grid, Panel } from "../ui/Layout";
 import { Empty, Pick, Tabs } from "../ui/parts";
 import { byAge, byPosition } from "../franchise/filters.mts";
@@ -39,12 +35,10 @@ const standing: Col<WorldStanding & { rank: number }>[] = [
   { key: "gf", label: "GF", value: (r) => r.gf },
   { key: "ga", label: "GA", value: (r) => r.ga },
 ];
+const leagueKey = "Prospect statistics league";
 /** The leagues prospects play in, with every prospect's season */
 export function World({ l }: { l: League }) {
-  const source = useArt((s) => s.background);
-  const [local, setLocal] = useState(false);
-  const name = useFranchise((s) => s.tab[worldKey]) ?? "All leagues",
-    team = useFranchise((s) => s.tab[teamKey]);
+  const name = useFranchise((s) => s.tab[leagueKey]) ?? "All leagues";
   const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
   const worldLeagues = competitions(l);
   const league = worldLeagues.find((w) => w.name === name);
@@ -74,16 +68,7 @@ export function World({ l }: { l: League }) {
       },
     ],
   });
-  if (team && leagueOfTeam(team)) return <WorldClub l={l} team={team} />;
-  if (local && source) return <LocalWorld l={l} source={source} back={() => setLocal(false)} />;
-  const browse = source && <button onClick={() => setLocal(true)}>View local leagues</button>;
-  if (!l.world)
-    return (
-      <div>
-        <Empty>Prospect leagues start with the next day you play.</Empty>
-        {browse}
-      </div>
-    );
+  if (!l.world) return <Empty>Prospect leagues start with the next day you play.</Empty>;
   const cols: Col<R>[] = [
     nameCol(l),
     { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
@@ -129,12 +114,12 @@ export function World({ l }: { l: League }) {
         strengths, not on the game engine. Points also depend on ice time and linemates, so they are
         a clue about a player and not a rating.
       </p>
-      <FilterBar of={f} end={browse}>
+      <FilterBar of={f}>
         <Pick
           label="League"
           value={league ? name : "All leagues"}
           list={["All leagues", ...worldLeagues.map((w) => w.name)]}
-          onChange={(v) => keep(worldKey, v)}
+          onChange={(v) => keep(leagueKey, v)}
         />
         <Tabs
           label="Player type"
@@ -167,7 +152,7 @@ export function World({ l }: { l: League }) {
             >
               {!league && (
                 <h3>
-                  <button className="fx-name" onClick={() => keep(worldKey, w.name)}>
+                  <button className="fx-name" onClick={() => openWorld(w.id)}>
                     {w.name}
                   </button>
                 </h3>
