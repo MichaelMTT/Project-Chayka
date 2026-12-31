@@ -188,3 +188,35 @@ test("normalized names, verified birth corrections and explicit NHL aliases reus
   assert.equal(faceOf(art, { name: "Jim River", birth: "2000-01-01" }), "portraits/c.png");
   assert.equal(faceOf(art, { name: "Jamie Namesake", birth: "2000-01-01" }), undefined);
 });
+
+test("pack bindings require the selected roster identity and preserve existing mappings", async () => {
+  const { artFrom, faceOf, photoKey } = await import("../../src/renderer/sim/franchise/art.mts");
+  const { matchNhlPhotos } = await import("../../src/renderer/sim/franchise/nhlPhotos.mts");
+  const csv =
+    "game_id,first_name,last_name,birth_date,portrait_file\n12,James,Test,1999-05-06,portraits/real.png";
+  const nhl = {
+    asOf: "2026-12-31",
+    sha256: "fixture",
+    players: [{ nhlId: 42, name: "Jim Test", birthDate: "1999-05-06" }],
+    localBindings: [
+      {
+        nhlId: 42,
+        gameId: "12",
+        originalKey: photoKey({ first_name: "James", last_name: "Test", birth_date: "1999-05-06" }),
+      },
+    ],
+  };
+  const alias = { name: "Jim Test", birth: "1999-05-06" };
+  const art = artFrom({ players: csv });
+  assert.equal(matchNhlPhotos(art, csv, nhl).photos, 1);
+  assert.equal(faceOf(art, alias), "portraits/real.png");
+  for (const altered of [
+    csv.replace("James", "Jerry"),
+    csv.replace("1999-05-06", "1999-05-07"),
+    csv.replace("12,", "13,"),
+  ]) {
+    const other = artFrom({ players: altered });
+    assert.equal(matchNhlPhotos(other, altered, nhl).photos, 0);
+    assert.equal(faceOf(other, alias), undefined);
+  }
+});

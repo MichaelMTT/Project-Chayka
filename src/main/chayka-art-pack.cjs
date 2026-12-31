@@ -60,6 +60,18 @@ function artworkMetadata(directory) {
   return {
     asOf: manifest.createdAt.slice(0, 10),
     sha256: manifest.sha256,
+    localBindings: Array.isArray(payload.localBindings)
+      ? payload.localBindings
+          .slice(0, 2000)
+          .filter(
+            (b) =>
+              Number.isSafeInteger(b?.nhlId) &&
+              /^\d+$/.test(b.gameId) &&
+              typeof b.originalKey === "string" &&
+              b.originalKey.length <= 140,
+          )
+          .map(({ nhlId, gameId, originalKey }) => ({ nhlId, gameId, originalKey }))
+      : [],
     players: payload.players.flatMap((p) => {
       const active = p.observations.filter((o) => o?.kind === "roster");
       if (active.length !== 1) return [];
