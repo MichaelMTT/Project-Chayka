@@ -691,8 +691,10 @@ export const coach = (l: League, edit: (l: League) => League, note = "") =>
   !!get().league &&
   appointment(l) === appointment(get().league!) &&
   act((n) => (l.level ? throughAffiliate(n, edit) : edit(n)), note);
+import { seedCollege } from "../franchise/collegeEntry.mts";
 export function enter(l: League) {
   if (changing || get().league) return;
+  l = seedCollege(l);
   set({
     league: l,
     ask: null,

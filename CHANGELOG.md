@@ -4,6 +4,10 @@ Notes of betas are on their GitHub releases, made from [changes](changes/README.
 
 Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).
 
+## 1.0.3
+
+College player lookup and tradable opening rights. [Patch notes](changes/1.0.3.md).
+
 ## 1.0.2
 
 International contract talks, opening free agency, NCAA snapshot scouting and player previews. [Patch notes and local data requirements](changes/1.0.2.md).

@@ -82,16 +82,16 @@ async function main() {
     });
     dev.detach();
     const details =
-      await run(`await until(()=>document.querySelector("[data-college]"));const report=()=>document.querySelector("[data-college]").innerText;
+      await run(`await until(()=>document.querySelector("main").innerText.includes("1716 players"));const report=()=>document.querySelector("[data-college]").innerText;
     const input=document.querySelector('[aria-label="Find college players"]');
 
     await until(()=>document.querySelector("[data-college] .fx-noface svg")?.getBoundingClientRect().width>0);
-    await fill(input,"Carson Carels");await until(()=>report().includes("Only the Calgary Flames"));if(button("Negotiate entry contract"))throw Error("wrong club");
+    await fill(input,"Malhotra");await until(()=>report().includes("Boston University")&&report().includes("Only the Vancouver Canucks"));if(button("Negotiate entry contract"))throw Error("wrong club");await fill(input,"Carson Carels");await until(()=>report().includes("Only the Calgary Flames"));if(button("Negotiate entry contract"))throw Error("wrong club");
     await fill(input,"Cullen Potter");await until(()=>report().includes("Contact unavailable"));if(button("Negotiate entry contract"))throw Error("unverified contract");
     await fill(input,"Verhoeff");await until(()=>report().includes("2008-06-19"));await until(()=>document.querySelector("[data-college] img.fx-face")?.naturalWidth>0);const before=report();
     await press("Add to shortlist");await fill(input,"");await press("Shortlist (1)");await until(()=>report()===before.replace("Add to shortlist","Remove from shortlist"));
     return [document.querySelector('[aria-label="College scouting"]').innerText.slice(0,330),before]`);
-    assert.match(details[0], /62 schools.*1716 players.*15 dated NHL links.*3 confirmed birthdays/);
+    assert.match(details[0], /62 schools.*1716 players.*15 dated NHL links.*4 confirmed birthdays/);
     assert.match(details[1], /SJS/);
     assert.match(details[1], /League OVR [0-9]+/);
     assert.doesNotMatch(details[1], /Projected NHL OVR/);

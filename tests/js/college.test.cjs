@@ -167,3 +167,40 @@ test("D1 scouting requires evidence and three visits by the current club", () =>
   assert.equal(collegeGrade({ ...next, user: "other" }, r).range, undefined);
   assert.equal(collegeGrade(next, { ...r, school: 61 }).range, undefined);
 });
+
+test("Opening 2026 rights belong to career clubs and cannot be duplicated or restored by reloading (#300)", () => {
+  const load = (n) => require("../../src/renderer/sim/franchise/" + n + ".mts");
+  const { createLeague, defaultConfig } = load("create"),
+    { seedCollege, signCollege } = load("collegeEntry"),
+    { openingCollege } = load("college");
+  const l = createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, seed: 221, games: 28 });
+  l.config.nhlRules = true;
+  l.season = 2026;
+  l.date = "2026-12-30";
+  const club = l.clubs.find((c) => c.id === l.user);
+  Object.assign(club, { city: "Vancouver", nickname: "Canucks" });
+  assert.equal(seedCollege(l), l);
+  l.realCompetitions = true;
+  const next = seedCollege(l),
+    row = openingCollege().find((x) => x.name === "Caleb Malhotra");
+  const p = Object.values(next.players).find((x) => x.name === row.name);
+  assert.equal(p.status, "rights");
+  assert.equal(p.drafted.overall, 3);
+  assert.equal(p.clubId, l.user);
+  assert.equal(p.contract, null);
+  assert.throws(() => load("market").offerContract(next, p.id, { salary: 1500000, years: 1 }));
+  const buyer = l.clubs.find((c) => c.id !== l.user).id;
+  p.clubId = buyer;
+  assert.throws(() => signCollege(next, row, {}, 1025000));
+  const signed = signCollege({ ...next, user: buyer }, row, {}, 1025000);
+  assert.equal(signed.id, p.id);
+  assert.equal(signed.league.players[p.id].status, "minors");
+  assert.equal(signed.league.players[p.id].clubId, buyer);
+  const loaded = seedCollege(JSON.parse(JSON.stringify(signed.league)));
+  assert.equal(Object.values(loaded.players).filter((x) => x.name === row.name).length, 1);
+  assert.throws(() => signCollege(loaded, row, {}, 1025000));
+  load("market").release(p);
+  assert.equal(seedCollege(next).players[p.id].status, "free");
+  assert.throws(() => signCollege(next, row, {}, 1025000));
+  assert.equal(seedCollege({ ...l, season: 2027 }).collegeOpening, undefined);
+});

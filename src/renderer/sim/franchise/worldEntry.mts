@@ -11,6 +11,17 @@ export const pastDraft = (birth: string, lastDraft: number) =>
 // own rights history. Recalculate if an unsigned player waits until January.
 export function worldEntry(p: Player, date = p.worldOrigin?.date) {
   if (
+    p.worldOrigin?.league === "NCAA" &&
+    p.status === "rights" &&
+    p.drafted &&
+    !p.firstDeal &&
+    !p.contract &&
+    date
+  ) {
+    const age = ageOn(p.birth, date.slice(0, 4) + "-09-15");
+    return age <= 21 ? 3 : age <= 23 ? 2 : age === 24 ? 1 : 0;
+  }
+  if (
     !p.worldOrigin ||
     !date ||
     p.status !== "free" ||
