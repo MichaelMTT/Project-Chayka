@@ -426,7 +426,73 @@ export function reserveListBlock(l: League, cap: Payroll, pending = 0) {
 export const fullBook = (l: League, id: string) =>
   !!l.config.nhlRules && payroll(l, id).contracts >= contractLimit;
 
+/** Simulation policy for new AHL offers only. NHL assignments can exceed the depth target. */
+export const affiliateTarget = 30;
+export function affiliatePayroll(l: League, id = l.user) {
+  let loans = 0,
+    contracts = 0,
+    pay = 0,
+    undisclosed = 0;
+  for (const p of Object.values(l.players)) {
+    if (p.status === "minors" && p.clubId === id) loans++;
+    if (p.ahlDeal?.clubId !== id) continue;
+    contracts++;
+    if (p.ahlDeal.salary === undefined) undisclosed++;
+    else pay += p.ahlDeal.salary;
+  }
+  return {
+    loans,
+    contracts,
+    pay,
+    undisclosed,
+    open: Math.max(0, affiliateTarget - loans - contracts),
+  };
+}
+// Fictional depth players only. A rate here is a simulated offer, never an imported salary.
+export function ahlQuote(l: League, p: Player) {
+  if (
+    l.level ||
+    !["Training camp", "Regular season", "Free agency"].includes(l.phase) ||
+    p.status !== "free" ||
+    p.real ||
+    p.ahlDeal ||
+    p.contract ||
+    p.clubId ||
+    p.abroad ||
+    !available(l, p) ||
+    ageOf(l, p) < 21 ||
+    overall(p) > 71 ||
+    quality(p) >= rated.regular ||
+    l.bids?.some((b) => b.playerId === p.id) ||
+    l.hearings.some((h) => h.playerId === p.id) ||
+    l.sheets.some((s) => s.playerId === p.id) ||
+    l.talks[p.id]
+  )
+    return null;
+  return 80000 + 5000 * clamp(overall(p) - 60, 0, 15);
+}
+export function signAffiliate(l: League, playerId: string) {
+  const p = l.players[playerId];
+  const salary = p && ahlQuote(l, p);
+  if (!salary) throw Error("This player is unavailable for an AHL contract.");
+  if (!affiliatePayroll(l).open) throw Error("The affiliate depth target is full.");
+  return change(l, (n) => {
+    const q = n.players[playerId];
+    q.ahlDeal = { clubId: n.user, salary, through: contractSeason(n) };
+    q.status = "affiliate";
+    logPlayers(
+      n,
+      q,
+      "Signing",
+      q.name + ", AHL contract at " + dollars(salary) + " for the season",
+      n.user,
+    );
+  });
+}
+export const seekingNhl = (p: Player) => p.status === "free" || p.status === "affiliate";
 export function canTalk(l: League, p: Player, clubId: string): string | null {
+  if (p.ahlDeal && (l.level || !available(l, p) || ageOf(l, p) < 18))
+    return "An NHL signing requires an available player.";
   if (p.status === "retired" || p.status === "pool") return "This player cannot sign.";
   if (p.clubId && p.clubId !== clubId)
     return p.status === "rights"
@@ -456,11 +522,13 @@ export const twoWayEligible = (l: League, p: Player) =>
   entryDeal(p) ||
   (p.status === "rights" && p.clubId === l.user && !p.contract) ||
   (p.clubId === l.user && !!p.contract && p.contract.years === 1 && !p.contract.next) ||
-  (p.status === "free" && !p.clubId && healthy(l, p) && !p.suspension && ageOf(l, p) >= 18);
+  (seekingNhl(p) && !p.clubId && healthy(l, p) && !p.suspension && ageOf(l, p) >= 18);
 /** Direct AHL placement on signing, separate from a later NHL send-down. */
 export function affiliateSigningBlock(l: League, p: Player, salary: number, minorSalary: number) {
-  if (p.status !== "free" || p.clubId || !available(l, p) || !twoWayEligible(l, p))
+  if (!seekingNhl(p) || p.clubId || !available(l, p) || !twoWayEligible(l, p))
     return "Direct AHL signing requires an eligible free agent.";
+  if (p.ahlDeal && p.real && !p.firstDeal && l.config.nhlRules)
+    return "Waiver history is unavailable. Sign to the NHL roster first.";
   const cap = payroll(l, l.user);
   if (l.config.nhlRules && cap.contracts >= contractLimit)
     return "The limit is 50 contracts. Move a contract first.";
@@ -580,7 +648,15 @@ export function offerContract(
   if (r.accept)
     return {
       league: change(l, (n) => {
+        // An accepted NHL offer replaces the AHL deal atomically. Counters leave it intact.
+        const unknownWaivers = p.ahlDeal && p.real && !p.firstDeal;
+        if (n.players[playerId].ahlDeal) {
+          delete n.players[playerId].ahlDeal;
+          n.players[playerId].status = "free";
+        }
         sign(n, n.players[playerId], clubId, { ...offer, assign }, extension);
+        // An imported veteran may have earlier NHL service. Keep the legacy waiver check.
+        if (unknownWaivers) delete n.players[playerId].firstDeal;
         noteTalks(n, n.players[playerId], r, entry);
         recordOffer(n, playerId, { ...said, answer: "accept" });
       }),
@@ -657,6 +733,7 @@ export function firstDealAt(p: Player, season: number) {
   return { season, age: Math.max(age, p.birth.slice(5) > "09-15" ? 19 : 18) };
 }
 export function sign(l: League, p: Player, clubId: string, offer: Terms, extension = false) {
+  if (p.ahlDeal) throw Error("Negotiate an NHL contract before changing employment.");
   if (p.abroad && (extension || (p.status === "rights" && p.clubId !== clubId)))
     throw Error("Only the rights holder can sign this player abroad.");
   const entry = entryDeal(p);
@@ -782,6 +859,8 @@ export function toMinors(l: League, p: Player) {
 }
 export function callUp(l: League, playerId: string) {
   const p = l.players[playerId];
+  if (p.ahlDeal)
+    throw Error("An AHL contract cannot be recalled. Negotiate an NHL contract first.");
   if (p.clubId !== l.user || p.status !== "minors")
     throw Error("That player is not with your affiliate.");
   if (!healthy(l, p))
@@ -2027,6 +2106,14 @@ export function rightsUntil(l: League, p: Player): string {
 }
 /** Everything about a deal in one line, the same on every page */
 export function dealText(l: League, p: Player): string {
+  if (p.ahlDeal) {
+    const { salary, through } = p.ahlDeal;
+    return [
+      "AHL SPC",
+      salary ? dollars(salary) : "Pay undisclosed",
+      through ? "Through " + (through + 1) : "Term undisclosed",
+    ].join(" · ");
+  }
   if (!p.contract)
     return p.status === "rights"
       ? p.clubId

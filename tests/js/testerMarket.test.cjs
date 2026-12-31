@@ -148,7 +148,7 @@ test("schema 14 preserves both schema 12 save shapes and beta.36 terms (#141)", 
     const encoded = JSON.stringify(career);
     const saved = JSON.parse(encoded);
     const opened = x.checkLeague(saved);
-    assert.deepEqual(opened, { ...JSON.parse(encoded), schema: 17 });
+    assert.deepEqual(opened, { ...JSON.parse(encoded), schema: 18 });
     assert.equal(JSON.stringify(saved), encoded);
     assert.deepEqual(x.checkLeague(JSON.parse(JSON.stringify(opened))), opened);
   }

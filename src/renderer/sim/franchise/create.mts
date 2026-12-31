@@ -384,7 +384,7 @@ export function emptyLeague(config: Config, clubs: Club[], rng: number): League 
   const wrong = checkConfig(config);
   if (wrong.length) throw Error(wrong[0]);
   return {
-    schema: 17,
+    schema: 18,
     id: "bl-" + config.seed.toString(36) + "-" + config.startYear,
     config: { ...config },
     source: { kind: "original", label: "Original Project Chayka players" },
@@ -698,6 +698,31 @@ export function createLeague(
       if (rookieEligible) p.openingRookie = l.season;
       l.players[p.id] = p;
     }
+  if (current)
+    real!.forEach((t, i) => {
+      for (const { ratings, rookieEligible, through, ...bio } of t.affiliateOnly ?? []) {
+        const p = makePlayer(
+          l,
+          bio.position,
+          Math.round(ratingFor(68)),
+          ageOn(bio.birth, l.date),
+          l.date,
+          ratings,
+        );
+        Object.assign(
+          p,
+          bio,
+          {
+            real: true,
+            status: "affiliate",
+            ahlDeal: { clubId: clubs[i].id, ...(through && { through }) },
+          },
+          !ratings && { estimatedRating: true },
+        );
+        if (rookieEligible) p.openingRookie = l.season;
+        l.players[p.id] = p;
+      }
+    });
   finishLeague(l, !!teams, !!current);
   if (teams) {
     l.source = {

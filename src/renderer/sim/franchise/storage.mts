@@ -453,6 +453,22 @@ export function checkLeague(v: unknown): League {
         p?.contract?.openingHit !== undefined &&
         (!Number.isSafeInteger(p.contract.openingHit) || p.contract.openingHit < 0),
     ) ||
+    Object.values(l.players).some((p) => {
+      if (p?.status !== "affiliate") return p?.ahlDeal !== undefined;
+      const a = p.ahlDeal;
+      return (
+        !a ||
+        p.clubId !== null ||
+        p.contract !== null ||
+        !!p.abroad ||
+        !l.clubs.some((c) => c.id === a.clubId) ||
+        l.waivers.some((w) => w.playerId === p.id) ||
+        (a.salary === undefined ? !p.real : !Number.isSafeInteger(a.salary) || a.salary <= 0) ||
+        (a.through === undefined
+          ? !p.real
+          : !Number.isSafeInteger(a.through) || a.through < l.season)
+      );
+    }) ||
     !l.scouting ||
     !l.affiliate ||
     Object.values(l.players).some((p) => {

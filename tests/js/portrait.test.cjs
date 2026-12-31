@@ -219,7 +219,7 @@ test("#222 schema 14 creator and AHL bench survive migration, switches and later
   old.schema = 14;
   old.affiliate = { lines, stats: {}, schedule: [{ ...g, score: [3, 2], finish: "OT" }, ...rest] };
   const upgraded = x.checkLeague(roundTrip(old));
-  assert.equal(upgraded.schema, 17);
+  assert.equal(upgraded.schema, 18);
   assert.deepEqual(upgraded.affiliate.benches[l.user].lines, roundTrip(lines));
   assert.deepEqual(upgraded.affiliate.schedule[0].result.score, [3, 2]);
   assert.deepEqual(upgraded.coach, old.coach);

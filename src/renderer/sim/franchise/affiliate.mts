@@ -142,6 +142,12 @@ export function viewOf(l: League): League {
     players: League["players"] = {},
     ready = new Map(l.clubs.map((c) => [c.id, { G: 0, D: 0, F: 0 }]));
   for (const [id, p] of Object.entries(l.players)) {
+    if (p.ahlDeal) {
+      const { clubId } = p.ahlDeal;
+      players[id] = { ...p, status: "club", clubId, career: p.minors ?? [] };
+      if (available(l, p)) ready.get(clubId)![kind(p)]++;
+      continue;
+    }
     if (p.status !== "club" && p.status !== "minors") {
       players[id] = p;
       continue;
@@ -260,7 +266,7 @@ export function fileAffiliate(
     const p = l.players[x.player];
     if (!l.config.injuries || !p || !v.players[p.id]?.injury) continue;
     p.injury = v.players[p.id].injury;
-    if (p.clubId === l.user)
+    if ((p.ahlDeal?.clubId ?? p.clubId) === l.user)
       tell(
         l,
         "Injury",
@@ -277,8 +283,8 @@ export function fileAffiliate(
     if (!added.has(p.id) || !p.suspension) continue;
     const { games, reason } = p.suspension,
       many = `${games} AHL game${games > 1 ? "s" : ""}`;
-    logMove(l, "Suspension", `${p.name}, ${many} for ${reason.toLowerCase()}`, own.clubId!);
-    if (own.clubId === l.user)
+    logMove(l, "Suspension", `${p.name}, ${many} for ${reason.toLowerCase()}`, p.clubId!);
+    if (p.clubId === l.user)
       tell(l, "Club", `${p.name} is suspended`, `${reason}. Out for ${many}.`, p.id);
   }
   for (const id of [g.home, g.away]) keepBench(l, id, clubOf(v, id));

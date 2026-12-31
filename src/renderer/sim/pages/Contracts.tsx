@@ -26,6 +26,7 @@ import {
   buyout,
   buyoutCost,
   canTalk,
+  seekingNhl,
   committed,
   entryDeal,
   keptBy,
@@ -500,7 +501,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
     salary,
     years,
     twoWay,
-    ...(twoWay && { minorSalary, assign: assign && p.status === "free" }),
+    ...(twoWay && { minorSalary, assign: assign && seekingNhl(p) }),
     ...(clause !== "none" && { clause }),
     ...(promise !== "none" && { promise }),
   };
@@ -508,9 +509,9 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { mood, gap, ends, patience: left } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
-  const initialAhl = twoWay && !entry && p.status === "free";
+  const initialAhl = twoWay && !entry && seekingNhl(p);
   const ahlBlock = initialAhl ? affiliateSigningBlock(l, p, salary, minorSalary) : null;
-  const nhlFull = p.status === "free" && payroll(l, l.user).count >= l.config.roster;
+  const nhlFull = seekingNhl(p) && payroll(l, l.user).count >= l.config.roster;
   const destinationBlock = offer.assign
     ? ahlBlock
     : nhlFull
@@ -524,7 +525,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
     past = offersTo(l, p.id);
   return (
     <section className="fx-talks">
-      <h2>{extension ? "Extension" : "Contract offer"}</h2>
+      <h2>{extension ? "Extension" : p.ahlDeal ? "NHL contract offer" : "Contract offer"}</h2>
       {!entry && (
         <p className="fx-agent">
           Looks for{" "}

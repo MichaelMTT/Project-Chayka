@@ -212,6 +212,7 @@ function wages(l: League) {
   let players = 0,
     staff = 0;
   for (const p of Object.values(l.players)) {
+    if (p.ahlDeal?.clubId === l.user) players += p.ahlDeal.salary ?? 0;
     const c = p.contract;
     if (!c) continue;
     const rate = p.status === "minors" && c.minorSalary ? c.minorSalary : c.salary;
