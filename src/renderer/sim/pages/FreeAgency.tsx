@@ -52,14 +52,24 @@ export function FreeAgency({ l }: { l: League }) {
   return (
     <div className="fx-frenzy">
       <Star l={l} p={top} />
-      <section className="fx-frenzy-board" aria-label="Best available">
+      <section
+        className="fx-frenzy-board"
+        data-real={filtered || undefined}
+        aria-label={filtered ? "Real free agents" : "Best available"}
+      >
         <header>
           <div>
             <h2>
               {open ? `Free agency, day ${day}` : filtered ? "Real free agents" : "Best available"}
             </h2>
             <small className="fx-muted">
-              {real.length} real &middot; {available.length - real.length} generated
+              {filtered ? (
+                "Imported identities with estimated contract demands"
+              ) : (
+                <>
+                  {real.length} real &middot; {available.length - real.length} generated
+                </>
+              )}
             </small>
           </div>
           {real.length > 0 && (
@@ -74,36 +84,38 @@ export function FreeAgency({ l }: { l: League }) {
           )}
         </header>
         <div>
-          {boards.map(([name, list]) => (
-            <section key={name}>
-              <h3>{name}</h3>
-              {list.length ? (
-                <Fit as="ul" aria-label={name}>
-                  {list.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        aria-current={p === top || undefined}
-                        data-rival={!!bidFor(l, p.id) || undefined}
-                        onClick={() => openPlayer(p.id)}
-                      >
-                        <Badge l={l} p={p} size="small" />
-                        <span>
-                          <strong title={p.name}>{p.name}</strong>
-                          <small>
-                            {p.real && "Est. "}
-                            {money(talksWith(l, p).demand.salary)}, {roleAt(l, p, l.user).text}
-                          </small>
-                        </span>
-                        <Rating v={overall(p)} />
-                      </button>
-                    </li>
-                  ))}
-                </Fit>
-              ) : (
-                <Empty>None left.</Empty>
-              )}
-            </section>
-          ))}
+          {boards
+            .filter(([, list]) => !filtered || list.length)
+            .map(([name, list]) => (
+              <section key={name}>
+                <h3>{name}</h3>
+                {list.length ? (
+                  <Fit as="ul" aria-label={name}>
+                    {list.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          aria-current={p === top || undefined}
+                          data-rival={!!bidFor(l, p.id) || undefined}
+                          onClick={() => openPlayer(p.id)}
+                        >
+                          <Badge l={l} p={p} size="small" />
+                          <span>
+                            <strong title={p.name}>{p.name}</strong>
+                            <small>
+                              {p.real ? "Est. " : ""}
+                              {money(talksWith(l, p).demand.salary)}, {roleAt(l, p, l.user).text}
+                            </small>
+                          </span>
+                          <Rating v={overall(p)} />
+                        </button>
+                      </li>
+                    ))}
+                  </Fit>
+                ) : (
+                  <Empty>None left.</Empty>
+                )}
+              </section>
+            ))}
         </div>
       </section>
       <section className="fx-wire" aria-label="Latest signings">
@@ -156,7 +168,8 @@ function Star({ l, p }: { l: League; p: Player }) {
       }
     >
       <p>
-        {listedPositions(p)}, {ageOf(l, p)} years old. Looks for {wants.join(" and ")}.
+        {p.real ? "Real player" : "Generated player"} &middot; {listedPositions(p)}, age{" "}
+        {ageOf(l, p)}. Looks for {wants.join(" and ")}.
       </p>
       <Figures
         rows={[

@@ -1624,3 +1624,46 @@ body:has(.fx-lottery) #root > .fx-ticker {
   display: block;
   margin-block-start: 0.25rem;
 }
+
+.fx-frenzy-board[data-real] > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-auto-rows: minmax(13rem, 1fr);
+  overflow-y: auto;
+}
+.fx-frenzy-board[data-real] ul.fx-fit {
+  overflow-y: auto;
+}
+#root .fx-frenzy .fx-feature {
+  grid-template-rows: minmax(6rem, 1fr) auto;
+  overflow-y: auto;
+}
+#root .fx-frenzy .fx-feature-photo {
+  position: relative;
+  inset: auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+#root .fx-frenzy .fx-feature-words {
+  padding-top: 0.75rem;
+  background: linear-gradient(#0b1420ca, #0b1420 45%);
+  min-width: 0;
+}
+#root .fx-frenzy .fx-feature h2 .fx-name {
+  font: 700 clamp(1.3rem, 2vw, 2.1rem)/1.08 var(--bl-display);
+  letter-spacing: normal;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 65rem) {
+  #root .fx-frenzy .fx-feature-words {
+    gap: 0.48rem;
+    padding-bottom: 0.75rem;
+  }
+  #root .fx-frenzy-board[data-real] li button {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  #root .fx-frenzy-board[data-real] li button > .fx-badge {
+    display: inline-grid;
+  }
+}
