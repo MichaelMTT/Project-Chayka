@@ -10,7 +10,13 @@ async function game() {
   const { LiveMatch: Prior } =
     await import("../../src/renderer/sim/engine/frozen/live-0.20.0/live.mts");
   m.canExchange = Prior.prototype.evenChange;
+  const { LiveMatch: OldPath } =
+    await import("../../src/renderer/sim/engine/frozen/live-0.33.0/live.mts");
+  m.push = OldPath.prototype.push;
+  m.skate = OldPath.prototype.skate;
   m.run(2159, () => {});
+  delete m.push;
+  delete m.skate;
   delete m.canExchange;
   m.run(2160, () => {});
   return m;

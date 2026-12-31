@@ -7,9 +7,10 @@ const load = async () => ({
   ...(await import(sim + "franchise/lines.mts")),
   ...(await import(sim + "franchise/feedback.mts")),
 });
-async function play(x, k, log = []) {
+async function play(x, k, log = [], seed) {
   const l = x.createLeague({ ...x.defaultConfig(), seed: 5 });
   const setup = x.setupFor(l, l.schedule[k]);
+  if (seed !== undefined) setup.seed = seed;
   return playSetup(x.engine(), setup, log);
 }
 async function playSetup(engine, setup, log = []) {
@@ -87,7 +88,7 @@ for (const legacy of [true, false])
       const saved = legacy ? await require("./pre033Inputs.cjs")(5) : null;
       const [setup, states, events] = saved
         ? await playSetup(saved.engine, saved.setup)
-        : await play(x, 2);
+        : await play(x, 2, [], 7006); // One forecheck change, at the start of the third.
       const before = JSON.stringify([setup, events, states]);
       const units = (ev) =>
         x.measures(setup, states, ev, "away").filter((m) => ["line", "pair"].includes(m.key));

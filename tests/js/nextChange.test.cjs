@@ -249,7 +249,7 @@ test("invalid, replaced and cancelled orders never become deployments. Live, fas
       ),
     );
     const replay = await verify(saved, engineFor);
-    assert.equal(replay.info.version, "0.33.0");
+    assert.equal(replay.info.version, "0.34.0");
     assert.deepEqual(await replay.result(saved.setup, saved.log), quick);
     assert.deepEqual(input, before);
   } finally {

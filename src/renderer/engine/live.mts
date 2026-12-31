@@ -30,6 +30,8 @@ import {
   type TeamStat,
 } from "../sim/engine/contract.mts";
 import {
+  aroundGoal,
+  slideAtGoal,
   board,
   Box,
   clamp,
@@ -3290,10 +3292,16 @@ export class LiveMatch {
         }
         if (d > BODY) continue;
         const shove = ((BODY - d) * 0.25) / d;
+        const px = p.x,
+          py = p.y,
+          qx = q.x,
+          qy = q.y;
         p.x -= dx * shove;
         p.y -= dy * shove;
         q.x += dx * shove;
         q.y += dy * shove;
+        slideAtGoal(p, px, py);
+        slideAtGoal(q, qx, qy);
       }
     }
     if (this.leaving.size)
@@ -3309,8 +3317,11 @@ export class LiveMatch {
   }
   private crowd: Skater[] = [];
   private push(p: Skater, top: number, grip: number) {
-    let dx = p.tx - p.x,
-      dy = p.ty - p.y;
+    const x = p.x,
+      y = p.y;
+    const corner = !p.goalie && Math.abs(x) > 70 ? aroundGoal(p, p.tx, p.ty) : undefined;
+    let dx = (corner?.x ?? p.tx) - x,
+      dy = (corner?.y ?? p.ty) - y;
     const far = length(dx, dy);
     if (p.down > this.tick) dx = dy = 0;
     const pace = far < 0.4 ? 0 : Math.min(top * p.effort, far * 1.9);
@@ -3328,6 +3339,7 @@ export class LiveMatch {
     p.x += p.vx * DT;
     p.y += p.vy * DT;
     if (Math.abs(p.x) > 70 || Math.abs(p.y) > 38) board(p, 1.5, 0);
+    if (!p.goalie) slideAtGoal(p, x, y);
   }
 
   // Time
