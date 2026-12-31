@@ -143,6 +143,7 @@ export function fileGame(
   r: MatchReport,
   injuryDate: (days: number, clubId: string | null) => string | { until: string; days: number },
   setup?: MatchSetup,
+  exhibitionStats?: League["stats"],
 ) {
   if (game.result) throw Error("This game already has a result.");
   if (r.matchId !== game.id) throw Error("That result belongs to another game.");
@@ -167,8 +168,8 @@ export function fileGame(
         assists: e.assists ?? [],
       })),
   };
-  const book = game.series ? l.playoffStats : l.stats;
-  if ([game.home, game.away].includes(l.user)) rememberIce(l, r.final.players);
+  const book = exhibitionStats ?? (game.series ? l.playoffStats : l.stats);
+  if (!exhibitionStats && [game.home, game.away].includes(l.user)) rememberIce(l, r.final.players);
   for (const [id, s] of Object.entries(r.final.players)) {
     const p = l.players[id];
     if (!p || !s.toi) continue;

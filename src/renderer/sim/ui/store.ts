@@ -1,3 +1,4 @@
+import { isExhibition } from "../franchise/preseason.mts";
 import { tablePlaces } from "./tableHistory.mts";
 import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
@@ -714,7 +715,7 @@ export function closeMatch() {
   set({ open: null });
 }
 const titleOf = (l: League, g: Game) =>
-  (g.series ? "Playoffs" : l.config.name) + ", " + longDate(g.date);
+  (isExhibition(g) ? "Preseason" : g.series ? "Playoffs" : l.config.name) + ", " + longDate(g.date);
 export const watchGame = (game: Game) =>
   start(async () => {
     const main = get().league!,

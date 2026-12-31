@@ -1,3 +1,4 @@
+import { startPreseason } from "../franchise/preseason.mts";
 import { openingRefreshDate } from "../franchise/openingRefresh2026.mts";
 import { RosterSetup } from "../ui/ArtFolder";
 import { Trophy, Plus, Settings, Upload, Play } from "lucide-react";
@@ -589,7 +590,7 @@ function Create({
         l.unofficialLeagues = true;
         if (expand && sports) l.sportsEdition = sports.edition;
       }
-      if (l) enter(newCareer(managedBy(l, gm)));
+      if (l) enter(newCareer(managedBy(scenario ? l : startPreseason(l), gm)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

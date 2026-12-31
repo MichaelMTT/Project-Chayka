@@ -9,6 +9,7 @@ import {
   roster,
   shortDate,
 } from "../franchise/core.mts";
+import { regularOpener } from "../franchise/preseason.mts";
 import { seasonDates } from "../franchise/create.mts";
 import {
   alive,
@@ -283,6 +284,7 @@ export function StagePanel({
     );
   }
   if (stage === "Camp") {
+    const open = regularOpener(l);
     const over = cap.count - l.config.roster;
     return (
       <Panel
@@ -292,10 +294,15 @@ export function StagePanel({
       >
         <Facts
           rows={[
-            ["Opening night", `${shortDate(d.open)}, ${daysText(l, d.open).toLowerCase()}`],
+            ["Opening night", `${shortDate(open)}, ${daysText(l, open).toLowerCase()}`],
             ["Players on the roster", `${cap.count} of ${l.config.roster}`, over > 0],
             ["Cap space", money(cap.space), cap.space < 0],
-            ["Contracts in their last year", ending(l).length],
+            l.preseason
+              ? [
+                  "Exhibitions played",
+                  `${l.preseason.games.filter((g) => g.result && [g.home, g.away].includes(l.user)).length} of 4`,
+                ]
+              : ["Contracts in their last year", ending(l).length],
           ]}
         />
         <p>
@@ -305,7 +312,9 @@ export function StagePanel({
               ? "Get under the salary cap before your first game."
               : l.config.nhlRules && cap.floorShortfall > 0
                 ? `Add ${money(cap.floorShortfall)} in salaries to reach the salary floor.`
-                : "Your roster fits the limits. Set your lines before your first game."}
+                : l.preseason
+                  ? "Try different lines. Injuries and fatigue carry into the season."
+                  : "Your roster fits the limits. Set your lines before your first game."}
         </p>
         <div className="fx-actions">
           <button onClick={() => go("Coaching", "Lines")}>Lines</button>

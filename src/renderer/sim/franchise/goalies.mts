@@ -1,4 +1,5 @@
 import { addDays, available, clubOf, overall } from "./core.mts";
+import { calendarGames, isExhibition } from "./preseason.mts";
 import { promisesNow } from "./promises.mts";
 import type { Club, Game, League } from "./types.mts";
 
@@ -13,7 +14,7 @@ const WINDOW = 20;
 const EASY = 5;
 
 const played = (l: League, clubId: string, before: string) =>
-  l.schedule.filter(
+  calendarGames(l).filter(
     (g) => g.result?.goalies && g.date < before && [g.home, g.away].includes(clubId),
   );
 const starter = (g: Game, clubId: string) => g.result!.goalies![g.home === clubId ? 0 : 1];
@@ -82,7 +83,7 @@ function restChoice(l: League, club: Club, game: Game, goalies: readonly string[
   if (club.lines && club.lines.goalies.some((id, i) => goalies[i] !== id))
     return { id: first, why: "Using injury or roster cover before the rest plan" };
   const yesterday = addDays(game.date, -1);
-  const previous = l.schedule.find(
+  const previous = calendarGames(l).find(
     (g) =>
       !g.series && g.date === yesterday && [g.home, g.away].includes(club.id) && g.result?.goalies,
   );
@@ -111,7 +112,9 @@ export function startFor(l: League, club: Club, game: Game, goalies: readonly st
     return { id: club.start.id, why: "Your choice for this game" };
   if (club.workload === "own") return restChoice(l, club, game, goalies);
   if (game.series) return { id: first, why: "The starter plays in the playoffs" };
-  const games = played(l, club.id, game.date).filter((g) => !g.series);
+  const games = played(l, club.id, game.date).filter(
+    (g) => !g.series && isExhibition(g) === isExhibition(game),
+  );
   const last = games.at(-1);
   const vow = club.workload || club.id !== l.user ? undefined : promised(l, [second])[0]?.promise;
   if (vow && last?.date !== addDays(game.date, -1)) {

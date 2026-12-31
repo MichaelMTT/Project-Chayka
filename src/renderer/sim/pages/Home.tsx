@@ -1,3 +1,4 @@
+import { calendarGames, isExhibition } from "../franchise/preseason.mts";
 import { affiliateToday } from "../franchise/affiliate.mts";
 import { SeriesResult } from "../ui/SeriesResult";
 import { type CSSProperties, useMemo, useState } from "react";
@@ -80,7 +81,7 @@ function MainHome({ l }: { l: League }) {
     (stage === "Playoffs" && !game && (!alive(l, l.user) || !today));
   const shown = quiet ? undefined : (game ?? mine.at(-1));
   const series = shown?.series && l.series.find((s) => s.id === shown.series);
-  const stats = linesNow(l, l.user);
+  const stats = stage === "Camp" && l.preseason ? l.preseason.stats : linesNow(l, l.user);
   const mineOut = roster(l, l.user).filter((p) => !available(l, p));
   const top = Object.entries(stats)
     .map(([id, s]) => ({ p: l.players[id], s }))
@@ -308,7 +309,7 @@ function MainHome({ l }: { l: League }) {
 export function Strip({ l }: { l: League }) {
   const table = useMemo(() => standings(l), [l]),
     today = userGame(l);
-  const mine = l.schedule.filter((g) => [g.home, g.away].includes(l.user));
+  const mine = calendarGames(l).filter((g) => [g.home, g.away].includes(l.user));
   const next = mine.findIndex((g) => !g.result),
     at = next < 0 ? mine.length : next;
   const strip = mine.slice(Math.max(0, at - 4), at + 5);
@@ -338,7 +339,11 @@ export function Strip({ l }: { l: League }) {
               <Crest club={clubOf(l, foe)} size={30} /> {home ? "vs" : "at"} {clubOf(l, foe).short}
             </span>
             <strong data-outcome={mark}>
-              {r ? `${mark} ${us}–${them}` : recordText(table.find((x) => x.clubId === foe)!)}
+              {r
+                ? `${mark} ${us}–${them}`
+                : isExhibition(g)
+                  ? "Preseason"
+                  : recordText(table.find((x) => x.clubId === foe)!)}
             </strong>
           </button>
         );
@@ -438,6 +443,7 @@ export function Leaders({
   const [by, setBy] = useState<"Awards" | "Club" | "Points" | "Goals">(
     l.phase === "Regular season" && Object.keys(stats).length ? "Awards" : "Club",
   );
+  const camp = !l.level && l.phase === "Training camp" && l.preseason;
   const value = by === "Goals" ? (s: SeasonLine) => s.g : points;
   const list =
     by === "Club"
@@ -450,7 +456,15 @@ export function Leaders({
   const top = list[0];
   return (
     <Panel
-      title={by === "Awards" ? "Awards race" : "Leaders"}
+      title={
+        camp
+          ? Object.keys(stats).length
+            ? "Preseason leaders"
+            : "Camp ratings"
+          : by === "Awards"
+            ? "Awards race"
+            : "Leaders"
+      }
       more={
         <button
           onClick={() => (by === "Awards" ? go("League", "Awards") : go("Statistics", "Leaders"))}
@@ -462,7 +476,11 @@ export function Leaders({
       <div className="fx-fill fx-leaders">
         <Tabs
           label="Leaders"
-          list={["Awards", "Club", "Points", "Goals"] as const}
+          list={
+            camp
+              ? (["Club", "Points", "Goals"] as const)
+              : (["Awards", "Club", "Points", "Goals"] as const)
+          }
           names={{ Club: clubOf(l, l.user).short }}
           value={by}
           onChange={setBy}

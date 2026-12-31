@@ -5,6 +5,7 @@ import { validPlacement } from "./abroad.mts";
 import { legacySlot } from "./careerIdentity.mts";
 import { careerSnapshot, isCareerSnapshot, type CareerSnapshot } from "./careerMetrics.mts";
 export { newCareer } from "./careerIdentity.mts";
+import { validPreseason } from "./preseason.mts";
 import { validLineLocks } from "./lineLocks.mts";
 import { validNotes } from "./agents.mts";
 import { validAffiliate, validBenchLines } from "./affiliateCheck.mts";
@@ -818,5 +819,6 @@ export function checkLeague(v: unknown): League {
   if (l.level !== undefined || !validAffiliate(l, isRecord)) fail("The AHL season is damaged.");
   if (l.schedule.some((g) => !clubs.has(g.home) || !clubs.has(g.away)))
     fail("The schedule names an unknown club.");
+  if (!validPreseason(l)) fail("The preseason calendar or statistics are damaged.");
   return hockeyOffice(l);
 }

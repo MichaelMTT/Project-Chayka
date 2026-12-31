@@ -662,7 +662,7 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
-  schema: 16;
+  schema: 17;
   /** Only in the view of the AHL that affiliate.mts makes. Never saved. */
   level?: "AHL";
   id: string;
@@ -685,6 +685,7 @@ export type League = {
   players: Record<string, Player>;
   staff: Staff[];
   schedule: Game[];
+  preseason?: { games: Game[]; stats: Record<string, SeasonLine> };
   stats: Record<string, SeasonLine>;
   playoffStats: Record<string, SeasonLine>;
   lotteryWins?: { id: string; year: number }[];

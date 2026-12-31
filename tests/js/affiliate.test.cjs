@@ -350,7 +350,7 @@ test("a career from before opens with its AHL results and lines, and damage is r
   delete incomplete.affiliate.schedule[0].finish;
   assert.throws(() => x.checkLeague(incomplete), /AHL season is damaged/);
   const n = x.checkLeague(copy(old));
-  assert.equal(n.schema, 16);
+  assert.equal(n.schema, 17);
   assert.deepEqual(n.affiliate.benches[l.user].lines, copy(lines));
   assert.deepEqual(n.affiliate.schedule[0].result.score, [3, 2]);
   assert.equal(n.affiliate.schedule[0].score, undefined);
