@@ -661,7 +661,7 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
     ),
     race(
       "Top rookie",
-      "points, first season",
+      l.level === "AHL" || !l.config.nhlRules ? "points, first season" : "points by a rookie",
       skaters.filter(({ p }) => rookieEligible(l, p)),
       (x) => points(x.s),
       pointsText,
@@ -691,14 +691,31 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
     ),
   ];
 }
-/** Pre-import major-league appearances are unknown unless the roster provides eligibility. */
+/** NHL regular-season appearances, separate from playoffs and affiliate statistics. */
 function rookieEligible(l: League, p: Player) {
-  if (ageOn(p.birth, `${l.season}-09-15`) > 22 || p.career.some((line) => line.gp > 0))
-    return false;
-  if (!p.real || l.level === "AHL") return true;
-  return (
-    p.openingRookie === l.season || (p.drafted !== null && p.drafted.year > l.config.startYear)
-  );
+  const age = ageOn(p.birth, `${l.season}-09-15`);
+  const draftedHere = p.drafted !== null && p.drafted.year > l.config.startYear;
+  if (l.level === "AHL" || !l.config.nhlRules) {
+    const known = l.level === "AHL" || !p.real || p.openingRookie === l.season || draftedHere;
+    return known && age <= 22 && !p.career.some((line) => line.gp > 0);
+  }
+  if (age >= 26 || (p.estimatedBirth && p.openingRookie !== l.season)) return false;
+
+  const gamesBySeason = new Map<number, number>();
+  for (const line of p.career) {
+    if (line.playoffs || line.season >= l.season) continue;
+    gamesBySeason.set(line.season, (gamesBySeason.get(line.season) ?? 0) + line.gp);
+  }
+  const games = [...gamesBySeason.values()];
+  const seasonsWithSix = games.filter((gp) => gp >= 6).length;
+  if (games.some((gp) => gp > 25) || seasonsWithSix >= 2) return false;
+
+  if (!p.real || draftedHere) return true;
+  const verifiedSeason = p.openingRookie;
+  if (verifiedSeason === undefined || verifiedSeason > l.season) return false;
+  // The opening flag may hide one prior season of 6–25 games. Another season of at least six
+  // games since that flag makes eligibility uncertain without the original season lines.
+  return ![...gamesBySeason].some(([season, gp]) => season >= verifiedSeason && gp >= 6);
 }
 /** Who gets the awards as things are */
 export const awardsNow = (l: League, champion?: string) =>
