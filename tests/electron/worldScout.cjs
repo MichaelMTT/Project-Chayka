@@ -1,5 +1,5 @@
 // Hockey World in the built game, with a local roster folder and optionally a directory pack.
-// electron tests/electron/hockeyWorld.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database|recruit]
+// electron tests/electron/hockeyWorld.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database|recruit|young]
 // Without the last one it runs every part. They do not depend on each other.
 // Screenshots can show third-party artwork. Keep them out of the repository.
 const { app, BrowserWindow, ipcMain } = require("electron");
@@ -65,11 +65,11 @@ async function main() {
      if(${!!sports}){(await until(()=>document.querySelector("[data-sports]"))).click()}
      await press("Start career");await until(()=>button("League"));await wait(1200)`,
   );
-  if (part === "recruit") {
+  if (part === "recruit" || part === "young") {
     for (const name of ["OHL", "SHL"]) {
       const result =
         await run(`await league("${name}");await press("Players");await until(()=>document.querySelector("tr[data-row] button.fx-name"));
-      const rows=[...document.querySelectorAll("tr[data-row]")], row=rows.find(r=>"${name}"==="OHL"||(+r.cells[2].innerText>=28&&+r.cells[2].innerText<36));
+      const rows=[...document.querySelectorAll("tr[data-row]")], row=rows.find(r=>"${name}"==="OHL"||(${part === "young" ? "r.cells[0].innerText.includes('Jimi Suomi')" : "+r.cells[2].innerText>=28&&+r.cells[2].innerText<36"}));
       if(!row)throw Error(rows[0].innerText);
       row.querySelector("button.fx-name").click();await wait(400);
       return [row.innerText,document.querySelector("[data-recruit]")?.innerText,!!document.querySelector("[data-negotiate]")]`);
@@ -82,7 +82,16 @@ async function main() {
      if(select){select.value="Two-way";select.dispatchEvent(new Event("change",{bubbles:true}));await wait(300)}
      if(!button("Send offer"))throw Error(document.querySelector("main").innerText.slice(-1000));
      await press("Send offer");await wait(1200);const counter=[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith("Use $"));if(counter){counter.click();await wait(300);await press("Send offer");await wait(1400)}return document.querySelector("main").innerText.slice(0,480)`);
+    console.log(signed);
     assert.match(signed, /Cap hit/);
+    if (part === "young") {
+      assert.match(signed, /2 years/);
+      console.log(
+        "After simulation",
+        await run(`const select=document.querySelector('[aria-label="Advance the calendar"]'),today=()=>document.querySelector("time").dateTime,was=today();
+      select.value="week";select.dispatchEvent(new Event("change",{bubbles:true}));await until(()=>today()!==was&&button("Settings")&&!button("Stop"));await wait(800);return today()`),
+      );
+    }
     await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
     await run(helpers);
     const restored = await run(
@@ -90,7 +99,11 @@ async function main() {
     );
     assert.match(restored, /Cap hit/);
     assert.match(restored, /SHL/);
-    assert.equal(restored.slice(0, 480), signed);
+    if (part === "young") {
+      assert.match(restored, /Jimi Suomi/);
+      assert.match(restored, /Providence Bruins/);
+      assert.match(restored, /2 years/);
+    } else assert.equal(restored.slice(0, 480), signed);
     assert.deepEqual(errors, []);
     return;
   }

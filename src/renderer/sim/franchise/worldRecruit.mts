@@ -1,5 +1,6 @@
 import { artRows, plain, type Tables } from "./art.mts";
-import { ageOn, overall } from "./core.mts";
+import { pastDraft } from "./worldEntry.mts";
+import { ageOn, contractSeason, overall } from "./core.mts";
 import { localRatings } from "./localRatings.mts";
 import { makePlayer } from "./create.mts";
 import { hash } from "./affiliate.mts";
@@ -60,16 +61,14 @@ export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
     };
   if (same.length || row.link)
     return no("Resolve the existing career identity before making an offer.");
-  const age = ageOn(r.birth, l.date);
-  if (!Number.isFinite(age) || age < 22 || eligibility(e.name, r.birth, l.season).hold)
+  if (!pastDraft(r.birth, contractSeason(l)) || eligibility(e.name, r.birth, l.season).hold)
     return no(
-      "Check Scouting & Draft for eligibility or acquire existing draft rights. No direct senior offer.",
+      "Add to watchlist and assign a scout below. Check Scouting & Draft for a matching draft prospect. Direct offers require confirmed rights or age 22 by December 31 of the last draft year.",
     );
   if (e.name === "NCAA")
     return no("College eligibility and departure must be confirmed. Follow on the watchlist.");
   if (e.tournament)
     return no("Use the regular club listing. An event roster cannot confirm transfer status.");
-  // The generic UFA contract flow cannot price European first deals through age 27.
   if (
     ![
       "SHL",
@@ -80,8 +79,7 @@ export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
       "Extraliga ledniho hokeje",
       "ICE Hockey League",
       "National League",
-    ].includes(e.name) ||
-    age < 28
+    ].includes(e.name)
   )
     return no(
       "Entry and draft status need confirmation. Follow the player or negotiate through confirmed rights.",
@@ -106,6 +104,13 @@ export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
   )
     return no("Check the source identity and opening roster before recruiting.");
   if (
+    bio.legend === "1" ||
+    bio.draft_team ||
+    (bio.draft_year && +bio.draft_year !== 0) ||
+    bio.draft_pick ||
+    bio.nhl_rights ||
+    bio.nhl_contract ||
+    (bio.drafted && !["0", "false", "no", "undrafted"].includes(plain(bio.drafted))) ||
     bio.rights ||
     bio.rights_team ||
     bio.contract ||
@@ -113,7 +118,9 @@ export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
     bio.contract_until ||
     (bio.status && !["ufa", "freeagent"].includes(plain(bio.status)))
   )
-    return no("Check listed rights, transfer clearance and contract status before an offer.");
+    return no(
+      "Check draft history, rights, transfer clearance and contract status before an offer.",
+    );
   if (
     l.phase === "Playoffs" ||
     (l.date >= l.season + 1 + "-03-01" && l.date < l.season + 1 + "-07-01")
@@ -122,7 +129,7 @@ export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
   return {
     ready: true,
     reason:
-      "Game assumption for this senior player: no reported NHL rights or contract block. Opening talks releases the player into league-wide free agency, even if you do not sign him.",
+      "The game assumes an undrafted player with no prior NHL contract, no NHL rights held and transfer clearance where records are missing. Opening talks releases the player into league-wide free agency even without a deal.",
   };
 }
 export function enterMarket(l: League, e: Entry, r: Listed, t: Tables) {

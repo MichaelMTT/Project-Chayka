@@ -1,3 +1,4 @@
+import { worldEntry } from "./worldEntry.mts";
 import { deadlineChances } from "./deadline.mts";
 import { capForecast } from "./salaryCap.mts";
 import { draftEvidence, firstRoundCost, pickCredits } from "./pickMarket.mts";
@@ -250,9 +251,21 @@ function signedPayroll(l: League, clubId: string, ahead: number, signed?: Player
 
 export const restricted = (l: League, p: Player) => ageOf(l, p) < 27;
 
-/** A drafted player who has never been under contract signs an entry-level deal. */
-export const entryDeal = (p: Player) =>
-  p.status === "rights" && !!p.drafted && !p.firstDeal && !p.career.length && !p.minors?.length;
+export const entryDeal = (p: Player, l?: League) =>
+  !!worldEntry(p, l?.date) ||
+  (p.status === "rights" && !!p.drafted && !p.firstDeal && !p.career.length && !p.minors?.length);
+export const offerLimit = (l: League, p: Player) =>
+  worldEntry(p, l.date) ? Math.min(maxSalary(l), l.config.minimum + 175000) : maxSalary(l);
+function entryTerms(l: League, p: Player, terms: Terms): Terms {
+  const years = worldEntry(p, l.date);
+  if (!years) return terms;
+  return {
+    salary: Math.min(terms.salary, offerLimit(l, p)),
+    years,
+    twoWay: true,
+    minorSalary: terms.minorSalary,
+  };
+}
 
 // Contract talks
 export type Ask = {
@@ -308,12 +321,15 @@ export function asks(l: League, p: Player, clubId: string): Ask {
   const age = ageOf(l, p),
     own = p.clubId === clubId;
   const ovr = quality(p) + (age < 25 ? Math.min(3, (promise(p) - quality(p)) * 0.35) : 0);
-  const parts = entryDeal(p) ? [] : priceParts(l, p, clubId, own);
+  const parts = entryDeal(p, l) ? [] : priceParts(l, p, clubId, own);
   let salary = worth(ovr, l.config) * (1 + parts.reduce((n, x) => n + x.by, 0));
-  if (entryDeal(p))
+  if (entryDeal(p, l))
     return {
-      salary: Math.max(l.config.minimum, Math.round((l.config.cap * 0.0095) / 25000) * 25000),
-      years: 3,
+      salary: Math.min(
+        offerLimit(l, p),
+        Math.max(l.config.minimum, Math.round((l.config.cap * 0.0095) / 25000) * 25000),
+      ),
+      years: worldEntry(p, l.date) || 3,
       reason: "Entry-level contract",
       parts,
     };
@@ -355,7 +371,7 @@ export function asks(l: League, p: Player, clubId: string): Ask {
 /** What a player asks the user for in negotiations, where the agent's view of the club counts too */
 function asksUser(l: League, p: Player): Ask {
   const ask = asks(l, p, l.user),
-    { by } = entryDeal(p) ? { by: 0 } : swayOn(l, p);
+    { by } = entryDeal(p, l) ? { by: 0 } : swayOn(l, p);
   if (!by) return ask;
   return {
     ...ask,
@@ -380,31 +396,32 @@ export type Reply = {
 /** How an offer compares with the price alone. Offer sheets and forecasts use it. */
 export function interest(l: League, p: Player, clubId: string, offer: Terms) {
   const ask = asks(l, p, clubId);
-  return { ask, score: offerWorth(ask, offer, entryDeal(p)) };
+  return { ask, score: offerWorth(ask, offer, entryDeal(p, l)) };
 }
 /** Another club's offer to a free agent the user negotiates with */
 export const bidFor = (l: League, playerId: string) => l.bids?.find((b) => b.playerId === playerId);
 /** What a player thinks of an offer by a club, whichever club it is */
-const scoreOf = (l: League, p: Player, b: Bid) => offerWorth(asks(l, p, b.clubId), b, entryDeal(p));
+const scoreOf = (l: League, p: Player, b: Bid) =>
+  offerWorth(asks(l, p, b.clubId), b, entryDeal(p, l));
 /** The user has to beat another club's offer, and nobody can ask for more than the highest salary. */
 function boundsFor(l: League, p: Player, ask: Ask): Bounds {
   const bid = bidFor(l, p.id);
   return {
     ...(bid && { rival: scoreOf(l, p, bid) + 0.01 }),
-    most: maxSalary(l) / ask.salary,
-    rounds: entryDeal(p) ? 0 : swayOn(l, p).rounds,
+    most: offerLimit(l, p) / ask.salary,
+    rounds: entryDeal(p, l) ? 0 : swayOn(l, p).rounds,
   };
 }
 /** What the player asks the user for now, and how an offer compares with it. */
 export function talksWith(l: League, p: Player, offer?: Terms) {
   const ask = asksUser(l, p),
-    entry = entryDeal(p),
+    entry = entryDeal(p, l),
     s = stance(p, l.talks[p.id], entry, boundsFor(l, p, ask));
   const demand: Terms = {
     salary: clamp(
       salaryFor(ask, s.demand, ask.years, undefined, entry),
       l.config.minimum,
-      maxSalary(l),
+      offerLimit(l, p),
     ),
     years: ask.years,
   };
@@ -520,7 +537,7 @@ export function canTalk(l: League, p: Player, clubId: string): string | null {
 }
 /** A pay structure is separate from a roster move or waiver clearance. */
 export const twoWayEligible = (l: League, p: Player) =>
-  entryDeal(p) ||
+  entryDeal(p, l) ||
   (p.status === "rights" && p.clubId === l.user && !p.contract) ||
   (p.clubId === l.user && !!p.contract && p.contract.years === 1 && !p.contract.next) ||
   (seekingNhl(p) && !p.clubId && healthy(l, p) && !p.suspension && ageOf(l, p) >= 18);
@@ -547,7 +564,7 @@ export function affiliateSigningBlock(l: League, p: Player, salary: number, mino
 export const affiliateSalary = (salary: number) => Math.round(salary * 0.25);
 // Game floor in USD. Entry-level ceilings follow Article 9.4 by draft class.
 export const affiliateMinimum = 60_000;
-export function affiliateMaximum(p: Player, salary: number) {
+export function affiliateMaximum(p: Player, salary: number, l?: League) {
   const draft = p.drafted?.year ?? 2026;
   const limit =
     draft <= 2021
@@ -561,10 +578,10 @@ export function affiliateMaximum(p: Player, salary: number) {
             : draft <= 2029
               ? 90_000
               : 92_500;
-  return Math.min(salary - 1, entryDeal(p) ? limit : Infinity);
+  return Math.min(salary - 1, entryDeal(p, l) ? limit : Infinity);
 }
-function payTerms(p: Player, offer: Terms): { minorSalary?: number; oneWay?: true } {
-  const entry = entryDeal(p);
+function payTerms(l: League, p: Player, offer: Terms): { minorSalary?: number; oneWay?: true } {
+  const entry = entryDeal(p, l);
   if (
     offer.twoWay !== undefined &&
     (typeof offer.twoWay !== "boolean" || !Number.isSafeInteger(offer.salary))
@@ -575,7 +592,7 @@ function payTerms(p: Player, offer: Terms): { minorSalary?: number; oneWay?: tru
     if (offer.minorSalary !== undefined) throw Error("Choose two-way to set affiliate pay.");
     return offer.twoWay === false ? { oneWay: true } : {};
   }
-  const max = affiliateMaximum(p, offer.salary);
+  const max = affiliateMaximum(p, offer.salary, l);
   const minorSalary =
     offer.minorSalary === undefined
       ? entry
@@ -608,13 +625,22 @@ export function offerContract(
   if (offer.salary > l.config.cap * 0.2)
     throw Error(`One player cannot earn more than 20% of the cap, ${money(l.config.cap * 0.2)}.`);
   if (offer.clause && !(offer.clause in clauseValue)) throw Error("Choose a clause.");
-  const entry = entryDeal(p),
+  const entry = entryDeal(p, l),
     extension = p.clubId === clubId && !!p.contract;
+  const term = worldEntry(p, l.date);
+  if (term && (term !== offer.years || offer.salary > offerLimit(l, p)))
+    throw Error(
+      "This entry deal requires " +
+        term +
+        " year(s) at up to " +
+        money(offerLimit(l, p)) +
+        " per year.",
+    );
   if (entry && offer.clause) throw Error("An entry-level contract has no clauses.");
   if (offer.promise && (entry || !promiseKinds(p).includes(offer.promise)))
     throw Error("That cannot be promised to this player.");
   const cap = payroll(l, clubId);
-  const pay = payTerms(p, offer);
+  const pay = payTerms(l, p, offer);
   // Keep the earlier shorthand for callers that did not specify an affiliate rate or destination.
   const assign =
     offer.assign ?? (!!offer.twoWay && !extension && !entry && offer.minorSalary === undefined);
@@ -682,7 +708,7 @@ export function offerContract(
     ...(vow && { promise: vow }),
   });
   const options = [at(ask.years)];
-  options[0].salary = Math.min(options[0].salary, maxSalary(l));
+  options[0].salary = Math.min(options[0].salary, offerLimit(l, p));
   const league = change(l, (n) => {
     n.talks[playerId] = r.talk;
     r.talk.on = n.date;
@@ -737,13 +763,14 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
   if (p.ahlDeal) throw Error("Negotiate an NHL contract before changing employment.");
   if (p.abroad && (extension || (p.status === "rights" && p.clubId !== clubId)))
     throw Error("Only the rights holder can sign this player abroad.");
-  const entry = entryDeal(p);
+  const entry = entryDeal(p, l);
+  offer = entryTerms(l, p, offer);
   // An extension waits until the running deal ends, so this season's cap hit does not change.
   const clause =
     offer.clause &&
     makeClause(l, p, offer.clause, extension ? contractSeason(l) + p.contract!.years : undefined);
   const deal = {
-    ...payTerms(p, offer),
+    ...payTerms(l, p, offer),
     salary: offer.salary,
     years: offer.years,
     ...(clause && { clause }),
@@ -1903,7 +1930,7 @@ function bid(l: League, p: Player, clubId: string, terms: Terms) {
   const next: Bid = {
     playerId: p.id,
     clubId,
-    ...terms,
+    ...entryTerms(l, p, terms),
     until: old?.until ?? addDays(l.date, 2 + Math.floor(roll(l) * 3)),
   };
   if (old && (old.clubId === clubId || scoreOf(l, p, next) <= scoreOf(l, p, old))) return;
@@ -2137,7 +2164,7 @@ export function toggleBlock(l: League, playerId: string): League {
 export function rightsUntil(l: League, p: Player): string {
   const next = l.date < seasonDates(l.season - 1).camp ? l.season - 1 : l.season;
   let { camp } = seasonDates(next);
-  if (entryDeal(p))
+  if (entryDeal(p, l))
     while (ageOf({ ...l, date: camp }, p) < 22) camp = `${+camp.slice(0, 4) + 1}${camp.slice(4)}`;
   return camp;
 }
