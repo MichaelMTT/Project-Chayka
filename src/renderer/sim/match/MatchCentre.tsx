@@ -34,6 +34,7 @@ import { Crest, Empty, Energy, Pick, Tabs, Versus, useLogo } from "../ui/parts";
 import { useFranchise } from "../ui/store";
 import { abilityNote } from "./abilityNote.mts";
 import "./abilityNote.css";
+import { unitLabels } from "../engine/contract.mts";
 import { Bench } from "./Bench";
 import { changesOf, say, sheetNow, unitOn } from "./orders.mts";
 import { Coach, type CoachSection } from "./Coach";
@@ -655,16 +656,21 @@ function OnIce({
         const t = setup.teams[i],
           u = state.units[i],
           { lines } = sheetNow(setup, i ? "away" : "home", match.receipts);
-        const unit = u.special
-          ? unitOn(u.special === "pp" ? lines.powerPlay : lines.penaltyKill, out)
-          : -1;
+        const unit =
+          u.reduced && lines[u.reduced]
+            ? unitOn(lines[u.reduced]!, out)
+            : u.special
+              ? unitOn(u.special === "pp" ? lines.powerPlay : lines.penaltyKill, out)
+              : -1;
         const label =
           state.strength === "Shootout"
             ? "Shootout"
-            : u.special
-              ? (u.special === "pp" ? "Power play" : "Penalty kill") +
-                (unit < 0 ? "" : ", unit " + (unit + 1))
-              : `Line ${u.forwards + 1}, pair ${u.defence + 1}`;
+            : u.reduced
+              ? unitLabels[u.reduced] + (unit < 0 ? "" : ", unit " + (unit + 1))
+              : u.special
+                ? (u.special === "pp" ? "Power play" : "Penalty kill") +
+                  (unit < 0 ? "" : ", unit " + (unit + 1))
+                : `Line ${u.forwards + 1}, pair ${u.defence + 1}`;
         return (
           <section
             key={t.clubId}
@@ -1064,7 +1070,8 @@ export function FinalDetails({ match }: { match: MatchController }) {
             const line = report.final.players[p.id];
             return p.position === "G" && line && (line.toi || line.sa) ? (
               <div key={p.id}>
-                <b>{team.short}</b> {p.name} · {line.sa - line.ga} saves on {line.sa} shots
+                <b>{team.short}</b> <span title={p.name}>{last(p.name)}</span> · {line.sa - line.ga}{" "}
+                saves on {line.sa} shots
               </div>
             ) : null;
           }),

@@ -19,7 +19,8 @@ import { clock } from "../franchise/records.mts";
 import { Pick, Tabs } from "../ui/parts";
 import { periodName } from "../analytics/charts";
 import { collect, put, say, tacticNames } from "./orders.mts";
-import { tookEffect, useBench } from "./Bench";
+import { useFace } from "./EventCard";
+import { NextChange, tookEffect, useBench } from "./Bench";
 import type { MatchController } from "./controller.mts";
 import { LineEditor } from "../ui/LineEditor";
 
@@ -205,6 +206,7 @@ export function Coach({
   onTab: (tab: CoachSection) => void;
   onReturn?: () => void;
 }) {
+  const face = useFace(match.setup);
   const { sheet: sent, net, error, deliver } = useBench(match, side, state);
   /** Changes that wait to go together */
   const [together, setTogether] = useState(false);
@@ -214,7 +216,8 @@ export function Coach({
   const i = sideIndex(side),
     foe = match.setup.teams[1 - i];
   const all = new Map(match.setup.teams.flatMap((t) => t.players.map((p) => [p.id, p] as const)));
-  const names = (id: string) => all.get(id)?.name.split(" ").slice(1).join(" ") || "";
+  const names = (id: string) =>
+    all.get(id)?.name.split(" ").slice(1).join(" ") || all.get(id)?.name || "";
   const known = new Map(sheet.players.map((p) => [p.id, p]));
   const wrong = checkLines(draft, known);
   const edited = JSON.stringify(draft) !== JSON.stringify(sheet.lines);
@@ -294,7 +297,16 @@ export function Coach({
         )}
         {tab === "Lines" && (
           <>
+            {!edited && !waiting.length && (
+              <NextChange match={match} side={side} sheet={sent} deliver={deliver} />
+            )}
             <LineEditor
+              picture={(id) => (known.has(id) ? face(known.get(id)!, 64) : null)}
+              systems={{
+                tactics: sheet.tactics,
+                following: false,
+                change: (t) => send({ type: "tactics", tactics: t }),
+              }}
               lines={draft}
               players={sheet.players}
               energy={state.energy}
@@ -339,7 +351,7 @@ export function Coach({
               .map((p) => (
                 <div key={p.id}>
                   <span>
-                    <b>{p.name}</b>
+                    <b title={p.name}>{names(p.id) || p.name}</b>
                     <small>
                       {p.id === goalie ? (empty ? "On the bench, net empty" : "In goal") : "Backup"}
                     </small>

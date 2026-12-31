@@ -58,7 +58,9 @@ export function Pregame({
                   <li>
                     {face(goalie, 120)}
                     <span>
-                      <b>{goalie.name}</b>
+                      <b title={goalie.name}>
+                        {goalie.name.split(" ").slice(1).join(" ") || goalie.name}
+                      </b>
                       <small>Starts in goal{pct ? `, ${threes(pct)} save percentage` : ""}</small>
                     </span>
                   </li>
