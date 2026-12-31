@@ -42,7 +42,7 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
   const x = Object.assign(
     {},
     ...(await Promise.all(
-      ["create", "season", "market", "art", "social"].map((n) => import(f + n + ".mts")),
+      ["create", "season", "market", "art", "social", "core"].map((n) => import(f + n + ".mts")),
     )),
     await import("../../scripts/quick.mjs"),
   );
@@ -66,6 +66,13 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
     l = (await x.advance(l, x.quickEngine, "week")).league;
     if (x.blocker(l)) l = x.assistantRoster(l);
   }
+  const coach = l.staff.find((s) => s.clubId === l.user && s.role === "Head coach");
+  const scorer = x
+    .roster(l, l.user)
+    .find((p) => Object.values(l.players).filter((other) => other.name === p.name).length === 1);
+  coach.name = "Avery Social Coach";
+  x.logMove(l, "Staff", coach.name + " hired as head coach", l.user);
+  x.logMove(l, "Signing", scorer.name + ", 4 years at $9M", l.user);
   console.log(l.date, l.source.kind, x.feed(l).length);
   await load();
   await run(`await new Promise((resolve,reject)=>{
@@ -121,6 +128,20 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
  await until(()=>visibleCards().length);
  const trend=document.querySelector(".fx-trends button"),club=trend.querySelector("strong").innerText;
  trend.click();await until(()=>document.querySelector(".fx-clubhead select")?.selectedOptions[0]?.textContent===club);`);
+  await run(`button("Social").click();await until(()=>visibleCards().length);
+  button("Everything").click();await wait(400);
+  const match=(kind,name)=>visibleCards().flatMap(c=>[...c.querySelectorAll("[data-entity="+kind+"]")]).find(b=>b.textContent===name);
+  match("player",${JSON.stringify(scorer.name)}).click();
+  await until(()=>[...document.querySelectorAll("h1")].some(h=>h.textContent===${JSON.stringify(scorer.name)}));
+  document.querySelector("[data-player-back]").click();
+  await until(()=>document.querySelector("main.fx-social:not([hidden])")&&button("Insiders"));
+  button("Insiders").click();await wait(500);
+  while(!match("club",${JSON.stringify(coach.name)}) && button("Older") && !button("Older").disabled){
+    button("Older").click();await wait(400);
+  }
+  await until(()=>match("club",${JSON.stringify(coach.name)}));
+  match("club",${JSON.stringify(coach.name)}).click();
+  await until(()=>document.querySelector(".fx-clubhead")?.innerText.includes(${JSON.stringify(coach.name)}));`);
   assert.deepEqual(errors, []);
 }
 app

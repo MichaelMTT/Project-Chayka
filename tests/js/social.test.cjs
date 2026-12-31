@@ -251,3 +251,57 @@ test("#229 club accounts have local addresses and only public trade notices reac
   assert.equal(requests().length, 1);
   assert.doesNotMatch(JSON.stringify(requests()), /Private/);
 });
+test("playtest: Social resolves every unambiguous name in the text and keeps ambiguous names plain", async () => {
+  const x = await load(),
+    l = small(x);
+  const { socialMentions } = await import(sim + "franchise/socialMentions.mts");
+  const club = x.clubOf(l, l.user),
+    [first, second, duplicate] = x.roster(l, l.user);
+  first.name = "Sébastien St. James";
+  second.name = "Mika O’Dell";
+  duplicate.name = "Mika O’Dell";
+  const coach = l.staff.find((s) => s.clubId === club.id && s.role === "Head coach");
+  coach.name = "Avery North";
+  const mentions = socialMentions(l);
+  const caption = `${first.name}2, ${first.name}, ${second.name}, ${coach.name} and ${x.clubName(club)}.`;
+  const parts = mentions(caption, [club.id]);
+  assert.equal(parts.map((p) => p.text).join(""), caption);
+  assert.deepEqual(
+    parts.filter((p) => p.target).map((p) => [p.text, p.target]),
+    [
+      [first.name, { kind: "player", id: first.id }],
+      [coach.name, { kind: "club", id: club.id }],
+      [x.clubName(club), { kind: "club", id: club.id }],
+    ],
+  );
+});
+
+test("playtest: hot takes vary with the seed and reference completed weekly results", async () => {
+  const x = await load();
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  const texts = new Set();
+  for (const seed of [7, 11, 29]) {
+    let l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed });
+    for (let week = 0; week < 13; week++) {
+      l = (await x.advance(l, quickEngine, "week")).league;
+      if (x.blocker(l)) l = x.assistantRoster(l);
+      for (const post of x.feed(l).filter((p) => p.id.startsWith("bait-"))) {
+        texts.add(post.text);
+        if (post.gameId) {
+          const g = l.schedule.find((g) => g.id === post.gameId);
+          assert.ok(g.result && g.date < x.lastMonday(post.date));
+          assert.deepEqual([...post.clubs].sort(), [g.home, g.away].sort());
+          if (post.playerId)
+            assert.ok(g.result.goals.filter((g) => g.player === post.playerId).length >= 2);
+        }
+      }
+    }
+  }
+  assert.ok(texts.size >= 8, [...texts].join("\n"));
+  assert.ok([...texts].some((t) => t.includes("offensive-zone") || t.includes("power play")));
+  assert.ok(
+    [...texts].some(
+      (t) => t.includes("round one") || t.includes("last place") || t.includes("per game"),
+    ),
+  );
+});
