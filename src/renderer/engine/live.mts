@@ -3414,21 +3414,26 @@ export class LiveMatch {
       if (!t.special) t.lineTime[t.line] += DT;
       else if (t.special === "pp") t.unitTime[t.unit] += DT;
       if (this.tick % TICKS === 0) this.rest(t, 0.5 * (0.84 + t.staff.trainer / 375));
+      const shortBefore = t.box.short;
       const over = t.box.run(DT);
       if (over.length) {
-        for (const s of over)
-          if (s.short && (this.threes || this.fours ? t.count < 5 : 5 - t.box.short > t.count)) {
-            // A penalty release changes authorized strength for both unit plans.
-            // The box return itself still joins immediately on the opposite boards.
-            this.routes.clear();
-            t.count++;
-            this.join(t, t.byId.get(s.player));
-            for (const u of this.teams) {
-              u.sending = undefined;
-              u.reduced = undefined;
-            }
-            for (const u of this.teams) if (t.count === this.teams[1 - t.i].count) u.special = null;
+        // A second minor or a waiting penalty can start on this same tick.
+        // Only a net reduction in penalties being served frees a skater.
+        let returns = Math.min(shortBefore - t.box.short, 5 - t.count);
+        for (const s of over) {
+          if (returns <= 0) break;
+          if (!s.short || t.box.list.some((q) => q.short && q.player === s.player)) continue;
+          returns--;
+          // A live OT return adds a skater until the next whistle.
+          this.routes.clear();
+          t.count++;
+          this.join(t, t.byId.get(s.player));
+          for (const u of this.teams) {
+            u.sending = undefined;
+            u.reduced = undefined;
           }
+          for (const u of this.teams) if (t.count === this.teams[1 - t.i].count) u.special = null;
+        }
         this.dirty = true;
       }
     }
