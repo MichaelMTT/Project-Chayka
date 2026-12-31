@@ -1,3 +1,4 @@
+import { College } from "./College";
 import { useMemo, useState } from "react";
 import { matches, type Kit } from "../franchise/filters.mts";
 import {
@@ -145,6 +146,16 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
     .sort((a, b) => a.team.name.localeCompare(b.team.name));
   const visited = recent.flatMap((id) => findLeague(list, id) ?? []);
   const chosen = f.picked.country ?? "";
+  const [college, showCollege] = useState(false);
+  if (college)
+    return (
+      <>
+        <div className="fx-actions">
+          <button onClick={() => showCollege(false)}>Back to Hockey World</button>
+        </div>
+        <College />
+      </>
+    );
   if (managing) return <Manage l={l} onDone={() => setManaging(false)} />;
   return (
     <>
@@ -154,7 +165,14 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
         of={{ ...f, kit: { ...kit, facets: kit.facets!.slice(1) } }}
         what={["league", "leagues"]}
         hint="Find league or team"
-        end={outside > 0 && <button onClick={() => setManaging(true)}>Manage leagues</button>}
+        end={
+          <>
+            {!list.some((e) => e.name === "NCAA") && (
+              <button onClick={() => showCollege(true)}>NCAA D1 rosters</button>
+            )}
+            {outside > 0 && <button onClick={() => setManaging(true)}>Manage leagues</button>}
+          </>
+        }
       />
       {visited.length > 0 && (
         <div className="fx-worldrecent" role="group" aria-label="Recently visited leagues">

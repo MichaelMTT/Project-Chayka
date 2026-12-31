@@ -134,6 +134,7 @@ export function College() {
                     : "unknown"}
                 </p>
                 <h4>Scouting summary</h4>
+                <p>Skill chart unavailable for local listings.</p>
                 <p>
                   {!p.gp
                     ? "No recorded appearances"

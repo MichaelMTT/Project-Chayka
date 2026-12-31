@@ -92,6 +92,17 @@ async function main() {
     assert.match(details[0], /62 schools.*1716 players.*15 dated NHL links.*3 confirmed birthdays/);
     assert.match(details[1], /SJS/);
     assert.match(details[1], /Contact unavailable/);
+    assert.match(details[1], /Skill chart unavailable/);
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 768],
+    ]) {
+      win.setContentSize(width, height);
+      const overflow = await run(
+        'await wait(300);const e=document.querySelector("[data-college]").closest("section");return e.scrollWidth-e.clientWidth',
+      );
+      assert.ok(overflow <= 2, "D1 panel overflow " + overflow);
+    }
     console.log("College and opening market passed");
     return;
   }

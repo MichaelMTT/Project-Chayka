@@ -125,7 +125,7 @@ export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
     l.phase === "Playoffs" ||
     (l.date >= l.season + 1 + "-03-01" && l.date < l.season + 1 + "-07-01")
   )
-    return no("The game transfer window reopens July 1.");
+    return no("The international signing window reopens July 1.");
   return {
     ready: true,
     reason:

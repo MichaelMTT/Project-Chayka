@@ -1,3 +1,4 @@
+import { fit as slotOverall } from "../franchise/lines.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { sizeOf, sizeText } from "../franchise/size.mts";
@@ -82,6 +83,18 @@ export function known(l: League, p: Player) {
   };
 }
 export function Radar({ p }: { p: Player }) {
+  if (p.position === "G") {
+    const rating = p.ratings.goaltending;
+    return Number.isFinite(rating) ? (
+      <label className="fx-goalie-grade">
+        Goaltending <b>{rating}</b>{" "}
+        <meter aria-label="Goaltending" min={0} max={99} value={rating} />
+      </label>
+    ) : (
+      <p>Goaltending rating unavailable</p>
+    );
+  }
+  if (!corners.every((k) => Number.isFinite(p.ratings[k]))) return <p>Skill chart unavailable</p>;
   const at = (i: number, r: number) => [
     180 + Math.sin((i * Math.PI) / 3) * r,
     143 - Math.cos((i * Math.PI) / 3) * r,
@@ -191,6 +204,9 @@ function season(l: League, p: Player): { list: Fact[]; about: string } {
             ["Goals", s.g],
             ["Assists", s.a],
             ["Points", points(s)],
+            ...(s.gp && Number.isFinite(s.plusMinus)
+              ? [["+/−", s.plusMinus > 0 ? "+" + s.plusMinus : String(s.plusMinus)] as Fact]
+              : []),
           ],
       about:
         (now.affiliate ? "With the affiliate" : s.playoffs ? "Playoffs" : "This season") +
@@ -246,7 +262,7 @@ function answers(
 ): { list: Fact[]; about: string; facts: Fact[] } {
   const now = season(l, p),
     c = p.contract,
-    line = now.list.slice(0, 4).map(([k, v]) => `${v} ${short[k] ?? k}`),
+    line = now.list.map(([k, v]) => `${v} ${short[k] ?? k}`),
     form: Fact = ["Season", line.length ? line.join(", ") : null],
     signed = p.status === "club" || p.status === "minors",
     role = p.status !== "retired" && roleAt(l, p, l.user).text;
@@ -388,6 +404,14 @@ function answers(
           ? now.list.slice(0, 2)
           : ([
               ["Points", s ? points(s) : 0],
+              [
+                "+/−",
+                s?.gp && Number.isFinite(s.plusMinus)
+                  ? s.plusMinus > 0
+                    ? "+" + s.plusMinus
+                    : s.plusMinus
+                  : "—",
+              ],
               ["Ice time", s?.gp ? clock(s.toi / s.gp) : "-"],
             ] as Fact[])),
       ],
@@ -398,7 +422,7 @@ function answers(
         basic[2],
         ["Morale", signed && moodText(moraleOf(p))],
         ["Role by rating", role],
-        ...(p.position === "G" ? now.list.slice(2) : ([["+/-", s?.plusMinus ?? "-"]] as Fact[])),
+        ...(p.position === "G" ? now.list.slice(2) : [form]),
       ],
     };
   }
@@ -417,7 +441,6 @@ function answers(
             ["Shooting", s.sog ? percent(s.g / s.sog) : null],
             ["Expected goals", s.xg !== null ? num(s.xg, 1) : null],
             ["Ice time", s.gp ? clock(s.toi / s.gp) : null],
-            ["+/-", s.plusMinus],
           ];
     return { ...now, facts: [...deep, ["Age", ageOf(l, p)], deal] };
   }
@@ -439,12 +462,14 @@ export function Spotlight({
   l: shown,
   p: person,
   topic: given,
+  slot,
   children,
 }: {
   l: League;
   p: Player;
   /** Instead of the page's own question, such as in a message about a contract */
   topic?: Topic;
+  slot?: Player["position"];
   /** More buttons, such as a trade */
   children?: ReactNode;
 }) {
@@ -469,7 +494,7 @@ export function Spotlight({
     ["Trade request", p.request?.reason],
   ];
   const facts = [...urgent, ...t.facts].filter(([, v]) => v || v === 0);
-  const skills = !seen && <Skills p={p} />;
+  const skills = !seen && p.position !== "G" && <Skills p={p} />;
   return (
     <aside
       className="fx-spot"
@@ -477,10 +502,7 @@ export function Spotlight({
       aria-label={`Card of ${p.name}`}
       style={{ "--spot": club?.field ?? "#34343a" } as CSSProperties}
     >
-      <Fit
-        className="fx-spot-in"
-        parts=":scope > :not(.fx-spot-hero, .fx-spot-tiles, .fx-facts, .fx-actions), :scope > .fx-facts > div"
-      >
+      <div key={p.id} className="fx-spot-in fx-preview-flow">
         <div className="fx-spot-hero">
           {club && <Crest club={club} size={220} />}
           <Portrait l={l} p={p} size={150} />
@@ -517,7 +539,7 @@ export function Spotlight({
           <dl className="fx-spot-tiles" data-long={topic !== "player" || undefined}>
             {t.list.map(([k, v]) => (
               <div key={k}>
-                <dt>{k}</dt>
+                <dt>{t.list.length === 5 ? (short[k] ?? k) : k}</dt>
                 <dd>{v}</dd>
               </div>
             ))}
@@ -535,6 +557,18 @@ export function Spotlight({
           {children}
         </div>
         <WorldClubs l={l} p={p} />
+        {slot && !seen && (
+          <span className="fx-preview-role">
+            {slot} · {slotOverall(p, slot)} OVR · {p.position === "G" ? "Catches" : "Shoots"}{" "}
+            {p.shoots}
+            {!healthy(l, p) ? " · Injured" : p.suspension ? " · Suspended" : ""}
+          </span>
+        )}
+        {seen ? (
+          <p>Skill chart unavailable until scouted ratings are confirmed.</p>
+        ) : (
+          <Radar p={p} />
+        )}
         {t.about && <p className="fx-spot-about">{t.about}</p>}
         {/* On the bench the skills decide. Where money is spent they come after it. */}
         {(topic === "coaching" || topic === "player") && skills}
@@ -547,8 +581,7 @@ export function Spotlight({
           ))}
         </dl>
         {topic !== "coaching" && topic !== "player" && skills}
-        {!seen && p.position !== "G" && <Radar p={p} />}
-      </Fit>
+      </div>
     </aside>
   );
 }

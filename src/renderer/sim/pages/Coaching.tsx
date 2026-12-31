@@ -55,6 +55,17 @@ export function Coaching({ l }: { l: League }) {
       return n;
     });
   const { lines } = repairLines(l, club);
+  const preview = l.players[seen] ?? (lines ? l.players[lines.forwards[0][1]] : undefined);
+  const fi = lines?.forwards.flat().indexOf(preview?.id ?? "") ?? -1;
+  const di = lines?.defence.flat().indexOf(preview?.id ?? "") ?? -1;
+  const slot =
+    fi >= 0
+      ? (["LW", "C", "RW"] as const)[fi % 3]
+      : di >= 0
+        ? (["LD", "RD"] as const)[di % 2]
+        : preview?.position === "G"
+          ? "G"
+          : undefined;
   const fit = own.filter((p) => available(l, p));
   const unavailable = own
     .filter((p) => !available(l, p))
@@ -145,7 +156,7 @@ export function Coaching({ l }: { l: League }) {
                 <Promised l={l} />
                 <SittingOut l={l} club={club} />
               </div>
-              <Spotlight l={l} p={l.players[seen] ?? l.players[lines.forwards[0][1]]} />
+              {preview && <Spotlight l={l} p={preview} slot={slot} />}
             </div>
           </>
         ) : (

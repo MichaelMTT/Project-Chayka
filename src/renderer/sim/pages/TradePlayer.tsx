@@ -63,7 +63,7 @@ export function TradePlayer({
         <button onClick={close}>Close</button>
       </div>
       <div className="trade-profile-body">
-        {p.position === "G" ? <p>Goaltending · {p.ratings.goaltending}</p> : <Radar p={p} />}
+        <Radar p={p} />
         <div>
           <b>
             {listedPositions(p)} · Age {ageOf(l, p)} · {overall(p)} OVR
