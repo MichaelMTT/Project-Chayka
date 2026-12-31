@@ -10,6 +10,8 @@ import type { Club, League, Player } from "./types.mts";
  * design.
  */
 export const ALTERNATES = 2;
+/** A team may explicitly leave the C vacant and dress a third A. */
+export const alternateLimit = (captain: unknown) => (captain === null ? 3 : ALTERNATES);
 /** Days until nobody holds a lost captaincy against the club any more */
 export const FADES = 60;
 /** Days the user has to name a new captain during a season, before the staff do */
@@ -77,17 +79,21 @@ export function letterOf(l: League, p: Player): "C" | "A" | null {
   return leaders?.captain === p.id ? "C" : leaders?.alternates.includes(p.id) ? "A" : null;
 }
 /** Whom the staff would name, keeping the letters that are worn */
-export function suggested(l: League, clubId: string, keep?: Letters): Letters {
+export function suggested(l: League, clubId: string, keep?: Letters, vacant = false): Letters {
   const team = ranked(l, clubId);
   const list = team
     .filter((p) => canLead(p, clubId))
     .map((p) => ({ id: p.id, score: leadership(l, p, team).score }))
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
     .map((x) => x.id);
-  const captain = keep?.captain ?? list[0] ?? null;
+  const captain = vacant
+    ? null
+    : (keep?.captain ??
+      (keep?.alternates.length === 3 ? list.find((id) => keep.alternates.includes(id)) : list[0]) ??
+      null);
   const alternates = (keep?.alternates ?? []).filter((id) => id !== captain);
   for (const id of list)
-    if (alternates.length < ALTERNATES && id !== captain && !alternates.includes(id))
+    if (alternates.length < alternateLimit(captain) && id !== captain && !alternates.includes(id))
       alternates.push(id);
   return { captain, alternates };
 }
@@ -130,6 +136,8 @@ export function nameCaptain(l: League, id: string | null): League {
     throw Error("A captain has to be a skater on your roster.");
   const { captain: before } = leadersOf(n, club);
   if (before === id && leaders.captain === id) return l;
+  if (id && leadersOf(n, club).alternates.filter((x) => x !== id).length > ALTERNATES)
+    throw Error("Take an A away first or promote an alternate.");
   if (before && leaders.since !== n.date) (leaders.lost ??= {})[before] = n.date;
   if (id) delete leaders.lost?.[id];
   leaders.captain = id;
@@ -143,8 +151,12 @@ export function toggleAlternate(l: League, id: string): League {
     throw Error("An alternate has to be a skater on your roster.");
   const { captain, alternates } = leadersOf(n, club);
   if (captain === id) throw Error("The captain cannot be an alternate as well.");
-  if (!alternates.includes(id) && alternates.length >= ALTERNATES)
-    throw Error("You have two alternates. Take one A away first.");
+  if (!alternates.includes(id) && alternates.length >= alternateLimit(leaders.captain))
+    throw Error(
+      alternates.length === 3
+        ? "You have three alternates. Take one A away first."
+        : "You have two alternates. Take one A away first.",
+    );
   leaders.alternates = alternates.includes(id)
     ? alternates.filter((x) => x !== id)
     : [...alternates, id];
@@ -202,7 +214,8 @@ export function settleLeaders(l: League) {
         !fresh &&
         (!season || (!!leaders.left && addDays(leaders.left.date, WAIT) > l.date)));
     if (waits && !lostA) continue;
-    const pick = suggested(l, club.id, now);
+    // In a declared vacancy replace a departed A without promoting another A to captain.
+    const pick = suggested(l, club.id, now, leaders.captain === null);
     // Only as many as were lost, for a user who wants fewer.
     leaders.alternates = waits
       ? pick.alternates.slice(0, now.alternates.length + lostA)
@@ -231,7 +244,7 @@ export function validLeaders(v: unknown, today: string): boolean {
   return (
     (captain === undefined || captain === null || typeof captain === "string") &&
     Array.isArray(alternates) &&
-    alternates.length <= ALTERNATES &&
+    alternates.length <= alternateLimit(captain) &&
     alternates.every((x) => typeof x === "string" && x !== captain) &&
     new Set(alternates).size === alternates.length &&
     (since === undefined || day(since)) &&
