@@ -570,12 +570,22 @@ export class LiveMatch {
       goalies: [this.teams[0].goalie.id, this.teams[1].goalie.id],
       netEmpty: [this.teams[0].pulled, this.teams[1].pulled],
       timeouts: [Number(this.teams[0].timeout), Number(this.teams[1].timeout)],
-      units: this.teams.map((t) => ({
-        forwards: t.line,
-        defence: t.pair,
-        special: t.special,
-        ...(t.reduced && { reduced: t.reduced }),
-      })),
+      // A box return changes strength before either bench can rotate. Report
+      // the live manpower, keeping the last deployment for rotation decisions.
+      units: this.teams.map((t) => {
+        const other = this.teams[1 - t.i].count;
+        const group = this.group(t, t.count, other);
+        return {
+          forwards: t.line,
+          defence: t.pair,
+          special: t.count > other ? "pp" : t.count < other ? "pk" : null,
+          ...(group !== "forwards" &&
+            group !== "powerPlay" &&
+            group !== "penaltyKill" && {
+              reduced: group,
+            }),
+        };
+      }),
       energy,
       players,
       teams: [{ ...this.teams[0].t }, { ...this.teams[1].t }],
