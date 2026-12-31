@@ -1259,12 +1259,12 @@ function bait(
   type Take = Pick<Draft, "text" | "clubs" | "mood">;
   const takes: Take[] = [
     {
-      text: `Building the WORST possible franchise right now 👀 Offense: ${nick(attack)}. Defense: ${nick(defense)}. Goalies: ${nick(goalies)}. Standings: ${nick(last)}. Who says no?`,
-      clubs: [last.id],
-      mood: [[last, "upset"]],
+      text: `Give me a league-minimum goalie over another big-ticket signing for ${the(defense)}. Spend that money on a shutdown pair. Look at how many shots they give up.`,
+      clubs: [defense.id],
+      mood: [[defense, "upset"]],
     },
     {
-      text: `${nick(first)} are first and I have never been less impressed. FRAUDS. Watch the playoffs. 🗣️`,
+      text: `First place is fooling everyone. I have ${the(first)} going out in round one. Give me ${the(second)} in a seven-game series.`,
       clubs: [first.id],
       mood: [
         [first, "upset"],
@@ -1272,30 +1272,30 @@ function bait(
       ],
     },
     {
-      text: `Name a more iconic duo than ${the(last)} and last place. I'll wait.`,
+      text: `Last place and still waiting for a turnaround? I’d shop every pending free agent on ${the(last)} today.`,
       clubs: [last.id],
       mood: [[last, "upset"]],
     },
     {
-      text: `Trade ${the(first)}'s whole roster for ${the(last)}'s whole roster. ${nick(first)} still finish last. Who says no?`,
-      clubs: [first.id, last.id],
-      mood: [[first, "upset"]],
+      text: `I’d trade a first-rounder for a finisher if I ran ${the(attack)}. Nobody scores fewer goals per game. Waiting for the draft won’t fix this season.`,
+      clubs: [attack.id],
+      mood: [[attack, "upset"]],
     },
     {
-      text: `If you still cheer for ${the(last)} you deserve a statue. Or a nap. Tag a fan.`,
-      clubs: [last.id],
-      mood: [[last, "upset"]],
+      text: `If ${the(goalies)} are keeping both goalies, they’re betting the season on a bounce-back. I’d make a change before the next puck drop.`,
+      clubs: [goalies.id],
+      mood: [[goalies, "upset"]],
     },
     ...(a?.p && b?.p
       ? [
           {
-            text: `Through Sunday, ${a.p.name}: ${a.n} goals. ${b.p.name}: ${b.n} goals. Who gets the puck with an empty net?`,
+            text: `Through Sunday, ${a.p.name} has ${a.n} goals and ${b.p.name} has ${b.n}. Tie game, a minute left? Give me ${b.p.name} over ${a.p.name}.`,
             clubs: [],
           },
         ]
       : []),
     {
-      text: `Unpopular opinion: ${the(second)} are a better team than ${the(first)}. Not reading the replies.`,
+      text: `I’d take ${the(second)} over ${the(first)} even on the road. Nobody’s handing out playoff wins for finishing first.`,
       clubs: [second.id, first.id],
       mood: [
         [second, "glad"],

@@ -158,3 +158,14 @@
 #root .fx-social .social-art[data-art="final"] :is(figcaption, div) {
   grid-template-columns: minmax(0, 1fr) 3.9rem 3.9rem;
 }
+
+.fx-post .social-author {
+  color: inherit;
+  text-align: left;
+  max-width: 100%;
+  white-space: normal;
+}
+.fx-post .fx-name:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}

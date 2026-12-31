@@ -260,7 +260,13 @@ function Message({ l, n }: { l: League; n: News }) {
   );
 }
 /** The text of a message, where every player and club it names can be opened */
-export function Linked(o: { l: League; text: string; players: Player[]; clubs: Club[] }) {
+export function Linked(o: {
+  l: League;
+  text: string;
+  players: Player[];
+  clubs: Club[];
+  nicknames?: boolean;
+}) {
   const open = new Map<string, () => void>([
     ...o.clubs.flatMap((c): [string, () => void][] => [
       [clubName(c), () => openClub(c.id)],
@@ -268,6 +274,16 @@ export function Linked(o: { l: League; text: string; players: Player[]; clubs: C
     ]),
     ...o.players.map((p): [string, () => void] => [p.name, () => openPlayer(p.id)]),
   ]);
+  if (o.nicknames)
+    for (const c of o.clubs) {
+      const name = c.nickname || c.city;
+      if (
+        name &&
+        !open.has(name) &&
+        o.clubs.filter((x) => (x.nickname || x.city) === name).length === 1
+      )
+        open.set(name, () => openClub(c.id));
+    }
   if (!open.size) return o.text;
   // The longest first, so a full name is not cut into its parts.
   const names = [...open.keys()]

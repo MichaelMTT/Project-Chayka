@@ -1,3 +1,4 @@
+import { openingCaptains } from "./openingCaptains.mts";
 import { ratingSummary } from "./localRatings.mts";
 import { shape } from "./ratingShape.mts";
 import { payroll } from "./market.mts";
@@ -761,7 +762,17 @@ export function finishLeague(l: League, supplied = false, current = false) {
     for (let i = 0; i < 3; i++) l.staff.push(makeStaff(l, role, null));
   for (let y = 1; y <= (config.draftHorizon ?? 3); y++)
     l.picks.push(...makePicks(l, config.startYear + y));
-  if (current) seedOpeningPicks(l);
+  if (current) {
+    seedOpeningPicks(l);
+    openingCaptains(l);
+  }
+  // Broaden the applicant pool without changing any seeded schedule, draft or player ids.
+  const pool = { rng: (config.seed ^ 0x6bad7123) >>> 0, serial: 0 };
+  for (const role of ["Head coach", "Assistant coach", "Goalie coach", "Scout", "Trainer"] as const)
+    for (let i = 0; i < 4; i++) {
+      const s = makeStaff(pool, role, null);
+      l.staff.push({ ...s, id: "candidate-" + s.id });
+    }
   l.schedule = makeSchedule(
     l,
     l.clubs.map((c) => c.id),

@@ -1,3 +1,4 @@
+import { nameIndex, peopleIn } from "../franchise/transactions.mts";
 import { ChevronLeft, ChevronRight, CloudRain, Heart, Repeat2, Sun } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
@@ -31,7 +32,7 @@ const fits = (l: League, p: Post, kind: Kind) =>
     : kind === "Memes"
       ? !!p.meme || p.who.kind === "Memes" || p.graphic?.kind === "wall"
       : kind === "Hot takes"
-        ? ["Bait", "Analyst"].includes(p.who.kind)
+        ? p.who.kind === "Bait"
         : p.who.kind === "Insider");
 
 export function Social({ l }: { l: League }) {
@@ -42,11 +43,15 @@ export function Social({ l }: { l: League }) {
   const active = [...new Set(list.flatMap((p) => [p.who, ...p.replies.map((r) => r.who)]))].filter(
     (v) => regulars.includes(v),
   );
-  const selected = focus && active.includes(focus) ? focus : undefined;
+  const selected = focus;
   const filtered = useMemo(
     () =>
       selected
-        ? list.filter((p) => p.who === selected || p.replies.some((r) => r.who === selected))
+        ? list.filter(
+            (p) =>
+              p.who.handle === selected.handle ||
+              p.replies.some((r) => r.who.handle === selected.handle),
+          )
         : list,
     [list, selected],
   );
@@ -74,6 +79,7 @@ export function Social({ l }: { l: League }) {
             l={l}
             list={filtered}
             selected={selected}
+            author={setFocus}
             clear={() => setFocus(undefined)}
           />
         ) : (
@@ -147,13 +153,16 @@ function Wall({
   l,
   list,
   selected,
+  author,
   clear,
 }: {
   l: League;
   list: Post[];
   selected?: Voice;
+  author: (voice: Voice) => void;
   clear: () => void;
 }) {
+  const names = useMemo(() => nameIndex(l), [l]);
   const box = useRef<HTMLDivElement>(null),
     ruler = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ cols: 0, width: 0, height: 0 });
@@ -217,7 +226,7 @@ function Wall({
         {(pages[page] ?? []).map((column, i) => (
           <div key={page + "-" + i} data-full={column.full || undefined}>
             {column.posts.map((p) => (
-              <Card key={p.id} l={l} p={p} />
+              <Card key={p.id} l={l} p={p} names={names} author={author} />
             ))}
           </div>
         ))}
@@ -230,7 +239,7 @@ function Wall({
             inert
           >
             {list.map((p) => (
-              <Card key={p.id} l={l} p={p} />
+              <Card key={p.id} l={l} p={p} names={names} author={author} />
             ))}
           </div>
         )}
@@ -272,7 +281,27 @@ const Who = ({ v }: { v: Voice }) => (
     <strong>{v.name}</strong> <small>{v.handle}</small>
   </>
 );
-function Card({ l, p }: { l: League; p: Post }) {
+function Card({
+  l,
+  p,
+  names,
+  author,
+}: {
+  l: League;
+  p: Post;
+  names: ReturnType<typeof nameIndex>;
+  author: (voice: Voice) => void;
+}) {
+  const show = (v: Voice) => (v.kind === "Club" && v.clubId ? openClub(v.clubId) : author(v));
+  const who = (v: Voice, full = false) => (
+    <button
+      className="fx-name social-author"
+      title={(v.kind === "Club" ? "Open team for " : "Show threads with ") + v.name}
+      onClick={() => show(v)}
+    >
+      {full ? <Who v={v} /> : <strong>{v.name}</strong>}
+    </button>
+  );
   const player = p.playerId ? l.players[p.playerId] : undefined;
   return (
     <article
@@ -282,17 +311,16 @@ function Card({ l, p }: { l: League; p: Post }) {
     >
       <header>
         <Identity l={l} v={p.who} />
-        <div>
-          <Who v={p.who} />
-        </div>
+        <div>{who(p.who, true)}</div>
         <time dateTime={p.date}>{p.date === l.date ? "Today" : shortDate(p.date)}</time>
       </header>
       <p>
         <Linked
           l={l}
           text={p.text}
-          players={player ? [player] : []}
-          clubs={p.clubs.map((id) => clubOf(l, id))}
+          players={peopleIn(names, p.text, player)}
+          clubs={l.clubs}
+          nicknames
         />
       </p>
       {p.graphic && <Art l={l} m={p.graphic} />}
@@ -329,7 +357,14 @@ function Card({ l, p }: { l: League; p: Post }) {
             <li key={i}>
               <Identity l={l} v={r.who} size={24} />
               <span>
-                <strong>{r.who.name}</strong> {r.text}
+                {who(r.who)}{" "}
+                <Linked
+                  l={l}
+                  text={r.text}
+                  players={peopleIn(names, r.text, player)}
+                  clubs={l.clubs}
+                  nicknames
+                />
               </span>
             </li>
           ))}
