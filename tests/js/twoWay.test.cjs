@@ -347,3 +347,53 @@ test("direct AHL placement blocks nonexempt players, a full contract book, and u
   assert.throws(() => x.offerContract(l, p.id, offer), /limit is 50 contracts/);
   assert.equal(l.players[p.id].status, "free");
 });
+
+test("the 90-player reserve list includes unsigned rights but signing your own prospect adds no name", async () => {
+  const { x, l, reload } = await setup();
+  const p = l.players.p282;
+  p.firstDeal = { age: 20, season: l.season };
+  const offer = { salary: 975000, minorSalary: 175000, twoWay: true, assign: true, years: 1 };
+  const count = Object.values(l.players).filter((q) => q.clubId === l.user).length;
+  const rights = [];
+  for (let i = count; i < 90; i++) {
+    const id = "rights-" + i;
+    const q = { ...structuredClone(p), id, status: "rights", clubId: l.user };
+    rights.push(q);
+    l.players[id] = q;
+  }
+  assert.ok(x.payroll(l, l.user).contracts < 50);
+  assert.match(x.affiliateSigningBlock(l, p, offer.salary, offer.minorSalary), /90 players/);
+  assert.throws(() => x.offerContract(l, p.id, offer), /90 players/);
+  assert.throws(() => x.offerContract(l, p.id, { ...offer, assign: false }), /90 players/);
+  assert.equal(x.canTalk(l, rights[0], l.user), null);
+  const other = l.clubs.find((c) => c.id !== l.user).id;
+  const incoming = x.roster(l, other, "minors")[0];
+  const deal = {
+    id: "reserve",
+    date: l.date,
+    clubs: [l.user, other],
+    players: [[], [incoming.id]],
+    picks: [[], []],
+  };
+  assert.match(x.judge(l, deal).problems.join(" "), /90 players/);
+  const wire = { playerId: incoming.id, clubId: other, date: l.date, claims: [] };
+  l.waivers.push(wire);
+  assert.throws(() => x.claim(l, incoming.id), /90 players/);
+  wire.claims.push(l.user);
+  assert.deepEqual(x.claim(l, incoming.id).waivers[0].claims, []);
+  l.waivers = [];
+  l.hearings.push({ playerId: rights[0].id, clubId: l.user });
+  assert.equal(x.payroll(l, l.user).reserveCount, 90);
+  l.hearings = [];
+  assert.equal(p.status, "free");
+  x.release(rights[1]);
+  assert.equal(x.affiliateSigningBlock(l, p, offer.salary, offer.minorSalary), null);
+  const signed = reload(x.offerContract(l, p.id, offer).league);
+  assert.equal(signed.players[p.id].status, "minors");
+  assert.equal(x.payroll(signed, l.user).reserveCount, 90);
+  assert.equal(x.payroll(signed, l.user).contracts, x.payroll(l, l.user).contracts + 1);
+  l.sheets.push({ to: l.user, playerId: "other-club", salary: 850000 });
+  assert.match(x.canTalk(l, p, l.user), /90 players/);
+  l.config.nhlRules = false;
+  assert.equal(x.canTalk(l, p, l.user), null);
+});

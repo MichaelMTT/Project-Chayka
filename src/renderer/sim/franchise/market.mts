@@ -112,9 +112,10 @@ export function payroll(l: League, clubId: string) {
     stash = 0,
     retained = 0,
     relief = 0,
-    contracts =
-      l.sheets.filter((s) => s.to === clubId).length +
-      l.hearings.filter((h) => h.clubId === clubId).length,
+    // A signed offer sheet reserves an incoming player. An arbitration case
+    // already belongs to this club through the player's retained rights.
+    reserveCount = l.sheets.filter((s) => s.to === clubId).length,
+    contracts = reserveCount + l.hearings.filter((h) => h.clubId === clubId).length,
     count = 0;
   // Called for every club every day, so everything comes from one pass.
   for (const id in l.players) {
@@ -122,6 +123,7 @@ export function payroll(l: League, clubId: string) {
     if (p.contract?.retained && !pendingEntry(l, p))
       for (const r of p.contract.retained) if (r.clubId === clubId) retained += r.amount;
     if (p.clubId !== clubId) continue;
+    if (p.contract || p.status === "rights") reserveCount++;
     if (p.contract) contracts++;
     // Reserve a signing slot immediately, but no charge against the outgoing season.
     if (pendingEntry(l, p)) {
@@ -144,6 +146,7 @@ export function payroll(l: League, clubId: string) {
   const used = base + stash + dead + retained - relief + openingAdjustment;
   return {
     contracts,
+    reserveCount,
     floorShortfall: Math.max(0, l.config.floor - used - (l.config.nhlRules ? relief : 0)),
     active: base,
     minors: stash,
@@ -413,6 +416,13 @@ export function talksWith(l: League, p: Player, offer?: Terms) {
   return { ...s, ask, demand, gap, ends, mood: mood as "yes" | "close" | "talks" | "insult" };
 }
 export const contractLimit = 50;
+export const reserveLimit = 90;
+/** For an incoming player only. Signing a player already on the list uses no new place. */
+export function reserveListBlock(l: League, cap: Payroll, pending = 0) {
+  return l.config.nhlRules && cap.reserveCount + pending >= reserveLimit
+    ? "The reserve list is full at 90 players, including unsigned rights. Move a player or rights first."
+    : null;
+}
 export const fullBook = (l: League, id: string) =>
   !!l.config.nhlRules && payroll(l, id).contracts >= contractLimit;
 
@@ -425,8 +435,13 @@ export function canTalk(l: League, p: Player, clubId: string): string | null {
   if (l.sheets.some((s) => s.playerId === p.id)) return "The player has signed an offer sheet.";
   if (l.hearings.some((h) => h.playerId === p.id && h.award))
     return "The arbitrator has decided this contract.";
-  if (!p.contract && !l.hearings.some((h) => h.playerId === p.id) && fullBook(l, clubId))
-    return "The limit is 50 contracts. Move a contract first.";
+  if (!p.contract && l.config.nhlRules) {
+    const cap = payroll(l, clubId);
+    if (!l.hearings.some((h) => h.playerId === p.id) && cap.contracts >= contractLimit)
+      return "The limit is 50 contracts. Move a contract first.";
+    const block = !p.clubId && reserveListBlock(l, cap);
+    if (block) return block;
+  }
   if (p.clubId === clubId && p.contract && p.request)
     return "The player has asked for a trade and will not talk about a new contract.";
   if (p.clubId === clubId && p.contract?.next) return "The next contract is already signed.";
@@ -446,13 +461,17 @@ export const twoWayEligible = (l: League, p: Player) =>
 export function affiliateSigningBlock(l: League, p: Player, salary: number, minorSalary: number) {
   if (p.status !== "free" || p.clubId || !available(l, p) || !twoWayEligible(l, p))
     return "Direct AHL signing requires an eligible free agent.";
-  if (fullBook(l, l.user)) return "The limit is 50 contracts. Move a contract first.";
+  const cap = payroll(l, l.user);
+  if (l.config.nhlRules && cap.contracts >= contractLimit)
+    return "The limit is 50 contracts. Move a contract first.";
+  const block = reserveListBlock(l, cap);
+  if (block) return block;
   if (
     l.config.nhlRules &&
     needsWaivers(l, { ...p, firstDeal: p.firstDeal ?? firstDealAt(p, contractSeason(l)) })
   )
     return "This player requires waivers. Sign to the NHL roster first to consider assignment.";
-  if (loanCharge(l, salary, { minorSalary }) > payroll(l, l.user).space)
+  if (loanCharge(l, salary, { minorSalary }) > cap.space)
     return "Clear cap space for the AHL assignment charge.";
   return null;
 }
@@ -777,10 +796,15 @@ export function callUp(l: League, playerId: string) {
 export function claim(l: League, playerId: string) {
   const w = l.waivers.find((x) => x.playerId === playerId);
   if (!w || w.clubId === l.user) throw Error("That player cannot be claimed.");
-  if (fullBook(l, l.user)) throw Error("The limit is 50 contracts.");
-  const cap = payroll(l, l.user);
-  if (hit(l.players[playerId]) > cap.space) throw Error("There is not enough cap space.");
-  if (cap.count >= l.config.roster) throw Error("Your roster is full.");
+  if (!w.claims.includes(l.user)) {
+    const cap = payroll(l, l.user);
+    if (l.config.nhlRules && cap.contracts >= contractLimit)
+      throw Error("The limit is 50 contracts.");
+    const block = reserveListBlock(l, cap);
+    if (block) throw Error(block);
+    if (hit(l.players[playerId]) > cap.space) throw Error("There is not enough cap space.");
+    if (cap.count >= l.config.roster) throw Error("Your roster is full.");
+  }
   return change(l, (n) => {
     const x = n.waivers.find((y) => y.playerId === playerId)!;
     x.claims = x.claims.includes(n.user)
@@ -807,13 +831,16 @@ export function settleWaivers(l: League, worstFirst: string[]) {
       )
         w.claims.push(id);
     }
-    const winner = worstFirst.find(
-      (id) =>
-        w.claims.includes(id) &&
-        !fullBook(l, id) &&
-        payroll(l, id).count < l.config.roster &&
-        payroll(l, id).space >= hit(p),
-    );
+    const winner = worstFirst.find((id) => {
+      if (!w.claims.includes(id)) return false;
+      const cap = payroll(l, id);
+      return (
+        (!l.config.nhlRules || cap.contracts < contractLimit) &&
+        !reserveListBlock(l, cap) &&
+        cap.count < l.config.roster &&
+        cap.space >= hit(p)
+      );
+    });
     if (winner) {
       // The next claim must see this player's full cap hit and roster spot.
       if (l.config.nhlRules) l.waivers = l.waivers.filter((q) => q !== w);
@@ -1259,6 +1286,12 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
       mine = owner === l.user;
     if (l.config.nhlRules && then.contracts > contractLimit && then.contracts > before.contracts)
       problems.push(short + " would exceed the limit of 50 contracts.");
+    if (
+      l.config.nhlRules &&
+      then.reserveCount > reserveLimit &&
+      then.reserveCount > before.reserveCount
+    )
+      problems.push(short + " would exceed the reserve list limit of 90 players.");
     if (
       l.config.nhlRules &&
       l.phase === "Regular season" &&
@@ -1735,7 +1768,12 @@ export function settleBids(l: League) {
     const notify = !!l.talks[p.id]?.on;
     const cap = payroll(l, b.clubId),
       name = clubName(clubOf(l, b.clubId));
-    if (b.salary > cap.space || cap.count >= l.config.roster || fullBook(l, b.clubId)) {
+    if (
+      b.salary > cap.space ||
+      cap.count >= l.config.roster ||
+      (l.config.nhlRules && cap.contracts >= contractLimit) ||
+      reserveListBlock(l, cap)
+    ) {
       if (notify)
         tell(l, "Contract", `${p.name} is still available`, `${name} withdrew their offer.`, p.id);
       continue;
@@ -1766,6 +1804,7 @@ export function clubsShop(l: League, tries: number, only?: string) {
     // An offer that is still open keeps its money and its place on the roster.
     const open = (l.bids ?? []).filter((b) => b.clubId === club.id);
     if (l.config.nhlRules && cap.contracts + open.length >= contractLimit) continue;
+    if (reserveListBlock(l, cap, open.length)) continue;
     cap.space -= open.reduce((n, b) => n + b.salary, 0);
     const below = cap.used < l.config.floor;
     const spots = l.config.roster - cap.count - open.length;
