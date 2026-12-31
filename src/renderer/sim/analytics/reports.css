@@ -1,0 +1,214 @@
+.ax-shots {
+  container: shot-report / inline-size;
+}
+
+.ax-shot-filters,
+.ax-shot-teams,
+.ax-shot-detail {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.ax-shot-filters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ax-shot-filters .fx-pick {
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.ax-shot-filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+.ax-shot-caption {
+  margin: 0.45rem 0;
+  color: var(--bl-muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.ax-shot-team {
+  border-block-start: 1px solid var(--bl-line);
+  padding: 0.5rem 0;
+  min-width: 0;
+}
+
+.ax-shot-team h4,
+.ax-shot-feed h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.ax-shot-team h4 i {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+}
+
+.ax-shot-team dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: 0.35rem;
+  margin: 0;
+}
+
+.ax-shot-team dt,
+.ax-shot-team small {
+  color: var(--bl-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.ax-shot-team dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ax-shot-rink,
+.ax-shot-feed {
+  min-width: 0;
+}
+
+.ax-shot-direction {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.65rem;
+  font-size: 0.82rem;
+  color: var(--bl-muted);
+}
+
+.ax-shots .ax-shot-rink .ax-plot {
+  aspect-ratio: 206 / 91;
+  width: 100%;
+}
+
+.ax-shot-mark {
+  cursor: pointer;
+  stroke: currentColor;
+  stroke-width: 0.65;
+  paint-order: stroke;
+}
+
+.ax-shot-mark .ax-shot-halo {
+  stroke: #0b131d;
+  stroke-width: 0.7;
+}
+
+.ax-shot-mark[data-active="true"] .ax-shot-halo {
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.ax-shot-mark .ax-shot-danger {
+  stroke: #ffd16a;
+  stroke-width: 0.72;
+  stroke-dasharray: 1.5 0.9;
+}
+
+.ax-shot-legend,
+.ax-shot-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ax-shot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
+  font-size: 0.83rem;
+}
+
+.ax-shot-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.ax-shot-legend svg {
+  width: 1rem;
+  height: 1rem;
+  stroke: currentColor;
+  stroke-width: 0.75;
+}
+
+.ax-shot-list {
+  max-height: 27rem;
+  overflow: auto;
+  padding: 0.15rem;
+  border-block: 1px solid var(--bl-line);
+}
+
+.ax-shot-list button {
+  display: grid;
+  width: 100%;
+  gap: 0.15rem;
+  padding: 0.5rem 0.4rem;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-bottom: 1px solid var(--bl-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.ax-shot-list button:hover,
+.ax-shot-list button[data-active="true"] {
+  background-color: color-mix(in srgb, var(--bl-text, white) 9%, transparent);
+}
+
+.ax-shot-list button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.ax-shot-list button span {
+  font-size: 0.83rem;
+  color: var(--bl-muted);
+}
+
+.ax-shot-list .ax-shot-replay {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.ax-flow .fx-table th[scope="row"] {
+  text-align: start;
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  font-size: 0.9rem;
+}
+
+.ax-flow .fx-table td {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+@container shot-report (min-width: 39rem) {
+  .ax-shot-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ax-shot-teams {
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  }
+
+  .ax-shot-detail {
+    grid-template-columns: minmax(0, 2fr) minmax(13rem, 1fr);
+    align-items: start;
+  }
+}

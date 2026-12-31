@@ -297,6 +297,7 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
       )}
       {tab === "Analytics" && match && (
         <Reports
+          engine={match.engine}
           setup={match.setup}
           tape={match.tape}
           events={match.tape.events}
