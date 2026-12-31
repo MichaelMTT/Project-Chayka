@@ -66,6 +66,8 @@ import { recallKey } from "./RecallAdvice";
 import { affiliateView } from "../franchise/affiliate.mts";
 import "./PlayerAbilities.css";
 
+import { DevelopmentReport } from "../ui/DevelopmentReport";
+import { developmentEligible } from "../franchise/prospectDevelopment.mts";
 const views = ["Overview", "Statistics", "Abilities", "Personality"] as const;
 
 export function PlayerPage({
@@ -151,8 +153,10 @@ export function PlayerPage({
   const where = placeText(l, p);
   // A prospect or a retired player has too little for tabs.
   const signed = p.status === "club" || p.status === "minors";
-  const [tab, show] = useState(first);
-  const view = pool ? "Overview" : tab;
+  const [tab, show] = useState<(typeof views)[number] | "Development">(first);
+  const eligibleReport = developmentEligible(l, p);
+  const view =
+    tab === "Development" ? (eligibleReport ? tab : "Overview") : pool ? "Overview" : tab;
   const photo = useHasFace(l, p);
   const team = playingTeam(l, p);
   const badge = team ?? club;
@@ -362,10 +366,19 @@ export function PlayerPage({
             Renounce rights
           </Sure>
         )}
-        {!pool && (
+        {(!pool || eligibleReport) && (
           <Tabs
             label="Player"
-            list={signed ? views : views.slice(0, 3)}
+            list={
+              eligibleReport
+                ? [
+                    ...(pool ? views.slice(0, 1) : signed ? views : views.slice(0, 3)),
+                    "Development" as const,
+                  ]
+                : signed
+                  ? views
+                  : views.slice(0, 3)
+            }
             value={view}
             onChange={show}
           />
@@ -441,17 +454,18 @@ export function PlayerPage({
         }
         className={pool || view !== "Overview" ? "fx-onerow" : ""}
         cols={
-          offers && view !== "Statistics" && view !== "Abilities"
+          offers && view !== "Development" && view !== "Statistics" && view !== "Abilities"
             ? "minmax(0,1fr) minmax(18rem,26%)"
             : undefined
         }
       >
-        {offers && view !== "Statistics" && view !== "Abilities" && (
+        {offers && view !== "Development" && view !== "Statistics" && view !== "Abilities" && (
           <Panel label="Contract negotiations" className="fx-offerbox">
             <Talks key={p.id + p.contract?.years} l={l} p={p} />
             <PlayerPlan key={p.id} l={l} p={p} />
           </Panel>
         )}
+        {view === "Development" && <DevelopmentReport l={l} p={p} />}
         {view === "Abilities" && (
           <Panel title="Abilities" className="fx-abilitybox">
             {p.abilities?.length ? (
@@ -471,7 +485,7 @@ export function PlayerPage({
             )}
           </Panel>
         )}
-        {view !== "Statistics" && view !== "Abilities" && (
+        {view !== "Development" && view !== "Statistics" && view !== "Abilities" && (
           <div
             className={
               view === "Overview" && !pool
