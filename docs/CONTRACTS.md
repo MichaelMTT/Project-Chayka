@@ -10,6 +10,12 @@ Injury relief is the credit available today. It can change before a player is cl
 
 For careers created with M26, payroll also counts active and affiliate contracts and reserves places for offer sheets and arbitration. The limit is 50. The floor uses payroll before long injury relief. The regular season stops for a user below the floor. See [league rules](LEAGUE_RULES.md) for sources and differences.
 
+### Reserve list
+
+For NHL rules, the [2026–30 CBA, Article 1](https://media.nhl.com/site/asset/public/ext/2026-2030CBA.pdf#page=26) limits the reserve list to 90 players. In the game, `payroll().reserveCount` includes signed players across both levels and unsigned players whose rights the club holds. A signed incoming offer sheet reserves one place pending a match decision. Arbitration uses an existing rights entry. Re-signing a player or signing a club's own draft pick adds no new name.
+
+Check this limit independently of the 50 contracts and active roster size. A direct two-way AHL signing needs an available contract and reserve place even when the NHL roster is full. It also requires waiver exemption and room for the affiliate cap charge. Trades can move a club at the limit toward compliance. This check does not change earlier saves, draft selection or mandatory CPU lineup repair.
+
 ## Negotiations
 
 1. `wants.mts` gives each player two or three of money, term, role, winning, home and security, in order. They follow from the player and never change. This is our own design.

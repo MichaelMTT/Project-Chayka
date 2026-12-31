@@ -24,6 +24,7 @@ import {
   payroll,
   sheetTerm,
   fullBook,
+  reserveListBlock,
   sheetPickValue,
   playerValue,
   release,
@@ -198,6 +199,8 @@ export function canSheet(l: League, p: Player, clubId: string): string | null {
   if (!isRestricted(l, p) || p.clubId === clubId)
     return "Offer sheets are for other clubs' restricted free agents.";
   if (fullBook(l, clubId)) return "The limit is 50 contracts.";
+  const block = reserveListBlock(l, payroll(l, clubId));
+  if (block) return block;
   if (hearingOf(l, p.id)) return "The player has chosen arbitration.";
   if (sheetOf(l, p.id)) return "The player has already signed an offer sheet.";
   if ((l.talks[p.id]?.until ?? "") > l.date)

@@ -37,6 +37,7 @@ import {
   payroll,
   toMinors,
   fullBook,
+  reserveListBlock,
   pickPrices,
   playerValue,
   project,
@@ -182,7 +183,10 @@ export function giveChances(l: League) {
     const to = [...count.keys()]
       .filter((id) => count.get(id)! < late.full)
       .sort((a, b) => count.get(a)! - count.get(b)!)
-      .find((id) => asks(l, p, id).salary <= payroll(l, id).space);
+      .find((id) => {
+        const cap = payroll(l, id);
+        return !reserveListBlock(l, cap) && asks(l, p, id).salary <= cap.space;
+      });
     if (!to) continue;
     sign(l, p, to, { salary: asks(l, p, to).salary, years: 2 });
     p.status = "minors";
@@ -439,6 +443,7 @@ export function handOver(l: League, p: Player) {
       (c) =>
         c.id !== from &&
         !fullBook(l, c.id) &&
+        !reserveListBlock(l, payroll(l, c.id)) &&
         payroll(l, c.id).space > hit(p) + l.config.cap * 0.03,
     )
     .map((c) => ({ c, gain: quality(p) - lastDressed(l, c.id)[kind] }))
@@ -487,7 +492,7 @@ export function floorSignings(l: League, id: string) {
   for (let i = 0; i < 6; i++) {
     const cap = payroll(l, id);
     const short = cap.floorShortfall;
-    if (short <= 0 || cap.contracts > contractLimit) return;
+    if (short <= 0 || cap.contracts > contractLimit || reserveListBlock(l, cap)) return;
     // A CPU club at 50 can make room as it does at camp. Only trim a healthy depth
     // contract with no cap charge, and only once a replacement deal is ready.
     const full = cap.contracts === contractLimit;

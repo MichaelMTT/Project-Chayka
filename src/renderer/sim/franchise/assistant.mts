@@ -6,6 +6,7 @@ import {
   recallCost,
   canTalk,
   fullBook,
+  reserveListBlock,
   type Kind,
   kindOf,
   needsWaivers,
@@ -107,6 +108,8 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
         const blocked = "Move a contract before signing another player. The limit is 50.";
         return { steps, left: blocked, blocked };
       }
+      const blocked = reserveListBlock(l, payroll(l, l.user));
+      if (blocked) return { steps, left: blocked, blocked };
       const unavailable = new Set(refused);
       for (const candidate of Object.values(l.players))
         if (

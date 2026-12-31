@@ -1,0 +1,1 @@
+NHL free-agent offers now check the 90-player reserve list, including unsigned rights. Signing to the AHL uses a reserve place and a contract slot while leaving the NHL roster count unchanged. Eligible players already in the organization can still sign at the reserve limit.
