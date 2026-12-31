@@ -26,6 +26,7 @@ async function test(kind) {
   const win = new BrowserWindow({
     width: 1024,
     height: 768,
+    show: false,
     useContentSize: true,
     webPreferences: { partition: kind, backgroundThrottling: false },
   });
@@ -35,6 +36,16 @@ async function test(kind) {
     if (e.level === "error") errors.push(e.message);
   });
   const run = (code) => wc.executeJavaScript(`(async()=>{${code}})()`);
+  wc.debugger.attach("1.3");
+  async function key(key, code, windowsVirtualKeyCode) {
+    for (const type of ["keyDown", "keyUp"])
+      await wc.debugger.sendCommand("Input.dispatchKeyEvent", {
+        type,
+        key,
+        code,
+        windowsVirtualKeyCode,
+      });
+  }
   async function load() {
     await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
     await run(`
@@ -59,7 +70,7 @@ tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
     ),
     finish,
   );
-  for (const type of ["keyDown", "keyUp"]) wc.sendInputEvent({ type, keyCode: "Space" });
+  await key(" ", "Space", 32);
   const summary = () =>
     run(`await until(()=>button("Watch the game")&&document.querySelector('[aria-label="Goals by period"]'));
 return {heading:document.querySelector(".fx-final").innerText,rows:[...document.querySelector('[aria-label="Goals by period"]').rows].map(r=>[...r.cells].map(c=>c.textContent)),winners:document.body.innerText.match(/Game winner|Shootout winner/g)}`);
@@ -79,6 +90,43 @@ return {heading:document.querySelector(".fx-final").innerText,rows:[...document.
     );
     assert.equal(Number(row.at(-2)), played.score[i] > played.score[1 - i] ? 1 : 0);
   }
+  if (!so) {
+    await run(`
+      await press("Analytics");
+      await until(() => document.querySelector(".ax-shot-list button"));
+      window.shotOptions = [...document.querySelectorAll(".ax-shot-filters select")];
+      for (const [i, value] of [[1, "4"], [3, "goal"]]) {
+        shotOptions[i].value = value;
+        shotOptions[i].dispatchEvent(new Event("change", { bubbles: true }));
+        await new Promise(r => setTimeout(r, 40));
+      }
+      const attempts = document.querySelectorAll(".ax-shot-list button");
+      if (attempts.length !== 1 || !attempts[0].innerText.startsWith("OT "))
+        throw Error("Overtime and goal filters should leave the deciding goal.");
+      window.winningAttempt = attempts[0];
+      winningAttempt.focus();
+    `);
+    await key(" ", "Space", 32);
+    assert.equal(
+      await run(`
+        await until(() => button("Back to shot map") && document.querySelector(".mx-plays [aria-current]"));
+        return document.activeElement === button("Back to shot map") &&
+          document.querySelector(".mx-plays [aria-current]").innerText.startsWith("OT ");
+      `),
+      true,
+      "The archived winning attempt should open its actual replay and focus the return action",
+    );
+    await key(" ", "Space", 32);
+    assert.equal(
+      await run(`
+        await until(() => winningAttempt === document.activeElement);
+        return shotOptions[1].value === "4" && shotOptions[3].value === "goal" &&
+          !document.querySelector(".fx-moments");
+      `),
+      true,
+      "Returning to analytics restores the original row and filters",
+    );
+  }
   await run('await press("Moments");await press("Box score");await press("Summary")');
   assert.deepEqual(await summary(), initial);
   await run(
@@ -88,9 +136,11 @@ return {heading:document.querySelector(".fx-final").innerText,rows:[...document.
   await run(
     'await press("Back");await until(()=>document.querySelector(".fx-ticker [id^=home-score]")?.offsetParent)',
   );
+  // A hidden BrowserWindow needs a rendered frame for the focus restoration animation callback.
+  await wc.capturePage();
   assert.equal(
     await run(
-      'return document.activeElement===document.querySelector(".fx-ticker [id^=home-score]")',
+      'await until(()=>document.activeElement===document.querySelector(".fx-ticker [id^=home-score]"));return true',
     ),
     true,
     "Back restores focus to the score after replay",
