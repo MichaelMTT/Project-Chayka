@@ -33,14 +33,46 @@ window.button=t=>[...document.querySelectorAll("button")].find(b=>b.offsetParent
 window.press=async t=>{await until(()=>button(t));button(t).click();await wait(300)};
 await until(()=>button("Continue")||document.body.innerText.includes("No careers yet"))`);
     }
+    const { artRows } = await import("../../src/renderer/sim/franchise/art.mts");
+    const { verifiedName } = await import("../../src/renderer/sim/franchise/realLeagues.mts");
+    const local = artRows(fs.readFileSync(path.join(folder, "data", "teams.csv"), "utf8"));
     async function verify() {
+      const top = await run(`await press("League");await press("Standings");
+const clubs=()=>[...document.querySelectorAll(".fx-ranks tbody .fx-club")].map(t=>t.textContent.trim()).sort();
+const result={};
+for(const i of [0,1,0]){
+const level=["NHL","AHL"][i];
+if(i||result.NHL){document.querySelectorAll(".fx-level button")[i].click();await wait(400)}
+await until(()=>document.querySelector(".fx-top h1")?.innerText.trim()===level&&clubs().length===32);
+result[level]=clubs();
+}
+return result`);
+      assert.deepEqual(
+        top.AHL,
+        local
+          .filter((t) => t.league === "AHL")
+          .map((t) => t.name)
+          .sort(),
+      );
+      assert.deepEqual(
+        top.NHL,
+        local
+          .filter((t) => t.league === "NHL®" && !t.name.includes("All-Stars"))
+          .map((t) => t.name)
+          .sort(),
+      );
+      assert.ok(top.AHL.includes("Hamilton Hammers") && !top.AHL.includes("Hamilton Havoc"));
+      console.log("NHL and AHL labels matched", top.NHL.length, top.AHL.length);
       const result = await run(
         `await press("League");await press("Other leagues");await until(()=>document.querySelector('[aria-label="Local standings"]'));return [document.querySelector('[aria-label="Local standings"]').innerText,document.body.innerText.match(/Northland Junior|Alpine Pro|United College|Nordic Junior|Central Junior/),[...document.querySelectorAll("label.fx-pick")].find(e=>e.querySelector("span").textContent==="Local league").querySelector("select").options.length]`,
       );
       assert.match(result[0], /Barrie Colts/);
+      assert.ok(
+        await run('return !!button("Local leagues") && !!button("World juniors (simulation)")'),
+      );
       assert.equal(result[1], null);
       assert.equal(result[2], 12);
-      const counts =
+      const names =
         await run(`const picker=[...document.querySelectorAll("label.fx-pick")].find(e=>e.querySelector("span").textContent==="Local league").querySelector("select");
 const counts={};
 for(const option of picker.options){
@@ -48,10 +80,25 @@ picker.value=option.value;
 picker.dispatchEvent(new Event("change",{bubbles:true}));
 await wait(230);
 const table=document.querySelector('[aria-label="Local standings"]');
-counts[option.value]=table.querySelectorAll("tbody tr").length;
+counts[option.value]=[...table.querySelectorAll("tbody tr td:first-child")].map(t=>t.textContent.trim()).sort();
 if(option.value==="PWHL"&&!table.innerText.includes("Hamilton Havoc"))throw Error("Expansion alias missing");
 }
 return counts`);
+      const counts = {};
+      for (const [name, clubs] of Object.entries(names)) {
+        assert.deepEqual(
+          clubs,
+          local
+            .filter((t) => t.league === name)
+            .map((t) => verifiedName(name, t.name))
+            .sort(),
+        );
+        counts[name] = clubs.length;
+      }
+      const missing = await run(
+        `document.querySelector("[data-local-coverage] summary").click();await wait(100);return document.querySelector("[data-local-coverage]").innerText`,
+      );
+      assert.match(missing, /NCAA, USHL, Mestis/);
       assert.deepEqual(counts, {
         OHL: 20,
         WHL: 23,

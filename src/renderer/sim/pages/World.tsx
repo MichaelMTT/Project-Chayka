@@ -78,7 +78,7 @@ export function World({ l }: { l: League }) {
     return source ? (
       <LocalWorld l={l} source={source} />
     ) : (
-      <Empty>Choose a local roster folder in Settings to browse verified leagues.</Empty>
+      <Empty>Choose a local roster folder in Settings to browse recognized clubs.</Empty>
     );
   if (team && leagueOfTeam(team)) return <WorldClub l={l} team={team} />;
   if (local && source) return <LocalWorld l={l} source={source} back={() => setLocal(false)} />;

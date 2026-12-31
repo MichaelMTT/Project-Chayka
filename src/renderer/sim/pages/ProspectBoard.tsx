@@ -95,7 +95,12 @@ const numberCols = (rows: Row[]): Col<Row>[] => {
       label: "League",
       text: true,
       value: (r) => r.n.short,
-      show: (r) => <span title={`${r.n.team}, ${r.n.league}`}>{r.n.short}</span>,
+      show: (r) =>
+        r.n.short ? (
+          <span title={`${r.n.team}, ${r.n.league}`}>{r.n.short}</span>
+        ) : (
+          <span title="No confirmed affiliation">—</span>
+        ),
     },
     { key: "gp", label: "GP", title: "Games this season", value: (r) => r.n.now?.gp ?? null },
     ...(rows.some((r) => !goalie(r))
@@ -266,8 +271,8 @@ export function Suggested({
               {r.p.name}
             </button>
             <small className="fx-muted">
-              {r.rank}. {r.p.position}, {r.n.short}, potential {span(r.r.ceiling)},{" "}
-              {r.r.confidence.toLowerCase()} confidence
+              {r.rank}. {r.p.position}, {r.n.short && `${r.n.short}, `}potential {span(r.r.ceiling)}
+              , {r.r.confidence.toLowerCase()} confidence
             </small>
           </div>
           {action(r)}

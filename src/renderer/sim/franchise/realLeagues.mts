@@ -71,6 +71,8 @@ export function verifiedName(league: string, club: string) {
     if (plain(club) === plain(alias) || plain(club) === plain(name)) return name;
   }
 }
+export const missingLeagues = (leagues: BackgroundLeague[]) =>
+  Object.keys(lists).filter((name) => !leagues.some((w) => w.name === name));
 export function verifiedLeagues(leagues: BackgroundLeague[]) {
   return leagues.flatMap((w) => {
     const clubs = w.clubs.flatMap((c) => {
@@ -78,6 +80,8 @@ export function verifiedLeagues(leagues: BackgroundLeague[]) {
       return name ? [{ ...c, name, localName: c.name }] : [];
     });
     const unique = clubs.filter((c) => clubs.filter((t) => t.name === c.name).length === 1);
-    return unique.length >= 2 ? [{ ...w, clubs: unique }] : [];
+    return unique.length && unique.length === clubNames(w.name).length
+      ? [{ ...w, clubs: unique }]
+      : [];
   });
 }

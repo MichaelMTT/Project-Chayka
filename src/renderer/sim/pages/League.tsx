@@ -60,7 +60,17 @@ function OtherLeagues({ l }: { l: League }) {
   const [tab, setTab] = useTab("Other leagues", tabsOf["Other leagues"]);
   return (
     <div className="fx-fill">
-      <Tabs label="Other leagues" list={tabsOf["Other leagues"]} value={tab} onChange={setTab} />
+      <Tabs
+        label="Other leagues"
+        list={tabsOf["Other leagues"]}
+        value={tab}
+        onChange={setTab}
+        names={
+          l.realCompetitions
+            ? { "Prospect leagues": "Local leagues", "World juniors": "World juniors (simulation)" }
+            : undefined
+        }
+      />
       {tab === "Prospect leagues" && <World l={l} />}
       {tab === "World juniors" && <Cup l={l} />}
     </div>

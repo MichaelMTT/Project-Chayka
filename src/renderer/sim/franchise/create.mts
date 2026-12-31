@@ -483,7 +483,16 @@ export function createLeague(
     .map((seed, i) => makeClub(box, seed[2].toLowerCase(), seed, Math.floor(i / per)));
   if (teams) clubs.forEach((club, i) => Object.assign(club, teams[i].look));
   const l = emptyLeague(config, clubs, box.rng);
-  if (current && knownAffiliates(clubs)) l.realCompetitions = true;
+  // A missing contract overlay does not make the 32 real clubs fictional.
+  if (
+    real?.length === 32 &&
+    config.startYear === 2026 &&
+    config.nhlRules &&
+    knownAffiliates(clubs)
+  ) {
+    l.realCompetitions = true;
+    if (l.config.name === defaultConfig().name) l.config.name = "NHL";
+  }
   if (!clubs.some((c) => c.id === user)) throw Error("Choose a club in this league.");
   l.user = user;
   for (const [i, club] of clubs.entries()) {
