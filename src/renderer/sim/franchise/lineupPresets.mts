@@ -151,6 +151,15 @@ function usage(l: League, c: Club, lines: Lines) {
         lines[unit].forEach((row, i) => {
           if (row.includes(p.id)) roles.push((unit === "powerPlay" ? "PP" : "PK") + (i + 1));
         });
+      for (const [unit, label] of [
+        ["threeOnThree", "3v3"],
+        ["fourOnFour", "4v4"],
+        ["powerPlayFour", "4v3 PP"],
+        ["penaltyKillThree", "3-man PK"],
+      ] as const)
+        lines[unit]?.forEach((row, i) => {
+          if (row.includes(p.id)) roles.push(label + " " + (i + 1));
+        });
       if (lines.extra?.includes(p.id)) roles.push("Extra attacker");
       return [p.id, { role: roles.join(", "), minutes: target }] as const;
     }),
