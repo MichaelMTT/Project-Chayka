@@ -1,0 +1,28 @@
+.trade-tree {
+  border-block: 1px solid var(--bl-line);
+  padding-block: 0.65rem;
+}
+.trade-tree ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.45rem 0;
+}
+.trade-tree li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  border-inline-start: 3px solid var(--club-accent);
+  padding: 0.35rem 0.65rem;
+}
+.trade-tree li button {
+  min-width: 13rem;
+  text-align: left;
+}
+.trade-tree li span {
+  overflow-wrap: anywhere;
+}
+.trade-tree p {
+  margin: 0.35rem 0 0;
+  font-size: 0.9em;
+}

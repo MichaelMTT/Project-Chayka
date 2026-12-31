@@ -1,12 +1,10 @@
 # Development status
 
-## JSIM · Player transactions (#287)
+## JSIM · Club trade trees (#288)
 
-From v1.0.1, the profile reads current and archived receipts plus ID-backed trade reports and draft records. It writes no history. Retirement status and current overseas placement are shown at the precision available. Text-only names cannot establish identity.
+Player transactions (#287) landed at 0a85001 and passed main CI and native reload checks. League → History → Trades now connects this club’s saved reports via tradeTree.mts. Follow a player, pick or recorded selection in either direction. Pending protected picks retain their original ID. After substitution the original can be lost, so ambiguous pick matches stop. No save, ledger or simulation changes.
 
-A disposable v1.0.0 career upgraded from schema 15 to 18 and retained its one attributable trade through reload. Run the focused playerTransactions tests in tests/js and tests/electron after building. Before #288, agree with core how to identify CPU pick transfers and substitutions beyond the saved user reports in pastTrades.mts. Integration remains open on #292.
-
-
+Use tests/js/tradeTree.test.cjs and tests/electron/tradeTree.cjs for branch and reload coverage. Existing History and My Career already cover champions, old drafts, records and retired numbers. Core agreement on CPU trades and durable pick identity remains open on #288 and #292. Do not infer ownership paths from prose.
 ## Fictional draft portraits
 
 On the isolated prospect branch, new draft classes store a face version and reuse the existing GM studio. Players without the marker keep the previous appearance rules. Scout rankings and mock drafts request visible thumbnails. Pro scouting uses the same real-photo fallback as the player card.
