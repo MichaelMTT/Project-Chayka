@@ -144,6 +144,7 @@ export type Player = {
   ceiling?: number;
   clubId: string | null;
   /** club plays, minors is the affiliate, rights is an unsigned draftee, pool is the coming draft */
+  worldOrigin?: import("./worldRecruit.mts").WorldOrigin;
   status: "club" | "minors" | "rights" | "free" | "pool" | "retired" | "affiliate";
   /** AHL employment only. No NHL rights or cap charge. Missing pay or term means undisclosed. */
   ahlDeal?: { clubId: string; salary?: number; through?: number };

@@ -463,6 +463,21 @@ export function PlayerPage({
             </div>
           ))}
         </dl>
+        {p.worldOrigin && (
+          <p className="fx-muted" data-origin>
+            Recruited from {p.worldOrigin.team} · {p.worldOrigin.league} · {p.worldOrigin.date} ·
+            Simulated release{" "}
+            {p.worldOrigin.line && (
+              <>
+                {" "}
+                · {p.worldOrigin.line.gp} GP ·{" "}
+                {p.position === "G"
+                  ? (p.worldOrigin.line.sa ?? 0) + " shots faced"
+                  : p.worldOrigin.line.g + p.worldOrigin.line.a + " points"}
+              </>
+            )}
+          </p>
+        )}
         {drafted && (
           <p className="fx-muted" title={longDate(drafted[0])}>
             On draft day our scouts saw a peak of {span([drafted[1], drafted[2]])},{" "}
