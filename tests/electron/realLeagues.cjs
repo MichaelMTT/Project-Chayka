@@ -123,6 +123,46 @@ return counts`);
     await load();
     await run('await press("Continue");await until(()=>button("League"))');
     await verify();
+    // Exercise the same league picker after Continue. A long club or player name used to
+    // push entire goalie columns off the right edge at the minimum window size.
+    win.setContentSize(1024, 768);
+    win.webContents.setZoomFactor(1.25);
+    const compact = await run(`
+      await until(() => innerWidth >= 818 && innerWidth <= 820);
+      const picker = [...document.querySelectorAll("label.fx-pick")]
+        .find(e => e.querySelector("span").textContent === "Local league").querySelector("select");
+      document.querySelector("[data-local-coverage]").open = false;
+      const failures = [];
+      for (const option of picker.options) {
+        picker.value = option.value;
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+        await until(() => document.querySelector('[aria-label="Local league details"]').textContent.includes(option.value));
+        for (const [tab, last] of [["Skaters", "pts"], ["Goalies", "pct"]]) {
+          button(tab).click();
+          await until(() => document.querySelector('[aria-label="Local league players"] th:last-child')?.dataset.col === last);
+          const box = document.querySelector('[aria-label="Local league players"]');
+          if (!box.clientWidth || box.scrollWidth > box.clientWidth + 1 ||
+              [...box.querySelectorAll("td, th")].some(cell => cell.scrollWidth > cell.clientWidth + 1)) {
+            failures.push([option.value, tab, box.clientWidth, box.scrollWidth]);
+          }
+        }
+      }
+      return failures`);
+    assert.deepEqual(compact, []);
+    console.log("Compact skaters and goalies passed at 1024 x 768 and 125% zoom");
+    win.setContentSize(940, 640);
+    assert(
+      await run(`
+        await until(() => innerWidth >= 751 && innerWidth <= 753);
+        const picker = [...document.querySelectorAll("label.fx-pick")]
+          .find(e => e.querySelector("span").textContent === "Local league").querySelector("select");
+        picker.value = "OHL";
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+        await until(() => document.querySelector('[aria-label="Local standings"]').innerText.includes("Barrie Colts"));
+        const rail = document.querySelector('[aria-label="Local league details"] .fx-panel-body');
+        return rail.clientWidth > 0 && rail.scrollWidth <= rail.clientWidth + 1`),
+      "Minimum-size local standings fit the detail panel",
+    );
     console.log("New real opening and reload passed");
   })
   .then(
