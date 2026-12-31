@@ -4,6 +4,7 @@ import { birthdays } from "./opening2026.mts";
 export type NhlMetadata = {
   asOf: string;
   sha256: string;
+  localBindings?: { nhlId: number; gameId: string; originalKey: string }[];
   players: { nhlId: number; name: string; birthDate: string }[];
 };
 
@@ -50,6 +51,13 @@ export function matchNhlPhotos(
     const claimed = claims.get(Number(row.source_id)) ?? new Set<string>();
     claimed.add(row.game_id);
     claims.set(Number(row.source_id), claimed);
+  }
+  for (const binding of pack.localBindings ?? []) {
+    if (ids.get(binding.gameId)?.size !== 1 || !ids.get(binding.gameId)?.has(binding.originalKey))
+      continue;
+    const claimed = claims.get(binding.nhlId) ?? new Set<string>();
+    claimed.add(binding.gameId);
+    claims.set(binding.nhlId, claimed);
   }
   const counts = new Map<string, number>(),
     sourceIds = new Map<number, number>();
