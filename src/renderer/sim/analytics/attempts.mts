@@ -21,7 +21,7 @@ const liveRules = (engine?: AnalyticsEngine) => {
 };
 
 const confirmedEntrySplit = (engine?: AnalyticsEngine) =>
-  engine?.id === "blue-line-live" && ["0.31.0", "0.32.0"].includes(engine.version);
+  engine?.id === "blue-line-live" && ["0.31.0", "0.32.0", "0.33.0"].includes(engine.version);
 
 function strengthOf(event: MatchEvent) {
   if (!event.side) return null;

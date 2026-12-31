@@ -27,7 +27,7 @@ import { Badge, Spotlight } from "../ui/PlayerCard";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { LineEditor } from "../ui/LineEditor";
 import { Crest, Empty, Pick, Tabs } from "../ui/parts";
-import { act, coach, useTab } from "../ui/store";
+import { act, coach, openPlayerFromButton, useTab } from "../ui/store";
 
 import { tabsAt, tabsOf } from "../ui/pages.mts";
 
@@ -134,6 +134,7 @@ export function Coaching({ l }: { l: League }) {
                   onLock={(spot, id) => coach(l, (n) => setLineLock(n, spot, id))}
                   onChange={(x) => coach(l, (n) => setLines(n, x))}
                   onPoint={setSeen}
+                  onProfile={openPlayerFromButton}
                   picture={(id) => <Badge l={l} p={l.players[id]} size="big" />}
                 />
                 <Promised l={l} />

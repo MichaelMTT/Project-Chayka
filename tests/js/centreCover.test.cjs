@@ -17,7 +17,10 @@ test("#204 injury cover reserves a capable centre without moving healthy manual 
   for (const row of [0, 2]) {
     const l = make(x, 1),
       club = x.clubOf(l, l.user);
-    const saved = x.bestLines(l, club);
+    // Recreate the manual bench with p12 scratched. Best lines now keeps this
+    // listed right wing in position instead of playing another LW on the right.
+    const saved = JSON.parse(JSON.stringify(x.bestLines(l, club)).replaceAll('"p12"', '"p22"'));
+    assert.ok(!saved.forwards.flat().includes("p12"));
     const spare = l.players.p4,
       wing = l.players.p12;
     assert.equal(spare.position, "C");

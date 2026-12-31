@@ -1,17 +1,20 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  tacticChoices,
-  type Tactics,
-  type Lines,
-  type PlayerSheet,
-  type Position,
-} from "../engine/contract.mts";
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import { tacticChoices, type Tactics, type Lines, type PlayerSheet } from "../engine/contract.mts";
 import type { LineSlot } from "../franchise/lines.mts";
 import { isTryout } from "../franchise/affiliate.mts";
 import { overallAs } from "../franchise/core.mts";
 import { atPosition, listedPositions } from "../franchise/positions.mts";
 import { Energy, Rating, Tabs } from "./parts";
 import { formation, type Marker } from "./formation.mts";
+import { shortUnits } from "../franchise/unitLines.mts";
+import { unitOf, special, replaceSpot, slotRating, type Spot } from "./lineupChanges.mts";
 import { UnitIce } from "./UnitIce";
 import "./lines.css";
 
@@ -24,6 +27,26 @@ const groups = {
     spots: ["Point", "Flank 1", "Bumper", "Flank 2", "Net front"],
   },
   penaltyKill: { title: "Penalty-kill units", unit: "Unit", spots: ["F", "F", "D", "D"] },
+  threeOnThree: {
+    title: shortUnits.threeOnThree.name,
+    unit: "Unit",
+    spots: shortUnits.threeOnThree.spots,
+  },
+  fourOnFour: {
+    title: shortUnits.fourOnFour.name,
+    unit: "Unit",
+    spots: shortUnits.fourOnFour.spots,
+  },
+  powerPlayFour: {
+    title: shortUnits.powerPlayFour.name,
+    unit: "Unit",
+    spots: shortUnits.powerPlayFour.spots,
+  },
+  penaltyKillThree: {
+    title: shortUnits.penaltyKillThree.name,
+    unit: "Unit",
+    spots: shortUnits.penaltyKillThree.spots,
+  },
   extra: {
     title: "Extra-attacker unit",
     unit: "",
@@ -32,13 +55,16 @@ const groups = {
   goalies: { title: "Goalies", unit: "", spots: ["Starter", "Backup"] },
 } as const;
 type Group = keyof typeof groups;
-type Spot = { group: Group; unit: number; at: number };
-type LinePlayer = PlayerSheet & { alternate?: Position };
+type LinePlayer = PlayerSheet;
 
 const views = {
   "Even strength": ["forwards", "defence", "goalies"],
   "Power play": ["powerPlay"],
   "Penalty kill": ["penaltyKill"],
+  "3 on 3": ["threeOnThree"],
+  "4 on 4": ["fourOnFour"],
+  "4 on 3 PP": ["powerPlayFour"],
+  "3-man PK": ["penaltyKillThree"],
   "Goalie pulled": ["extra"],
 } as const satisfies Record<string, readonly Group[]>;
 type View = keyof typeof views;
@@ -49,13 +75,10 @@ const roleNames: Record<string, string> = {
   RW: "Right wing",
   LD: "Left defence",
   RD: "Right defence",
+  W: "Wing",
   F: "Forward",
   D: "Defence",
 };
-const positions = ["LW", "C", "RW", "LD", "RD", "F", "D"] as const;
-const unitOf = (l: Lines, s: Spot): string[] =>
-  s.group === "goalies" ? l.goalies : s.group === "extra" ? (l.extra ?? []) : l[s.group][s.unit];
-const special = (g: Group) => g === "powerPlay" || g === "penaltyKill" || g === "extra";
 const slotKey = (s: Spot) => [s.group, s.unit, s.at].join("-");
 const slotName = ({ group, unit, at }: Spot) => {
   const g = groups[group];
@@ -73,6 +96,7 @@ export function LineEditor({
   energy,
   onChange,
   onPoint,
+  onProfile,
   picture,
   locks = [],
   onLock,
@@ -86,31 +110,41 @@ export function LineEditor({
   onChange: (l: Lines) => void;
   picture?: (id: string) => ReactNode;
   onPoint?: (id: string) => void;
+  onProfile?: (id: string, detail: number) => void;
   locks?: readonly (LineSlot & { name: string; reason: string; playerId: string })[];
   onLock?: (slot: LineSlot, id: string | null) => boolean;
   unavailable?: readonly { id: string; name: string; position: string; reason: string }[];
 }) {
   const [held, hold] = useState<Spot | null>(null);
   const [candidate, setCandidate] = useState("");
+  const [scratch, setScratch] = useState("");
+  const [problem, setProblem] = useState("");
   const [view, setView] = useState<View>("Even strength");
   const [diagram, setDiagram] = useState(true);
   const situation =
     view === "Power play" ? "powerPlay" : view === "Penalty kill" ? "penaltyKill" : null;
   const marks = systems && situation && diagram ? formation(situation, systems.tactics) : null;
   const [announcement, announce] = useState("");
-  const drag = useRef<string | null>(null);
+  const drag = useRef<{ id: string; spot: Spot } | null>(null);
   const cards = useRef(new Map<string, HTMLButtonElement>());
   // Restore focus after the picker has gone and before the next paint. A
   // zoomed rink may have scrolled to the picker, away from the original skater.
   const restore = useRef<string | null>(null);
+  const scratchTrigger = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
-    if (held || !restore.current) return;
+    if (held || scratch) return;
+    if (!restore.current) {
+      scratchTrigger.current?.focus();
+      scratchTrigger.current = null;
+      return;
+    }
+    scratchTrigger.current = null;
     const button = cards.current.get(restore.current);
     restore.current = null;
     button?.focus({ preventScroll: true });
-    if (button?.classList.contains("unit-skater"))
+    if (button?.closest(".unit-skater"))
       button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-  }, [held]);
+  }, [held, scratch]);
   const by = new Map(players.map((p) => [p.id, p]));
   const dressed = new Set([...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies]);
   const spare = players.filter((p) => !dressed.has(p.id));
@@ -140,39 +174,19 @@ export function LineEditor({
   function close(spot?: Spot) {
     restore.current = spot ? slotKey(spot) : null;
     hold(null);
+    setScratch("");
+    setProblem("");
     setCandidate("");
   }
 
-  function put(target: Spot, id: string, returnFocus = false) {
+  function put(target: Spot, id: string, returnFocus = false, source?: Spot) {
     if (!canPlay(target, id)) return;
-    const next = structuredClone(lines);
-    const unit = unitOf(next, target);
-    const old = unit[target.at];
-    if (old === id) return close(returnFocus ? target : undefined);
-    if (target.group === "extra") next.extra = unit;
-    // A player can take one even-strength spot and one spot per special-teams unit.
-    const area =
-      target.group === "forwards" || target.group === "defence"
-        ? [...next.forwards, ...next.defence]
-        : target.group === "goalies"
-          ? [next.goalies]
-          : [unit];
-    for (const u of area) {
-      const k = u.indexOf(id);
-      if (k >= 0) u[k] = old;
+    if (unitOf(lines, target)[target.at] === id) return close(returnFocus ? target : undefined);
+    const next = replaceSpot(lines, target, id, source);
+    if (!next) {
+      setProblem("That swap would repeat a skater on one unit. Choose a different player.");
+      return;
     }
-    unit[target.at] = id;
-    const newDressed = new Set([...next.forwards.flat(), ...next.defence.flat()]);
-    if ((target.group === "forwards" || target.group === "defence") && !newDressed.has(old))
-      // A scratch who dresses takes over the outgoing skater's special-teams spots.
-      for (const u of [
-        ...next.powerPlay,
-        ...next.penaltyKill,
-        ...(next.extra ? [next.extra] : []),
-      ]) {
-        const k = u.indexOf(old);
-        if (k >= 0) u[k] = u.includes(id) ? [...newDressed].find((x) => !u.includes(x))! : id;
-      }
     onChange(next);
     onPoint?.(id);
     announce(`${by.get(id)?.name} in ${slotName(target)}.`);
@@ -180,12 +194,36 @@ export function LineEditor({
   }
 
   function press(s: Spot) {
+    setProblem("");
+    if (scratch) {
+      if (canPlay(s, scratch)) return put(s, scratch, true);
+      onPoint?.(scratch);
+      return setProblem(
+        by.get(scratch)?.position === "G" ? "Choose a goalie spot." : "Choose a skater spot.",
+      );
+    }
     if (held && slotKey(held) === slotKey(s)) return close();
     const from = held && unitOf(lines, held)[held.at];
-    if (from && canPlay(s, from)) return put(s, from);
+    if (from && canPlay(s, from)) return put(s, from, false, held ?? undefined);
     hold(s);
     setCandidate("");
   }
+
+  const nameButton = (p: { id: string; name: string }, label: string, css: string, s?: Spot) =>
+    onProfile && !isTryout(p.id) ? (
+      <button
+        type="button"
+        className={"fx-name " + css}
+        title={(held || scratch) && s ? "Choose " + p.name : "Open profile of " + p.name}
+        aria-label={(held || scratch) && s ? "Choose " + p.name : "Open profile of " + p.name}
+        onClick={(e) => (s && (held || scratch) ? press(s) : onProfile(p.id, e.detail))}
+        onFocus={() => !held && !scratch && onPoint?.(p.id)}
+      >
+        {label}
+      </button>
+    ) : (
+      <span className={css}>{label}</span>
+    );
 
   const renderSlot = (s: Spot, role: string, mark?: Marker) => {
     const p = by.get(unitOf(lines, s)[s.at]);
@@ -196,87 +234,106 @@ export function LineEditor({
       : lock.reason
         ? `Covering for ${lock.name} (${lock.reason}). Spot locked.`
         : "Locked";
-    const slotPosition = positions.find((pos) => pos === role);
-    const shifted = p && slotPosition && !atPosition(p, slotPosition);
     const native = p && listedPositions(p);
-    const faceoffs = p && (role === "C" || p.position === "C" || p.alternate === "C");
-    return (
-      <button
-        key={key}
-        ref={(element) => {
-          if (element) cards.current.set(key, element);
-          else cards.current.delete(key);
-        }}
-        type="button"
-        className={mark ? "le-spot unit-skater" : "le-spot lineup-card"}
-        style={mark ? { left: mark.left + "%", top: mark.top + "%" } : undefined}
-        data-label={mark?.label}
-        data-role={role}
-        aria-pressed={held !== null && slotKey(held) === key}
-        aria-label={`${slotName(s)}: ${p?.name ?? "empty"}${native ? ", " + native : ""}${shifted ? ", out of position" : ""}${faceoffs ? ", faceoff rating " + p.ratings.faceoffs : ""}${lockText ? ", " + lockText : ""}`}
-        title={
-          p
-            ? `${mark ? slotName(s) + " · " : ""}${p.name} · ${native}${shifted ? " · Out of position" : ""}`
-            : undefined
-        }
-        data-locked={lock ? true : undefined}
-        data-shifted={shifted || undefined}
-        draggable={!!p}
-        onDragStart={(e) => {
-          if (!p || e.currentTarget.matches(":disabled")) return e.preventDefault();
-          drag.current = p.id;
-          e.dataTransfer.setData("text/plain", p.name);
-          e.dataTransfer.effectAllowed = "move";
-        }}
-        onDragEnd={() => (drag.current = null)}
-        onDragOver={(e) => {
-          if (!drag.current || !canPlay(s, drag.current)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "move";
-        }}
-        onDrop={(e) => {
-          if (!drag.current) return;
-          e.preventDefault();
-          put(s, drag.current);
-          drag.current = null;
-        }}
-        onClick={() => {
-          if (p && !held) onPoint?.(p.id);
-          press(s);
-        }}
-        onMouseEnter={() => !held && !drag.current && p && onPoint?.(p.id)}
-        onFocus={() => !held && p && onPoint?.(p.id)}
-      >
-        {mark ? (
-          <>
-            <span>{p?.number ?? "–"}</span>
-            <span className="unit-surname">
-              {p?.name.split(" ").slice(1).join(" ") || p?.name || "Empty"}
-            </span>
-          </>
+    const grade = p && slotRating(p, s);
+    const shifted = grade && grade.penalty > 0;
+    const note = shifted
+      ? `Out of position, −${grade.penalty}% to skills. Estimated overall ${grade.rating}, normally ${grade.base}.`
+      : "";
+    const selected = held !== null && slotKey(held) === key;
+    const title = p
+      ? [slotName(s), p.name, native, note, lockText].filter(Boolean).join(" · ")
+      : undefined;
+    const attributes = {
+      className: mark ? "unit-skater" : "lineup-card",
+      style: mark ? { left: mark.left + "%", top: mark.top + "%" } : undefined,
+      "data-label": mark?.label,
+      "data-role": role,
+      "data-locked": lock ? true : undefined,
+      "data-shifted": shifted || undefined,
+      "data-selected": selected || undefined,
+      title,
+      draggable: !!p,
+      onDragStart: (e: DragEvent<HTMLElement>) => {
+        if (!p || e.currentTarget.matches(":disabled")) return e.preventDefault();
+        drag.current = { id: p.id, spot: s };
+        e.dataTransfer.setData("text/plain", p.name);
+        e.dataTransfer.effectAllowed = "move";
+      },
+      onDragEnd: () => {
+        drag.current = null;
+      },
+      onDragOver: (e: DragEvent<HTMLElement>) => {
+        if (!drag.current || !canPlay(s, drag.current.id)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      },
+      onDrop: (e: DragEvent<HTMLElement>) => {
+        if (!drag.current) return;
+        e.preventDefault();
+        put(s, drag.current.id, false, drag.current.spot);
+        drag.current = null;
+      },
+      onMouseEnter: () => !held && !scratch && !drag.current && p && onPoint?.(p.id),
+    };
+    const controls = {
+      type: "button" as const,
+      ref: (element: HTMLButtonElement | null) => {
+        if (element) cards.current.set(key, element);
+        else cards.current.delete(key);
+      },
+      "aria-pressed": selected,
+      "aria-label": `${slotName(s)}: ${p?.name ?? "empty"}${native ? ", " + native : ""}${note ? ", " + note : ""}${lockText ? ", " + lockText : ""}`,
+      onClick: () => {
+        if (p && !held && !scratch) onPoint?.(p.id);
+        press(s);
+      },
+      onFocus: () => !held && !scratch && p && onPoint?.(p.id),
+    };
+    const content = mark ? (
+      <>
+        {p && picture ? (
+          <span className="unit-face" aria-hidden="true">
+            {picture(p.id)}
+            <b>{p.number}</b>
+          </span>
         ) : (
+          <span>{p?.number ?? "-"}</span>
+        )}
+        {p && nameButton(p, p.name.split(" ").slice(1).join(" ") || p.name, "unit-surname", s)}
+      </>
+    ) : (
+      <>
+        <span className="lineup-card-role">{role}</span>
+        {p && picture && (
+          <span className="lineup-portrait" aria-hidden="true">
+            {picture(p.id)}
+          </span>
+        )}
+        {p ? nameButton(p, p.name, "lineup-player-name", s) : <span>Empty</span>}
+        {p && grade && (
           <>
-            <span className="lineup-card-role">{role}</span>
-            {p && picture && (
-              <span className="lineup-portrait" aria-hidden="true">
-                {picture(p.id)}
-              </span>
-            )}
-            <span className="lineup-player-name">{p?.name ?? "Empty"}</span>
-            {p && (
-              <>
-                <Rating v={overallAs(p.ratings, p.position)} />
-                <span className="lineup-card-meta">
-                  <b>{native}</b>
-                  {lock && <strong className="lineup-lock">{lockText}</strong>}
-                  {shifted && <span title="Out of position">OOP</span>}
-                  {faceoffs && <span title="Faceoff rating">FO {p.ratings.faceoffs}</span>}
-                </span>
-                {energy && p.position !== "G" && <Energy value={energy[p.id]} />}
-              </>
-            )}
+            <Rating v={grade.rating} />
+            <span className="lineup-card-meta">
+              <b>{native}</b>
+              {lock && <strong className="lineup-lock">{lockText}</strong>}
+              {shifted && <span title="Out of position">OOP −{grade.penalty}%</span>}
+            </span>
+            {energy && p.position !== "G" && <Energy value={energy[p.id]} />}
           </>
         )}
+      </>
+    );
+    // A name opens the profile. The rest of the card is a separate native edit
+    // button so keyboard users can reach both without nesting interactive controls.
+    return onProfile ? (
+      <div key={key} {...attributes}>
+        <button {...controls} className="le-spot lineup-hit" />
+        {content}
+      </div>
+    ) : (
+      <button key={key} {...attributes} {...controls} className={"le-spot " + attributes.className}>
+        {content}
       </button>
     );
   };
@@ -284,13 +341,17 @@ export function LineEditor({
   const options = held
     ? players
         .filter((p) => canPlay(held, p.id) && p.id !== chosen?.id)
-        .sort((a, b) => overallAs(b.ratings, b.position) - overallAs(a.ratings, a.position))
+        .sort((a, b) => slotRating(b, held).rating - slotRating(a, held).rating)
     : [];
-  const playerOption = (p: LinePlayer) => (
-    <option key={p.id} value={p.id}>
-      {p.name} · {listedPositions(p)} · {overallAs(p.ratings, p.position)}
-    </option>
-  );
+  const playerOption = (p: LinePlayer) => {
+    const grade = held && slotRating(p, held);
+    return (
+      <option key={p.id} value={p.id}>
+        {p.name} · {listedPositions(p)} · {grade?.rating ?? overallAs(p.ratings, p.position)}
+        {grade?.penalty ? " (OOP −" + grade.penalty + "%)" : ""}
+      </option>
+    );
+  };
 
   return (
     <div
@@ -298,17 +359,17 @@ export function LineEditor({
       className="lineup-editor"
       aria-label="Lineup editor"
       onKeyDown={(e) => {
-        if (e.key !== "Escape" || !held) return;
+        if (e.key !== "Escape" || (!held && !scratch)) return;
         e.preventDefault();
         e.stopPropagation();
-        close(held);
+        close(held ?? undefined);
       }}
     >
       <div className="lineup-controls">
         <div className="lineup-situations">
           <Tabs
             label="Game situation"
-            list={Object.keys(views) as View[]}
+            list={(Object.keys(views) as View[]).filter((v) => lines[views[v][0]])}
             names={{ "Goalie pulled": "Extra attacker" }}
             value={view}
             onChange={(v) => {
@@ -354,7 +415,17 @@ export function LineEditor({
           )}
         </div>
         <div className="lineup-edit-track">
-          {held ? (
+          {scratch ? (
+            <div className="lineup-picker" role="status">
+              <span>
+                Dress {by.get(scratch)?.name} · Choose a{" "}
+                {by.get(scratch)?.position === "G" ? "goalie" : "skater"} to replace.
+              </span>
+              <button type="button" autoFocus onClick={() => close()}>
+                Cancel
+              </button>
+            </div>
+          ) : held ? (
             <div className="lineup-picker" aria-label="Change lineup spot">
               <label className="lineup-picker-label">
                 <span>
@@ -368,7 +439,9 @@ export function LineEditor({
                   value={candidate}
                   onChange={(e) => setCandidate(e.target.value)}
                 >
-                  <option value="">Choose player</option>
+                  <option value="">
+                    {special(held.group) ? "Assign a dressed skater" : "Choose player"}
+                  </option>
                   {options.some((p) => dressed.has(p.id)) && (
                     <optgroup label={special(held.group) ? "Dressed skaters" : "Dressed players"}>
                       {options.filter((p) => dressed.has(p.id)).map(playerOption)}
@@ -416,8 +489,8 @@ export function LineEditor({
             <p className="fx-muted">
               {marks
                 ? situation === "powerPlay"
-                  ? "Drag to swap or select a skater to replace. Only dressed skaters are eligible."
-                  : "Puck at the point. Drag to swap or select a skater to replace."
+                  ? "Drag or select two cards to swap. Use the picker to assign a skater to both units."
+                  : "Puck at the point. Drag or select two cards to swap."
                 : onLock && view === "Even strength"
                   ? "Select a skater to lock or replace. Drag to swap. Moving a locked player releases the spot."
                   : "Drag players to swap, or select a spot to choose a replacement."}
@@ -426,13 +499,18 @@ export function LineEditor({
           )}
         </div>
       </div>
+      {problem && (
+        <p className="lineup-problem" role="alert">
+          {problem}
+        </p>
+      )}
       <p className="sr-only" role="status">
         {announcement}
       </p>
       <div className="le-board" data-even={view === "Even strength" || undefined}>
         {views[view].map((group) => {
           const g = groups[group];
-          const units = group === "goalies" || group === "extra" ? 1 : lines[group].length;
+          const units = group === "goalies" || group === "extra" ? 1 : (lines[group]?.length ?? 0);
           return (
             <div
               key={group}
@@ -507,8 +585,25 @@ export function LineEditor({
               <ul>
                 {spare.map((p) => (
                   <li key={p.id}>
-                    <b>{p.name}</b>
+                    {nameButton(p, p.name, "lineup-player-name")}
                     <span>{listedPositions(p)}</span>
+                    <button
+                      type="button"
+                      aria-pressed={scratch === p.id}
+                      aria-label={"Dress " + p.name}
+                      onFocus={() => !held && onPoint?.(p.id)}
+                      onClick={(e) => {
+                        if (held && canPlay(held, p.id)) return put(held, p.id, true);
+                        close();
+                        if (scratch !== p.id) {
+                          scratchTrigger.current = e.currentTarget;
+                          setScratch(p.id);
+                          onPoint?.(p.id);
+                        }
+                      }}
+                    >
+                      Dress
+                    </button>
                     <Rating v={overallAs(p.ratings, p.position)} />
                   </li>
                 ))}
@@ -523,7 +618,7 @@ export function LineEditor({
               <ul>
                 {unavailable.map((p) => (
                   <li key={p.id}>
-                    <b>{p.name}</b>
+                    {nameButton(p, p.name, "lineup-player-name")}
                     <span>{p.position}</span>
                     <span>{p.reason}</span>
                   </li>

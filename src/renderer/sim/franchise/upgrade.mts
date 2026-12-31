@@ -5,7 +5,7 @@ import { noAffiliate } from "./affiliate.mts";
 import { overall, tell } from "./core.mts";
 import { converted, ratingFor } from "../../engine/curve.mts";
 
-export const SCHEMA = 15;
+export const SCHEMA = 16;
 /** The last format before the AHL was played like the NHL. Everything older is brought to it first. */
 const BEFORE = 14;
 /**
@@ -19,7 +19,7 @@ function wholeAffiliate(l: Omit<League, "schema">): unknown {
     throw Error("The AHL season is damaged.");
   return {
     ...l,
-    schema: SCHEMA,
+    schema: 15,
     affiliate: {
       ...farm,
       benches: farm.benches ?? (lines ? { [l.user]: { lines } } : {}),
@@ -48,7 +48,12 @@ function wholeAffiliate(l: Omit<League, "schema">): unknown {
 }
 export function upgrade(v: unknown): unknown {
   const l = older(v) as Omit<League, "schema"> & { schema: number };
-  return l?.schema === BEFORE && Array.isArray(l.affiliate?.schedule) ? wholeAffiliate(l) : l;
+  const bench = (
+    l?.schema === BEFORE && Array.isArray(l.affiliate?.schedule) ? wholeAffiliate(l) : l
+  ) as typeof l;
+  // Schema 16 permits explicit short units. Derive missing ones with the healthy lineup
+  // in repairLines, leaving every archived game and manual assignment intact.
+  return bench?.schema === 15 ? { ...bench, schema: SCHEMA } : bench;
 }
 /** A damaged player is left as he is. checkLeague refuses the career afterwards. */
 function spread(l: League) {

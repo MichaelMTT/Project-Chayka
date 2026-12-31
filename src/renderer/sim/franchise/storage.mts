@@ -7,7 +7,7 @@ import { careerSnapshot, isCareerSnapshot, type CareerSnapshot } from "./careerM
 export { newCareer } from "./careerIdentity.mts";
 import { validLineLocks } from "./lineLocks.mts";
 import { validNotes } from "./agents.mts";
-import { validAffiliate } from "./affiliateCheck.mts";
+import { validAffiliate, validBenchLines } from "./affiliateCheck.mts";
 import { validCoach } from "./coach.mts";
 import { validOffers, validPay } from "./offers.mts";
 import { validPastTrades } from "./pastTrades.mts";
@@ -812,6 +812,8 @@ export function checkLeague(v: unknown): League {
     )
   )
     fail("The assistant review season is damaged.");
+  if (l.clubs.some((c) => c.lines != null && !validBenchLines(c.lines)))
+    fail("The saved lineup is damaged.");
   if (l.clubs.some((c) => !validLineLocks(l, c))) fail("The line locks are damaged.");
   if (l.level !== undefined || !validAffiliate(l, isRecord)) fail("The AHL season is damaged.");
   if (l.schedule.some((g) => !clubs.has(g.home) || !clubs.has(g.away)))
