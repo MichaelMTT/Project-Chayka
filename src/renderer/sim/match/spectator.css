@@ -1,0 +1,38 @@
+.mx .mx-transport,
+.mx .mx-view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.mx .mx-transport button {
+  white-space: nowrap;
+}
+
+.mx .mx-transport button[aria-disabled="true"] {
+  opacity: 0.56;
+  cursor: default;
+}
+
+.mx .mx-period-break > header {
+  flex-wrap: wrap;
+}
+
+.mx .mx-period-break header p {
+  margin: 0.35rem 0 0;
+  color: var(--bl-muted);
+}
+
+.mx .mx-period-break .mx-break-actions {
+  gap: 0.35rem;
+}
+
+.mx .mx-period-break .mx-break-actions button {
+  padding-inline: 0.8rem;
+}
+
+.mx .mx-coach-return {
+  margin: 0.45rem 0;
+}

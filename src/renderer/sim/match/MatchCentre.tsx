@@ -36,7 +36,7 @@ import { abilityNote } from "./abilityNote.mts";
 import "./abilityNote.css";
 import { Bench } from "./Bench";
 import { changesOf, say, sheetNow, unitOn } from "./orders.mts";
-import { Coach } from "./Coach";
+import { Coach, type CoachSection } from "./Coach";
 import { FinalHorn } from "./FinalHorn";
 import { Pregame } from "./Pregame";
 import { EventCard, LineCard, useFace } from "./EventCard";
@@ -45,6 +45,7 @@ import { modeNames, modes, speeds, stepSpeed } from "./playback.mts";
 import { rememberPlayback } from "./preferences.mts";
 import { leaving } from "./pose.mts";
 import { cameras, defaultView, Rink, type View } from "./Rink";
+import "./spectator.css";
 
 const last = (name = "") => name.split(" ").slice(1).join(" ") || name;
 const viewKey = "blue-line-match-view";
@@ -73,6 +74,30 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
   const [tab, setTab] = useState<"Bench" | "Plays" | "Box score" | "Coach" | "Analytics">(
     side ? "Bench" : "Plays",
   );
+  const [coachTab, setCoachTab] = useState<CoachSection>("Systems");
+  const [coachJump, setCoachJump] = useState(0);
+  const coachPanel = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLElement>(null);
+  function openCoach(section: CoachSection) {
+    setCoachTab(section);
+    setTab("Coach");
+    setCoachJump((jump) => jump + 1);
+  }
+  useEffect(() => {
+    if (!coachJump) return;
+    const selected = '[role="tab"][aria-selected="true"]';
+    const panel = coachPanel.current;
+    (
+      panel?.querySelector<HTMLElement>(`[data-tabs="Game situation"] ${selected}`) ??
+      panel?.querySelector<HTMLElement>(selected)
+    )?.focus();
+  }, [coachJump]);
+  function backToGame() {
+    setTab("Bench");
+    stage.current
+      ?.querySelector<HTMLElement>(".mx-period-break .primary, .mx-pregame .primary")
+      ?.focus();
+  }
   /** The change whose numbers are open. Null is the newest. */
   const [chosen, setChosen] = useState<number | null>(null);
   /** The player whose night is on the card */
@@ -121,6 +146,7 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
         c: () => change({ camera: cameras[(cameras.indexOf(view.camera) + 1) % cameras.length] }),
         n: () => change({ names: !view.names }),
         h: () => void match.skip(),
+        ...(match.advanceTarget ? { Escape: () => match.cancelAdvance() } : {}),
       };
       // Space keeps its normal job on buttons and disclosure controls.
       if (e.key === " " && /^(BUTTON|SUMMARY)$/.test(el.tagName)) return;
@@ -133,7 +159,8 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
   });
   const final = match.over && !match.replay;
   /** Nothing has been played yet */
-  const before = !match.recorded && !match.playing && !match.seen && !match.replay;
+  const before =
+    !match.recorded && !match.playing && !match.seen && !match.replay && !match.advanceTarget;
   // The coach has nothing left to change, so the numbers of the game take that place.
   useEffect(() => {
     if (final) setTab((t) => (t === "Coach" || t === "Bench" ? "Box score" : t));
@@ -142,7 +169,18 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
   const possession = shot?.frame.possession;
   const now = shot?.frame ?? state;
   const watch = (e: MatchEvent) => match.watch(e);
-  const data = { setup, tape: match.tape, events, until: match.time, onEvent: watch };
+  const data = {
+    setup,
+    engine: match.engine,
+    tape: match.tape,
+    events,
+    until: match.time,
+    onEvent: watch,
+  };
+  const jump = match.recorded || match.finished;
+  const advancing = match.advanceTarget;
+  const skipDisabled = match.over || match.waiting || !!advancing;
+  const advanceDisabled = skipDisabled || !!match.replay;
   return (
     <main
       className="mx"
@@ -203,11 +241,15 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
         </div>
       </header>
       <div className="mx-body">
-        <section className="mx-stage">
+        <section className="mx-stage" ref={stage}>
           <div className="mx-rink">
             <Rink match={match} view={view} logo={logo} />
             {match.replay && <div className="mx-tag">Replay</div>}
-            {match.waiting && <div className="mx-tag">Simulating</div>}
+            {(match.waiting || advancing) && (
+              <div className="mx-tag" role="status">
+                {advancing ? (jump ? "Finding the end" : "Simulating") : "Buffering"}
+              </div>
+            )}
             {asked && !match.goal && !match.replay ? (
               <LineCard id={asked} setup={setup} state={state} onClose={() => ask(null)} />
             ) : (
@@ -231,18 +273,15 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
                 game={about.game}
                 match={match}
                 side={side}
-                onLines={() => setTab("Coach")}
+                onLines={() => openCoach("Lines")}
               />
             )}
-            {match.intermission && (
+            {match.intermission && !advancing && !match.replay && (
               <Break
                 match={match}
                 state={state}
-                title={
-                  "End of " +
-                  ({ 1: "period 1", 2: "period 2", 3: "regulation" }[match.intermission.period] ??
-                    "overtime")
-                }
+                period={match.intermission.period}
+                onCoach={side ? openCoach : undefined}
               />
             )}
             {final && match.report && (
@@ -267,113 +306,143 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
             }}
           />
           <div className="mx-controls">
-            <button onClick={onBack}>
-              <ArrowLeft size={16} /> {onFinish && !match.finished ? "Leave" : "Back"}
-            </button>
-            <button
-              className="primary"
-              onClick={() => {
-                if (match.over && !match.replay) match.seek(0);
-                match.play();
-              }}
-            >
-              {match.replay ? (
-                <SkipForward size={17} />
-              ) : match.over ? (
-                <RotateCcw size={17} />
-              ) : match.playing ? (
-                <Pause size={17} />
-              ) : (
-                <Play size={17} />
-              )}
-              {match.replay
-                ? "End replay"
-                : match.over
-                  ? "Watch again"
-                  : match.playing
-                    ? "Pause"
-                    : "Play"}
-            </button>
-            <button
-              aria-label="Back 10 seconds"
-              title="Back 10 seconds"
-              onClick={() => match.seek(match.time - 10)}
-            >
-              <StepBack size={16} />
-            </button>
-            <button
-              aria-label="Forward 10 seconds"
-              title="Forward 10 seconds"
-              onClick={() => match.seek(match.time + 10)}
-            >
-              <StepForward size={16} />
-            </button>
-            <button
-              title="Next highlight (H)"
-              aria-label="Next highlight"
-              disabled={match.over}
-              onClick={() => void match.skip()}
-            >
-              <SkipForward size={16} /> <span>Next highlight</span>
-            </button>
-            <Pick
-              label="Speed"
-              value={String(match.speed)}
-              list={speeds.map(String)}
-              names={Object.fromEntries(speeds.map((s) => [s, s + "×"]))}
-              onChange={(v) => setSpeed(+v)}
-            />
-            <Pick
-              label="Show"
-              value={match.mode}
-              list={modes}
-              names={modeNames}
-              onChange={(mode) => {
-                match.setMode(mode);
-                rememberPlayback({ mode });
-              }}
-            />
-            <Pick
-              label="Camera"
-              value={view.camera}
-              list={cameras}
-              onChange={(camera) => change({ camera })}
-            />
-            <details className="mx-layers">
-              <summary>Layers</summary>
-              <div>
-                {(["names", "passes", "shots", "trail", "energy"] as const).map((k) => (
-                  <label key={k}>
+            <div className="mx-transport" role="group" aria-label="Game playback">
+              <button onClick={onBack}>
+                <ArrowLeft size={16} /> {onFinish && !match.finished ? "Leave" : "Back"}
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  if (match.over && !match.replay) match.seek(0);
+                  match.play();
+                }}
+              >
+                {match.replay ? (
+                  <SkipForward size={17} />
+                ) : match.over ? (
+                  <RotateCcw size={17} />
+                ) : match.playing || advancing ? (
+                  <Pause size={17} />
+                ) : (
+                  <Play size={17} />
+                )}
+                {match.replay
+                  ? "End replay"
+                  : match.over
+                    ? "Watch again"
+                    : advancing
+                      ? jump
+                        ? "Cancel jump"
+                        : "Cancel simulation"
+                      : match.playing
+                        ? "Pause"
+                        : "Play"}
+              </button>
+              <button
+                title="Next moment (H)"
+                aria-keyshortcuts="H"
+                aria-disabled={skipDisabled || undefined}
+                onClick={() => {
+                  if (!skipDisabled) void match.skip();
+                }}
+              >
+                <SkipForward size={16} /> Next moment
+              </button>
+              <button
+                title={jump ? undefined : "Stop at the next intermission or the final horn"}
+                aria-disabled={advanceDisabled || undefined}
+                onClick={() => {
+                  if (!advanceDisabled) void match.advanceTo("period");
+                }}
+              >
+                {jump ? "Jump to period end" : "Sim period"}
+              </button>
+              <button
+                title={jump ? undefined : "Simulate to the final horn, skipping intermissions"}
+                aria-disabled={advanceDisabled || undefined}
+                onClick={() => {
+                  if (!advanceDisabled) void match.advanceTo("end");
+                }}
+              >
+                {jump ? "Jump to final" : "Sim to end"}
+              </button>
+            </div>
+            <div className="mx-view-controls" role="group" aria-label="Playback settings">
+              <button
+                aria-label="Back 10 seconds"
+                title="Back 10 seconds"
+                disabled={!!advancing}
+                onClick={() => match.seek(match.time - 10)}
+              >
+                <StepBack size={16} />
+              </button>
+              <button
+                aria-label="Forward 10 seconds"
+                title="Forward 10 seconds"
+                disabled={!!advancing}
+                onClick={() => match.seek(match.time + 10)}
+              >
+                <StepForward size={16} />
+              </button>
+              <Pick
+                label="Speed"
+                value={String(match.speed)}
+                list={speeds.map(String)}
+                names={Object.fromEntries(speeds.map((s) => [s, s + "×"]))}
+                onChange={(v) => setSpeed(+v)}
+              />
+              <Pick
+                label="Show"
+                value={match.mode}
+                list={modes}
+                names={modeNames}
+                onChange={(mode) => {
+                  match.setMode(mode);
+                  rememberPlayback({ mode });
+                }}
+              />
+              <Pick
+                label="Camera"
+                value={view.camera}
+                list={cameras}
+                onChange={(camera) => change({ camera })}
+              />
+              <details className="mx-layers">
+                <summary>Layers</summary>
+                <div>
+                  {(["names", "passes", "shots", "trail", "energy"] as const).map((k) => (
+                    <label key={k}>
+                      <input
+                        type="checkbox"
+                        checked={view[k]}
+                        onChange={(e) => change({ [k]: e.target.checked })}
+                      />
+                      {
+                        {
+                          names: "Player names",
+                          passes: "Passes",
+                          shots: "Shots",
+                          trail: "Puck trail",
+                          energy: "Energy rings",
+                        }[k]
+                      }
+                    </label>
+                  ))}
+                  <label>
                     <input
                       type="checkbox"
-                      checked={view[k]}
-                      onChange={(e) => change({ [k]: e.target.checked })}
+                      checked={match.autoReplay}
+                      onChange={(e) => {
+                        match.autoReplay = e.target.checked;
+                        rememberPlayback({ autoReplay: match.autoReplay });
+                        change({});
+                      }}
                     />
-                    {
-                      {
-                        names: "Player names",
-                        passes: "Passes",
-                        shots: "Shots",
-                        trail: "Puck trail",
-                        energy: "Energy rings",
-                      }[k]
-                    }
+                    Replay goals
                   </label>
-                ))}
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={match.autoReplay}
-                    onChange={(e) => {
-                      match.autoReplay = e.target.checked;
-                      rememberPlayback({ autoReplay: match.autoReplay });
-                      change({});
-                    }}
-                  />
-                  Replay goals
-                </label>
-              </div>
-            </details>
+                </div>
+              </details>
+            </div>
             <span className="mx-title">{title}</span>
           </div>
           {match.error && (
@@ -404,8 +473,15 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
           <div className="mx-panel">
             {side && (
               // Kept mounted so unsent line changes survive a look at another panel.
-              <div hidden={tab !== "Coach"}>
-                <Coach match={match} side={side} state={state} />
+              <div ref={coachPanel} hidden={tab !== "Coach"}>
+                <Coach
+                  match={match}
+                  side={side}
+                  state={state}
+                  tab={coachTab}
+                  onTab={setCoachTab}
+                  onReturn={match.intermission || (about && before) ? backToGame : undefined}
+                />
               </div>
             )}
             {side && tab === "Bench" && (
@@ -1041,21 +1117,48 @@ export function GoalList({ match, winner }: { match: MatchController; winner?: n
 function Break({
   match,
   state,
-  title,
+  period,
+  onCoach,
 }: {
   match: MatchController;
   state: GameState;
-  title: string;
+  period: number;
+  onCoach?: (section: CoachSection) => void;
 }) {
   const { setup } = match;
+  const title =
+    period < 3
+      ? `End of period ${period}`
+      : period === 3
+        ? "End of regulation"
+        : period === 4
+          ? "End of overtime"
+          : `End of overtime ${period - 3}`;
+  const next =
+    period < 3
+      ? `Period ${period + 1}`
+      : period === 3
+        ? "Overtime"
+        : setup.rules.playoff
+          ? `Overtime ${period - 2}`
+          : "Shootout";
   return (
-    <div className="mx-break" role="region" aria-label={title}>
+    <div className="mx-break mx-period-break" role="region" aria-label={title}>
       <header>
-        <h2>{title}</h2>
+        <div>
+          <h2>{title}</h2>
+          <p>Next: {next}</p>
+        </div>
         <div className="mx-break-actions">
           <button className="primary" autoFocus onClick={() => match.play(true)}>
-            Continue
+            Resume
           </button>
+          {onCoach && (
+            <>
+              <button onClick={() => onCoach("Lines")}>Change lines</button>
+              <button onClick={() => onCoach("Systems")}>Systems</button>
+            </>
+          )}
         </div>
       </header>
       <div className="mx-break-grid">
