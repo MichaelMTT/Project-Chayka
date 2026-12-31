@@ -320,7 +320,7 @@ for (const legacy of [true, false])
       // The original seed 15 lineup no longer reaches overtime after reselection.
       const { engine, setup } = legacy
         ? await require("./pre033Inputs.cjs")(15)
-        : { engine: x.liveEngine, setup: setupOf(x, 11) };
+        : { engine: x.liveEngine, setup: setupOf(x, 2) };
       const c = await x.MatchController.open(engine, setup, {
         mode: "Goals only",
         speed: 1,

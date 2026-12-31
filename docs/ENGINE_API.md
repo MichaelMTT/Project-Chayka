@@ -1,6 +1,6 @@
 # Blue Line Live engine
 
-The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.33.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
+The contract is `src/renderer/sim/engine/contract.mts`. The engine is `liveEngine` in `src/renderer/sim/engine/liveEngine.mts`, id `blue-line-live`, version 0.34.0, contract 2. It checks its input and runs `LiveMatch` from `src/renderer/engine/live.mts`, which is internal.
 
 ## Use
 
@@ -41,6 +41,10 @@ It only adds optional fields, so contract 1 setups and engines still work. Left 
 | `rules.overtime` | 3 on 3 and a shootout | Regular season only. `skaters` a side in five minutes of overtime, 0 for none, and `shootout`. Without a shootout a tied game ends with `finish` `TIE`. Added to 0.12.0: without the field a game plays exactly as before |
 
 Reports add `suspensions`. Events add `shotType`, `infraction`, `suspension` and the type `coaching`, sent when a change reaches the ice.
+
+## Skating around the goals in 0.34.0
+
+Skaters take a route around the posts when the cage blocks their assigned path. Contact along the frame preserves tangential motion. This changes future play, so 0.33.0 recordings use their original paths. See [the matched replay checks](validation/218-goal-frame.md).
 
 ## Bench orders and entries in 0.33.0
 
@@ -86,7 +90,8 @@ Since 0.25.0, the first `activeCount` IDs in `onIce` are the active participants
 
 | Version | Where | Contract |
 | --- | --- | --- |
-| 0.33.0 | `sim/engine/liveEngine.mts` | 2 |
+| 0.33.0 | `sim/engine/frozen/live-0.33.0` | 2 |
+| 0.34.0 | `sim/engine/liveEngine.mts` | 2 |
 | 0.31.0 and 0.32.0 | `sim/engine/frozen/live-<version>` | 2 |
 | 0.29.0 | `sim/engine/frozen/live-0.29.0/index.mts` | 2 |
 | 0.25.0 | `sim/engine/frozen/live-0.25.0/index.mts` | 2 |

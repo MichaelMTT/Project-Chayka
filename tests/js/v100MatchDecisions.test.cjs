@@ -13,8 +13,8 @@ async function setup(seed) {
 test("both benches report the power play immediately on a box return or a new penalty", async () => {
   const { engine } = await import(root + "engine/registry.mts");
   for (const [seed, at, previous, strength, special] of [
-    [7001, 3858.2, "4v4", "5v4", ["pp", "pk"]],
-    [7003, 3453.8, "5v5", "4v5", ["pk", "pp"]],
+    [7006, 3164.4, "4v4", "5v4", ["pp", "pk"]],
+    [7001, 1912.6, "5v5", "4v5", ["pk", "pp"]],
   ]) {
     const session = await engine().open(await setup(seed));
     try {
@@ -34,11 +34,11 @@ test("both benches report the power play immediately on a box return or a new pe
   }
 });
 
-test("7002 waits through OT 4v3 and live 4v4 for the queued away trio, including on reopen", async () => {
+test("7025 waits through OT 4v3 and live 4v4 for the queued away trio, including on reopen", async () => {
   const { engine, engineFor } = await import(root + "engine/registry.mts");
   const { MatchController } = await import(root + "match/controller.mts");
   const { archive, verify } = await import(root + "franchise/replay.mts");
-  const input = await setup(7002);
+  const input = await setup(7025);
   const c = await MatchController.open(engine(), input);
   try {
     const request = { unit: "threeOnThree", index: 1 };

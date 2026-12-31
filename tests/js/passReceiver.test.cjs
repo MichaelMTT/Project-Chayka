@@ -164,7 +164,7 @@ test("current entry decisions keep completed receivers, tips and failures tied t
   const { setupFor } = await import("../../src/renderer/sim/franchise/lines.mts");
   const l = createLeague({ ...defaultConfig(), seed: 100 });
   const input = setupFor(l, l.schedule[1]);
-  input.seed = 7003;
+  input.seed = 7005; // Includes a tip and an alternate catch on 0.34.
   const { counts, log } = await compare(input, true);
   assert.ok(counts.tips > 0 && counts.failed > 0 && counts.alternate > 0 && counts.intercepted > 0);
   assert.equal(log.filter((e) => e.shotType === "Tip").length, counts.tips);

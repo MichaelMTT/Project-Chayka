@@ -83,7 +83,7 @@ for (const legacy of [true, false])
       const x = await load();
       const { engine, setup } = legacy
         ? await require("./pre033Inputs.cjs")(5001)
-        : { engine: x.liveEngine, setup: x.labGame("playoffs", 34) };
+        : { engine: x.liveEngine, setup: x.labGame("playoffs", 33) };
       const c = await x.MatchController.open(engine, setup, { mode: "Instant" });
       t.after(() => c.close());
       assert.equal(c.tape.done, true);

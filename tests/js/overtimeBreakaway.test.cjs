@@ -11,9 +11,13 @@ async function input(seed) {
 
 async function overtime(seed, tick) {
   const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const game = new LiveMatch(await input(seed), false);
+  // Recreate the approach before new net routing changes possession.
+  const { LiveMatch: Prior } = await import(sim + "engine/frozen/live-0.33.0/live.mts");
+  const game = new Prior(await input(seed), false);
   game.period = 3;
   game.openPeriod();
+  game.run(tick - 1, () => {});
+  Object.setPrototypeOf(game, LiveMatch.prototype);
   game.run(tick, () => {});
   return game;
 }
@@ -72,12 +76,13 @@ test("pressure, a wide approach or arriving help keeps the OT pass available", a
   }
 });
 
-test("91602 takes the shot in natural overtime and reopens at the same release", async () => {
-  const { engine, engineFor } = await import(sim + "engine/registry.mts");
+test("frozen 0.33 seed 91602 takes the shot in natural overtime and reopens at the same release", async () => {
+  const { engineFor } = await import(sim + "engine/registry.mts");
   const { MatchController } = await import(sim + "match/controller.mts");
   const { archive, verify } = await import(sim + "franchise/replay.mts");
   const setup = await input(91602);
-  const live = await MatchController.open(engine(), setup, { mode: "Instant" });
+  const recorded = engineFor({ id: "blue-line-live", version: "0.33.0" });
+  const live = await MatchController.open(recorded, setup, { mode: "Instant" });
   try {
     await live.advanceTo("end");
     const shot = live.events().find((e) => e.t >= 4294.3 && e.player === "p703");
