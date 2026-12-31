@@ -86,6 +86,42 @@ app
     assert.equal(rows.length, 5, rows.join());
     assert.ok(rows.every((t) => t.includes("Sam Jones")));
     console.log("PASS filtered transactions and two profiles", p.id, q.id);
+    // Load a generated summer checkpoint through the same Continue > Trades
+    // route. Match the offer against a fresh schedule with this exact roster.
+    const july = structuredClone(l);
+    july.phase = "Free agency";
+    july.date = x.seasonDates(july.season).market;
+    july.picks = july.picks.filter((k) => k.year > july.season + 1);
+    for (const player of Object.values(july.players))
+      if (player.status === "pool") player.status = "free";
+    const sides = [july.user, july.clubs.find((c) => c.id !== july.user).id];
+    const picks = sides.map((id, i) =>
+      july.picks.find((k) => k.owner === id && k.year === july.season + 2 && k.round === 2 - i),
+    );
+    const cmp = x.judge(
+      { ...july, season: july.season + 1, phase: "Training camp", schedule: [], series: [] },
+      { clubs: sides, players: [[], []], picks: picks.map((k) => [k.id]) },
+    );
+    assert.deepEqual(cmp.problems, []);
+    assert.ok(cmp.get > 0 && cmp.get < cmp.need);
+    await load();
+    await run(`await new Promise((resolve,reject)=>{const req=indexedDB.open("project-chayka",1);req.onerror=()=>reject(req.error);
+ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.objectStore("careers").put(${JSON.stringify(x.checkLeague(july))});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)}})`);
+    await load();
+    await run(
+      `await press("Continue");await press("Trades");await until(()=>document.querySelector(".trade-index"))`,
+    );
+    for (const [i, k] of picks.entries()) {
+      const label = JSON.stringify(x.pickLabel(july, k));
+      await run(`const field=()=>[...document.querySelectorAll(".trade-team")[${i}].querySelectorAll("label")].find(n=>n.textContent.trim()===${label})?.querySelector("input");
+      await until(field);field().click();await until(()=>field().checked)`);
+    }
+    const shown = await run(
+      `await wait(180);return {ratio:parseFloat(document.querySelector(".fx-interest i").style.width), text:document.querySelector(".fx-interest").innerText}`,
+    );
+    assert.ok(Math.abs(shown.ratio - (100 * cmp.get) / cmp.need) < 0.01, JSON.stringify(shown));
+    assert.ok(shown.text.includes(cmp.text));
+    console.log("PASS summer pick proposal", shown);
   })
   .then(
     () => app.exit(0),

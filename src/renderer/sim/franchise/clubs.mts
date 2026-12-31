@@ -579,7 +579,8 @@ function takeContract(l: League, to: string, short: number) {
       players: [[p.id], [back.id]],
       picks: [extra ? [extra.id] : [], []],
     };
-    if (judge(l, deal).problems.length) continue;
+    // A floor shortfall does not waive the receiving GM's asking price.
+    if (!judge(l, deal).ok) continue;
     swap(l, deal);
     return true;
   }
