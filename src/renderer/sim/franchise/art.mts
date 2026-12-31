@@ -46,6 +46,7 @@ export type OpeningPlayer = Identity & {
   years: number;
 };
 export type LocalTeam = {
+  marketRows?: NonNullable<League["openingMarket"]>;
   look: Look;
   players: Identity[];
   coach?: string;
@@ -222,6 +223,16 @@ export function artFrom(t: Tables): Art {
   };
   const seen = new Set<string>();
   const unsigned = new Map<string, FreeAgentIdentity>();
+  const register: NonNullable<League["openingMarket"]> = {
+    rows: 0,
+    held: [],
+    assumed: [],
+    verified: [],
+  };
+  const extra = new Set([
+    ...additions.map(([, birth, name]) => plain(name) + birth),
+    ...additionsDec30.map(({ player }) => plain(player.name) + player.birth),
+  ]);
   const declared = ["freeagent", "ufa"];
   for (const r of players) {
     const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
@@ -230,7 +241,47 @@ export function artFrom(t: Tables): Art {
     const known = opening.has(r.game_id + "-" + r.birth_date);
     const id = key + r.birth_date;
     const status = plain(r.status ?? "");
-    const openingOnly = !r.team && !status && verifiedOpeningUfa(r.game_id, id);
+    const supplied =
+      !r.team &&
+      !league &&
+      !!r.game_id &&
+      ["exhibitionplayerbiotable", "customplayerbiotable"].includes(r.source_table);
+    const verified = verifiedOpeningUfa(r.game_id, id);
+    const openingOnly = !r.team && !status && (verified || supplied);
+    if (supplied) {
+      register.rows++;
+      const reason = (() => {
+        if (r.legend === "1") return "Legend";
+        if (/^SDB_CLASS_NAME_/i.test(r.last_name) || id === "jordannhl2000-01-01")
+          return "Template slot";
+        if (known || extra.has(id) || r.contract) return "Under contract or assigned";
+        if (r.rights || r.rights_team) return "Rights held";
+        if (status && !declared.includes(status)) return "Restricted by roster status";
+        if (
+          ["davidperron1988-05-28", "michaelbunting1995-09-17", "evanderkane1991-08-02"].includes(
+            id,
+          )
+        )
+          return "Signed elsewhere";
+        if (id === "andrewagozzino1991-01-03") return "Retired";
+        if (id === "patriklaine1998-04-19") return "Unavailable at snapshot";
+        if (conflict.has(id) || duplicates.has(id) || duplicateIds.has(r.game_id))
+          return "Conflicting identity";
+        if (
+          !photoKey(r) ||
+          !["C", "LW", "RW", "LD", "RD", "G"].includes(r.position) ||
+          !Number.isInteger(+r.jersey) ||
+          +r.jersey < 1 ||
+          +r.jersey > 98
+        )
+          return "Invalid player details";
+        return "";
+      })();
+      if (reason) {
+        register.held.push({ reason, name: r.first_name + " " + r.last_name, source: r.game_id });
+        if (!known) continue;
+      } else (verified ? register.verified : register.assumed).push(id);
+    }
     const market =
       !team &&
       (league === "nhl" || !league) &&
@@ -297,6 +348,7 @@ export function artFrom(t: Tables): Art {
       });
     }
     for (const t of art.teams.values()) {
+      if (register.rows) t.marketRows = register;
       t.current = current.get(t.look.short);
       t.affiliateOnly = affiliateOnly.get(t.look.short);
     }

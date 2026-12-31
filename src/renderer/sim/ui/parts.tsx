@@ -106,7 +106,7 @@ export function Face({
     </Picture>
   );
 }
-function MissingFace({ size }: { size: number }) {
+export function MissingFace({ size }: { size: number }) {
   return (
     <span
       className="fx-face fx-noface"

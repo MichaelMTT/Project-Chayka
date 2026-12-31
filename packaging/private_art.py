@@ -34,9 +34,15 @@ with zipfile.ZipFile(out / "art.zip", "x", compression=zipfile.ZIP_DEFLATED, com
         if name in report["indexSha256"] and hashlib.sha256(raw).hexdigest() != report["indexSha256"][name]:
             raise ValueError("Stale index " + name)
         buf = io.StringIO(newline="")
+        rows = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+        # Keep provenance alongside restrictions. Older tables must not imply eligibility.
+        if key == "players":
+            for optional in ("source_table", "status", "contract", "rights", "rights_team"):
+                if optional in (rows.fieldnames or []):
+                    fields += " " + optional
         writer = csv.DictWriter(buf, fields.split())
         writer.writeheader()
-        for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
+        for row in rows:
             for field in fields.split():
                 file = row[field]
                 if field.endswith("_file") and file:

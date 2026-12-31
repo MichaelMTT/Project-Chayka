@@ -34,7 +34,7 @@ export function CareerWatch({ l, p }: { l: League; p: Player }) {
     );
   return p.status === "retired" ? null : <Toggle l={l} t={proTarget(l, p)} />;
 }
-function Assign({ l, t }: { l: League; t: Follow }) {
+export function Assign({ l, t }: { l: League; t: Follow }) {
   const [choice, set] = useState("");
   const w = findWatch(l, t);
   const staff = scoutsFor(l).filter(
@@ -141,8 +141,7 @@ export function WorldControls({ l, e, r }: { l: League; e: Entry; r: Listed }) {
         <p>Three daily visits for a usage report. Review in Scouting &amp; Draft → Watchlist.</p>
       )}
       <p className="fx-muted">
-        Local listing · {eligibility(e.name, r.birth, l.season).note} Draft and signing eligibility
-        unknown.
+        Skill chart unavailable for this listing · {eligibility(e.name, r.birth, l.season).note}
       </p>
     </div>
   );
@@ -152,6 +151,7 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
   const visible =
     activeWatch(l, w) &&
     (w.career ||
+      w.league === "local-d1" ||
       (e &&
         !e.trimmed &&
         seasonView(l, e).people?.some(
@@ -161,7 +161,9 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
   return (
     <tr>
       <td data-text>
-        {visible ? (
+        {w.league === "local-d1" ? (
+          w.name
+        ) : visible ? (
           <button
             className="fx-name"
             onClick={() => (w.career ? openPlayer(w.id) : openListing(w.league, w.team, w.id))}
@@ -173,7 +175,13 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
         )}
       </td>
       <td>{w.position}</td>
-      <td>{w.career ? "Career" : (e?.name ?? "Unavailable")}</td>
+      <td>
+        {w.league === "local-d1"
+          ? "D1 local file"
+          : w.career
+            ? "Career"
+            : (e?.name ?? "Unavailable")}
+      </td>
       <td>
         {visible ? (
           <div className="fx-actions">

@@ -300,3 +300,41 @@ test("market records reject conflicting identities, rights and club assignments 
     assert.ok(art.freeAgents.every((p) => p.name === "Cal Petersen"));
   }
 });
+
+test("unassigned source rows replace opening depth once and retain exclusions across reload", async () => {
+  const { x, tables } = await setup();
+  const [header, ...rows] = tables.players.split("\n");
+  const entry = (id, name, flags = "") =>
+    [id, "1995-02-03", name, "Fixture", "LW", 27, "", "", "exhibitionplayerbiotable", flags].join(
+      ",",
+    );
+  const players = [
+    header + ",source_table,rights",
+    ...rows,
+    entry(98760, "Una"),
+    entry(98761, "Held", "BOS"),
+    entry(98762, "Twice"),
+    entry(98763, "Twice"),
+    "57061,2000-01-01,Jordan,NHL,LW,27,,,customplayerbiotable",
+    "76854,1992-04-01,One,SDB_CLASS_NAME_1,C,27,,,exhibitionplayerbiotable",
+  ].join("\n");
+  const art = x.artFrom({ ...tables, players });
+  const config = { ...x.defaultConfig(), seed: 47 };
+  const start = () => x.createLeague(config, undefined, [...art.teams.values()], art.freeAgents);
+  const l = start();
+  assert.equal(l.openingMarket.rows, 6);
+  assert.equal(l.openingMarket.held.length, 5);
+  const free = Object.values(l.players).filter((p) => p.status === "free");
+  const [p] = free.filter((p) => p.name === "Una Fixture");
+  assert.ok(p.real && !p.contract);
+  assert.equal(free.filter((p) => !p.real).length, 95);
+  assert.equal(x.canTalk(l, p, l.user), null);
+  assert.equal(free.filter((p) => p.name.endsWith(" Fixture")).length, 1);
+  const loaded = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.deepEqual(loaded.openingMarket, l.openingMarket);
+  assert.equal(loaded.players[p.id].name, p.name);
+  assert.deepEqual(start().openingMarket, l.openingMarket);
+  const generated = x.createLeague(config);
+  assert.equal(generated.openingMarket, undefined);
+  assert.equal(Object.values(generated.players).filter((p) => p.status === "free").length, 96);
+});

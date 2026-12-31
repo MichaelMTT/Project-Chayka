@@ -86,7 +86,8 @@ export const activeWatch = (l: League, t: Follow) =>
   t.club === l.user &&
   (t.career
     ? !!l.players[t.id] && identity(proTarget(l, l.players[t.id])) === identity(t)
-    : t.season === l.season && (!l.database || l.database[t.league] === "full"));
+    : t.season === l.season &&
+      (t.league === "local-d1" || !l.database || l.database[t.league] === "full"));
 export const scoutsFor = (l: League) =>
   l.staff.filter(
     (s) =>

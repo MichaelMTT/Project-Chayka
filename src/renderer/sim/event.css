@@ -1667,3 +1667,85 @@ body:has(.fx-lottery) #root > .fx-ticker {
     display: inline-grid;
   }
 }
+
+.fx-opening-register {
+  margin: auto;
+  width: min(36rem, 90vw);
+  max-height: 80vh;
+  padding: 1.3rem;
+  color: inherit;
+  background: #121f30;
+  border: 1px solid #546980;
+  border-radius: 1rem;
+  overflow: auto;
+}
+.fx-opening-register::backdrop {
+  background: #02060bbf;
+}
+.fx-opening-register form {
+  position: sticky;
+  top: -1.3rem;
+  padding: 1rem 0;
+  background: #121f30;
+}
+.fx-opening-register form button {
+  float: right;
+}
+.fx-opening-register summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+  font-weight: 700;
+}
+.fx-opening-register details div {
+  padding: 0.22rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+#root .fx-spot > .fx-preview-flow {
+  overflow-y: auto;
+  overflow-x: hidden;
+  gap: 0.45rem;
+}
+#root .fx-preview-flow > .fx-radar {
+  flex: none;
+  min-height: 0;
+  height: auto;
+}
+.fx-preview-role,
+.fx-goalie-grade {
+  font-weight: 650;
+  line-height: 1.3;
+}
+.fx-goalie-grade meter {
+  display: block;
+  width: 100%;
+  height: 1.1rem;
+}
+
+@container spot (min-width: 45rem) {
+  #root .fx-spot > .fx-preview-flow {
+    display: grid;
+    grid-template-columns: 34% 32% minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: start;
+  }
+  .fx-preview-flow > .fx-spot-hero {
+    grid-area: 1/1/3/2;
+  }
+  .fx-preview-flow > .fx-spot-tiles {
+    grid-area: 1/2/2/3;
+  }
+  .fx-preview-flow > .fx-preview-role {
+    grid-area: 2/2/3/3;
+  }
+  .fx-preview-flow > .fx-actions {
+    grid-area: 3/1/4/3;
+  }
+  .fx-preview-flow > :is(.fx-radar, .fx-goalie-grade) {
+    grid-area: 1/3/4/4;
+    align-self: center;
+  }
+  .fx-preview-flow > :is(.fx-facts, .fx-skills, .fx-spot-about) {
+    grid-column: 1/-1;
+  }
+}
