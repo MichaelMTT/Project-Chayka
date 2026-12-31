@@ -1,7 +1,7 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const { D1, D3 } = require("../../src/renderer/sim/franchise/collegeData.mts");
-const { directory } = require("../../src/renderer/sim/franchise/rosterDirectory.mts");
+const { directory, options } = require("../../src/renderer/sim/franchise/rosterDirectory.mts");
 const { activeWatch, validWatch } = require("../../src/renderer/sim/franchise/worldWatch.mts");
 const l = { season: 2026, user: "a", players: {}, database: {} };
 test("Built-in school and player directory available without an art folder", () => {
@@ -69,4 +69,20 @@ test("Regular competition depth is stable, distinct and never replaces a listed 
   assert.equal(all[0], real);
   assert.ok(all.slice(1).every((x) => x.name.endsWith("(fictional)")));
   assert.equal(e.field.clubs[1].players.length, 0);
+});
+
+test("Missing registered club sets are playable as fictional depth, with preset exclusions respected", () => {
+  const { missing } = require("../../src/renderer/sim/franchise/hockeyWorld.mts");
+  const opts = options([], true);
+  for (const [name, size] of [
+    ["Mestis", 9],
+    ["USHL", 16],
+  ]) {
+    const item = missing(name);
+    assert.equal(opts.find((e) => e.name === name).teams.length, size);
+    assert.ok(!directory([item], l).some((e) => e.name === name));
+    const entry = directory([item], { ...l, database: undefined })[0];
+    assert.equal(entry.field.clubs.flatMap((c) => c.players).length, size * 20);
+    assert.ok(entry.teams.every((t) => t.players === 20));
+  }
 });

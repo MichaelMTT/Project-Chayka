@@ -1,4 +1,4 @@
-import { directory, supported } from "../franchise/rosterDirectory.mts";
+import { directory, options } from "../franchise/rosterDirectory.mts";
 import { Globe2, UserRound } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
@@ -43,8 +43,9 @@ export function useAvailable(l: Chooser) {
   const { realCompetitions, unofficialLeagues, sportsEdition } = l;
   return useMemo(
     () =>
-      supported(
+      options(
         available({ realCompetitions, unofficialLeagues, sportsEdition }, { tables, sports }),
+        realCompetitions,
       ),
     [realCompetitions, unofficialLeagues, sportsEdition, tables, sports],
   );

@@ -4,7 +4,9 @@ import { person } from "./names.mts";
 import { eligibleBackground, type BackgroundClub } from "./backgroundIndex.mts";
 import type { League, Position } from "./types.mts";
 import type { Entry } from "./hockeyWorld.mts";
-import { verifiedName } from "./realLeagues.mts";
+import { missing } from "./hockeyWorld.mts";
+import { loaded } from "./database.mts";
+import { clubNames, missingLeagues, verifiedName } from "./realLeagues.mts";
 function division(rows: typeof D1, third: boolean): Entry {
   const schools = new Map<string, { id: string; name: string; art: string; players: number }>();
   for (const row of rows) {
@@ -97,20 +99,48 @@ export function supported(entries: Entry[]) {
       (!e.field || e.field.clubs.every((c) => verifiedName(e.name, c.name))),
   );
 }
+function complete(e: Entry): Entry {
+  if (e.kind !== "missing") return e;
+  const clubs = clubNames(e.name).map((name, i) => ({ id: e.id + "/" + i, name, players: [] }));
+  return {
+    ...e,
+    kind: "local",
+    coverage: "Fictional rosters",
+    field: { name: e.name, id: e.id, clubs },
+    teams: clubs.map((c) => ({ id: c.id, name: c.name, art: c.name, players: 20 })),
+  };
+}
+export function options(entries: Entry[], real?: boolean) {
+  const base = supported(entries);
+  const absent = real
+    ? missingLeagues(base.flatMap((e) => (e.field ? [e.field] : [])))
+        .filter((n) => n !== "NCAA")
+        .map((n) => complete(missing(n)))
+    : [];
+  return [
+    ...base.map((e) => ({
+      ...e,
+      teams: e.teams.map((t) => ({ ...t, players: Math.max(20, t.players ?? 0) })),
+    })),
+    ...absent,
+  ];
+}
 export function directory(entries: Entry[], l: League): Entry[] {
   return [
-    ...supported(entries).map((e) => {
-      if (!e.field || e.trimmed) return e;
-      const eligible = eligibleBackground(l, e.field);
-      const clubs = eligible.clubs.map((c) => fill(e, c, l.season));
-      return {
-        ...e,
-        field: { ...e.field, clubs },
-        teams: e.teams.map((t, i) => ({ ...t, players: clubs[i].players.length })),
-        coverage:
-          clubs.reduce((n, c) => n + c.players.length, 0) + " players · includes fictional depth",
-      };
-    }),
+    ...supported(entries)
+      .flatMap((e) => (e.kind === "missing" ? loaded([complete(e)], l) : [e]))
+      .map((e) => {
+        if (!e.field || e.trimmed) return e;
+        const eligible = eligibleBackground(l, e.field);
+        const clubs = eligible.clubs.map((c) => fill(e, c, l.season));
+        return {
+          ...e,
+          field: { ...e.field, clubs },
+          teams: e.teams.map((t, i) => ({ ...t, players: clubs[i].players.length })),
+          coverage:
+            clubs.reduce((n, c) => n + c.players.length, 0) + " players · includes fictional depth",
+        };
+      }),
     ...college,
   ];
 }
