@@ -53,7 +53,7 @@ export const useArt = create<{
   /** Only parse this pair for local leagues on explicit request. Cleared with the folder. */
   sports?: Sports;
   players?: string;
-  background?: Pick<Tables, "players" | "teams">;
+  background?: Pick<Tables, "players" | "teams" | "ratings" | "nations">;
   /** Photos of head coaches */
   coaches: Map<string, string>;
   warning: string;
@@ -88,7 +88,12 @@ const show = (f: Folder | null) =>
       players: f?.tables.players,
       background:
         f?.tables.players && f.tables.teams
-          ? { players: f.tables.players, teams: f.tables.teams }
+          ? {
+              players: f.tables.players,
+              teams: f.tables.teams,
+              ratings: f.tables.ratings,
+              nations: f.tables.nations,
+            }
           : undefined,
       coaches: coachFaces(f?.tables.coaches),
       name: f?.name ?? "",

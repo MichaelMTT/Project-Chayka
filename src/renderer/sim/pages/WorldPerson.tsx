@@ -1,3 +1,6 @@
+import { useArt } from "../ui/art";
+import { act, openPlayer } from "../ui/store";
+import { enterMarket, recruitment } from "../franchise/worldRecruit.mts";
 import { WorldControls } from "../ui/WorldWatch";
 import { seasonLabel, shortDate } from "../franchise/core.mts";
 import { seasonView, type Entry, type Listed, type WorldTeam } from "../franchise/hockeyWorld.mts";
@@ -27,6 +30,8 @@ export function WorldPerson({
   team: WorldTeam;
   r: Listed;
 }) {
+  const source = useArt((s) => s.background),
+    route = recruitment(l, e, r, source);
   const goalie = r.position === "G",
     s = r.line;
   const mates = (seasonView(l, e).people ?? []).filter(
@@ -100,6 +105,30 @@ export function WorldPerson({
       </header>
       <Grid cols="minmax(0,1fr) minmax(0,1.6fr)">
         <Panel title={`${seasonLabel(l.season)}, simulated`}>
+          <div data-recruit>
+            {route.player ? (
+              <button onClick={() => openPlayer(route.player!.id)}>Open career profile</button>
+            ) : route.ready && source ? (
+              <button
+                className="primary"
+                data-negotiate
+                onClick={() => {
+                  let id = "";
+                  if (
+                    act((x) => {
+                      const result = enterMarket(x, e, r, source);
+                      id = result.id;
+                      return result.league;
+                    })
+                  )
+                    openPlayer(id);
+                }}
+              >
+                Enter NHL market and negotiate
+              </button>
+            ) : null}
+            <p>{route.reason}</p>
+          </div>
           <WorldControls l={l} e={e} r={r} />
           <dl className="fx-worldnumbers">
             {numbers.map(([k, v]) => (

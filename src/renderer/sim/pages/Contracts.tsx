@@ -29,6 +29,7 @@ import {
   seekingNhl,
   committed,
   entryDeal,
+  offerLimit,
   keptBy,
   offerContract,
   payroll,
@@ -481,11 +482,11 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { ask, demand } = first;
   const [salary, setSalary] = useState(demand.salary);
   const [affiliate, setAffiliate] = useState(!!p.contract?.minorSalary);
-  const entry = entryDeal(p);
+  const entry = entryDeal(p, l);
   const twoWay = entry || (affiliate && twoWayEligible(l, p));
   const [rate, setRate] = useState<number | null>(null);
   const [assign, setAssign] = useState(false);
-  const maximum = affiliateMaximum(p, salary);
+  const maximum = affiliateMaximum(p, salary, l);
   const minorSalary =
     rate ??
     Math.min(
@@ -511,7 +512,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const extension = p.clubId === l.user && !!p.contract;
   const initialAhl = twoWay && !entry && seekingNhl(p);
   const ahlBlock = initialAhl ? affiliateSigningBlock(l, p, salary, minorSalary) : null;
-  const nhlFull = seekingNhl(p) && payroll(l, l.user).count >= l.config.roster;
+  const nhlFull = !entry && seekingNhl(p) && payroll(l, l.user).count >= l.config.roster;
   const destinationBlock = offer.assign
     ? ahlBlock
     : nhlFull
@@ -627,13 +628,17 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             <Pick
               label="Years"
               value={String(years)}
-              list={Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))}
+              list={
+                entry && p.worldOrigin
+                  ? [String(ask.years)]
+                  : Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))
+              }
               onChange={(v) => setYears(+v)}
             />{" "}
             {twoWayEligible(l, p) && (
               <>
                 {entry ? (
-                  <strong>Entry-level / Two-way</strong>
+                  <strong>Entry-level / Two-way{p.worldOrigin ? " / Reports to AHL" : ""}</strong>
                 ) : (
                   <Pick
                     label="Contract type"
@@ -659,7 +664,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             <MoneyInput
               label="Salary a season"
               min={l.config.minimum}
-              max={Math.floor(l.config.cap * 0.2)}
+              max={entry && p.worldOrigin ? offerLimit(l, p) : Math.floor(l.config.cap * 0.2)}
               value={salary}
               onChange={setSalary}
             />

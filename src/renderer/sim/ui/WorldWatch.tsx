@@ -140,10 +140,7 @@ export function WorldControls({ l, e, r }: { l: League; e: Entry; r: Listed }) {
       ) : (
         <p>Three daily visits for a usage report. Review in Scouting &amp; Draft → Watchlist.</p>
       )}
-      <p className="fx-muted">
-        Local listing · {eligibility(e.name, r.birth, l.season).note} Draft and signing eligibility
-        unknown.
-      </p>
+      <p className="fx-muted">Local listing · {eligibility(e.name, r.birth, l.season).note}</p>
     </div>
   );
 }
