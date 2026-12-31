@@ -310,6 +310,7 @@ export function makeClass(l: League, year: number) {
       ),
     );
     p.status = "pool";
+    p.prospectFace = 1;
     p.abilities = [];
     p.home = hometown(l, p);
     l.players[p.id] = p;

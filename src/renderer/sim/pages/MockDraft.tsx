@@ -4,7 +4,7 @@ import { mockDays, mockers, mocksBy, outcome, stages } from "../franchise/mocks.
 import type { League, Mock, MockPick } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
-import { Empty, Flag, Pick } from "../ui/parts";
+import { Empty, Face, Flag, Pick } from "../ui/parts";
 import { openPage, openPlayer } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 
@@ -22,6 +22,7 @@ function Name({ l, id }: { l: League; id: string }) {
   const p = l.players[id];
   return p ? (
     <button className="fx-name" onClick={() => openPlayer(id)}>
+      <Face l={l} p={p} size={40} />
       <Flag nation={p.nation} size={22} />
       {p.name}
     </button>
