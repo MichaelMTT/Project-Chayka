@@ -1,4 +1,9 @@
-import { socialMentions } from "../franchise/socialMentions.mts";
+import {
+  clubReference,
+  locateMentions,
+  socialMentions,
+  type SocialMention,
+} from "../franchise/socialMentions.mts";
 import { ChevronLeft, ChevronRight, CloudRain, Heart, Repeat2, Sun } from "lucide-react";
 import {
   createContext,
@@ -44,14 +49,23 @@ const fits = (l: League, p: Post, kind: Kind) =>
         : p.who.kind === "Insider");
 
 const Mentions = createContext<ReturnType<typeof socialMentions>>(() => []);
-function MentionText({ text, clubs }: { text: string; clubs: string[] }) {
-  const parts = useContext(Mentions)(text, clubs);
+function MentionText({
+  text,
+  clubs,
+  mentions,
+}: {
+  text: string;
+  clubs: string[];
+  mentions?: SocialMention[];
+}) {
+  const parts = useContext(Mentions)(text, clubs, mentions);
   return parts.map(({ text, target }, i) =>
     target ? (
       <button
         key={i}
         className="fx-name"
         data-entity={target.kind}
+        data-entity-id={target.id}
         onClick={() => (target.kind === "player" ? openPlayer(target.id) : openClub(target.id))}
       >
         {text}
@@ -338,7 +352,7 @@ function Card({ l, p, author }: { l: League; p: Post; author: (voice: Voice) => 
         <time dateTime={p.date}>{p.date === l.date ? "Today" : shortDate(p.date)}</time>
       </header>
       <p>
-        <MentionText text={p.text} clubs={p.clubs} />
+        <MentionText text={p.text} clubs={p.clubs} mentions={p.mentions} />
       </p>
       {p.graphic && <Art l={l} m={p.graphic} clubs={p.clubs} />}
       {p.meme && <Picture l={l} m={p.meme} clubs={p.clubs} />}
@@ -374,7 +388,7 @@ function Card({ l, p, author }: { l: League; p: Post; author: (voice: Voice) => 
             <li key={i}>
               <Identity l={l} v={r.who} size={24} />
               <span>
-                {who(r.who)} <MentionText text={r.text} clubs={p.clubs} />
+                {who(r.who)} <MentionText text={r.text} clubs={p.clubs} mentions={r.mentions} />
               </span>
             </li>
           ))}
@@ -406,10 +420,10 @@ function Picture({ l, m, clubs }: { l: League; m: Meme; clubs: string[] }) {
       <figure className="fx-meme" data-meme="chart" style={style}>
         <b>{m.head}</b>
         <dl>
-          {m.rows.map(([name, n]) => (
-            <div key={name}>
+          {m.rows.map(([name, n, mentions], i) => (
+            <div key={i}>
               <dt>
-                <MentionText text={name} clubs={clubs} />
+                <MentionText text={name} clubs={clubs} mentions={mentions} />
               </dt>
               <dd style={{ "--n": n / top } as CSSProperties}>{n}</dd>
             </div>
@@ -423,7 +437,7 @@ function Picture({ l, m, clubs }: { l: League; m: Meme; clubs: string[] }) {
     return (
       <figure className="fx-meme" data-meme="weather" style={style}>
         <b>
-          <MentionText text={club!.city} clubs={[club!.id]} />, five-game forecast
+          <ClubLabel id={club!.id} name={club!.city} />, five-game forecast
         </b>
         <ol>
           {m.days.map((d, i) => (
@@ -441,13 +455,13 @@ function Picture({ l, m, clubs }: { l: League; m: Meme; clubs: string[] }) {
     return (
       <figure className="fx-meme" data-meme="receipt" style={style}>
         <b>
-          <MentionText text={club!.city} clubs={[club!.id]} /> team store
+          <ClubLabel id={club!.id} name={club!.city} /> team store
         </b>
         <dl>
-          {m.rows.map(([k, v]) => (
-            <div key={k}>
+          {m.rows.map(([k, v, mentions], i) => (
+            <div key={i}>
               <dt>
-                <MentionText text={k} clubs={clubs} />
+                <MentionText text={k} clubs={clubs} mentions={mentions} />
               </dt>
               <dd>{v}</dd>
             </div>
@@ -473,6 +487,15 @@ function Picture({ l, m, clubs }: { l: League; m: Meme; clubs: string[] }) {
     </figure>
   );
 }
+function ClubLabel({ id, name }: { id: string; name: string }) {
+  return (
+    <MentionText
+      text={name}
+      clubs={[id]}
+      mentions={locateMentions(name, [clubReference(id, name)])}
+    />
+  );
+}
 function Art({ l, m, clubs }: { l: League; m: Graphic; clubs: string[] }) {
   if (m.kind === "final")
     return (
@@ -488,7 +511,7 @@ function Art({ l, m, clubs }: { l: League; m: Graphic; clubs: string[] }) {
             <div key={c.id}>
               <b>
                 <Crest club={c} size={30} />
-                <MentionText text={c.short} clubs={[c.id]} />
+                <ClubLabel id={c.id} name={c.short} />
               </b>
               <span>{r.shots}</span>
               <strong>{r.goals}</strong>
@@ -501,13 +524,10 @@ function Art({ l, m, clubs }: { l: League; m: Graphic; clubs: string[] }) {
     return (
       <figure className="social-art" data-art="table">
         <figcaption>Through Sunday • Points</figcaption>
-        {m.rows.map(([name, n], i) => (
+        {m.rows.map(([name, n, id], i) => (
           <div key={i}>
             <b>
-              <MentionText
-                text={name}
-                clubs={l.clubs.filter((c) => c.short === name).map((c) => c.id)}
-              />
+              <ClubLabel id={id} name={name} />
             </b>
             <i style={{ width: (100 * n) / Math.max(1, m.rows[0][1]) + "%" }} />
             <strong>{n}</strong>
@@ -541,7 +561,7 @@ function Art({ l, m, clubs }: { l: League; m: Graphic; clubs: string[] }) {
           <ellipse cx="30" cy="70" rx="13" ry="6" fill="#0b1624" stroke="white" strokeWidth="2" />
         </svg>
         <figcaption>
-          <MentionText text={clubOf(l, m.clubId).short} clubs={[m.clubId]} /> • Team stops
+          <ClubLabel id={m.clubId} name={clubOf(l, m.clubId).short} /> • Team stops
           <strong>
             {m.shots - m.goals} / {m.shots}
           </strong>
@@ -552,7 +572,7 @@ function Art({ l, m, clubs }: { l: League; m: Graphic; clubs: string[] }) {
     return (
       <figure className="social-art" data-art="lead">
         <figcaption>
-          <MentionText text={clubOf(l, m.clubId).short} clubs={[m.clubId]} /> • Goal margin
+          <ClubLabel id={m.clubId} name={clubOf(l, m.clubId).short} /> • Goal margin
         </figcaption>
         <div>
           <span>Peak +{m.peak}</span>
