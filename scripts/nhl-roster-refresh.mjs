@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const teams =
+export const nhlClubs =
   "ANA BOS BUF CAR CBJ CGY CHI COL DAL DET EDM FLA LAK MIN MTL NJD NSH NYI NYR OTT PHI PIT SEA SJS STL TBL TOR UTA VAN VGK WPG WSH".split(
     " ",
   );
@@ -35,6 +35,48 @@ export function normalizeIdentity({ id, firstName, lastName, birthDate }) {
   };
 }
 
+/** Current roster and standings aliases can redirect to a dated NHL API URL. */
+export async function officialJsonResponse(fetcher, url) {
+  const options = {
+    headers: { Accept: "application/json" },
+    redirect: "manual",
+    signal: AbortSignal.timeout(15_000),
+  };
+  const response = await fetcher(url, options);
+  if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+  const location = response.headers.get("location");
+  if (!location) throw Error("Missing NHL API redirect target");
+  const target = new URL(location, url);
+  const roster = new URL(url).pathname.match(/^\/v1\/roster\/([A-Z]+)\/current$/);
+  const datedPath = roster
+    ? new RegExp("^/v1/roster/" + roster[1] + "/[0-9]{8}$")
+    : /^\/v1\/standings\/\d{4}-\d{2}-\d{2}$/;
+  if (
+    target.origin !== source.replace("/v1", "") ||
+    target.username ||
+    target.password ||
+    target.search ||
+    target.hash ||
+    !(roster || url === source + "/standings/now") ||
+    !datedPath.test(target.pathname)
+  )
+    throw Error("Unexpected NHL API redirect");
+  return fetcher(target.href, { ...options, redirect: "error" });
+}
+
+export function officialImage(value) {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    if (
+      url.origin === "https://assets.nhle.com" &&
+      !url.username &&
+      !url.password &&
+      /\.(?:png|jpe?g|svg)$/i.test(url.pathname)
+    )
+      return url.href;
+  } catch {}
+}
 export function normalizeTeam(payload, team, kind) {
   const players = positions.flatMap((group) => {
     const rows = payload?.[group];
@@ -52,7 +94,8 @@ export function normalizeTeam(payload, team, kind) {
       if (kind === "roster" && (!name || !birthDate)) {
         throw new Error(`${team}: missing or invalid roster identity for ${id}`);
       }
-      return identity;
+      const headshot = officialImage(row.headshot);
+      return headshot ? { ...identity, headshot } : identity;
     });
   });
   if (kind === "roster" && !players.length) throw new Error(`${team}: empty current roster`);
@@ -160,7 +203,7 @@ async function exists(path) {
   }
 }
 
-async function cacheDirectory(path) {
+export async function cacheDirectory(path) {
   if (!path || !isAbsolute(path))
     throw new Error("--cache requires an absolute directory outside Git worktrees");
   path = resolve(path);
@@ -225,18 +268,19 @@ export async function refresh({
   fetcher = fetch,
   clock = () => new Date(),
   pause = sleep,
+  includeSnapshot = false,
 }) {
   if (!["roster", "prospects"].includes(kind)) throw new Error("Unknown source");
   if (
     !selected.length ||
-    selected.some((team) => !teams.includes(team)) ||
+    selected.some((team) => !nhlClubs.includes(team)) ||
     new Set(selected).size !== selected.length
   ) {
     throw new Error("Select unique NHL team codes");
   }
   selected = [...selected].sort();
   const directory = await cacheDirectory(cache);
-  const scope = selected.length === teams.length ? "all" : selected.join("-");
+  const scope = selected.length === nhlClubs.length ? "all" : selected.join("-");
   const prefix = `nhl-${kind}-${scope}-`;
   const previous = await readLatest(directory, prefix, selected, kind);
   const started = clock();
@@ -251,11 +295,12 @@ export async function refresh({
     }
     if (fetched) await pause(500);
     const url = teamUrl(team, kind);
-    const response = await fetcher(url, {
-      headers: { Accept: "application/json" },
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
-    });
+    let response;
+    try {
+      response = await officialJsonResponse(fetcher, url);
+    } catch (error) {
+      throw Error(team + ": " + kind + " request failed: " + error.message, { cause: error });
+    }
     if (!response.ok)
       throw new Error(
         `${team}: NHL API returned HTTP ${response.status}; previous snapshot preserved`,
@@ -279,6 +324,7 @@ export async function refresh({
     kind,
     fetched,
     cacheHits: selected.length - fetched,
+    ...(includeSnapshot && { snapshot: fetched ? current : previous }),
     ...compareSnapshots(previous, fetched ? current : previous),
   };
 }
@@ -290,7 +336,7 @@ function parseArgs(args) {
     console.log(usage);
     return;
   }
-  const options = { selected: teams };
+  const options = { selected: nhlClubs };
   while (args.length) {
     const flag = args.shift();
     switch (flag) {
