@@ -1,4 +1,3 @@
-import { playingTeam } from "../franchise/people.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { sizeOf, sizeText } from "../franchise/size.mts";
@@ -42,7 +41,6 @@ import { WorldClubs } from "./WorldProgress";
 import { worldLines } from "../franchise/world.mts";
 import { backText, medical, windowText } from "../franchise/medical.mts";
 import type { League, Player } from "../franchise/types.mts";
-import { Jersey } from "./Jersey";
 import { Crest, Empty, Face, Flag, Rating } from "./parts";
 import { corners, skillNames, skillsOf } from "./skills";
 import { Fit } from "./Fit";
@@ -66,19 +64,9 @@ export const placeText = (l: League, p: Player) =>
     pool: `${l.season + 1} draft prospect`,
     retired: "Retired",
   })[p.status];
-/** The photo or drawn face, or the sweater of a real player without a photo */
+/** The photo or drawn face, or a generic silhouette when no image is available */
 export function Portrait({ l, p, size }: { l: League; p: Player; size: number }) {
-  const club = playingTeam(l, p);
-  return (
-    <Face l={l} p={p} size={size}>
-      <Jersey
-        name={p.name}
-        number={p.number}
-        field={club?.field ?? "#3a3a40"}
-        trim={club?.trim ?? "#a8a8b0"}
-      />
-    </Face>
-  );
+  return <Face l={l} p={p} size={size} />;
 }
 /** Overall and potential as the user may know them. A prospect only has what the scouts think. */
 export function known(l: League, p: Player) {

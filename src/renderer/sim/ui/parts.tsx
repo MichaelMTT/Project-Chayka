@@ -1,3 +1,4 @@
+import { UserRound } from "lucide-react";
 import { pageLabel, tabLabel } from "./labels.mts";
 import { bands } from "../franchise/scale.mts";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -92,16 +93,35 @@ export function Face({
     open = useFranchise((s) => s.league),
     l = given ?? open;
   const drawn = l && portraitOf(l, p, game);
+  const fallback = children ?? <MissingFace size={size} />;
   return (
     <Picture file={art ? faceOf(art, p) : undefined} size={size} className="fx-face" eager={eager}>
       {drawn ? (
         <DrawnFace of={drawn} size={eager ? 64 : size} eager={eager}>
-          {children}
+          {fallback}
         </DrawnFace>
       ) : (
-        children
+        fallback
       )}
     </Picture>
+  );
+}
+function MissingFace({ size }: { size: number }) {
+  return (
+    <span
+      className="fx-face fx-noface"
+      aria-hidden="true"
+      style={{
+        display: "inline-grid",
+        placeItems: "center",
+        width: size,
+        height: size,
+        maxWidth: "100%",
+        maxHeight: "100%",
+      }}
+    >
+      <UserRound size={size * 0.62} />
+    </span>
   );
 }
 /** Whether there is a photo or a drawn face */
@@ -134,7 +154,13 @@ export function StaffFace({
         : coachFace(coaches, s);
   return (
     <Picture file={file || undefined} size={size} className="fx-face">
-      {drawn && <DrawnFace of={drawn} size={size} />}
+      {drawn ? (
+        <DrawnFace of={drawn} size={size}>
+          <MissingFace size={size} />
+        </DrawnFace>
+      ) : (
+        <MissingFace size={size} />
+      )}
     </Picture>
   );
 }

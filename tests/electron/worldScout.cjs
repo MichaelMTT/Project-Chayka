@@ -89,6 +89,9 @@ async function main() {
         JSON.stringify(name) +
         ');await press("Players");(await until(()=>document.querySelector("tr[data-row] button.fx-name"))).click();await until(()=>document.querySelector("[data-world-scout]"));return document.querySelector(".fx-card h1").innerText',
     );
+    await run(
+      'await until(()=>[...document.querySelectorAll(".fx-card-art img.fx-face, .fx-card-art .fx-noface svg")].some(e=>e.getBoundingClientRect().width>0 && (e.tagName!=="IMG" || e.naturalWidth>0)))',
+    );
     console.log("profile", name);
     await run('await press("Add to watchlist");await until(()=>button("Remove from watchlist"))');
     if (name === "SHL") await shot("sweden-follow");
