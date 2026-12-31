@@ -78,3 +78,25 @@ test("the choice is saved, checked, and left out of older careers", () => {
   for (const bad of [[], "all", { x: "off" }, { x: 1 }, null])
     assert.throws(() => checkLeague({ ...career(), database: bad }), /choice of leagues/);
 });
+
+test("the league selection and calendar survive both pre-camp and camp upgrades", () => {
+  const { startPreseason } = at("preseason");
+  for (const schema of [16, 17]) {
+    for (const selection of [undefined, d.preset(list, "Small")]) {
+      const original = career(selection);
+      const expected = JSON.parse(
+        JSON.stringify(schema === 16 ? original : startPreseason(original)),
+      );
+      const saved = structuredClone(expected);
+      saved.schema = schema;
+      const first = checkLeague(saved);
+      assert.equal(first.schema, 18);
+      assert.deepEqual(JSON.parse(JSON.stringify(first)), expected);
+      assert.deepEqual(checkLeague(JSON.parse(JSON.stringify(first))), first);
+      assert.throws(
+        () => checkLeague({ ...saved, schema, database: { x: "corrupt" } }),
+        /choice of leagues/,
+      );
+    }
+  }
+});

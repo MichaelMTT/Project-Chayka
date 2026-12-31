@@ -1,5 +1,5 @@
 // Hockey World in the built game, with a local roster folder and optionally a directory pack.
-// electron tests/electron/hockeyWorld.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database]
+// electron tests/electron/hockeyWorld.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database|keyboard]
 // Without the last one it runs every part. They do not depend on each other.
 // Screenshots can show third-party artwork. Keep them out of the repository.
 const { app, BrowserWindow, ipcMain } = require("electron");
@@ -56,6 +56,7 @@ async function main() {
   await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
   await run(helpers);
   const part = process.argv[5];
+  if (part === "keyboard") return keyboard();
   if (part === "prospects") return prospects();
   if (part === "database") return database();
   await run(
@@ -72,6 +73,54 @@ async function main() {
   if (!part) await prospects();
   assert.deepEqual(errors, []);
   console.log("Hockey World passed. Screenshots", out);
+
+  // Follow the real tab order, including the optional database step. Never focus a target by script.
+  async function keyboard() {
+    const key = async (keyCode, reverse = false) => {
+      for (const type of ["keyDown", "keyUp"])
+        win.webContents.sendInputEvent({ type, keyCode, modifiers: reverse ? ["shift"] : [] });
+      await run(keyCode === "Tab" ? "await wait(15)" : "await wait(240)");
+    };
+    async function choose(label, reverse = false) {
+      for (let i = 0; i < 120; i++) {
+        const name = await run(
+          'const b=document.activeElement;return b.tagName==="BUTTON"?(b.querySelector("b")??b).textContent.trim():null',
+        );
+        if (name === label) {
+          assert(
+            await run(
+              "const b=document.activeElement.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth",
+            ),
+            label + " is outside the visible area",
+          );
+          await key("Space");
+          return;
+        }
+        await key("Tab", reverse);
+      }
+      throw Error(
+        "Keyboard could not reach " +
+          label +
+          ": " +
+          (await run(
+            "return [document.activeElement.outerHTML.slice(0,120),document.body.innerText.slice(0,220)]",
+          )),
+      );
+    }
+    win.setContentSize(1024, 768);
+    win.webContents.setZoomFactor(1.25);
+    await run('await until(()=>button("New career")&&Math.abs(innerWidth-819.2)<2)');
+    await choose("New career");
+    await choose("Next");
+    await run('await until(()=>document.querySelector(".db-leagues"))');
+    await choose("Small");
+    assert.equal(await run('return document.querySelector(".db-sum strong").textContent'), "Small");
+    await choose("Start career", true);
+    await run('await until(()=>button("League"));await wait(500)');
+    assert.equal(await run('return document.querySelector("time").dateTime'), "2026-09-16");
+    assert.deepEqual(errors, []);
+    console.log("Keyboard-only new career reached training camp at 1024x768, 125%");
+  }
 
   // The choice of leagues before a career, and again inside it.
   async function database() {
@@ -151,6 +200,23 @@ async function main() {
     );
     await snap("database-manage");
     assert.deepEqual(await run("return loose()"), []);
+    win.setContentSize(1024, 768);
+    for (const zoom of [1, 1.25]) {
+      win.webContents.setZoomFactor(zoom);
+      await run("await until(()=>Math.abs(innerWidth-" + 1024 / zoom + ")<2);await wait(300)");
+      await snap("database-manage-1024-" + zoom);
+      assert.deepEqual(
+        await run(
+          'return loose().concat([...document.querySelectorAll(".db-depth")].filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>e.closest("td").getBoundingClientRect().right+1).slice(0,2).map(e=>e.getAttribute("aria-label")))',
+        ),
+        [],
+      );
+      assert(
+        await run(
+          'return ["Save leagues","Cancel"].every(label=>{const b=button(label).getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth})',
+        ),
+      );
+    }
     assert.deepEqual(errors, []);
     console.log("Database passed", chosen.length, "then", after.length);
   }
