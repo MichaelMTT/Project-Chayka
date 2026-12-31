@@ -1,8 +1,33 @@
+import { fillLocalPhotos } from "../franchise/localPhotos.mts";
+import { parseCsv } from "../franchise/importer.mts";
 import { create } from "zustand";
 import { artFrom, type Art, type Tables } from "../franchise/art.mts";
 import { coachFaces } from "./coaches.mts";
 
-type Folder = { name: string; tables: Tables };
+type Folder = {
+  name: string;
+  tables: Tables & { leagues?: string; portraits?: string };
+  warning?: string;
+};
+function leagueMarks(csv?: string) {
+  const [head = [], ...rows] = csv ? parseCsv(csv) : [];
+  const id = head.indexOf("key"),
+    file = head.indexOf("logo_file");
+  const result = new Map<string, string>();
+  for (const r of rows) {
+    const key = r[id]?.trim().toUpperCase(),
+      name = r[file];
+    if (
+      key &&
+      !result.has(key) &&
+      name &&
+      /^logos\/leagues\/[^\\:]+\.(png|jpe?g)$/i.test(name) &&
+      !name.split("/").includes("..")
+    )
+      result.set(key, name);
+  }
+  return result;
+}
 type Bridge = {
   read: () => Promise<Folder | null>;
   choose: () => Promise<Folder | null>;
@@ -18,17 +43,23 @@ export const useArt = create<{
   background?: Pick<Tables, "players" | "teams">;
   /** Photos of head coaches */
   coaches: Map<string, string>;
+  warning: string;
+  leagues: Map<string, string>;
   name: string;
   turn: number;
 }>(() => ({
   art: null,
   coaches: new Map(),
+  warning: "",
+  leagues: new Map(),
   name: "",
   turn: 0,
 }));
 const show = (f: Folder | null) =>
   useArt.setState((s) => ({
-    art: f && artFrom(f.tables),
+    art: f?.name ? fillLocalPhotos(artFrom(f.tables), f.tables) : null,
+    warning: f?.warning ?? "",
+    leagues: leagueMarks(f?.tables.leagues),
     background:
       f?.tables.players && f.tables.teams
         ? { players: f.tables.players, teams: f.tables.teams }

@@ -235,3 +235,22 @@
   line-height: 1.45;
   margin: 0;
 }
+
+.roster-setup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid #6685a34d;
+  line-height: 1.4;
+}
+.roster-setup > div {
+  flex: 1 1 16rem;
+}
+.roster-setup strong {
+  color: #e9bc66;
+}
+.roster-setup .fx-muted {
+  margin-top: 0.2rem;
+}

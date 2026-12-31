@@ -58,7 +58,8 @@ function prune(parent, dir, current, shortcut) {
     const old = path.join(parent, item.name);
     try {
       if (!fs.existsSync(old) || fingerprint(old) !== item.hash) continue;
-      if (keep.length === 1) {
+      // Never prune a legacy installation containing user artwork, even if it was bundled.
+      if (keep.length === 1 || fs.existsSync(path.join(old, "Chayka Assets"))) {
         keep.push(item);
         continue;
       }

@@ -4,35 +4,61 @@ const fs = require("node:fs"),
   path = require("node:path");
 
 const scheme = "chayka-art";
-const tables = ["clubs", "teams", "players", "nations", "coaches", "ratings"];
+const tables = [
+  "clubs",
+  "teams",
+  "players",
+  "nations",
+  "coaches",
+  "ratings",
+  "leagues",
+  "portraits",
+];
 // Has to run before the app is ready.
 protocol.registerSchemesAsPrivileged([{ scheme, privileges: { standard: true, secure: true } }]);
 
 const setting = () => path.join(app.getPath("userData"), "art.json");
 let folder = null;
+let warning = "";
 const pictures = new Map();
 function use(dir) {
   folder = dir && fs.realpathSync(dir);
   pictures.clear();
 }
 /** The path of a file inside the folder, or null. Links that lead out of it do not count. */
-function inside(name) {
+function inside(name, root = folder) {
   try {
-    const file = fs.realpathSync(path.join(folder, name));
-    const rel = path.relative(folder, file);
+    const file = fs.realpathSync(path.join(root, name));
+    const rel = path.relative(root, file);
     return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? file : null;
   } catch {
     return null;
   }
 }
 function read() {
-  if (!folder) return null;
+  if (!folder) return warning ? { name: "", tables: {}, warning } : null;
   const out = {};
   for (const t of tables) {
     const file = inside(`data/${t}.csv`);
-    if (file && fs.statSync(file).size < 2e7) out[t] = fs.readFileSync(file, "utf8");
+    try {
+      if (file && fs.statSync(file).isFile() && fs.statSync(file).size < 2e7)
+        out[t] = fs.readFileSync(file, "utf8");
+    } catch {
+      warning = "Some local tables could not be read. Check the folder and permissions.";
+    }
   }
-  return { name: path.basename(folder), tables: out };
+  return {
+    name: path.basename(folder),
+    tables: out,
+    warning: [
+      warning,
+      managedArt(folder)
+        ? "This folder is inside a versioned installation. Keep a separate copy and choose it for future updates."
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
 }
 async function picture(url) {
   const { pathname, searchParams } = new URL(url);
@@ -53,20 +79,97 @@ async function picture(url) {
 }
 
 exports.scheme = scheme;
-exports.start = (win) => {
+const managed = (base) =>
+  /^build-(?:[a-zA-Z0-9]{6}|[a-f0-9]{10})$/.test(path.basename(base)) &&
+  path.basename(path.dirname(base)) === "Project Chayka";
+const managedArt = (file) => managed(path.dirname(file));
+// Probe only the known index files. Ignore empty exports, directories and paths escaping the pack.
+const columns = {
+  clubs: "nickname",
+  teams: "name",
+  players: "birth_date",
+  coaches: "last_name",
+  ratings: "game_id",
+  nations: "nation",
+  leagues: "key",
+  portraits: "source_id",
+};
+function hasIndex(dir) {
+  if (!dir || typeof dir !== "string" || !path.isAbsolute(dir)) return false;
   try {
-    use(JSON.parse(fs.readFileSync(setting(), "utf8")).folder);
+    const root = fs.realpathSync(dir);
+    return tables.some((t) => {
+      const file = inside("data/" + t + ".csv", root);
+      if (!file) return false;
+      const stat = fs.statSync(file);
+      if (!stat.isFile() || stat.size >= 2e7) return false;
+      const fd = fs.openSync(file, "r");
+      try {
+        const buffer = Buffer.alloc(8192);
+        const [header, ...rows] = buffer
+          .subarray(0, fs.readSync(fd, buffer))
+          .toString("utf8")
+          .replace(/^\uFEFF/, "")
+          .split(/\r?\n/);
+        return (
+          header.split(",").some((c) => c.replaceAll('"', "").trim() === columns[t]) &&
+          rows.some((r) => r.trim())
+        );
+      } finally {
+        fs.closeSync(fd);
+      }
+    });
   } catch {
-    const base = app.isPackaged ? path.dirname(process.execPath) : app.getAppPath();
-    // A local development build in release/Chayka-Local shares the project's art.
-    const projectBuild =
-      path.basename(base) === "Chayka-Local" && path.basename(path.dirname(base)) === "release";
-    const adjacent = path.join(base, "Chayka Assets");
-    const local =
-      projectBuild && !fs.existsSync(adjacent)
-        ? path.resolve(base, "../../Chayka Assets")
-        : adjacent;
-    if (fs.existsSync(path.join(local, "data", "clubs.csv"))) use(local);
+    return false;
+  }
+}
+function discover(base, profile) {
+  let saved;
+  try {
+    saved = JSON.parse(fs.readFileSync(path.join(profile, "art.json"), "utf8")).folder;
+  } catch (e) {
+    if (e.code !== "ENOENT") warning = "Your saved folder setting could not be read.";
+  }
+  if (saved === null) return null;
+  if (hasIndex(saved)) return saved;
+  if (saved !== undefined)
+    warning =
+      "The saved folder is missing or incomplete. Check the roster source before starting a career.";
+  const parent = path.dirname(base);
+  const candidates = [path.join(profile, "Chayka Assets")];
+  if (managed(base)) candidates.push(path.join(parent, "Chayka Assets"));
+  candidates.push(path.join(base, "Chayka Assets"));
+  if (path.basename(base) === "Chayka-Local" && path.basename(parent) === "release")
+    candidates.push(path.resolve(base, "../../Chayka Assets"));
+  const found = candidates.find(hasIndex);
+  if (found) return found;
+  // beta.39 could find art beside its executable without saving a preference.
+  if (managed(base)) {
+    try {
+      const packs = fs
+        .readdirSync(parent, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => path.join(parent, e.name))
+        .filter(
+          (b) => b !== base && managed(b) && fs.existsSync(path.join(b, "Project Chayka.exe")),
+        )
+        .map((b) => path.join(b, "Chayka Assets"))
+        .filter(hasIndex);
+      if (packs.length === 1) return packs[0];
+      if (packs.length > 1)
+        warning = "Multiple earlier artwork folders were found. Choose the one you want.";
+    } catch {
+      warning = "Earlier artwork folders could not be checked.";
+    }
+  }
+  return null;
+}
+exports.start = (win) => {
+  const base = app.isPackaged ? path.dirname(process.execPath) : app.getAppPath();
+  try {
+    use(discover(base, app.getPath("userData")));
+  } catch {
+    warning = "The artwork folder is no longer available.";
   }
   protocol.handle(scheme, async (r) => {
     const body = await picture(r.url).catch(() => null);
@@ -81,12 +184,21 @@ exports.start = (win) => {
       properties: ["openDirectory"],
     });
     if (r.canceled) return null;
-    use(r.filePaths[0]);
-    fs.writeFileSync(setting(), JSON.stringify({ folder }));
+    const root = r.filePaths[0];
+    const selected = hasIndex(root) ? root : path.join(root, "Chayka Assets");
+    if (!hasIndex(selected))
+      throw Error(
+        "Choose Chayka Assets or its parent. The data directory needs at least one readable CSV table with records.",
+      );
+    const canonical = fs.realpathSync(selected);
+    fs.writeFileSync(setting(), JSON.stringify({ folder: canonical }));
+    use(canonical);
+    warning = "";
     return read();
   });
   ipcMain.handle("art:forget", () => {
-    use(null);
     fs.writeFileSync(setting(), JSON.stringify({ folder: null }));
+    use(null);
+    warning = "";
   });
 };

@@ -32,7 +32,7 @@ const fits = (l: League, p: Post, kind: Kind) =>
     : kind === "Memes"
       ? !!p.meme || p.who.kind === "Memes" || p.graphic?.kind === "wall"
       : kind === "Hot takes"
-        ? p.who.kind === "Bait"
+        ? p.id.startsWith("bait-")
         : p.who.kind === "Insider");
 
 export function Social({ l }: { l: League }) {

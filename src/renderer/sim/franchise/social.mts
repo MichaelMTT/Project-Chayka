@@ -1309,7 +1309,7 @@ function bait(
     ...take,
     id: "bait-" + date,
     date,
-    who: dump,
+    who: [dump, botcher, tictacs][nth % 3],
     weight: 6,
     about: { kind: "page", page: "League", tab: "Standings" },
   });

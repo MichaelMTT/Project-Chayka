@@ -12,7 +12,8 @@ import { otherColumns } from "../franchise/eras.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
 import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
-import { Crest, Pick, Tabs } from "../ui/parts";
+import { useArt } from "../ui/art";
+import { Picture, Crest, Pick, Tabs } from "../ui/parts";
 import { openClub, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
 import { tabsAt, tabsOf } from "../ui/pages.mts";
 import { Table, type Col } from "../ui/Table";
@@ -25,11 +26,23 @@ import { SeriesPage } from "./SeriesPage";
 
 export function LeaguePage({ l }: { l: League }) {
   const tabs = tabsAt(tabsOf.League, l.level);
+  const mark = useArt((s) =>
+    s.leagues.get(l.level === "AHL" ? "AHL" : l.config.name.toUpperCase()),
+  );
   const [tab, setTab] = useTab("League", tabs);
   return (
     <main className="work fx-page">
       <Top
-        title={l.config.name}
+        title={
+          <>
+            {mark && (
+              <Picture size={28} className="fx-crest" file={mark}>
+                {null}
+              </Picture>
+            )}{" "}
+            {l.config.name}
+          </>
+        }
         tabs={<Tabs label="League" list={tabs} value={tab} onChange={setTab} />}
       />
       {tab === "Standings" && <Standings l={l} />}

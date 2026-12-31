@@ -209,7 +209,7 @@ module.exports.play = async (win) => {
     `const team=()=>document.querySelector(".club-wire strong").textContent, club=team();
      const level=async n=>{document.querySelectorAll(".fx-level button")[n].click();await wait(250)};
      const spots=()=>[...document.querySelectorAll(".le-spot")];
-     const lineup=()=>spots().map(el=>el.innerText).join("|");
+     const lineup=()=>spots().map(el=>el.closest(".lineup-card").innerText).join("|");
      const tactic=()=>document.querySelector(".mx-tactics select");
      await press("Lines & Systems");await press("Systems");const nhlTactic=tactic().value;
      await press("Lines");const nhlLines=lineup();
@@ -224,9 +224,9 @@ module.exports.play = async (win) => {
      await press("Cancel");
      if(lineup()!==nhlLines||document.activeElement.textContent!=="Lineup presets")throw Error("Closing a preview changed lines or lost focus");
      await checkLock("Lock");
-     if(!spots()[1].hasAttribute("data-locked"))throw Error("NHL slot not locked");
+     if(!spots()[1].closest(".lineup-card").hasAttribute("data-locked"))throw Error("NHL slot not locked");
      await level(1);
-     if(spots().some(s=>s.hasAttribute("data-locked")))throw Error("NHL lock leaked into the AHL");
+     if(spots().some(s=>s.closest(".lineup-card").hasAttribute("data-locked")))throw Error("NHL lock leaked into the AHL");
      await level(0);await checkLock("Unlock");
      if(lineup()!==nhlLines)throw Error("Unlock changed the lineup");
      await level(1); const farm=team();
@@ -278,14 +278,14 @@ module.exports.play = async (win) => {
      for(const [tab,count,choices] of [["Penalty kill",8,4],["Power play",10,3]]){
        await press(tab);
        const system=document.querySelector(".unit-settings select");
-       if(!system||system.options.length!==choices||document.querySelectorAll(".unit-ice canvas").length!==2)throw Error(tab+" units missing");
+       if(!system||system.options.length!==choices||document.querySelectorAll(".unit-ice > canvas").length!==2||document.querySelectorAll(".unit-face :is(canvas, img)").length!==count)throw Error(tab+" units missing");
        const people=()=>slots().map(b=>b.ariaLabel).join("|"), original=people();
        const order=Array.from(system.options,o=>o.value), first=system.value, shapes=new Set();
        for(const value of [...order.filter(v=>v!==first),first]){
          system.value=value;system.dispatchEvent(new Event("change",{bubbles:true}));await wait(90);
-         if(slots().length!==count||people()!==original||slots().some(b=>!b.ariaLabel||!b.querySelector(".unit-surname")?.textContent||!b.style.top||!b.style.left))
+         if(slots().length!==count||people()!==original||slots().some(b=>!b.ariaLabel||!b.closest(".unit-skater")?.querySelector("button.unit-surname")?.textContent||!b.parentElement.style.top||!b.parentElement.style.left))
            throw Error(tab+" lost a skater on "+value);
-         shapes.add(slots().map(b=>b.style.left+","+b.style.top).join("|"));
+         shapes.add(slots().map(b=>b.parentElement.style.left+","+b.parentElement.style.top).join("|"));
        }
        if(shapes.size!==choices)throw Error(tab+" failed to reposition skaters");
        slots()[0].click();await wait(100);await press("Cancel");
@@ -294,7 +294,12 @@ module.exports.play = async (win) => {
        if(people()!==original)throw Error(tab+" list differs from rink");
        if(count===8)await press("Rink view");
      }
-     if(slots().length!==10||slots().some(el=>{const name=el.querySelector(".lineup-player-name");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
+     if(slots().length!==10||slots().some(el=>{const name=el.closest(".lineup-card")?.querySelector("button.lineup-player-name");return !name||name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1}))throw Error("Power play names do not fit");
+     const units=()=>slots().map(el=>el.closest(".lineup-card").querySelector(".lineup-player-name").textContent);
+     const names=units();slots()[0].click();await wait(80);slots()[5].click();await wait(170);
+     if(units()[0]!==names[5]||units()[5]!==names[0])throw Error("Power-play point swap did not cross units");
+     slots()[0].click();await wait(80);slots()[5].click();await wait(170);
+     if(units().join("|")!==names.join("|"))throw Error("Power-play swap not reversible");
      await press("Even strength");
      await press("Trades");
      for (let side of [0,1]) for (let j of [0,1,2,3,-1,-2,-3,-4]) {

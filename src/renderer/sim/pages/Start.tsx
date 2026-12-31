@@ -1,3 +1,4 @@
+import { RosterSetup } from "../ui/ArtFolder";
 import { Trophy, Plus, Settings, Upload, Play } from "lucide-react";
 import { CareerHub } from "./CareerHub";
 import "./careerMenu.css";
@@ -228,6 +229,7 @@ export function Start() {
       </Top>
       <Grid cols="minmax(0,1.9fr) minmax(18rem,1fr)">
         <Panel title="Saved careers">
+          <RosterSetup />
           {saved && !saved.length && (
             <div className="gm-welcome">
               <svg
@@ -790,6 +792,7 @@ function Create({
                         }
                       />
                     )}
+                    {!data && !looks && canUseArt && <RosterSetup />}
                     {!data && looks && (
                       <label className="fx-check">
                         <input
@@ -814,7 +817,9 @@ function Create({
                         ? `${data.file.name}: ${data.file.clubs.length} teams, ${data.file.players.length} players`
                         : teams
                           ? teams.length === 32 &&
-                            teams.every((t) => t.current) &&
+                            teams.every((t) => t.current?.length) &&
+                            config.nhlRules &&
+                            config.clubIdentity &&
                             config.startYear === 2026
                             ? "NHL and AHL · Dec 27, 2026. PuckPedia cap hits and verified extensions where available. Opening cap gaps are team estimates. Missing deals, clauses and unrated players are simulated."
                             : `NHL, ${teams.length} teams, ${teams.reduce((sum, t) => sum + t.players.length, 0)} players. ${ratingSummary(teams)}. Contracts and extra depth players are simulated.`
