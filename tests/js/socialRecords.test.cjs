@@ -45,6 +45,7 @@ test("one confirmed Social post preserves distinct records and the career thresh
   const { l, p, rival, other, game, event } = fixture(x);
   const g = game("source-game");
   l.schedule = [g];
+  other.name = p.name = "Alex Namesake";
   const text = other.name + " set a regular-season league record with 45 saves.";
   const clubText = p.name + " set a club record with 5 points in a game.";
   l.recordBook = {
@@ -67,6 +68,13 @@ test("one confirmed Social post preserves distinct records and the career thresh
   assert.equal(post.who.kind, "League");
   assert.deepEqual(post.clubs, [rival, l.user]);
   assert.equal(post.text, text + " " + l.recordBook.events[0].text + " " + clubText);
+  const { socialMentions } = await import(f + "socialMentions.mts");
+  assert.deepEqual(
+    socialMentions(l)(post.text, post.clubs, post.mentions)
+      .filter((part) => part.target?.kind === "player")
+      .map((part) => part.target.id),
+    [other.id, p.id, p.id],
+  );
   assert.equal(post.replies[0].who.handle, "@TicketDrawer");
   assert.equal(post.rumour, undefined);
   assert.deepEqual(recordsIn(x, JSON.parse(before)), [post]);
