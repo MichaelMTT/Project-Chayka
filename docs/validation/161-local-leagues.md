@@ -2,7 +2,7 @@
 
 ## Two sources
 
-- In League → Other leagues → Prospect leagues, choose **View local leagues** after selecting a local folder in Settings. The extra view reads the existing player and team tables on demand. It is read-only. A missing folder leaves the existing prospect leagues available.
+- Select a local folder in Settings, then open League → Hockey World. The extra view reads the existing player and team tables on demand. It is read-only. A missing folder leaves the existing prospect leagues available.
 - The junior and college panel on career player profiles uses current and archived career lines. Unsigned picks keep their existing identity, rights and club links. A similar name in the folder cannot override them.
 
 ## Local input and simulation

@@ -70,7 +70,7 @@ The [name map](../../src/renderer/sim/franchise/realLeagues.mts) records all 69 
 
 ### What the game shows
 
-New career with the supplied pack opens NHL. Switch to AHL for affiliate standings. Under League → Other leagues → Local leagues, the Local league menu shows OHL, WHL, QMJHL, SHL, Liiga, HockeyAllsvenskan, DEL, Extraliga ledniho hokeje, ICE Hockey League, National League, ECHL and PWHL. National League here refers to Switzerland. World juniors (simulation) is a separate existing six-nation game event. It does not reproduce the official ten-team 2027 field.
+New career with the supplied pack opens NHL. Switch to AHL for affiliate standings. Under League → Hockey World, the directory shows OHL, WHL, QMJHL, SHL, Liiga, HockeyAllsvenskan, DEL, Extraliga ledniho hokeje, ICE Hockey League, National League, ECHL and PWHL. National League here refers to Switzerland. World juniors (simulation) is a separate existing six-nation game event. It does not reproduce the official ten-team 2027 field.
 
 The browser labels results as simulated and the local snapshot as read-only. Coverage reports the number with all recognized clubs, warns that rosters can be incomplete or out of date, and lists NCAA, USHL and Mestis under missing clubs or rosters on this pack. A recognized club requires a usable player listing. These checks establish club coverage, not complete dressed lineups or a season-specific rulebook. Placeholder teammates may fill vacancies in the separate local simulation. No player is assigned to a real team from nationality or a similar name. The three missing competitions require complete recognized club sets with local roster rows. A scoring list alone is insufficient evidence of full NCAA membership.
 

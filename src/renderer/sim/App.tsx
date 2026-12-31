@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowLeftRight,
+  ArrowRight,
   Bell,
   Building2,
   CalendarDays,
@@ -67,6 +68,7 @@ import { Crest, Rating } from "./ui/parts";
 import {
   askFirst,
   back,
+  forward,
   closeMatch,
   finishGame,
   go,
@@ -140,6 +142,7 @@ export function App() {
     open,
     busy,
     trail,
+    ahead,
     recap,
     moment,
   } = useFranchise();
@@ -166,17 +169,22 @@ export function App() {
     return () => clearTimeout(t);
   }, [note, error]);
   useEffect(() => {
-    if (!trail.length || ask || busy || open || moment) return;
+    if ((!trail.length && !ahead.length) || ask || busy || open || moment) return;
     const previous = (event: MouseEvent | KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (
+      const pressed = (key: string, button: number) =>
         "key" in event
-          ? !(event.altKey && event.key === "ArrowLeft" && !event.repeat)
-          : event.button !== 3
-      )
-        return;
+          ? event.altKey && event.key === key && !event.repeat
+          : event.button === button;
+      const step =
+        trail.length && pressed("ArrowLeft", 3)
+          ? back
+          : ahead.length && pressed("ArrowRight", 4)
+            ? forward
+            : null;
+      if (!step) return;
       event.preventDefault();
-      back();
+      step();
     };
     window.addEventListener("keydown", previous);
     window.addEventListener("auxclick", previous);
@@ -184,7 +192,7 @@ export function App() {
       window.removeEventListener("keydown", previous);
       window.removeEventListener("auxclick", previous);
     };
-  }, [trail, ask, busy, open, moment]);
+  }, [trail, ahead, ask, busy, open, moment]);
   const returningFromReplay = useRef(false);
   useEffect(() => {
     if (open) {
@@ -316,7 +324,8 @@ const placeOf = (l: League, to: ReturnType<typeof useFranchise.getState>["trail"
 const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
 function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeave: () => void }) {
-  const { page, player, game, busy, open, trail, moment, saveStatus, recap } = useFranchise();
+  const { page, player, game, busy, open, trail, ahead, moment, saveStatus, recap } =
+    useFranchise();
   const previous = trail.at(-1);
   const backTitle = l && previous ? "Back to " + placeOf(l, previous) : "Back";
 
@@ -391,6 +400,18 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
             <ArrowLeft size={18} aria-hidden="true" />
             {!player && !game && <span>Back</span>}
           </button>
+          {ahead.length > 0 && (
+            <button
+              className="fx-history fx-forward"
+              onClick={forward}
+              title="Forward (Alt+Right)"
+              aria-keyshortcuts="Alt+ArrowRight"
+              aria-label="Forward"
+              disabled={!!busy || !!moment}
+            >
+              <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          )}
           <button
             className="club-wire"
             title={clubName(club)}

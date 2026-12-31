@@ -630,47 +630,6 @@
   }
 }
 
-/* Keep every local league stat in view without shrinking text as the roster changes. */
-#root .fx-sheet[aria-label="Local league players"] {
-  container: league-players / inline-size;
-}
-@container league-players (max-width: 52rem) {
-  #root .fx-sheet {
-    table {
-      table-layout: fixed;
-      width: 100%;
-    }
-    :is(th, td) {
-      padding-inline: 0.18rem;
-    }
-    th:not([data-text]) {
-      width: 2.45rem;
-    }
-    th:is([data-col="w"], [data-col="g"], [data-col="a"]) {
-      width: 2.1rem;
-    }
-    th[data-col="sa"] {
-      width: 2.85rem;
-    }
-    button.sort {
-      gap: 0.1rem;
-    }
-    th:last-child {
-      width: 3.25rem;
-    }
-    td[data-text],
-    .fx-name {
-      white-space: normal;
-      overflow-wrap: anywhere;
-      line-height: 1.15;
-      text-wrap: pretty;
-    }
-    .fx-name {
-      max-width: 100%;
-    }
-  }
-}
-
 /* Keep long club names inside the standings rail at minimum window size. */
 #root [aria-label="Local standings"] td[data-text] {
   overflow-wrap: anywhere;

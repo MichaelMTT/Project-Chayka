@@ -109,6 +109,7 @@ async function test() {
  window.until=async f=>{for(let i=0;i<200;i++){if(f())return;await wait(50)}throw Error(document.body.innerText.slice(-760))};
  window.button=t=>[...document.querySelectorAll("button")].find(b=>b.offsetParent&&b.textContent.trim()===t);
  window.press=async t=>{await until(()=>button(t));button(t).click();await wait(120)};
+ window.openLeague=async t=>{const row=[...document.querySelectorAll(".fx-leagues tr[data-league]")].find(r=>r.querySelector("button").innerText.trim().endsWith(t));if(!row)throw Error("No "+t);row.querySelector("button").click();await until(()=>document.querySelector('[aria-label="'+t+' standings"]'))};
  await until(()=>button("Continue")||document.body.innerText.includes("No careers yet"))`);
   }
   const { createLeague, defaultConfig } =
@@ -171,16 +172,16 @@ async function test() {
   async function open() {
     await load();
     await run(
-      'await press("Continue");await press("League");await press("Other leagues");await press("View local leagues");await until(()=>document.querySelector(\'[aria-label="Local standings"]\'));await document.fonts.ready;await wait(280)',
+      'await press("Continue");await press("League");await press("Hockey World");if(!document.querySelector(".fx-leagues"))await press("Hockey World");await openLeague("OHL");await document.fonts.ready;await wait(280)',
     );
   }
   await open();
   const table = () =>
-    run("return document.querySelector('[aria-label=\"Local standings\"]').innerText");
+    run("return document.querySelector('.fx-worldhome [aria-label$=\" standings\"]').innerText");
   const first = await table();
   assert.ok(first.includes("Ashbridge Owls"));
   await run(
-    `const name=document.querySelector("tr[data-row] button.fx-name");name.focus();name.click();await wait(180)`,
+    `await press("Players");const name=document.querySelector("tr[data-row] button.fx-name");name.focus();name.click();await until(()=>document.querySelector(".fx-worldnumbers"));await press("OHL");await press("Players")`,
   );
   for (const [width, height] of [
     [1440, 900],
@@ -206,13 +207,10 @@ async function test() {
     `const c=document.querySelector('select[data-key="team"]');if(!c)throw Error('No club picker');c.value=c.options[1].value;c.dispatchEvent(new Event('change',{bubbles:true}));await wait(200);return document.querySelectorAll("tr[data-row]").length`,
   );
   assert.equal(count, 2);
-  await run(
-    `const pick=[...document.querySelectorAll('select')].find(s=>s.value==='OHL');pick.value='SHL';pick.dispatchEvent(new Event('change',{bubbles:true}));await wait(200)`,
-  );
+  await run(`await press("Overview");await press("Hockey World");await openLeague("SHL")`);
   assert.ok((await table()).includes("Westwind Foxes"));
   await open();
   assert.equal(await table(), first);
-  await run('await press("Back to prospects")');
   for (const [label, p] of [
     ["unsigned", rights],
     ["prospect", prospect],

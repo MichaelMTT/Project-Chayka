@@ -1,5 +1,13 @@
 # Development status
 
+## Hockey World (branch feat/hockey-world, from local/api-sports-2026 at 2f511c5)
+
+League → Hockey World replaces Other leagues. `franchise/hockeyWorld.mts` is the read-only adapter. `ui/world.tsx` has the shared parts. The pages are `HockeyWorld` (directory and routing), `WorldLeague`, `WorldClub`, `WorldPerson` and `DraftedProspects`. `LocalWorld.tsx` keeps the edition warning and source notes. NHL and AHL open their own pages. No provider, importer, engine or save change.
+
+Checked with `tests/js/hockeyWorld.test.cjs` and `tests/electron/hockeyWorld.cjs` (parts navigation, layout, prospects), plus the four older league tests, which now use the new pages. Sizes: 1024×768 to 1920×1080 and 100 to 125% zoom.
+
+Known gaps: single-game scores of the generated prospect leagues are not saved, so only their schedule is shown. Real careers do not track where unsigned picks play. NHL affiliations of outside clubs are not in the data. A physical screen reader was not tried.
+
 ## Local compact leagues check
 
 The supplied career test in `tests/electron/realLeagues.cjs` now checks all 12 local skater and goalie tables after Continue at 1024 x 768 and 125% zoom. It also checks the OHL standings at 940 x 640. These passed with disposable profiles. Long names wrap in `src/renderer/sim/game.css`. Rerun the check on the integrated build with the optional league pack disabled, then test the expanded view separately. No release or save migration is part of this change.

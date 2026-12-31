@@ -14,12 +14,11 @@ import { clubCol, ClubCell, goalieCols, nameCol, skaterCols } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { useArt } from "../ui/art";
 import { Picture, Crest, Pick, Tabs } from "../ui/parts";
-import { openClub, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
+import { openClub, openDirectory, openSeries, seriesKey, useFranchise, useTab } from "../ui/store";
 import { tabsAt, tabsOf } from "../ui/pages.mts";
 import { Table, type Col } from "../ui/Table";
 import { Players as ClubPlayers } from "./ClubPlayers";
-import { World } from "./World";
-import { Cup } from "./Cup";
+import { HockeyWorld } from "./HockeyWorld";
 import { Awards } from "./Awards";
 import { History } from "./History";
 import { SeriesPage } from "./SeriesPage";
@@ -30,50 +29,38 @@ export function LeaguePage({ l }: { l: League }) {
     s.leagues.get(l.level === "AHL" ? "AHL" : l.config.name.toUpperCase()),
   );
   const [tab, setTab] = useTab("League", tabs);
+  const world = tab === "Other leagues";
   return (
     <main className="work fx-page">
       <Top
         title={
           <>
-            {mark && (
+            {mark && !world && (
               <Picture size={28} className="fx-crest" file={mark}>
                 {null}
               </Picture>
             )}{" "}
-            {l.config.name}
+            {world ? "Hockey World" : l.config.name}
           </>
         }
-        tabs={<Tabs label="League" list={tabs} value={tab} onChange={setTab} />}
+        tabs={
+          <Tabs
+            label="League"
+            list={tabs}
+            value={tab}
+            // Pressed again, the tab leads from a league or team back to the directory.
+            onChange={(t) => (world && t === tab ? openDirectory() : setTab(t))}
+          />
+        }
       />
       {tab === "Standings" && <Standings l={l} />}
       {tab === "Transactions" && <Log l={l} />}
       {tab === "Playoffs" && <Playoffs l={l} />}
       {tab === "Awards" && <Awards l={l} />}
-      {tab === "Other leagues" && <OtherLeagues l={l} />}
+      {tab === "Other leagues" && <HockeyWorld l={l} />}
       {tab === "Clubs" && <ClubPlayers l={l} />}
       {tab === "History" && <History l={l} />}
     </main>
-  );
-}
-/** Everything played outside the user's own league */
-function OtherLeagues({ l }: { l: League }) {
-  const [tab, setTab] = useTab("Other leagues", tabsOf["Other leagues"]);
-  return (
-    <div className="fx-fill">
-      <Tabs
-        label="Other leagues"
-        list={tabsOf["Other leagues"]}
-        value={tab}
-        onChange={setTab}
-        names={
-          l.realCompetitions
-            ? { "Prospect leagues": "Local leagues", "World juniors": "World juniors (simulation)" }
-            : undefined
-        }
-      />
-      {tab === "Prospect leagues" && <World l={l} />}
-      {tab === "World juniors" && <Cup l={l} />}
-    </div>
   );
 }
 const cols = (l: League): Col<Row & { rank: number }>[] => [
