@@ -10,7 +10,10 @@ const load = async () => ({
 async function play(x, k, log = []) {
   const l = x.createLeague({ ...x.defaultConfig(), seed: 5 });
   const setup = x.setupFor(l, l.schedule[k]);
-  const s = await x.engine().open(setup, log),
+  return playSetup(x.engine(), setup, log);
+}
+async function playSetup(engine, setup, log = []) {
+  const s = await engine.open(setup, log),
     states = [],
     events = [];
   for (let t = 300, done = false; !done; t += 300) {
@@ -19,6 +22,7 @@ async function play(x, k, log = []) {
     events.push(...b.events);
     ({ done } = b);
   }
+  s.close();
   return [setup, states, events];
 }
 
@@ -74,31 +78,60 @@ test("units are judged only until the lines change", async () => {
   assert.ok(units("away") > 0);
 });
 
-test("recorded tactical responses keep unit evidence and the actual score at the change", async () => {
-  const x = await load();
-  const [setup, states, events] = await play(x, 2);
-  const before = JSON.stringify([setup, events, states]);
-  const units = (ev) =>
-    x.measures(setup, states, ev, "away").filter((m) => ["line", "pair"].includes(m.key));
-  const without = events.filter((e) => e.type !== "coaching");
-  assert.deepEqual(units(events), units(without));
-  assert.ok(units(events).length);
-  const periods = (side, ev) =>
-    x
-      .measures(setup, states, ev, side)
-      .filter((m) => m.key === "period")
-      .map((m) => m.text);
-  const home = periods("home", events),
-    away = periods("away", events);
-  assert.deepEqual(home.slice(0, 2), periods("home", without).slice(0, 2));
-  assert.match(home[2], /Their bench.*1-2-2.*Trailing 0-1.*20:00.*2-1-2 forecheck/);
-  assert.match(away[2], /Your bench.*1-2-2.*Trailing 0-1.*20:00.*2-1-2 forecheck/);
-  assert.doesNotMatch(
-    periods(
-      "home",
-      events.filter((e) => !e.text.includes("forecheck")),
-    )[2],
-    /bench/,
+for (const legacy of [true, false])
+  test(
+    (legacy ? "Frozen 0.32" : "Current") +
+      " tactical responses keep unit evidence and the actual score at the change",
+    async () => {
+      const x = await load();
+      const saved = legacy ? await require("./pre033Inputs.cjs")(5) : null;
+      const [setup, states, events] = saved
+        ? await playSetup(saved.engine, saved.setup)
+        : await play(x, 2);
+      const before = JSON.stringify([setup, events, states]);
+      const units = (ev) =>
+        x.measures(setup, states, ev, "away").filter((m) => ["line", "pair"].includes(m.key));
+      const without = events.filter((e) => e.type !== "coaching");
+      assert.deepEqual(units(events), units(without));
+      assert.ok(units(events).length);
+      const periods = (side, ev) =>
+        x
+          .measures(setup, states, ev, side)
+          .filter((m) => m.key === "period")
+          .map((m) => m.text);
+      const home = periods("home", events),
+        away = periods("away", events);
+      assert.deepEqual(home.slice(0, 2), periods("home", without).slice(0, 2));
+      const change = events.find(
+        (e) =>
+          e.period === 3 &&
+          e.side === "away" &&
+          e.type === "coaching" &&
+          e.text.includes("2-1-2 forecheck"),
+      );
+      assert.equal(change.clock, 1200);
+      const goals = ["home", "away"].map(
+        (side) => events.filter((e) => e.type === "goal" && e.side === side && e.period < 3).length,
+      );
+      assert.deepEqual(change.score, goals);
+      assert.ok(goals[1] < goals[0]);
+      if (legacy) assert.deepEqual(goals, [1, 0]);
+      const score = goals[1] + "-" + goals[0];
+      assert.match(
+        home[2],
+        new RegExp("Their bench.*1-2-2.*Trailing " + score + ".*20:00.*2-1-2 forecheck"),
+      );
+      assert.match(
+        away[2],
+        new RegExp("Your bench.*1-2-2.*Trailing " + score + ".*20:00.*2-1-2 forecheck"),
+      );
+      assert.doesNotMatch(
+        periods(
+          "home",
+          events.filter((e) => !e.text.includes("forecheck")),
+        )[2],
+        /bench/,
+      );
+      assert.equal(JSON.stringify([setup, events, states]), before);
+    },
   );
-  assert.equal(JSON.stringify([setup, events, states]), before);
-});

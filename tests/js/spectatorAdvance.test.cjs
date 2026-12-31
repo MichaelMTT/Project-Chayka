@@ -75,25 +75,32 @@ test("live period simulation stops at the horn and preserves coaching and playba
   );
 });
 
-test("period simulation stops before double overtime even when the whole game is already buffered", async (t) => {
-  const x = await load();
-  const setup = x.labGame("league", 91);
-  setup.rules.playoff = true;
-  const c = await x.MatchController.open(x.liveEngine, setup, { mode: "Instant" });
-  t.after(() => c.close());
-  assert.equal(c.tape.done, true);
-  assert.equal(c.seen, 0);
-  for (const period of [1, 2, 3, 4]) {
-    await c.advanceTo("period");
-    atBreak(c, period);
-  }
-  await c.advanceTo("period");
-  assert.equal(c.over, true);
-  assert.equal(c.state().period, 5);
-  assert.equal(c.report.finish, "OT");
-  assert.equal(c.events().at(-1).type, "final");
-  assert.equal(c.mode, "Instant");
-});
+for (const legacy of [true, false])
+  test(
+    (legacy ? "Frozen 0.32" : "Current") +
+      " period simulation stops before double overtime even when the whole game is already buffered",
+    async (t) => {
+      const x = await load();
+      const { engine, setup } = legacy
+        ? await require("./pre033Inputs.cjs")(5001)
+        : { engine: x.liveEngine, setup: x.labGame("playoffs", 34) };
+      const c = await x.MatchController.open(engine, setup, { mode: "Instant" });
+      t.after(() => c.close());
+      assert.equal(c.tape.done, true);
+      assert.equal(c.seen, 0);
+      for (const period of [1, 2, 3, 4]) {
+        await c.advanceTo("period");
+        atBreak(c, period);
+      }
+      await c.advanceTo("period");
+      assert.equal(c.over, true);
+      assert.equal(c.state().period, 5);
+      assert.equal(c.report.finish, "OT");
+      assert.equal(x.digest(c.report), x.digest(await engine.result(setup)));
+      assert.equal(c.events().at(-1).type, "final");
+      assert.equal(c.mode, "Instant");
+    },
+  );
 
 for (const [fixture, periods, finish] of [
   ["0.21.0-overtime", [1, 2, 3], "OT"],
