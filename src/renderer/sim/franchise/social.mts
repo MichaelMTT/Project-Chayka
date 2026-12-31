@@ -1135,7 +1135,7 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
       );
       const week = Math.floor(daysBetween("2020-01-06", day) / 7);
       [2, 5].forEach((later, i) => bait(l, addDays(day, later), week * 2 + i, rows, before, add));
-      const top = rows.slice(0, 5).map((r, i) => `${i + 1}. ${nick(clubOf(l, r.clubId))}`);
+      const top = rows.slice(0, 5).map((r, i) => `${i + 1}. ${clubName(clubOf(l, r.clubId))}`);
       const end = clubOf(l, rows.at(-1)!.clubId);
       add({
         id: "rank-" + day,
@@ -1148,7 +1148,7 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
         weight: 4,
         clubs: [rows[0].clubId],
         about: { kind: "page", page: "League", tab: "Standings" },
-        text: `Monday rankings. ${top.join("  ")}. Last: ${nick(end)}, but with excellent vibes per 60 minutes.`,
+        text: `Monday rankings. ${top.join("  ")}. ${clubName(end)} sit last with ${rows.at(-1)!.pts} points.`,
         mood: [
           [clubOf(l, rows[0].clubId), "glad"],
           [end, "upset"],
@@ -1256,7 +1256,7 @@ function bait(
     .sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))
     .slice(0, 2)
     .map(([id, n]) => ({ p: l.players[id], n }));
-  type Take = Pick<Draft, "text" | "clubs" | "mood">;
+  type Take = Pick<Draft, "text" | "clubs" | "mood" | "thread" | "gameId" | "playerId">;
   const takes: Take[] = [
     {
       text: `Give me a league-minimum goalie over another big-ticket signing for ${the(defense)}. Spend that money on a shutdown pair. Look at how many shots they give up.`,
@@ -1265,7 +1265,7 @@ function bait(
     },
     {
       text: `First place is fooling everyone. I have ${the(first)} going out in round one. Give me ${the(second)} in a seven-game series.`,
-      clubs: [first.id],
+      clubs: [first.id, second.id],
       mood: [
         [first, "upset"],
         [second, "rival"],
@@ -1303,8 +1303,81 @@ function bait(
       ],
     },
   ];
-  // In turn, whatever else was posted that day
-  const take = takes[nth % takes.length];
+  const eventTakes: Take[] = [];
+  // Give the game-based arguments the same deadline as the standings snapshot.
+  const monday = addDays(date, nth % 2 === 0 ? -2 : -5);
+  for (const game of before) {
+    if (game.date < addDays(monday, -7)) continue;
+    const r = game.result!;
+    const [h, a] = r.score;
+    if (h === a) continue;
+    const win = h > a ? 0 : 1;
+    const ids = [game.home, game.away],
+      winner = clubOf(l, ids[win]),
+      loser = clubOf(l, ids[1 - win]);
+    const deficit = r.shots[1 - win] - r.shots[win];
+    const score = `${r.score[win]}–${r.score[1 - win]}`;
+    const event = { clubs: [winner.id, loser.id], gameId: game.id };
+    if (deficit >= 6 && r.score[1 - win] <= 2)
+      eventTakes.push({
+        ...event,
+        text: `${clubName(winner)} win ${score} while giving up ${deficit} more shots than they take. I'd change the next game's breakout before treating that as a winning formula.`,
+        thread: [
+          {
+            who: crease,
+            text: `I'd want to see where those ${r.shots[1 - win]} shots came from. A clear look from the point is cheap compared with a pass across the crease.`,
+          },
+        ],
+      });
+    if (r.finish === "OT")
+      eventTakes.push({
+        ...event,
+        text: `${clubName(loser)} took ${clubName(winner)} to overtime and lost ${score}. I'd set up for one clean chance in extra time even if it means circling back out of the zone.`,
+        thread: [
+          {
+            who: chalk,
+            text: "Once your third skater commits below the puck, the next turnover can be the last thing you see.",
+          },
+        ],
+      });
+    const counts = new Map<string, number>();
+    for (const goal of r.goals)
+      if (goal.clubId === winner.id) counts.set(goal.player, (counts.get(goal.player) ?? 0) + 1);
+    const scorer = [...counts].find(([id, n]) => n >= 2 && l.players[id]);
+    if (scorer) {
+      const [id, n] = scorer,
+        player = l.players[id];
+      eventTakes.push({
+        ...event,
+        playerId: id,
+        text:
+          `${player.name} scored ${n} of ${r.score[win]} for ${clubName(winner)} in the ${score} win. ` +
+          [
+            "Give that line the first shift next game.",
+            "I'd keep that line together through the next road trip.",
+            "I'd put that stick on the first power-play unit.",
+            "Give that line the offensive-zone draw when it's tied late.",
+            "I'd leave that line out after the next icing. Make the tired pair defend one more shift.",
+          ][Math.floor(nth / 2) % 5],
+        thread: [
+          {
+            who: chalk,
+            text: [
+              "Then see what the line does against a fresh top pair. First shift is a different assignment.",
+              "I'd try it. Keep an eye on who gets the puck back after the first shot.",
+              `Give ${player.name} a second option off the puck. The penalty kill will take away the obvious pass.`,
+              "I'd start that trio after a whistle. That's where you can actually pick your matchup.",
+              "If their defense clears it off the draw, you've burned the advantage. Use whoever wins the faceoff.",
+            ][Math.floor(nth / 2) % 5],
+          },
+        ],
+      });
+    }
+  }
+
+  // One standings debate and one recent game discussion per week when the evidence supports both.
+  const candidates = nth % 2 && eventTakes.length ? eventTakes : takes;
+  const take = candidates[Math.floor(trait(date + String(l.config.seed), 413) * candidates.length)];
   add({
     ...take,
     id: "bait-" + date,

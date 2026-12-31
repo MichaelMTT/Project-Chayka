@@ -1,6 +1,14 @@
-import { nameIndex, peopleIn } from "../franchise/transactions.mts";
+import { socialMentions } from "../franchise/socialMentions.mts";
 import { ChevronLeft, ChevronRight, CloudRain, Heart, Repeat2, Sun } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { clubName, clubOf, shortDate } from "../franchise/core.mts";
 import {
   countText,
@@ -21,7 +29,7 @@ import { tabsOf } from "../ui/pages.mts";
 import { Badge } from "../ui/PlayerCard";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { openClub, openGame, openPlayer, propose, useTab } from "../ui/store";
-import { Linked, openSubject, subjectText } from "./Inbox";
+import { openSubject, subjectText } from "./Inbox";
 
 import "./social.css";
 type Kind = (typeof tabsOf.Social)[number];
@@ -35,7 +43,33 @@ const fits = (l: League, p: Post, kind: Kind) =>
         ? p.id.startsWith("bait-")
         : p.who.kind === "Insider");
 
+const Mentions = createContext<ReturnType<typeof socialMentions>>(() => []);
+function MentionText({ text, clubs }: { text: string; clubs: string[] }) {
+  const parts = useContext(Mentions)(text, clubs);
+  return parts.map(({ text, target }, i) =>
+    target ? (
+      <button
+        key={i}
+        className="fx-name"
+        data-entity={target.kind}
+        onClick={() => (target.kind === "player" ? openPlayer(target.id) : openClub(target.id))}
+      >
+        {text}
+      </button>
+    ) : (
+      text
+    ),
+  );
+}
 export function Social({ l }: { l: League }) {
+  const mentions = useMemo(() => socialMentions(l), [l]);
+  return (
+    <Mentions.Provider value={mentions}>
+      <SocialPage l={l} />
+    </Mentions.Provider>
+  );
+}
+function SocialPage({ l }: { l: League }) {
   const [kind, setKind] = useTab("Social", tabsOf.Social);
   const posts = useMemo(() => feed(l), [l]);
   const [focus, setFocus] = useState<Voice>();
@@ -162,7 +196,6 @@ function Wall({
   author: (voice: Voice) => void;
   clear: () => void;
 }) {
-  const names = useMemo(() => nameIndex(l), [l]);
   const box = useRef<HTMLDivElement>(null),
     ruler = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ cols: 0, width: 0, height: 0 });
@@ -226,7 +259,7 @@ function Wall({
         {(pages[page] ?? []).map((column, i) => (
           <div key={page + "-" + i} data-full={column.full || undefined}>
             {column.posts.map((p) => (
-              <Card key={p.id} l={l} p={p} names={names} author={author} />
+              <Card key={p.id} l={l} p={p} author={author} />
             ))}
           </div>
         ))}
@@ -239,7 +272,7 @@ function Wall({
             inert
           >
             {list.map((p) => (
-              <Card key={p.id} l={l} p={p} names={names} author={author} />
+              <Card key={p.id} l={l} p={p} author={author} />
             ))}
           </div>
         )}
@@ -281,17 +314,7 @@ const Who = ({ v }: { v: Voice }) => (
     <strong>{v.name}</strong> <small>{v.handle}</small>
   </>
 );
-function Card({
-  l,
-  p,
-  names,
-  author,
-}: {
-  l: League;
-  p: Post;
-  names: ReturnType<typeof nameIndex>;
-  author: (voice: Voice) => void;
-}) {
+function Card({ l, p, author }: { l: League; p: Post; author: (voice: Voice) => void }) {
   const show = (v: Voice) => (v.kind === "Club" && v.clubId ? openClub(v.clubId) : author(v));
   const who = (v: Voice, full = false) => (
     <button
@@ -315,16 +338,10 @@ function Card({
         <time dateTime={p.date}>{p.date === l.date ? "Today" : shortDate(p.date)}</time>
       </header>
       <p>
-        <Linked
-          l={l}
-          text={p.text}
-          players={peopleIn(names, p.text, player)}
-          clubs={l.clubs}
-          nicknames
-        />
+        <MentionText text={p.text} clubs={p.clubs} />
       </p>
-      {p.graphic && <Art l={l} m={p.graphic} />}
-      {p.meme && <Picture l={l} m={p.meme} />}
+      {p.graphic && <Art l={l} m={p.graphic} clubs={p.clubs} />}
+      {p.meme && <Picture l={l} m={p.meme} clubs={p.clubs} />}
       {!p.meme && player && player.status !== "pool" && (
         <button className="fx-post-player" onClick={() => openPlayer(player.id)}>
           <Badge l={l} p={player} size="big" />
@@ -357,14 +374,7 @@ function Card({
             <li key={i}>
               <Identity l={l} v={r.who} size={24} />
               <span>
-                {who(r.who)}{" "}
-                <Linked
-                  l={l}
-                  text={r.text}
-                  players={peopleIn(names, r.text, player)}
-                  clubs={l.clubs}
-                  nicknames
-                />
+                {who(r.who)} <MentionText text={r.text} clubs={p.clubs} />
               </span>
             </li>
           ))}
@@ -374,7 +384,7 @@ function Card({
   );
 }
 /** Drawn from the numbers of the post. Nothing here is a photo or a known picture from the internet. */
-function Picture({ l, m }: { l: League; m: Meme }) {
+function Picture({ l, m, clubs }: { l: League; m: Meme; clubs: string[] }) {
   const club = "clubId" in m ? clubOf(l, m.clubId) : undefined;
   const style = { "--spot": club?.field ?? "#23415c" } as CSSProperties;
   if (m.kind === "missing")
@@ -382,8 +392,12 @@ function Picture({ l, m }: { l: League; m: Meme }) {
       <figure className="fx-meme" data-meme="missing" style={style}>
         <b>MISSING</b>
         <Crest club={club!} size={96} />
-        <strong>{m.what}</strong>
-        <span>{m.seen}</span>
+        <strong>
+          <MentionText text={m.what} clubs={clubs} />
+        </strong>
+        <span>
+          <MentionText text={m.seen} clubs={clubs} />
+        </span>
       </figure>
     );
   if (m.kind === "chart") {
@@ -394,7 +408,9 @@ function Picture({ l, m }: { l: League; m: Meme }) {
         <dl>
           {m.rows.map(([name, n]) => (
             <div key={name}>
-              <dt>{name}</dt>
+              <dt>
+                <MentionText text={name} clubs={clubs} />
+              </dt>
               <dd style={{ "--n": n / top } as CSSProperties}>{n}</dd>
             </div>
           ))}
@@ -406,7 +422,9 @@ function Picture({ l, m }: { l: League; m: Meme }) {
   if (m.kind === "weather")
     return (
       <figure className="fx-meme" data-meme="weather" style={style}>
-        <b>{club!.city}, five-game forecast</b>
+        <b>
+          <MentionText text={club!.city} clubs={[club!.id]} />, five-game forecast
+        </b>
         <ol>
           {m.days.map((d, i) => (
             <li key={i} data-won={d.won || undefined}>
@@ -422,11 +440,15 @@ function Picture({ l, m }: { l: League; m: Meme }) {
   if (m.kind === "receipt")
     return (
       <figure className="fx-meme" data-meme="receipt" style={style}>
-        <b>{club!.city} team store</b>
+        <b>
+          <MentionText text={club!.city} clubs={[club!.id]} /> team store
+        </b>
         <dl>
           {m.rows.map(([k, v]) => (
             <div key={k}>
-              <dt>{k}</dt>
+              <dt>
+                <MentionText text={k} clubs={clubs} />
+              </dt>
               <dd>{v}</dd>
             </div>
           ))}
@@ -451,7 +473,7 @@ function Picture({ l, m }: { l: League; m: Meme }) {
     </figure>
   );
 }
-function Art({ l, m }: { l: League; m: Graphic }) {
+function Art({ l, m, clubs }: { l: League; m: Graphic; clubs: string[] }) {
   if (m.kind === "final")
     return (
       <figure className="social-art" data-art="final">
@@ -466,7 +488,7 @@ function Art({ l, m }: { l: League; m: Graphic }) {
             <div key={c.id}>
               <b>
                 <Crest club={c} size={30} />
-                {c.short}
+                <MentionText text={c.short} clubs={[c.id]} />
               </b>
               <span>{r.shots}</span>
               <strong>{r.goals}</strong>
@@ -481,7 +503,12 @@ function Art({ l, m }: { l: League; m: Graphic }) {
         <figcaption>Through Sunday • Points</figcaption>
         {m.rows.map(([name, n], i) => (
           <div key={i}>
-            <b>{name}</b>
+            <b>
+              <MentionText
+                text={name}
+                clubs={l.clubs.filter((c) => c.short === name).map((c) => c.id)}
+              />
+            </b>
             <i style={{ width: (100 * n) / Math.max(1, m.rows[0][1]) + "%" }} />
             <strong>{n}</strong>
           </div>
@@ -514,7 +541,7 @@ function Art({ l, m }: { l: League; m: Graphic }) {
           <ellipse cx="30" cy="70" rx="13" ry="6" fill="#0b1624" stroke="white" strokeWidth="2" />
         </svg>
         <figcaption>
-          {clubOf(l, m.clubId).short} • Team stops
+          <MentionText text={clubOf(l, m.clubId).short} clubs={[m.clubId]} /> • Team stops
           <strong>
             {m.shots - m.goals} / {m.shots}
           </strong>
@@ -524,7 +551,9 @@ function Art({ l, m }: { l: League; m: Graphic }) {
   if (m.kind === "lead")
     return (
       <figure className="social-art" data-art="lead">
-        <figcaption>{clubOf(l, m.clubId).short} • Goal margin</figcaption>
+        <figcaption>
+          <MentionText text={clubOf(l, m.clubId).short} clubs={[m.clubId]} /> • Goal margin
+        </figcaption>
         <div>
           <span>Peak +{m.peak}</span>
           <span>Final {m.final}</span>
@@ -537,8 +566,12 @@ function Art({ l, m }: { l: League; m: Graphic }) {
     );
   return (
     <figure className="social-art" data-art="press">
-      <figcaption>{m.kicker}</figcaption>
-      <strong>{m.headline}</strong>
+      <figcaption>
+        <MentionText text={m.kicker} clubs={clubs} />
+      </figcaption>
+      <strong>
+        <MentionText text={m.headline} clubs={clubs} />
+      </strong>
       <svg viewBox="0 0 80 72" aria-hidden="true">
         <g fill="#21354a" stroke="#21354a" strokeWidth="3">
           <path d="M9 21V49A31 13 0 0 0 71 49V21" />
