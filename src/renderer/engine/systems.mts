@@ -78,7 +78,8 @@ export const expected = (style: Tactics["shooting"], own?: string) =>
   (style === "Shoot on sight" ? 0.12 : style === "Shoot more" ? 0.06 : 0) +
   (own === "Shoot more" ? 0.08 : own === "Shoot less" ? -0.05 : 0);
 /** What is left of a skater's play in a place they do not know, at even strength. */
-export function fit(position: string, slot: number): number {
+export function fit(position: string, slot: number, alternate?: string): number {
+  if (alternate && alternate !== "G") return Math.max(fit(position, slot), fit(alternate, slot));
   const back = slot === 3 || slot === 4;
   if (/D$/.test(position) !== back) return 0.92;
   return slot === 1 && position !== "C" ? 0.98 : 1;
