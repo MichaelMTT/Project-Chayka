@@ -95,9 +95,7 @@ export function Awards({ l }: { l: League }) {
                     <strong>{r.name}</strong>
                     <small>
                       {first?.name ??
-                        (r.name === "Top goalie"
-                          ? "No goalie results yet"
-                          : "Not enough games yet")}
+                        (r.name === "Top goalie" ? "No goalie results yet" : "No results yet")}
                     </small>
                   </span>
                   <b>{r.list[0]?.value.split(" ")[0]}</b>

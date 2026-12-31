@@ -616,7 +616,7 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
       .map((x) => ({ playerId: x.p.id, score: score(x), value: show(x) }))
       .sort((a, b) => b.score - a.score),
   });
-  const pointsText = (x: Entry) => points(x.s) + " points";
+  const pointsText = (x: Entry) => points(x.s) + (points(x.s) === 1 ? " point" : " points");
   const skaters = lines.filter((x) => x.p.position !== "G");
   const enough = l.config.games * 0.4;
   const goalies = lines.flatMap(({ p, s }) => {
@@ -637,7 +637,7 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
       "goals",
       skaters,
       (x) => x.s.g,
-      (x) => x.s.g + " goals",
+      (x) => x.s.g + (x.s.g === 1 ? " goal" : " goals"),
     ),
     race(
       "Top defenseman",
