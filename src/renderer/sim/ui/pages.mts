@@ -32,7 +32,7 @@ export const tabsOf = {
   /** Everyone who can join without a trade */
   "Free agents": ["Available", "Everyone", "Offer sheets", "Waivers"],
   Draft: ["Overview", "Prospects", "Shortlist", "Compare", "Boards", "Mocks", "Scouts"],
-  League: ["Standings", "Playoffs", "Awards", "Clubs", "Other leagues", "History"],
+  League: ["Standings", "Playoffs", "Awards", "Clubs", "Other leagues", "History", "Transactions"],
   "Other leagues": ["Prospect leagues", "World juniors"],
   Statistics: ["Leaders", "Skaters", "Goalies", "Value", "Clubs", "Games"],
   "Front office": ["Owner", "Finances", "Staff"],
@@ -57,7 +57,7 @@ export const levelled: readonly Page[] = [
   "Statistics",
 ];
 /** Letters and the other leagues have no counterpart in the AHL. */
-const onlyMain: readonly string[] = ["Captains", "Other leagues"];
+const onlyMain: readonly string[] = ["Captains", "Other leagues", "Transactions"];
 export const tabsAt = <T extends string>(list: readonly T[], level?: Level): readonly T[] =>
   level === "AHL" ? list.filter((t) => !onlyMain.includes(t)) : list;
 /** "Other leagues/World juniors" is a tab and the tab inside it. */

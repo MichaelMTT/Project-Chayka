@@ -131,6 +131,7 @@ export function ProScouting({ l }: { l: League }) {
         </p>
         <Table
           label="Pro targets"
+          onSelectRow={(r) => select(r.id)}
           size={12}
           rows={rows}
           id={(r) => r.id}

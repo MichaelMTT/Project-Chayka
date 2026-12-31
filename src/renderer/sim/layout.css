@@ -202,7 +202,7 @@ table.fx-spread {
   padding-top: 0.5rem;
 }
 .fx-stage .fx-sheet tbody tr {
-  --row: clamp(1.95rem, calc((100cqh - 2.8rem) / var(--rows, 20)), 4.4rem);
+  --row: var(--player-row-height, 2.55rem);
   height: var(--row);
 }
 .fx-sheet :is(td, th) {

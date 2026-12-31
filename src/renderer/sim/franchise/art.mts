@@ -258,7 +258,7 @@ export function dress(o: League, looks: Look[]): League {
     return s;
   };
   for (const n of l.news) Object.assign(n, { title: swap(n.title), body: swap(n.body) });
-  for (const m of l.moves) m.text = swap(m.text);
+  for (const m of [...l.moves, ...(l.earlierMoves ?? [])]) m.text = swap(m.text);
   return l;
 }
 

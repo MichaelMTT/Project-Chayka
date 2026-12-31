@@ -18,7 +18,7 @@ const tabLabels = new Map<string, string>([
   ["Contracts/Unsigned picks", "Draft rights"],
   ["Contracts/League caps", "Cap tracker"],
   ["Trades/Trade", "Build trade"],
-  ["Trades/Log", "Trade history"],
+  ["Trades/Log", "Transactions"],
   ["Free agents/Available", "Best available"],
   ["Free agents/Everyone", "All free agents"],
   ["Draft/Boards", "Scout rankings"],

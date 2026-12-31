@@ -1,3 +1,5 @@
+import { Linked } from "./Inbox";
+import { transactionRows, nameIndex, peopleIn } from "../franchise/transactions.mts";
 import { reviewTrade } from "../ui/tradeReview";
 import { reviewOffer } from "../franchise/offerReview.mts";
 import { offersForClub } from "../franchise/agenda.mts";
@@ -163,16 +165,17 @@ export function Trades({ l }: { l: League }) {
   );
 }
 /** Everything clubs did, by kind and club */
-function Log({ l }: { l: League }) {
-  const rows = l.moves.map((m, i) => ({ ...m, i }));
+export function Log({ l }: { l: League }) {
+  const rows = useMemo(() => transactionRows(l), [l]);
+  const names = useMemo(() => nameIndex(l), [l]);
   type R = (typeof rows)[number];
   const f = useFilter<R>("Log", rows, {
-    search: (r) => r.text,
+    search: (r) => r.search,
     facets: [byWord("kind", "Type", "All moves", rows, (r) => r.kind), byClub(l, (r) => r.clubs)],
   });
   return (
     <div className="fx-fill">
-      <FilterBar of={f} what={["move", "moves"]} hint="Find a name" />
+      <FilterBar of={f} what={["move", "moves"]} hint="Player, pick, team or date" />
       <Table
         label="Transaction log"
         filter={f.mark}
@@ -185,7 +188,7 @@ function Log({ l }: { l: League }) {
             label: "Date",
             text: true,
             value: (r) => r.date,
-            show: (r) => shortDate(r.date),
+            show: (r) => <time dateTime={r.date}>{r.date}</time>,
           },
           { key: "kind", label: "Type", text: true, value: (r) => r.kind },
           {
@@ -201,7 +204,20 @@ function Log({ l }: { l: League }) {
               </span>
             ),
           },
-          { key: "text", label: "Details", text: true, value: (r) => r.text },
+          {
+            key: "text",
+            label: "Details",
+            text: true,
+            value: (r) => r.text,
+            show: (r) => (
+              <Linked
+                l={l}
+                text={r.text}
+                players={r.kind === "Staff" ? [] : peopleIn(names, r.text)}
+                clubs={r.clubs.map((id) => clubOf(l, id))}
+              />
+            ),
+          },
         ]}
       />
     </div>

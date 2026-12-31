@@ -128,5 +128,5 @@ export function tell(
 }
 export function logMove(l: League, kind: string, text: string, ...clubs: string[]) {
   l.moves.unshift({ date: l.date, kind, text, clubs });
-  l.moves.length = Math.min(l.moves.length, 600);
+  while (l.moves.length > 600) (l.earlierMoves ??= []).push(l.moves.pop()!);
 }

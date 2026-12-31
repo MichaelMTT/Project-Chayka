@@ -4,7 +4,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type MouseEvent,
   type ReactNode,
 } from "react";
@@ -47,6 +46,7 @@ export function Table<T>({
   wide,
   tight,
   keepPlayerOrder,
+  onSelectRow,
   cut,
   filter,
 }: {
@@ -68,6 +68,7 @@ export function Table<T>({
   tight?: boolean;
   /** Use this filter and sort for Previous and Next on the player page. */
   keepPlayerOrder?: boolean;
+  onSelectRow?: (r: T) => void;
 }) {
   const [place] = useState(() => {
     const saved = useFranchise.getState().restoring?.get(label);
@@ -148,8 +149,6 @@ export function Table<T>({
       aria-label={label}
       data-tight={tight || undefined}
       tabIndex={0}
-      // The rows grow until they fill the box.
-      style={{ "--rows": shown.length } as CSSProperties}
     >
       <table>
         <thead>
@@ -164,18 +163,26 @@ export function Table<T>({
               data-review-id={keepPlayerOrder ? id(r) : undefined}
               data-cut={(!t.sort && cut?.(r)) || undefined}
               data-lit={(card && r === row) || undefined}
-              data-opens={card ? true : undefined}
+              data-opens={card || onSelectRow ? true : undefined}
               onMouseEnter={card ? () => point(id(r)) : undefined}
               onMouseLeave={() => clearTimeout(wait.current)}
               onFocus={card ? () => setLit(id(r)) : undefined}
               onClick={
-                card
+                onSelectRow
                   ? (e) => {
-                      open(e, r);
-                      if (keepPlayerOrder)
-                        rememberPlayerOrder(id(r), t.rows.map(id), e.currentTarget, setLit);
+                      if (
+                        !(e.target as Element).closest("button, a, input, select, label") &&
+                        !getSelection()?.toString()
+                      )
+                        onSelectRow(r);
                     }
-                  : undefined
+                  : card
+                    ? (e) => {
+                        open(e, r);
+                        if (keepPlayerOrder)
+                          rememberPlayerOrder(id(r), t.rows.map(id), e.currentTarget, setLit);
+                      }
+                    : undefined
               }
             >
               {cols.map((c) => (

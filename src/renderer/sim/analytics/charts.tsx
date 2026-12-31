@@ -138,10 +138,14 @@ function ShotMap({ setup, events, onEvent, until, engine }: Data) {
           onChange={setPeriod}
         />
         <Pick
-          label="Skaters"
+          label="On-ice strength"
           value={strength}
-          list={[all, ...strengths, absent]}
-          names={{ all: "All counts" }}
+          list={[
+            all,
+            ...strengths,
+            ...(strength === absent || attempts.some((s) => !s.strength) ? [absent] : []),
+          ]}
+          names={{ all: "All strengths", [absent]: "Skater count not recorded" }}
           onChange={setStrength}
         />
         <Pick

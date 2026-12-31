@@ -1,3 +1,4 @@
+import { validHistory } from "./transactions.mts";
 import { acceptInvitation } from "./season.mts";
 import { validEmploymentFile } from "./jobTransfer.mts";
 import { validPlacement } from "./abroad.mts";
@@ -398,6 +399,8 @@ export function checkLeague(v: unknown): League {
     throw Error("This is not a usable Project Chayka career. " + m);
   };
   if (!l || typeof l !== "object" || l.schema !== SCHEMA) fail("Unknown format.");
+  if (!validHistory(l.moves) || (l.earlierMoves !== undefined && !validHistory(l.earlierMoves)))
+    fail("Invalid transaction history.");
   if (typeof l.id !== "string" || !/^bl-[\w-]+$/.test(l.id)) fail("The career id is invalid.");
   for (const k of [
     "clubs",

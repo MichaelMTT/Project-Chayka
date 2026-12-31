@@ -421,7 +421,10 @@ function depthContracts(l: League, own: Player[]) {
 }
 export function trimClub(l: League, clubId: string, limit = contractLimit) {
   const own = Object.values(l.players).filter((p) => p.clubId === clubId && p.contract);
-  for (const p of depthContracts(l, own).slice(0, Math.max(0, own.length - limit))) release(p);
+  for (const p of depthContracts(l, own).slice(0, Math.max(0, own.length - limit))) {
+    release(p);
+    logMove(l, "Release", p.name + " released", clubId);
+  }
 }
 /** Before camp, clubs under the salary floor spend, or take contracts other clubs want to be rid of. */
 export function reachFloor(l: League) {
@@ -476,7 +479,10 @@ export function floorSignings(l: League, id: string) {
         Math.max(asks(l, p, id).salary, short + saved),
       );
       if (salary <= saved || salary < asks(l, p, id).salary) continue;
-      if (spare) release(spare);
+      if (spare) {
+        release(spare);
+        logMove(l, "Release", spare.name + " released", id);
+      }
       if (cut) toMinors(l, cut);
       sign(l, p, id, { salary, years: 1 });
       signed = true;

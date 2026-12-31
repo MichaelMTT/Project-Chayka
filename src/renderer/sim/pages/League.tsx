@@ -1,3 +1,4 @@
+import { Log } from "./Trades";
 import { atPosition, listedPositions } from "../franchise/positions.mts";
 import { byAge, byClub, byPosition } from "../franchise/filters.mts";
 import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
@@ -32,6 +33,7 @@ export function LeaguePage({ l }: { l: League }) {
         tabs={<Tabs label="League" list={tabs} value={tab} onChange={setTab} />}
       />
       {tab === "Standings" && <Standings l={l} />}
+      {tab === "Transactions" && <Log l={l} />}
       {tab === "Playoffs" && <Playoffs l={l} />}
       {tab === "Awards" && <Awards l={l} />}
       {tab === "Other leagues" && <OtherLeagues l={l} />}
