@@ -1,0 +1,48 @@
+.fx-player-moves .fx-panel-body {
+  overflow: auto;
+}
+.fx-player-moves ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.fx-player-moves li {
+  display: grid;
+  grid-template-columns: 8rem 10rem 12rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.65rem 0.3rem;
+  border-bottom: 1px solid var(--bl-line);
+  overflow-wrap: anywhere;
+}
+.fx-player-moves time {
+  font-variant-numeric: tabular-nums;
+  color: var(--bl-soft);
+}
+.fx-player-moves .move-clubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.fx-player-moves summary {
+  cursor: pointer;
+  font-weight: 700;
+  width: fit-content;
+}
+.fx-player-moves summary:hover {
+  text-decoration: underline;
+}
+.fx-player-moves details[open] summary {
+  margin-bottom: 0.5rem;
+}
+.fx-player-moves p {
+  margin: 0.65rem 0.3rem;
+}
+@media (max-width: 900px) {
+  .fx-player-moves li {
+    grid-template-columns: 8rem 1fr 1fr;
+  }
+  .fx-player-moves li > div:last-child {
+    grid-column: 2/-1;
+  }
+}
