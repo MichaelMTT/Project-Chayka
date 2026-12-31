@@ -290,3 +290,60 @@ test("two claims cannot take the last roster spot twice without club identity", 
   assert.equal(x.payroll(claims, other).count, wire.config.roster);
   assert.equal(x.payroll(claims, other).used, before.used + 975000);
 });
+
+test("an exempt free agent can join the AHL directly with a full NHL roster", async () => {
+  const { x, l, reload } = await setup();
+  const p = l.players.p282;
+  p.firstDeal = { age: 20, season: l.season };
+  const before = x.payroll(l, l.user);
+  l.config.roster = before.count;
+  l.config.cap = before.used;
+  const offer = { salary: 975000, minorSalary: 175000, twoWay: true, assign: true, years: 1 };
+  const result = x.offerContract(l, p.id, offer);
+  assert.equal(result.reply.answer, "accept");
+  assert.match(result.reply.text, /reports to the AHL/);
+  const saved = reload(result.league);
+  const signed = saved.players[p.id];
+  assert.equal(signed.clubId, l.user);
+  assert.equal(signed.status, "minors");
+  assert.equal(signed.contract.minorSalary, offer.minorSalary);
+  assert.equal(x.payroll(saved, l.user).count, before.count);
+  assert.equal(x.payroll(saved, l.user).used, before.used);
+  assert.equal(x.payroll(saved, l.user).contracts, before.contracts + 1);
+  assert.equal(
+    saved.waivers.some((w) => w.playerId === p.id),
+    false,
+  );
+  assert.equal(
+    saved.moves.filter((m) => m.kind === "Signing" && m.text.startsWith(p.name)).length,
+    1,
+  );
+  assert.match(saved.moves[0].text, /reports to AHL/);
+});
+test("direct AHL placement blocks nonexempt players, a full contract book, and uncovered cap charges", async () => {
+  const { x, l } = await setup();
+  const p = l.players.p282;
+  const offer = { salary: 975000, minorSalary: 175000, twoWay: true, assign: true, years: 1 };
+  l.config.roster = x.payroll(l, l.user).count;
+  p.firstDeal = { age: 22, season: l.season - 5 };
+  const unchanged = JSON.stringify(l);
+  assert.throws(() => x.offerContract(l, p.id, offer), /requires waivers/);
+  assert.equal(JSON.stringify(l), unchanged);
+  assert.equal(l.waivers.length, 0);
+
+  p.firstDeal = { age: 20, season: l.season };
+  l.config.cap = x.payroll(l, l.user).used;
+  assert.throws(
+    () => x.offerContract(l, p.id, { ...offer, salary: 1_600_000, minorSalary: 1_500_000 }),
+    /AHL assignment charge/,
+  );
+
+  const slots = 50 - x.payroll(l, l.user).contracts;
+  const source = x.roster(l, l.user, "minors")[0];
+  for (let i = 0; i < slots; i++) {
+    const id = "affiliate-" + i;
+    l.players[id] = { ...structuredClone(source), id };
+  }
+  assert.throws(() => x.offerContract(l, p.id, offer), /limit is 50 contracts/);
+  assert.equal(l.players[p.id].status, "free");
+});

@@ -438,6 +438,20 @@ export const twoWayEligible = (l: League, p: Player) =>
   (p.status === "rights" && p.clubId === l.user && !p.contract) ||
   (p.clubId === l.user && !!p.contract && p.contract.years === 1 && !p.contract.next) ||
   (p.status === "free" && !p.clubId && healthy(l, p) && !p.suspension && ageOf(l, p) >= 18);
+/** Direct AHL placement on signing, separate from a later NHL send-down. */
+export function affiliateSigningBlock(l: League, p: Player, salary: number, minorSalary: number) {
+  if (p.status !== "free" || p.clubId || !available(l, p) || !twoWayEligible(l, p))
+    return "Direct AHL signing requires an eligible free agent.";
+  if (fullBook(l, l.user)) return "The limit is 50 contracts. Move a contract first.";
+  if (
+    l.config.nhlRules &&
+    needsWaivers(l, { ...p, firstDeal: p.firstDeal ?? firstDealAt(p, contractSeason(l)) })
+  )
+    return "This player requires waivers. Sign to the NHL roster first to consider assignment.";
+  if (loanCharge(l, salary, { minorSalary }) > payroll(l, l.user).space)
+    return "Clear cap space for the AHL assignment charge.";
+  return null;
+}
 export const affiliateSalary = (salary: number) => Math.round(salary * 0.25);
 // Game floor in USD. Entry-level ceilings follow Article 9.4 by draft class.
 export const affiliateMinimum = 60_000;
@@ -517,8 +531,8 @@ export function offerContract(
   if (typeof assign !== "boolean" || (assign && (!offer.twoWay || extension || entry)))
     throw Error("Choose an eligible free agent for assignment.");
   if (assign) {
-    if (loanCharge(l, offer.salary, pay) > cap.space)
-      throw Error("Clear cap space for the affiliate charge.");
+    const block = affiliateSigningBlock(l, p, offer.salary, pay.minorSalary!);
+    if (block) throw Error(block);
   } else if (!extension && !entry) {
     if (offer.salary > cap.space)
       throw Error(`That is ${money(offer.salary - cap.space)} over your cap space.`);
@@ -543,18 +557,15 @@ export function offerContract(
   if (r.accept)
     return {
       league: change(l, (n) => {
-        sign(n, n.players[playerId], clubId, offer, extension);
-        if (assign) {
-          // Signing establishes firstDeal, which can affect waiver eligibility.
-          const signed = n.players[playerId];
-          if (n.config.nhlRules && needsWaivers(n, signed) && hit(signed) > cap.space)
-            throw Error("The full NHL cap hit must fit until this player clears waivers.");
-          toMinors(n, signed);
-        }
+        sign(n, n.players[playerId], clubId, { ...offer, assign }, extension);
         noteTalks(n, n.players[playerId], r, entry);
         recordOffer(n, playerId, { ...said, answer: "accept" });
       }),
-      reply: { answer: "accept", ask, text: `${p.name} accepts.` },
+      reply: {
+        answer: "accept",
+        ask,
+        text: assign ? `${p.name} signs and reports to the AHL.` : `${p.name} accepts.`,
+      },
     };
   // The same value on the player's favourite term, and on the term that was offered.
   const { promise: vow } = offer;
@@ -643,7 +654,7 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
   if (!extension) {
     p.clubId = clubId;
     delete p.abroad;
-    p.status = entry ? "minors" : "club";
+    p.status = entry || offer.assign ? "minors" : "club";
     freshNumber(l, p);
     newStart(p);
     if (offer.promise) makePromise(l, p, offer.promise);
@@ -652,7 +663,12 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
   l.hearings = l.hearings.filter((h) => h.playerId !== p.id);
   l.sheets = l.sheets.filter((s) => s.playerId !== p.id);
   if (l.bids) l.bids = l.bids.filter((b) => b.playerId !== p.id);
-  const text = `${p.name}, ${offer.years} year${offer.years > 1 ? "s" : ""} at ${money(offer.salary)}${payText(deal) ? ", " + payText(deal) : ""}`;
+  const destination = extension
+    ? ""
+    : p.status === "minors"
+      ? ", reports to AHL"
+      : ", reports to NHL";
+  const text = `${p.name}, ${offer.years} year${offer.years > 1 ? "s" : ""} at ${money(offer.salary)}${payText(deal) ? ", " + payText(deal) : ""}${destination}`;
   logMove(l, extension ? "Extension" : "Signing", text, clubId);
   if (clubId === l.user)
     tell(l, "Contract", `${p.name} ${extension ? "extends" : "signs"}`, text + ".", p.id);
@@ -675,7 +691,9 @@ export function buyoutCost(p: Player) {
 }
 /** Buys a player out. Clubs that kept part of the salary share the cost in the same way. */
 export function buyOut(l: League, p: Player) {
-  l.dead.push({ clubId: p.clubId!, playerId: p.id, ...buyoutCost(p) });
+  const cost = buyoutCost(p);
+  const clubId = p.clubId!;
+  l.dead.push({ clubId, playerId: p.id, ...cost });
   for (const r of p.contract!.retained ?? [])
     l.dead.push({
       clubId: r.clubId,
@@ -683,23 +701,19 @@ export function buyOut(l: League, p: Player) {
       amount: Math.round(r.amount / 3 / 1000) * 1000,
       years: r.years * 2,
     });
+  logMove(
+    l,
+    "Buyout",
+    `${p.name}, ${money(cost.amount)} a season for ${cost.years} seasons`,
+    clubId,
+  );
   release(p);
 }
 export function buyout(l: League, playerId: string) {
   const p = l.players[playerId];
   if (p.clubId !== l.user || !p.contract)
     throw Error("That player is not under contract with you.");
-  return change(l, (n) => {
-    const q = n.players[playerId],
-      cost = buyoutCost(q);
-    logMove(
-      n,
-      "Buyout",
-      `${q.name}, ${money(cost.amount)} a season for ${cost.years} seasons`,
-      n.user,
-    );
-    buyOut(n, q);
-  });
+  return change(l, (n) => buyOut(n, n.players[playerId]));
 }
 export function release(p: Player) {
   Object.assign(p, { clubId: null, status: "free", contract: null });

@@ -762,7 +762,16 @@ function pruneDraftViews(l: League) {
 }
 
 /** The contract is over, and with it a wish to be traded. */
-function setFree(p: Player) {
+function setFree(l: League, p: Player) {
+  if (p.clubId) {
+    const rights = p.status === "rights";
+    logMove(
+      l,
+      rights ? "Rights expiry" : "Contract expiry",
+      `${p.name}, ${rights ? "signing rights expired" : "contract expired"}`,
+      p.clubId,
+    );
+  }
   release(p);
   delete p.request;
 }
@@ -812,7 +821,7 @@ function openMarket(l: League) {
     if (p.clubId === l.user) left.push(p.name);
     if (restricted(l, p) && (p.clubId === l.user || quality(p) >= rated.replacement))
       Object.assign(p, { status: "rights", contract: null });
-    else setFree(p);
+    else setFree(l, p);
   }
   retirements(l);
   pruneDraftViews(l);
@@ -852,8 +861,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
     const age = ageOf(l, p),
       ovr = quality(p);
     delete p.abroad;
-    if (p.status === "rights" && !entryDeal(p)) setFree(p);
-    if (p.status === "rights" && age >= 22) setFree(p);
+    if (p.status === "rights" && (!entryDeal(p) || age >= 22)) setFree(l, p);
     // Nobody signed them over the summer, so older players and those short of the level stop.
     const done =
       p.status === "free" &&
@@ -925,7 +933,10 @@ function camp(l: League, clubId: string) {
     // A buyout costs cap for twice the years, so a club with many of them gives players away.
     if (payroll(l, clubId).dead > l.config.cap * mostDead) waive(l, p);
     else if (hit(p) > l.config.minimum * 2) buyOut(l, p);
-    else release(p);
+    else {
+      logMove(l, "Release", `${p.name}, released at training camp`, clubId);
+      release(p);
+    }
   });
 }
 /**
@@ -974,7 +985,10 @@ export function waive(l: League, p: Player) {
     .sort((a, b) => b.space - a.space)[0];
   if (!to) {
     if (l.config.nhlRules) toMinors(l, p);
-    else release(p);
+    else {
+      logMove(l, "Release", `${p.name}, released after going unclaimed`, from);
+      release(p);
+    }
     return;
   }
   p.clubId = to.id;
