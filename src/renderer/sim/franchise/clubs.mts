@@ -384,6 +384,52 @@ export function clubsTrade(l: League) {
   for (let i = 0; i < left * 12 && left > 0; i++) if (tryTrade(l)) left--;
 }
 
+/** Find a cheaper player at the same position. The receiving club must
+ * accept the deal under the normal cap, roster, clause and value checks. */
+export function capTrade(l: League, from: string, candidates: Player[]) {
+  if (!candidates.length) return false;
+  const gap = -payroll(l, from).space;
+  const recent = recentlyTraded(l);
+  const options = others(l)
+    .filter((c) => c.id !== from)
+    .flatMap(({ id }) => {
+      const room = payroll(l, id).space;
+      if (room <= 0) return [];
+      const returns = roster(l, id).filter(
+        (q) =>
+          available(l, q) &&
+          !recent.has(q.id) &&
+          !clauseStops(l, q, from) &&
+          availableForTrade(l, q),
+      );
+      return candidates.flatMap((p) => {
+        if (recent.has(p.id) || clauseStops(l, p, id)) return [];
+        return returns.flatMap((q) => {
+          const saved = hit(p) - hit(q);
+          if (saved <= 0 || saved > room || group(p.position) !== group(q.position)) return [];
+          const loss = quality(p) - quality(q);
+          return loss > 0 ? [{ p, q, id, saved, loss }] : [];
+        });
+      });
+    });
+  // Cover as much of the shortfall as possible with the smallest lineup loss.
+  options.sort((a, b) => Math.min(gap, b.saved) - Math.min(gap, a.saved) || a.loss - b.loss);
+  for (const { p, q, id } of options.slice(0, 12)) {
+    const deal: Deal = {
+      id: "d" + (l.serial + 1),
+      date: l.date,
+      clubs: [from, id],
+      players: [[p.id], [q.id]],
+      picks: [[], []],
+    };
+    if (!judge(l, deal).ok) continue;
+    l.serial++;
+    swap(l, deal);
+    return true;
+  }
+  return false;
+}
+
 /** A club over the cap gives a player away to the club he helps most, if one has the room. */
 export function handOver(l: League, p: Player) {
   if (!availableForTrade(l, p)) return false;
