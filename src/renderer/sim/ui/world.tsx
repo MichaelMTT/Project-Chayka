@@ -2,9 +2,11 @@ import { Globe2, UserRound } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
 import {
+  available,
   catalogue,
   placeName,
   share,
+  type Chooser,
   type Entry,
   type Fixture,
   type Listed,
@@ -23,8 +25,18 @@ import { openClub, openDirectory, openListing, openPage, openTeam, openWorld } f
 import { Table, type Col } from "./Table";
 
 /** The optional directory, only for the career that was started with this edition of it */
-export const useSports = (l: League) =>
+export const useSports = (l: Pick<League, "sportsEdition">) =>
   useArt((s) => (l.sportsEdition && l.sportsEdition === s.sports?.edition ? s.sports : undefined));
+/** What the career could load, for choosing among it */
+export function useAvailable(l: Chooser) {
+  const tables = useArt((s) => s.background),
+    sports = useSports(l);
+  const { realCompetitions, unofficialLeagues, sportsEdition } = l;
+  return useMemo(
+    () => available({ realCompetitions, unofficialLeagues, sportsEdition }, { tables, sports }),
+    [realCompetitions, unofficialLeagues, sportsEdition, tables, sports],
+  );
+}
 export function useCatalogue(l: League) {
   const tables = useArt((s) => s.background),
     sports = useSports(l);
@@ -66,7 +78,15 @@ function Mark({
     </Picture>
   );
 }
-export function LeagueMark({ l, e, size = 28 }: { l: League; e: Entry; size?: number }) {
+export function LeagueMark({
+  l,
+  e,
+  size = 28,
+}: {
+  l: Pick<League, "sportsEdition">;
+  e: Entry;
+  size?: number;
+}) {
   const marks = useArt((s) => s.leagues),
     sports = useSports(l);
   return (

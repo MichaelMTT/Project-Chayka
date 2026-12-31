@@ -1,5 +1,5 @@
 // Hockey World in the built game, with a local roster folder and optionally a directory pack.
-// electron tests/electron/hockeyWorld.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects]
+// electron tests/electron/hockeyWorld.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database]
 // Without the last one it runs every part. They do not depend on each other.
 // Screenshots can show third-party artwork. Keep them out of the repository.
 const { app, BrowserWindow, ipcMain } = require("electron");
@@ -57,6 +57,7 @@ async function main() {
   await run(helpers);
   const part = process.argv[5];
   if (part === "prospects") return prospects();
+  if (part === "database") return database();
   await run(
     `await press("New career");await until(()=>document.querySelector(".fx-pickclub"));await press("Next");
      const opt=document.querySelector("[data-unofficial]");if(opt)opt.click();
@@ -72,6 +73,87 @@ async function main() {
   assert.deepEqual(errors, []);
   console.log("Hockey World passed. Screenshots", out);
 
+  // The choice of leagues before a career, and again inside it.
+  async function database() {
+    await run(
+      `await press("New career");await until(()=>document.querySelector(".fx-pickclub"));await press("Next");await until(()=>document.querySelector(".db-leagues"));
+       window.size=()=>document.querySelector(".db-sum strong").textContent;
+       window.sums=()=>Object.fromEntries([...document.querySelectorAll(".db-sum dl > div")].map(x=>[x.children[0].textContent,+x.children[1].textContent.replace(/,/g,"")]));
+       window.pick=async s=>{[...document.querySelectorAll('[aria-label="Database size"] button')].find(b=>b.querySelector("b").textContent===s).click();await wait(120)};
+       window.depth=async(of,d)=>{const g=[...document.querySelectorAll(".db-depth")].find(x=>x.getAttribute("aria-label")===of);if(!g)throw Error("No "+of);[...g.children].find(b=>b.textContent===d).click();await wait(120)}`,
+    );
+    assert.equal(await run("return size()"), "Large");
+    const large = await run("return sums()");
+    assert.ok(large["Named players"] > 0);
+    if (sports) {
+      await run(
+        'document.querySelector("[data-unofficial]").click();(await until(()=>document.querySelector("[data-sports]"))).click();await wait(300)',
+      );
+      const more = await run("return sums()");
+      assert.ok(more["Outside leagues"] >= large["Outside leagues"] + sports.fields.length);
+      assert.equal(await run("return size()"), "Large");
+    }
+    await snap("database-large");
+    const wrong = [];
+    for (const [w, h, zoom] of [
+      [1024, 768, 1.25],
+      [1024, 768, 1],
+      [1280, 720, 1],
+      [1440, 900, 1.25],
+      [1920, 1080, 1],
+    ]) {
+      win.setContentSize(w, h);
+      win.webContents.setZoomFactor(zoom);
+      const bad = await run(
+        `await until(()=>Math.abs(innerWidth-${w / zoom})<2);await wait(250);return loose().concat([...document.querySelectorAll(".db-depth")].filter(x=>x.scrollWidth>x.clientWidth+1||x.getBoundingClientRect().right>x.closest("td").getBoundingClientRect().right+1).slice(0,2).map(x=>["depth",x.scrollWidth,x.clientWidth]))`,
+      );
+      if (bad.length) wrong.push([w, h, zoom, bad]);
+      if (w === 1024) await snap("database-" + w + "-" + zoom);
+    }
+    assert.equal(wrong.map((x) => JSON.stringify(x)).join("\n"), "");
+    await run('await pick("Minimal")');
+    assert.equal((await run("return sums()"))["Outside leagues"], 0);
+    await run('await pick("Small");await depth("SHL","Results only")');
+    assert.equal(await run("return size()"), "Custom");
+    await snap("database-custom");
+    const chosen = await run(
+      'return [...document.querySelectorAll("[data-choice]")].filter(r=>r.dataset.depth!=="off").map(r=>r.dataset.choice).sort()',
+    );
+    await run(
+      'await press("Start career");await until(()=>button("League"));await wait(1200);window.outside=()=>[...document.querySelectorAll(".fx-leagues tr[data-league]")].map(r=>r.dataset.league).filter(x=>!["main","affiliate","cup"].includes(x)&&!x.startsWith("missing:")).sort()',
+    );
+    assert.deepEqual(await run("await root();return outside()"), chosen);
+    assert.match(
+      await run(
+        'await league("SHL");await press("Players");return document.querySelector(".fx-world").innerText',
+      ),
+      /No named players/,
+    );
+    // Added in the running career, and still there after a restart.
+    await run(
+      'await root();await press("Manage leagues");await until(()=>document.querySelector(".db-leagues"));await depth("SHL","Full");await depth("Liiga","Full");await press("Save leagues");await until(()=>document.querySelector(".fx-leagues"));await wait(900)',
+    );
+    const after = await run("return outside()");
+    assert.equal(after.length, chosen.length + 1);
+    await win.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
+    await run(helpers);
+    assert.deepEqual(
+      await run(
+        'await press("Continue");await root();return [...document.querySelectorAll(".fx-leagues tr[data-league]")].map(r=>r.dataset.league).filter(x=>!["main","affiliate","cup"].includes(x)&&!x.startsWith("missing:")).sort()',
+      ),
+      after,
+    );
+    await run(
+      'await league("SHL");await press("Players");await until(()=>document.querySelector("tr[data-row]"))',
+    );
+    await run(
+      'await root();await press("Manage leagues");await until(()=>document.querySelector(".db-leagues"))',
+    );
+    await snap("database-manage");
+    assert.deepEqual(await run("return loose()"), []);
+    assert.deepEqual(errors, []);
+    console.log("Database passed", chosen.length, "then", after.length);
+  }
   // A generated career in its second season, where unsigned picks play for teams the game knows.
   async function prospects() {
     const { createLeague, defaultConfig } =

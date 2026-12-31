@@ -9,6 +9,7 @@ import {
 } from "./backgroundIndex.mts";
 import { backgroundSeason } from "./backgroundRounds.mts";
 import { addDays, ageOf, ageOn, clubName, daysBetween } from "./core.mts";
+import { loaded } from "./database.mts";
 import { cupNations, cupTable } from "./cup.mts";
 import { markKey, missingLeagues, verifiedLeagues } from "./realLeagues.mts";
 import { standings } from "./records.mts";
@@ -80,6 +81,8 @@ export type Entry = {
   /** One short phrase on how complete the player lists are */
   coverage: string;
   field?: BackgroundLeague;
+  /** Players are left out because the career only wants results */
+  trimmed?: true;
   generated?: WorldLeague;
 };
 
@@ -259,7 +262,8 @@ const missing = (name: string): Entry => {
 };
 
 /** The leagues from the local folder, by the same choice the career was started with */
-function fields(l: League, { tables, sports }: WorldData): BackgroundLeague[] {
+export type Chooser = Pick<League, "realCompetitions" | "unofficialLeagues" | "sportsEdition">;
+function fields(l: Chooser, { tables, sports }: WorldData): BackgroundLeague[] {
   if (!tables) return [];
   if (l.realCompetitions && l.unofficialLeagues) {
     const list = unofficialIndex(tables).leagues;
@@ -280,32 +284,37 @@ const read = new WeakMap<
   BackgroundSource,
   { cities: Map<string, string>; kinds: Map<string, BackgroundLeague[]> }
 >();
+const kindsOf = (l: Chooser, { tables, sports }: WorldData) => {
+  if (!tables) return { found: [], cities: new Map<string, string>() };
+  const saved = read.get(tables) ?? {
+    cities: towns(tables),
+    kinds: new Map<string, BackgroundLeague[]>(),
+  };
+  read.set(tables, saved);
+  const key = [
+    l.realCompetitions,
+    l.unofficialLeagues,
+    sports?.edition === l.sportsEdition && l.sportsEdition,
+  ].join();
+  const found = saved.kinds.get(key) ?? fields(l, { tables, sports });
+  saved.kinds.set(key, found);
+  return { found, cities: saved.cities };
+};
+/** The outside leagues the folder has for this kind of career, before anything is left out */
+export function available(l: Chooser, data: WorldData = {}): Entry[] {
+  const { found, cities } = kindsOf(l, data);
+  return found.map((w) => local(w, cities));
+}
 /** Every league the career can show. Its seasons are worked out later, when one is opened. */
 export function catalogue(l: League, data: WorldData = {}): Entry[] {
-  let found: BackgroundLeague[] = [],
-    cities = new Map<string, string>();
-  if (data.tables) {
-    const saved = read.get(data.tables) ?? {
-      cities: towns(data.tables),
-      kinds: new Map<string, BackgroundLeague[]>(),
-    };
-    read.set(data.tables, saved);
-    cities = saved.cities;
-    const { kinds } = saved;
-    const key = [
-      l.realCompetitions,
-      l.unofficialLeagues,
-      data.sports?.edition === l.sportsEdition && l.sportsEdition,
-    ].join();
-    found = kinds.get(key) ?? fields(l, data);
-    kinds.set(key, found);
-  }
+  const { found } = kindsOf(l, data);
   return [
     career(l, "main"),
     career(l, "affiliate"),
     ...competitions(l).map(generated),
-    ...found.map((w) => local(w, cities)),
+    ...loaded(available(l, data), l),
     cup(l),
+    // A league that was switched off is not missing.
     ...(l.realCompetitions ? missingLeagues(found).map(missing) : []),
   ];
 }

@@ -785,6 +785,8 @@ export type League = {
   realCompetitions?: true;
   unofficialLeagues?: true;
   sportsEdition?: string;
+  /** The outside leagues to load, from database.mts. Without it every league in the folder is loaded. */
+  database?: import("./database.mts").Database;
   world?: {
     season: number;
     date: string;

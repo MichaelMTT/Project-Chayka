@@ -562,6 +562,7 @@ html[data-match="yes"] #root .management .toolbar {
 }
 .work.fx-page.fx-trades .fx-top h1,
 .work.fx-page.fx-scouting .fx-top h1,
+.work.fx-page.nc .fx-top h1,
 .work.fx-page:has(> .fx-world) .fx-top h1 {
   line-height: 1.35;
 }

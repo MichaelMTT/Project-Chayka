@@ -2,9 +2,11 @@
 
 ## Hockey World (branch feat/hockey-world, from local/api-sports-2026 at 2f511c5)
 
-League → Hockey World replaces Other leagues. `franchise/hockeyWorld.mts` is the read-only adapter. `ui/world.tsx` has the shared parts. The pages are `HockeyWorld` (directory and routing), `WorldLeague`, `WorldClub`, `WorldPerson` and `DraftedProspects`. `LocalWorld.tsx` keeps the edition warning and source notes. NHL and AHL open their own pages. No provider, importer, engine or save change.
+League → Hockey World replaces Other leagues. `franchise/hockeyWorld.mts` is the read-only adapter. `ui/world.tsx` has the shared parts. The pages are `HockeyWorld` (directory and routing), `WorldLeague`, `WorldClub`, `WorldPerson` and `DraftedProspects`. `LocalWorld.tsx` keeps the edition warning and source notes. NHL and AHL open their own pages. No provider, importer or engine change.
 
-Checked with `tests/js/hockeyWorld.test.cjs` and `tests/electron/hockeyWorld.cjs` (parts navigation, layout, prospects), plus the four older league tests, which now use the new pages. Sizes: 1024×768 to 1920×1080 and 100 to 125% zoom.
+The Database step of a new career (`ui/DatabasePicker.tsx`, rules in `franchise/database.mts`) chooses the outside leagues and their depth. It is saved in the optional `League.database`: league ids with `full` or `results`. Without it every league is loaded, so older careers are unchanged and `SCHEMA` stays 16. `checkLeague` refuses a damaged one. `hockeyWorld.catalogue` applies it, so it filters what is shown and never changes a result. Manage leagues in the directory edits it in a running career. Scenarios and careers without an art folder skip the step.
+
+Checked with `tests/js/hockeyWorld.test.cjs` and `tests/electron/hockeyWorld.cjs` (parts navigation, layout, prospects, database), `tests/js/database.test.cjs`, plus the four older league tests, which now use the new pages. Sizes: 1024×768 to 1920×1080 and 100 to 125% zoom.
 
 Known gaps: single-game scores of the generated prospect leagues are not saved, so only their schedule is shown. Real careers do not track where unsigned picks play. NHL affiliations of outside clubs are not in the data. A physical screen reader was not tried.
 

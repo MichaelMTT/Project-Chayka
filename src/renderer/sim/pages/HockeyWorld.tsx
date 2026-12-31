@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { matches, type Kit } from "../franchise/filters.mts";
 import {
   findLeague,
@@ -10,12 +10,21 @@ import {
   type Entry,
 } from "../franchise/hockeyWorld.mts";
 import type { League } from "../franchise/types.mts";
+import { DatabasePicker } from "../ui/DatabasePicker";
 import { FilterBar, NoneLeft, useFilter } from "../ui/Filters";
 import { Grid, Panel } from "../ui/Layout";
 import { Tabs } from "../ui/parts";
 import { tabsOf } from "../ui/pages.mts";
-import { personKey, teamKey, useFranchise, useTab, worldKey } from "../ui/store";
-import { LeagueMark, PlaceMark, TeamMark, useCatalogue, visitLeague, visitTeam } from "../ui/world";
+import { act, personKey, teamKey, useFranchise, useTab, worldKey } from "../ui/store";
+import {
+  useAvailable,
+  LeagueMark,
+  PlaceMark,
+  TeamMark,
+  useCatalogue,
+  visitLeague,
+  visitTeam,
+} from "../ui/world";
 import { Cup } from "./Cup";
 import { DraftedProspects } from "./DraftedProspects";
 import { DirectoryNotice } from "./LocalWorld";
@@ -60,7 +69,35 @@ export function HockeyWorld({ l }: { l: League }) {
   );
 }
 const MOST = 80;
+/** The same choice as before the career. Outside leagues can come and go at any time. */
+function Manage({ l, onDone }: { l: League; onDone: () => void }) {
+  const list = useAvailable(l);
+  const [data, setData] = useState(l.database);
+  return (
+    <>
+      <div className="fx-actions">
+        <b>Manage leagues</b>
+        <button
+          className="primary"
+          onClick={() => {
+            const next = (x: League) => {
+              const { database: _, ...rest } = x;
+              return data ? { ...rest, database: data } : rest;
+            };
+            if (act(next, "Your leagues are updated.")) onDone();
+          }}
+        >
+          Save leagues
+        </button>
+        <button onClick={onDone}>Cancel</button>
+      </div>
+      <DatabasePicker l={l} list={list} value={data} onChange={setData} />
+    </>
+  );
+}
 function Directory({ l, list }: { l: League; list: Entry[] }) {
+  const [managing, setManaging] = useState(false);
+  const outside = useAvailable(l).length;
   const recent = useFranchise((s) => s.recentLeagues);
   const country = {
     key: "country",
@@ -108,6 +145,7 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
     .sort((a, b) => a.team.name.localeCompare(b.team.name));
   const visited = recent.flatMap((id) => findLeague(list, id) ?? []);
   const chosen = f.picked.country ?? "";
+  if (managing) return <Manage l={l} onDone={() => setManaging(false)} />;
   return (
     <>
       <DirectoryNotice l={l} list={list} />
@@ -116,6 +154,7 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
         of={{ ...f, kit: { ...kit, facets: kit.facets!.slice(1) } }}
         what={["league", "leagues"]}
         hint="Find league or team"
+        end={outside > 0 && <button onClick={() => setManaging(true)}>Manage leagues</button>}
       />
       {visited.length > 0 && (
         <div className="fx-worldrecent" role="group" aria-label="Recently visited leagues">

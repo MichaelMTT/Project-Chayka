@@ -1,6 +1,5 @@
 import { kindOf } from "../franchise/unofficial.mts";
 import type { Entry, SeasonView } from "../franchise/hockeyWorld.mts";
-import { missingLeagues } from "../franchise/realLeagues.mts";
 import type { League } from "../franchise/types.mts";
 import { useSports } from "../ui/world";
 
@@ -8,6 +7,7 @@ import { useSports } from "../ui/world";
 export function DirectoryNotice({ l, list }: { l: League; list: Entry[] }) {
   const sports = useSports(l);
   const fields = list.flatMap((e) => (e.field ? [e.field] : []));
+  const missing = list.flatMap((e) => (e.kind === "missing" ? [e.name] : []));
   const lost = l.sportsEdition && !sports;
   if (!l.realCompetitions) return null;
   return (
@@ -24,12 +24,10 @@ export function DirectoryNotice({ l, list }: { l: League; list: Entry[] }) {
             Team lists come from the local folder. Rosters may be incomplete or out of date. Career
             prospects develop separately, without an assumed club.
           </p>
-          {missingLeagues(fields).length > 0 && (
-            <p>Missing clubs or rosters · {missingLeagues(fields).join(", ")}</p>
-          )}
+          {missing.length > 0 && <p>Missing clubs or rosters · {missing.join(", ")}</p>}
         </details>
       )}
-      {!fields.length && (
+      {!fields.length && !l.database && (
         <p className="fx-muted">
           Choose a local roster folder in Settings to browse recognized clubs.
         </p>
@@ -51,9 +49,11 @@ export function LocalNotice({ l, e, view }: { l: League; e: Entry; view: SeasonV
         {e.tournament
           ? `${kindOf(e.name)}: shown as a round robin, not in the event's own format. `
           : ""}
-        {listed
-          ? `${listed} local player listings, completeness unknown. Vacant places use unnamed players, so team goals can be higher than the sum of the roster.`
-          : "Directory only, 0 local player listings. Results use unnamed players."}
+        {e.trimmed
+          ? "This career loads results only, 0 local player listings. Change it with Manage leagues in the directory."
+          : listed
+            ? `${listed} local player listings, completeness unknown. Vacant places use unnamed players, so team goals can be higher than the sum of the roster.`
+            : "Directory only, 0 local player listings. Results use unnamed players."}
       </p>
       {reference != null && (
         <p>API-Sports · {reference} listed games for reference only. Not used in these results.</p>
