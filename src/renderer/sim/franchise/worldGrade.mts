@@ -34,7 +34,7 @@ export function worldGrade(
     !age ||
     age < 15 ||
     age > 50 ||
-    !["G", "C", "LW", "RW", "LD", "RD"].includes(position)
+    !["F", "D", "G", "C", "LW", "RW", "LD", "RD"].includes(position)
   )
     return;
   const junior = center <= 60,

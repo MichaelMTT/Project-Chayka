@@ -93,6 +93,8 @@ async function main() {
     return [document.querySelector('[aria-label="College scouting"]').innerText.slice(0,330),before]`);
     assert.match(details[0], /62 schools.*1716 players.*15 dated NHL links.*3 confirmed birthdays/);
     assert.match(details[1], /SJS/);
+    assert.match(details[1], /League OVR [0-9]+/);
+    assert.doesNotMatch(details[1], /Projected NHL OVR/);
     assert.match(details[1], /Negotiate entry contract/);
     assert.match(details[1], /Skill chart unavailable/);
     for (const [width, height] of [
@@ -122,7 +124,7 @@ async function main() {
       );
     }
     await run(
-      `await press("Negotiate entry contract");await press("Keep in college");await press("Negotiate entry contract");await press("Offer entry contract");await until(()=>document.querySelector("[data-origin]"));await wait(500)`,
+      `await press("Assign scout");await until(()=>button("Cancel review"));await press("Negotiate entry contract");await press("Keep in college");await press("Negotiate entry contract");await press("Offer entry contract");await until(()=>document.querySelector("[data-origin]"));await wait(500)`,
     );
     assert.match(
       await run('return document.querySelector("main").innerText'),

@@ -14,6 +14,50 @@ const picks: Record<string, [string, string, number, "LD" | "RD"]> = {
   SEA: ["Seattle", "Kraken", 7, "RD"],
   SJS: ["San Jose", "Sharks", 9, "RD"],
 };
+import { findWatch, type Follow } from "./worldWatch.mts";
+export function collegeGrade(l: League, row: CollegeRow) {
+  if (
+    l.season !== 2026 ||
+    !row.birth ||
+    !row.gp ||
+    row.gp < 5 ||
+    (row.position === "G" &&
+      (row.saves == null || row.against == null || row.saves + row.against < 100))
+  )
+    return;
+  const model = worldGrade(
+    "NCAA",
+    row.unsignedId ? "person/" + row.unsignedId : row.key,
+    row.position,
+    ageOn(row.birth, "2026-12-31"),
+    undefined,
+    row.unsignedId ? "first round" : "regular",
+  );
+  if (!model) return;
+  const target: Follow = {
+    club: l.user,
+    league: "local-d1",
+    season: l.season,
+    career: false,
+    name: row.name,
+    team: String(row.school),
+    position: row.position,
+    birth: row.birth,
+    id: row.key + "/" + row.school + "/" + row.position,
+  };
+  const report = findWatch(l, target);
+  return {
+    target,
+    local: model.local,
+    range:
+      report?.completed &&
+      report.visits === 3 &&
+      report.season === l.season &&
+      report.league === target.league
+        ? model.range
+        : undefined,
+  };
+}
 export function collegeOffer(l: League, row: CollegeRow, t?: Tables) {
   const id = row.unsignedId,
     birth = row.birth,
@@ -98,7 +142,14 @@ export function collegeOffer(l: League, row: CollegeRow, t?: Tables) {
     worldOrigin: { id: "person/" + id, league: "NCAA", team: row.team, date: l.date },
   });
   p.growth.push({ season: l.season, overall: overall(p) });
-  const league = { ...l, serial: box.serial, players: { ...l.players, [p.id]: p } };
+  const league = {
+    ...l,
+    worldWatch: l.worldWatch?.filter(
+      (w) => w.league !== "local-d1" || !w.id.startsWith(row.key + "/"),
+    ),
+    serial: box.serial,
+    players: { ...l.players, [p.id]: p },
+  };
   return canTalk(league, p, l.user) ?? { league, id: p.id };
 }
 export function signCollege(l: League, row: CollegeRow, t: Tables, salary: number) {

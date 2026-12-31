@@ -136,3 +136,34 @@ test("College offer rechecks club, date, identity, contract and roster before a 
   assert.throws(() => sign(JSON.parse(JSON.stringify(league))));
   assert.equal(JSON.stringify(l), before);
 });
+
+test("D1 scouting requires evidence and three visits by the current club", () => {
+  const load = (n) => require("../../src/renderer/sim/franchise/" + n + ".mts");
+  const { collegeGrade } = load("collegeEntry"),
+    { scoutsFor, updateWatch, visitWorld } = load("worldWatch"),
+    { createLeague, defaultConfig } = load("create");
+  const l = createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, seed: 221, games: 28 });
+  l.season = 2026;
+  const r = { ...collegeRows([row])[0], birth: "2005-03-01", gp: 8 };
+  for (const diff of [
+    { gp: 4 },
+    { birth: undefined },
+    { position: "G", saves: 82, against: 7 },
+    { position: "?" },
+  ])
+    assert.equal(collegeGrade(l, { ...r, ...diff }), undefined);
+  const before = collegeGrade(l, r);
+  assert.equal(before.range, undefined);
+  const scout = scoutsFor(l)[0];
+  const next = updateWatch(l, before.target, "assign", scout.id);
+  for (let i = 1; i <= 3; i++) {
+    next.date = "2026-10-0" + i;
+    assert.ok(visitWorld(next, scout));
+    if (i < 3) assert.equal(collegeGrade(next, r).range, undefined);
+  }
+  const view = collegeGrade(JSON.parse(JSON.stringify(next)), r);
+  assert.ok(view.range);
+  assert.equal(view.local, before.local);
+  assert.equal(collegeGrade({ ...next, user: "other" }, r).range, undefined);
+  assert.equal(collegeGrade(next, { ...r, school: 61 }).range, undefined);
+});

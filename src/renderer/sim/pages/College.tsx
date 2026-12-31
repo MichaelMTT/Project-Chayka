@@ -5,7 +5,8 @@ import { collegeRows, withBirthDates, type CollegeRow } from "../franchise/colle
 import { useArt } from "../ui/art";
 
 import type { League } from "../franchise/types.mts";
-import { collegeOffer, signCollege } from "../franchise/collegeEntry.mts";
+import { Assign } from "../ui/WorldWatch";
+import { collegeGrade, collegeOffer, signCollege } from "../franchise/collegeEntry.mts";
 import { act, openPlayer } from "../ui/store";
 function Offer({ l, p }: { l: League; p: CollegeRow }) {
   const t = useArt((s) => s.background),
@@ -49,6 +50,21 @@ function Offer({ l, p }: { l: League; p: CollegeRow }) {
         Offer entry contract
       </button>
     </>
+  );
+}
+function Grade({ l, p }: { l: League; p: CollegeRow }) {
+  const view = collegeGrade(l, p);
+  if (!view) return <p>League OVR unavailable · check the season, birth date and sample.</p>;
+  return (
+    <div data-d1-grade>
+      <p>
+        League OVR {view.local} · modeled D1 grade · low confidence.{" "}
+        {view.range
+          ? "Projected NHL OVR " + view.range
+          : "Three scout visits for an NHL projection."}
+      </p>
+      <Assign l={l} t={view.target} />
+    </div>
   );
 }
 export function College({ l }: { l: League }) {
@@ -231,6 +247,7 @@ export function College({ l }: { l: League }) {
                         ? (p.saves ?? "—") + " saves · " + (p.against ?? "—") + " GA"
                         : (p.goals ?? "—") + " G · " + (p.assists ?? "—") + " A")}
                 </p>
+                <Grade key={"grade" + p.key} l={l} p={p} />
                 <Offer key={p.key} l={l} p={p} />
                 <button
                   onClick={() =>
