@@ -3,6 +3,7 @@ const { app, dialog, ipcMain, nativeImage, protocol } = require("electron");
 const fs = require("node:fs"),
   path = require("node:path");
 
+const { artworkMetadata } = require("./chayka-art-pack.cjs");
 const scheme = "chayka-art";
 const tables = [
   "clubs",
@@ -19,6 +20,27 @@ protocol.registerSchemesAsPrivileged([{ scheme, privileges: { standard: true, se
 
 const setting = () => path.join(app.getPath("userData"), "art.json");
 let folder = null;
+let metadataFolder = null;
+const preferences = () => {
+  try {
+    return JSON.parse(fs.readFileSync(setting(), "utf8")) ?? {};
+  } catch {
+    return {};
+  }
+};
+function setPreference(change) {
+  const temp = setting() + ".tmp";
+  fs.writeFileSync(temp, JSON.stringify({ ...preferences(), ...change }), { flush: true });
+  fs.renameSync(temp, setting());
+}
+function metadataState() {
+  if (!metadataFolder) return {};
+  try {
+    const nhl = artworkMetadata(metadataFolder);
+    if (nhl) return { nhl };
+  } catch {}
+  return { nhlUnavailable: true };
+}
 let warning = "";
 const pictures = new Map();
 function use(dir) {
@@ -36,7 +58,9 @@ function inside(name, root = folder) {
   }
 }
 function read() {
-  if (!folder) return warning ? { name: "", tables: {}, warning } : null;
+  const metadata = metadataState();
+  if (!folder)
+    return warning || metadataFolder ? { name: "", tables: {}, warning, ...metadata } : null;
   const out = {};
   for (const t of tables) {
     const file = inside(`data/${t}.csv`);
@@ -50,6 +74,7 @@ function read() {
   return {
     name: path.basename(folder),
     tables: out,
+    ...metadata,
     warning: [
       warning,
       managedArt(folder)
@@ -177,7 +202,33 @@ exports.start = (win) => {
       ? new Response(body, { headers: { "content-type": "image/png" } })
       : new Response(null, { status: 404 });
   });
+  const savedMetadata = preferences().nhlFolder;
+  metadataFolder =
+    typeof savedMetadata === "string" && path.isAbsolute(savedMetadata) ? savedMetadata : null;
   ipcMain.handle("art:read", read);
+  ipcMain.handle("art:nhl", async (_, action) => {
+    if (action === "refresh") {
+      pictures.clear();
+      return read();
+    }
+    if (action === "forget") {
+      setPreference({ nhlFolder: null });
+      metadataFolder = null;
+      return read();
+    }
+    if (action !== "choose") throw Error("Unknown NHL metadata action");
+    const r = await dialog.showOpenDialog(win, {
+      title: "Choose NHL metadata folder",
+      properties: ["openDirectory"],
+    });
+    if (r.canceled) return null;
+    const chosen = fs.realpathSync(r.filePaths[0]);
+    if (!artworkMetadata(chosen))
+      throw Error("Choose a folder with a verified NHL metadata snapshot.");
+    setPreference({ nhlFolder: chosen });
+    metadataFolder = chosen;
+    return read();
+  });
   ipcMain.handle("art:choose", async () => {
     const r = await dialog.showOpenDialog(win, {
       title: "Choose your art folder",
@@ -191,14 +242,15 @@ exports.start = (win) => {
         "Choose Chayka Assets or its parent. The data directory needs at least one readable CSV table with records.",
       );
     const canonical = fs.realpathSync(selected);
-    fs.writeFileSync(setting(), JSON.stringify({ folder: canonical }));
+    setPreference({ folder: canonical });
     use(canonical);
     warning = "";
     return read();
   });
   ipcMain.handle("art:forget", () => {
-    fs.writeFileSync(setting(), JSON.stringify({ folder: null }));
+    setPreference({ folder: null });
     use(null);
     warning = "";
+    return read();
   });
 };

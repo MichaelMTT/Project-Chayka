@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
-import { lstat, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseCsv } from "../src/renderer/sim/franchise/importer.mts";
@@ -14,7 +14,8 @@ import {
 const league = "NHL";
 const provider = "nhl-api";
 const standingsUrl = "https://api-web.nhle.com/v1/standings/now";
-const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+import reader from "../src/main/chayka-art-pack.cjs";
+const { digest, readPack } = reader;
 const displayName = (name) => (typeof name === "string" ? name : name?.default);
 const identity = (name, birthDate) =>
   name?.trim() && birthDate ? name.normalize("NFC").toLowerCase().trim() + "|" + birthDate : null;
@@ -153,40 +154,18 @@ export async function buildPack({
 }
 
 export async function openPack(directory) {
-  const root = await cacheDirectory(directory);
-  const entries = (await readdir(root))
-    .filter((n) => /^nhl-pack-v1-\d{17}-[\da-f]{64}\.json$/.test(n))
-    .sort()
-    .reverse();
-  for (const name of entries) {
-    try {
-      const file = join(root, name);
-      const info = await lstat(file);
-      if (!info.isFile() || info.size > 12_000_000) continue;
-      const { manifest, payload } = JSON.parse(await readFile(file, "utf8"));
-      const sha = digest(payload);
-      if (
-        payload.schema === 1 &&
-        payload.provider === provider &&
-        manifest.sha256 === sha &&
-        name.endsWith(sha + ".json")
-      )
-        return { manifest, payload, file, bytes: info.size };
-    } catch {
-      // A prior valid snapshot remains readable if the latest copy is damaged.
-    }
-  }
-  return null;
+  return readPack(await cacheDirectory(directory));
 }
 
 export async function updatePack({
   directory,
   local,
   fresh = false,
-  fetcher = fetch,
+  fetcher,
   clock = () => new Date(),
   pause,
 }) {
+  if (typeof fetcher !== "function") throw Error("Supply an authorized source adapter.");
   const root = await cacheDirectory(directory);
   const previous = await openPack(root);
   const options = {
@@ -232,14 +211,9 @@ export async function updatePack({
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [directory, ...args] = process.argv.slice(2);
   try {
-    const flags = new Set(["--offline", "--fresh", "--local"]);
-    if (args.some((arg, i) => args[i - 1] !== "--local" && !flags.has(arg)))
-      throw Error("Unknown option");
-    const local = args.includes("--local") ? args[args.indexOf("--local") + 1] : undefined;
-    if (args.includes("--local") && !local) throw Error("Provide a local artwork folder");
-    const pack = args.includes("--offline")
-      ? await openPack(directory)
-      : await updatePack({ directory, local, fresh: args.includes("--fresh") });
+    if (args.some((arg) => arg !== "--offline"))
+      throw Error("Only offline snapshot inspection is supported.");
+    const pack = await openPack(directory);
     if (!pack) throw Error("No verified offline NHL metadata pack found");
     console.log(
       JSON.stringify(

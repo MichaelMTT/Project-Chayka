@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld("chaykaArt", {
   read: () => ipcRenderer.invoke("art:read"),
   choose: () => ipcRenderer.invoke("art:choose"),
   forget: () => ipcRenderer.invoke("art:forget"),
+  nhl: (action) => ipcRenderer.invoke("art:nhl", action),
 });
