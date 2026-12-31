@@ -45,7 +45,11 @@ module.exports.play = async (win) => {
     out.steps.push({ name, result: await run(code), ms: Date.now() - at });
   };
   await run(helpers);
-  if (app.isPackaged)
+  if (app.isPackaged && require("../../package.json").chaykaPrivate === true) {
+    await run(
+      'await until("private start", () => !!button("New career")); if (button("Connect GitHub for updates")) throw Error("Updater active in private runtime")',
+    );
+  } else if (app.isPackaged)
     await run('await until("offline beta sign-in", () => !!button("Connect GitHub for updates"))');
   await step(
     "art folder",
@@ -66,6 +70,7 @@ module.exports.play = async (win) => {
      await press("Head"); await press("Head 1");
      if(document.querySelector(".ce-plate strong").textContent !== "Morgan Test")throw Error("Custom name lost");
      await press("Save GM"); await press("New career"); await press("Next");
+     if(document.querySelector(".db-leagues")) await press("Next");
      const defaults = ["Salary cap","Cap floor"].map(label=>document.querySelector('input[aria-label="'+label+'"]').value);
      const limit = async (label, amount, side) => {
        const field = document.querySelector('input[aria-label="' + label + '"]').parentElement;

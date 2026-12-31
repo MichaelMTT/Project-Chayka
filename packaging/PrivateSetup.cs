@@ -127,7 +127,7 @@ class PrivateSetup {
             MessageBox.Show("Installed. Open Play Chayka Private in:\n" + root +
                 (art == null ? "" : "\n\nFor local rosters, select this artwork folder if needed:\n" + art +
                  "\n\nUse the NHL metadata picker to select its NHL Metadata subfolder for reviewed matches.") +
-                "\n\nThis game uses your usual Chayka profile.", title);
+                "\n\nThis game uses a separate private test profile. Your regular careers are untouched.", title);
             System.Diagnostics.Process.Start("explorer.exe", "\"" + root + "\"");
             return 0;
         } catch(Exception e) {

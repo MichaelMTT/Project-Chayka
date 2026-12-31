@@ -22,7 +22,8 @@ import {
 import path from "node:path";
 
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-const out = path.resolve("release"),
+const privateTest = process.argv.includes("--private-test");
+const out = path.resolve(privateTest ? "trials/private-tester/runtime" : "release"),
   name = `Project-Chayka-${version}-win-x64`,
   root = path.join(out, name),
   app = path.join(root, "resources/app");
@@ -38,8 +39,9 @@ mkdirSync(path.join(app, "src/main"), { recursive: true });
 writeFileSync(
   path.join(app, "package.json"),
   JSON.stringify({
-    name: "project-chayka",
-    productName: "Project Chayka",
+    name: privateTest ? "project-chayka-private-test" : "project-chayka",
+    productName: privateTest ? "Project Chayka Private Test" : "Project Chayka",
+    ...(privateTest && { chaykaPrivate: true }),
     version,
     main: "src/main/chayka.cjs",
   }),
@@ -101,6 +103,11 @@ execFileSync(
   ],
   { env: { ...process.env, CHAYKA_ROOT: root, CHAYKA_ZIP: zip }, stdio: "inherit" },
 );
+// PrivateSetup consumes only this offline ZIP. Never build an update index or public setup for it.
+if (privateTest) {
+  console.log("Private test runtime", zip);
+  process.exit(0);
+}
 const metadata = path.join(out, "SetupVersion.cs");
 if (!/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(version)) throw Error("Invalid package version");
 writeFileSync(

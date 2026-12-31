@@ -1,6 +1,19 @@
 $ErrorActionPreference = 'Stop'
 $out = 'trials\private-tester'
-$game = (Get-Item release\Project-Chayka-*-portable.zip).FullName
+$games = @(Get-Item "$out\runtime\Project-Chayka-*-portable.zip")
+if ($games.Count -ne 1) { throw 'Build exactly one private test runtime first' }
+$game = $games[0].FullName
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::OpenRead($game)
+try {
+    $entries = @($archive.Entries | Where-Object { $_.FullName.Replace('\','/') -eq 'resources/app/package.json' })
+    if ($entries.Count -ne 1) { throw 'Missing or ambiguous app manifest' }
+    $reader = [IO.StreamReader]::new($entries[0].Open())
+    try { $manifest = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+    if ($manifest.chaykaPrivate -isnot [bool] -or !$manifest.chaykaPrivate -or $manifest.productName -cne 'Project Chayka Private Test') {
+        throw 'Refusing a runtime without an isolated private profile'
+    }
+} finally { $archive.Dispose() }
 $art = "$out\art.zip"
 $exe = "$out\Project-Chayka-Private-Setup.exe"
 if (Test-Path $exe) { throw 'Use a fresh testing directory' }

@@ -8,11 +8,16 @@ const page = path.join(root, "dist/franchise/franchise.html");
 const flag = (name) => process.argv.includes("--" + name);
 
 const test = flag("smoke");
+// Read the packaged identity before taking the profile lock or starting the updater.
+const privateTest = app.isPackaged && require("../../package.json").chaykaPrivate === true;
 app.setPath(
   "userData",
   test
     ? fs.mkdtempSync(path.join(app.getPath("temp"), "chayka-smoke-"))
-    : path.join(app.getPath("appData"), "Project Chayka"),
+    : path.join(
+        app.getPath("appData"),
+        privateTest ? "Project Chayka Private Test" : "Project Chayka",
+      ),
 );
 // Two windows on one career would overwrite each other's changes.
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -53,7 +58,8 @@ else {
     try {
       if (test) require("./chayka-smoke.cjs").makeArt(app.getPath("userData"));
       art.start(win);
-      if (app.isPackaged) require("./chayka-update.cjs").start(win, require("electron"));
+      if (app.isPackaged && !privateTest)
+        require("./chayka-update.cjs").start(win, require("electron"));
       else require("electron").ipcMain.handle("beta:action", () => null);
       await win.loadFile(page);
       if (test) await require("./chayka-smoke.cjs").play(win);
