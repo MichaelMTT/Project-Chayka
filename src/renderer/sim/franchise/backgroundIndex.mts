@@ -1,4 +1,5 @@
 import { photoKey, plain, artRows as rows, type Tables } from "./art.mts";
+import { verifiedName } from "./realLeagues.mts";
 import { inWorld } from "./world.mts";
 import type { League, Player, Position } from "./types.mts";
 
@@ -53,6 +54,7 @@ function duplicateKeys(keys: string[]) {
   }
   return conflicts;
 }
+const linkedSources = new WeakMap<BackgroundPerson, BackgroundSource>();
 const validId = (v: string) => !!v && /^[a-zA-Z0-9_-]{1,40}$/.test(v);
 const usable = (s: string) => !!s && s.length <= 90 && !!plain(s);
 const clubKey = (league: string, name: string) => plain(league || "") + "/" + plain(name || "");
@@ -103,7 +105,7 @@ export function backgroundIndex(source: BackgroundSource, events?: string[]) {
       rejected++;
       continue;
     }
-    club.players.push({
+    const person: BackgroundPerson = {
       id: "person/" + r.game_id,
       name: r.first_name + " " + r.last_name,
       birth: r.birth_date,
@@ -111,7 +113,9 @@ export function backgroundIndex(source: BackgroundSource, events?: string[]) {
       ...(r.career_id && r.career_player_id && r.career_season
         ? { link: { career: r.career_id, season: r.career_season, player: r.career_player_id } }
         : {}),
-    });
+    };
+    if (person.link) linkedSources.set(person, source);
+    club.players.push(person);
   }
   const list: BackgroundLeague[] = [];
   for (const label of names) {
@@ -128,13 +132,27 @@ export function backgroundIndex(source: BackgroundSource, events?: string[]) {
   return { leagues: list, rejected };
 }
 
-/** Career records win, including unsigned rights. Exclude exact biographical collisions
- * without assigning the imported club to the career player. No name-only linking. */
+/** Exclude collisions except for deliberate, season-specific real-career links. The background row stays read-only. */
 export function eligibleBackground(l: Pick<League, "players">, league: BackgroundLeague) {
   const existing = new Set(Object.values(l.players).map((p) => plain(p.name) + p.birth));
   let excluded = 0;
   const clubs = league.clubs.map((c) => {
-    const players = c.players.filter((p) => !existing.has(plain(p.name) + p.birth));
+    const players = c.players.filter((p) => {
+      if (!existing.has(plain(p.name) + p.birth)) return true;
+      if (!p.link || !("realCompetitions" in l) || !l.realCompetitions) return false;
+      const q = l.players[p.link.player],
+        name = verifiedName(league.name, c.name);
+      if (
+        !q ||
+        !name ||
+        q.birth !== p.birth ||
+        q.position !== p.position ||
+        plain(q.name) !== plain(p.name)
+      )
+        return false;
+      const link = affiliation(l as League, q, linkedSources.get(p));
+      return link?.league === league.name && verifiedName(link.league, link.club) === name;
+    });
     excluded += c.players.length - players.length;
     return { ...c, players };
   });
