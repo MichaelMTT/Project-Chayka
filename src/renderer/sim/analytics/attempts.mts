@@ -16,8 +16,8 @@ export type ShotAttempt = {
 const liveRules = (engine?: AnalyticsEngine) => {
   if (engine?.id !== "blue-line-live") return null;
   const minor = Number(/^0\.(\d+)\.0$/.exec(engine.version)?.[1]);
-  // Recorded live engines through 0.32 alternate ends. The first used a different danger rule.
-  return minor >= 2 && minor <= 32 ? minor : null;
+  // Recorded live engines through 0.33 alternate ends. The first used a different danger rule.
+  return minor >= 2 && minor <= 33 ? minor : null;
 };
 
 const confirmedEntrySplit = (engine?: AnalyticsEngine) =>
