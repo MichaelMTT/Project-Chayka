@@ -188,17 +188,23 @@ export function MatchupForm({
 }
 
 const sections = ["Systems", "Lines", "Players", "Ice time", "Matchups", "Goalie"] as const;
+export type CoachSection = (typeof sections)[number];
 /** Every control sends a command to the engine. This panel never works out what the command does. */
 export function Coach({
   match,
   side,
   state,
+  tab,
+  onTab,
+  onReturn,
 }: {
   match: MatchController;
   side: Side;
   state: GameState;
+  tab: CoachSection;
+  onTab: (tab: CoachSection) => void;
+  onReturn?: () => void;
 }) {
-  const [tab, setTab] = useState<(typeof sections)[number]>("Systems");
   const { sheet: sent, net, error, deliver } = useBench(match, side, state);
   /** Changes that wait to go together */
   const [together, setTogether] = useState(false);
@@ -230,7 +236,12 @@ export function Coach({
   const recent = match.receipts.filter((r) => r.side === side).slice(0, 4);
   return (
     <div className="mx-coach">
-      <Tabs label="Coaching" list={sections} value={tab} onChange={setTab} />
+      <Tabs label="Coaching" list={sections} value={tab} onChange={onTab} />
+      {onReturn && (
+        <button className="mx-coach-return" onClick={onReturn}>
+          {match.intermission ? "Return to intermission" : "Return to puck drop"}
+        </button>
+      )}
       {live && (
         <div className="mx-how">
           <label>
@@ -273,7 +284,7 @@ export function Coach({
           )}
         </div>
       )}
-      <fieldset disabled={!live}>
+      <fieldset disabled={!live || !!match.advanceTarget}>
         <legend className="sr-only">Coaching controls</legend>
         {tab === "Systems" && (
           <TacticsForm

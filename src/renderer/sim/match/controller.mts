@@ -27,6 +27,7 @@ type Order = {
   done: (r: Receipt[]) => void;
   fail: (e: unknown) => void;
 };
+type AdvanceTarget = "period" | "end";
 /** When a coaching change showed on the ice, or that a newer one took its place first */
 export type Effect = { t: number; period: number; clock: number } | "replaced";
 const pause = (ms = 0) => new Promise((done) => setTimeout(done, ms));
@@ -78,6 +79,8 @@ export class MatchController {
   #handled = new Set<number>();
   #orders: Order[] = [];
   #sending = false;
+  #skipping = false;
+  #advance: { target: AdvanceTarget; cancelled: boolean } | null = null;
   #reached = new Map<Receipt, { from: number; found?: Effect }>();
 
   static async open(engine: SimulationEngine, setup: MatchSetup, options: Options = {}) {
@@ -118,6 +121,9 @@ export class MatchController {
   get ahead() {
     return this.#session.time;
   }
+  get advanceTarget() {
+    return this.#advance?.target;
+  }
   /** Commands to replay this game, oldest first, in the form the engine takes. */
   get log(): TimedCommand[] {
     return this.receipts
@@ -127,7 +133,7 @@ export class MatchController {
   }
 
   async #pump() {
-    if (this.#busy || this.tape.done || this.#closed) return;
+    if (this.#busy || this.tape.done || this.#closed || this.#skipping || this.#advance) return;
     this.#busy = true;
     try {
       const need = () =>
@@ -140,6 +146,9 @@ export class MatchController {
       while (
         !this.tape.done &&
         !this.#closed &&
+        !this.intermission &&
+        !this.#advance &&
+        !this.#skipping &&
         !this.#orders.length &&
         this.#session.time < need()
       ) {
@@ -161,7 +170,7 @@ export class MatchController {
 
   /** Called once per drawn frame with real seconds. */
   tick(dt: number) {
-    if (this.#closed) return;
+    if (this.#closed || this.#advance || this.#skipping) return;
     if (this.replay) {
       const r = this.replay;
       if (r.finalHold !== undefined) {
@@ -246,6 +255,9 @@ export class MatchController {
           break;
         }
       }
+    this.#land(to);
+  }
+  #land(to: number) {
     this.time = to;
     this.seen = Math.max(this.seen, to);
     // A sudden-death goal shares its timestamp with the final whistle.
@@ -265,6 +277,7 @@ export class MatchController {
   }
 
   play(on = !this.playing) {
+    if (this.#advance) return this.cancelAdvance();
     if (this.replay) return this.endReplay();
     if (on && this.intermission) this.intermission = null;
     this.playing = on && !this.over;
@@ -273,7 +286,7 @@ export class MatchController {
   }
   setMode(mode: Mode) {
     this.mode = mode;
-    if (mode === "Instant") {
+    if (mode === "Instant" && !this.#advance) {
       this.intermission = null;
       this.replay = null;
       this.playing = true;
@@ -293,11 +306,13 @@ export class MatchController {
   }
   /** Goes to the next highlight, simulating up to it when needed. */
   async skip() {
-    if (this.over || this.#closed) return;
+    if (this.over || this.#closed || this.#advance || this.#skipping) return;
     if (this.intermission || this.replay || this.goal) {
       if (this.replay) this.endReplay();
       this.intermission = this.goal = null;
     }
+    this.#skipping = true;
+    this.playing = false;
     const mode = this.mode === "Full match" || this.mode === "Instant" ? "Extended" : this.mode;
     const now = this.tape.next(this.time, mode);
     // Already in one: go to the one after it.
@@ -330,12 +345,78 @@ export class MatchController {
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
     } finally {
+      this.#skipping = false;
       this.waiting = false;
       this.#tell();
     }
   }
+  /** Advance the live game, or jump through an archived game using the same recorded boundaries. */
+  async advanceTo(target: AdvanceTarget) {
+    if (this.over || this.#closed || this.#advance || this.#skipping || this.replay) return;
+    const request = { target, cancelled: false };
+    this.#advance = request;
+    // A live coaching decision can only take effect at the furthest moment already seen.
+    const from = this.recorded || this.finished ? this.time : this.seen;
+    const resume = this.playing;
+    this.playing = false;
+    this.waiting = true;
+    this.#tell();
+    try {
+      while (!this.#closed && !request.cancelled) {
+        // Apply existing orders at their visible timestamp before trusting any buffered future.
+        if (this.#busy || this.#sending) {
+          await pause(1);
+          continue;
+        }
+        const boundary =
+          target === "period"
+            ? this.tape.events.find((event) => event.t > from && event.type === "period-end")
+            : undefined;
+        if (boundary && !this.#last(boundary)) {
+          this.goal = null;
+          this.intermission = boundary;
+          this.#land(boundary.t);
+          break;
+        }
+        if (this.tape.done) {
+          this.goal = null;
+          this.intermission = null;
+          this.#land(this.tape.end);
+          break;
+        }
+        this.#busy = true;
+        try {
+          const now = this.#session.time;
+          const frame = this.tape.frames.at(-1);
+          const shootout = this.tape.states.at(-1)?.strength === "Shootout";
+          // The game clock cannot run faster than engine time. Use its remaining time to
+          // approach the horn without opening the next period in a fresh live session.
+          const step =
+            target === "end" || !frame || shootout
+              ? 45
+              : Math.min(45, Math.max(0.1, frame.clock - (now - frame.t)));
+          this.tape.add(await this.#session.advance(Math.round((now + step) * 1e6) / 1e6));
+          if (this.tape.done) this.report ??= this.#session.report();
+        } finally {
+          this.#busy = false;
+        }
+        await pause();
+      }
+    } catch (e) {
+      if (!this.#closed) this.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      if (request.cancelled) this.playing = resume;
+      this.#advance = null;
+      this.waiting = false;
+      this.#tell();
+    }
+  }
+  cancelAdvance() {
+    if (this.#advance) this.#advance.cancelled = true;
+  }
   /** Moves within what has been seen. */
   seek(t: number) {
+    if (this.#advance) return;
     this.replay = null;
     this.queue = [];
     this.goal = this.intermission = null;
@@ -344,12 +425,13 @@ export class MatchController {
     this.#tell();
   }
   watch(event: MatchEvent, auto = false) {
+    if (this.#advance) return;
     this.queue = [];
     this.#show(event, auto);
   }
   /** Plays moments one after another. Ending the replay ends all of them. */
   watchAll([first, ...rest]: MatchEvent[]) {
-    if (!first) return;
+    if (!first || this.#advance) return;
     this.queue = rest;
     this.#show(first);
   }
