@@ -331,7 +331,7 @@ ol.fx-fit {
 #root .fx-frenzy-board li button:hover {
   background: var(--raised);
 }
-#root .fx-frenzy-board li button[aria-pressed="true"] {
+#root .fx-frenzy-board li button[aria-current="true"] {
   background: var(--pick);
   box-shadow: inset 3px 0 var(--bl-accent);
 }

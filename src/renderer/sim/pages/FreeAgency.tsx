@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   ageOf,
   clubName,
@@ -32,7 +31,6 @@ const groups = [
 /** Free agency as a day at the office: the player everyone talks about, who is left, and who signed */
 export function FreeAgency({ l }: { l: League }) {
   const busy = useFranchise((s) => s.busy);
-  const [chosen, setChosen] = useState("");
   const open = l.phase === "Free agency";
   const day = daysBetween(seasonDates(l.season).market, l.date) + 1;
   const boards = groups.map(
@@ -41,7 +39,6 @@ export function FreeAgency({ l }: { l: League }) {
   const all = boards.flatMap(([, list]) => list);
   // Someone with another offer cannot wait, so they come before the best player.
   const top =
-    all.find((p) => p.id === chosen) ??
     all.filter((p) => bidFor(l, p.id)).sort((a, b) => overall(b) - overall(a))[0] ??
     [...all].sort((a, b) => overall(b) - overall(a))[0];
   const news = signings(l);
@@ -68,10 +65,9 @@ export function FreeAgency({ l }: { l: League }) {
                   {list.map((p) => (
                     <li key={p.id}>
                       <button
-                        aria-pressed={p === top}
+                        aria-current={p === top || undefined}
                         data-rival={!!bidFor(l, p.id) || undefined}
-                        onClick={() => setChosen(p.id)}
-                        onDoubleClick={() => openPlayer(p.id)}
+                        onClick={() => openPlayer(p.id)}
                       >
                         <Badge l={l} p={p} size="small" />
                         <span>
@@ -135,7 +131,11 @@ function Star({ l, p }: { l: League; p: Player }) {
       // The light is already the user's: this is who they could be here.
       clubId={rival?.clubId ?? l.user}
       label="In the spotlight"
-      title={p.name}
+      title={
+        <button className="fx-name" onClick={() => openPlayer(p.id)}>
+          {p.name}
+        </button>
+      }
     >
       <p>
         {listedPositions(p)}, {ageOf(l, p)} years old. Looks for {wants.join(" and ")}.

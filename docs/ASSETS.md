@@ -43,6 +43,13 @@ Pictures are PNG or JPEG. Six tables in the folder's `data` directory say what t
 | `coaches.csv` | `first_name,last_name,team`, optional `portrait_file` | Head coach name by club, and a photo |
 | `nations.csv` | `nation,flag_file` | Flags by the three letters the game uses |
 
+Optional `players.csv` evidence can identify an unsigned NHL player through `status=UFA` or
+`status=Free Agent` with an empty team, or through a team marker of `UFA` or `Free Agents`.
+An NHL or blank league is accepted for those explicit markers. Blank membership by itself has
+no market meaning. Signed or rostered matches take precedence. If a source explicitly supplies
+opening-season NHL rookie eligibility, set `nhl_rookie_eligible=1` for those players. Without
+the flag, NHL rookie eligibility for an imported identity is unknown until established in the career.
+
 The rules are in `src/renderer/sim/franchise/art.mts` and the reading in `src/main/chayka-art.cjs`, which refuses files outside the folder.
 
 ### Refreshing the local ratings

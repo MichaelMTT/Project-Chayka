@@ -455,6 +455,7 @@ export function createLeague(
   config: Config,
   user = clubSeeds[0][2].toLowerCase(),
   real?: LocalTeam[],
+  freeAgents: Identity[] = [],
 ): League {
   const current =
     !!real?.length &&
@@ -512,9 +513,11 @@ export function createLeague(
           years,
           extension,
           openingShare,
+          rookieEligible,
           ...bio
         } = identity as OpeningPlayer;
         Object.assign(p, bio, { real: true }, ratings && { ratings: { ...ratings } });
+        if (rookieEligible) p.openingRookie = l.season;
         if (ratings)
           p.potential = clamp(p.potential + variedCeiling(config, p, l.date), overall(p), 99);
       }
@@ -637,6 +640,23 @@ export function createLeague(
     );
     l.players[p.id] = p;
   }
+  if (teams)
+    for (const identity of freeAgents) {
+      const { ratings, rookieEligible, ...bio } = identity;
+      const age = ageOn(bio.birth, l.date);
+      // Preserve supplied ratings. Otherwise estimate from the same pool as fictional depth.
+      const p = makePlayer(
+        l,
+        bio.position,
+        Math.round(ratingFor(depth.free[0])),
+        age,
+        l.date,
+        ratings,
+      );
+      Object.assign(p, bio, { real: true }, !ratings && { estimatedRating: true });
+      if (rookieEligible) p.openingRookie = l.season;
+      l.players[p.id] = p;
+    }
   finishLeague(l, !!teams, !!current);
   if (teams) {
     l.source = {

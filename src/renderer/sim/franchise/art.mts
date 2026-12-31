@@ -22,7 +22,7 @@ export type Look = {
   division: string;
 };
 export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
-  Partial<LocalRatings>;
+  Partial<LocalRatings> & { rookieEligible?: true };
 export type OpeningPlayer = Identity & {
   openingShare?: { club: string; amount: number };
   extension?: { startSeason: number; capHit: number; years: number };
@@ -39,6 +39,7 @@ export type LocalTeam = {
 };
 export type Art = {
   teams: Map<string, LocalTeam>;
+  freeAgents: Identity[];
   /** Clubs a career can wear, eight to a division */
   clubs: Look[];
   /** By club name */
@@ -82,6 +83,7 @@ function rows(text: string | undefined): Record<string, string>[] {
 export function artFrom(t: Tables): Art {
   const art: Art = {
     teams: new Map(),
+    freeAgents: [],
     clubs: [],
     logos: new Map(),
     faces: new Map(),
@@ -171,15 +173,19 @@ export function artFrom(t: Tables): Art {
     matched.add(key);
   };
   const seen = new Set<string>();
+  const rostered = new Set<string>();
+  const unsigned = new Map<string, Identity>();
   for (const r of players) {
     const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
     const team = art.teams.get(plain(r.team ?? ""));
     const league = plain(r.league ?? "");
-    if (
-      r.legend === "1" ||
-      (!["nhl", "ahl"].includes(league) && !opening.has(r.game_id + "-" + r.birth_date))
-    )
-      continue;
+    const known = opening.has(r.game_id + "-" + r.birth_date);
+    const market =
+      !team &&
+      (league === "nhl" || !league) &&
+      (["freeagent", "ufa"].includes(plain(r.team ?? "")) ||
+        (!r.team && ["freeagent", "ufa"].includes(plain(r.status ?? ""))));
+    if (r.legend === "1" || (!market && !["nhl", "ahl"].includes(league) && !known)) continue;
     const id = key + r.birth_date;
     if (
       !r.first_name ||
@@ -189,11 +195,9 @@ export function artFrom(t: Tables): Art {
       !["C", "LW", "RW", "LD", "RD", "G"].includes(r.position) ||
       !Number.isInteger(+r.jersey) ||
       +r.jersey < 1 ||
-      +r.jersey > 98 ||
-      seen.has(id)
+      +r.jersey > 98
     )
       continue;
-    seen.add(id);
     const profile = profiles.get(profileKey(r));
     const bio: Identity = {
       ...(profile && localRatings(profile, r.position as Position)),
@@ -202,10 +206,18 @@ export function artFrom(t: Tables): Art {
       number: +r.jersey,
       position: r.position as Position,
       nation: countries.get(r.country_id) ?? "UNK",
+      ...(r.nhl_rookie_eligible === "1" && { rookieEligible: true }),
     };
-    if (league === "nhl") team?.players.push(bio);
-    collect(r.game_id, bio);
+    // Signed opening evidence and roster rows both beat an unsigned duplicate.
+    if (team || known || (!market && !!r.team)) rostered.add(id);
+    if (market && !conflict.has(id)) unsigned.set(id, bio);
+    if (!seen.has(id) && (!market || known)) {
+      seen.add(id);
+      if (league === "nhl") team?.players.push(bio);
+      collect(r.game_id, bio);
+    }
   }
+  art.freeAgents = [...unsigned].filter(([id]) => !rostered.has(id)).map(([, bio]) => bio);
   for (const [id, birth, name, number, nation] of additions)
     collect(id, { name, birth, number, nation, position: opening.get(id + "-" + birth)!.position });
   // Never overlay an incomplete or custom folder with a partial league.

@@ -306,14 +306,6 @@ export function asks(l: League, p: Player, clubId: string): Ask {
   const ovr = quality(p) + (age < 25 ? Math.min(3, (promise(p) - quality(p)) * 0.35) : 0);
   const parts = entryDeal(p) ? [] : priceParts(l, p, clubId, own);
   let salary = worth(ovr, l.config) * (1 + parts.reduce((n, x) => n + x.by, 0));
-  // Unsigned players lower their price week by week after the market opens.
-  if (p.status === "free") {
-    const opened = seasonDates(l.phase === "Free agency" ? l.season : l.season - 1).market;
-    const weeks = Math.max(0, daysBetween(opened, l.date) / 7);
-    const late = clamp(1.03 - weeks * 0.045, 0.4, 1);
-    salary *= late;
-    if (late < 1) parts.push({ label: "Still unsigned", by: late - 1 });
-  }
   if (entryDeal(p))
     return {
       salary: Math.max(l.config.minimum, Math.round((l.config.cap * 0.0095) / 25000) * 25000),
@@ -324,6 +316,16 @@ export function asks(l: League, p: Player, clubId: string): Ask {
   // Good players want long deals, but few run past the age of 37.
   const wish = wishYears(ovr) + termShift(l, p);
   const years = clamp(Math.min(wish, age < 24 ? 3 : 8, 38 - age), 1, maxTerm(l, p, clubId));
+  // A late depth signing can be a bargain. A regular taking a multi-year deal
+  // prices seasons beyond this market and can afford to wait for another club.
+  if (p.status === "free") {
+    const opened = seasonDates(l.phase === "Free agency" ? l.season : l.season - 1).market;
+    const weeks = Math.max(0, daysBetween(opened, l.date) / 7);
+    const floor = quality(p) >= rated.regular ? (years >= 3 ? 0.93 : 0.82) : 0.4;
+    const late = clamp(1.03 - weeks * 0.045, floor, 1);
+    salary *= late;
+    if (late < 1) parts.push({ label: "Still unsigned", by: late - 1 });
+  }
   // The cap rises during a long deal, and agents count on part of that.
   salary *= 1 + ((l.config.capGrowth ?? 0) / 100) * (years - 1) * 0.3;
   return {
