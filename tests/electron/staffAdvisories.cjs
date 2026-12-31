@@ -118,7 +118,7 @@ async function test() {
 
   await load();
   await run(
-    'await press("Continue");await press("Front Office");await press("Staff");await wait(450)',
+    'await press("Continue");await press("Staff & Ownership");await press("Staff");await wait(450)',
   );
 
   const key = async (keyCode) => {

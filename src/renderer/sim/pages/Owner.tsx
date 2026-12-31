@@ -37,7 +37,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Front Office"
+        title="Staff & Ownership"
         tabs={tabs}
         note={
           m

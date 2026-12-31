@@ -183,11 +183,11 @@ function MainHome({ l }: { l: League }) {
             ) : (
               game && (
                 <button
-                  className="primary"
-                  disabled={!!busy || !!stop}
-                  onClick={() => void moveOn("game")}
+                  id="home-set-lines"
+                  disabled={!!busy}
+                  onClick={() => openPage("Coaching", "Lines", "NHL")}
                 >
-                  Advance to {shortDate(game.date)}
+                  Set lines
                 </button>
               )
             )}

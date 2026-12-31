@@ -104,10 +104,10 @@ const icons = {
 /** The pages by what the user comes to do. A line separates the groups. */
 const groups: Page[][] = [
   ["Home", "Inbox", "Calendar", "Social"],
-  ["Roster", "Coaching", "Contracts"],
-  ["Trades", "Free agents", "Draft"],
+  ["Roster", "Coaching"],
+  ["Contracts", "Trades", "Free agents", "Draft", "Front office"],
   ["League", "Statistics"],
-  ["Front office", "Settings"],
+  ["Settings"],
 ];
 const views = {
   Home,
@@ -343,9 +343,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
           {groups.map((group, i) => (
             <div
               role="group"
-              aria-label={
-                ["Today", "Team", "Market", "Competition", "Front office and settings"][i]
-              }
+              aria-label={["Today", "Team", "Front Office", "League", "Settings"][i]}
               key={group[0]}
               style={{ "--n": group.length } as CSSProperties}
             >

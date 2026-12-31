@@ -137,7 +137,7 @@ module.exports.play = async (win) => {
   await step(
     "every page opens",
     `const seen = [];
-     for (const p of ["Inbox","Social","Schedule","Roster","Lines & Systems","Contracts & Cap","Trades","Free Agents & Waivers","Scouting & Draft","League","Stats","Front Office","Settings","Home"]) {
+     for (const p of ["Inbox","Social","Schedule","Roster","Lines & Systems","Contracts & Cap","Trades","Free Agents & Waivers","Scouting & Draft","League","Stats","Staff & Ownership","Settings","Home"]) {
        await press(p); seen.push((await until(p, () => document.querySelector("h1")?.textContent, 5000)));
      }
      return seen`,
@@ -145,7 +145,7 @@ module.exports.play = async (win) => {
   await step(
     "every page fits the window",
     `const seen = [];
-     for (const p of ["Inbox","Social","Schedule","Roster","Lines & Systems","Contracts & Cap","Trades","Free Agents & Waivers","Scouting & Draft","League","Stats","Front Office","Settings","Home"]) {
+     for (const p of ["Inbox","Social","Schedule","Roster","Lines & Systems","Contracts & Cap","Trades","Free Agents & Waivers","Scouting & Draft","League","Stats","Staff & Ownership","Settings","Home"]) {
        await press(p); await wait(250);
        const over = Math.max(...[document.scrollingElement, document.querySelector("main")].map((x) => x.scrollHeight - x.clientHeight));
        if (over > 2) throw Error(p + " is " + over + " pixels taller than the window");
