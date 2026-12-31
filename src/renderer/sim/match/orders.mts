@@ -4,6 +4,7 @@
  */
 import {
   sideIndex,
+  unitLabel,
   type Command,
   type GameState,
   type Instruction,
@@ -101,6 +102,8 @@ export function say(commands: Command[], setup: MatchSetup): string {
   for (const c of commands)
     if (c.type === "tactics") out.push(settings(c.tactics));
     else if (c.type === "lines") out.push("New lines");
+    else if (c.type === "next-unit")
+      out.push(c.request ? unitLabel(c.request) : "Cancel next change");
     else if (c.type === "matching") out.push("Line matching");
     else if (c.type === "goalie") out.push(`${nameIn(setup, c.playerId)} in goal`);
     else if (c.type === "empty-net") out.push(c.pulled ? "Pull the goalie" : "Goalie back in");

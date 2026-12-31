@@ -7,8 +7,10 @@ const { setup } = require("../fixtures/engine/blue-line-live-0.29.0-receiver.jso
 async function compare(input) {
   const { LiveMatch: Prior } =
     await import("../../src/renderer/sim/engine/frozen/live-0.25.0/live.mts");
-  const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
-  const { liveEngine } = await import("../../src/renderer/sim/engine/liveEngine.mts");
+  // Compare the recorded trajectory before 0.33 changed zone entry decisions.
+  const { LiveMatch } = await import("../../src/renderer/sim/engine/frozen/live-0.32.0/live.mts");
+  const { live0320: liveEngine } =
+    await import("../../src/renderer/sim/engine/frozen/live-0.32.0/index.mts");
   const { passLinks } = await import("../../src/renderer/sim/analytics/derive.mts");
   const [old, game] = [Prior, LiveMatch].map((E) => new E(structuredClone(input), true));
   const { control, passed, fire } = game;

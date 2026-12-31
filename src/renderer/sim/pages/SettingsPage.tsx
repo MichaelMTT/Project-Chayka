@@ -225,6 +225,7 @@ function EngineDetails() {
                   ({
                     tactics: "Team systems",
                     lines: "Lines",
+                    "next-unit": "Next change",
                     matching: "Line matching",
                     instruction: "Player instructions",
                     goalie: "Goalie changes",
