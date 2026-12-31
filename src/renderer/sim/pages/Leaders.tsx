@@ -3,6 +3,7 @@ import { ageOf, clubOf, overall, roster, shortDate } from "../franchise/core.mts
 import { service } from "../franchise/form.mts";
 import {
   ALTERNATES,
+  alternateLimit,
   FADES,
   leadersOf,
   leadership,
@@ -80,26 +81,32 @@ export function Leaders({ l }: { l: League }) {
           <span className="fx-recall">
             {letter !== "C" && (
               <button
-                disabled={!letter && alternates.length >= ALTERNATES}
+                disabled={!letter && alternates.length >= alternateLimit(club.leaders?.captain)}
                 aria-label={`${letter ? "Take the A from" : "Make alternate:"} ${p.name}`}
                 onClick={() => act((x) => toggleAlternate(x, p.id))}
               >
                 {letter ? "Take A" : "Give A"}
               </button>
             )}
-            <Sure
-              when={minds}
-              ask={letter === "C" ? `Go without a captain? ${cost}` : cost}
-              yes={letter === "C" ? "Take the C" : "Change captain"}
-              run={() =>
-                act(
-                  (x) => nameCaptain(x, letter === "C" ? null : p.id),
-                  letter === "C" ? "You have no captain." : `${p.name} is your captain.`,
-                )
-              }
-            >
-              {letter === "C" ? "Take C" : "Give C"}
-            </Sure>
+            {!letter && alternates.length > ALTERNATES ? (
+              <button disabled title="Take an A away first or promote an alternate.">
+                Give C
+              </button>
+            ) : (
+              <Sure
+                when={minds}
+                ask={letter === "C" ? `Go without a captain? ${cost}` : cost}
+                yes={letter === "C" ? "Take the C" : "Change captain"}
+                run={() =>
+                  act(
+                    (x) => nameCaptain(x, letter === "C" ? null : p.id),
+                    letter === "C" ? "You have no captain." : `${p.name} is your captain.`,
+                  )
+                }
+              >
+                {letter === "C" ? "Take C" : "Give C"}
+              </Sure>
+            )}
           </span>
         );
       },
@@ -133,7 +140,13 @@ export function Leaders({ l }: { l: League }) {
             {captain && person(captain, "C")}
             {alternates.map((id) => person(id, "A"))}
           </ul>
-          {!captain && <p>You have no captain.</p>}
+          {!captain && (
+            <p>
+              {alternates.length === 3
+                ? "Three alternates, no captain. Promote an alternate or remove an A before naming another skater captain."
+                : "You have no captain."}
+            </p>
+          )}
           {captain && club.leaders?.since && (
             <p className="fx-muted">Captain since {shortDate(club.leaders.since)}.</p>
           )}

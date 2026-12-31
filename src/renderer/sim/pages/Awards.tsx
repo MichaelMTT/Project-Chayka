@@ -93,7 +93,10 @@ export function Awards({ l }: { l: League }) {
                   {first ? <Badge l={l} p={first} /> : <span className="fx-badge" />}
                   <span>
                     <strong>{r.name}</strong>
-                    <small>{first ? first.name : "Not enough games yet"}</small>
+                    <small>
+                      {first?.name ??
+                        (r.name === "Top goalie" ? "No goalie results yet" : "No results yet")}
+                    </small>
                   </span>
                   <b>{r.list[0]?.value.split(" ")[0]}</b>
                 </button>
@@ -134,7 +137,7 @@ export function Awards({ l }: { l: League }) {
             ) : (
               <Empty>
                 {race.name === "Top goalie"
-                  ? "The race shows active goalies as soon as the season opens."
+                  ? "The chase starts when a second goalie records a save percentage."
                   : "The race starts with the first games."}
               </Empty>
             )}
@@ -153,7 +156,7 @@ function Leader({ l, race }: { l: League; race: AwardRace }) {
       <Panel title={race.name}>
         <Empty>
           {race.name === "Top goalie"
-            ? "No goalies are on an active roster."
+            ? "The race starts once a goalie plays and faces a shot."
             : "The race starts with the first games."}
         </Empty>
       </Panel>

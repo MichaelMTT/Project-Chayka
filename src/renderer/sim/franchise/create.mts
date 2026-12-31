@@ -7,7 +7,7 @@ import { additionsDec30, openingRefreshDate } from "./openingRefresh2026.mts";
 import { plain } from "./art.mts";
 import { openingPoints } from "./opening2026.mts";
 import { seedOpeningPicks } from "./openingPicks2026.mts";
-import type { Identity, LocalTeam, OpeningPlayer } from "./art.mts";
+import type { FreeAgentIdentity, Identity, LocalTeam, OpeningPlayer } from "./art.mts";
 import { defaultTactics, tacticChoices, type Position } from "../engine/contract.mts";
 import { noAffiliate, scheduleAffiliates } from "./affiliate.mts";
 import {
@@ -460,7 +460,7 @@ export function createLeague(
   config: Config,
   user = clubSeeds[0][2].toLowerCase(),
   real?: LocalTeam[],
-  freeAgents: Identity[] = [],
+  freeAgents: FreeAgentIdentity[] = [],
 ): League {
   const current =
     !!real?.length &&
@@ -684,7 +684,8 @@ export function createLeague(
         )
       )
         continue;
-      const { ratings, rookieEligible, ...bio } = identity;
+      const { ratings, rookieEligible, openingOnly, ...bio } = identity;
+      if (openingOnly && !current) continue;
       const age = ageOn(bio.birth, l.date);
       // Preserve supplied ratings. Otherwise estimate from the same pool as fictional depth.
       const p = makePlayer(

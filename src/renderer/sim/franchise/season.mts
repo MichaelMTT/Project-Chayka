@@ -112,7 +112,7 @@ import {
   contractLimit,
   sign,
 } from "./market.mts";
-import { blank, fileGame, points, savePct, standings } from "./records.mts";
+import { fileGame, points, savePct, standings } from "./records.mts";
 import { lastCall, restrictedDay, waiting } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { leagueDraft } from "./postseason.mts";
@@ -638,16 +638,15 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
       .map((x) => ({ playerId: x.p.id, score: score(x), value: show(x) }))
       .sort((a, b) => b.score - a.score),
   });
-  const pointsText = (x: Entry) => points(x.s) + " points";
+  const pointsText = (x: Entry) => points(x.s) + (points(x.s) === 1 ? " point" : " points");
   const skaters = lines.filter((x) => x.p.position !== "G");
   const enough = l.config.games * 0.4;
-  const goalies = Object.values(l.players).flatMap((p) => {
-    if (p.position !== "G") return [];
-    const s = l.stats[p.id];
-    if (s && s.gp >= enough && savePct(s) !== null) return [{ p, s }];
-    return provisionalGoalies && (s?.gp || (p.status === "club" && p.clubId))
-      ? [{ p, s: s ?? blank(l.season, false, p.clubId!) }]
-      : [];
+  const goalies = lines.flatMap(({ p, s }) => {
+    if (p.position !== "G" || s.gp < 1 || (!provisionalGoalies && s.gp < enough)) return [];
+    const score = savePct(s);
+    if (score === null) return [];
+    const value = score.toFixed(3).replace(/^0/, "");
+    return [{ playerId: p.id, score, value: s.gp < enough ? value + " provisional" : value }];
   });
   const rankOf = (id: string | null) => {
     const at = table.findIndex((r) => r.clubId === id);
@@ -660,7 +659,7 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
       "goals",
       skaters,
       (x) => x.s.g,
-      (x) => x.s.g + " goals",
+      (x) => x.s.g + (x.s.g === 1 ? " goal" : " goals"),
     ),
     race(
       "Top defenseman",
@@ -669,21 +668,14 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
       (x) => points(x.s),
       pointsText,
     ),
-    race(
-      "Top goalie",
-      "save percentage",
-      goalies,
-      (x) => savePct(x.s) ?? 0,
-      ({ s }) => {
-        const pct = savePct(s);
-        if (pct === null) return s.gp ? "No shots faced" : "No games";
-        const value = pct.toFixed(3).replace(/^0/, "");
-        return s.gp < enough ? value + " provisional" : value;
-      },
-    ),
+    {
+      name: "Top goalie",
+      name2: "save percentage",
+      list: goalies.sort((a, b) => b.score - a.score),
+    },
     race(
       "Top rookie",
-      "points, first season",
+      l.level === "AHL" || !l.config.nhlRules ? "points, first season" : "points by a rookie",
       skaters.filter(({ p }) => rookieEligible(l, p)),
       (x) => points(x.s),
       pointsText,
@@ -713,14 +705,31 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
     ),
   ];
 }
-/** Pre-import major-league appearances are unknown unless the roster provides eligibility. */
+/** NHL regular-season appearances, separate from playoffs and affiliate statistics. */
 function rookieEligible(l: League, p: Player) {
-  if (ageOn(p.birth, `${l.season}-09-15`) > 22 || p.career.some((line) => line.gp > 0))
-    return false;
-  if (!p.real || l.level === "AHL") return true;
-  return (
-    p.openingRookie === l.season || (p.drafted !== null && p.drafted.year > l.config.startYear)
-  );
+  const age = ageOn(p.birth, `${l.season}-09-15`);
+  const draftedHere = p.drafted !== null && p.drafted.year > l.config.startYear;
+  if (l.level === "AHL" || !l.config.nhlRules) {
+    const known = l.level === "AHL" || !p.real || p.openingRookie === l.season || draftedHere;
+    return known && age <= 22 && !p.career.some((line) => line.gp > 0);
+  }
+  if (age >= 26 || (p.estimatedBirth && p.openingRookie !== l.season)) return false;
+
+  const gamesBySeason = new Map<number, number>();
+  for (const line of p.career) {
+    if (line.playoffs || line.season >= l.season) continue;
+    gamesBySeason.set(line.season, (gamesBySeason.get(line.season) ?? 0) + line.gp);
+  }
+  const games = [...gamesBySeason.values()];
+  const seasonsWithSix = games.filter((gp) => gp >= 6).length;
+  if (games.some((gp) => gp > 25) || seasonsWithSix >= 2) return false;
+
+  if (!p.real || draftedHere) return true;
+  const verifiedSeason = p.openingRookie;
+  if (verifiedSeason === undefined || verifiedSeason > l.season) return false;
+  // The opening flag may hide one prior season of 6–25 games. Another season of at least six
+  // games since that flag makes eligibility uncertain without the original season lines.
+  return ![...gamesBySeason].some(([season, gp]) => season >= verifiedSeason && gp >= 6);
 }
 /** Who gets the awards as things are */
 export const awardsNow = (l: League, champion?: string) =>

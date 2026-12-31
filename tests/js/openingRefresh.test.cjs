@@ -225,3 +225,70 @@ test("supplied careers apply the last known assignment, preserve active and futu
     assert.equal(reload().players[meier.id].contract.salary, 7_000_000);
   }
 });
+
+test("Dec 30 UFA matches require positive evidence and a complete opening roster", async () => {
+  const { x, tables } = await setup();
+  const names = ["James Van Riemsdyk", "Travis Hamonic", "Austin Watson", "Jonathan Drouin"];
+  const candidates = [
+    "6399,1989-05-04,James,Van Riemsdyk,LW,25,,",
+    "6736,1990-08-16,Travis,Hamonic,RD,3,,",
+    "7552,1992-01-13,Austin,Watson,RW,52,,",
+    "10832,1995-03-28,Jonathan,Drouin,LW,27,,",
+    "6391,1991-08-02,Evander,Kane,LW,9,,",
+    "12431,1998-04-19,Patrik,Laine,RW,29,,",
+  ];
+  const players = [tables.players, ...candidates].join("\n");
+  const art = x.artFrom({ ...tables, players });
+  assert.deepEqual(
+    art.freeAgents.filter((p) => p.openingOnly).map((p) => p.name),
+    names,
+  );
+  const teams = [...art.teams.values()];
+  const config = { ...x.defaultConfig(), seed: 47 };
+  const start = (config) => x.createLeague(config, undefined, teams, art.freeAgents);
+  const l = start(config);
+  const reload = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  for (const name of names) {
+    const rows = Object.values(reload.players).filter((p) => p.name === name);
+    assert.equal(rows.length, 1);
+    const [p] = rows;
+    assert.equal(p.status, "free");
+    assert.ok(p.real && p.estimatedRating);
+    assert.ok(!p.contract && !p.clubId && !("openingOnly" in p));
+    assert.ok(x.talksWith(reload, p).demand.salary > 0);
+  }
+  const supplied = (l) => Object.values(l.players).filter((p) => names.includes(p.name));
+  const old = start({ ...config, startYear: 2025 });
+  assert.equal(supplied(old).length, 0);
+  assert.equal(supplied(x.checkLeague(JSON.parse(JSON.stringify(old)))).length, 0);
+  assert.equal(supplied(start({ ...config, clubIdentity: false })).length, 0);
+  const partial = x.artFrom({
+    ...tables,
+    players: players.replace("11879,1996-10-08", "11879,1994-10-08"),
+  });
+  assert.ok(!partial.freeAgents.some((p) => p.openingOnly));
+});
+
+test("market records reject conflicting identities, rights and club assignments in either row order", async () => {
+  const { x, tables } = await setup();
+  const [header, ...base] = tables.players.split("\n");
+  const unsafe = [
+    "6399,1989-05-04,James,Van Riemsdyk,LW,25,,,RFA",
+    "6736,1990-08-16,Travis,Hamonic,RD,3,,,,DET",
+    "7552,1992-01-13,Austin,Watson,RW,52,SHL,",
+    "10832,1995-03-28,Wrong,Drouin,LW,27,,",
+    "6391,1991-08-02,Evander,Kane,LW,9,,UFA,RFA",
+    "123,1988-03-01,Alias,One,LW,25,NHL,UFA",
+    "123,1991-02-01,Alias,Two,RW,27,AHL,Other",
+    "124,1991-03-08,Other,Player,LW,25,NHL,UFA",
+    "125,1991-03-08,Other,Player,LW,0,SHL,Other",
+    "126,1993-03-02,Signed,Player,RW,22,,UFA,,,signed",
+  ];
+  for (const rows of [unsafe, [...unsafe].reverse()]) {
+    const art = x.artFrom({
+      ...tables,
+      players: [header + ",status,rights_team,contract", ...base, ...rows].join("\n"),
+    });
+    assert.ok(art.freeAgents.every((p) => p.name === "Cal Petersen"));
+  }
+});

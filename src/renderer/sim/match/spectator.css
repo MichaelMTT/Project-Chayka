@@ -36,3 +36,102 @@
 .mx .mx-coach-return {
   margin: 0.45rem 0;
 }
+
+/* Keep both sides legible without making the rink depend on name length. */
+.mx .mx-stage {
+  container: watch-stage / inline-size;
+}
+.mx .mx-onice li > b {
+  font: 700 max(var(--bl-detail), 1rem)/1.16 var(--bl-display);
+  padding-block: 0.06rem;
+  text-align: center;
+}
+.mx .mx-coach {
+  container: bench / inline-size;
+}
+.mx .mx-coach > .fx-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 0.28rem;
+}
+.mx .mx-coach > .fx-tabs button {
+  padding: 0.39rem 0.24rem;
+  line-height: 1.22;
+}
+@container bench (min-width: 22rem) {
+  .mx .mx-coach > .fx-tabs {
+    grid-template-columns: repeat(6, auto);
+  }
+}
+@container watch-stage (max-width: 55rem) {
+  .mx .mx-onice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  .mx .mx-onice section {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .mx .mx-onice h3 {
+    flex-direction: column;
+    gap: 0.22rem;
+    font-size: 1rem;
+    padding-left: 0.32rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .mx .mx-onice h3 span {
+    font-size: 0.88rem;
+    line-height: 1.15;
+  }
+  .mx .mx-onice ul {
+    gap: 0.25rem;
+  }
+  .mx .mx-onice .mx-face {
+    height: clamp(1.9rem, 5.35vh, 2.8rem);
+  }
+  .mx .mx-onice li > small {
+    flex-direction: row;
+    margin-top: 0.1rem;
+    line-height: 1.08;
+    font-family: var(--bl-display);
+    font-size: 0.95rem;
+  }
+}
+
+/* Let a long surname borrow the unused space of a short one. Only full units
+   need this distribution. Short-handed units keep their six fixed tracks. */
+.mx .mx-onice ul:has(> li:nth-child(6)) {
+  display: flex;
+}
+.mx .mx-onice ul:has(> li:nth-child(6)) > li {
+  flex: 1 1 max-content;
+  min-width: 0;
+  container-type: normal;
+}
+.mx .mx-onice li > small {
+  padding-inline: 0.14rem;
+  gap: 0.22rem;
+}
+.mx .mx-coach .lineup-editor h2 {
+  letter-spacing: normal;
+  word-spacing: 0.08em;
+  line-height: 1.2;
+}
+.mx .mx-coach .lineup-situations > .fx-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 0.3rem;
+}
+.mx .mx-coach .lineup-situations > .fx-tabs button {
+  padding: 0.32rem 0.08rem;
+  white-space: normal;
+  line-height: 1.15;
+}
+@container bench (max-width: 19rem) {
+  .mx .mx-coach .lineup-situations > .fx-tabs button {
+    text-wrap: balance;
+  }
+}

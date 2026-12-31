@@ -1,5 +1,10 @@
+/* Keep the same tracks when a longer list needs its own scrollbar. */
+.fx-abilitybox > .fx-panel-body {
+  scrollbar-gutter: stable;
+}
 .fx-player-abilities {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   gap: 0 1.25rem;
   padding: 0;

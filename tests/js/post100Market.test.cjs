@@ -93,22 +93,24 @@ test("local roster uses explicit free-agent evidence and never deduces it from b
   assert.ok(!Object.values(league(x).players).some((p) => p.real));
 });
 
-test("goalies appear before opening night and stats never create an early award winner", async () => {
+test("the goalie race waits for real appearances and never creates an early award winner", async () => {
   const x = await load(),
     l = league(x);
-  const goalies = x.roster(l, l.user).filter((p) => p.position === "G");
+  const [starter, backup] = x.roster(l, l.user).filter((p) => p.position === "G");
   const race = (preview) =>
     x.awardRaces(l, undefined, preview).find((r) => r.name === "Top goalie");
   assert.deepEqual(race(false).list, []);
-  assert.ok(
-    goalies.every((p) =>
-      race(true).list.some((r) => r.playerId === p.id && r.value === "No games"),
-    ),
+  assert.deepEqual(race(true).list, []);
+  l.stats[backup.id] = { ...x.blank(l.season, false, l.user), sa: 30 };
+  l.stats[starter.id] = { ...x.blank(l.season, false, l.user), gp: 1 };
+  assert.deepEqual(race(true).list, []);
+  Object.assign(l.stats[starter.id], { sa: 30, ga: 2 });
+  assert.deepEqual(
+    race(true).list.map(({ playerId, value }) => [playerId, value]),
+    [[starter.id, ".933 provisional"]],
   );
-  l.stats[goalies[0].id] = { ...x.blank(l.season, false, l.user), gp: 1, sa: 30, ga: 2 };
-  assert.equal(race(true).list[0].value, ".933 provisional");
   assert.deepEqual(race(false).list, []);
-  l.stats[goalies[0].id].gp = 8;
+  l.stats[starter.id].gp = 8;
   assert.equal(race(false).list[0].value, ".933");
 });
 
@@ -133,7 +135,68 @@ test("rookie race uses recorded appearances and explicit opening eligibility aft
   assert.deepEqual(ids(saved), [rookie.id, debut.id]);
   saved.players[rookie.id].career.push(saved.stats[rookie.id]);
   saved.season++;
+  assert.deepEqual(ids(saved), [rookie.id, debut.id]);
+  saved.players[rookie.id].career[0].gp = 6;
   assert.deepEqual(ids(saved), [debut.id]);
+});
+
+test("NHL rookie race applies September age and prior regular-season game limits", async () => {
+  const x = await load(),
+    l = league(x);
+  const cases = [
+    { name: "25 games in one prior season", prior: [[1, 25]], eligible: true },
+    { name: "26 games in one prior season", prior: [[1, 26]], eligible: false },
+    {
+      name: "six games in two nonconsecutive seasons",
+      prior: [
+        [1, 6],
+        [3, 6],
+      ],
+      eligible: false,
+    },
+    {
+      name: "five games in several seasons",
+      prior: [
+        [1, 5],
+        [2, 5],
+        [3, 5],
+      ],
+      eligible: true,
+    },
+    {
+      name: "games for two clubs in one season",
+      prior: [
+        [1, 13],
+        [1, 13],
+      ],
+      eligible: false,
+    },
+    { name: "past playoffs alone", prior: [[1, 26, true]], eligible: true },
+    { name: "current season ignored", prior: [[0, 26]], eligible: true },
+    { name: "turns 26 on Sept 15", birthday: "09-15", prior: [], eligible: false },
+    { name: "turns 26 on Sept 16", birthday: "09-16", prior: [], eligible: true },
+  ];
+  const skaters = x.roster(l, l.user).filter((p) => p.position !== "G");
+  for (const [i, { prior, birthday = "09-16" }] of cases.entries()) {
+    const p = skaters[i];
+    p.birth = `${l.season - 26}-${birthday}`;
+    p.career = prior.map(([back, gp, playoffs = false], j) => ({
+      ...x.blank(l.season - back, playoffs, l.clubs[j].id),
+      gp,
+    }));
+    p.minors = [{ ...x.blank(l.season - 1, false, l.user), gp: 40 }];
+    l.stats[p.id] = { ...x.blank(l.season, false, l.user), gp: 35, a: 12 };
+  }
+  const ids = (n) =>
+    x
+      .awardRaces(n)
+      .find((r) => r.name === "Top rookie")
+      .list.map((p) => p.playerId);
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  for (const [i, { name, eligible }] of cases.entries()) {
+    assert.equal(ids(saved).includes(skaters[i].id), eligible, name);
+  }
+  assert.deepEqual(ids({ ...saved, level: "AHL" }), []);
 });
 
 test("cap repair keeps a signed top-six winger, replaces a pending goalie and counts his full charge", async () => {

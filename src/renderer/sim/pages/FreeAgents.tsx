@@ -152,6 +152,15 @@ function Everyone({ l }: { l: League }) {
         search: nameOfRow,
         facets: [
           byPosition(),
+          {
+            key: "origin",
+            label: "Player source",
+            any: "All sources",
+            choices: [
+              { id: "real", name: "Real players", fits: (r) => !!r.p.real },
+              { id: "generated", name: "Generated players", fits: (r) => !r.p.real },
+            ],
+          },
           byAge(l),
           byPrice("Asking", (r) => r.ask.salary),
           byRole(l),
