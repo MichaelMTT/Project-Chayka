@@ -5,6 +5,7 @@ import {
   openingAssignment,
   skipOpeningDepth,
 } from "./openingRefresh2026.mts";
+import { verifiedOpeningUfa } from "./openingUfas2026.mts";
 import { openingExtensions } from "./openingExtensions2026.mts";
 import { localRatings, type LocalRatings } from "./localRatings.mts";
 import { clubName } from "./core.mts";
@@ -29,6 +30,8 @@ export type Look = {
 };
 export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
   Partial<LocalRatings> & { rookieEligible?: true };
+/** Import-only scope. Never stored on a career player. */
+export type FreeAgentIdentity = Identity & { openingOnly?: true };
 export type OpeningPlayer = Identity & {
   assignment?: "club" | "minors";
   minorSalary?: number;
@@ -49,7 +52,7 @@ export type LocalTeam = {
 };
 export type Art = {
   teams: Map<string, LocalTeam>;
-  freeAgents: Identity[];
+  freeAgents: FreeAgentIdentity[];
   /** Clubs a career can wear, eight to a division */
   clubs: Look[];
   /** By club name */
@@ -141,9 +144,21 @@ export function artFrom(t: Tables): Art {
     if (conflict.has(key)) art.faces.delete(key);
     else art.faces.set(key, file);
   };
+  const seenIds = new Set<string>(),
+    duplicateIds = new Set<string>();
+  const people = new Set<string>(),
+    duplicates = new Set<string>();
   for (const r of players) {
+    // Conflicting rows matter even if the other entry has a bad jersey, a non-NHL
+    // assignment or only an ID. Never create a second, unsigned copy.
+    if (r.game_id) {
+      if (seenIds.has(r.game_id)) duplicateIds.add(r.game_id);
+      seenIds.add(r.game_id);
+    }
     const id = photoKey(r);
     if (!id) continue;
+    if (people.has(id)) duplicates.add(id);
+    people.add(id);
     if (r.game_id) {
       if (ids.has(id) && ids.get(id) !== r.game_id) {
         conflict.add(id);
@@ -193,20 +208,26 @@ export function artFrom(t: Tables): Art {
     });
   };
   const seen = new Set<string>();
-  const rostered = new Set<string>();
-  const unsigned = new Map<string, Identity>();
+  const unsigned = new Map<string, FreeAgentIdentity>();
+  const declared = ["freeagent", "ufa"];
   for (const r of players) {
     const key = plain((r.first_name ?? "") + (r.last_name ?? ""));
     const team = art.teams.get(plain(r.team ?? ""));
     const league = plain(r.league ?? "");
     const known = opening.has(r.game_id + "-" + r.birth_date);
+    const id = key + r.birth_date;
+    const status = plain(r.status ?? "");
+    const openingOnly = !r.team && !status && verifiedOpeningUfa(r.game_id, id);
     const market =
       !team &&
       (league === "nhl" || !league) &&
-      (["freeagent", "ufa"].includes(plain(r.team ?? "")) ||
-        (!r.team && ["freeagent", "ufa"].includes(plain(r.status ?? ""))));
+      (!status || declared.includes(status)) &&
+      (declared.includes(plain(r.team ?? "")) ||
+        (!r.team && (declared.includes(status) || openingOnly))) &&
+      !r.rights &&
+      !r.rights_team &&
+      !r.contract;
     if (r.legend === "1" || (!market && !["nhl", "ahl"].includes(league) && !known)) continue;
-    const id = key + r.birth_date;
     if (
       !r.first_name ||
       !r.last_name ||
@@ -228,20 +249,27 @@ export function artFrom(t: Tables): Art {
       nation: countries.get(r.country_id) ?? "UNK",
       ...(r.nhl_rookie_eligible === "1" && { rookieEligible: true }),
     };
-    // Signed opening evidence and roster rows both beat an unsigned duplicate.
-    if (team || known || (!market && !!r.team)) rostered.add(id);
-    if (market && !conflict.has(id)) unsigned.set(id, bio);
+    if (
+      market &&
+      !known &&
+      !conflict.has(id) &&
+      !duplicates.has(id) &&
+      !duplicateIds.has(r.game_id) &&
+      photoKey(r)
+    )
+      unsigned.set(id, openingOnly ? { ...bio, openingOnly: true } : bio);
     if (!seen.has(id) && (!market || known)) {
       seen.add(id);
       if (league === "nhl") team?.players.push(bio);
       collect(r.game_id, bio);
     }
   }
-  art.freeAgents = [...unsigned].filter(([id]) => !rostered.has(id)).map(([, bio]) => bio);
   for (const [id, birth, name, number, nation] of additions)
     collect(id, { name, birth, number, nation, position: opening.get(id + "-" + birth)!.position });
+  const complete = matched.size === opening.size;
+  art.freeAgents = [...unsigned.values()].filter((bio) => !bio.openingOnly || complete);
   // Never overlay an incomplete or custom folder with a partial league.
-  if (matched.size === opening.size) {
+  if (complete) {
     // Supplemental contracts cannot be prerequisites for recognizing an older folder.
     for (const { club, player } of additionsDec30) {
       const key = plain(player.name) + player.birth;
