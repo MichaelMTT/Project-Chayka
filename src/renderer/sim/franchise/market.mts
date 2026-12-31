@@ -876,6 +876,12 @@ export function availableForTrade(l: League, p: Player) {
 }
 
 export function playerValue(l: League, p: Player, forClub: string | null, cost = hit(p)) {
+  return Math.max(0, tradePrice(l, p, forClub, cost));
+}
+
+// Shopping and offer sheets use a nonnegative asset price. In an actual trade
+// the cap cost of an underwater contract must survive even in a large package.
+function tradePrice(l: League, p: Player, forClub: string | null, cost: number) {
   const age = ageOf(l, p),
     ovr = quality(p) + extra(p) * 0.5;
   const plan = forClub === null ? "Building" : clubOf(l, forClub).plan;
@@ -885,11 +891,36 @@ export function playerValue(l: League, p: Player, forClub: string | null, cost =
       : 0;
   const decline = Math.max(0, age - 30) * (plan === "Rebuilding" ? 1.1 : 0.6);
   let value = Math.exp((ovr + future - decline - 60) / 8.5) * (p.position === "G" ? 0.8 : 1);
+  if (l.config.nhlRules) {
+    // Replacement players are readily available. Grade a prospect on blended
+    // upside before this discount so a developing player keeps his trade value.
+    const regular = clamp(
+      (ovr + future - rated.replacement) / (rated.regular - rated.replacement),
+      0,
+      1,
+    );
+    value *= 0.1 + 0.9 * regular ** 2;
+  }
   if (p.contract) {
     const surplus = (worth(ovr, l.config) - cost) / l.config.cap;
-    value += surplus * 120 * Math.min(4, p.contract.years) ** 0.5;
+    value += surplus * 120 * Math.sqrt(Math.min(4, p.contract.years));
+    if (l.config.nhlRules) {
+      // Long commitments to aging players carry downside beyond year four.
+      // A signed extension has its own salary, never today's retention.
+      const years = p.contract.years;
+      const risk = Math.max(0, Math.min(years - 1, age + years - 33));
+      const overpay = Math.max(0, -surplus);
+      value -= overpay * 20 * risk;
+      if (p.contract.next) {
+        const next = (worth(ovr, l.config) - p.contract.next.salary) / l.config.cap;
+        const extraTerm = Math.sqrt(yearsLeft(p)) - Math.sqrt(years);
+        value += next * 25 * extraTerm;
+      }
+    }
     if (yearsLeft(p) === 1 && !restricted(l, p) && plan !== "Contending") value *= 0.7;
   }
+  // Injury, rumors or asking to leave cannot make a bad contract cheaper to take.
+  if (value <= 0) return l.config.nhlRules ? value : 0;
   if (!healthy(l, p)) value *= 0.75;
   // Everyone knows the club has to move a player who asked to leave.
   if (forClub !== null && l.config.clubIdentity && l.config.nhlRules) {
@@ -903,7 +934,7 @@ export function playerValue(l: League, p: Player, forClub: string | null, cost =
   }
   if (forClub !== null && p.request) value *= 0.85;
   else if (forClub !== null && p.clubId === forClub && isShopped(l, p)) value *= rumorRules.price;
-  return Math.max(0, value);
+  return value;
 }
 function pickPreference(l: League, forClub: string | null) {
   const plan = forClub === null ? "Building" : clubOf(l, forClub).plan;
@@ -1034,6 +1065,29 @@ export function project(l: League, d: Deal): { after: League; auto: Verdict["aut
   }
   return { after, auto };
 }
+/** What a partner's current plan favors and where the proposed roster is thin.
+ * The same primary-position groups as strength(), without private grades or
+ * double-counting a multi-position player. Coverage is advice, not legality. */
+export function tradeNeeds(l: League, d: Deal) {
+  const id = d.clubs[1];
+  const { after } = project(l, d);
+  const wants = {
+    Rebuilding: "Draft picks and young players",
+    Contending: "Immediate lineup upgrades",
+    Building: "Youth and proven players",
+  }[clubOf(l, id).plan];
+  const counts = { C: 0, W: 0, D: 0, G: 0 };
+  for (const p of roster(after, id)) if (available(after, p)) counts[group(p.position)]++;
+  const positions = Object.keys(counts) as (keyof typeof counts)[];
+  const short = positions.filter((k) => counts[k] < dressed[k]);
+  const thin = positions.filter((k) => counts[k] === dressed[k]);
+  const needs: string[] = [];
+  if (payroll(after, id).space < l.config.minimum) needs.push("Cap space");
+  if (short.length) needs.push("Help at " + short.join(", "));
+  else if (thin.length) needs.push("Depth at " + thin.join(", "));
+  return { wants, needs: needs.join(" · ") || "All positions covered" };
+}
+
 /** One season ahead, holding assignments fixed like committed(). Reserve only the
  * league minimum for missing lineup spots. No raises, injury relief or future results. */
 export function nextLineupCost(l: League, clubId: string) {
@@ -1275,7 +1329,7 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
       return amount;
     });
     const players = d.players[i].map((id) =>
-      playerValue(l, l.players[id], forClub, forClub === d.clubs[i] ? undefined : cost(id)),
+      tradePrice(l, l.players[id], forClub, forClub === d.clubs[i] ? hit(l.players[id]) : cost(id)),
     );
     const list = [
       ...players,
@@ -1286,8 +1340,9 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
     const total =
       forClub === null
         ? list.reduce((sum, v) => sum + v, 0)
-        : list.reduce((n, v, k) => n + v * 0.82 ** k, 0);
-    return { first, total };
+        : list.reduce((n, v, k) => n + (v < 0 ? v : v * 0.82 ** k), 0);
+    const liability = players.reduce((sum, v) => sum + Math.max(0, -v), 0);
+    return { first, total, liability };
   };
   // Keeping salary costs the answering club cap space, so it wants something for it.
   const burden = d.players[1].reduce(
@@ -1312,8 +1367,12 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
   }, 0);
   const direction = directionCost(l, after, d, swing);
   const outgoing = value(1, b);
-  const give = outgoing.total + direction.price + burden + Math.max(0, -swing) * care,
-    get = value(0, b, outgoing.first).total + Math.max(0, swing) * care * 0.4,
+  const incoming = value(0, b, outgoing.first);
+  // Charge the full liability to the receiving side, outside the package
+  // discount. Keep both sides nonnegative for the trade meter and CPU bids.
+  const liabilities = incoming.liability + outgoing.liability;
+  const give = outgoing.total + liabilities + direction.price + burden + Math.max(0, -swing) * care,
+    get = incoming.total + liabilities + Math.max(0, swing) * care * 0.4,
     asking = give * 1.04 + 0.3 + premium;
   // Club fit and a disappearing trade request must not let a GM buy an asset
   // from one club and immediately sell it to another for more. Use the same
@@ -1339,6 +1398,8 @@ function assess(l: League, d: Deal, read: ReturnType<typeof draftEvidence>): Ver
       return "";
     if (gap > 0) {
       if (direction.reason) return direction.reason;
+      if (incoming.liability)
+        return "They want compensation for taking on a costly contract. Try retaining salary or adding a pick.";
       if (hole) return "It would weaken their lineup too much.";
       if (core.length) return gap > need * 0.12 ? "" : "They want a premium for a core player.";
       if (burden > 0) return "They want compensation for keeping salary.";

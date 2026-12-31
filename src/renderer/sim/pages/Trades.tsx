@@ -26,6 +26,7 @@ import {
   pickLabel,
   trade,
   tradeBlock,
+  tradeNeeds,
   toggleBlock,
   type Fix,
   type Verdict,
@@ -276,6 +277,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     [l, clean],
   );
   const verdict = judge(l, clean);
+  const priorities = useMemo(() => tradeNeeds(l, clean), [l, clean]);
   const some = clean.players.flat().length + clean.picks.flat().length > 0;
   const [tip, setTip] = useState("");
   const [expandedFilters, setExpandedFilters] = useState([false, false]);
@@ -417,10 +419,22 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             {club.plan} · {money(cap.space)} space · {cap.count} players
           </span>
           {rival && (
-            <details className="trade-gm-priorities">
-              <summary>GM priorities</summary>
-              <p>{rivalText(rival)}.</p>
-            </details>
+            <div className="trade-gm-priorities">
+              <div>
+                <strong>Wants</strong> · {priorities.wants}
+              </div>
+              <div>
+                <strong>{some ? "Needs after trade" : "Needs"}</strong> · {priorities.needs}
+              </div>
+              <details>
+                <summary>GM priorities</summary>
+                <p>{rivalText(rival)}.</p>
+                <p>
+                  Depth counts available players by primary position, including projected recalls
+                  and assignments. A need does not guarantee a deal.
+                </p>
+              </details>
+            </div>
           )}
         </header>
         <FilterBar
