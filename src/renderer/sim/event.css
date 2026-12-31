@@ -1615,3 +1615,12 @@ body:has(.fx-lottery) #root > .fx-ticker {
     display: none;
   }
 }
+
+.fx-frenzy-board > header {
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+}
+.fx-frenzy-board > header small {
+  display: block;
+  margin-block-start: 0.25rem;
+}

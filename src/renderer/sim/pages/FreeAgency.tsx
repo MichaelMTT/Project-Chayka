@@ -54,9 +54,14 @@ export function FreeAgency({ l }: { l: League }) {
       <Star l={l} p={top} />
       <section className="fx-frenzy-board" aria-label="Best available">
         <header>
-          <h2>
-            {open ? `Free agency, day ${day}` : filtered ? "Real free agents" : "Best available"}
-          </h2>
+          <div>
+            <h2>
+              {open ? `Free agency, day ${day}` : filtered ? "Real free agents" : "Best available"}
+            </h2>
+            <small className="fx-muted">
+              {real.length} real &middot; {available.length - real.length} generated
+            </small>
+          </div>
           {real.length > 0 && (
             <button onClick={() => setSource(filtered ? "all" : "real")}>
               {filtered ? "Show all" : "Real players"} ({filtered ? available.length : real.length})
@@ -83,7 +88,7 @@ export function FreeAgency({ l }: { l: League }) {
                       >
                         <Badge l={l} p={p} size="small" />
                         <span>
-                          <strong>{p.name}</strong>
+                          <strong title={p.name}>{p.name}</strong>
                           <small>
                             {p.real && "Est. "}
                             {money(talksWith(l, p).demand.salary)}, {roleAt(l, p, l.user).text}
@@ -143,7 +148,7 @@ function Star({ l, p }: { l: League; p: Player }) {
       p={p}
       // The light is already the user's: this is who they could be here.
       clubId={rival?.clubId ?? l.user}
-      label="In the spotlight"
+      label={p.real ? "Real player" : "Generated player"}
       title={
         <button className="fx-name" onClick={() => openPlayer(p.id)}>
           {p.name}
