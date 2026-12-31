@@ -504,6 +504,7 @@ function Create({
   });
   const [id, setId] = useState("NOR");
   const [own, setOwn] = useState(true);
+  const [unofficial, setUnofficial] = useState(false);
   const [data, setData] = useState<Checked | null>(null);
   const [error, setError] = useState("");
   const [start, setStart] = useState(first);
@@ -582,6 +583,7 @@ function Create({
         : data
           ? leagueFromFile(config, data, chosen)
           : make(c, chosen.toLowerCase());
+      if (l?.realCompetitions && unofficial && !scenario && !data) l.unofficialLeagues = true;
       if (l) enter(newCareer(managedBy(l, gm)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -879,6 +881,18 @@ function Create({
       {step === "League" && (
         <Grid cols="minmax(0,1.6fr) minmax(0,1fr)">
           <Panel title="League rules">
+            {teams?.length === 32 && !scenario && config.startYear === 2026 && config.nhlRules && (
+              <label className="fx-check">
+                <input
+                  data-unofficial
+                  type="checkbox"
+                  checked={unofficial}
+                  onChange={(e) => setUnofficial(e.target.checked)}
+                />
+                Unofficial local leagues · Include partial event fields and anonymous simulated
+                depth in this career
+              </label>
+            )}
             <div className="fx-form fx-rules">
               <label>
                 Name

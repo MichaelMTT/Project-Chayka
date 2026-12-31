@@ -1,0 +1,1 @@
+New 2026 local NHL careers can opt into unofficial background standings for directory-only teams and partial event samples. Anonymous depth keeps the simulation separate from career contracts and rights. See [local setup](../docs/validation/unofficial-leagues.md).

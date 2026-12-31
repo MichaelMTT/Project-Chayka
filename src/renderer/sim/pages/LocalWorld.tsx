@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { unofficialIndex, eventMark, kindOf } from "../franchise/unofficial.mts";
+import { plain } from "../franchise/art.mts";
 import { verifiedLeagues, markKey, missingLeagues } from "../franchise/realLeagues.mts";
 import { faceOf } from "../franchise/art.mts";
 import {
@@ -33,9 +35,10 @@ export function LocalWorld({
 }) {
   const logos = useArt((s) => s.leagues);
   const index = useMemo(() => {
+    if (l.realCompetitions && l.unofficialLeagues) return unofficialIndex(source);
     const data = registry(source);
     return l.realCompetitions ? { ...data, leagues: verifiedLeagues(data.leagues) } : data;
-  }, [source, l.realCompetitions]);
+  }, [source, l.realCompetitions, l.unofficialLeagues]);
   const [name, choose] = useState("");
   const league = index.leagues.find((w) => w.name === name) ?? index.leagues[0];
   const exit = back && <button onClick={back}>Back to prospects</button>;
@@ -57,7 +60,10 @@ export function LocalWorld({
         <Picture
           className="fx-crest"
           size={30}
-          file={logos.get(markKey(league.name)) ?? logos.get(league.name.toUpperCase())}
+          file={
+            logos.get(eventMark(league.name) ?? markKey(league.name)) ??
+            logos.get(league.name.toUpperCase())
+          }
         >
           {null}
         </Picture>
@@ -69,7 +75,17 @@ export function LocalWorld({
         />
         <span className="fx-muted">Read-only · Local roster snapshot · Simulated results only</span>
       </div>
-      {l.realCompetitions && (
+      {l.unofficialLeagues && (
+        <p className="fx-muted" data-pack>
+          Unofficial · {kindOf(league.name)} · {league.clubs.length} teams ·{" "}
+          {league.clubs.reduce((n, c) => n + c.players.length, 0)} local player listings ·{" "}
+          {league.clubs.some((c) => c.players.length)
+            ? "Local snapshot, completeness unknown"
+            : "Directory only"}{" "}
+          · Anonymous simulated depth
+        </p>
+      )}
+      {l.realCompetitions && !l.unofficialLeagues && (
         <details className="fx-muted" data-local-coverage>
           <summary>{index.leagues.length} leagues with all recognized clubs · Coverage</summary>
           <p>
@@ -163,31 +179,46 @@ function Competition({
         ] satisfies Col<Row>[])),
   ];
   const person = selected?.person;
+  const directory = l.unofficialLeagues && clubs.every((c) => !c.players.length);
   const names = new Map(clubs.map((c) => [c.id, c.name]));
+  const marks = new Map(clubs.map((c) => [c.id, art?.logos.get(plain(c.localName ?? c.name))]));
   return (
     <div className="fx-fill">
-      <FilterBar of={f} hint="Find player or club">
-        <Tabs
-          label="Player type"
-          list={["Skaters", "Goalies"] as const}
-          value={kind}
-          onChange={setKind}
-        />
-      </FilterBar>
-      <Grid cols="minmax(0,1.8fr) minmax(0,1fr)">
-        <Table<Row>
-          wide
-          key={kind}
-          label="Local league players"
-          rows={f.rows}
-          cols={columns}
-          id={(r) => r.person.id}
-          selected={(r) => r === selected}
-          filter={f.mark}
-          sort={{ key: goalies ? "w" : "pts", dir: -1 }}
-          size={25}
-          empty={<NoneLeft of={f} empty="No local players available." />}
-        />
+      {!directory && (
+        <FilterBar of={f} hint="Find player or club">
+          <Tabs
+            label="Player type"
+            list={["Skaters", "Goalies"] as const}
+            value={kind}
+            onChange={setKind}
+          />
+        </FilterBar>
+      )}
+      <Grid cols={directory ? "minmax(0,1fr)" : "minmax(0,1.8fr) minmax(0,1fr)"}>
+        {!directory && (
+          <Table<Row>
+            wide
+            key={kind}
+            label="Local league players"
+            rows={f.rows}
+            cols={columns}
+            id={(r) => r.person.id}
+            selected={(r) => r === selected}
+            filter={f.mark}
+            sort={{ key: goalies ? "w" : "pts", dir: -1 }}
+            size={25}
+            empty={
+              <NoneLeft
+                of={f}
+                empty={
+                  l.unofficialLeagues
+                    ? "No local players in this view. Standings use anonymous depth."
+                    : "No local players available."
+                }
+              />
+            }
+          />
+        )}
         <Panel title={league.name + " · " + seasonLabel(l.season)} label="Local league details">
           {selected && person && (
             <div className="fx-actions">
@@ -210,7 +241,9 @@ function Competition({
             </div>
           )}
           <p className="fx-muted">
-            Development unknown. Players in each role get equal chances in this simulation.
+            {directory
+              ? "Simulated standings only. No named players or career rights are assigned."
+              : "Development unknown. Players in each role get equal chances in this simulation."}
           </p>
           <h3>Standings · {season.games} games per club</h3>
           <table className="fx-table" aria-label="Local standings">
@@ -226,7 +259,14 @@ function Competition({
             <tbody>
               {season.table.map((r) => (
                 <tr key={r.team}>
-                  <td data-text>{names.get(r.team)}</td>
+                  <td data-text>
+                    {l.unofficialLeagues && marks.get(r.team) && (
+                      <Picture file={marks.get(r.team)} size={18} className="fx-crest">
+                        {null}
+                      </Picture>
+                    )}{" "}
+                    {names.get(r.team)}
+                  </td>
                   <td>{r.gp}</td>
                   <td>{r.w}</td>
                   <td>{r.l}</td>
