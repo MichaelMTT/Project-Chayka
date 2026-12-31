@@ -1,4 +1,4 @@
-import { clamp, clubOf } from "./core.mts";
+import { clamp, clubOf, contractSeason } from "./core.mts";
 import { draftPriorities, needs, spotOf, type Spot } from "./draftRoom.mts";
 import { baseline } from "./scoutViews.mts";
 import type { League, Pick, Deal } from "./types.mts";
@@ -64,7 +64,7 @@ export function firstRoundCost(
     const progress = slot / Math.max(1, l.clubs.length - 1);
     const leverage = (1 - progress) ** 3;
     let flexibility = 0;
-    const wait = Math.max(0, pick.year - l.season - 1);
+    const wait = Math.max(0, pick.year - contractSeason(l) - 1);
     const own = pick.original === owner;
     const scarce = !l.picks.some(
       (k) =>

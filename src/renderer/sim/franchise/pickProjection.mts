@@ -1,4 +1,4 @@
-import { activeRosters, clamp } from "./core.mts";
+import { activeRosters, clamp, contractSeason } from "./core.mts";
 import { trait } from "./form.mts";
 import { rosterStrength } from "./lift.mts";
 import { standings } from "./records.mts";
@@ -72,11 +72,15 @@ export function lotteryOdds(size: number, nhl: boolean, blocked: number[] = []) 
 
 function projection(l: League) {
   const rosters = activeRosters(l);
-  const rows = standings(l).reverse();
+  // July opens the next draft market. The career still displays the old
+  // standings and bracket until camp, but none of those games count again.
+  const year = contractSeason(l);
+  const season = year === l.season ? l : { ...l, schedule: [], series: [] };
+  const rows = standings(season).reverse();
   const power = rows.map((r) => rosterStrength(rosters.get(r.clubId)!));
   const mean = power.reduce((a, b) => a + b, 0) / power.length;
   const sd = Math.sqrt(power.reduce((n, v) => n + (v - mean) ** 2, 0) / power.length) || 1;
-  const inside = new Set(l.series.flatMap((s) => s.clubs));
+  const inside = new Set(season.series.flatMap((s) => s.clubs));
   const field = rows.length - (inside.size || l.config.playoffClubs);
   const nhl = !!l.config.nhlRules;
   const teams = rows.map(({ clubId: id, pts, gp }, i) => {
@@ -85,7 +89,7 @@ function projection(l: League) {
     const expected = pts + (2 * left * (pts / 2 + 20 * q)) / (gp + 20);
     const blocked =
       nhl &&
-      (l.lotteryWins ?? []).filter((w) => w.id === id && w.year < l.season && w.year > l.season - 5)
+      (l.lotteryWins ?? []).filter((w) => w.id === id && w.year < year && w.year > year - 5)
         .length >= 2;
     return {
       id,
@@ -131,7 +135,7 @@ export function neutralPicks(l: League) {
   ) => {
     const at = (i: number) =>
       units(k.round, i, l.clubs.length) * (k.round === 1 && factor ? factor(k, i) : 1);
-    const wait = Math.max(0, k.year - l.season - 1);
+    const wait = Math.max(0, k.year - contractSeason(l) - 1);
     const n = l.clubs.length;
     const known =
       wait === 0 && k.year === l.season + 1 ? (l.draft?.order.indexOf(k.original) ?? -1) : -1;
