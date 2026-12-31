@@ -14,13 +14,14 @@ function NhlArtworkMetadata() {
       <h3>NHL artwork metadata</h3>
       {nhl ? (
         <p>
-          {nhl.asOf} · {nhl.total} roster identities, {nhl.photos} local portrait mappings.
+          {nhl.asOf} · {nhl.total} roster {nhl.total === 1 ? "identity" : "identities"},{" "}
+          {nhl.photos} local portrait {nhl.photos === 1 ? "mapping" : "mappings"}.
         </p>
       ) : (
         <p>
           {nhlUnavailable
             ? "The selected pack has no verified snapshot."
-            : "Choose a local NHL metadata pack to match portraits already in your artwork folder."}
+            : "Choose an NHL metadata folder to link players to your existing local portraits."}
         </p>
       )}
       <div className="fx-actions">
