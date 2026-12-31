@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import updates from "../src/main/chayka-files.cjs";
+import { createRequire } from "node:module";
 
 export function previousVersion(version, previous) {
   if (!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(previous) || previous === version)
@@ -10,36 +10,45 @@ export function previousVersion(version, previous) {
   return previous;
 }
 
-// Only the test runner needs the old ZIP. The updater reads ranges of the candidate.
+// Exercise the published client against the candidate without fetching legacy art.
 export async function verifyUpgrade(zip, version, index, previous) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "chayka-upgrade-"));
   const root = path.join(parent, "previous");
-  const old = `Project-Chayka-${previous}-portable.zip`;
+  const oldTag = "v" + previousVersion(version, previous);
+  const fromTag = (file) => execFileSync("git", ["show", oldTag + ":" + file]);
   try {
-    fs.mkdirSync(root);
-    execFileSync("gh", ["release", "download", "v" + previous, "-p", old, "-D", parent], {
-      stdio: "inherit",
-    });
-    // Windows tar skips some Unicode logo names under the runner's code page.
-    execFileSync(
-      "powershell.exe",
+    // Reuse only the same pinned Windows runtime. Missing renderer files must be downloaded.
+    const lock = JSON.parse(fromTag("package-lock.json"));
+    if (
+      lock.packages["node_modules/electron"].version !==
+      JSON.parse(fs.readFileSync("node_modules/electron/package.json")).version
+    )
+      throw Error("Supply the previous Electron runtime to test this upgrade");
+    fs.cpSync("node_modules/electron/dist", root, { recursive: true });
+    fs.renameSync(path.join(root, "electron.exe"), path.join(root, "Project Chayka.exe"));
+    const app = path.join(root, "resources/app"),
+      main = path.join(app, "src/main");
+    fs.mkdirSync(main, { recursive: true });
+    const oldPackage = path.join(app, "package.json");
+    fs.writeFileSync(oldPackage, JSON.stringify({ version: previous }));
+    for (const part of ["update", "files", "github", "cleanup"]) {
+      const file = "chayka-" + part + ".cjs";
+      fs.writeFileSync(path.join(main, file), fromTag("src/main/" + file));
+    }
+    const load = createRequire(path.join(main, "client.cjs"));
+    const updates = load("./chayka-files.cjs");
+    const target = load("./chayka-update.cjs").latest(
       [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($env:CHAYKA_ZIP,$env:CHAYKA_STAGE)",
+        { tagName: oldTag },
+        { tagName: "v" + version, isDraft: false, isPrerelease: version.includes("-beta.") },
       ],
-      {
-        env: { ...process.env, CHAYKA_ZIP: path.join(parent, old), CHAYKA_STAGE: root },
-        windowsHide: true,
-        stdio: "inherit",
-      },
+      previous,
     );
-    const installed = JSON.parse(
-      fs.readFileSync(path.join(root, "resources/app/package.json"), "utf8"),
-    );
-    if (installed.version !== previous) throw Error("Wrong previous release in portable ZIP");
-    fs.unlinkSync(path.join(parent, old));
+    if (
+      target !== "v" + version &&
+      !(target === null && !previous.includes("-beta.") && version.includes("-beta."))
+    )
+      throw Error("Previous client cannot discover " + version);
     const files = updates.manifest(index, version);
     let received = 0,
       expected = 0;
@@ -76,6 +85,10 @@ export async function verifyUpgrade(zip, version, index, previous) {
         progress() {},
       });
       if (received !== expected) throw Error("Incorrect transfer size");
+      if (JSON.parse(fs.readFileSync(oldPackage)).version !== previous)
+        throw Error("Changed previous installation");
+      if ((await updates.verifyFiles(path.dirname(exe), files)) !== 0)
+        throw Error("Incomplete staged files");
       execFileSync(exe, ["--smoke"], { stdio: "inherit", timeout: 180000 });
     } finally {
       fs.closeSync(fd);

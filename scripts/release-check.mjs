@@ -1,5 +1,5 @@
 // Says whether this checkout can be published, and what it would break.
-// node scripts/release-check.mjs [--quick] [--level=beta|final|minor] [--write]
+// node scripts/release-check.mjs [--quick] [--level=beta|final|minor|major] [--write]
 //   --quick  leaves out the tests, the build and the smoke test. Pull requests run them on their own.
 //   --write  sets the version in package.json and writes release/notes.md. Only the publish job does.
 import nativeUpdates from "../src/main/chayka-github.cjs";
@@ -28,8 +28,10 @@ export const newestFirst = (tags) =>
 export function nextVersion(last, level = "beta") {
   const [a, b, c, beta] = parts(last);
   if (level === "final") return beta === Infinity ? `${a}.${b}.${c + 1}` : `${a}.${b}.${c}`;
+  if (level === "major") return `${a + 1}.0.0`;
   if (level === "minor") return `${a}.${b + 1}.0-beta.1`;
-  if (level !== "beta") throw Error("The level is beta, final or minor.");
+  if (level !== "beta")
+    throw Error("Choose beta, final or minor, or major for a stable milestone.");
   return beta === Infinity ? `${a}.${b}.${c + 1}-beta.1` : `${a}.${b}.${c}-beta.${beta + 1}`;
 }
 export const digest = (r) => JSON.stringify([r.final.teams, r.events.length, r.events.at(-1)]);
@@ -210,6 +212,11 @@ async function main() {
     if (!tags.length) throw Error("No earlier release found. Fetch the tags first.");
     const [last] = tags;
     const version = nextVersion(last, level);
+    if (
+      level === "major" &&
+      JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version !== version
+    )
+      throw Error("Commit the milestone version before publication");
     console.log(`Last release ${last}. This would be v${version}.\n`);
 
     if (process.env.GITHUB_ACTIONS && process.env.GH_TOKEN) {
@@ -277,12 +284,14 @@ async function main() {
       writeFileSync(path.join(root, f), JSON.stringify(j, null, 2) + "\n");
     }
     mkdirSync(path.join(root, "release"), { recursive: true });
-    const text = notes.map((f) => readFileSync(path.join(root, f), "utf8").trim()).join("\n\n");
+    const releaseNote = "changes/" + version + ".md";
+    const text = (notes.includes(releaseNote) ? [releaseNote] : notes)
+      .map((f) => readFileSync(path.join(root, f), "utf8").trim())
+      .join("\n\n");
     writeFileSync(
       path.join(root, "release/notes.md"),
       text +
-        "\n\n---\nUnsigned Windows build, so Windows may warn you. The installer and portable ZIP include all 17,861 asset files. " +
-        "Keep Chayka Assets beside the game. For a custom folder, use Settings.\n",
+        "\n\n---\nUnsigned Windows x64 build. Windows may warn you. Optional artwork and roster files stay local.\n",
     );
     if (process.env.GITHUB_ENV)
       writeFileSync(process.env.GITHUB_ENV, `CHAYKA_PREVIOUS=${last.slice(1)}\n`, { flag: "a" });

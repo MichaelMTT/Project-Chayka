@@ -10,6 +10,8 @@ test("the next version follows from the last release", async () => {
   assert.equal(nextVersion("v0.5.4-beta.2", "final"), "0.5.4");
   assert.equal(nextVersion("v0.5.4", "final"), "0.5.5");
   assert.equal(nextVersion("v0.5.4", "minor"), "0.6.0-beta.1");
+  assert.equal(nextVersion("v0.5.4-beta.39", "major"), "1.0.0");
+  assert.equal(nextVersion("v1.0.0", "final"), "1.0.1");
   assert.throws(() => nextVersion("v0.5.4", "big"), /beta, final or minor/);
 });
 test("releases are sorted by number, and a final one comes after its betas", async () => {

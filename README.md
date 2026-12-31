@@ -1,63 +1,54 @@
-# Project Chayka
+# Project Chayka 1.0.0
 
-An independent hockey management game for Windows. Run a club for as many seasons as you like: lines and tactics, contracts and the cap, trades, scouting and the draft, staff, and games you can watch or simulate. It needs no other game, no save file, no account and no network.
+**A hockey management simulation for Windows.** Build a roster under the cap, set your lines and decide whether to trust the prospects or trade for help. Watch the game from the bench, change your approach at intermission or simulate ahead to the next decision.
 
-The Windows beta includes club logos, flags, portraits and lineups. You can also use original clubs and players or load a roster file.
+[Download 1.0.0](https://github.com/MichaelMTT/Project-Chayka/releases/tag/v1.0.0) · [Release notes](changes/1.0.0.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/MichaelMTT/Project-Chayka/issues)
 
-Contributors can start with the [work queue](docs/TEAM_PLAN.md) and [game and update audit](docs/validation/2026-12-28-handoff.md).
+This is the first stable milestone for our current testers. Development continues. The game runs offline with original teams, generated players and an optional GM profile. You can also play as a guest.
 
-## Play
+## Play on Windows
 
-For the Windows beta, open [Releases](https://github.com/MichaelMTT/Project-Chayka/releases) and choose the installer or portable ZIP for the latest beta. Keep the Chayka Assets folder beside the game. For development on Windows, sign in to GitHub CLI with repository access and run `npm run assets` after `npm ci`. See [asset setup](docs/ASSETS.md#your-own-pictures).
+Use a 64-bit x64 Windows 10 or 11 PC. Leave space for the current game, a recovery copy and an incoming update. You do not need Node.js or GitHub to play.
 
-Unpack `Project-Chayka-<version>-portable.zip` and run `Project Chayka.exe`, or run `Project-Chayka-Setup.exe` to install for your Windows account. Builds are unsigned, so Windows may warn you.
+- **Installer** — Run [Project-Chayka-Setup.exe](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.0/Project-Chayka-Setup.exe) to install for your Windows account.
+- **Portable** — Extract the [complete ZIP](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.0/Project-Chayka-1.0.0-portable.zip) to a new folder and run `Project Chayka.exe`. Keep the folder together.
 
-Careers save on your computer after every change, with earlier copies made each month. See [saving](docs/ARCHITECTURE.md#saving).
+The Windows builds are unsigned. Windows may show a warning. Verify your download against the first two entries in [SHA256SUMS.txt](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.0/SHA256SUMS.txt) using PowerShell `Get-FileHash` before running it.
 
-The CSV roster template is in Settings under Roster file. Both CSV and JSON rosters accept optional `height` in inches (60 to 84) and `weight` in pounds (120 to 330). CSV height also accepts `6'1"`, `6'1`, `6-1` and `6′1″`. You can supply either measurement on its own.
+## Your first season
 
-### Beta updates
+1. Choose **New career**. Select or create a GM to track your record across careers, or continue as a guest.
+2. Choose a team and league rules. Open **Home** for the next opponent and check **Inbox** for decisions.
+3. Use **Lines & Systems** for even strength, special teams, ice time and player instructions. Switch between the NHL and AHL to manage the affiliate.
+4. Negotiate contracts, monitor payroll, review trades and waiver risks, scout prospects and draft your next class.
+5. Watch live, jump to the next moment or simulate a period. Review attempts in **Shots & xG** and follow the season through the playoffs, awards and offseason.
 
-Install beta.5 manually once. Choose **Connect GitHub for updates** on the Franchise screen and enter the displayed code at github.com/login/device in your browser. Authorize Project Chayka Beta Updates with an account that can read this repository. Windows protects the saved session. No GitHub CLI installation is needed to play or update.
+## Keep your careers
 
-Connected copies check for published releases at launch. Choose **Check for updates** to retry. Choose **Review** to compare the local files with the release index. Approve only the new and changed files. Chayka checks their SHA-256 hashes and copies unchanged files locally into a new Windows build. Files absent from the new version stay behind. Allow room for the current build, one recovery build and the incoming build and keep the game open. **Restart** switches the Start menu shortcut to the new build. The previous executable still works, but newer careers may need the newer engine. Back up your career before updating. Portable users who want to stay portable can instead open **Releases** for the ZIP. **Disconnect** clears local credentials. After a successful launch, Chayka retains the current and previous managed builds. It skips modified, portable and legacy folders. You can keep playing offline.
+Before updating, open **Settings → This career → Career files and backups → Export career** for each career you want to keep. Store exports outside the game folder. Careers save automatically under your Windows profile. The same panel offers earlier backups. Use **Import a career** on the main menu to restore an export. Keep the original export when testing a newer version.
 
-## Develop
+**Updating from 0.5.4-beta.39** — On the main menu choose **Connect GitHub for updates** if needed. Follow the device sign-in instructions, then select **Check for updates → Review v1.0.0**. Approve the download and choose **Restart**. The updater checks file hashes and builds a separate copy using unchanged local files. Stable installations follow stable releases. For manual updates, use the new installer or extract a fresh portable folder. An older executable may need a pre-update export. Never replace your only good save.
 
-You need Windows and Node 22.18 or newer.
+**Local art and rosters** — 1.0.0 ships without the earlier third-party picture and roster collection. Existing careers retain their team and player data. Keep any files you have permission to use in a separate folder outside managed game builds. Select **Settings → App settings → Choose folder** for artwork. See the [local file guide](docs/ASSETS.md#your-own-pictures) for table formats. You can import CSV or JSON rosters or start with generated players.
+
+## Where the project goes next
+
+1.0.x covers fixes. Later 1.x versions add smaller compatible improvements. 2.0 and 3.0 mark larger feature milestones. The [roadmap](ROADMAP.md) distinguishes open work from shipped features.
+
+## Build from source
+
+Use Windows x64 and Node.js 22.18 or newer. CI uses Node.js 24.
 
 ```powershell
 npm ci
+npx install-electron
 npm start
 ```
 
-| Command | What it does |
-| --- | --- |
-| `npm run assets` | Restore or verify the shared assets for development |
-| `npm start` | Build and open the game |
-| `npm run dev` | Serve the game in a browser with live reload |
-| `npm run test:js` | JavaScript tests, about 10 seconds |
-| `npm run smoke` | Build, then play a week in the real app and reload the career |
-| `npm run package` | Portable zip and installer in `release/`. In a new checkout run `npx install-electron` first |
-| `node scripts/careerlab.mjs 6 4` | Check whole careers without a user |
+Use `npm run check` for types and formatting, `npm run test:js` for automated tests, `npm run smoke` for a disposable desktop career and `npm run package` for local Windows builds. See [architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md), [current status](DEVELOPMENT_STATUS.md) and [known issues](KNOWN_ISSUES.md).
 
-## Documents
+## Credits and rights
 
-| | |
-| --- | --- |
-| [DEVELOPMENT_STATUS](DEVELOPMENT_STATUS.md) | Where the work stands and what comes next. **Start here** |
-| [ROADMAP](ROADMAP.md) | Work queue and earlier milestones |
-| [KNOWN_ISSUES](KNOWN_ISSUES.md) | What does not work, or is not verified |
-| [ARCHITECTURE](docs/ARCHITECTURE.md) | How the code fits together |
-| [GAME_DESIGN](docs/GAME_DESIGN.md) | What the game is and its rules of design |
-| [REALISM_PLAN](docs/REALISM_PLAN.md) | What is not like the NHL yet, with causes and numbers |
-| [PLAYER_FEEDBACK](docs/PLAYER_FEEDBACK.md) | What players like and dislike in other games |
-| [HOCKEY_TERMS](docs/HOCKEY_TERMS.md) | The words we use |
-| [LEAGUE_RULES](docs/LEAGUE_RULES.md), [CONTRACTS](docs/CONTRACTS.md), [LEAGUE_BEHAVIOUR](docs/LEAGUE_BEHAVIOUR.md) | Rules, contract talks and how other clubs act |
-| [SIMULATION](docs/SIMULATION.md), [SIMULATION_REALISM](docs/SIMULATION_REALISM.md), [ENGINE_API](docs/ENGINE_API.md) | The live engine and how close it is to real hockey |
-| [PLAYER_VALUATION](docs/PLAYER_VALUATION.md) | Goals and wins above replacement |
-| [TESTING](docs/TESTING.md) | Tests, labs and results |
-| [ASSETS](docs/ASSETS.md) | Where every font, name and picture comes from |
-| [WORLD_SIMULATION](docs/WORLD_SIMULATION.md) | Plans only. Nothing is built |
-| [HISTORICAL_SCENARIOS](docs/HISTORICAL_SCENARIOS.md) | Scenarios, and the plan for other eras |
-| [MIGRATION](MIGRATION.md), [DECISIONS](DECISIONS.md), [CHANGELOG](CHANGELOG.md) | Where the code came from, why, and what changed |
+Project Chayka contributors · Original project code under ISC as declared in the package metadata. Built with Electron, React and Zustand. Thanks to Lucide, Fontsource, the Archivo and Barlow Condensed designers and MakeHuman Community for the CC0 character assets. See [asset credits and terms](docs/ASSETS.md). Third-party components retain their own licenses.
+
+An independent project with no affiliation with or endorsement by any league, team or players’ association. The project license does not grant rights to third-party names, logos, photos, rosters or recordings.

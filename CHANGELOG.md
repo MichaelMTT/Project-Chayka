@@ -4,7 +4,10 @@ Notes of betas are on their GitHub releases, made from [changes](changes/README.
 
 Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).
 
-## Unreleased
+## 1.0.0
+
+The first stable Windows milestone brings together the 0.5.4 testing cycle and the integrated interface overhaul. GM profiles and guest onboarding, affiliate lineups, trade and draft reviews, in-game period controls, shot replay, readable coaching orders and compact layout fixes are included. The installer and incremental update now ship generated content without the legacy local asset collection. [Upgrade instructions and release notes](changes/1.0.0.md).
+
 
 - [Playoff series results](changes/176-series-outcome.md) (#176).
 - [Keyboard focus after Back](changes/177-focus.md) (#177).
