@@ -20,7 +20,7 @@ import { Feature, Figures } from "../ui/Feature";
 import { Fit } from "../ui/Fit";
 import { Badge } from "../ui/PlayerCard";
 import { Crest, Empty, Rating } from "../ui/parts";
-import { moveOn, openPlayer, useFranchise } from "../ui/store";
+import { moveOn, openPlayer, useFranchise, useTab } from "../ui/store";
 
 const groups = [
   ["Centres", "C"],
@@ -33,8 +33,13 @@ export function FreeAgency({ l }: { l: League }) {
   const busy = useFranchise((s) => s.busy);
   const open = l.phase === "Free agency";
   const day = daysBetween(seasonDates(l.season).market, l.date) + 1;
+  const [source, setSource] = useTab("Free agent source", ["all", "real"] as const);
+  const available = bestFree(l, () => true);
+  const real = available.filter((p) => p.real);
+  const filtered = source === "real" && real.length > 0;
+  const pool = filtered ? real : available;
   const boards = groups.map(
-    ([name, at]) => [name, bestFree(l, (p) => group(p.position) === at).slice(0, 14)] as const,
+    ([name, at]) => [name, pool.filter((p) => group(p.position) === at).slice(0, 14)] as const,
   );
   const all = boards.flatMap(([, list]) => list);
   // Someone with another offer cannot wait, so they come before the best player.
@@ -49,7 +54,14 @@ export function FreeAgency({ l }: { l: League }) {
       <Star l={l} p={top} />
       <section className="fx-frenzy-board" aria-label="Best available">
         <header>
-          <h2>{open ? `Free agency, day ${day}` : "Best available"}</h2>
+          <h2>
+            {open ? `Free agency, day ${day}` : filtered ? "Real free agents" : "Best available"}
+          </h2>
+          {real.length > 0 && (
+            <button onClick={() => setSource(filtered ? "all" : "real")}>
+              {filtered ? "Show all" : "Real players"} ({filtered ? available.length : real.length})
+            </button>
+          )}
           {open && (
             <button disabled={!!busy || !!blocker(l)} onClick={() => void moveOn("day")}>
               Next day
@@ -73,6 +85,7 @@ export function FreeAgency({ l }: { l: League }) {
                         <span>
                           <strong>{p.name}</strong>
                           <small>
+                            {p.real && "Est. "}
                             {money(talksWith(l, p).demand.salary)}, {roleAt(l, p, l.user).text}
                           </small>
                         </span>
@@ -142,9 +155,9 @@ function Star({ l, p }: { l: League; p: Player }) {
       </p>
       <Figures
         rows={[
-          ["Overall", overall(p)],
+          [p.estimatedRating ? "Est. overall" : "Overall", overall(p)],
           ["With you", role],
-          ["Asks a season", money(demand.salary)],
+          [p.real ? "Est. annual ask" : "Asks a season", money(demand.salary)],
           [demand.years > 1 ? "Years" : "Year", demand.years],
         ]}
       />
