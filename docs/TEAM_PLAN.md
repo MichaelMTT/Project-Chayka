@@ -19,7 +19,7 @@ Read [current status](../DEVELOPMENT_STATUS.md), check open branches and PRs, th
 4. Broader offensive and defensive movement and tactic effects: realistic breakaways, rush support and entries/exits, forecheck, neutral-zone structure, defensive coverage, line matching, special teams and coach decisions. Ground the model in official rules and primary coaching resources with paired-seed measurements and actual recording evidence.
 5. Validate full native live games, regulation/OT/shootouts, saved/reopened and frozen-engine recordings, multiple viewing sizes, legal team counts and event/score consistency, scoring/shots/PP/PK ranges, and performance. Resolve or explicitly isolate #169 cross-runtime disagreement. Keep #218 open until acceptance is verified; no new release merely because a PR merged.
 
-Read [audit evidence](validation/218-replay-realism.md) and [solo rush validation](validation/218-solo-rush.md) first. Share concise checkpoints with the other contributors rather than broad competing edits. Beta.39 remains the last verified published release.
+Read [audit evidence](validation/218-replay-realism.md) and [solo rush validation](validation/218-solo-rush.md) first. Share concise checkpoints with the other contributors rather than broad competing edits. For the stable milestone and current coverage see [development status](../DEVELOPMENT_STATUS.md).
 
 ## Sessions
 
@@ -38,7 +38,7 @@ J24–J30 and J31–J36 are built through beta.36 except for the remaining links
 
 M53 and M54 are closed under #143 and #144. [M51](validation/M51.md) seeds verified opening picks and records unresolved holds. [M24](validation/M24.md) verifies affiliate depth, strength and creation time. PR #194 reconciled the two schema 12 save formats.
 
-The [tester queue](https://github.com/MichaelMTT/Project-Chayka/issues/205) tracks the December 29 feedback. #195–198 are closed and released in beta.39. #199–204 remain open; Claude's unpublished UI covers parts of #200–202. Verify actual acceptance and integration before closure.
+The [tester queue](https://github.com/MichaelMTT/Project-Chayka/issues/205) tracks the December 29 feedback. #195–198 are closed and released in beta.39. The stable integration includes the UI overhaul. See [open work](../ROADMAP.md) for remaining gaps. Verify actual acceptance and integration before closure.
 
 ## Spot fixes and releases
 

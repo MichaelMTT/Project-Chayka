@@ -1,3 +1,4 @@
+import { reviewTrade } from "../ui/tradeReview";
 import { reviewOffer } from "../franchise/offerReview.mts";
 import { offersForClub } from "../franchise/agenda.mts";
 import type { Question } from "../franchise/agenda.mts";
@@ -77,7 +78,11 @@ function Offer({ l, d, until }: { l: League; d: Deal; until: string }) {
         <button
           className="primary"
           disabled={problems.length > 0}
-          onClick={() => act((x) => answer(x, "accept"), "Trade completed.")}
+          onClick={(e) =>
+            reviewTrade(l, d, e.currentTarget, () =>
+              act((x) => answer(x, "accept"), "Trade completed. See Trade history."),
+            )
+          }
         >
           Accept
         </button>

@@ -50,7 +50,7 @@ export function BetaUpdates() {
     }
   }
   return (
-    <section aria-label="Beta updates">
+    <section aria-label="Game updates">
       <div className="fx-actions">
         <strong>Chayka {installed}</strong>
         {login ? (
@@ -105,7 +105,7 @@ export function BetaUpdates() {
           : message ||
             (busy
               ? "Waiting for GitHub…"
-              : "Optional · Sign in through your browser to check for new betas at startup.")}
+              : "Optional · Sign in through your browser to check for updates at startup.")}
       </p>
     </section>
   );

@@ -1,5 +1,7 @@
+import { TrophyArt } from "../ui/Trophy";
 import { seriesOutcome } from "../franchise/events.mts";
 import { Crown } from "./Crown";
+import { CupScene } from "./CupScene";
 import { SeriesResult } from "../ui/SeriesResult";
 import { GamePage } from "./GamePage";
 import { useState, useEffect, useRef } from "react";
@@ -7,14 +9,15 @@ import { clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { outcome } from "../franchise/eras.mts";
 import { type Recap as Data, type Stretch } from "../franchise/recap.mts";
 import { conferenceOf, recordText, threes } from "../franchise/records.mts";
+import { didText, verdictOf } from "../franchise/verdict.mts";
 import { roundName } from "../franchise/season.mts";
 import { backText } from "../franchise/medical.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell, Person } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
-import { Badge } from "../ui/PlayerCard";
+import { Badge, Portrait } from "../ui/PlayerCard";
 import { Crest, Empty } from "../ui/parts";
-import { closeRecap, openGame, showRecaps, useFranchise } from "../ui/store";
+import { closeRecap, openGame, openPlayer, showRecaps, useFranchise } from "../ui/store";
 
 const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
@@ -33,6 +36,7 @@ export const hasNews = (r: Data) =>
 export function Recap({ l, r }: { l: League; r: Data }) {
   const [news, setNews] = useState(false);
   const [crown, setCrown] = useState(!!r.champion);
+  const [scene, setScene] = useState(!l.level && r.champion === l.user);
   const single = r.games.length === 1;
   const recaps = useFranchise((s) => s.recaps);
   const head = useRef<HTMLHeadingElement>(null);
@@ -42,7 +46,8 @@ export function Recap({ l, r }: { l: League; r: Data }) {
   const banner =
     result && r.games.some((g) => g.id === result.game.id) ? <SeriesResult l={l} /> : null;
   if (crown && l.history[0]?.champion === r.champion)
-    return <Crown l={l} close={closeRecap} more={() => setCrown(false)} />;
+    if (scene) return <CupScene l={l} done={() => setScene(false)} />;
+    else return <Crown l={l} close={closeRecap} more={() => setCrown(false)} />;
   if (single && !news)
     return (
       <>
@@ -68,6 +73,7 @@ export function Recap({ l, r }: { l: League; r: Data }) {
       </div>
       {banner}
       {!banner && r.champion && <p>{clubName(clubOf(l, r.champion))} are champions.</p>}
+      <Headline l={l} r={r} />
       <div className="fx-grid fx-flowcols">
         {r.games.length ? (
           <Games l={l} r={r} />
@@ -152,6 +158,33 @@ export function Recap({ l, r }: { l: League; r: Data }) {
     </section>
   );
 }
+/** How it went, before any table: the headline, the wins and who stood out */
+function Headline({ l, r }: { l: League; r: Data }) {
+  const v = verdictOf(l, r);
+  if (!v) return null;
+  const p = v.star ? l.players[v.star] : undefined,
+    did = r.best[0];
+  const record = v.series ? v.series : r.regular ? recordText(r.regular) : r.playoffs?.join("-");
+  return (
+    <div className="fx-verdict-head" data-tone={v.tone}>
+      <strong>{record}</strong>
+      {v.trophy && <TrophyArt l={l} trophy={v.trophy} />}
+      <div>
+        <h3>{v.title}</h3>
+        {v.text && <p>{v.text}</p>}
+      </div>
+      {p && (
+        <button onClick={() => openPlayer(p.id)}>
+          <span>
+            <b>{p.name}</b>
+            <small>{didText(did, p.position === "G")}</small>
+          </span>
+          <Portrait l={l} p={p} size={96} />
+        </button>
+      )}
+    </div>
+  );
+}
 function Players({ l, title, list }: { l: League; title: string; list: Stretch[] }) {
   if (!list.length) return null;
   return (
@@ -176,10 +209,19 @@ function Players({ l, title, list }: { l: League; title: string; list: Stretch[]
 function Games({ l, r }: { l: League; r: Data }) {
   const last = r.games.length > 16 ? r.games.slice(-10) : r.games;
   const series = l.series.filter((s) => r.games.some((g) => g.series === s.id));
+  /** The user's score, the other club's, and what it was worth */
+  const told = (g: Data["games"][number]) => {
+    const home = g.home === l.user,
+      x = g.result!,
+      [us, them] = home ? x.score : [x.score[1], x.score[0]];
+    // Nobody gets a point for losing a playoff game.
+    const mark = g.series ? (us > them ? "W" : "L") : outcome(l.config, us, them, x.finish);
+    return { home, us, them, mark };
+  };
   return (
-    <Panel title={r.games.length === 1 ? "Result" : `${r.games.length} games`}>
+    <Panel title={r.games.length === 1 ? "Result" : "Your games"}>
       <dl className="fx-facts">
-        {r.regular && (
+        {r.regular && r.games.length === 1 && (
           <div>
             <dt>Record</dt>
             <dd>
@@ -213,7 +255,7 @@ function Games({ l, r }: { l: League; r: Data }) {
             {r.goals[0]} for, {r.goals[1]} against
           </dd>
         </div>
-        {r.place && (
+        {r.place && r.games.length === 1 && (
           <div>
             <dt>{clubOf(l, l.user).conference}</dt>
             <dd>
@@ -226,15 +268,14 @@ function Games({ l, r }: { l: League; r: Data }) {
       {last !== r.games && <h3>Last {last.length} games</h3>}
       <div className="fx-played">
         {last.map((g) => {
-          const home = g.home === l.user,
-            x = g.result!,
-            [us, them] = home ? x.score : [x.score[1], x.score[0]],
-            // Nobody gets a point for losing a playoff game.
-            mark = g.series ? (us > them ? "W" : "L") : outcome(l.config, us, them, x.finish);
+          const { home, us, them, mark } = told(g);
           return (
             <button key={g.id} onClick={() => openGame(g.id)}>
               <Crest club={clubOf(l, home ? g.away : g.home)} size={32} />
-              {shortDate(g.date)} {home ? "vs" : "at"} {clubOf(l, home ? g.away : g.home).short}{" "}
+              <span>
+                {home ? "vs" : "at"} {clubOf(l, home ? g.away : g.home).short}
+              </span>
+              <time>{shortDate(g.date)}</time>
               <strong data-outcome={mark}>
                 {mark} {us}–{them}
               </strong>

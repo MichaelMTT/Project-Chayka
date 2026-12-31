@@ -60,7 +60,7 @@ export function Moments({ l, m }: { l: League; m: Moment }) {
             ]}
           />
           <p>
-            You hold the rights now. Sign the player on the Contracts page, under Unsigned picks.
+            You hold the rights now. Offer a contract in Contracts &amp; Cap under Draft rights.
           </p>
           {go}
         </Feature>
@@ -169,6 +169,11 @@ function AwardsNight({ l, year }: { l: League; year: number }) {
                 return (
                   <li key={x} style={{ "--at": i } as CSSProperties}>
                     <Feature l={l} p={q} label={q.name} title={q.name}>
+                      {year === l.season && a.name === "Playoff MVP" && l.playoffStats[x] && (
+                        <strong>
+                          {l.playoffStats[x].g} G · {l.playoffStats[x].a} A
+                        </strong>
+                      )}
                       <p>
                         {club && <Crest club={club} size={30} />}{" "}
                         {club ? clubName(club) : "No club"}

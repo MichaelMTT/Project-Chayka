@@ -2,6 +2,7 @@ import { Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { periodName } from "../analytics/charts";
+import { winnerOf } from "../franchise/horn.mts";
 import { clock } from "../franchise/records.mts";
 import { Empty, Pick, useLogo } from "../ui/parts";
 import type { MatchController } from "./controller.mts";
@@ -20,6 +21,7 @@ export function Moments({ match, user }: { match: MatchController; user: string 
     { events } = match.tape;
   const side = club === "Both" ? undefined : club;
   const list = useMemo(() => moments(events, kind, side), [events.length, kind, side]);
+  const winner = match.report?.finish === "SO" ? winnerOf(match.report) : null;
   const now = match.replay?.event;
   const at = list.findIndex((e) => e.id === now?.id);
   // While several are watched in a row, the row goes on from the new one.
@@ -46,6 +48,9 @@ export function Moments({ match, user }: { match: MatchController; user: string 
           {!now && <p className="fx-moments-hint">Choose a moment to watch it.</p>}
         </div>
         <div className="fx-actions">
+          {!now && winner && (
+            <button onClick={() => match.watch(winner.event)}>Watch shootout winner</button>
+          )}
           <button disabled={at < 1} onClick={() => go(at - 1)}>
             <SkipBack size={16} /> Previous
           </button>

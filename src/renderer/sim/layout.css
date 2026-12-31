@@ -1288,9 +1288,27 @@ table.fx-spread {
   grid-column: 3;
   align-items: center;
 }
+.fx-trustbox {
+  overflow-y: auto;
+}
 .fx-trustbox > .fx-trust {
-  flex: 1 1 0;
-  min-height: 0;
+  flex: 1 0 auto;
+  height: auto;
+  padding-block: 0.5rem;
+  text-align: center;
+}
+@media (max-height: 740px) {
+  .fx-trustbox .fx-ring {
+    width: 7rem;
+    height: 7rem;
+  }
+  .fx-trustbox .fx-ring b {
+    font-size: 3rem;
+  }
+  .fx-trustbox .fx-trust strong {
+    font-size: 1.45rem;
+    line-height: 1.15;
+  }
 }
 .fx-page .fx-clubhead > .fx-face {
   width: auto;

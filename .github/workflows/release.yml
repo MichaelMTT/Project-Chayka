@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       level:
-        description: beta, final or minor
+        description: beta, final, minor or major
         type: choice
-        options: [beta, final, minor]
+        options: [beta, final, minor, major]
         default: beta
       publish:
         description: Publish it. Without this it only builds and checks.
@@ -36,8 +36,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
+      - name: Require the dispatched main revision
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -83,6 +87,7 @@ jobs:
         if: inputs.publish
         run: |
           v="${{ steps.check.outputs.version }}"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git rev-parse HEAD)"
           gh release create "v$v" release/*.zip release/Project-Chayka-Setup.exe release/SHA256SUMS.txt \
             --target "$(git rev-parse HEAD)" --title "Project Chayka $v" --notes-file release/notes.md \
-            ${{ inputs.level != 'final' && '--prerelease' || '' }}
+            ${{ (inputs.level == 'beta' || inputs.level == 'minor') && '--prerelease' || '--latest' }}

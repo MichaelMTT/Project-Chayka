@@ -28,6 +28,7 @@ import {
 import type { League, Player } from "../franchise/types.mts";
 import { basicCols, clubCol, dealCols, nameCol, TalkButton } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
+import { Rating } from "../ui/parts";
 import { Badge } from "../ui/PlayerCard";
 import { Sure } from "../ui/Sure";
 import { act, fail, openPlayer, use, useFranchise } from "../ui/store";
@@ -181,14 +182,19 @@ function OwnCard({ l, p }: { l: League; p: Player }) {
     <section>
       <h2>
         <Badge l={l} p={p} size="big" />
-        <button className="fx-name" onClick={() => openPlayer(p.id)}>
-          {p.name}
-        </button>
+        <span>
+          <button className="fx-name" onClick={() => openPlayer(p.id)}>
+            {p.name}
+          </button>
+          <small>
+            {p.position}, {ageOf(l, p)} years old
+          </small>
+        </span>
+        <Rating v={overall(p)} />
       </h2>
-      <span className="fx-muted">
-        {p.position}, {ageOf(l, p)} years old, {overall(p)} overall. Asking{" "}
-        {terms(ask.salary, ask.years)}
-      </span>
+      <p className="fx-asking">
+        Asks for <b>{money(ask.salary)}</b> over {ask.years} {ask.years > 1 ? "years" : "year"}
+      </p>
       {s && (
         <>
           <p className="fx-alert">

@@ -110,7 +110,10 @@ export function PlayerPage({
       s,
       farm: true,
     })),
-  ].filter((x): x is { s: SeasonLine; farm: boolean } => !!x.s);
+  ]
+    .filter((x): x is { s: SeasonLine; farm: boolean } => !!x.s)
+    // One career in one order, whichever league it was in.
+    .sort((a, b) => b.s.season - a.s.season);
   const totals = (
     [
       ["Career", p.totals?.regular],
@@ -170,12 +173,17 @@ export function PlayerPage({
         ? `${p.drafted.year}, round ${p.drafted.round}, ${p.drafted.overall} overall by ${clubOf(l, p.drafted.clubId).short}`
         : pool
           ? "Not yet"
-          : // Real players come without their draft, and nobody should read that as a fact.
-            l.source.kind !== "original" && p.growth[0]?.season === l.config.startYear
-            ? "Unknown"
-            : "Undrafted",
+          : "Undrafted",
     ],
   ];
+  // Real players come without their draft, and nobody should read that as a fact.
+  if (
+    !pool &&
+    !p.drafted &&
+    l.source.kind !== "original" &&
+    p.growth[0]?.season === l.config.startYear
+  )
+    bio.pop();
   const strip = (
     [
       ["Potential", ceiling],
@@ -278,7 +286,8 @@ export function PlayerPage({
         ...expected.map((e) => e.range[1]),
         open ? projectedHigh : 0,
       ) + 2;
-  const x = (i: number) => 20 + (i / Math.max(1, chart.length - 1)) * 260,
+  const plotWidth = Math.max(260, (chart.length - 1) * 64);
+  const x = (i: number) => 30 + (i / Math.max(1, chart.length - 1)) * plotWidth,
     y = (v: number) => 110 - ((v - low) / (high - low)) * 95;
   return (
     <main className="work fx-page fx-playerpage">
@@ -425,8 +434,8 @@ export function PlayerPage({
           pool || view !== "Overview"
             ? "minmax(0,1fr)"
             : juniorOnly
-              ? "minmax(0,1fr) min(13rem, 51%)"
-              : "minmax(0,1fr) 7.6rem"
+              ? "minmax(0,1fr) min(13rem, 38%)"
+              : "minmax(0,1fr) 8.1rem"
         }
         className={pool || view !== "Overview" ? "fx-onerow" : ""}
         cols={
@@ -442,7 +451,7 @@ export function PlayerPage({
           </Panel>
         )}
         {view === "Abilities" && (
-          <Panel title="Abilities">
+          <Panel title="Abilities" className="fx-abilitybox">
             {p.abilities?.length ? (
               <ul className="fx-player-abilities" aria-label="Player abilities">
                 {p.abilities.map(({ key, tier }) => (
@@ -462,7 +471,13 @@ export function PlayerPage({
         )}
         {view !== "Statistics" && view !== "Abilities" && (
           <div
-            className={view === "Overview" && !pool ? "fx-grid fx-about" : "fx-grid fx-flowcols"}
+            className={
+              view === "Overview" && !pool
+                ? "fx-grid fx-about"
+                : pool
+                  ? "fx-grid fx-flowcols fx-besides"
+                  : "fx-grid fx-flowcols"
+            }
           >
             {view === "Overview" && facts.length > 0 && (
               <Panel title="Details">
@@ -543,10 +558,22 @@ export function PlayerPage({
             {view === "Statistics" && (
               <Panel title="Development" className="fx-devbox">
                 <svg
-                  viewBox="0 0 300 130"
+                  viewBox={`0 -24 ${plotWidth + 60} 158`}
+                  style={{ minWidth: plotWidth + 60 }}
                   className="fx-development"
                   role="img"
-                  aria-label={"Overall by season: " + chart.map((g) => g.overall).join(", ")}
+                  aria-label={
+                    "Overall by season: " +
+                    chart
+                      .map(
+                        (g, i) =>
+                          (i === chart.length - 1 ? "Now" : seasonLabel(g.season)) +
+                          " " +
+                          g.overall,
+                      )
+                      .join(", ") +
+                    (open ? ". Projected peak " + ceiling : "")
+                  }
                 >
                   {expected.map((e) => {
                     const i = chart.findIndex((g) => g.season === e.season);
@@ -572,19 +599,13 @@ export function PlayerPage({
                   {open && (
                     <>
                       <rect
-                        x={expected.length ? 274 : 20}
-                        width={expected.length ? 12 : 260}
+                        x={expected.length ? plotWidth + 24 : 30}
+                        width={expected.length ? 12 : plotWidth}
                         y={y(projectedHigh)}
                         height={Math.max(1, y(projectedLow) - y(projectedHigh))}
                         fill="#ffffff1f"
                       />
-                      <text
-                        x="280"
-                        y={y(projectedHigh) - 4}
-                        textAnchor="end"
-                        fontSize="9"
-                        fill="#b0b0b4"
-                      >
+                      <text x={plotWidth + 30} y={-6} textAnchor="end" fontSize="9" fill="#b0b0b4">
                         Projected peak {ceiling}
                       </text>
                     </>
@@ -666,7 +687,7 @@ export function PlayerPage({
                             {cells(s)}
                           </tr>
                         ))}
-                        {(view === "Overview" ? [] : totals).map(([label, t]) => (
+                        {(view === "Overview" && lines.length ? [] : totals).map(([label, t]) => (
                           <tr key={label}>
                             <td>
                               {label}, {t.seasons} season{t.seasons > 1 && "s"}{" "}

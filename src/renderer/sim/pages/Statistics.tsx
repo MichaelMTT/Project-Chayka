@@ -11,7 +11,7 @@ import type { Archive, League, Player, SeasonLine } from "../franchise/types.mts
 import { advancedCols, TeamLink, clubCol, goalieCols, nameCol } from "../ui/bits";
 import { Top } from "../ui/Layout";
 import { Empty, Pick, Tabs } from "../ui/parts";
-import { fail, replayGame, useTab } from "../ui/store";
+import { fail, replayGame, useTab, openPage } from "../ui/store";
 import { leagueValues, type Value } from "../analytics/value.mts";
 import { Table, type Col } from "../ui/Table";
 import { tabsOf } from "../ui/pages.mts";
@@ -118,13 +118,17 @@ function ValueTable({ l, of: f, mine }: { l: League; of: Filter<R>; mine: (r: R)
     const v = values.get(r.p.id);
     return v ? [{ ...r, v }] : [];
   });
-  const part = (key: keyof Value["parts"], label: string, title: string): Col<V> => ({
-    key,
-    label,
-    title,
-    value: (r) => r.v.parts[key],
-    show: (r) => num(r.v.parts[key], 1),
-  });
+  // A goalie has one part and a skater the others. The rest is not zero but does not apply.
+  const part = (key: keyof Value["parts"], label: string, title: string): Col<V> => {
+    const applies = (r: V) => (r.p.position === "G") === (key === "goaltending");
+    return {
+      key,
+      label,
+      title,
+      value: (r) => (applies(r) ? r.v.parts[key] : null),
+      show: (r) => (applies(r) ? num(r.v.parts[key], 1) : "—"),
+    };
+  };
   return (
     <>
       <p className="fx-muted">
@@ -173,17 +177,23 @@ function ValueTable({ l, of: f, mine }: { l: League; of: Filter<R>; mine: (r: R)
             value: (r) => r.v.rate,
             show: (r) => num(r.v.rate, 2),
           },
-          part("offence", "Off", "Even-strength offence"),
-          part("defence", "Def", "Even-strength defence"),
-          part(
-            "finishing",
-            "Fin",
-            "Finishing: goals over expected goals, for small samples in part",
-          ),
-          part("powerPlay", "PP", "Share of the club's power play"),
-          part("penaltyKill", "PK", "Share of the club's penalty kill"),
-          part("penalties", "Pen", "Penalties drawn and taken"),
-          part("goaltending", "Goal", "Goals saved above expected"),
+          ...(list.some((r) => r.p.position !== "G")
+            ? [
+                part("offence", "Off", "Even-strength offence"),
+                part("defence", "Def", "Even-strength defence"),
+                part(
+                  "finishing",
+                  "Fin",
+                  "Finishing: goals over expected goals, for small samples in part",
+                ),
+                part("powerPlay", "PP", "Share of the club's power play"),
+                part("penaltyKill", "PK", "Share of the club's penalty kill"),
+                part("penalties", "Pen", "Penalties drawn and taken"),
+              ]
+            : []),
+          ...(list.some((r) => r.p.position === "G")
+            ? [part("goaltending", "Goal", "Goals saved above expected")]
+            : []),
           {
             key: "time",
             label: "Time",
@@ -219,8 +229,9 @@ function Games({ l }: { l: League }) {
   if (!chosen)
     return (
       <Empty>
-        Play or simulate a game with your {l.level ? "affiliate" : "club"} to see its shot map,
-        heatmap and passing network.
+        Play or simulate a game with your {l.level ? "affiliate" : "club"} to see shot locations,
+        expected goals and team possession.
+        <button onClick={() => openPage("Calendar", undefined, l.level)}>Open the schedule</button>
       </Empty>
     );
   const name = (a: Archive) =>
@@ -240,6 +251,7 @@ function Games({ l }: { l: League }) {
       </div>
       {match ? (
         <Reports
+          engine={match.engine}
           setup={match.setup}
           tape={match.tape}
           events={match.tape.events}

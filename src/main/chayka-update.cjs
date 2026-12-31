@@ -20,6 +20,7 @@ function latest(rows, current) {
     const v = version(row.tagName);
     if (
       row.isDraft ||
+      (version(current)[3] === Infinity && (row.isPrerelease || row.tagName.includes("-beta."))) ||
       !v ||
       !row.tagName.startsWith("v") ||
       (row.isPrerelease && !row.tagName.includes("-beta."))

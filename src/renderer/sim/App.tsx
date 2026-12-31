@@ -81,6 +81,7 @@ import {
   useFranchise,
   useLevel,
   watchGame,
+  aboutGame,
 } from "./ui/store";
 import { levelled, levels, type Level } from "./ui/pages.mts";
 
@@ -103,10 +104,10 @@ const icons = {
 /** The pages by what the user comes to do. A line separates the groups. */
 const groups: Page[][] = [
   ["Home", "Inbox", "Calendar", "Social"],
-  ["Roster", "Coaching", "Contracts"],
-  ["Trades", "Free agents", "Draft"],
+  ["Roster", "Coaching"],
+  ["Contracts", "Trades", "Free agents", "Draft", "Front office"],
   ["League", "Statistics"],
-  ["Front office", "Settings"],
+  ["Settings"],
 ];
 const views = {
   Home,
@@ -125,6 +126,8 @@ const views = {
   Settings: SettingsPage,
 };
 
+/** A message about an answer that is due today, which stops the calendar */
+const waits = (note: string) => /last day to answer/.test(note);
 export function App() {
   const {
     league: l,
@@ -157,6 +160,8 @@ export function App() {
   // A good message leaves by itself. An error stays until it is read.
   useEffect(() => {
     if (!note || error) return;
+    // The calendar stands still for this one, so the reason stays in sight.
+    if (waits(note)) return;
     const t = setTimeout(() => useFranchise.setState({ note: "" }), 6000);
     return () => clearTimeout(t);
   }, [note, error]);
@@ -180,6 +185,27 @@ export function App() {
       window.removeEventListener("auxclick", previous);
     };
   }, [trail, ask, busy, open, moment]);
+  const returningFromReplay = useRef(false);
+  useEffect(() => {
+    if (open) {
+      returningFromReplay.current = !!open.match.recorded;
+      return;
+    }
+    if (!returningFromReplay.current) return;
+    returningFromReplay.current = false;
+    const watch = document.querySelector<HTMLButtonElement>("[data-watch-recording]");
+    if (!watch) return;
+    const restore = () => {
+      if (document.activeElement === document.body && watch.isConnected) watch.focus();
+    };
+    if (!watch.disabled) return restore();
+    const ready = new MutationObserver(() => {
+      ready.disconnect();
+      restore();
+    });
+    ready.observe(watch, { attributes: true, attributeFilter: ["disabled"] });
+    return () => ready.disconnect();
+  }, [open, page, game]);
   const View = views[page];
   // A game knows its league, whatever the switch says.
   const inside = l && game && isAffiliateGame(game) ? affiliateView(l) : l;
@@ -212,7 +238,7 @@ export function App() {
         </button>
       )}
       <Bar l={l} locked={!!open} onLeave={exit} />
-      {l && !open && !busy && !ask && !moment && !(recapped && news?.champion) && <Alerts l={l} />}
+      {l && !open && !busy && !ask && !moment && !recapped && <Alerts l={l} />}
       {l && !open && !moment && <Ticker l={l} busy={!!busy} />}
       {ask && <Confirmation request={ask} />}
       {(error || note) && (
@@ -222,6 +248,17 @@ export function App() {
           data-error={!!error || undefined}
         >
           <span>{error || note}</span>
+          {!error && waits(note) && (
+            <button
+              className="primary"
+              onClick={() => {
+                useFranchise.setState({ note: "" });
+                openPage("Inbox", "Decisions");
+              }}
+            >
+              Open decisions
+            </button>
+          )}
           <button onClick={() => useFranchise.setState({ error: "", note: "" })}>Dismiss</button>
         </div>
       )}
@@ -231,6 +268,7 @@ export function App() {
           match={open.match}
           title={open.title}
           side={open.side}
+          about={open.game && l ? aboutGame(l, open.game) : undefined}
           onBack={exit}
           onFinish={open.game ? () => void finishGame() : undefined}
         />
@@ -305,9 +343,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
           {groups.map((group, i) => (
             <div
               role="group"
-              aria-label={
-                ["Today", "Team", "Market", "Competition", "Front office and settings"][i]
-              }
+              aria-label={["Today", "Team", "Front Office", "League", "Settings"][i]}
               key={group[0]}
               style={{ "--n": group.length } as CSSProperties}
             >
@@ -367,8 +403,8 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
               <strong>{clubName(club)}</strong>
               <b className="team-short">{club.short}</b>
               <span>
-                <b>{recordText(row)}</b> {row.pts} points
-                {place > 0 && `, ${nth(place)} in the ${club.conference}`}
+                <b>{recordText(row)}</b> {row.pts} pts
+                {place > 0 && `, ${nth(place)} ${club.conference.replace(/ern$/, "")}`}
               </span>
             </div>
           </button>

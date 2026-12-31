@@ -1,3 +1,4 @@
+import { championNames } from "./engraving.mts";
 import { beforeRecords } from "./recordBook.mts";
 import { reviewClubs } from "./clubDirection.mts";
 import type { MatchReport, MatchSetup, SimulationEngine } from "../engine/contract.mts";
@@ -469,7 +470,7 @@ function nextDay(l: League, handoff?: (l: League) => void) {
       l,
       "Scouting",
       "New mock drafts",
-      "Who is expected to go where in the first round. They are on the Draft page, under Mocks.",
+      "Who is expected to go where in the first round. Open Scouting & Draft and choose Mock drafts.",
     );
   if (date === addDays(dates.market, -2) && l.phase === "Draft") {
     keepOwn(l);
@@ -684,6 +685,7 @@ function seasonRecord(l: League, champion: string, final: Series): Season {
   return {
     year: l.season,
     champion,
+    names: championNames(l, l.season, champion),
     runnerUp: final.clubs.find((c) => c !== champion)!,
     best: { clubId: table[0].clubId, pts: table[0].pts },
     awards: awardsNow(l, champion),

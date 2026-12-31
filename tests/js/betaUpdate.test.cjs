@@ -13,6 +13,11 @@ const rows = [
   { tagName: "v3.0.0;exit" },
 ];
 test("beta order is numeric and finals supersede betas without downgrades", () => {
+  assert.equal(latest([{ tagName: "v1.0.0" }], "0.5.4-beta.39"), "v1.0.0");
+  assert.equal(
+    latest([{ tagName: "v1.1.0-beta.1", isPrerelease: true }, { tagName: "v1.0.1" }], "1.0.0"),
+    "v1.0.1",
+  );
   assert.equal(latest(rows, "0.5.4-beta.9"), tagName);
   assert.equal(latest(rows, "0.5.4"), null);
   assert.equal(latest([...rows, { tagName: "v0.5.4" }], "0.5.4-beta.10"), "v0.5.4");

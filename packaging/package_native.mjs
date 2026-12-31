@@ -20,7 +20,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { assets, ensureAssets, verifyAssets } from "./assets.mjs";
 
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 const out = path.resolve("release"),
@@ -30,7 +29,7 @@ const out = path.resolve("release"),
 if (!existsSync("dist/franchise/franchise.html")) throw Error("Run npm run build:game first.");
 if (!existsSync("node_modules/electron/dist/electron.exe"))
   throw Error("Electron is not downloaded. Run npx install-electron.");
-await ensureAssets();
+
 rmSync(root, { recursive: true, force: true });
 cpSync("node_modules/electron/dist", root, { recursive: true });
 renameSync(path.join(root, "electron.exe"), path.join(root, "Project Chayka.exe"));
@@ -60,11 +59,8 @@ cpSync("dist/franchise", path.join(app, "dist/franchise"), { recursive: true });
 for (const f of ["barlow-condensed-LICENSE.txt", "archivo-LICENSE.txt"])
   cpSync(`public/${f}`, path.join(app, f));
 
-// Keep the asset folder beside the executable, where chayka-art.cjs discovers it.
-const destination = path.join(root, assets);
-cpSync(assets, destination, { recursive: true });
-verifyAssets(destination);
-
+// Never redistribute local artwork or roster databases.
+if (existsSync(path.join(root, "Chayka Assets"))) throw Error("Unexpected local assets");
 // Check the application code separately from the asset directory.
 const list = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -104,6 +100,16 @@ execFileSync(
   ],
   { env: { ...process.env, CHAYKA_ROOT: root, CHAYKA_ZIP: zip }, stdio: "inherit" },
 );
+const metadata = path.join(out, "SetupVersion.cs");
+if (!/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(version)) throw Error("Invalid package version");
+writeFileSync(
+  metadata,
+  `using System.Reflection;
+[assembly: AssemblyProduct("Project Chayka")]
+[assembly: AssemblyFileVersion("${version.split("-")[0]}.0")]
+[assembly: AssemblyInformationalVersion("${version}")]
+`,
+);
 execFileSync(
   `${process.env.SystemRoot}\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe`,
   [
@@ -115,6 +121,7 @@ execFileSync(
     "/r:Microsoft.CSharp.dll",
     `/resource:${zip},app.zip`,
     `/out:${setup}`,
+    metadata,
     "packaging\\Installer.cs",
   ],
   { stdio: "inherit" },

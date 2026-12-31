@@ -6,7 +6,7 @@ const pageLabels = new Map<string, string>([
   ["Free agents", "Free Agents & Waivers"],
   ["Draft", "Scouting & Draft"],
   ["Statistics", "Stats"],
-  ["Front office", "Front Office"],
+  ["Front office", "Staff & Ownership"],
 ]);
 export const pageLabel = (page: string) => pageLabels.get(page) ?? page;
 const tabLabels = new Map<string, string>([

@@ -37,7 +37,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
   return (
     <main className="work fx-page">
       <Top
-        title="Front Office"
+        title="Staff & Ownership"
         tabs={tabs}
         note={
           m
@@ -55,9 +55,12 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
       <Grid cols="minmax(16rem,1fr) minmax(0,2.4fr)">
         <Panel title="Trust in you">
           <div className="fx-fill fx-trustbox">
-            <div className="fx-trust">
+            <div className="fx-trust" data-urgent={o.trust < 25 || undefined}>
               <Ring value={o.trust} text={String(o.trust)} label="Trust" />
-              <strong>{trustText(o.trust)}</strong>
+              <strong>
+                {o.trust < 25 ? "⚠ " : ""}
+                {trustText(o.trust)}
+              </strong>
               <span className="fx-muted">{o.trust} of 100</span>
             </div>
             <h3>
@@ -100,7 +103,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
             )}
           </div>
         </Panel>
-        <Grid rows="minmax(0,1fr) minmax(0,1fr)">
+        <Grid rows={o.goals.length ? "minmax(0,1fr) minmax(0,1fr)" : "auto minmax(0,1fr)"}>
           <Panel title={a ? "Season goals · " + a.priority + " focus" : "Goals for this season"}>
             {o.goals.length ? (
               <ul className="fx-goals fx-spread">
@@ -133,7 +136,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
             ) : (
               <Empty>
                 {final
-                  ? "Final review complete. See the goals and staff award below."
+                  ? "The season is reviewed below. The next goals come at training camp."
                   : "No goals now. The owner sets them at the next training camp."}
               </Empty>
             )}
@@ -174,8 +177,8 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                   the base staff budget. Involvement sets the cost of a counter.
                 </p>
                 <p>
-                  Close finishes earn partial credit. Winning the championship adds 20 trust. Your
-                  job is safe.
+                  Close finishes earn partial credit. Winning the championship adds 20 trust. This
+                  owner does not dismiss managers.
                 </p>
               </Panel>
             ) : (
@@ -195,9 +198,14 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
               {o.updates
                 ?.filter((u) => u.season === l.season && u.stage !== "Final")
                 .map((u) => (
-                  <p key={u.stage}>
-                    <strong>{u.stage}</strong> · {u.text}
-                  </p>
+                  <div key={u.stage} className="fx-progress">
+                    <h3>{u.stage}</h3>
+                    <ul className="fx-notes">
+                      {u.text.split(/\. (?=[A-Z])/).map((x) => (
+                        <li key={x}>{x.replace(" — ", ": ").replace(/\.?$/, ".")}</li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
               {o.reviews.length ? (
                 <div>

@@ -6,8 +6,16 @@ import type { League, Player } from "../franchise/types.mts";
 import { Sure } from "./Sure";
 import { act, useFranchise } from "./store";
 
-export function SendDown({ l, p }: { l: League; p: Player }) {
+/** `compact` is for a row: the heading of the column already says where to */
+export function SendDown({ l, p, compact }: { l: League; p: Player; compact?: boolean }) {
   const reasonId = useId();
+  const label = compact ? (
+    <>
+      Assign<span className="sr-only"> to AHL</span>
+    </>
+  ) : (
+    "Assign to AHL"
+  );
   if (onWaivers(l, p)) {
     return <span className="fx-muted">On waivers</span>;
   }
@@ -15,10 +23,14 @@ export function SendDown({ l, p }: { l: League; p: Player }) {
   if (reason) {
     return (
       <span>
-        <button disabled aria-describedby={reasonId}>
-          Assign to AHL
+        <button
+          disabled
+          aria-describedby={reasonId}
+          title={compact ? `Assign to AHL: ${reason}` : undefined}
+        >
+          {label}
         </button>{" "}
-        <span id={reasonId} className="fx-muted">
+        <span id={reasonId} className={compact ? "sr-only" : "fx-muted"}>
           {reason}
         </span>
       </span>
@@ -27,8 +39,9 @@ export function SendDown({ l, p }: { l: League; p: Player }) {
   const waivers = needsWaivers(l, p);
   return (
     <Sure
+      modal
       when={waivers}
-      title={waivers ? "Waivers required" : "Waiver-exempt"}
+      title={(compact ? "Assign to AHL. " : "") + (waivers ? "Waivers required" : "Waiver-exempt")}
       ask={`${p.name} must clear waivers before joining the AHL affiliate. Another team may claim them.`}
       yes="Place on waivers"
       run={() => {
@@ -42,7 +55,7 @@ export function SendDown({ l, p }: { l: League; p: Player }) {
         );
       }}
     >
-      Assign to AHL
+      {label}
     </Sure>
   );
 }

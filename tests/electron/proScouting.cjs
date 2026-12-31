@@ -281,7 +281,7 @@ async function test() {
   await show("player", folder ? ".fx-card-art img.fx-face" : ".fx-card-art canvas[data-drawn]");
   if (!folder) {
     await run(
-      'await press("Front Office"); await press("Staff");await until(()=>document.querySelector(".fx-staff"));if(button("Create your coach"))throw Error("Unexpected coach creator")',
+      'await press("Staff & Ownership"); await press("Staff");await until(()=>document.querySelector(".fx-staff"));if(button("Create your coach"))throw Error("Unexpected coach creator")',
     );
     await show("staff", ".fx-staff canvas[data-drawn]", 2);
     await load();

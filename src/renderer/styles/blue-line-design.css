@@ -24,7 +24,8 @@
   /* Dark enough for white text on every club. */
   --bl-field: var(--club-field, #38383c);
   /* What is chosen, and what is the user's own */
-  --pick: color-mix(in srgb, var(--bl-accent) 26%, #1c2f45);
+  /* Not mixed with the club: gold over navy turns olive. The club shows in the edge. */
+  --pick: #2c4663;
   --pick-ink: #fff;
   --pick-muted: #d5e1ec;
   --mine: color-mix(in srgb, var(--bl-field) 62%, #16263a);

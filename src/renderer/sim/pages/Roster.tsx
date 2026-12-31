@@ -80,7 +80,8 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
   }));
   const move: Col<Row> = {
     key: "move",
-    label: "",
+    label: minors ? "To NHL" : "To AHL",
+    still: true,
     value: () => null,
     show: ({ p }) =>
       minors ? (
@@ -89,11 +90,11 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
             Ask
           </button>
           <button onClick={() => act((x) => callUp(x, p.id), `${p.name} recalled to the NHL.`)}>
-            Recall to NHL
+            Recall<span className="sr-only"> to NHL</span>
           </button>
         </span>
       ) : (
-        <SendDown l={l} p={p} />
+        <SendDown l={l} p={p} compact />
       ),
   };
   const ratings: Col<Row>[] = (
@@ -187,7 +188,16 @@ function Players({ l, list, minors }: { l: League; list: Player[]; minors?: bool
         tight
         rows={f.rows}
         filter={f.mark}
-        empty={<NoneLeft of={f} empty="Nobody is here." />}
+        empty={
+          <NoneLeft
+            of={f}
+            empty={
+              minors
+                ? "No player under contract is with the affiliate. Players on tryouts fill the lineup."
+                : "Nobody is here."
+            }
+          />
+        }
         id={(r) => r.p.id}
         sort={{ key: "ovr", dir: -1 }}
         cols={[

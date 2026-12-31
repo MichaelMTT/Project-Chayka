@@ -5,6 +5,8 @@ export type Column<T> = {
   key: string;
   label: ReactNode;
   value: (row: T) => Value;
+  /** The heading only names the column, such as one with buttons */
+  still?: boolean;
   title?: string;
   text?: boolean;
 };
@@ -54,15 +56,18 @@ function Heading<T>({
   return (
     <th
       scope="col"
+      data-col={c.key}
       data-text={c.text}
       aria-label={c.label ? undefined : "Actions"}
       aria-sort={dir ? (dir === 1 ? "ascending" : "descending") : undefined}
     >
-      {c.label && (
-        <button className="sort" title={c.title} data-dir={dir || undefined} onClick={press}>
-          {c.label}
-        </button>
-      )}
+      {c.still
+        ? c.label
+        : c.label && (
+            <button className="sort" title={c.title} data-dir={dir || undefined} onClick={press}>
+              {c.label}
+            </button>
+          )}
     </th>
   );
 }

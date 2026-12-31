@@ -12,6 +12,7 @@ import type { League, Season } from "../franchise/types.mts";
 import { ClubCell } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
 import { PlayerList, Portrait } from "../ui/PlayerCard";
+import { TrophyArt } from "../ui/Trophy";
 import { Crest, Empty, Tabs } from "../ui/parts";
 import { celebrate, openClub, openPlayer } from "../ui/store";
 
@@ -41,6 +42,7 @@ export function Crown({ l, close, more }: { l: League; close: () => void; more: 
         aria-label="Champions"
       >
         <Crest club={club} size={340} />
+        <TrophyArt l={l} trophy={{ kind: l.level ? "bowl" : "cup", name: "champions" }} />
         <div>
           <span>
             {seasonLabel(h.year)} {l.level && "AHL "}champions

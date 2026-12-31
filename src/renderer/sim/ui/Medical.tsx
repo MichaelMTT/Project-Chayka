@@ -143,7 +143,7 @@ function Report({ l, shown, p, m }: Row & { l: League; shown: League }) {
                 ? "Following recovery for this player."
                 : "Follow recovery to keep track of new medical reports and the player's return here."}
           </p>
-          <div className="fx-actions">
+          <div className="fx-actions fx-stick">
             {status !== "following" && (
               <button onClick={() => onFollow(true)}>
                 {status === "updated" ? "Mark report reviewed" : "Follow recovery"}
@@ -177,7 +177,9 @@ export function Injuries({ l: shown }: { l: League }) {
     <p className="fx-muted">
       {there} more {there > 1 ? "players are" : "player is"} hurt {farm ? "on" : "with"}{" "}
       {farm ? "your NHL club" : "your affiliate"}.{" "}
-      <button onClick={() => setLevel(farm ? "NHL" : "AHL")}>Show them</button>
+      <button className="fx-after" onClick={() => setLevel(farm ? "NHL" : "AHL")}>
+        Show them
+      </button>
     </p>
   );
   const others = (

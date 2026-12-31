@@ -1,7 +1,7 @@
 import { questions, seasonEntries, type Question } from "./agenda.mts";
 import { addDays, quality } from "./core.mts";
 import { seasonDates } from "./create.mts";
-import { canTalk, restricted, rightsUntil } from "./market.mts";
+import { canTalk, payroll, restricted, rightsUntil } from "./market.mts";
 import { lastDay } from "./promises.mts";
 import { isRestricted, walkAway } from "./restricted.mts";
 import type { Subject } from "./subjects.mts";
@@ -21,6 +21,106 @@ const names = (players: Player[]) =>
     .slice(0, 2)
     .map((p) => p.name)
     .join(", ") + (players.length > 2 ? ` and ${players.length - 2} more` : "");
+
+export type Ahead = Extract<BriefingItem, { name: string }>;
+/** What has to be done after this week, the first date first. Nothing that briefing() already lists. */
+export function ahead(l: League): Ahead[] {
+  const listed = briefing(l);
+  const shown = new Set([...listed.items, ...listed.overflow].map((item) => item.id));
+  const dates = seasonDates(l.season),
+    // The new season starts at camp.
+    camp = l.phase === "Training camp" ? null : dates.camp,
+    open = l.phase === "Training camp" ? dates.open : seasonDates(l.season + 1).open;
+  const own = Object.values(l.players).filter((p) => p.clubId === l.user);
+  const list: Ahead[] = [];
+  const add = (item: Ahead) => {
+    // Rights that last for years are not news.
+    if (item.until >= l.date && item.until <= addDays(l.date, 200) && !shown.has(item.id))
+      list.push(item);
+  };
+
+  const ending = own
+    .filter((p) => p.contract?.years === 1 && !canTalk(l, p, l.user))
+    .sort(byStrength);
+  if (ending.length && l.phase !== "Training camp" && l.phase !== "Free agency")
+    add({
+      id: "contracts",
+      name: `${ending.length} expiring ${ending.length === 1 ? "contract" : "contracts"}`,
+      until: addDays(dates.market, -1),
+      reason: `Extend ${names(ending)} before free agency opens.`,
+      playerId: ending[0].id,
+      about: page("Contracts", "Extensions"),
+      button: "Open extensions",
+    });
+  const rights = own.filter((p) => isRestricted(l, p)).sort(byStrength);
+  if (rights.length)
+    add({
+      id: "restricted",
+      name: `${rights.length} restricted free ${rights.length === 1 ? "agent" : "agents"} to sign`,
+      until: addDays(rightsUntil(l, rights[0]), -1),
+      reason: `Sign ${names(rights)} before camp, or lose their rights.`,
+      playerId: rights[0].id,
+      about: page("Contracts", "Restricted"),
+      button: "Open restricted",
+    });
+  const picks = unsignedPicks(l);
+  const due = [...picks.own, ...picks.acquired, ...picks.other]
+    .map(({ p, deadline }) => ({ p, until: addDays(deadline, -1) }))
+    .sort((a, b) => a.until.localeCompare(b.until) || byStrength(a.p, b.p));
+  const first = due.filter((x) => x.until === due[0].until).map((x) => x.p);
+  if (first.length)
+    add({
+      id: "rights",
+      name: `Rights ending for ${first.length} unsigned ${first.length === 1 ? "pick" : "picks"}`,
+      until: due[0].until,
+      reason: `Sign ${names(first)} to keep their rights.`,
+      playerId: first[0].id,
+      about: page("Contracts", "Unsigned picks"),
+      button: "Open unsigned picks",
+    });
+  if (!l.staff.some((s) => s.clubId === l.user && s.role === "Head coach"))
+    add({
+      id: "coach",
+      name: "No head coach",
+      // Games are lost to it during a season, so then it is due today.
+      until:
+        l.phase === "Free agency" && camp
+          ? addDays(camp, -1)
+          : l.phase === "Training camp"
+            ? addDays(open, -1)
+            : l.date,
+      reason: "Young skaters grow less and morale suffers without one.",
+      about: page("Front office", "Staff"),
+      button: "Hire a coach",
+    });
+  // Until camp a club may be short, so an open place only counts when players can be signed.
+  if (l.phase === "Free agency" || l.phase === "Training camp") {
+    const { count } = payroll(l, l.user),
+      left = l.config.roster - count;
+    if (left)
+      add({
+        id: "places",
+        name:
+          left > 0
+            ? `${left} open roster ${left === 1 ? "place" : "places"}`
+            : `${-left} too many on the roster`,
+        until: addDays(open, -1),
+        reason: `You have ${count} of ${l.config.roster} players.`,
+        about: left > 0 ? page("Free agents", "Available") : page("Roster", "Players"),
+        button: left > 0 ? "Open free agents" : "Open roster",
+      });
+  }
+  if (l.config.tradeDeadline && l.phase === "Regular season" && dates.deadline > l.date)
+    add({
+      id: "deadline",
+      name: "Trade deadline",
+      until: dates.deadline,
+      reason: "After it you can only sign free agents and claim players on waivers.",
+      about: page("Trades", "Trade"),
+      button: "Open trades",
+    });
+  return list.sort((a, b) => a.until.localeCompare(b.until));
+}
 
 export function briefing(l: League) {
   const end = addDays(l.date, 7);
