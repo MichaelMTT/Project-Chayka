@@ -550,7 +550,8 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
             <div className="cb-context">
               {current && manager && organization && (
                 <DrawnFace
-                  size={90}
+                  size={180}
+                  className="cb-gm-face"
                   of={{
                     look: manager.look,
                     age: "age" in manager ? manager.age : ageAt(manager.birth, current.date),

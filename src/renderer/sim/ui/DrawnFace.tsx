@@ -133,7 +133,7 @@ export function CoachPortrait({ of }: { of: Portrait }) {
         width: Math.round(w * k),
         height: Math.round(h * k),
         // Leave space above the hair and frame the suit, including in narrow windows.
-        close: Math.min(0.84, (w / h) * 1.12),
+        close: Math.min(1.04, (w / h) * 1.32),
       },
       (b) => {
         const c = ref.current;
