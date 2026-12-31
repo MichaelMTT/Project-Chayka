@@ -152,6 +152,7 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
     activeWatch(l, w) &&
     (w.career ||
       w.league === "local-d1" ||
+      w.league === "local-d3" ||
       (e &&
         !e.trimmed &&
         seasonView(l, e).people?.some(
@@ -161,9 +162,7 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
   return (
     <tr>
       <td data-text>
-        {w.league === "local-d1" ? (
-          w.name
-        ) : visible ? (
+        {visible ? (
           <button
             className="fx-name"
             onClick={() => (w.career ? openPlayer(w.id) : openListing(w.league, w.team, w.id))}
@@ -177,10 +176,12 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
       <td>{w.position}</td>
       <td>
         {w.league === "local-d1"
-          ? "D1 local file"
-          : w.career
-            ? "Career"
-            : (e?.name ?? "Unavailable")}
+          ? "NCAA D1"
+          : w.league === "local-d3"
+            ? "NCAA D3"
+            : w.career
+              ? "Career"
+              : (e?.name ?? "Unavailable")}
       </td>
       <td>
         {visible ? (

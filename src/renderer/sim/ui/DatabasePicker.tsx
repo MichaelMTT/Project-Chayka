@@ -231,7 +231,7 @@ export function DatabasePicker({
           Full leagues let scouts review named players. Results only hides players. Only career
           players with confirmed eligibility can be drafted or signed.
         </p>
-        <p className="fx-muted">You can change this later in League, Hockey World.</p>
+        <p className="fx-muted">These selections apply for the entire career.</p>
       </Panel>
     </Grid>
   );

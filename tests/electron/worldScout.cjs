@@ -1,5 +1,5 @@
 // Hockey World in the built game, with a local roster folder and optionally a directory pack.
-// electron tests/electron/worldScout.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database|recruit|young|college] [D1-listed.json]
+// electron tests/electron/worldScout.cjs ASSETS [PACK_FOLDER|-] [SCREENSHOT_FOLDER] [navigation|layout|prospects|database|recruit|young|college]
 // Without the last one it runs every part. They do not depend on each other.
 // Screenshots can show third-party artwork. Keep them out of the repository.
 const { app, BrowserWindow, ipcMain } = require("electron");
@@ -61,37 +61,23 @@ async function main() {
   if (part === "database") return database();
   await run(
     `await press("New career");await until(()=>document.querySelector(".fx-pickclub"));if(${part === "college"})[...document.querySelectorAll(".fx-pickclub button")].find(b=>b.innerText.includes("Sharks")).click();await press("Next");
-     const opt=document.querySelector("[data-unofficial]");if(opt)opt.click();
-     if(${!!sports}){(await until(()=>document.querySelector("[data-sports]"))).click()}
      await press("Start career");await until(()=>button("League"));await wait(1200)`,
   );
   if (part === "college") {
     await run(
-      'await press("Free Agents & Waivers");await until(()=>document.querySelector(".fx-frenzy-board")?.innerText.includes("210 imported"));await press("Opening pool (293)");await until(()=>document.querySelector("dialog[open]")?.innerText.includes("5 verified free agents and 205"));document.querySelector("dialog[open]").close();await league("NCAA");await press("D1 rosters")',
+      'await press("Free Agents & Waivers");await until(()=>document.querySelector(".fx-frenzy-board")?.innerText.includes("210 imported"));await press("Opening pool (293)");await until(()=>document.querySelector("dialog[open]")?.innerText.includes("5 verified free agents and 205"));document.querySelector("dialog[open]").close();await league("NCAA");await press("Players")',
     );
-    const dev = win.webContents.debugger;
-    dev.attach();
-    const { root } = await dev.sendCommand("DOM.getDocument");
-    const { nodeId } = await dev.sendCommand("DOM.querySelector", {
-      nodeId: root.nodeId,
-      selector: 'input[aria-label="Open D1 listing"]',
-    });
-    await dev.sendCommand("DOM.setFileInputFiles", {
-      nodeId,
-      files: [path.resolve(process.argv[6])],
-    });
-    dev.detach();
     const details =
       await run(`await until(()=>document.querySelector("main").innerText.includes("1716 players"));const report=()=>document.querySelector("[data-college]").innerText;
     const input=document.querySelector('[aria-label="Find college players"]');
 
     await until(()=>document.querySelector("[data-college] .fx-noface svg")?.getBoundingClientRect().width>0);
     await fill(input,"Malhotra");await until(()=>report().includes("Boston University")&&report().includes("Only the Vancouver Canucks"));if(button("Negotiate entry contract"))throw Error("wrong club");await fill(input,"Carson Carels");await until(()=>report().includes("Only the Calgary Flames"));if(button("Negotiate entry contract"))throw Error("wrong club");
-    await fill(input,"Cullen Potter");await until(()=>report().includes("Contact unavailable"));if(button("Negotiate entry contract"))throw Error("unverified contract");
+    await fill(input,"Cullen Potter");await until(()=>report().includes("Signing unavailable"));if(button("Negotiate entry contract"))throw Error("unverified contract");
     await fill(input,"Verhoeff");await until(()=>report().includes("2008-06-19"));await until(()=>document.querySelector("[data-college] img.fx-face")?.naturalWidth>0);const before=report();
     await press("Add to shortlist");await fill(input,"");await press("Shortlist (1)");await until(()=>report()===before.replace("Add to shortlist","Remove from shortlist"));
     return [document.querySelector('[aria-label="College scouting"]').innerText.slice(0,330),before]`);
-    assert.match(details[0], /62 schools.*1716 players.*15 dated NHL links.*4 confirmed birthdays/);
+    assert.match(details[0], /62 schools.*1716 players.*4 dated NHL links.*4 confirmed birthdays/);
     assert.match(details[1], /SJS/);
     assert.match(details[1], /League OVR [0-9]+/);
     assert.doesNotMatch(details[1], /Projected NHL OVR/);
@@ -106,22 +92,6 @@ async function main() {
         'await wait(300);const e=document.querySelector("[data-college]").closest("section");return e.scrollWidth-e.clientWidth',
       );
       assert.ok(overflow <= 2, "D1 panel overflow " + overflow);
-    }
-    if (process.argv[7]) {
-      dev.attach();
-      const { root } = await dev.sendCommand("DOM.getDocument");
-      const { nodeId } = await dev.sendCommand("DOM.querySelector", {
-        nodeId: root.nodeId,
-        selector: 'input[aria-label="Open local birth dates"]',
-      });
-      await dev.sendCommand("DOM.setFileInputFiles", {
-        nodeId,
-        files: [path.resolve(process.argv[7])],
-      });
-      dev.detach();
-      await run(
-        'await until(()=>document.querySelector("[data-college]").closest("section").innerText.includes("1606 confirmed birthdays"))',
-      );
     }
     await run(
       `await press("Assign scout");await until(()=>button("Cancel review"));await press("Negotiate entry contract");await press("Keep in college");await press("Negotiate entry contract");await press("Offer entry contract");await until(()=>document.querySelector("[data-origin]"));await wait(500)`,
@@ -144,20 +114,7 @@ async function main() {
       await run('return document.querySelector("main").innerText'),
       /San Jose Barracuda[\s\S]*Keaton Verhoeff[\s\S]*NCAA/,
     );
-    await run('await league("NCAA");await press("D1 rosters")');
-    {
-      dev.attach();
-      const { root } = await dev.sendCommand("DOM.getDocument");
-      const { nodeId } = await dev.sendCommand("DOM.querySelector", {
-        nodeId: root.nodeId,
-        selector: 'input[aria-label="Open D1 listing"]',
-      });
-      await dev.sendCommand("DOM.setFileInputFiles", {
-        nodeId,
-        files: [path.resolve(process.argv[6])],
-      });
-      dev.detach();
-    }
+    await run('await league("NCAA");await press("Players")');
     await run(
       'await until(()=>document.querySelector("[data-college]"));await fill(document.querySelector(' +
         JSON.stringify('[aria-label="Find college players"]') +
@@ -222,10 +179,10 @@ return [row.innerText,document.querySelector("[data-recruit]")?.innerText,!!docu
     const copy = await run(
       "await league(" +
         JSON.stringify(name) +
-        ');await press("Players");return document.querySelector(".fx-world").innerText',
+        ');await press("Players");return document.querySelector("main").innerText',
     );
     console.log(name, copy.slice(-130));
-    assert.match(copy, /no named players|no roster/i);
+    assert.match(copy, name === "NCAA" ? /1716 players/ : /fictional/i);
     if (name === "NCAA") await shot("college-coverage");
   }
   for (const name of ["WHL", "QMJHL", "Liiga", "SHL", "OHL"]) {

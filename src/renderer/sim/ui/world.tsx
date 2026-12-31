@@ -1,3 +1,4 @@
+import { directory, supported } from "../franchise/rosterDirectory.mts";
 import { Globe2, UserRound } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
@@ -41,14 +42,17 @@ export function useAvailable(l: Chooser) {
     sports = useSports(l);
   const { realCompetitions, unofficialLeagues, sportsEdition } = l;
   return useMemo(
-    () => available({ realCompetitions, unofficialLeagues, sportsEdition }, { tables, sports }),
+    () =>
+      supported(
+        available({ realCompetitions, unofficialLeagues, sportsEdition }, { tables, sports }),
+      ),
     [realCompetitions, unofficialLeagues, sportsEdition, tables, sports],
   );
 }
 export function useCatalogue(l: League) {
   const tables = useArt((s) => s.background),
     sports = useSports(l);
-  return useMemo(() => catalogue(l, { tables, sports }), [l, tables, sports]);
+  return useMemo(() => directory(catalogue(l, { tables, sports }), l), [l, tables, sports]);
 }
 
 const initials = (name: string) =>

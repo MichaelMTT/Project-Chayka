@@ -1,19 +1,19 @@
-# Project Chayka 1.0.3
+# Project Chayka 1.0.4
 
 **A hockey management simulation for Windows.** Build a roster under the cap, set your lines and decide whether to trust the prospects or trade for help. Watch the game from the bench, change your approach at intermission or simulate ahead to the next decision.
 
-[Download 1.0.3](https://github.com/MichaelMTT/Project-Chayka/releases/tag/v1.0.3) · [Release notes](changes/1.0.3.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/MichaelMTT/Project-Chayka/issues)
+[Download 1.0.4](https://github.com/MichaelMTT/Project-Chayka/releases/tag/v1.0.4) · [Release notes](changes/1.0.4.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/MichaelMTT/Project-Chayka/issues)
 
-This patch adds international contract talks, expanded opening free agency, local NCAA scouting and clearer lineup previews. The game runs offline with original teams, generated players and an optional GM profile. You can also play as a guest.
+This patch puts Division I and III college rosters in Hockey World and global search on every installation. The game runs offline with original teams, generated players and an optional GM profile. You can also play as a guest.
 
 ## Play on Windows
 
 Use a 64-bit x64 Windows 10 or 11 PC. Leave space for the current game, a recovery copy and an incoming update. You do not need Node.js or GitHub to play.
 
-- **Installer** — Run [Project-Chayka-Setup.exe](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.3/Project-Chayka-Setup.exe) to install for your Windows account.
-- **Portable** — Extract the [complete ZIP](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.3/Project-Chayka-1.0.3-portable.zip) to a new folder and run `Project Chayka.exe`. Keep the folder together.
+- **Installer** — Run [Project-Chayka-Setup.exe](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.4/Project-Chayka-Setup.exe) to install for your Windows account.
+- **Portable** — Extract the [complete ZIP](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.4/Project-Chayka-1.0.4-portable.zip) to a new folder and run `Project Chayka.exe`. Keep the folder together.
 
-The Windows builds are unsigned. Windows may show a warning. Verify your download against the first two entries in [SHA256SUMS.txt](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.3/SHA256SUMS.txt) using PowerShell `Get-FileHash` before running it.
+The Windows builds are unsigned. Windows may show a warning. Verify your download against the first two entries in [SHA256SUMS.txt](https://github.com/MichaelMTT/Project-Chayka/releases/download/v1.0.4/SHA256SUMS.txt) using PowerShell `Get-FileHash` before running it.
 
 ## Your first season
 
@@ -25,7 +25,7 @@ The Windows builds are unsigned. Windows may show a warning. Verify your downloa
 
 ## Optional roster snapshots
 
-Under **League > Hockey World > NCAA D1 rosters**, search by player or school. Four documented prospects are included. In supplied 2026 NHL careers before March 1, their unsigned rights are also in Trades and Drafted prospects unless a conflicting record or reserve limit prevents registration. To browse the full local roster, select **Remember future imports** before opening your authorized D1-listed.json and optional enrichment.json. Uncheck it to forget those files. [Details](changes/1.0.3.md).
+Open **League > Hockey World > United States > NCAA** or **NCAA D3**. The Players and Teams tabs include 4,583 listed players across 161 schools, automatically. Use global search or assign a scout from the player card. Only four confirmed opening rights are supported for trade and signing in supplied 2026 NHL careers, subject to eligibility. [Roster source](https://magisterial.ai/docs).
 
 The expanded free-agent pool needs the complete supported December roster including its original source_table column. Older, reduced local exports can still use generated depth. Start a new career to apply new roster information.
 
@@ -33,9 +33,9 @@ The expanded free-agent pool needs the complete supported December roster includ
 
 Before updating, open **Settings → This career → Career files and backups → Export career** for each career you want to keep. Store exports outside the game folder. Careers save automatically under your Windows profile. The same panel offers earlier backups. Use **Import a career** on the main menu to restore an export. Keep the original export when testing a newer version.
 
-**Updating from 1.0.1** — On the main menu choose **Connect GitHub for updates** if needed. Follow the device sign-in instructions, then select **Check for updates → Review v1.0.3**. Approve the download and choose **Restart**. The updater checks file hashes and builds a separate copy using unchanged local files. Stable installations follow stable releases. For manual updates, use the new installer or extract a fresh portable folder. An older executable may need a pre-update export. Never replace your only good save.
+**Updating from 1.0.3** — On the main menu choose **Connect GitHub for updates** if needed. Follow the device sign-in instructions, then select **Check for updates → Review v1.0.4**. Approve the download and choose **Restart**. The updater checks file hashes and builds a separate copy using unchanged local files. Stable installations follow stable releases. For manual updates, use the new installer or extract a fresh portable folder. An older executable may need a pre-update export. Never replace your only good save.
 
-**Local art and rosters** — 1.0.3 ships without the earlier third-party picture and roster collection. Existing careers retain their team and player data. Keep files you have permission to use in a separate Chayka Assets folder outside the installation and update folders. Keep the data subfolder and picture paths together. Updates replace the game files and leave that external folder alone. Select **Settings → App settings → Choose folder** and choose Chayka Assets. If you move it, select the new location again. Missing portraits use a generic silhouette. International player lists require the local tables to stay available. See the [local file guide](docs/ASSETS.md#your-own-pictures) for table formats. You can import CSV or JSON rosters or start with generated players.
+**Local art and rosters** — 1.0.4 ships without the earlier third-party picture and roster collection. Existing careers retain their team and player data. Keep files you have permission to use in a separate Chayka Assets folder outside the installation and update folders. Keep the data subfolder and picture paths together. Updates replace the game files and leave that external folder alone. Select **Settings → App settings → Choose folder** and choose Chayka Assets. If you move it, select the new location again. Missing portraits use a generic silhouette. The built-in NCAA rosters need no local files. Other imported international lists require the local tables to stay available. See the [local file guide](docs/ASSETS.md#your-own-pictures) for table formats. You can import CSV or JSON rosters or start with generated players.
 
 ## Where the project goes next
 

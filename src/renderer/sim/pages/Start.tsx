@@ -548,9 +548,6 @@ function Create({
   });
   const [id, setId] = useState("NOR");
   const [own, setOwn] = useState(true);
-  const sports = useArt((s) => s.sports);
-  const [expand, setExpand] = useState(false);
-  const [unofficial, setUnofficial] = useState(false);
   const [database, setDatabase] = useState<Database>();
   const [data, setData] = useState<Checked | null>(null);
   const [error, setError] = useState("");
@@ -634,10 +631,6 @@ function Create({
         : data
           ? leagueFromFile(config, data, chosen)
           : make(c, chosen.toLowerCase());
-      if (l?.realCompetitions && unofficial && !scenario && !data) {
-        l.unofficialLeagues = true;
-        if (expand && sports) l.sportsEdition = sports.edition;
-      }
       if (l && !scenario && database) l.database = database;
       if (l) enter(newCareer(managedBy(scenario ? l : startPreseason(l), gm)));
     } catch (e) {
@@ -950,40 +943,14 @@ function Create({
         <WorldStep
           kind={{
             realCompetitions: official || undefined,
-            unofficialLeagues: (official && unofficial) || undefined,
-            sportsEdition: official && unofficial && expand ? sports?.edition : undefined,
           }}
           value={database}
           onChange={setDatabase}
           sources={
-            official && (
-              <div className="db-sources">
-                <h3>Extra sources</h3>
-                <label className="fx-check">
-                  <input
-                    data-unofficial
-                    type="checkbox"
-                    checked={unofficial}
-                    onChange={(e) => setUnofficial(e.target.checked)}
-                  />
-                  Unofficial local leagues, with partial tournaments and unnamed players
-                </label>
-                {unofficial && sports && (
-                  <label className="fx-check">
-                    <input
-                      data-sports
-                      type="checkbox"
-                      checked={expand}
-                      onChange={(e) => setExpand(e.target.checked)}
-                    />
-                    API-Sports 2026, {sports.fields.length} more leagues without named players
-                  </label>
-                )}
-                <p className="fx-muted">
-                  Sources belong to the career from its start. Leagues can be changed later.
-                </p>
-              </div>
-            )
+            <p>
+              League selections are fixed at career creation. NCAA Division I and III rosters are
+              always included.
+            </p>
           }
         />
       )}

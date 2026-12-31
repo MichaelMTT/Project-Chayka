@@ -32,6 +32,8 @@ function index(t: Tables) {
 }
 export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
   const no = (reason: string) => ({ reason });
+  if (r.id.startsWith("depth/"))
+    return no("Fictional roster depth · no verified registration or signing rights.");
   if (
     !l.realCompetitions ||
     l.level ||

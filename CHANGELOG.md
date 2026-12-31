@@ -4,6 +4,10 @@ Notes of betas are on their GitHub releases, made from [changes](changes/README.
 
 Earlier versions belong to the Blue Line companion, which is no longer in this repository. See [MIGRATION](MIGRATION.md).
 
+## 1.0.4
+
+Built-in NCAA rosters and scouting, plus named fictional depth for supported leagues. [Patch notes](changes/1.0.4.md).
+
 ## 1.0.3
 
 College player lookup and tradable opening rights. [Patch notes](changes/1.0.3.md).
