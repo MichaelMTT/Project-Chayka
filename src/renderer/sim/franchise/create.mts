@@ -2,6 +2,8 @@ import { openingCaptains } from "./openingCaptains.mts";
 import { ratingSummary } from "./localRatings.mts";
 import { shape } from "./ratingShape.mts";
 import { payroll } from "./market.mts";
+import { additionsDec30, openingRefreshDate } from "./openingRefresh2026.mts";
+import { plain } from "./art.mts";
 import { openingPoints } from "./opening2026.mts";
 import { seedOpeningPicks } from "./openingPicks2026.mts";
 import type { Identity, LocalTeam, OpeningPlayer } from "./art.mts";
@@ -510,6 +512,8 @@ export function createLeague(
         const {
           ratings,
           depth: tier,
+          assignment,
+          minorSalary,
           salary,
           years,
           extension,
@@ -525,9 +529,10 @@ export function createLeague(
       Object.assign(p, { clubId: club.id, status, contract: makeContract(l, p, age, config) });
       if (status === "minors" && !p.contract!.entry) p.contract!.salary = config.minimum;
       if (current && identity) {
-        const { salary, years, extension, openingShare } = identity as OpeningPlayer;
+        const { salary, years, extension, openingShare, minorSalary } = identity as OpeningPlayer;
         if (salary && years) {
           p.contract = { salary, years, entry: age <= 23 && salary <= 1_050_000 && years <= 3 };
+          if (minorSalary) p.contract.minorSalary = minorSalary;
           if (openingShare) {
             const payer = clubs.find((c) => c.short === openingShare.club);
             if (payer && payer !== club) {
@@ -554,6 +559,13 @@ export function createLeague(
         ? byRating(local.players, (p) => overallAs(p.ratings!, p.position))
         : [...local.players];
       const unit = (pos: Position) => (pos === "G" ? "G" : pos.endsWith("D") ? "D" : "F");
+      // Honor confirmed moves within each position group. Preserve the rating
+      // order of untracked players and enough depth to dress the affiliate.
+      if (current) {
+        const priority = (p: OpeningPlayer) =>
+          p.assignment === "club" ? 0 : p.assignment === "minors" ? 2 : 1;
+        remaining.sort((a, b) => priority(a as OpeningPlayer) - priority(b as OpeningPlayer));
+      }
       let active = 0;
       for (const [[slot], list] of lineup)
         for (const [target, spread] of list) {
@@ -643,6 +655,15 @@ export function createLeague(
   }
   if (teams)
     for (const identity of freeAgents) {
+      // A previously unsigned local row can now have an NHL contract.
+      if (
+        current &&
+        additionsDec30.some(
+          ({ player }) =>
+            player.birth === identity.birth && plain(player.name) === plain(identity.name),
+        )
+      )
+        continue;
       const { ratings, rookieEligible, ...bio } = identity;
       const age = ageOn(bio.birth, l.date);
       // Preserve supplied ratings. Otherwise estimate from the same pool as fictional depth.
@@ -663,7 +684,7 @@ export function createLeague(
     l.source = {
       kind: "import",
       label: current
-        ? "Dec 27, 2026 · NHL and AHL · PuckPedia cap hits and terms, estimates and club adjustments"
+        ? `Dec 27 base, selected moves through ${openingRefreshDate} · Cap hits, estimates and club adjustments`
         : ratingSummary(teams) + " and simulated contracts",
     };
     openOffice(l);

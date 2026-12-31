@@ -1,4 +1,5 @@
 import { additions, birthdays, opening } from "./opening2026.mts";
+import { additionsDec30, openingAssignment } from "./openingRefresh2026.mts";
 import { openingExtensions } from "./openingExtensions2026.mts";
 import { localRatings, type LocalRatings } from "./localRatings.mts";
 import { clubName } from "./core.mts";
@@ -24,6 +25,8 @@ export type Look = {
 export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
   Partial<LocalRatings> & { rookieEligible?: true };
 export type OpeningPlayer = Identity & {
+  assignment?: "club" | "minors";
+  minorSalary?: number;
   openingShare?: { club: string; amount: number };
   extension?: { startSeason: number; capHit: number; years: number };
   alternate?: Position;
@@ -169,7 +172,14 @@ export function artFrom(t: Tables): Art {
     const face = faceOf(art, bio);
     if (face && birth !== bio.birth) remember(plain(bio.name) + birth, face);
     const extension = extensions.get(key);
-    dest.push({ ...bio, ...facts, birth, ...(extension?.club === club && { extension }) });
+    const assignment = openingAssignment(key, club);
+    dest.push({
+      ...bio,
+      ...facts,
+      birth,
+      ...(assignment && { assignment, depth: assignment === "club" ? 0 : 2 }),
+      ...(extension?.club === club && { extension }),
+    });
     matched.add(key);
   };
   const seen = new Set<string>();
@@ -221,8 +231,22 @@ export function artFrom(t: Tables): Art {
   for (const [id, birth, name, number, nation] of additions)
     collect(id, { name, birth, number, nation, position: opening.get(id + "-" + birth)!.position });
   // Never overlay an incomplete or custom folder with a partial league.
-  if (matched.size === opening.size)
+  if (matched.size === opening.size) {
+    // Supplemental contracts cannot be prerequisites for recognizing an older folder.
+    for (const { club, player } of additionsDec30) {
+      const key = plain(player.name) + player.birth;
+      const local = unsigned.get(key);
+      current.get(club)!.push({
+        ...player,
+        ...(local?.ratings &&
+          local.position === player.position && {
+            ratings: local.ratings,
+            shoots: local.shoots,
+          }),
+      });
+    }
     for (const t of art.teams.values()) t.current = current.get(t.look.short);
+  }
   for (const r of rows(t.nations))
     if (r.nation && isPicture(r.flag_file)) art.flags.set(r.nation.toUpperCase(), r.flag_file);
   return art;
