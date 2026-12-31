@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { verifiedLeagues, markKey } from "../franchise/realLeagues.mts";
 import { faceOf } from "../franchise/art.mts";
 import {
   registry,
@@ -28,13 +29,16 @@ export function LocalWorld({
 }: {
   l: League;
   source: BackgroundSource;
-  back: () => void;
+  back?: () => void;
 }) {
   const logos = useArt((s) => s.leagues);
-  const index = registry(source);
+  const index = useMemo(() => {
+    const data = registry(source);
+    return l.realCompetitions ? { ...data, leagues: verifiedLeagues(data.leagues) } : data;
+  }, [source, l.realCompetitions]);
   const [name, choose] = useState("");
   const league = index.leagues.find((w) => w.name === name) ?? index.leagues[0];
-  const exit = <button onClick={back}>Back to prospects</button>;
+  const exit = back && <button onClick={back}>Back to prospects</button>;
   if (!league)
     return (
       <div>
@@ -49,7 +53,11 @@ export function LocalWorld({
     <div className="fx-fill">
       <div className="fx-actions">
         {exit}
-        <Picture className="fx-crest" size={30} file={logos.get(league.name.toUpperCase())}>
+        <Picture
+          className="fx-crest"
+          size={30}
+          file={logos.get(markKey(league.name)) ?? logos.get(league.name.toUpperCase())}
+        >
           {null}
         </Picture>
         <Pick

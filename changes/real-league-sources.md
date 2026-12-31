@@ -1,0 +1,1 @@
+New 2026 careers with complete local NHL openings show recognized real clubs in Other leagues. Existing saves keep their competitions. Added offline source auditing and logo aliases. See [coverage](../docs/validation/league-sources.md).

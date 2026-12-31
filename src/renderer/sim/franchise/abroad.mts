@@ -24,6 +24,7 @@ export const alpine: WorldLeague = {
 export type Placement = { version: 1; season: number; team: string };
 export function offerAbroad(l: League, p: Player) {
   if (
+    l.realCompetitions ||
     l.players[p.id] !== p ||
     p.status !== "rights" ||
     p.clubId !== l.user ||

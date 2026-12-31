@@ -189,7 +189,7 @@ export function PlayerPage({
       ["Potential", ceiling],
       ["Scouted", seen && `${seen.known}%`],
       ["Confidence", confidence],
-      ["Plays for", seen && teamOf(p)],
+      ["Plays for", seen && !l.realCompetitions && teamOf(p)],
       [
         "Cap hit",
         p.contract &&

@@ -74,6 +74,12 @@ export function World({ l }: { l: League }) {
       },
     ],
   });
+  if (l.realCompetitions)
+    return source ? (
+      <LocalWorld l={l} source={source} />
+    ) : (
+      <Empty>Choose a local roster folder in Settings to browse verified leagues.</Empty>
+    );
   if (team && leagueOfTeam(team)) return <WorldClub l={l} team={team} />;
   if (local && source) return <LocalWorld l={l} source={source} back={() => setLocal(false)} />;
   const browse = source && <button onClick={() => setLocal(true)}>View local leagues</button>;

@@ -41,6 +41,13 @@ const real: Record<string, Entry> = {
   "Washington Capitals": ["Hershey", "Bears", "HER", "#5a231e", "#d9b48a"],
   "Winnipeg Jets": ["Manitoba", "Moose", "MB", "#0a3a68", "#8fc3ea"],
 };
+export const knownNhl = (name: string) => Object.hasOwn(real, name);
+export const knownAhl = (name: string) =>
+  Object.values(real).some(([city, nickname]) => name === city + " " + nickname);
+export const knownAffiliates = (clubs: Club[]) =>
+  clubs.length === 32 &&
+  new Set(clubs.map(clubName)).size === 32 &&
+  clubs.every((c) => Object.hasOwn(real, clubName(c)));
 /** For clubs that are not in the NHL. The affiliate wears the colours of its parent. */
 const invented: [city: string, nickname: string, short: string][] = [
   ["Alder Creek", "Sparrows", "ALD"],
