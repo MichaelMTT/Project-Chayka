@@ -408,6 +408,8 @@ export type Season = {
   series?: { round: number; clubs: [string, string]; wins: [number, number] }[];
   leaders?: { id: string; name: string; clubId: string; g: number; a: number }[];
   champion: string;
+  /** The champions' players, as engraved on the trophy. Older seasons have none. */
+  names?: string[];
   runnerUp: string;
   best: { clubId: string; pts: number };
   awards: { name: string; playerId: string; name2: string; value: string }[];

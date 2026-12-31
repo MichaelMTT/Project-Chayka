@@ -723,6 +723,11 @@ export const watchGame = (game: Game) =>
     const match = await MatchController.open(engine(), setupFor(l, game), playbackOptions());
     return { match, title: titleOf(l, game), side, game };
   });
+/** A game with the league it belongs to: the career, or its affiliates */
+export const aboutGame = (l: League, game: Game) => ({
+  l: isAffiliateGame(game.id) ? viewOf(l) : l,
+  game,
+});
 export async function finishGame() {
   const { open, league } = get();
   if (!open?.game || !open.match.report || !league) return;

@@ -93,8 +93,9 @@
   color: var(--bl-muted);
 }
 .fx-alert {
-  padding: 0.6rem 0.8rem;
-  background: #ffcf6b1f;
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  background: #3a2c12;
   color: #ffe2a6;
 }
 .fx-alert button {

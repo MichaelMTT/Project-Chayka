@@ -1,4 +1,3 @@
-import { pageLabel } from "../ui/labels.mts";
 import { affiliateToday } from "../franchise/affiliate.mts";
 import { SeriesResult } from "../ui/SeriesResult";
 import { type CSSProperties, useMemo, useState } from "react";
@@ -42,9 +41,9 @@ import {
   openPlayer,
   useFranchise,
   watchGame,
-  type Page,
 } from "../ui/store";
 import { Fit } from "../ui/Fit";
+import { Stakes } from "../ui/Stakes";
 import { AffiliateHome } from "./AffiliateHome";
 import { HomeInbox } from "./Inbox";
 import { RaceList } from "./Awards";
@@ -105,8 +104,7 @@ function MainHome({ l }: { l: League }) {
       <h1 className="sr-only">{clubName(own)}</h1>
       {stop && stage !== "Draft" && (
         <p className="fx-alert" role="alert">
-          {stop.text}{" "}
-          <button onClick={() => go(stop.page as Page)}>Open {pageLabel(stop.page)}</button>
+          {stop.text}
         </p>
       )}
       <div className="fx-summary-links" role="group" aria-label="Team overview">
@@ -196,7 +194,14 @@ function MainHome({ l }: { l: League }) {
             {!shown.result && !today && <button onClick={() => openGame(shown.id)}>Preview</button>}
           </Matchup>
         )}
-        {quiet ? <Summer l={l} /> : <Strip l={l} />}
+        {quiet ? (
+          <Summer l={l} />
+        ) : (
+          <div className="fx-ahead">
+            <Stakes l={l} />
+            <Strip l={l} />
+          </div>
+        )}
         {["Camp", "Playoffs", "Draft", "Free agency"].includes(stage) ? (
           panel
         ) : (
@@ -355,7 +360,7 @@ export function ConferenceTable({ l }: { l: League }) {
       title={own.conference}
       more={<button onClick={() => go("League", "Standings")}>Standings</button>}
     >
-      <Fit parts="tbody > tr">
+      <Fit parts="tbody > tr" keep="[data-mine]">
         <table className="fx-table">
           <thead>
             <tr>

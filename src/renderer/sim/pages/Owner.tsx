@@ -100,7 +100,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
             )}
           </div>
         </Panel>
-        <Grid rows="minmax(0,1fr) minmax(0,1fr)">
+        <Grid rows={o.goals.length ? "minmax(0,1fr) minmax(0,1fr)" : "auto minmax(0,1fr)"}>
           <Panel title={a ? "Season goals · " + a.priority + " focus" : "Goals for this season"}>
             {o.goals.length ? (
               <ul className="fx-goals fx-spread">
@@ -133,7 +133,7 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
             ) : (
               <Empty>
                 {final
-                  ? "Final review complete. See the goals and staff award below."
+                  ? "The season is reviewed below. The next goals come at training camp."
                   : "No goals now. The owner sets them at the next training camp."}
               </Empty>
             )}
@@ -174,8 +174,8 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
                   the base staff budget. Involvement sets the cost of a counter.
                 </p>
                 <p>
-                  Close finishes earn partial credit. Winning the championship adds 20 trust. Your
-                  job is safe.
+                  Close finishes earn partial credit. Winning the championship adds 20 trust. This
+                  owner does not dismiss managers.
                 </p>
               </Panel>
             ) : (
@@ -195,9 +195,14 @@ export function Owner({ l, tabs }: { l: League; tabs?: ReactNode }) {
               {o.updates
                 ?.filter((u) => u.season === l.season && u.stage !== "Final")
                 .map((u) => (
-                  <p key={u.stage}>
-                    <strong>{u.stage}</strong> · {u.text}
-                  </p>
+                  <div key={u.stage} className="fx-progress">
+                    <h3>{u.stage}</h3>
+                    <ul className="fx-notes">
+                      {u.text.split(/\. (?=[A-Z])/).map((x) => (
+                        <li key={x}>{x.replace(" — ", ": ").replace(/\.?$/, ".")}</li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
               {o.reviews.length ? (
                 <div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, Fragment } from "react";
 import { decisionGoal } from "../franchise/decisionGoal.mts";
 import { periodsOf } from "../franchise/recap.mts";
+import { Stars } from "../ui/Trophy";
 import { FinalDetails, FinalScore, TeamStats, PlayerLines } from "../match/MatchCentre";
 import type { MatchController } from "../match/controller.mts";
 import { Moments } from "../match/Moments";
@@ -135,7 +136,7 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
             {r.finish !== "REG" && ` (${finishText(r.finish)})`}
           </span>
         }
-        note={`${longDate(game.date)}. ${r.preview ? `Played on the preview engine (${r.engine}).` : `Engine: ${r.engine}.`}`}
+        note={`${longDate(game.date)}. ${r.preview ? `Played on the preview engine (${r.engine}).` : ""}`}
         tabs={
           own &&
           match && (
@@ -237,13 +238,16 @@ export function GamePage({ l, game, news }: { l: League; game: Game; news?: () =
               )}
             </Panel>
             <Panel title="Three stars">
-              {r.stars.map((id) =>
-                l.players[id] ? (
-                  <PlayerList key={id} l={l} list={[l.players[id]]} />
-                ) : (
-                  <Empty key={id}>Retired player</Empty>
-                ),
-              )}
+              {r.stars.map((id, i) => (
+                <div className="fx-starred" key={id}>
+                  <Stars n={i + 1} />
+                  {l.players[id] ? (
+                    <PlayerList l={l} list={[l.players[id]]} />
+                  ) : (
+                    <Empty>Retired player</Empty>
+                  )}
+                </div>
+              ))}
             </Panel>
           </Grid>
           <Panel title="Team statistics">

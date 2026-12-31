@@ -305,16 +305,21 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
                       <strong>
                         <StaffName l={l} s={s} />
                       </strong>
-                      <span className="fx-muted">
-                        {playerOf(l, s) && `${playedText(playerOf(l, s)!)}. `}
-                        {specialText(l, s)}.{suits(s) && ` Worth ${suits(s)}.`}{" "}
-                        {text(brings(s.role, worthOf(l, s)))}. {money(s.salary)}
+                      <span>
+                        {money(s.salary)}
                         {!isYou(s) && `, ${s.years} season${s.years > 1 ? "s" : ""} left`}
                       </span>
                     </div>
+                    <Rating v={s.rating} />
+                    <div className="fx-staff-facts" title={specialText(l, s)}>
+                      <span data-good>+ {specialOf(l, s).strong}</span>
+                      <span data-bad>− {specialOf(l, s).weak}</span>
+                      <p className="fx-muted">
+                        {text(brings(s.role, worthOf(l, s)))}.{suits(s) && ` Worth ${suits(s)}.`}
+                        {playerOf(l, s) && ` ${playedText(playerOf(l, s)!)}.`}
+                      </p>
+                    </div>
                     <div className="fx-staff-do">
-                      <Rating v={s.rating} />
-
                       {s.years === 1 && !isYou(s) && (
                         <button ref={restore(s.id)} onClick={() => setOpen(s.id)}>
                           Extend

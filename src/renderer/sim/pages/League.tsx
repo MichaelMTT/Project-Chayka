@@ -4,6 +4,8 @@ import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { useMemo, useState } from "react";
 import { clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import { conferenceOf, recordText, standings, type Row } from "../franchise/records.mts";
+import { nameOf, seriesText } from "../franchise/events.mts";
+import { divisionPairs } from "../franchise/postseason.mts";
 import { roundName } from "../franchise/season.mts";
 import { otherColumns } from "../franchise/eras.mts";
 import type { League, Player, SeasonLine } from "../franchise/types.mts";
@@ -202,10 +204,16 @@ function Bracket({ l }: { l: League }) {
     );
   const total = Math.log2(l.config.playoffClubs);
   const over = l.history.find((h) => h.year === l.season);
+  const fixed = !!divisionPairs(
+    l,
+    conferenceOf(l, l.clubs[0].conference).map((r) => r.clubId),
+  );
   return (
     <div className="fx-fill fx-bracket">
       {Array.from({ length: total }, (_, k) => k + 1).map((n) => {
         const list = l.series.filter((s) => s.round === n);
+        // The first round decides who can meet later, so an open place can name both clubs.
+        const from = fixed ? l.series.filter((s) => s.round === n - 1) : [];
         return (
           <section key={n}>
             <h2>{roundName(l, n)}</h2>
@@ -221,7 +229,8 @@ function Bracket({ l }: { l: League }) {
                     onClick={s && (() => openSeries(s.id))}
                   >
                     {[0, 1].map((i) => {
-                      const id = s?.clubs[i];
+                      const id = s?.clubs[i],
+                        feeder = s ? undefined : from[2 * k + i];
                       return id ? (
                         <span key={i} data-lost={(s.winner && s.winner !== id) || undefined}>
                           <ClubCell l={l} id={id} />
@@ -229,10 +238,22 @@ function Bracket({ l }: { l: League }) {
                         </span>
                       ) : (
                         <span key={i} className="fx-muted">
-                          To be decided
+                          {feeder?.winner ? (
+                            <ClubCell l={l} id={feeder.winner} />
+                          ) : feeder ? (
+                            <span className="fx-feeder">
+                              {feeder.clubs.map((c) => (
+                                <Crest key={c} club={clubOf(l, c)} size={24} />
+                              ))}
+                              {feeder.clubs.map((c) => clubOf(l, c).short).join(" or ")}
+                            </span>
+                          ) : (
+                            "To be decided"
+                          )}
                         </span>
                       );
                     })}
+                    {s && <small className="fx-serieswords">{seriesText(s, nameOf(l))}</small>}
                   </Box>
                 );
               })}

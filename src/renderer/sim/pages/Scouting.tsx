@@ -40,8 +40,16 @@ const progress = (l: League, where: string) => {
     : null;
 };
 export function Scouting({ l }: { l: League }) {
-  const [tab, setTab] = useTab("Draft", tabs);
   const of = useBoard(l);
+  const [chosenTab, setTab] = useTab("Draft", tabs);
+  // From July to camp there is no class, so the pages about one would all be empty.
+  const between = l.phase === "Free agency" && !of.board.length;
+  const shownTabs = between
+    ? tabs.filter(
+        (t) => t === "Overview" || t === "Scouts" || (t === "Mocks" && l.scouting.mocks?.length),
+      )
+    : tabs;
+  const tab = shownTabs.includes(chosenTab) ? chosenTab : "Overview";
   const { own, compared, compare, listButton, compareButton } = of;
   // Unsigned picks remain after the prospect pool closes in July.
   const view = useMemo(() => (of.board.length ? classView(l) : null), [l, of.board.length]);
@@ -96,7 +104,7 @@ export function Scouting({ l }: { l: League }) {
         tabs={
           <Tabs
             label="Draft"
-            list={tabs}
+            list={shownTabs}
             value={tab}
             onChange={setTab}
             names={{

@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
 const bracket = require("../fixtures/shortBracket.cjs");
+// Windows stops animation frames, and with them the game, in a window behind another one.
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 app.setPath("userData", fs.mkdtempSync(path.join(app.getPath("temp"), "chayka-series-")));
 async function test() {
   const { l, x } = await bracket();
@@ -18,10 +20,12 @@ async function test() {
   if (!a.schedule.some((g) => !g.result && g.date === a.date))
     a = (await x.advance(a, x.quickEngine, "day")).league;
   assert.equal(a.series.at(-1).round, 2);
-  const errors = [];
+  const errors = [],
+    titles = new Set();
   for (const recaps of ["off", "on"])
     for (const watched of [false, true]) {
-      a.user = a.series.at(-1).clubs[watched ? 1 : 0];
+      // Watched from both benches, so one ends with the Cup and one without.
+      a.user = a.series.at(-1).clubs[watched && recaps === "off" ? 1 : 0];
       console.log("Testing", recaps, watched);
       const win = new BrowserWindow({
         width: 1024,
@@ -51,16 +55,36 @@ localStorage.setItem("project-chayka-recap","${recaps}");
 localStorage.setItem("blue-line-match-playback",JSON.stringify({mode:"Instant"}));`);
       await load();
       await run('await press("Continue");await press("Schedule")');
-      if (watched)
-        await run('await press("Watch game");await press("Play");await press("Record result")');
-      else
+      if (watched) {
+        await run('await press("Watch game");await press("Drop the puck");');
+        // The final horn says what the game decided, with the trophy only for the winner.
+        const [title, trophy, stars] = await run(
+          `await until(()=>document.querySelector(".mx-final"));const e=document.querySelector(".mx-final");return [e.querySelector("h2").textContent,!!e.querySelector(".fx-trophy"),[...e.querySelectorAll(".fx-gamestars")].filter(s=>s.getBoundingClientRect().height>10).length]`,
+        );
+        assert.match(title, /^(You are champions|Your season is over)$/);
+        titles.add(title);
+        assert.equal(trophy, title === "You are champions");
+        assert.equal(stars, 3);
+        if (process.env.SHOTS) {
+          await run("await wait(1500)");
+          fs.writeFileSync(
+            path.join(process.env.SHOTS, `final-${recaps}.png`),
+            (await wc.capturePage()).toPNG(),
+          );
+        }
+        await run('await press("Record result")');
+      } else
         await run(
           `const s=document.querySelector('select[aria-label="Advance the calendar"]');s.value="day";s.dispatchEvent(new Event("change",{bubbles:true}))`,
         );
       // With recaps on, the champions page comes first.
       if (recaps === "on") {
+        // Your own championship starts with the trophy. It plays by itself, or can be skipped.
         await run(
-          `await until(()=>document.querySelector(".fx-crown-mvp"));await until(()=>document.querySelector(".fx-crown-rounds")?.innerText.includes("Game 3"))`,
+          `await until(()=>document.querySelector(".fx-cupscene .fx-trophy"));${watched ? 'await press("Skip");' : ""}await press("See how it was won")`,
+        );
+        await run(
+          `await until(()=>document.querySelector(".fx-crown-mvp")?.getBoundingClientRect().height>100);await until(()=>document.querySelector(".fx-crown-rounds")?.innerText.includes("Game 3"))`,
         );
         await run('await press("What happened to your club")');
       }
@@ -88,6 +112,7 @@ localStorage.setItem("blue-line-match-playback",JSON.stringify({mode:"Instant"})
       console.log(recaps, watched, text.split("\n")[0]);
       win.destroy();
     }
+  assert.equal(titles.size, 2);
   assert.deepEqual(errors, []);
 }
 app.on("window-all-closed", () => {});

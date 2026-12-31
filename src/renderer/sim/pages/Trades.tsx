@@ -30,7 +30,7 @@ import {
 import { rivalOf, rivalText } from "../franchise/rivals.mts";
 import { tradeFitsAt } from "../franchise/tradeFit.mts";
 import { TradePlayer, tradeStats } from "./TradePlayer";
-import { roleAt } from "../franchise/tradeRole.mts";
+import { roleAt, rolesAt } from "../franchise/tradeRole.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
 import { basicCols, ClubCell, clubCol, nameCol } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
@@ -118,7 +118,13 @@ export function Trades({ l }: { l: League }) {
       {tab === "Conditional picks" && (
         <Table
           label="Conditional picks"
-          empty="No pick depends on anything now."
+          empty={
+            <>
+              No pick depends on anything now. You can add a condition to a pick when you build a
+              trade.
+              <button onClick={() => setTab("Trade")}>Build a trade</button>
+            </>
+          }
           rows={l.conditions}
           id={(c) => c.id}
           cols={[
@@ -510,7 +516,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   title={fit.signals[0]?.reason ?? fit.explanation}
                   onClick={(e) => showDetails({ id: p.id, side: i, origin: e.currentTarget })}
                 >
-                  Fit · {fit.label}
+                  {fit.signals.length ? `Fit: ${fit.label}` : "Compare"}
                   {fit.signals.length > 0 && <small>{fit.confidence} confidence</small>}
                 </button>
                 <div className="trade-piece-facts">
@@ -581,13 +587,8 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
         >
           <h2>Proposal</h2>
           <div className="fx-panel-body fx-verdict">
-            <Terms l={l} d={clean} onChange={onChange} />
-            {!some && (
-              <Empty>
-                Check players and picks or drag a player here. Select Fit to compare a player with
-                the receiving team.
-              </Empty>
-            )}
+            {some && <Terms l={l} d={clean} onChange={onChange} />}
+            {!some && <Openers l={l} />}
             {some && (
               <>
                 <div className="fx-interest" role="status">
@@ -684,6 +685,46 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
           }}
         />
       )}
+    </div>
+  );
+}
+/** Before anything is chosen: players on offer who would play the biggest part for the user */
+function Openers({ l }: { l: League }) {
+  const list = useMemo(() => {
+    const role = rolesAt(l, l.user),
+      { space } = payroll(l, l.user);
+    return tradeBlock(l)
+      .map(({ p }) => ({ p, role: role(p) }))
+      .filter(
+        (x) =>
+          x.role.unit <= (x.p.position === "G" ? 1 : 2) && hit(x.p) <= space + l.config.cap * 0.05,
+      )
+      .sort((a, b) => a.role.unit - b.role.unit || overall(b.p) - overall(a.p))
+      .slice(0, 4);
+  }, [l]);
+  if (!list.length) return <Empty>Check players and picks on both sides, or drag them here.</Empty>;
+  return (
+    <div className="trade-openers">
+      <h3>Who could help you now</h3>
+      <ul className="fx-options">
+        {list.map(({ p, role }) => (
+          <li key={p.id}>
+            <Badge l={l} p={p} size="small" />
+            <span>
+              <strong>
+                {p.name}, {overall(p)}
+              </strong>
+              <small>
+                {role.text} for you, from {clubOf(l, p.clubId!).city}
+              </small>
+            </span>
+            <button aria-label={`Start a trade for ${p.name}`} onClick={() => propose(p.id)}>
+              Start
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="fx-muted">Or choose players and picks on both sides.</p>
     </div>
   );
 }

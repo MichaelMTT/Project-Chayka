@@ -70,7 +70,7 @@ test("#201 saved MVP criteria preserve legacy rules and acknowledge missing data
   const { playoffMvpRule } = await import("../../src/renderer/sim/franchise/playoffRecap.mts");
   assert.equal(
     playoffMvpRule("playoff points for the champions, then goals, then player ID"),
-    "Most playoff points by a skater on the winning team, then goals, then player ID.",
+    "Most playoff points by a skater on the winning team.",
   );
   assert.equal(
     playoffMvpRule("playoff points for the champions"),

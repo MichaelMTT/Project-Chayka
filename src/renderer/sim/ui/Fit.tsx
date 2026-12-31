@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, type ElementType, type ReactNode } from "react
 export function Fit({
   as: Tag = "div",
   parts = ":scope > *",
+  keep,
   className,
   children,
   ...more
@@ -15,6 +16,8 @@ export function Fit({
   as?: ElementType;
   /** The parts that are shown or hidden as a whole */
   parts?: string;
+  /** The part that always shows. The ones before it give way when it does not fit. */
+  keep?: string;
   className?: string;
   children: ReactNode;
   [aria: `aria-${string}`]: string | undefined;
@@ -32,6 +35,19 @@ export function Fit({
       for (const x of all)
         if (x.getBoundingClientRect().bottom > end && !x.contains(document.activeElement))
           x.setAttribute("hidden", "");
+      const held = keep ? all.findIndex((x) => x.matches(keep)) : -1;
+      if (held > 0 && all[held].hasAttribute("hidden")) {
+        const low = (x: HTMLElement) => x.getBoundingClientRect().bottom > end;
+        all[held].removeAttribute("hidden");
+        for (let i = 0; i < held && low(all[held]); i++) all[i].setAttribute("hidden", "");
+      }
+      // A heading over a list of which nothing fits says nothing.
+      for (const x of all) {
+        if (!/^H[2-6]$/.test(x.tagName) || x.contains(document.activeElement)) continue;
+        const under = all.filter((y) => x.nextElementSibling?.contains(y));
+        if (under.length && under.every((y) => y.hasAttribute("hidden")))
+          x.setAttribute("hidden", "");
+      }
     };
     fit();
     const watch = new ResizeObserver(fit);

@@ -7,6 +7,7 @@ html:not([data-match="yes"]) #root .management nav {
   top: -0.34rem;
 }
 #root .management nav button {
+  padding-inline: 0.55rem;
   white-space: normal;
   gap: 0.18rem;
   line-height: 1.07;
@@ -223,10 +224,10 @@ html:not([data-match="yes"]) #root .management nav {
 #root .fx-spot-hero h2 button.fx-name {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: clamp(0.95rem, 11cqi, 1.6rem);
+  font-size: clamp(1.15rem, 16cqi, 1.9rem);
 }
 #root .fx-spot-hero h2[data-long] button.fx-name {
-  font-size: clamp(0.9rem, 9cqi, 1.25rem);
+  font-size: clamp(1rem, 13cqi, 1.6rem);
 }
 
 .fx-summary-links {
