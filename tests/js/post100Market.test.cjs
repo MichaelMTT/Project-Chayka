@@ -93,22 +93,24 @@ test("local roster uses explicit free-agent evidence and never deduces it from b
   assert.ok(!Object.values(league(x).players).some((p) => p.real));
 });
 
-test("goalies appear before opening night and stats never create an early award winner", async () => {
+test("the goalie race waits for real appearances and never creates an early award winner", async () => {
   const x = await load(),
     l = league(x);
-  const goalies = x.roster(l, l.user).filter((p) => p.position === "G");
+  const [starter, backup] = x.roster(l, l.user).filter((p) => p.position === "G");
   const race = (preview) =>
     x.awardRaces(l, undefined, preview).find((r) => r.name === "Top goalie");
   assert.deepEqual(race(false).list, []);
-  assert.ok(
-    goalies.every((p) =>
-      race(true).list.some((r) => r.playerId === p.id && r.value === "No games"),
-    ),
+  assert.deepEqual(race(true).list, []);
+  l.stats[backup.id] = { ...x.blank(l.season, false, l.user), sa: 30 };
+  l.stats[starter.id] = { ...x.blank(l.season, false, l.user), gp: 1 };
+  assert.deepEqual(race(true).list, []);
+  Object.assign(l.stats[starter.id], { sa: 30, ga: 2 });
+  assert.deepEqual(
+    race(true).list.map(({ playerId, value }) => [playerId, value]),
+    [[starter.id, ".933 provisional"]],
   );
-  l.stats[goalies[0].id] = { ...x.blank(l.season, false, l.user), gp: 1, sa: 30, ga: 2 };
-  assert.equal(race(true).list[0].value, ".933 provisional");
   assert.deepEqual(race(false).list, []);
-  l.stats[goalies[0].id].gp = 8;
+  l.stats[starter.id].gp = 8;
   assert.equal(race(false).list[0].value, ".933");
 });
 

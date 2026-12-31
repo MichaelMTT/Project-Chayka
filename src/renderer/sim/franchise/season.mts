@@ -111,7 +111,7 @@ import {
   contractLimit,
   sign,
 } from "./market.mts";
-import { blank, fileGame, points, savePct, standings } from "./records.mts";
+import { fileGame, points, savePct, standings } from "./records.mts";
 import { lastCall, restrictedDay, waiting } from "./restricted.mts";
 import { classText, classView } from "./draftClass.mts";
 import { leagueDraft } from "./postseason.mts";
@@ -619,13 +619,12 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
   const pointsText = (x: Entry) => points(x.s) + " points";
   const skaters = lines.filter((x) => x.p.position !== "G");
   const enough = l.config.games * 0.4;
-  const goalies = Object.values(l.players).flatMap((p) => {
-    if (p.position !== "G") return [];
-    const s = l.stats[p.id];
-    if (s && s.gp >= enough && savePct(s) !== null) return [{ p, s }];
-    return provisionalGoalies && (s?.gp || (p.status === "club" && p.clubId))
-      ? [{ p, s: s ?? blank(l.season, false, p.clubId!) }]
-      : [];
+  const goalies = lines.flatMap(({ p, s }) => {
+    if (p.position !== "G" || s.gp < 1 || (!provisionalGoalies && s.gp < enough)) return [];
+    const score = savePct(s);
+    if (score === null) return [];
+    const value = score.toFixed(3).replace(/^0/, "");
+    return [{ playerId: p.id, score, value: s.gp < enough ? value + " provisional" : value }];
   });
   const rankOf = (id: string | null) => {
     const at = table.findIndex((r) => r.clubId === id);
@@ -647,18 +646,11 @@ export function awardRaces(l: League, champion?: string, provisionalGoalies = fa
       (x) => points(x.s),
       pointsText,
     ),
-    race(
-      "Top goalie",
-      "save percentage",
-      goalies,
-      (x) => savePct(x.s) ?? 0,
-      ({ s }) => {
-        const pct = savePct(s);
-        if (pct === null) return s.gp ? "No shots faced" : "No games";
-        const value = pct.toFixed(3).replace(/^0/, "");
-        return s.gp < enough ? value + " provisional" : value;
-      },
-    ),
+    {
+      name: "Top goalie",
+      name2: "save percentage",
+      list: goalies.sort((a, b) => b.score - a.score),
+    },
     race(
       "Top rookie",
       l.level === "AHL" || !l.config.nhlRules ? "points, first season" : "points by a rookie",
