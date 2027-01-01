@@ -105,6 +105,7 @@ function MainHome({ l }: { l: League }) {
       <h1 className="sr-only">{clubName(own)}</h1>
       {stop && stage !== "Draft" && (
         <p className="fx-alert" role="alert">
+          {stop.page === "Contracts" && <strong>Required to advance. </strong>}
           {stop.text}
         </p>
       )}
@@ -208,7 +209,7 @@ function MainHome({ l }: { l: League }) {
         ) : (
           <ConferenceTable l={l} />
         )}
-        <HomeInbox l={l} />
+        <HomeInbox l={l} stopped={!!stop} />
         {stage === "Deadline" && panel}
         <Leaders l={l} stats={stats} own={[...skaters, ...goalies]} best={best} />
         <Panel

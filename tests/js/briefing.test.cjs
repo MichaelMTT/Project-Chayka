@@ -356,11 +356,11 @@ test("a warned promise still stands on the briefing day and breaks next morning"
   assert.deepEqual(l.players[p.id].letDown, { clubId: l.user, season: l.season });
 });
 
-test("J29.6 Home and Inbox show how to keep a promise when its coach post is empty", async () => {
+const { createElement } = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+async function briefingServer() {
   const { createServer } = await import("vite");
-  const { createElement } = require("react");
-  const { renderToStaticMarkup } = require("react-dom/server");
-  const server = await createServer({
+  return createServer({
     root: path.join(__dirname, "../.."),
     configFile: false,
     logLevel: "error",
@@ -368,6 +368,10 @@ test("J29.6 Home and Inbox show how to keep a promise when its coach post is emp
     optimizeDeps: { noDiscovery: true },
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   });
+}
+
+test("J29.6 Home and Inbox show how to keep a promise when its coach post is empty", async () => {
+  const server = await briefingServer();
   try {
     const [{ HomeInbox, Inbox }, { useFranchise }, x] = await Promise.all([
       server.ssrLoadModule("/src/renderer/sim/pages/Inbox.tsx"),
@@ -475,4 +479,61 @@ test("Coming up names a missing head coach, the deadline and expiring contracts"
   for (const id of ["coach", "deadline", "contracts"]) assert.ok(ids.includes(id), id);
   l.date = x.addDays(x.seasonDates(l.season).deadline, 1);
   assert.ok(!x.ahead(l).some((item) => item.id === "deadline"));
+});
+
+test("Home separates a mandatory floor repair from the dated briefing on a day off", async () => {
+  const server = await briefingServer();
+  try {
+    const { Home } = await server.ssrLoadModule("/src/renderer/sim/pages/Home.tsx");
+    const render = (l) => renderToStaticMarkup(createElement(Home, { l }));
+    const x = await load();
+    const { quickEngine } = await import("../../scripts/quick.mjs");
+    let l = x.createLeague({
+      ...x.defaultConfig(),
+      clubs: 8,
+      playoffClubs: 4,
+      games: 28,
+      seed: 5,
+      nhlRules: true,
+    });
+    for (let day = 0; day < 35 && (l.phase !== "Regular season" || x.userGame(l)); day++)
+      l = (await x.advance(l, quickEngine, "day")).league;
+    assert.equal(l.phase, "Regular season");
+    assert.ok(!x.userGame(l));
+    const recalls = x
+      .roster(l, l.user)
+      .filter((p) => p.position !== "G")
+      .slice(-2);
+    for (const p of recalls) p.status = "minors";
+    const cap = x.payroll(l, l.user);
+    l.config.floor =
+      cap.used + cap.relief + recalls.reduce((total, p) => total + x.recallCost(l, p), 0);
+    const clear = (league) => {
+      const html = render(league);
+      assert.ok(html.includes("Nothing to decide this week."));
+      assert.ok(!html.includes("Required to advance"));
+    };
+    clear({ ...l, config: { ...l.config, nhlRules: false } });
+    for (const p of recalls) {
+      const before = structuredClone(l);
+      const html = render(l);
+      assert.deepEqual(l, before);
+      assert.equal(x.blocker(l).page, "Contracts");
+      assert.equal(html.split("Required to advance").length, 2);
+      assert.ok(
+        html.includes(x.dollars(x.payroll(l, l.user).floorShortfall) + " below the salary floor"),
+      );
+      assert.ok(html.includes("No dated decisions this week."));
+      assert.ok(!html.includes("Nothing to decide this week."));
+      l = x.callUp(l, p.id);
+    }
+    assert.equal(x.payroll(l, l.user).floorShortfall, 0);
+    assert.equal(x.blocker(l), null);
+    clear(l);
+    clear({ ...l, staff: l.staff.filter((s) => s.clubId !== l.user || s.role !== "Scout") });
+    const next = (await x.advance(l, quickEngine, "day")).league;
+    assert.equal(next.date, x.addDays(l.date, 1));
+  } finally {
+    await server.close();
+  }
 });

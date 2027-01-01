@@ -3,6 +3,7 @@ import type { Topic } from "../ui/pages.mts";
 import { ArrowLeftRight, Binoculars, FileText, HeartPulse, Shield, Trophy } from "lucide-react";
 import { useMemo } from "react";
 import { addDays, clubName, longDate, shortDate } from "../franchise/core.mts";
+import { blocker } from "../franchise/season.mts";
 import { questionOf } from "../franchise/agenda.mts";
 import { ahead, briefing, type BriefingItem } from "../franchise/briefing.mts";
 import { counsel, type Opinion } from "../franchise/counsel.mts";
@@ -301,7 +302,7 @@ export function Linked(o: {
   );
 }
 /** The top of the home page: this week's decisions, then the newest messages */
-export function HomeInbox({ l }: { l: League }) {
+export function HomeInbox({ l, stopped }: { l: League; stopped: boolean }) {
   const unread = l.news.filter((n) => !n.read).length,
     week = useMemo(() => briefing(l), [l]),
     clubNews = useMemo(() => digest(l), [l]),
@@ -329,7 +330,7 @@ export function HomeInbox({ l }: { l: League }) {
             <span className="fx-count">{week.items.length + week.more}</span>
           )}
         </h3>
-        <BriefingList l={l} items={week.items} next={week.next} compact />
+        <BriefingList l={l} items={week.items} next={week.next} stopped={stopped} compact />
         {week.items.length < 2 && <Coming l={l} short={2 - week.items.length} />}
         {week.more > 0 && (
           <button
@@ -397,8 +398,10 @@ function BriefingList({
   items,
   next,
   compact = false,
+  stopped,
 }: {
   l: League;
+  stopped?: boolean;
   items: BriefingItem[];
   next: ReturnType<typeof briefing>["next"];
   compact?: boolean;
@@ -407,7 +410,10 @@ function BriefingList({
   if (!items.length)
     return (
       <p className="fx-muted">
-        Nothing to decide this week.{next && ` Next: ${next.short}, ${shortDate(next.date)}.`}
+        {(stopped ?? !!blocker(l))
+          ? "No dated decisions this week."
+          : "Nothing to decide this week."}
+        {next && ` Next: ${next.short}, ${shortDate(next.date)}.`}
       </p>
     );
   const tomorrow = addDays(l.date, 1);
