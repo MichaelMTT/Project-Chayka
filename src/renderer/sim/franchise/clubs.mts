@@ -71,11 +71,12 @@ export function quits(l: League, p: Player) {
 /** Runs when contracts end, before the market opens, so nobody counts on a player who is done. */
 export function retirements(l: League) {
   const gone: Player[] = [];
+  const linked = draftReceiptPlayers(l);
   for (const p of Object.values(l.players)) {
     if (p.status === "retired" || p.status === "pool" || p.contract || p.ahlDeal) continue;
     if (roll(l) >= quits(l, p)) continue;
     if (p.clubId === l.user || quality(p) >= rated.good) gone.push(p);
-    retire(l, p);
+    retire(l, p, linked);
   }
   if (gone.length)
     tell(
@@ -90,14 +91,23 @@ export function retirements(l: League) {
     );
 }
 const seasons = (p: Player) => p.career.filter((s) => !s.playoffs).length;
-export function retire(l: League, p: Player) {
+/** Scan once per retirement pass. A traded pick can point to a player
+ * who never dressed in the NHL. Text and names cannot establish identity. */
+export function draftReceiptPlayers(l: League) {
+  const ids = new Set<string>();
+  for (const rows of [l.moves, l.earlierMoves ?? []])
+    for (const m of rows) if (m.asset?.kind === "Draft") ids.add(m.asset.playerId);
+  return ids;
+}
+
+export function retire(l: League, p: Player, linked = draftReceiptPlayers(l)) {
   for (const bench of [...l.clubs, ...Object.values(l.affiliate.benches)])
     if (bench.lineLocks?.some((x) => x.playerId === p.id))
       storeLocks(
         bench,
         bench.lineLocks.filter((x) => x.playerId !== p.id),
       );
-  if (p.career.length || l.stats[p.id])
+  if (p.career.length || l.stats[p.id] || linked.has(p.id))
     Object.assign(p, { status: "retired", clubId: null, contract: null });
   else delete l.players[p.id];
 }

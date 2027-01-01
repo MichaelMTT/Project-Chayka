@@ -58,6 +58,7 @@ import {
   reachFloor,
   floorSignings,
   floorRecall,
+  draftReceiptPlayers,
   retire,
   retirements,
   trimClub,
@@ -930,6 +931,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
   l.hearings = [];
   l.sheets = [];
   l.talks = {};
+  const linked = draftReceiptPlayers(l);
   for (const p of Object.values(l.players)) {
     const age = ageOf(l, p),
       ovr = quality(p);
@@ -945,7 +947,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
     if (done && !campus(l, p)) {
       if (p.drafted?.clubId === l.user || ovr >= rated.good)
         tell(l, "League", `${p.name} retires`, `Aged ${age}, without a contract.`, p.id);
-      retire(l, p);
+      retire(l, p, linked);
     } else if (p.status !== "retired" && p.status !== "pool")
       p.growth.push({ season: l.season, overall: overall(p) });
     // The last season is filed by now, so nothing more is added.
