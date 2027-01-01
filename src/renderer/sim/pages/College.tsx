@@ -234,9 +234,7 @@ export function College({
             </div>
           </div>
         ) : (
-          <p>
-            No tracked college prospects match this selection. New recruits are assessed at camp.
-          </p>
+          <p>No tracked prospects found. New recruits are assessed at camp.</p>
         )}
       </section>
     );
