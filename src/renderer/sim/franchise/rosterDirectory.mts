@@ -5,7 +5,11 @@ import { plain } from "./art.mts";
 import { D1, D3 } from "./collegeData.mts";
 import { hash } from "./affiliate.mts";
 import { person } from "./names.mts";
-import { eligibleBackground, type BackgroundClub } from "./backgroundIndex.mts";
+import {
+  eligibleBackground,
+  type BackgroundClub,
+  type BackgroundPerson,
+} from "./backgroundIndex.mts";
 import type { League, Position } from "./types.mts";
 import type { Entry } from "./hockeyWorld.mts";
 import { missing } from "./hockeyWorld.mts";
@@ -134,6 +138,51 @@ export function options(entries: Entry[], real?: boolean) {
   ];
 }
 export function directory(entries: Entry[], l: League): Entry[] {
+  const projected = supported(entries)
+    .flatMap((e) => (e.kind === "missing" ? loaded([complete(e)], l) : [e]))
+    .map((entry) => ({
+      entry,
+      field:
+        entry.field && !entry.trimmed
+          ? { ...entry.field, clubs: eligibleBackground(l, entry.field).clubs }
+          : undefined,
+    }));
+  const linked = new Map<string, BackgroundPerson | null>();
+  const rejected = new Set<BackgroundPerson>();
+  if (l.realCompetitions)
+    for (const { entry, field } of projected)
+      for (const club of field?.clubs ?? [])
+        for (const row of club.players) {
+          const link = row.link;
+          if (link?.career !== l.id || link.season !== String(l.season) || row.id === link.player)
+            continue;
+          const player = l.players[link.player];
+          if (
+            !player ||
+            player.birth !== row.birth ||
+            player.position !== row.position ||
+            plain(player.name) !== plain(row.name)
+          )
+            continue;
+          // A locally linked season may override inferred placement. A saved
+          // affiliation or conflicting sources cannot be relabelled by this view.
+          const saved = player.worldOrigin && destination(l, player);
+          if (
+            player.abroad ||
+            player.ahlDeal ||
+            (saved && (saved.league !== entry.name || saved.team !== club.name))
+          ) {
+            rejected.add(row);
+            continue;
+          }
+          const other = linked.get(player.id);
+          if (other !== undefined) {
+            if (other) rejected.add(other);
+            rejected.add(row);
+            linked.set(player.id, null);
+          } else linked.set(player.id, row);
+        }
+
   const residents = new Map<string, BackgroundClub["players"]>();
   const aliases = new Set(
     draftEvidence
@@ -156,7 +205,12 @@ export function directory(entries: Entry[], l: League): Entry[] {
       )
         continue;
       const where = destination(l, p);
-      if (!where || where.league === "NCAA" || eligibility(where.league, p.birth, l.season).hold)
+      if (
+        linked.get(p.id) ||
+        !where ||
+        where.league === "NCAA" ||
+        eligibility(where.league, p.birth, l.season).hold
+      )
         continue;
       const key = where.league + "/" + where.team;
       const list = residents.get(key) ?? [];
@@ -170,30 +224,28 @@ export function directory(entries: Entry[], l: League): Entry[] {
       residents.set(key, list);
     }
   return [
-    ...supported(entries)
-      .flatMap((e) => (e.kind === "missing" ? loaded([complete(e)], l) : [e]))
-      .map((e) => {
-        if (!e.field || e.trimmed) return e;
-        const eligible = eligibleBackground(l, e.field);
-        const clubs = eligible.clubs.map((c) => {
-          const people = residents.get(e.name + "/" + c.name) ?? [];
-          const listed = c.players.filter(
-            (x) =>
-              !aliases.has(plain(x.name) + x.birth) &&
-              !people.some(
-                (p) => p.id === x.id || (p.birth === x.birth && plain(p.name) === plain(x.name)),
-              ),
-          );
-          return fill(e, { ...c, players: [...listed, ...people] }, l.season);
-        });
-        return {
-          ...e,
-          field: { ...e.field, clubs },
-          teams: e.teams.map((t, i) => ({ ...t, players: clubs[i].players.length })),
-          coverage:
-            clubs.reduce((n, c) => n + c.players.length, 0) + " players · includes fictional depth",
-        };
-      }),
+    ...projected.map(({ entry: e, field }) => {
+      if (!field) return e;
+      const clubs = field.clubs.map((c) => {
+        const people = residents.get(e.name + "/" + c.name) ?? [];
+        const listed = c.players.filter(
+          (x) =>
+            !rejected.has(x) &&
+            !aliases.has(plain(x.name) + x.birth) &&
+            !people.some(
+              (p) => p.id === x.id || (p.birth === x.birth && plain(p.name) === plain(x.name)),
+            ),
+        );
+        return fill(e, { ...c, players: [...listed, ...people] }, l.season);
+      });
+      return {
+        ...e,
+        field: { ...field, clubs },
+        teams: e.teams.map((t, i) => ({ ...t, players: clubs[i].players.length })),
+        coverage:
+          clubs.reduce((n, c) => n + c.players.length, 0) + " players · includes fictional depth",
+      };
+    }),
     ...college,
   ];
 }
