@@ -449,3 +449,51 @@ test("same-day extension counters survive switching, reload and another round wi
     assert.equal(get(q, "p16"), null);
   }
 });
+
+test("extension defaults use assignment, existing pay and projected extras, behind a valid counter", async () => {
+  const { createServer } = await import("vite");
+  const { createElement } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const server = await createServer({
+    root: require("node:path").join(__dirname, "../.."),
+    configFile: false,
+    logLevel: "error",
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  });
+  try {
+    const { Talks } = await server.ssrLoadModule("/src/renderer/sim/pages/Contracts.tsx");
+    const { l, x, p, reload } = await setup();
+    const form = (q, id) => renderToStaticMarkup(createElement(Talks, { l: q, p: q.players[id] }));
+    assert.equal(x.payroll(l, l.user).count, l.config.roster);
+    const before = structuredClone(l);
+    const two = /value="Two-way" selected/;
+    const one = /value="One-way" selected/;
+    assert.equal(l.players.p29.status, "minors");
+    assert.match(form(l, "p29"), two);
+    assert.match(form(l, "p29"), /value="\$493,750"/);
+    assert.match(form(l, "p29"), /Player likes these terms/);
+    assert.match(form(l, "p23"), two); // Extra on the NHL roster.
+    assert.match(form(l, "p16"), one);
+    assert.deepEqual(l, before);
+    const split = structuredClone(l);
+    split.players.p16.contract.minorSalary = 90000;
+    assert.match(form(split, "p16"), two);
+    assert.match(form(split, "p16"), /value="\$90,000"/);
+    const offer = x.offerContract(l, "p29", { twoWay: false, years: 1, salary: 1250000 });
+    assert.equal(offer.reply.answer, "counter");
+    const restored = reload(offer.league);
+    assert.match(form(restored, "p29"), one);
+    assert.doesNotMatch(form(restored, "p29"), /aria-label="AHL salary"/);
+    const ahl = structuredClone(l);
+    ahl.players[p.id].status = "affiliate";
+    ahl.players[p.id].ahlDeal = { clubId: l.user, salary: 90000 };
+    const incoming = form(ahl, p.id);
+    assert.match(incoming, /NHL contract offer/);
+    assert.doesNotMatch(incoming, /class="fx-extension"/);
+    assert.match(incoming, one);
+  } finally {
+    await server.close();
+  }
+});

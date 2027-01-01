@@ -1,7 +1,7 @@
 import { fixedEntryYears } from "../franchise/worldEntry.mts";
 import { publicUnits } from "../franchise/proKnowledge.mts";
 import { contractLimit, maxTerm } from "../franchise/market.mts";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ageOf,
   dollars,
@@ -45,7 +45,7 @@ import { moodText, moraleOf } from "../franchise/morale.mts";
 import { promiseKinds, promiseText } from "../franchise/promises.mts";
 import type { ClauseKind, League, Player, PromiseKind } from "../franchise/types.mts";
 import { agentFor, swayOn, viewOf } from "../franchise/agents.mts";
-import { patienceOf } from "../franchise/negotiate.mts";
+import { offerWorth, patienceOf, salaryFor } from "../franchise/negotiate.mts";
 import { offersTo } from "../franchise/offers.mts";
 import { styles, wantsOf, wantText } from "../franchise/wants.mts";
 import { basicCols, TeamLink, dealCols, nameCol, TalkButton } from "../ui/bits";
@@ -492,14 +492,36 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { ask, demand } = first;
   const resumed = extensionCounter(l, p);
   const initial = resumed?.options?.[0];
-  const [salary, setSalary] = useState(initial?.salary ?? demand.salary);
-  const [affiliate, setAffiliate] = useState(
-    initial ? !!initial.twoWay : !!p.contract?.minorSalary,
+  // Match the value of the one-way ask using the existing negotiation pricing.
+  // This is a starting offer only. Never replace a counter or a typed salary.
+  const [suggested] = useState(() => {
+    if (initial || !p.contract || p.clubId !== l.user || !twoWayEligible(l, p)) return null;
+    if (!p.contract.minorSalary && p.status !== "minors" && roleAt(l, p, l.user).text !== "Extra")
+      return null;
+    const minor = Math.min(
+      affiliateMaximum(p, demand.salary, l),
+      Math.max(affiliateMinimum, p.contract.minorSalary ?? affiliateSalary(demand.salary)),
+    );
+    const value = offerWorth(ask, demand, false);
+    return {
+      salary: Math.min(
+        offerLimit(l, p),
+        salaryFor(ask, value, demand.years, undefined, false, undefined, minor),
+      ),
+      minorSalary: minor,
+    };
+  });
+  const [affiliate, setAffiliate] = useState(initial ? !!initial.twoWay : suggested !== null);
+  const [editedSalary, setSalary] = useState(
+    initial?.salary ?? (suggested === null ? demand.salary : undefined),
   );
+  const salary = editedSalary ?? (affiliate ? suggested?.salary : null) ?? demand.salary;
   const entry = entryDeal(p, l);
   const fixed = !!fixedEntryYears(l, p);
   const twoWay = entry || (affiliate && twoWayEligible(l, p));
-  const [rate, setRate] = useState<number | null>(initial?.minorSalary ?? null);
+  const [rate, setRate] = useState<number | null>(
+    initial?.minorSalary ?? suggested?.minorSalary ?? null,
+  );
   const [assign, setAssign] = useState(false);
   const maximum = affiliateMaximum(p, salary, l);
   const minorSalary =
@@ -526,6 +548,31 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { mood, gap, ends, patience: left } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
+  const terms = useRef<HTMLDivElement>(null);
+  // Measure the newly rendered fields against the sticky footer, including a reused counter.
+  function revealTerms(fromCounter = false) {
+    if (!extension) return;
+    requestAnimationFrame(() => {
+      const pair = terms.current;
+      if (!pair) return;
+      if (fromCounter) pair.querySelector("select")?.focus({ preventScroll: true });
+      const form = pair.closest("form");
+      const send = form?.querySelector(".fx-send");
+      const fields = form?.querySelectorAll(".fx-field");
+      const last = fields?.[fields.length - 1];
+      if (
+        send &&
+        last &&
+        last.getBoundingClientRect().bottom >
+          Math.min(innerHeight, send.getBoundingClientRect().top)
+      )
+        pair.scrollIntoView({ block: "start" });
+    });
+  }
+  // A fresh proposal may already be two-way. Keep a resumed agent reply at the top.
+  useEffect(() => {
+    if (!resumed) revealTerms();
+  }, []);
   const initialAhl = twoWay && !entry && seekingNhl(p);
   const ahlBlock = initialAhl ? affiliateSigningBlock(l, p, salary, minorSalary) : null;
   const cap = !entry && seekingNhl(p) ? payroll(l, l.user) : null;
@@ -580,6 +627,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                 key={o.years + (o.clause ?? "")}
                 onClick={() => {
                   setSalary(o.salary);
+                  revealTerms(true);
                   setAffiliate(!!o.twoWay);
                   setRate(o.minorSalary ?? null);
                   setAssign(!!o.assign);
@@ -599,6 +647,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
         <p className="fx-muted">{stop}</p>
       ) : (
         <form
+          className={extension ? "fx-extension" : undefined}
           onSubmit={(e) => {
             e.preventDefault();
             if (busy || destinationBlock) return;
@@ -635,7 +684,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               </span>
             </div>
             <div data-ok={ready || undefined}>
-              <small>You offer</small>
+              <small>{extension && twoWay ? "Two-way offer" : "You offer"}</small>
               <strong>{money(salary)}</strong>
               <span>
                 {years} year{years > 1 ? "s" : ""}
@@ -653,7 +702,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               {left === 1 ? "Last offer" : `${left} offers left`}
             </b>
           </div>
-          <div className="fx-pair">
+          <div className="fx-pair" ref={terms}>
             <Pick
               label="Years"
               value={String(years)}
@@ -675,6 +724,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                     list={["One-way", "Two-way"] as const}
                     onChange={(v) => {
                       setAffiliate(v === "Two-way");
+                      revealTerms();
                       setClause("none");
                       setPromise("none");
                       setAssign(
@@ -689,9 +739,9 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             )}
           </div>
           <div className="fx-field">
-            <span>NHL salary per season</span>
+            <span>{extension ? "NHL cap hit per season" : "NHL salary per season"}</span>
             <MoneyInput
-              label="Salary a season"
+              label={extension ? "NHL cap hit per season" : "Salary a season"}
               min={l.config.minimum}
               max={fixed ? offerLimit(l, p) : Math.floor(l.config.cap * 0.2)}
               value={salary}
@@ -734,8 +784,9 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                 </>
               )}
               <p className="fx-muted">
-                NHL cap hit {dollars(salary)}. AHL pay {dollars(minorSalary)}.
-                {extension ? " Assignment stays unchanged." : ""}
+                {extension
+                  ? "Assignment stays unchanged. Two-way pay does not change waiver rules."
+                  : `NHL cap hit ${dollars(salary)}. AHL pay ${dollars(minorSalary)}.`}
               </p>
             </>
           )}
