@@ -1,5 +1,5 @@
 import { backgroundRecorder } from "../franchise/backgroundEvidence.mts";
-import { useArt } from "./art";
+import { useArt } from "./art.ts";
 import { isExhibition } from "../franchise/preseason.mts";
 import { historyPlaces } from "./tableHistory.mts";
 import { newSeriesOutcome } from "../franchise/events.mts";
