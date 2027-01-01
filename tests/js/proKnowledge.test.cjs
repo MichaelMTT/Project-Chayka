@@ -195,3 +195,30 @@ test("Outside unit strength uses only public samples and reports missing coverag
     for (const k in p.ratings) p.ratings[k] = 99;
   assert.deepEqual(view(), prior);
 });
+
+test("pro ranges narrow with public samples and temper short scoring or save streaks", async () => {
+  const { league, player, line, proKnowledge } = await setup();
+  const games = (gp) => line({ gp, toi: gp * 16 * 60, g: gp / 2, a: 0 });
+  league.stats[player.id] = games(4);
+  assert.equal(proKnowledge(league, player).range, null);
+  league.stats[player.id] = games(8);
+  const early = proKnowledge(league, player);
+  league.stats[player.id] = games(20);
+  const regular = proKnowledge(league, player);
+  assert.equal(early.midpoint, regular.midpoint);
+  assert.ok(regular.range[1] - regular.range[0] < early.range[1] - early.range[0]);
+  league.stats[player.id] = { ...games(8), g: 24 };
+  const streak = proKnowledge(league, player);
+  assert.ok(streak.midpoint > early.midpoint && streak.midpoint - early.midpoint <= 6);
+  league.stats[player.id].toi = 8 * 24 * 60;
+  const top = proKnowledge(league, player);
+  assert.ok(top.range[1] <= 99 && top.range[1] - top.range[0] >= 10);
+  player.position = "G";
+  league.stats[player.id] = line({ gp: 8, toi: 8 * 58 * 60, sa: 120, ga: 2 });
+  assert.equal(proKnowledge(league, player).range, null, "limited shots stay unknown");
+  league.stats[player.id] = line({ gp: 8, toi: 8 * 58 * 60, sa: 240, ga: 24 });
+  const average = proKnowledge(league, player);
+  league.stats[player.id].ga = 5;
+  const hot = proKnowledge(league, player);
+  assert.ok(hot.midpoint > average.midpoint && hot.midpoint - average.midpoint <= 6);
+});
