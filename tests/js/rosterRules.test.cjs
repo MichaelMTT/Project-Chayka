@@ -656,14 +656,161 @@ test("#151: a full affiliate contract book does not strand a CPU club below the 
     l.players[key] = { ...spare, id: key, contract: { salary: l.config.minimum, years: 1 } };
   }
   l.config.floor = x.payroll(l, id).used + l.config.minimum;
+  const contracts = () =>
+    Object.values(l.players)
+      .filter((p) => p.clubId === id && p.contract)
+      .map((p) => [p.id, structuredClone(p.contract)]);
+  const original = contracts();
+  const blocked = structuredClone(l);
+  for (const p of x.roster(blocked, id, "minors"))
+    p.injury = { description: "Knee", until: x.addDays(l.date, 8) };
+  const held = JSON.stringify(blocked);
+  x.floorSignings(blocked, id);
+  assert.throws(() => x.signSomeone(blocked, id, "C"), /limit is 50/);
+  same(blocked, held);
+  assert.ok(x.payroll(blocked, id).floorShortfall > 0);
+  const full = structuredClone(l);
+  x.floorSignings(full, id);
+  assert.equal(x.payroll(full, id).floorShortfall, l.config.minimum);
+  assert.deepEqual(full.players, l.players);
+  // One active spot lets a club recall an existing contract.
+  const extra = x.surplus(x.roster(l, id)).at(-1);
+  extra.status = "minors";
+  l.config.floor = x.payroll(l, id).used + l.config.minimum;
   const user = { ...structuredClone(l), user: id };
   const before = JSON.stringify(user);
   x.floorSignings(user, id);
   same(user, before);
   x.floorSignings(l, id);
+  assert.deepEqual(contracts(), original);
   const cap = x.payroll(l, id);
   assert.equal(cap.floorShortfall, 0);
   assert.equal(cap.contracts, x.contractLimit);
   assert.ok(cap.count <= l.config.roster && cap.space >= 0);
   assert.ok(x.repairLines(l, x.clubOf(l, id)).lines);
+});
+test("a floor deal still covers the outgoing salary when a pending waiver clears or is claimed", async () => {
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  l.config.roster = x.payroll(l, id).count;
+  for (const p of x.roster(l, id)) {
+    delete p.firstDeal;
+    p.birth = l.season - 30 + "-01-01";
+    delete p.contract.entry;
+  }
+  l.config.floor = x.payroll(l, id).used + 8000000;
+  l.config.cap = l.config.floor + 30000000;
+  const old = x.payroll(l, id);
+  x.floorSignings(l, id);
+  const w = l.waivers.find((w) => w.clubId === id);
+  assert.ok(w);
+  assert.equal(x.payroll(l, id).contracts, old.contracts + 1);
+  assert.equal(x.payroll(l, id).count, old.count);
+  assert.ok(x.payroll(l, id).space >= 0);
+  for (const claimed of [false, true]) {
+    const n = structuredClone(l);
+    n.date = x.addDays(n.date, 1);
+    if (claimed) {
+      n.config.roster++;
+      n.waivers.find((a) => a.playerId === w.playerId).claims = [n.user];
+    }
+    x.settleWaivers(n, claimed ? [n.user] : []);
+    const out = n.players[w.playerId];
+    assert.equal(out.clubId, claimed ? n.user : id);
+    assert.ok(out.contract);
+    assert.equal(x.payroll(n, id).floorShortfall, 0);
+    assert.ok(x.payroll(n, id).space >= 0);
+  }
+});
+test("a pending offer reserves the final contract slot during an emergency", async () => {
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  const spare = x.roster(l, id, "minors")[0];
+  while (x.payroll(l, id).contracts < 49) {
+    const key = "depth-" + x.payroll(l, id).contracts;
+    l.players[key] = { ...spare, id: key, contract: { salary: l.config.minimum, years: 1 } };
+  }
+  const free = Object.values(l.players).find((p) => p.status === "free");
+  l.sheets.push({ to: id, playerId: free.id });
+  assert.equal(x.payroll(l, id).contracts, 50);
+  const before = structuredClone(l);
+  assert.throws(() => x.signSomeone(l, id, "G"), /limit is 50/);
+  assert.deepEqual(l, before);
+});
+test("a return after the deadline need not force an optional loan below the floor", async () => {
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  l.phase = "Regular season";
+  const extra = x.roster(l, id, "minors")[0];
+  extra.status = "club";
+  const cap = x.payroll(l, id);
+  l.config.floor = cap.used;
+  assert.equal(cap.count, 24);
+  l.date = x.seasonDates(l.season).deadline;
+  const earlier = structuredClone(l);
+  earlier.date = x.addDays(l.date, -1);
+  x.upkeep(earlier, id);
+  assert.equal(x.payroll(earlier, id).count, 23);
+  x.upkeep(l, id);
+  assert.deepEqual(x.payroll(l, id), cap);
+  assert.equal(l.waivers.length, 0);
+});
+test("daily CPU review protects the floor when an older pending loan clears", async () => {
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  l.phase = "Regular season";
+  l.date = l.season + "-10-09";
+  const p = x.surplus(x.roster(l, id))[0];
+  p.birth = l.season - 30 + "-01-01";
+  delete p.contract.entry;
+  delete p.firstDeal;
+  x.toMinors(l, p);
+  assert.ok(l.waivers.some((w) => w.playerId === p.id));
+  l.config.floor = x.payroll(l, id).used;
+  const n = (await x.advance(l, quickEngine, "day")).league;
+  assert.notEqual(n.date, l.date);
+  assert.ok(n.players[p.id].contract);
+  assert.equal(x.payroll(n, id).floorShortfall, 0);
+  assert.ok(x.payroll(n, id).count <= n.config.roster);
+  assert.ok(x.payroll(n, id).space >= 0);
+});
+
+test("full-book depth exchanges retain deals and require a willing legal partner", async () => {
+  const x = await load(),
+    l = make(x, 1),
+    id = foeOf(l);
+  l.phase = "Regular season";
+  const spare = x.roster(l, id, "minors")[0];
+  while (x.payroll(l, id).contracts < x.contractLimit) {
+    const key = "depth-" + x.payroll(l, id).contracts;
+    l.players[key] = { ...spare, id: key, contract: { salary: l.config.minimum, years: 1 } };
+  }
+  const fits = (p) => p.position === "C";
+  const before = structuredClone(l);
+  assert.equal(x.exchangeDepth(l, l.user, fits), false);
+  assert.equal(
+    x.exchangeDepth(l, id, () => false),
+    false,
+  );
+  assert.deepEqual(l, before);
+  const late = structuredClone(l);
+  late.date = x.seasonDates(l.season).deadline;
+  assert.equal(x.exchangeDepth(late, id, fits), false);
+  assert.equal(x.exchangeDepth(l, id, fits), true);
+  const move = l.moves[0];
+  assert.equal(move.kind, "Trade");
+  assert.ok(!move.clubs.includes(l.user));
+  for (const team of move.clubs) {
+    const cap = x.payroll(l, team);
+    assert.equal(cap.contracts, x.payroll(before, team).contracts);
+    assert.ok(cap.space >= 0 && !cap.floorShortfall);
+    assert.ok(x.repairLines(l, x.clubOf(l, team)).lines);
+  }
+  for (const { id: key } of move.participants)
+    assert.deepEqual(l.players[key].contract, before.players[key].contract);
 });

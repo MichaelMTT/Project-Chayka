@@ -46,6 +46,7 @@ import {
 } from "./core.mts";
 import { makePicks, makePlayer, makeSchedule, makeStaff, seasonDates, worth } from "./create.mts";
 import {
+  exchangeDepth,
   capTrade,
   clubsBuyOut,
   clubsTrade,
@@ -56,6 +57,7 @@ import {
   mostDead,
   reachFloor,
   floorSignings,
+  floorRecall,
   retire,
   retirements,
   trimClub,
@@ -107,6 +109,7 @@ import {
   settleWaivers,
   toMinors,
   fullBook,
+  reserveListBlock,
   contractLimit,
   sign,
 } from "./market.mts";
@@ -538,7 +541,27 @@ function nextDay(l: League, handoff?: (l: League) => void) {
     l.phase === "Playoffs" ||
     (l.phase === "Training camp" && l.config.nhlRules)
   )
-    for (const { id } of l.clubs) if (id !== l.user && payroll(l, id).space < 0) fitCap(l, id);
+    for (const { id } of l.clubs) {
+      if (id === l.user) continue;
+      const cap = payroll(l, id);
+      if (cap.space < 0) fitCap(l, id);
+      else if (
+        l.config.nhlRules &&
+        !l.level &&
+        l.phase === "Regular season" &&
+        cap.floorShortfall &&
+        date < dates.deadline
+      ) {
+        // Clearance can lower payroll a day after a valid opening roster.
+        // Resolve existing loans first, then use the ordinary market only
+        // after this club's pending claims or assignments have settled.
+        if (
+          (!floorRecall(l, id) || payroll(l, id).floorShortfall > 0) &&
+          !l.waivers.some((w) => w.clubId === id || w.claims.includes(id))
+        )
+          floorSignings(l, id);
+      }
+    }
   tidyPlans(l, date === dates.camp && l.phase === "Training camp");
 }
 
@@ -1118,6 +1141,8 @@ export function upkeep(l: League, clubId: string) {
     if (up) {
       up.status = "club";
       logPlayers(l, up, "Recall", `${up.name} recalled`, clubId);
+    } else if (fullBook(l, clubId) || reserveListBlock(l, payroll(l, clubId))) {
+      if (!exchangeDepth(l, clubId, (p) => plays(p, kind))) break;
     } else signSomeone(l, clubId, kind);
   }
   for (let i = 0; i < 12 && payroll(l, clubId).count > l.config.roster; i++) {
@@ -1125,6 +1150,16 @@ export function upkeep(l: League, clubId: string) {
       .filter((p) => !cannotMoveDown(l, p))
       .at(-1);
     if (!cut) break;
+    // Article 16.4(a) lifts the active roster limit at the deadline.
+    // Do not force an optional loan that jeopardizes the payroll floor.
+    if (
+      l.config.nhlRules &&
+      l.phase === "Regular season" &&
+      l.date >= seasonDates(l.season).deadline
+    ) {
+      const cap = payroll(l, clubId);
+      if (cap.used + cap.relief - hit(cut) < l.config.floor) break;
+    }
     if (l.config.nhlRules) toMinors(l, cut);
     else cut.status = "minors";
   }
@@ -1138,11 +1173,10 @@ export function signSomeone(
   not = new Set<string>(),
   contractType?: "one-way",
 ) {
-  if (fullBook(l, clubId)) {
-    if (clubId === l.user)
-      throw Error("Move a contract before signing another player. The limit is 50.");
-    trimClub(l, clubId, contractLimit - 1);
-  }
+  if (fullBook(l, clubId))
+    throw Error("Move a contract before signing another player. The limit is 50.");
+  const blocked = reserveListBlock(l, payroll(l, clubId));
+  if (blocked) throw Error(blocked);
   // A reviewed emergency contract is explicitly for the minimum. Do not
   // spend the rest of the GM's budget on the first missing position.
   const budget =
