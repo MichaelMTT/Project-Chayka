@@ -140,12 +140,22 @@ export const mainOf = (l: League) => mains.get(l) ?? l;
 export function viewOf(l: League): League {
   const farm = l.affiliate,
     players: League["players"] = {},
-    ready = new Map(l.clubs.map((c) => [c.id, { G: 0, D: 0, F: 0 }]));
+    ready = new Map(
+      l.clubs.map((c) => [
+        c.id,
+        { G: 0, D: 0, F: 0, remaining: { C: 4, LW: 4, RW: 4, LD: 3, RD: 3, G: 2 } },
+      ]),
+    );
+  const count = (clubId: string, p: Player) => {
+    const club = ready.get(clubId)!;
+    club[kind(p)]++;
+    club.remaining[p.position]--;
+  };
   for (const [id, p] of Object.entries(l.players)) {
     if (p.ahlDeal) {
       const { clubId } = p.ahlDeal;
       players[id] = { ...p, status: "club", clubId, career: p.minors ?? [] };
-      if (available(l, p)) ready.get(clubId)![kind(p)]++;
+      if (available(l, p)) count(clubId, p);
       continue;
     }
     if (p.status !== "club" && p.status !== "minors") {
@@ -159,17 +169,25 @@ export function viewOf(l: League): League {
       status: p.status === "minors" ? "club" : "minors",
       career: p.minors ?? [],
     };
-    if (p.status === "minors" && available(l, p)) ready.get(p.clubId!)![kind(p)]++;
+    if (p.status === "minors" && available(l, p)) count(p.clubId!, p);
   }
   for (const c of l.clubs) {
     const short = ready.get(c.id)!;
     if (short.G >= need.G && short.D >= need.D && short.F >= need.F) continue;
-    for (const p of tryouts(l, c.id)) {
+    const camp = tryouts(l, c.id);
+    // Each successive candidate at a position fills one less remaining slot.
+    // Stable sorting breaks ties in the original camp order.
+    const ranked = camp
+      .map((p) => ({ p, vacancy: short.remaining[p.position]-- }))
+      .sort((a, b) => b.vacancy - a.vacancy);
+    const selected = new Set<string>();
+    for (const { p } of ranked) {
       const k = kind(p);
       if (short[k] >= need[k]) continue;
       short[k]++;
-      players[p.id] = p;
+      selected.add(p.id);
     }
+    for (const p of camp) if (selected.has(p.id)) players[p.id] = p;
   }
   // Somebody on a tryout can be in an earlier result without being needed today.
   for (const g of farm.schedule)
