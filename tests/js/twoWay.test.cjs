@@ -397,3 +397,55 @@ test("the 90-player reserve list includes unsigned rights but signing your own p
   l.config.nhlRules = false;
   assert.equal(x.canTalk(l, p, l.user), null);
 });
+
+test("same-day extension counters survive switching, reload and another round without replenishing patience", async () => {
+  const { l, x, reload } = await setup();
+  const get = (league, id) => x.extensionCounter(league, league.players[id]);
+  const terms = (salary) => ({ twoWay: true, minorSalary: 90000, years: 1, salary });
+  const a = x.offerContract(l, "p5", terms(6100000));
+  assert.equal(a.reply.answer, "counter");
+  const b = x.offerContract(a.league, "p16", terms(3125000));
+  assert.equal(b.reply.answer, "counter");
+  const n = reload(b.league);
+  const before = JSON.stringify(n);
+  for (const [id, result] of [
+    ["p5", a],
+    ["p16", b],
+    ["p5", a],
+  ]) {
+    assert.deepEqual(get(n, id).options, result.reply.options);
+    assert.equal(n.talks[id].patience, result.league.talks[id].patience);
+  }
+  assert.equal(JSON.stringify(n), before);
+  const second = x.offerContract(n, "p16", terms(3200000));
+  assert.equal(second.reply.answer, "counter");
+  const again = reload(second.league);
+  assert.equal(again.talks.p16.patience, n.talks.p16.patience - 1);
+  const renewed = get(again, "p16");
+  assert.deepEqual(renewed.options, second.reply.options);
+  assert.deepEqual(get(again, "p5").options, a.reply.options);
+  const offer = renewed.options[0];
+  const signed = reload(x.offerContract(again, "p16", offer).league);
+  assert.deepEqual(signed.players.p16.contract.next, {
+    salary: offer.salary,
+    years: offer.years,
+    minorSalary: 90000,
+  });
+  assert.equal(get(signed, "p16"), null);
+  assert.equal(x.forecast(signed).out.players, x.forecast(l).out.players);
+  assert.throws(() => x.offerContract(signed, "p16", offer), /already signed/);
+  for (const invalidate of [
+    (q) => (q.date = x.addDays(q.date, 1)),
+    (q) => (q.talks.p16.until = x.addDays(q.date, 7)),
+    (q) => delete q.talks.p16,
+    (q) => delete q.pastOffers,
+    (q) => delete q.pastOffers.p16.at(-1).want,
+    (q) => (q.pastOffers.p16.at(-1).answer = "ended"),
+    (q) => (q.pastOffers.p16.at(-1).want.salary = q.config.cap),
+    (q) => (q.user = q.clubs.find((c) => c.id !== q.user).id),
+  ]) {
+    const q = structuredClone(again);
+    invalidate(q);
+    assert.equal(get(q, "p16"), null);
+  }
+});
