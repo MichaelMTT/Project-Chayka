@@ -473,14 +473,14 @@ export const expiring = (l: League) =>
     .filter((p) => p.clubId === l.user && p.contract && p.contract.years === 1 && !p.contract.next)
     .sort((a, b) => overall(b) - overall(a));
 const moods = {
-  yes: "Would sign this",
+  yes: "Player likes these terms",
   close: "Close",
   talks: "Wants more, and will keep talking",
   insult: "Far too low. It hurts the talks",
 };
 const offerAnswers = {
   accept: "Signed",
-  counter: "Wanted more",
+  counter: "Countered",
   insult: "Called an insult",
   ended: "Ended negotiations",
 };
@@ -520,12 +520,17 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const extension = p.clubId === l.user && !!p.contract;
   const initialAhl = twoWay && !entry && seekingNhl(p);
   const ahlBlock = initialAhl ? affiliateSigningBlock(l, p, salary, minorSalary) : null;
-  const nhlFull = !entry && seekingNhl(p) && payroll(l, l.user).count >= l.config.roster;
+  const cap = !entry && seekingNhl(p) ? payroll(l, l.user) : null;
+  const nhlFull = !!cap && cap.count >= l.config.roster;
   const destinationBlock = offer.assign
     ? ahlBlock
     : nhlFull
       ? "The NHL roster is full. Make room or choose an eligible two-way AHL signing."
-      : null;
+      : cap && salary > cap.space
+        ? `That is ${money(salary - cap.space)} over your cap space.`
+        : null;
+  const ready = mood === "yes" && !destinationBlock;
+  const counter = reply?.options?.[0];
   const rival = bidFor(l, p.id),
     agent = agentFor(l, p),
     { by, rounds, why } = swayOn(l, p),
@@ -555,6 +560,12 @@ export function Talks({ l, p }: { l: League; p: Player }) {
       {reply && (
         <div role="status" className="fx-reply" key={past.length} data-answer={reply.answer}>
           <p>{reply.text}</p>
+          {counter?.minorSalary && !entry && seekingNhl(p) && (
+            <p>
+              Starts in the {counter.assign ? "AHL" : "NHL"}. The counter factors in two-way pay and
+              term.
+            </p>
+          )}
           {!stop &&
             reply.options?.map((o) => (
               <button
@@ -581,6 +592,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (busy || destinationBlock) return;
             try {
               const r = offerContract(l, p.id, { ...offer, salary: Math.round(salary) });
               use(r.league);
@@ -607,13 +619,13 @@ export function Talks({ l, p }: { l: League; p: Player }) {
         >
           <div className="fx-table2">
             <div>
-              <small>They ask</small>
-              <strong>{money(demand.salary)}</strong>
+              <small>{counter ? "Last counter" : entry ? "They ask" : "One-way ask"}</small>
+              <strong>{money(counter?.salary ?? demand.salary)}</strong>
               <span>
-                {ask.years} year{ask.years > 1 ? "s" : ""}
+                {(counter ?? demand).years} year{(counter ?? demand).years > 1 ? "s" : ""}
               </span>
             </div>
-            <div data-ok={mood === "yes" || undefined}>
+            <div data-ok={ready || undefined}>
               <small>You offer</small>
               <strong>{money(salary)}</strong>
               <span>
@@ -740,9 +752,15 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             <div className="fx-interest">
               <i
                 style={{ width: Math.min(100, Math.max(4, (1 - gap) * 100)) + "%" }}
-                data-ok={mood === "yes" || undefined}
+                data-ok={ready || undefined}
               />
-              <span>{ends && mood === "talks" ? "Wants more" : moods[mood]}</span>
+              <span>
+                {destinationBlock && mood === "yes"
+                  ? "Interested · offer blocked"
+                  : ends && mood === "talks"
+                    ? "Wants more"
+                    : moods[mood]}
+              </span>
             </div>
             {destinationBlock && <p role="status">{destinationBlock}</p>}
             <button className="primary" disabled={!!busy || !!destinationBlock}>
@@ -795,7 +813,9 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                 {o.promise ? ", with a promise" : ""}.{" "}
                 <span className="fx-muted">
                   {offerAnswers[o.answer]}
-                  {o.want ? `, asked for ${money(o.want.salary)} × ${o.want.years}` : ""}
+                  {o.want
+                    ? `${o.answer === "insult" ? ", asked for" : " at"} ${money(o.want.salary)} × ${o.want.years}`
+                    : ""}
                 </span>
               </li>
             ))}

@@ -546,8 +546,16 @@ ol.fx-fit {
   color: #0b1420;
   font-weight: 600;
 }
-.fx-reply p {
+#root .fx-talks .fx-reply p {
+  color: #0b1420;
   margin: 0;
+}
+#root .fx-talks .fx-reply button {
+  color: #fff;
+  background: #18426c;
+}
+#root .fx-talks .fx-reply button:hover {
+  background: #215982;
 }
 .fx-reply button {
   margin-top: 0.5rem;

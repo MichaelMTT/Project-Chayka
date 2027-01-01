@@ -214,3 +214,64 @@ test("the player says before the offer that would end negotiations, and never ke
     }
   assert.ok(ended > 20 && insults > 5, `${ended} ended, ${insults} insults`);
 });
+
+test("#291 a two-way counter can be below the bid but above the revised one-way ask", async () => {
+  const x = await load();
+  const { startPreseason } = await import(f + "preseason.mts");
+  const { offersTo } = await import(f + "offers.mts");
+  const l = startPreseason(x.createLeague({ ...x.defaultConfig(), seed: 337 }));
+  const p = l.players.p1135;
+  const { demand } = x.talksWith(l, p);
+  assert.deepEqual(demand, { salary: 1000000, years: 2 });
+  assert.equal(x.talksWith(l, p, demand).mood, "yes");
+  assert.throws(() => x.offerContract(l, p.id, demand), /roster is full/);
+  const bid = { ...demand, twoWay: true, minorSalary: 250000, assign: true };
+  assert.equal(x.talksWith(l, p, bid).mood, "close");
+  const { league: next, reply } = x.offerContract(l, p.id, bid);
+  assert.equal(reply.answer, "counter");
+  const counter = reply.options[0];
+  assert.deepEqual(counter, { ...bid, salary: 950000 });
+  assert.equal(x.talksWith(next, next.players[p.id]).demand.salary, 925000);
+  const { league: signed } = x.offerContract(next, p.id, counter);
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(signed)));
+  assert.deepEqual(
+    offersTo(saved, p.id).map((o) => [o.answer, o.salary, o.minorSalary]),
+    [
+      ["accept", 950000, 250000],
+      ["counter", 1000000, 250000],
+    ],
+  );
+  assert.deepEqual(offersTo(saved, p.id)[1].want, { salary: 950000, years: 2 });
+  assert.equal(saved.players[p.id].status, "minors");
+  assert.equal(saved.players[p.id].contract.salary, 950000);
+  assert.equal(saved.players[p.id].contract.minorSalary, 250000);
+  assert.match(
+    saved.moves.find((m) => m.kind === "Signing").text,
+    /2 years at \$950K, two-way, \$250,000 AHL, reports to AHL/,
+  );
+  const { createServer } = await import("vite");
+  const server = await createServer({
+    configFile: false,
+    logLevel: "error",
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  });
+  try {
+    const { Talks } = await server.ssrLoadModule("/src/renderer/sim/pages/Contracts.tsx");
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const draw = (state) =>
+      renderToStaticMarkup(createElement(Talks, { l: state, p: state.players[p.id] }));
+    const html = draw(l);
+    assert.match(html, /Interested · offer blocked/);
+    assert.match(html, /disabled=""[^>]*>Send offer/);
+    assert.doesNotMatch(html, /Would sign this|data-ok="true"/);
+    const reopened = draw(next);
+    assert.match(reopened, /One-way ask/);
+    assert.match(reopened, /Countered at \$950K/);
+    assert.doesNotMatch(reopened, /Wanted more/);
+  } finally {
+    await server.close();
+  }
+});
