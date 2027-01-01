@@ -2,7 +2,7 @@ import { validAppearances } from "./appearances.mts";
 import { hash } from "./affiliate.mts";
 import { addDays, daysBetween } from "./core.mts";
 import { seasonDates } from "./create.mts";
-import { availableAtDraft } from "./draftEligibility.mts";
+import { availableAtDraft, rolling } from "./draftEligibility.mts";
 import { trait } from "./form.mts";
 import { learning } from "./growth.mts";
 import { natureOf } from "./morale.mts";
@@ -30,6 +30,7 @@ type Interview = {
   evidence: string;
   confidence: "Low" | "Moderate";
   mode: Mode;
+  visitDate?: string;
 };
 export type InterviewBook = Record<string, { mode: Mode; reports: Interview[] }>;
 
@@ -60,8 +61,8 @@ const window = (year: number) => {
 const blankBook = (): InterviewBook[string] => ({ mode: "delegated", reports: [] });
 const validMode = (mode: unknown): mode is Mode => mode === "delegated" || mode === "manual";
 
-function clubBook(l: League): InterviewBook[string] | null {
-  const book = l.draftInterviewBook?.[l.user];
+function clubBook(l: League, club = l.user): InterviewBook[string] | null {
+  const book = l.draftInterviewBook?.[club];
   if (book === undefined) return blankBook();
   if (!book || !validMode(book.mode) || !Array.isArray(book.reports) || book.reports.length > 8)
     return null;
@@ -73,6 +74,7 @@ function clubBook(l: League): InterviewBook[string] | null {
       r.year < 1001 ||
       r.year > l.season + 1 ||
       !validDate(r.date) ||
+      (r.visitDate !== undefined && r.visitDate !== addDays(r.date, 1)) ||
       r.date > l.date ||
       typeof r.playerId !== "string" ||
       typeof r.scoutId !== "string" ||
@@ -100,7 +102,12 @@ function clubBook(l: League): InterviewBook[string] | null {
   return book;
 }
 
-function clearScout(l: League) {
+const clubScouts = (l: League, club: string) =>
+  l.staff.filter((s) => s.clubId === club && s.role === "Scout");
+
+function clearScout(l: League, club: string) {
+  if (club !== l.user)
+    return clubScouts(l, club).sort((a, b) => b.rating - a.rating || a.id.localeCompare(b.id))[0];
   return scoutsFor(l)
     .filter(
       (s) => !l.worldWatch?.some((w) => w.scout === s.id && !w.completed && activeWatch(l, w)),
@@ -108,30 +115,52 @@ function clearScout(l: League) {
     .sort((a, b) => b.rating - a.rating || a.id.localeCompare(b.id))[0];
 }
 
-function savedLooks(l: League, id: string, clubScouts: ReadonlySet<string>) {
-  return Object.entries(l.scouting.views?.[id] ?? {}).flatMap(([scout, view]) =>
-    clubScouts.has(scout) &&
-    validDate(view[0]) &&
-    view[0] <= l.date &&
-    daysBetween(view[0], l.date) <= 180 &&
-    Number.isSafeInteger(view[5]) &&
-    view[5] > 0 &&
-    Number.isFinite(view[2]) &&
-    Number.isFinite(view[3]) &&
-    Number.isFinite(view[7]) &&
-    view[7] > 0
-      ? [view]
-      : [],
+const scoutIds = (l: League, club: string) => new Set(clubScouts(l, club).map((s) => s.id));
+
+function savedLooks(l: League, id: string, club: string, ownScouts: ReadonlySet<string>) {
+  const department =
+    l.draftVisits?.year === l.season + 1 ? l.draftVisits.clubs[club]?.players[id] : undefined;
+  const candidates =
+    club === l.user
+      ? Object.entries(l.scouting.views?.[id] ?? {}).flatMap(([scout, view]) =>
+          ownScouts.has(scout) ? [view] : [],
+        )
+      : department
+        ? [department]
+        : [];
+  return candidates.filter(
+    (view) =>
+      validDate(view[0]) &&
+      view[0] <= l.date &&
+      daysBetween(view[0], l.date) <= 180 &&
+      Number.isSafeInteger(view[5]) &&
+      view[5] > 0 &&
+      Number.isFinite(view[2]) &&
+      Number.isFinite(view[3]) &&
+      Number.isFinite(view[7]) &&
+      view[7] > 0,
   );
 }
 
-const scoutIds = (l: League) =>
-  new Set(l.staff.filter((s) => s.clubId === l.user && s.role === "Scout").map((s) => s.id));
+/** Each newly filed interview uses one visit on the next scouting date. */
+export function draftInterviewReservations(l: League) {
+  const reserved = new Map<string, string>();
+  const { opens, closes } = window(l.season + 1);
+  if (!l.draftInterviewBook || l.date <= opens || l.date > addDays(closes, 1)) return reserved;
+  for (const club of l.clubs) {
+    const previous = clubBook(l, club.id)?.reports.find((r) => r.visitDate === l.date);
+    if (!previous) continue;
+    const scouts = clubScouts(l, club.id);
+    const responsible = scouts.find((s) => s.id === previous.scoutId) ?? scouts[0];
+    if (responsible) reserved.set(club.id, responsible.id);
+  }
+  return reserved;
+}
 
-function interviewState(l: League) {
+function interviewState(l: League, club = l.user) {
   const year = l.season + 1;
   const dates = window(year);
-  const book = clubBook(l);
+  const book = clubBook(l, club);
   const current = book?.reports.filter((r) => r.year === year) ?? [];
   const remaining = Math.max(0, maxInterviews - current.length);
   const open =
@@ -140,7 +169,7 @@ function interviewState(l: League) {
     !l.draft?.made.length &&
     l.date >= dates.opens &&
     l.date <= dates.closes;
-  const scout = open ? clearScout(l) : undefined;
+  const scout = open ? clearScout(l, club) : undefined;
   const reason = !book
     ? "This club's interview record is damaged."
     : !open
@@ -188,8 +217,8 @@ export function draftInterviews(l: League) {
   };
 }
 
-function putBook(l: League, book: InterviewBook[string]): League {
-  return { ...l, draftInterviewBook: { ...l.draftInterviewBook, [l.user]: book } };
+function putBook(l: League, book: InterviewBook[string], club = l.user): League {
+  return { ...l, draftInterviewBook: { ...l.draftInterviewBook, [club]: book } };
 }
 
 export function setDraftInterviewMode(l: League, mode: Mode): League {
@@ -224,10 +253,12 @@ function finishInterview(
   year: number,
   topic: Topic,
   mode: Mode,
+  club = l.user,
 ) {
-  const book = clubBook(l);
+  const book = clubBook(l, club);
   if (!book) throw Error("This club's interview record is damaged.");
-  const views = savedLooks(l, player.id, scoutIds(l));
+  const views = savedLooks(l, player.id, club, scoutIds(l, club));
+  const looks = views.reduce((n, view) => n + view[5], 0);
   const dates =
     player.appearances && validAppearances(player.appearances, l.season, l.date)
       ? player.appearances.reduce((n, row) => n + (row[0] === l.season ? row[3].length : 0), 0)
@@ -247,9 +278,7 @@ function finishInterview(
         .join(", ") + ". Game and scouting coverage does not establish character."
     : "No independent observations to compare with this interview.";
   const confidence =
-    !player.real && views.length >= 2 && skillOf(l, scout, [viewing(player)]) >= 75
-      ? "Moderate"
-      : "Low";
+    !player.real && looks >= 2 && skillOf(l, scout, [viewing(player)]) >= 75 ? "Moderate" : "Low";
   const report: Interview = {
     playerId: player.id,
     year,
@@ -258,13 +287,18 @@ function finishInterview(
     topic,
     mode,
     note,
+    visitDate: addDays(l.date, 1),
     evidence,
     confidence,
   };
-  return putBook(l, {
-    ...book,
-    reports: [...book.reports.filter((r) => r.year >= year - 1), report],
-  });
+  return putBook(
+    l,
+    {
+      ...book,
+      reports: [...book.reports.filter((r) => r.year >= year - 1), report],
+    },
+    club,
+  );
 }
 
 export function conductDraftInterview(l: League, playerId: string, topic: Topic) {
@@ -278,28 +312,29 @@ export function conductDraftInterview(l: League, playerId: string, topic: Topic)
   return finishInterview(l, player, scout, year, topic, "manual");
 }
 
-function delegatedTarget(l: League, year: number, used: ReadonlySet<string>) {
-  const short = l.scouting.list
+function delegatedTarget(
+  l: League,
+  club: string,
+  order: string[],
+  field: Player[],
+  year: number,
+  used: ReadonlySet<string>,
+) {
+  const short = (club === l.user ? l.scouting.list : [])
     .map((id) => l.players[id])
     .find((p) => p && canInterview(l, p, used));
   if (short) return short;
-  const staff = scoutIds(l);
-  const watched = Object.values(l.players).flatMap((p) => {
-    if (!availableAtDraft(l, p)) return [];
-    const views = savedLooks(l, p.id, staff);
+  const staff = scoutIds(l, club);
+  const watched = field.flatMap((p) => {
+    const views = savedLooks(l, p.id, club, staff);
     if (!views.length) return [];
     // Only the club's filed watch estimates can order the staff fallback.
     const rating = views.reduce((n, v) => n + v[2] + 2 * v[3], 0) / views.length;
     return [{ p, rating }];
   });
-  const order =
-    l.draft?.order ??
-    standings(l)
-      .reverse()
-      .map((r) => r.clubId);
   const picks = l.picks.flatMap((pick) => {
     const position = order.indexOf(pick.original);
-    return pick.year === year && pick.owner === l.user && !pick.openingHold && position >= 0
+    return pick.year === year && pick.owner === club && !pick.openingHold && position >= 0
       ? [(pick.round - 1) * order.length + position]
       : [];
   });
@@ -313,14 +348,43 @@ function delegatedTarget(l: League, year: number, used: ReadonlySet<string>) {
 
 /** Daily calendar hook. Staff only start after the manual booking days. */
 export function draftInterviewDay(l: League) {
-  const dates = window(l.season + 1);
+  const year = l.season + 1;
+  const dates = window(year);
   if (l.date < addDays(dates.closes, 1 - maxInterviews) || l.date > dates.closes) return;
-  const { scout, year, current, reason, mode } = interviewState(l);
-  if (reason || !scout || mode !== "delegated") return;
-  const player = delegatedTarget(l, year, new Set(current.map((r) => r.playerId)));
-  if (!player) return;
+  const user = interviewState(l);
+  if (!user.open) return;
+  const cpuCovered =
+    !l.draft && rolling(l) && l.draftVisits?.year === year && l.draftVisits.date === l.date;
+  const order =
+    l.draft?.order ??
+    standings(l)
+      .reverse()
+      .map((r) => r.clubId);
+  const field = Object.values(l.players).filter((p) => availableAtDraft(l, p));
   const topics = Object.keys(draftInterviewQuestions) as Topic[];
-  const topic =
-    topics[hash(["interview-topic", l.config.seed, year, player.id].join("/")) % topics.length];
-  l.draftInterviewBook = finishInterview(l, player, scout, year, topic, mode).draftInterviewBook;
+  for (const club of l.clubs) {
+    const clubId = club.id;
+    const state = clubId === l.user ? user : cpuCovered ? interviewState(l, clubId) : null;
+    if (!state || state.reason || !state.scout || state.mode !== "delegated") continue;
+    const player = delegatedTarget(
+      l,
+      clubId,
+      order,
+      field,
+      year,
+      new Set(state.current.map((r) => r.playerId)),
+    );
+    if (!player) continue;
+    const index =
+      hash(["interview-topic", l.config.seed, year, player.id].join("/")) % topics.length;
+    l.draftInterviewBook = finishInterview(
+      l,
+      player,
+      state.scout,
+      year,
+      topics[index],
+      state.mode,
+      clubId,
+    ).draftInterviewBook;
+  }
 }
