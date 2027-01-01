@@ -33,6 +33,7 @@ export const tabsOf = {
   "Free agents": ["Available", "Everyone", "Offer sheets", "Waivers"],
   Draft: [
     "Overview",
+    "Rankings",
     "Prospects",
     "Shortlist",
     "Compare",
