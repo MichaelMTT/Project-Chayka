@@ -1,6 +1,8 @@
 import { positionSummary, milestones } from "../franchise/familiarity.mts";
 import { useEffect, useRef, useState } from "react";
-import { ageOf, shortDate } from "../franchise/core.mts";
+import { JUDGED } from "../franchise/growth.mts";
+import { fit } from "../franchise/lines.mts";
+import { ageOf, shortDate, overallAs } from "../franchise/core.mts";
 import { leadership } from "../franchise/leaders.mts";
 import { assignedMentor, mentorSkill, mentorSkillNames } from "../franchise/mentors.mts";
 import {
@@ -52,6 +54,7 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
   const currentMentor = assignedMentor(l, saved?.mentor);
   const [mentor, setMentor] = useState<string>();
   const slots = learningChoices(p);
+  const positionTarget = learning ?? saved?.learning?.slot ?? "";
   const candidates = mentorChoices(l, p);
   const advice = recommendedMentor(l, p);
   const held = currentMentor && !candidates.some(({ player }) => player.id === currentMentor.id);
@@ -130,7 +133,7 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
           <label className="fx-pick">
             <span>Second position</span>
             <select
-              value={learning ?? saved?.learning?.slot ?? ""}
+              value={positionTarget}
               onChange={(e) => setLearning(e.target.value as Position | "")}
             >
               <option value="">None</option>
@@ -140,10 +143,19 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
             </select>
           </label>
           <small className="fx-muted">
+            {positionTarget && (
+              <>
+                <b>
+                  {positionTarget} OVR {fit(p, positionTarget)} now ·{" "}
+                  {overallAs(p.ratings, positionTarget)} as an alternate at today's ratings.
+                </b>{" "}
+              </>
+            )}
             Keep the even-strength slot for at least half the game and record ice time. Only
             main-club regular-season games count. Learning starts at {milestones.learning} games,
-            practised at {milestones.practised} and alternate at {milestones.alternate}. Changing
-            positions resets progress.
+            practised at {milestones.practised} and alternate at {milestones.alternate}. Choose None
+            to stop training. Changing or clearing the target resets progress. A plan does not move
+            the player. Set the slot in Lines &amp; Systems and lock it to keep it.
           </small>
         </div>
       )}
@@ -280,8 +292,8 @@ export function Plans({ l }: { l: League }) {
   return (
     <>
       <p className="fx-muted">
-        Set where a young player should play and how much. After every ten games your staff compare
-        the plan with what happened.
+        Set a plan for players aged {JUDGED} or younger. Skaters without an alternate can train a
+        second position. Staff review usage every ten games.
       </p>
       {selected && (
         <Panel title={selected.p.name} className="fx-planform">
@@ -386,6 +398,58 @@ export function Plans({ l }: { l: League }) {
           },
         ]}
       />
+    </>
+  );
+}
+
+export function PositionTraining({ l, p }: { l: League; p: Player }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+  if (p.position === "G" || p.clubId !== l.user || p.status !== "club") return null;
+  const eligible = canPlan(l, p) || !!planOf(l, p);
+  function close() {
+    dialog.current?.close();
+    setOpen(false);
+  }
+  return (
+    <>
+      <button aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        Position training
+      </button>
+      {open && (
+        <dialog
+          className="lineup-presets"
+          ref={dialog}
+          aria-labelledby="training-title"
+          onKeyDown={(e) => e.stopPropagation()}
+          onCancel={close}
+          style={{ width: "min(42rem,94vw)" }}
+        >
+          <header>
+            <h2 id="training-title">{p.name} · Position training</h2>
+            <button onClick={close}>Close</button>
+          </header>
+          <div style={{ overflow: "auto", padding: "1rem" }}>
+            <p>{positionSummary(l, p).listed}</p>
+            {p.alternate ? (
+              <p>This skater already has a second position. Only one alternate is supported.</p>
+            ) : !eligible ? (
+              <p>
+                New development plans are available through age {JUDGED}. This player is{" "}
+                {ageOf(l, p)}.
+              </p>
+            ) : (
+              <>
+                <PlanNotes l={l} p={p} />
+                <PlanEditor l={l} p={p} close={close} />
+              </>
+            )}
+          </div>
+        </dialog>
+      )}
     </>
   );
 }

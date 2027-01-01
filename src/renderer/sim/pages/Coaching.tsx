@@ -1,3 +1,4 @@
+import { PositionTraining } from "../ui/Plans";
 import { trainingRole } from "../franchise/lines.mts";
 import { backText } from "../franchise/medical.mts";
 import { useMemo, useState } from "react";
@@ -156,7 +157,11 @@ export function Coaching({ l }: { l: League }) {
                 <Promised l={l} />
                 <SittingOut l={l} club={club} />
               </div>
-              {preview && <Spotlight l={l} p={preview} slot={slot} />}
+              {preview && (
+                <Spotlight l={l} p={preview} slot={slot}>
+                  {!l.level && <PositionTraining key={preview.id} l={l} p={preview} />}
+                </Spotlight>
+              )}
             </div>
           </>
         ) : (
