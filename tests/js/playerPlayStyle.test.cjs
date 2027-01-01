@@ -40,9 +40,9 @@ function fixture() {
 test("same-position recorded attempts distinguish shot, mixed and pass tendencies", () => {
   const { league, player, record } = fixture();
   for (const [attempts, passes, tendency] of [
-    [96, 504, "Shoots more often"],
+    [96, 504, "Higher shot share"],
     [65, 535, "Shot and pass mix"],
-    [28, 572, "Passes more often"],
+    [28, 572, "Higher pass share"],
   ]) {
     record(player, { attempts, passes });
     assert.deepEqual(playerPlayStyle(league, player.id), {
@@ -103,7 +103,7 @@ test("only own signed skaters have a skill profile; behavior stays fixed when pr
   own.ratings.passing = 83;
   const report = playerPlayStyle(league, own.id);
   assert.deepEqual(report.skills, { primary: "Shooting", secondary: "Playmaking" });
-  assert.equal(report.observed.tendency, "Passes more often");
+  assert.equal(report.observed.tendency, "Higher pass share");
   own.ratings.passing = 94;
   own.ratings.shooting = 78;
   assert.deepEqual(playerPlayStyle(league, own.id).skills, {
@@ -127,4 +127,13 @@ test("only own signed skaters have a skill profile; behavior stays fixed when pr
     },
   });
   assert.deepEqual(playerPlayStyle(league, own.id), { skills: null, observed: report.observed });
+});
+test("attempt mix describes share even when both absolute frequencies are lower", () => {
+  const { league, player, record } = fixture();
+  for (const line of Object.values(league.stats)) {
+    line.attempts = 30;
+    line.passes = 570;
+  }
+  record(player, { attempts: 20, passes: 180 });
+  assert.equal(playerPlayStyle(league, player.id).observed.tendency, "Higher shot share");
 });

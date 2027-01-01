@@ -84,9 +84,9 @@ export function playerPlayStyle(l: League, id: string) {
     peers: peers.length,
     tendency:
       difference > 0.02
-        ? "Shoots more often"
+        ? "Higher shot share"
         : difference < -0.02
-          ? "Passes more often"
+          ? "Higher pass share"
           : "Shot and pass mix",
     confidence: sample.games >= 20 && events >= 450 ? "Moderate" : "Low",
   } as const;
