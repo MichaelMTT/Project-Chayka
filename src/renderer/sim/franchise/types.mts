@@ -793,6 +793,8 @@ export type League = {
   pastOffers?: Record<string, PastOffer[]>;
   /** The user's trades, oldest first */
   pastTrades?: PastTrade[];
+  /** Frozen public production at the May review. Cleared at camp. */
+  prospectSpotlight?: import("./prospectWatch.mts").ProspectSpotlight;
   /** Private draft observations by club. Absent on pre-coverage careers. */
   draftVisits?: {
     year: number;

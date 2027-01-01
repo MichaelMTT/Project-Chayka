@@ -38,7 +38,12 @@ const Line = ({ l, r, n }: { l: League; r: Row; n: ReactNode }) => {
 export function DraftOverview({ l, of }: { l: League; of: ReturnType<typeof useBoard> }) {
   const { own, board, listButton } = of;
   if (!board.length) return <LastDraft l={l} />;
-  const first = board[0],
+  const story = l.prospectSpotlight;
+  const featured =
+    story && story.asOf <= l.date && story.draftYear === l.season + 1
+      ? board.find((r) => r.p.id === story.playerId && !r.p.real)
+      : undefined;
+  const first = featured ?? board[0],
     p = first.p,
     observed = savedOpinion(l, p.id),
     date = seasonDates(l.season).draft,
@@ -52,7 +57,13 @@ export function DraftOverview({ l, of }: { l: League; of: ReturnType<typeof useB
         l={l}
         p={p}
         clubId={l.user}
-        label={observed ? "Dated scouting report" : "Preliminary board ranking"}
+        label={
+          featured
+            ? "Prospect Watch"
+            : observed
+              ? "Dated scouting report"
+              : "Preliminary board ranking"
+        }
         title={
           <>
             <small>
@@ -63,10 +74,21 @@ export function DraftOverview({ l, of }: { l: League; of: ReturnType<typeof useB
         }
       >
         <p>
-          Age {ageOf(l, p)}. {first.n.team}, {first.n.league}.
+          {featured && story ? (
+            <>
+              No. {story.publicRank} in public production on {longDate(story.through)}.{" "}
+              {story.evidence[1].points} points in {story.evidence[1].games} games.
+            </>
+          ) : (
+            <>
+              Age {ageOf(l, p)}. {first.n.team}, {first.n.league}.
+            </>
+          )}
           {observed
             ? ` Scouting report from ${longDate(observed.date)}.`
-            : " Preliminary board ranking. Your scouts haven't filed a report yet."}
+            : featured
+              ? " No club report yet."
+              : " Preliminary board ranking. Your scouts haven't filed a report yet."}
         </p>
         <Figures
           rows={[
@@ -95,7 +117,7 @@ export function DraftOverview({ l, of }: { l: League; of: ReturnType<typeof useB
           className="fx-ranks"
           aria-label={own.length ? "Prospect Watchlist" : "Ranking"}
         >
-          {(own.length ? own : board.slice(1, 25)).map((r) => (
+          {(own.length ? own : board.filter((r) => r !== first).slice(0, 24)).map((r) => (
             <Line key={r.p.id} l={l} r={r} n={own.length ? r.mine : r.rank} />
           ))}
         </Fit>

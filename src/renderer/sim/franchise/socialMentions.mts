@@ -64,15 +64,22 @@ export function socialMentions(l: League) {
     );
   }
   for (const c of l.clubs) add(clubName(c), { kind: "club", id: c.id });
-  const navigable = (target: Target) => {
+  const navigable = (target: Target, postId?: string) => {
     if (target.kind === "club") return l.clubs.some((c) => c.id === target.id);
     const player = Object.hasOwn(l.players, target.id) ? l.players[target.id] : undefined;
-    return player && player.status !== "pool" && !isTryout(player.id);
+    const story = l.prospectSpotlight;
+    const featured =
+      story &&
+      story.playerId === target.id &&
+      story.asOf <= l.date &&
+      postId === "prospect-watch-" + story.draftYear + "-" + story.playerId;
+    return player && (player.status !== "pool" || featured) && !isTryout(player.id);
   };
   return (
     text: string,
     clubs: string[] = [],
     explicit: SocialMention[] = [],
+    postId?: string,
   ): { text: string; target?: Target }[] => {
     const aliases = new Map<string, Mention[]>();
     for (const c of l.clubs) {
@@ -96,7 +103,10 @@ export function socialMentions(l: League) {
       const next = explicit.find((m) => m.start >= start);
       if (next?.start === start) {
         if (start > offset) parts.push({ text: text.slice(offset, start) });
-        parts.push({ text: next.name, target: navigable(next.target) ? next.target : undefined });
+        parts.push({
+          text: next.name,
+          target: navigable(next.target, postId) ? next.target : undefined,
+        });
         offset = start + next.name.length;
         continue;
       }

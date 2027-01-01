@@ -22,7 +22,18 @@ async function load() {
   const x = Object.assign(
     {},
     ...(await Promise.all(
-      ["create", "season", "scouting", "scoutViews"].map((n) => at(`franchise/${n}.mts`)),
+      [
+        "create",
+        "season",
+        "scouting",
+        "scoutViews",
+        "storage",
+        "social",
+        "socialMentions",
+        "draftEligibility",
+        "cohorts",
+        "core",
+      ].map((n) => at(`franchise/${n}.mts`)),
     )),
   );
   const { createElement } = await import("react"),
@@ -47,6 +58,116 @@ function league(x) {
     .map((p) => p.id);
   return l;
 }
+
+test("a normal calendar step freezes one May story and camp clears it", async () => {
+  const x = await load(),
+    l = x.openCohorts(league(x));
+  l.season++;
+  l.date = l.season + 1 + "-05-14";
+  l.phase = "Playoffs";
+  l.world = { season: l.season, date: l.date, stats: {}, table: {} };
+  const pool = x
+    .prospects(l)
+    .filter((p) => p.id.startsWith("cohort-") && p.position !== "G")
+    .slice(0, 17);
+  assert.equal(pool.length, 17);
+  for (const [i, p] of pool.entries()) {
+    p.position = "C";
+    p.birth = l.season - 17 + "-01-01";
+    const goals = i ? 12 : 100;
+    p.appearances = [l.season - 1, l.season].map((s) => [
+      s,
+      "cju",
+      "HC Lipnik Vlci",
+      Array.from({ length: 45 }, (_, i) => 100 + i),
+      [goals, 0],
+    ]);
+    l.world.stats[p.id] = { season: l.season, team: "HC Lipnik Vlci", gp: 45, g: goals, a: 0 };
+  }
+  const step = async (day) => (await x.advance(day, { info: { id: day.engine } }, "day")).league;
+  const may = await step(l);
+  assert.equal(may.prospectSpotlight?.playerId, pool[0].id);
+  const next = await step(x.checkLeague(JSON.parse(JSON.stringify(may))));
+  assert.deepEqual(next.prospectSpotlight, may.prospectSpotlight);
+  next.phase = "Free agency";
+  next.date = x.addDays(x.seasonDates(next.season).camp, -1);
+  const camp = await step(next);
+  assert.equal(camp.season, l.season + 1);
+  assert.equal(camp.prospectSpotlight, undefined);
+});
+
+test("the public May feature survives reload without creating a private report or a second draft story", async () => {
+  const x = await load(),
+    l = x.openCohorts(league(x));
+  l.season++;
+  x.tab("Overview");
+  const p = x
+    .prospects(l)
+    .find(
+      (p) =>
+        p.id.startsWith("cohort-") &&
+        x.firstDraft(p.birth) === l.season + 1 &&
+        !p.real &&
+        p.position !== "G",
+    );
+  l.date = l.season + 1 + "-05-15";
+  delete l.scouting.views?.[p.id];
+  l.scouting.knowledge[p.id] = 0;
+  const before = JSON.parse(JSON.stringify(l));
+  const story = (l.prospectSpotlight = {
+    playerId: p.id,
+    draftYear: l.season + 1,
+    publicRank: 1,
+    asOf: l.date,
+    through: l.date,
+    evidence: [l.season - 1, l.season].map((season) => ({
+      season,
+      league: "cju",
+      games: 45,
+      points: 83,
+      peers: 16,
+      percentile: 100,
+    })),
+  });
+  const posts = (day) => x.feed(day).filter((d) => d.id.startsWith("prospect-watch-"));
+  assert.deepEqual(posts(x.checkLeague(before)), []);
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.equal(posts(saved).length, 1);
+  assert.deepEqual(posts(saved), posts(l));
+  const [post] = posts(saved);
+  assert.equal(post.playerId, p.id);
+  const mentions = x.socialMentions(saved);
+  const links = (id) =>
+    mentions(post.text, post.clubs, post.mentions, id).filter(
+      (part) => part.target?.kind === "player",
+    );
+  assert.deepEqual(
+    links(post.id).map((part) => part.target.id),
+    [p.id],
+  );
+  assert.deepEqual(links("another-post"), []);
+  assert.match(posts(saved)[0].text, /83 points in 45 games/);
+  assert.match(x.page(saved), /No club report yet/);
+  assert.equal(saved.scouting.knowledge[p.id], 0);
+  assert.throws(
+    () => x.checkLeague({ ...l, prospectSpotlight: { ...story, asOf: "2099-05-15" } }),
+    /public prospect story/,
+  );
+  l.scouting.knowledge[p.id] = 80;
+  x.watch(l, p, "local", 90, 80);
+  assert.match(x.page(l), /Scouting report from/);
+  assert.deepEqual(posts(l), posts(saved));
+  l.date = x.seasonDates(l.season).draft;
+  p.appearances = story.evidence.map((e) => [
+    e.season,
+    e.league,
+    "HC Lipnik Vlci",
+    Array.from({ length: 45 }, (_, i) => 100 + i),
+    [40, 43],
+  ]);
+  p.drafted = { year: l.season + 1, clubId: l.user, round: 1, overall: 1 };
+  assert.ok(!x.feed(l).some((d) => d.id.startsWith("draft-watch-") && d.playerId === p.id));
+});
 
 test("a whole draft can be done on the draft page", async () => {
   const x = await load();

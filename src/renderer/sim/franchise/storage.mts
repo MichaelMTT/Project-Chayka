@@ -1,5 +1,5 @@
 import { validAppearances } from "./appearances.mts";
-import { draftYear } from "./draftEligibility.mts";
+import { draftYear, firstDraft } from "./draftEligibility.mts";
 import { validWatch } from "./worldWatch.mts";
 import { validDatabase } from "./database.mts";
 import { validHistory } from "./transactions.mts";
@@ -571,6 +571,46 @@ export function checkLeague(v: unknown): League {
       )
     )
       fail("A player's overlapping injuries are damaged.");
+  }
+  const story = l.prospectSpotlight;
+  if (story !== undefined) {
+    const player = story && l.players[story.playerId];
+    if (
+      !player ||
+      player.real ||
+      player.estimatedBirth ||
+      player.id !== story.playerId ||
+      !player.id.startsWith("cohort-" + story.draftYear + "-") ||
+      player.worldOrigin ||
+      !validDate(story.through) ||
+      story.through > story.asOf ||
+      story.through < l.season + "-07-01" ||
+      player.position === "G" ||
+      firstDraft(player.birth) !== story.draftYear ||
+      story.draftYear !== l.season + 1 ||
+      story.asOf !== story.draftYear + "-05-15" ||
+      story.asOf > l.date ||
+      story.publicRank !== 1 ||
+      !Array.isArray(story.evidence) ||
+      story.evidence.length !== 2 ||
+      story.evidence.some(
+        (line, i) =>
+          !line ||
+          line.season !== l.season - 1 + i ||
+          typeof line.league !== "string" ||
+          !line.league.trim() ||
+          !Number.isSafeInteger(line.games) ||
+          line.games < 24 ||
+          !Number.isSafeInteger(line.points) ||
+          line.points < 1 ||
+          !Number.isSafeInteger(line.peers) ||
+          line.peers < 12 ||
+          !Number.isFinite(line.percentile) ||
+          line.percentile < 98 ||
+          line.percentile > 100,
+      )
+    )
+      fail("The public prospect story is damaged.");
   }
   const visits = l.draftVisits;
   if (
