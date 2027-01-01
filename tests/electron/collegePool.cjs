@@ -1,4 +1,4 @@
-// electron tests/electron/collegePool.cjs ASSETS RELEASE_HTML [CANDIDATE_HTML [--fresh]]
+// electron tests/electron/collegePool.cjs ASSETS RELEASE_HTML [CANDIDATE_HTML [--fresh|--rights]]
 const { app, BrowserWindow, ipcMain } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -178,6 +178,95 @@ async function main() {
     `);
     return identities;
   };
+  if (process.argv[5] === "--rights") {
+    await start(candidate);
+    const own = await run(
+      `const l=await savedCareer(); const name=Object.values(l.players).find(p=>p.clubId===l.user&&p.contract&&p.status==="club"&&p.position!=="G").name; const input=document.querySelector('.quick [aria-label="Find a player or team"]'); fill(input,name); const hit=await until(()=>[...document.querySelectorAll(".quick section button")].find(b=>b.querySelector("strong")?.textContent===name),"signed player");hit.click();const page=await until(()=>document.querySelector(".fx-playerpage .fx-skills"),"contracted skills");return page.closest(".fx-playerpage").querySelector(".fx-ring b").innerText;`,
+    );
+    assert.match(own, /^[0-9]+$/);
+    await run(
+      'await press("Back",document.querySelector(".fx-playerpage"));await until(()=>!document.querySelector(".fx-playerpage"),"back from signed control");',
+    );
+    const snapshot = () =>
+      run(`
+      const name="Caleb Malhotra";
+      const input=document.querySelector('.quick [aria-label="Find a player or team"]');
+      fill(input,name);
+      const hit=await until(()=>[...document.querySelectorAll(".quick section button")].find(b=>b.querySelector("strong")?.textContent===name),name+" global search");
+      const search=hit.innerText;
+      hit.click();
+      const profile=await until(()=>document.querySelector(".fx-playerpage"),"profile");
+      await new Promise(r=>setTimeout(r,300));
+      const page=profile.innerText, ring=profile.querySelector(".fx-ring")?.outerHTML;
+      await press("Statistics",profile);
+      await until(()=>!profile.querySelector(".fx-about"),"stats");
+      const stats=profile.innerText;
+      await press("Propose a trade",profile);
+      const row=await until(()=>[...document.querySelectorAll(".trade-piece")].find(r=>r.innerText.includes(name)),"trade row");
+      const trade=row.innerText;
+      const sidebar=(await until(()=>document.querySelector('.fx-spot[aria-label="Card of Caleb Malhotra"]'),"rights sidebar")).innerText;
+      row.querySelector("[aria-haspopup=dialog]").click();
+      const detail=await until(()=>document.querySelector(".trade-player-info"),"trade details");
+      return {search, page, ring, stats, trade, sidebar, detail:detail.innerText};
+    `);
+    const replace = async (rating, looks) => {
+      await run(`
+        const l=await savedCareer(),p=Object.values(l.players).find(p=>p.name==="Caleb Malhotra");
+        if(p.status!=="rights"||p.clubId===l.user||p.contract)throw Error("Expected another team's unsigned prospect");
+        for(const k of Object.keys(p.ratings))p.ratings[k]=${rating};
+        p.potential=${rating};
+        if(${looks}){
+          l.scouting.knowledge[p.id]=90;
+          (l.scouting.views??={})[p.id]={local:[l.date,l.date,68,83,0,${looks},90,90]};
+        }
+        await new Promise((resolve,reject)=>{
+          const open=indexedDB.open("project-chayka");
+          open.onerror=()=>reject(open.error);
+          open.onsuccess=()=>{
+            const db=open.result,tx=db.transaction("careers","readwrite");
+            tx.objectStore("careers").put(l);
+            tx.oncomplete=()=>{db.close();resolve()};
+            tx.onabort=()=>reject(tx.error);
+          };
+        });
+      `);
+      await load(candidate);
+      await run(
+        'await press("Continue");await until(()=>document.querySelector(".quick"),"career after reload")',
+      );
+    };
+    const unknown = await snapshot();
+    assert.ok(
+      unknown.search.endsWith("?") &&
+        unknown.page.includes("No scouting report.") &&
+        unknown.trade.includes("?") &&
+        unknown.detail.includes("Potential ?"),
+    );
+    await replace(95, 0);
+    assert.deepEqual(await snapshot(), unknown);
+    for (const [count, expected] of [
+      [1, "C"],
+      [2, "65-71"],
+      [3, "~68"],
+    ]) {
+      await replace(59, count);
+      const a = await snapshot();
+      assert.ok(
+        a.search.endsWith(expected) &&
+          a.trade.includes(expected) &&
+          a.detail.includes("OVR " + expected) &&
+          a.sidebar.includes(expected) &&
+          a.ring.includes(expected),
+        JSON.stringify(a),
+      );
+      await replace(95, count);
+      assert.deepEqual(await snapshot(), a);
+    }
+    console.log(
+      "Passed unsigned rights search, profile, stats and trade comparison at four knowledge levels",
+    );
+    return;
+  }
   if (fresh) {
     assert.ok(candidate, "--fresh requires a candidate build");
     await start(candidate);

@@ -1,3 +1,4 @@
+import { rightsKnowledge, unsignedRights } from "./franchise/viewerKnowledge.mts";
 import { draftLabel } from "./franchise/draftEligibility.mts";
 import { restorePanels } from "./ui/tableHistory.mts";
 import { WorldSearch } from "./ui/WorldSearch";
@@ -633,7 +634,11 @@ function Finder({ l, level }: { l: League; level: Level }) {
                           ? "Free agent"
                           : "No team"}
                   </span>
-                  {p.status !== "pool" && <Rating v={overall(p)} />}
+                  {unsignedRights(p) ? (
+                    <span aria-label="Scouting estimate">{rightsKnowledge(l, p)?.label}</span>
+                  ) : (
+                    p.status !== "pool" && <Rating v={overall(p)} />
+                  )}
                 </button>
               ))
             : null}

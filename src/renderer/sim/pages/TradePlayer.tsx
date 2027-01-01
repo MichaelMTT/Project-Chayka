@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { ageOf, clubName, clubOf, hit, money, overall } from "../franchise/core.mts";
 import { listedPositions } from "../franchise/positions.mts";
 import { roleAt } from "../franchise/tradeRole.mts";
+import { rightsKnowledge } from "../franchise/viewerKnowledge.mts";
 import type { TradeFit } from "../franchise/tradeFit.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Radar, Badge } from "../ui/PlayerCard";
@@ -32,12 +33,13 @@ export function TradePlayer({
   l: League;
   p: Player;
   to: string;
-  fit: TradeFit;
+  fit: TradeFit | null;
   origin: HTMLButtonElement;
   close: () => void;
   openProfile: (detail: number) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const knowledge = rightsKnowledge(l, p);
   useLayoutEffect(() => {
     const d = dialog.current!;
     d.showModal();
@@ -63,10 +65,11 @@ export function TradePlayer({
         <button onClick={close}>Close</button>
       </div>
       <div className="trade-profile-body">
-        <Radar p={p} />
+        {!knowledge && <Radar p={p} />}
         <div>
           <b>
-            {listedPositions(p)} · Age {ageOf(l, p)} · {overall(p)} OVR
+            {listedPositions(p)} · Age {ageOf(l, p)} ·{" "}
+            {knowledge ? `Scouted OVR ${knowledge.label}` : `${overall(p)} OVR`}
           </b>
           <p>
             {p.contract
@@ -77,25 +80,35 @@ export function TradePlayer({
               : "Unsigned rights"}
           </p>
           <p>{tradeStats(l, p) || "No games recorded this season"}</p>
-          <h3>
-            Fit with {clubName(clubOf(l, to))} · {fit.label}
-          </h3>
-          <p>
-            {roleAt(l, p, to).text} by overall · {fit.need}
-          </p>
-          {fit.signals.map((s) => (
-            <p key={s.metric}>
-              <b>{s.source === "Team tactics" ? "Team system: " : "Observed usage: "}</b>
-              {s.reason}
-              <br />
-              {s.metric} · {s.playerRate.toFixed(1)} vs {s.leagueRate.toFixed(1)} league average
+          {knowledge && (
+            <p>
+              Potential {knowledge.peak} · {knowledge.confidence}
+              {knowledge.date && " - " + knowledge.date}
             </p>
-          ))}
-          <p>
-            {fit.explanation}{" "}
-            {fit.signals.length > 0 && fit.confidence + " confidence · " + fit.games + " GP."}
-          </p>
-          <p className="fx-muted">This comparison does not affect trade value.</p>
+          )}
+          {!knowledge && fit && (
+            <>
+              <h3>
+                Fit with {clubName(clubOf(l, to))} · {fit.label}
+              </h3>
+              <p>
+                {roleAt(l, p, to).text} by overall · {fit.need}
+              </p>
+              {fit.signals.map((s) => (
+                <p key={s.metric}>
+                  <b>{s.source === "Team tactics" ? "Team system: " : "Observed usage: "}</b>
+                  {s.reason}
+                  <br />
+                  {s.metric} · {s.playerRate.toFixed(1)} vs {s.leagueRate.toFixed(1)} league average
+                </p>
+              ))}
+              <p>
+                {fit.explanation}{" "}
+                {fit.signals.length > 0 && fit.confidence + " confidence · " + fit.games + " GP."}
+              </p>
+              <p className="fx-muted">This comparison does not affect trade value.</p>
+            </>
+          )}
           <button
             onClick={(event) => {
               dialog.current?.close();

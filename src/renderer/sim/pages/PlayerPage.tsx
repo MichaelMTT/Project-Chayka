@@ -86,7 +86,7 @@ export function PlayerPage({
 }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   const pool = p.status === "pool";
-  const { seen, now, ceiling, peak, confidence } = known(l, p);
+  const { seen, now, ceiling, peak, confidence, rights } = known(l, p);
   const drafted = p.drafted?.clubId === l.user ? l.scouting.drafted?.[p.id] : undefined;
   const mine = p.clubId === l.user;
   const offers = (mine || seekingNhl(p)) && !pool;
@@ -159,15 +159,17 @@ export function PlayerPage({
   // Transaction history remains available after retirement and before signing.
   const signed = p.status === "club" || p.status === "minors";
   const [tab, show] = useState<(typeof views)[number] | "Development" | "Transactions">(first);
-  const eligibleReport = developmentEligible(l, p);
+  const eligibleReport = !rights && developmentEligible(l, p);
   const view =
     tab === "Development"
       ? eligibleReport
         ? tab
         : "Overview"
-      : pool && tab !== "Transactions"
+      : rights && (tab === "Abilities" || tab === "Personality")
         ? "Overview"
-        : tab;
+        : pool && tab !== "Transactions"
+          ? "Overview"
+          : tab;
   const showBio = view === "Overview" || view === "Personality";
   const photo = useHasFace(l, p);
   const team = playingTeam(l, p);
@@ -205,6 +207,7 @@ export function PlayerPage({
   const strip = (
     [
       ["Potential", ceiling],
+      ["Last report", rights?.date],
       ["Scouted", seen && `${seen.known}%`],
       ["Confidence", confidence],
       [
@@ -240,7 +243,7 @@ export function PlayerPage({
     ] as [string, ReactNode][]
   ).filter(([, v]) => v);
   const facts: [string, string][] = pool ? [] : [["Contract", dealText(l, p)]];
-  if (!pool && !goalie) {
+  if (!rights && !pool && !goalie) {
     const position = positionSummary(l, p);
     facts.push(["Positions", position.listed]);
     if (position.progress) facts.push(["Training", position.progress]);
@@ -316,10 +319,10 @@ export function PlayerPage({
       "Suspension",
       `${p.suspension.reason}, ${p.suspension.games} game${p.suspension.games > 1 ? "s" : ""} left`,
     ]);
-  const chart = [...p.growth, { season: l.season + 0.5, overall: overall(p) }];
-  const [projectedLow, projectedHigh] = peak,
-    open = projectedHigh > overall(p),
-    expected = pool ? [] : peakYears(l, p);
+  const chart = rights ? [] : [...p.growth, { season: l.season + 0.5, overall: overall(p) }];
+  const [projectedLow, projectedHigh] = peak ?? [0, 0],
+    open = !rights && projectedHigh > overall(p),
+    expected = pool || rights ? [] : peakYears(l, p);
   const low = Math.min(...chart.map((g) => g.overall)) - 3,
     high =
       Math.max(
@@ -407,7 +410,13 @@ export function PlayerPage({
         <Tabs
           label="Player"
           list={[
-            ...(pool ? views.slice(0, 1) : signed ? views : views.slice(0, 3)),
+            ...(pool
+              ? views.slice(0, 1)
+              : rights
+                ? views.slice(0, 2)
+                : signed
+                  ? views
+                  : views.slice(0, 3)),
             ...(eligibleReport ? ["Development" as const] : []),
             "Transactions" as const,
           ]}
@@ -459,7 +468,11 @@ export function PlayerPage({
               ))}
             </dl>
           </div>
-          <Ring value={seen ? (seen.now[0] + seen.now[1]) / 2 : overall(p)} text={now} />
+          {rights ? (
+            <Ring value={0} text={now} label="Estimate" />
+          ) : (
+            <Ring value={seen ? (seen.now[0] + seen.now[1]) / 2 : overall(p)} text={now} />
+          )}
         </div>
         <dl className="fx-card-facts">
           {strip.map(([k, v]) => (
@@ -566,7 +579,13 @@ export function PlayerPage({
                 title={pool ? "Beside the prospects ranked around them" : "Ratings"}
                 className={pool ? undefined : goalie ? undefined : "fx-ratingbox fx-double"}
               >
-                {pool ? (
+                {rights ? (
+                  <Empty>
+                    {rights.date
+                      ? "Scouting estimates only. Individual skills unavailable."
+                      : "No scouting report."}
+                  </Empty>
+                ) : pool ? (
                   <Peers l={l} p={p} />
                 ) : (
                   <div className="fx-ratings">
@@ -625,7 +644,7 @@ export function PlayerPage({
         )}
         {!pool && (view === "Overview" || view === "Statistics") && (
           <div className="fx-grid fx-flowcols fx-numbers">
-            {view === "Statistics" && (
+            {!rights && view === "Statistics" && (
               <Panel title="Development" className="fx-devbox">
                 <svg
                   viewBox={`0 -24 ${plotWidth + 60} 158`}
@@ -707,7 +726,7 @@ export function PlayerPage({
                 </svg>
               </Panel>
             )}
-            {view === "Statistics" && (l.scouting.peaks?.[p.id] || drafted) && (
+            {!rights && view === "Statistics" && (l.scouting.peaks?.[p.id] || drafted) && (
               <Panel title="Staff estimates" className="fx-peakbox">
                 <PeakList l={l} p={p} />
               </Panel>

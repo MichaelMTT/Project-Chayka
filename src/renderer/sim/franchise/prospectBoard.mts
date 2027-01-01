@@ -3,32 +3,14 @@ import { D1, D3 } from "./collegeData.mts";
 import { draftYear, eligibilityFor } from "./draftEligibility.mts";
 import { numbersOf } from "./prospectNumbers.mts";
 import { rankProspects, type ProspectInput, type ProspectRank } from "./prospectRanks.mts";
-import { publicProduction, validDate } from "./publicProspects.mts";
-import { combineViews, newestView } from "./scoutViews.mts";
-import { boardScore, TELLS } from "./scouting.mts";
+import { publicProduction } from "./publicProspects.mts";
+import { savedOpinion } from "./viewerKnowledge.mts";
+import { boardScore } from "./scouting.mts";
 
-// Never fall back to a synthetic unseen estimate or mix pro reports into
-// draft observations. Retain the opinions of scouts who have since left.
 function opinion(l: League, id: string) {
-  const views = Object.fromEntries(
-    Object.entries(l.scouting.views?.[id] ?? {}).filter(
-      ([key, v]) =>
-        !key.startsWith("pro:") &&
-        Array.isArray(v) &&
-        validDate(v[0]) &&
-        v[0] <= l.date &&
-        v[5] > 0 &&
-        v[7] > 0,
-    ),
-  );
-  const date = newestView(views);
-  if (!date) return;
-  const coverage = Math.min(
-    l.scouting.knowledge[id] ?? 0,
-    Math.max(...Object.values(views).map((v) => v[7])),
-  );
-  if (!(coverage > 0 && coverage <= 100)) return;
-  const v = combineViews(l, views, date, coverage, Math.round(coverage) >= TELLS);
+  const observation = savedOpinion(l, id);
+  if (!observation) return;
+  const { date, coverage, v } = observation;
   return {
     observedOn: date,
     observedKnowledge: coverage,

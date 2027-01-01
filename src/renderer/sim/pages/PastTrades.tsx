@@ -1,3 +1,4 @@
+import { rightsKnowledge } from "../franchise/viewerKnowledge.mts";
 import { tradeLinks } from "../franchise/tradeTree.mts";
 import "./TradeTree.css";
 import { clubTradeReports } from "../franchise/clubHistory.mts";
@@ -210,7 +211,8 @@ function Side({
     if (p.status === "retired") return "Retired";
     return (
       <>
-        {overall(p)} overall, {p.clubId ? clubOf(l, p.clubId).short : "free agent"}
+        {rightsKnowledge(l, p)?.label ?? overall(p)} overall,{" "}
+        {p.clubId ? clubOf(l, p.clubId).short : "free agent"}
       </>
     );
   };
@@ -235,8 +237,8 @@ function Side({
                   <Person l={l} id={x.id} name={x.name} />
                 </td>
                 <td data-text>
-                  {x.overall} overall, age {x.age}
-                  {x.range && `, expected peak ${x.range[0]}–${x.range[1]}`}
+                  {x.salary != null ? `${x.overall} overall, ` : ""}age {x.age}
+                  {x.salary != null && x.range && `, expected peak ${x.range[0]}–${x.range[1]}`}
                   <br />
                   <span className="fx-muted">
                     {x.salary
