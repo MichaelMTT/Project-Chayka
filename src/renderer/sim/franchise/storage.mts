@@ -1,3 +1,4 @@
+import { validDomestic } from "./domesticSelection.mts";
 import { validAppearances } from "./appearances.mts";
 import { draftYear, firstDraft } from "./draftEligibility.mts";
 import { validWatch } from "./worldWatch.mts";
@@ -553,6 +554,7 @@ export function checkLeague(v: unknown): League {
   )
     fail("A development plan is damaged.");
   for (const p of Object.values(l.players)) {
+    if (p && !validDomestic(l, p)) fail("Domestic player history is damaged.");
     if (!validAppearances(p?.appearances, l.season, l.date)) fail("Dated appearances are damaged.");
     const injury = p?.injury;
     if (!injury || injury.overlapping === undefined) continue;

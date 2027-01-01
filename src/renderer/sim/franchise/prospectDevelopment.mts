@@ -1,3 +1,4 @@
+import { domesticPlace, domesticMinutes, selectionNote } from "./domesticSelection.mts";
 import { campus } from "./collegePath.mts";
 import { collegeFull } from "./collegeSeason.mts";
 import { recordedLine, validAppearances } from "./appearances.mts";
@@ -116,12 +117,15 @@ export function developmentSeasons(l: League, p: Player) {
   }
   // A dated stint survives signing or a change of school. Never infer games
   // from the current roster or treat a legacy date-only line as zero scoring.
-  if (p.collegePath && validAppearances(p.appearances, l.season, l.date)) {
+  if ((p.collegePath || p.domestic) && validAppearances(p.appearances, l.season, l.date)) {
     const goalie = p.position === "G";
-    for (const [season, league, , days, box] of p.appearances ?? []) {
+    for (const [season, league, team, days, box] of p.appearances ?? []) {
+      const minutes = domesticMinutes(p, season, league, team);
       if (
-        (league !== "NCAA" && league !== "NCAA D3") ||
-        !collegeFull(l, league) ||
+        (minutes === undefined &&
+          (!p.collegePath ||
+            (league !== "NCAA" && league !== "NCAA D3") ||
+            !collegeFull(l, league))) ||
         !box ||
         box.length !== (goalie ? 5 : 2)
       )
@@ -132,7 +136,7 @@ export function developmentSeasons(l: League, p: Player) {
           season,
           league,
           gp: 0,
-          minutes: null,
+          minutes: minutes ?? null,
           points: goalie ? null : 0,
           shots: goalie ? 0 : null,
           against: goalie ? 0 : null,
@@ -177,6 +181,7 @@ export function prospectDevelopment(
   const team = playingTeam(l, p),
     school = !team ? campus(l, p) : undefined,
     listing = !team && !school ? resolve(p) : null;
+  const local = !team && !school && !listing && p.domestic ? domesticPlace(l, p) : undefined;
   const assignment = team
     ? {
         club: (team.city + " " + team.nickname).trim(),
@@ -187,9 +192,14 @@ export function prospectDevelopment(
       ? { club: school.team, league: school.league, origin: "Simulated college" }
       : listing
         ? { ...listing, origin: "Linked local listing" }
-        : null;
+        : local
+          ? { club: local.team, league: local.league, origin: "Simulated club selection" }
+          : null;
   const rows = developmentSeasons(l, p);
-  if (listing?.line?.gp) {
+  if (
+    listing?.line?.gp &&
+    !rows.some((r) => r.season === listing.line?.season && r.league === listing.league)
+  ) {
     const s = listing.line,
       shots = goalie && s.sa ? s.sa : null,
       against = shots && s.ga != null && s.ga >= 0 && s.ga <= shots ? s.ga : null;
@@ -208,7 +218,8 @@ export function prospectDevelopment(
     rows.find((s) => s.season === l.season && s.league === assignment?.league) ??
     rows.find(
       (s) =>
-        s.season === l.season && (!assignment || (s.league !== "NCAA" && s.league !== "NCAA D3")),
+        s.season === l.season &&
+        (!assignment || (!p.domestic && s.league !== "NCAA" && s.league !== "NCAA D3")),
     );
   const prior = rows.find((s) => s.season === l.season - 1 && s.league === current?.league);
   const enough = (s: DevelopmentSeason) =>
@@ -284,6 +295,7 @@ export function prospectDevelopment(
   return {
     age,
     assignment,
+    selection: local ? selectionNote(l, p) : undefined,
     listing,
     holder: holder ? clubName(holder) : null,
     deadline,
