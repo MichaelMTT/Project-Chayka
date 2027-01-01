@@ -12,7 +12,7 @@ export const collegeDates = (season: number) =>
 export const collegeFull = (l: League) => !l.database || l.database[division] === "full";
 export function campusLine(l: League, p: Player) {
   const home = campus(l, p);
-  if (!home || !collegeFull(l)) return;
+  if (home?.league !== "NCAA" || !collegeFull(l)) return;
   return recordedLine(p, l.season, home.league, home.team, String(home.school));
 }
 export function campusSummary(l: League, p: Player) {

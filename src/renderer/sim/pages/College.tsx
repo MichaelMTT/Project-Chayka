@@ -135,7 +135,7 @@ export function College({
         : x;
     });
   });
-  const active = !d3 && l.realCompetitions && l.config.nhlRules && l.season >= 2027;
+  const active = l.realCompetitions && l.config.nhlRules && l.season >= 2027;
   const [archive, showArchive] = useState(!!initial);
   const [schools, toggle] = useState(false),
     [query, search] = useState(""),
@@ -144,7 +144,7 @@ export function College({
     [follow, setFollow] = useState<string[]>([]),
     [only, setOnly] = useState(false);
   const teams = new Map(pool.map((p) => [String(p.school), p.team]));
-  const prospects = active ? collegeProspects(l) : [];
+  const prospects = active ? collegeProspects(l, d3 ? "NCAA D3" : "NCAA") : [];
   if (active && !archive) {
     const current = prospects.filter(
       ({ player, team: name, school: id }) =>
@@ -161,7 +161,7 @@ export function College({
         <div className="fx-actions">
           <button onClick={() => openDirectory()}>Hockey World</button>
           <h2>
-            NCAA Division I · {l.season}–{String(l.season + 1).slice(-2)}
+            NCAA Division {d3 ? "III" : "I"} · {l.season}–{String(l.season + 1).slice(-2)}
           </h2>
           <button
             onClick={() => {
@@ -231,9 +231,12 @@ export function College({
                     : "Undrafted prospect"}
               </p>
               <p>
-                {collegeFull(l)
-                  ? (campusSummary(l, selected.player) ?? "No recorded college games this season.")
-                  : "College game tracking is off in this database."}
+                {d3
+                  ? "Division III games are not simulated."
+                  : collegeFull(l)
+                    ? (campusSummary(l, selected.player) ??
+                      "No recorded college games this season.")
+                    : "College game tracking is off in this database."}
               </p>
               <button onClick={() => openPlayer(selected.player.id)}>Open career profile</button>
               <Assign key={selected.player.id} l={l} t={proTarget(l, selected.player)} />
