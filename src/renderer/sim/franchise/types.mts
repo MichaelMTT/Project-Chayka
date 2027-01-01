@@ -841,6 +841,7 @@ export type League = {
     text: string;
     clubs: string[];
     participants?: { id: string; name: string }[];
+    asset?: import("./transactions.mts").ReceiptAsset;
   }[];
   /** Oldest first. Only populated when a new receipt displaces an existing one. */
   earlierMoves?: League["moves"];
