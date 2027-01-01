@@ -1,0 +1,232 @@
+{
+  "issue": 169,
+  "engine": {
+    "id": "blue-line-live",
+    "version": "0.35.0"
+  },
+  "lineup": "tests/js/replayLineup.cjs",
+  "moments": [
+    {
+      "id": "entry-behind-all-five-a",
+      "finding": "R1",
+      "kind": "entry",
+      "scenario": "base",
+      "seed": 7019,
+      "tick": 1404,
+      "player": "p880",
+      "score": [5, 0],
+      "digest": "fe9b17a37632b19dc3c280be5b90b04559cf8aa22c2cab77c2d477063a4a77a5",
+      "shows": {
+        "carrier": "p880",
+        "skaters": [5, 5],
+        "defendersGoalSide": 0,
+        "nearestDefenderBehind": 11.6
+      }
+    },
+    {
+      "id": "entry-behind-all-five-b",
+      "finding": "R1",
+      "kind": "entry",
+      "scenario": "base",
+      "seed": 7002,
+      "tick": 12146,
+      "player": "p880",
+      "score": [3, 2],
+      "digest": "73e08f77c16d34efe18fefc3a3824c2d3a98cda587995ae5d09b32700f7b4abd",
+      "shows": {
+        "carrier": "p880",
+        "skaters": [5, 5],
+        "defendersGoalSide": 0,
+        "nearestDefenderBehind": 14.5
+      }
+    },
+    {
+      "id": "killer-holds-the-corner",
+      "finding": "R2",
+      "kind": "killer",
+      "scenario": "base",
+      "seed": 7011,
+      "tick": 20302,
+      "player": "p701",
+      "score": [2, 6],
+      "digest": "c03b1e787a91124555c8bdc5d0fdea6833dc79c55273b684c25b04d3adb98228",
+      "shows": {
+        "secondsInTheirZone": 41,
+        "secondsPartnersStand": 31
+      }
+    },
+    {
+      "id": "killer-holds-the-puck-deep",
+      "finding": "R2",
+      "kind": "killer",
+      "scenario": "base",
+      "seed": 7009,
+      "tick": 2424,
+      "player": "p876",
+      "score": [4, 0],
+      "digest": "23f46b8fe06229a0f342778e32a6ca07883127324aae37218fa49e99ed8cc08f",
+      "shows": {
+        "secondsInTheirZone": 18,
+        "secondsPartnersStand": 8
+      }
+    },
+    {
+      "id": "power-play-shift-never-ends",
+      "finding": "R3",
+      "kind": "shift",
+      "scenario": "base",
+      "seed": 7004,
+      "tick": 8355,
+      "player": "p884",
+      "score": [4, 3],
+      "digest": "a559e28ed76efb4125f1e56f783db57fa893e281ccd51c2c60a1bfce2c853ec4",
+      "shows": {
+        "secondsPlayed": 250
+      }
+    },
+    {
+      "id": "five-on-five-shift-after-power-play",
+      "finding": "R3",
+      "kind": "shift",
+      "scenario": "base",
+      "seed": 7019,
+      "tick": 23769,
+      "player": "p711",
+      "score": [5, 0],
+      "digest": "fe9b17a37632b19dc3c280be5b90b04559cf8aa22c2cab77c2d477063a4a77a5",
+      "shows": {
+        "secondsPlayed": 216
+      }
+    },
+    {
+      "id": "change-while-defending-a",
+      "finding": "R4",
+      "kind": "change",
+      "scenario": "base",
+      "seed": 7015,
+      "tick": 2497,
+      "player": "p706",
+      "score": [4, 3],
+      "digest": "f21bb00ecb4e0466d59a2c1a8c32602f0b4f908c8e2f8f0ab8515e5c24a9c62e",
+      "shows": {
+        "leaves": true,
+        "puckInOwnZone": -71.1,
+        "possession": "other"
+      }
+    },
+    {
+      "id": "change-while-defending-b",
+      "finding": "R4",
+      "kind": "change",
+      "scenario": "base",
+      "seed": 7014,
+      "tick": 6534,
+      "player": "p881",
+      "score": [1, 4],
+      "digest": "3de91b1514c48e3246b698d212e8a830c30b1f542778daf7511cf085d95b608b",
+      "shows": {
+        "leaves": true,
+        "puckInOwnZone": -80.9,
+        "possession": "other"
+      }
+    },
+    {
+      "id": "open-pass-lost-a",
+      "finding": "R5",
+      "kind": "pass",
+      "scenario": "base",
+      "seed": 7001,
+      "tick": 1434,
+      "player": "p715",
+      "other": "p721",
+      "score": [3, 2],
+      "digest": "d91f4852ee7df4bf31ec246de68596ea200710497eef1a1c45e4293ec205c0c2",
+      "shows": {
+        "outcome": "failed",
+        "feet": 32,
+        "nearestToPasser": 16,
+        "nearestToReceiver": 31
+      }
+    },
+    {
+      "id": "open-pass-lost-b",
+      "finding": "R5",
+      "kind": "pass",
+      "scenario": "base",
+      "seed": 7013,
+      "tick": 17625,
+      "player": "p705",
+      "other": "p713",
+      "score": [2, 6],
+      "digest": "8fb1d02a8f32afe4c6745e7f7e66bb229d9b47b0e34e3064f7cbc51935bdc581",
+      "shows": {
+        "outcome": "failed",
+        "feet": 24,
+        "nearestToPasser": 14,
+        "nearestToReceiver": 22
+      }
+    },
+    {
+      "id": "slot-left-open-a",
+      "finding": "R6",
+      "kind": "slot",
+      "scenario": "base",
+      "seed": 7116,
+      "tick": 28660,
+      "player": "p886",
+      "score": [5, 3],
+      "digest": "a2d4bec0fa37154854f8a907ff752e6ce8529030e87b9c39a00cfdc964d3a3fc",
+      "shows": {
+        "secondsFreeInTheSlot": 8.4
+      }
+    },
+    {
+      "id": "slot-left-open-b",
+      "finding": "R6",
+      "kind": "slot",
+      "scenario": "base",
+      "seed": 7104,
+      "tick": 3252,
+      "player": "p877",
+      "score": [6, 4],
+      "digest": "53d36ffc5c828b7b6b3be8830c4753df19e7151c4600b7c3be59f9b1a9fcfc2c",
+      "shows": {
+        "secondsFreeInTheSlot": 7.6
+      }
+    },
+    {
+      "id": "overtime-puck-given-away-a",
+      "finding": "R8",
+      "kind": "overtime",
+      "scenario": "base",
+      "seed": 7058,
+      "tick": 42834,
+      "player": "p716",
+      "score": [4, 3],
+      "digest": "0cbc49a10426c487ea134c17c2e0ab9df6c75c13588aa43f187710ed229689d5",
+      "shows": {
+        "skaters": [3, 3],
+        "carrier": null,
+        "puckLeavesOwnZone": -25,
+        "nearestOpponent": 23
+      }
+    },
+    {
+      "id": "overtime-puck-given-away-b",
+      "finding": "R8",
+      "kind": "overtime",
+      "scenario": "base",
+      "seed": 7005,
+      "tick": 42566,
+      "player": "p889",
+      "score": [1, 2],
+      "digest": "ac3eb5dc7eb0f0967bf6d98309ea02e9498e569f749be078f80ed216be3f0239",
+      "shows": {
+        "skaters": [3, 3],
+        "carrier": null,
+        "puckLeavesOwnZone": -24.5,
+        "nearestOpponent": 48
+      }
+    }
+  ]
+}
