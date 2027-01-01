@@ -32,9 +32,13 @@ const navigate = `
     input.dispatchEvent(new Event("input", { bubbles: true }));
   };
   window.worldPlayers = async (league) => {
-    await press("League");
-    (await until(() => [...document.querySelectorAll('.fx-top [role="tab"]')].find(
-      button => button.textContent === "Hockey World"), "Hockey World")).click();
+    const directory = document.querySelector('nav [aria-label="Hockey World"]');
+    if (directory) directory.click();
+    else {
+      await press("League");
+      (await until(() => [...document.querySelectorAll('.fx-top [role="tab"]')].find(
+        button => button.textContent === "Hockey World"), "Hockey World")).click();
+    }
     (await until(() => [...document.querySelectorAll(".fx-leagues tr[data-league] button")].find(
       button => button.textContent.trim().endsWith(league)), league)).click();
     await press("Players");
