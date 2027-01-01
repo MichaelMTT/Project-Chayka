@@ -26,7 +26,8 @@ const unknown: ProKnowledge = {
 /**
  * Provisional role priors in displayed OVR points. Ice time indicates deployment;
  * production and save percentage are noisy, context-dependent observations.
- * This is a public estimate on the game's scale, without transition calibration.
+ * Centering and sensitivity checked against generated 0.35 regular-season games.
+ * These priors are still provisional for other engines, eras and real-player imports.
  */
 function observed(line: SeasonLine, position: Player["position"]) {
   const minutes = line.toi / 60 / line.gp;
@@ -42,17 +43,17 @@ function observed(line: SeasonLine, position: Player["position"]) {
       line.ga > shots
     )
       return null;
-    const effectiveness = clamp((1 - line.ga / shots - 0.905) * 150, -5, 7);
+    const effectiveness = clamp((1 - line.ga / shots - 0.9) * 75, -4, 5);
     const usage = clamp((minutes - 45) * 0.09, -2, 2);
-    return { midpoint: 81 + effectiveness + usage, games: Math.min(line.gp, shots / 20) };
+    return { midpoint: 84 + effectiveness + usage, games: Math.min(line.gp, shots / 20) };
   }
   if (!Number.isSafeInteger(line.g) || line.g < 0 || !Number.isSafeInteger(line.a) || line.a < 0)
     return null;
   const points = (line.g + line.a) / line.gp;
   const defense = group(position) === "D";
-  const usage = clamp((minutes - (defense ? 19 : 15)) * 0.55, -4, 4);
-  const production = clamp((points - (defense ? 0.3 : 0.45)) * 8, -4, 8);
-  return { midpoint: (defense ? 79 : 77) + usage + production, games: line.gp };
+  const usage = clamp((minutes - (defense ? 19.5 : 15)) * 0.8, -5, 5);
+  const production = clamp((points - (defense ? 0.35 : 0.55)) * (defense ? 3 : 4), -4, 5);
+  return { midpoint: (defense ? 83 : 82) + usage + production, games: line.gp };
 }
 
 const validDate = (date: string) =>
@@ -129,8 +130,8 @@ export function proKnowledge(l: League, p: Player, viewer = l.user): ProKnowledg
 
   const midpoint = Math.round(weighted / evidence / 2) * 2;
   const report = review(main, player, viewer, current);
-  const half = Math.max(5, Math.ceil(13 - Math.min(evidence, 50) / 8) - (report?.extra ?? 0));
-  const range: [number, number] = [midpoint - half, midpoint + half];
+  const half = Math.max(5, Math.ceil(11 - Math.min(evidence, 50) / 10) - (report?.extra ?? 0));
+  const range: [number, number] = [midpoint - half, Math.min(99, midpoint + half)];
   return {
     label: range.join("–"),
     peak: "?",
