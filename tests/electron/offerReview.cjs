@@ -105,6 +105,25 @@ app
           assert.deepEqual((await read())[2], ["mine"]);
         }
       }
+    l.offers = [{ ...d, clubs: ["rid", l.user], players: [["p186"], ["p3"]] }];
+    w.setContentSize(1024, 768);
+    await install();
+    await load();
+    await click("Continue");
+    await click("Trades");
+    await click("Offers (1)");
+    const blocked = await run(`(()=>{
+      const panel=document.querySelector(".fx-offers section");
+      const warning=panel.querySelector(".fx-alert");
+      const enabled=name=>[...panel.querySelectorAll("button")].find(b=>b.textContent.trim()===name)?.disabled===false;
+      return [warning.textContent,warning.getBoundingClientRect().bottom<=innerHeight,enabled("Accept"),enabled("Change it"),enabled("Decline")];
+    })()`);
+    assert.match(blocked[0], /RID would be .* over the cap/);
+    assert.deepEqual(blocked.slice(1), [true, false, true, true]);
+    console.log("Blocked offer", blocked);
+    await click("Decline");
+    await pause(550);
+    assert.deepEqual((await read())[0], []);
     w.destroy();
     app.exit(0);
   })

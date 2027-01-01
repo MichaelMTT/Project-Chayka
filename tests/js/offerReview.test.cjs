@@ -127,3 +127,34 @@ test("withdrawn returns stay on cooldown when the original target remains", asyn
   const { cooling } = await import("../../src/renderer/sim/franchise/offerCooldown.mts");
   assert.ok(cooling(saved, d.clubs[0], target.id));
 });
+
+test("a sender recall can price out a pending offer without trapping the calendar", async () => {
+  const { l, x, d } = await scenario();
+  const { managedAdvance } = await import("../../src/renderer/sim/franchise/managedAdvance.mts");
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  l.phase = "Free agency";
+  d.date = l.date = "2027-07-07";
+  d.clubs = ["rid", l.user];
+  d.players = [["p186"], ["p3"]];
+  l.players.p178.status = "minors";
+  assert.deepEqual(x.judge(l, d).problems, []);
+  const n = x.callUp({ ...l, user: "rid" }, "p178");
+  n.user = l.user;
+  n.date = l.date = x.addDays(d.date, 6);
+  const current = x.checkLeague(JSON.parse(JSON.stringify(n)));
+  const offer = current.offers[0];
+  assert.match(x.judge(current, offer).problems.join(" "), /RID would be .* over the cap/);
+  assert.throws(() => x.reviewOffer(current, offer)(current, "accept"), /over the cap/);
+  assert.equal(x.reviewOffer(current, offer)(current, "decline").offers.length, 0);
+  assert.match((await managedAdvance(l, quickEngine, "week")).note, /answer a trade offer/);
+  const mixed = structuredClone(current);
+  mixed.offers.push({ ...offer, id: "other", players: [["p186"], ["p16"]] });
+  assert.deepEqual(x.judge(mixed, mixed.offers[1]).problems, []);
+  assert.match((await managedAdvance(mixed, quickEngine, "week")).note, /answer a trade offer/);
+  const next = await managedAdvance(current, quickEngine, "week");
+  assert.doesNotMatch(next.note, /answer a trade offer/);
+  assert.ok(next.league.date > current.date);
+  assert.equal(current.offers.length, 1);
+  assert.ok(!next.league.offers.some((o) => o.id === offer.id));
+  assert.equal(next.league.players.p3.clubId, l.user);
+});

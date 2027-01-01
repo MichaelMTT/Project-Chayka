@@ -1,3 +1,4 @@
+import { judge, worsensCap } from "./market.mts";
 import { questions } from "./agenda.mts";
 import { lastCall, walkAway } from "./restricted.mts";
 import { advance } from "./season.mts";
@@ -9,7 +10,12 @@ import type { League } from "./types.mts";
 function due(l: League) {
   const q = questions(l).find(
     (q) =>
-      q.until === l.date && (q.kind !== "award" || (q.hearing.award?.salary ?? 0) >= walkAway(l)),
+      q.until === l.date &&
+      // Both payrolls can change while an offer is open. Keep the original
+      // available for a counter, but skip its pause if it no longer fits.
+      (q.kind !== "offer" ||
+        !judge(l, q.deal).caps.some(({ before, after }) => worsensCap(l, before, after))) &&
+      (q.kind !== "award" || (q.hearing.award?.salary ?? 0) >= walkAway(l)),
   );
   if (!q) return lastCall(l);
   const what =
