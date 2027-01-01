@@ -1,0 +1,1 @@
+- Madden Daneault joins the 2029 watchlist in supplied careers. His simulated development stays separate from draft eligibility.

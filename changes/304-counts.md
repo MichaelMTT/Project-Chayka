@@ -1,0 +1,1 @@
+- The prospect feed reports the number of eligible players with dated public results for each draft year. Players without results stay unranked.
