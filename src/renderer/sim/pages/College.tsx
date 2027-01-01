@@ -1,3 +1,4 @@
+import { campusSummary, collegeFull } from "../franchise/collegeSeason.mts";
 import { collegeProspects } from "../franchise/collegePath.mts";
 import { proTarget } from "../franchise/worldWatch.mts";
 import { D1, D3 } from "../franchise/collegeData.mts";
@@ -228,6 +229,11 @@ export function College({
                   : selected.player.status === "free"
                     ? "No active NHL rights"
                     : "Undrafted prospect"}
+              </p>
+              <p>
+                {collegeFull(l)
+                  ? (campusSummary(l, selected.player) ?? "No recorded college games this season.")
+                  : "College game tracking is off in this database."}
               </p>
               <button onClick={() => openPlayer(selected.player.id)}>Open career profile</button>
               <Assign key={selected.player.id} l={l} t={proTarget(l, selected.player)} />

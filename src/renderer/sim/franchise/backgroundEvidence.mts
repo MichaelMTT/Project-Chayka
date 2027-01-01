@@ -1,3 +1,4 @@
+import { collegeRecorder } from "./collegeSeason.mts";
 import { destination } from "./draftEligibility.mts";
 import { verifiedName } from "./realLeagues.mts";
 import { plain } from "./art.mts";
@@ -13,12 +14,14 @@ import type { League, AppearanceTotals } from "./types.mts";
 // Run once per advance. Cache the schedule, never a club roster. No source rows
 // or images go into a save. A legacy career starts observing on its next day.
 export function backgroundRecorder(data: WorldData = {}) {
+  const college = collegeRecorder();
   const claims = new Map<string, { league: string; team: string } | null>();
   let season: number | undefined;
   const calendar = new Map<string, ReturnType<typeof options>>();
   return (l: League) => {
     if (!l.realCompetitions || l.date < l.season + "-10-07" || l.date > l.season + 1 + "-03-28")
       return;
+    college(l);
     if (season !== l.season) {
       calendar.clear();
       season = l.season;

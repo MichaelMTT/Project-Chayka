@@ -1,3 +1,4 @@
+import { lastCollegeLine } from "../franchise/collegeSeason.mts";
 import { PlayerEvidence } from "../ui/PlayerEvidence";
 import { AttributeEstimates } from "../ui/AttributeEstimates";
 import { destination } from "../franchise/draftEligibility.mts";
@@ -232,6 +233,7 @@ export function PlayerPage({
   const badge = team ?? club;
   const plays = currentTeam(l, p);
   const location = destination(l, p);
+  const collegeLine = lastCollegeLine(l, p);
   const bio: [string, ReactNode][] = [
     [
       "Born",
@@ -552,6 +554,7 @@ export function PlayerPage({
             {location.team} · NCAA Division I · Enrolled {p.collegePath.entered} · Fictional recruit
           </p>
         )}
+        {collegeLine && <p className="fx-muted">{collegeLine}</p>}
         {p.worldOrigin && (
           <p className="fx-muted" data-origin>
             {p.status === "rights" && p.worldOrigin.league === "NCAA"
