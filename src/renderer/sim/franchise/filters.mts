@@ -2,6 +2,7 @@ import { ageOf, clubName, hit } from "./core.mts";
 import { bidFor, canTalk, payroll, restricted } from "./market.mts";
 import { moraleOf } from "./morale.mts";
 import { atPosition, type PositionFilter } from "./positions.mts";
+import { visibleOverall } from "./viewerKnowledge.mts";
 import { rolesAt } from "./tradeRole.mts";
 import type { League, Player } from "./types.mts";
 import { wantsOf, wantText, type Want } from "./wants.mts";
@@ -178,7 +179,7 @@ export const byContract = <T extends Has>(): Facet<T> => ({
 });
 /** Where the player would stand at a club, by overall alone */
 export const byRole = <T extends Has>(l: League, clubId = l.user): Facet<T> => {
-  const role = rolesAt(l, clubId);
+  const role = rolesAt(l, clubId, (p) => visibleOverall(l, p));
   return {
     key: "role",
     label: "In your lineup",
@@ -186,7 +187,11 @@ export const byRole = <T extends Has>(l: League, clubId = l.user): Facet<T> => {
     choices: [
       { id: "1", name: "First line or pair", fits: (r) => role(r.p).unit === 1 },
       { id: "2", name: "Second or better", fits: (r) => role(r.p).unit <= 2 },
-      { id: "in", name: "Would dress", fits: (r) => role(r.p).text !== "Extra" },
+      {
+        id: "in",
+        name: "Would dress",
+        fits: (r) => !["Unconfirmed", "Extra"].includes(role(r.p).text),
+      },
     ],
   };
 };

@@ -72,7 +72,6 @@ test("in a real league: your club comes first, and the role is the one shown els
     seed: 5,
   });
   const { clubsOf, byRole, sift } = await load();
-  const { roleAt } = await import("../../src/renderer/sim/franchise/tradeRole.mts");
   const names = clubsOf(l);
   assert.equal(names[0].id, l.user);
   assert.deepEqual(
@@ -86,8 +85,18 @@ test("in a real league: your club comes first, and the role is the one shown els
     .filter((p) => p.status === "free")
     .map((p) => ({ p }));
   const dress = sift(rows, { facets: [byRole(l)] }, { role: "in" });
-  assert.equal(
-    dress.rows.length,
-    rows.filter((r) => roleAt(l, r.p, l.user).text !== "Extra").length,
+  assert.ok(rows.length);
+  assert.equal(dress.rows.length, 0, "Free agents without public evidence have no confirmed role");
+  const p = Object.values(l.players).find(
+    (p) => p.clubId && p.clubId !== l.user && p.status === "club" && p.position === "C",
   );
+  const facets = () => byRole(l).choices.map((c) => c.fits({ p }));
+  assert.deepEqual(facets(), [false, false, false]);
+  l.stats[p.id] = { season: l.season, playoffs: false, gp: 32, toi: 32 * 22 * 60, g: 18, a: 31 };
+  const expected = facets();
+  assert.ok(expected.some(Boolean));
+  for (const value of [40, 99]) {
+    for (const key of Object.keys(p.ratings)) p.ratings[key] = value;
+    assert.deepEqual(facets(), expected);
+  }
 });

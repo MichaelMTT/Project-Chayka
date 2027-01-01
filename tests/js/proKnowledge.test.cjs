@@ -222,3 +222,30 @@ test("pro ranges narrow with public samples and temper short scoring or save str
   const hot = proKnowledge(league, player);
   assert.ok(hot.midpoint > average.midpoint && hot.midpoint - average.midpoint <= 6);
 });
+
+test("Opening evidence follows an imported identity, expires and never duplicates saved NHL history", async () => {
+  const { league: l, player: p, proKnowledge: view, line } = await setup();
+  Object.assign(p, { real: true, name: "Connor McDavid", birth: "1997-01-13", career: [] });
+  const grade = () => view(l, p).label;
+  assert.equal(grade(), "?");
+  l.source = { kind: "import" };
+  const before = JSON.stringify(l);
+  assert.equal(grade(), "83–99");
+  assert.equal(JSON.stringify(l), before);
+  const copy = JSON.parse(before);
+  assert.deepEqual(view(copy, copy.players[p.id]), view(l, p));
+  p.potential = 50;
+  p.ratings = {};
+  assert.equal(grade(), "83–99");
+  p.birth = "1997-01-14";
+  assert.equal(grade(), "?");
+  p.birth = "1997-01-13";
+  p.real = false;
+  assert.equal(grade(), "?");
+  p.real = true;
+  p.career = [line({ season: 2025, gp: 1, toi: 900 })];
+  assert.equal(grade(), "?");
+  p.career = [];
+  l.season = 2028;
+  assert.equal(grade(), "?");
+});
