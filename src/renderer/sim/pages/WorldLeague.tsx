@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { seasonLabel, shortDate } from "../franchise/core.mts";
 import {
   placeName,
@@ -407,7 +407,7 @@ function Schedule({ l, e, view }: ViewProps) {
   );
 }
 function Players({ l, e, view }: { l: League; e: Entry; view: SeasonView }) {
-  const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
+  const [kind, setKind] = useTab("World player type " + e.id, ["Skaters", "Goalies"] as const);
   const goalies = kind === "Goalies";
   const f = useFilter(
     "World players " + e.id,

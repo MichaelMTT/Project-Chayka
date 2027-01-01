@@ -1,3 +1,4 @@
+import { restorePanels } from "./ui/tableHistory.mts";
 import { WorldSearch } from "./ui/WorldSearch";
 import { calendarGames } from "./franchise/preseason.mts";
 import {
@@ -24,7 +25,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   affiliateToday,
   affiliateView,
@@ -148,11 +149,20 @@ export function App() {
     open,
     busy,
     trail,
+    restoring,
     ahead,
     recap,
     moment,
   } = useFranchise();
   const level = useLevel();
+  // A frame can run before React commits. Child tables consume their saved positions
+  // in layout effects, so only retire this snapshot once the destination is mounted.
+  useLayoutEffect(() => {
+    if (!restoring) return;
+    restorePanels(restoring);
+    if (useFranchise.getState().restoring === restoring)
+      useFranchise.setState({ restoring: undefined });
+  }, [restoring]);
   // The AHL as a career of its own, for the pages that follow the switch
   const farm = l && level === "AHL" ? affiliateView(l) : null;
   const club = l ? clubOf(farm ?? l, l.user) : null;

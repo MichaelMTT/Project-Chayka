@@ -1,5 +1,5 @@
 import { isExhibition } from "../franchise/preseason.mts";
-import { tablePlaces } from "./tableHistory.mts";
+import { historyPlaces } from "./tableHistory.mts";
 import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
@@ -41,7 +41,7 @@ import { levelKey, levelled, tabState, type Level, type Page } from "./pages.mts
 export { pages, type Page } from "./pages.mts";
 /** Where Back returns to, with the scroll position and the tabs that were changed on the way out */
 type Stop = {
-  tables?: ReturnType<typeof tablePlaces>;
+  places?: ReturnType<typeof historyPlaces>;
   origin?: WeakRef<Element>;
   originId?: string;
   playerOrder?: string[];
@@ -58,14 +58,14 @@ type Stop = {
   y: number;
   tab: Record<string, string | undefined>;
 };
-type Ahead = Pick<Stop, "page" | "player" | "game" | "y"> & {
+type Ahead = Pick<Stop, "page" | "player" | "game" | "y" | "places"> & {
   tab: Record<string, string>;
   stop: Stop;
 };
 export type Open = { match: MatchController; title: string; side: Side | null; game?: Game };
 export type Ask = { text: string; yes: string; run: () => unknown };
 type State = {
-  restoring?: Stop["tables"];
+  restoring?: Stop["places"];
   saveStatus?: "Saving" | "Saved" | "Retry save";
   league: League | null;
   page: Page;
@@ -236,6 +236,7 @@ function recapped(before: League, after: League) {
 export const go = (page: Page, tab?: string, level?: Level) => {
   set((s) => ({
     page,
+    restoring: undefined,
     player: null,
     game: null,
     trail: [],
@@ -264,6 +265,7 @@ const visit = (
 ) => {
   set((s) => ({
     page: page ?? s.page,
+    restoring: undefined,
     tab: { ...s.tab, ...tab },
     player,
     game,
@@ -277,7 +279,10 @@ const visit = (
         player: s.player,
         game: s.game,
         y: window.scrollY,
-        tables: page ? tablePlaces() : undefined,
+        // Following a team from a profile can unmount the list behind it.
+        // Carry that list's table state through the profile for the second Back.
+        places:
+          page || player ? historyPlaces(s.player ? s.trail.at(-1)?.places : undefined) : undefined,
         originId: window.document?.activeElement?.id,
         origin: window.document?.activeElement
           ? new WeakRef(window.document.activeElement)
@@ -477,6 +482,7 @@ export const back = () => {
           game,
           y: window.scrollY,
           tab: Object.fromEntries(Object.keys(last.tab ?? {}).map((k) => [k, tab[k] ?? ""])),
+          places: last.places ? historyPlaces() : undefined,
           stop: last,
         },
       ],
@@ -485,7 +491,7 @@ export const back = () => {
       Object.entries({ ...tab, ...last?.tab }).filter((x): x is [string, string] => x[1] != null),
     ),
     page: last?.page ?? get().page,
-    restoring: last?.tables,
+    restoring: last?.places,
     player: last?.player ?? null,
     game: last?.game ?? null,
     trail: trail.slice(0, -1),
@@ -493,8 +499,11 @@ export const back = () => {
     error: "",
     note: "",
   });
+  // A throttled frame can arrive after another visit or even a second Back.
+  // Never let that earlier destination reclaim focus from the current page.
+  const destination = get().trail;
   requestAnimationFrame(() => {
-    if (last?.tables && get().restoring === last.tables) set({ restoring: undefined });
+    if (get().trail !== destination) return;
     window.scrollTo(0, last?.y ?? 0);
     if (last && restorePlayerList(last)) return;
     let origin = last?.origin?.deref();
@@ -512,6 +521,7 @@ export const forward = () => {
   if (!next) return;
   set((s) => ({
     page: next.page,
+    restoring: next.places,
     player: next.player,
     game: next.game,
     tab: { ...tab, ...next.tab },
@@ -521,6 +531,7 @@ export const forward = () => {
       ...s.trail,
       {
         ...next.stop,
+        places: next.stop.places ? historyPlaces() : undefined,
         y: window.scrollY,
         tab: Object.fromEntries(Object.keys(next.tab).map((k) => [k, tab[k]])),
       },
@@ -528,7 +539,10 @@ export const forward = () => {
     error: "",
     note: "",
   }));
-  requestAnimationFrame(() => window.scrollTo(0, next.y));
+  const destination = get().trail;
+  requestAnimationFrame(() => {
+    if (get().trail === destination) window.scrollTo(0, next.y);
+  });
 };
 export const freshDeal = (l: League, foe?: string): Deal => ({
   id: "draft",

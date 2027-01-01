@@ -13,7 +13,7 @@ import {
 import type { League, Player } from "../franchise/types.mts";
 import { Grid, Panel } from "../ui/Layout";
 import { Empty, Pick } from "../ui/parts";
-import { act, openPlayer, propose, useFranchise } from "../ui/store";
+import { act, keep, openClub, openPlayer, propose, useFranchise } from "../ui/store";
 import { Table } from "../ui/Table";
 import { Badge } from "../ui/PlayerCard";
 import "./proScouting.css";
@@ -30,10 +30,17 @@ function ScoutFace({ l, p }: { l: League; p: Player }) {
 }
 
 export function ProScouting({ l }: { l: League }) {
-  const [filters, setFilters] = useState<ProFilter>({});
-  const [query, search] = useState("");
-  const [picked, select] = useState("");
-  const [saved, showSaved] = useState(false);
+  // The table snapshot belongs to this visit. Rehydrate the search before Table
+  // checks its filter key, otherwise Back would lose its page, order and focus.
+  const [initial] = useState(() => {
+    const mark = useFranchise.getState().restoring?.tables.get("Pro targets")?.filter;
+    return mark ? (JSON.parse(mark) as [ProFilter, boolean, string]) : undefined;
+  });
+  const [filters, setFilters] = useState<ProFilter>(initial?.[0] ?? {});
+  const [query, search] = useState(initial?.[2] ?? "");
+  const picked = useFranchise((s) => s.tab["Pro scouting selection"]);
+  const select = (id: string) => keep("Pro scouting selection", id);
+  const [saved, showSaved] = useState(initial?.[1] ?? false);
   const draft = useFranchise((s) => s.draft);
   const update = (change: ProFilter) => setFilters({ ...filters, ...change });
   const all = useMemo(() => proTargets(l, filters), [l, filters]);
@@ -157,7 +164,17 @@ export function ProScouting({ l }: { l: League }) {
                 );
               },
             },
-            { key: "team", label: "Team", text: true, value: (r) => clubOf(l, r.teamId).short },
+            {
+              key: "team",
+              label: "Team",
+              text: true,
+              value: (r) => clubOf(l, r.teamId).short,
+              show: (r) => (
+                <button className="fx-name" onClick={() => openClub(r.teamId, "NHL")}>
+                  {clubOf(l, r.teamId).short}
+                </button>
+              ),
+            },
             { key: "pos", label: "Pos", text: true, value: (r) => r.position + " " + r.shot },
             { key: "cost", label: "Hit", value: (r) => r.cost, show: (r) => money(r.cost) },
             { key: "years", label: "Yrs", value: (r) => r.years },
@@ -211,8 +228,11 @@ export function ProScouting({ l }: { l: League }) {
               </strong>
             </button>
             <p>
-              {clubOf(l, row.teamId).short} · {row.position} · {row.shot === "R" ? "Right" : "Left"}{" "}
-              shot · {money(row.cost)} · {row.years} {row.years === 1 ? "year" : "years"} signed
+              <button className="fx-name" onClick={() => openClub(row.teamId, "NHL")}>
+                {clubOf(l, row.teamId).short}
+              </button>{" "}
+              · {row.position} · {row.shot === "R" ? "Right" : "Left"} shot · {money(row.cost)} ·{" "}
+              {row.years} {row.years === 1 ? "year" : "years"} signed
             </p>
             <p>
               {row.games

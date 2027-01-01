@@ -21,6 +21,7 @@ app
     const wc = win.webContents,
       run = (code) => wc.executeJavaScript("(async()=>{" + code + "})()");
     const capture = async (name) => {
+      await run("await document.fonts.ready");
       wc.invalidate();
       await run("await wait(900)");
       fs.writeFileSync(path.join(dir, name + ".png"), (await wc.capturePage()).toPNG());
@@ -73,6 +74,10 @@ app
       await run("await hub()");
     }
     for (const [w, h, zoom] of [
+      [1280, 720, 1],
+      [1920, 1080, 1],
+      [2560, 1080, 1],
+      [5120, 1440, 1],
       [1440, 900, 1],
       [1024, 768, 1],
       [1024, 768, 1.25],
@@ -85,6 +90,12 @@ app
       await run(
         'await tab("Overview");await until(()=>document.querySelector(".fx-worldnext .fixture-link")?.offsetHeight>0)',
       );
+      const actual = await run("return [innerWidth, innerHeight]");
+      assert.ok(
+        Math.abs(actual[0] * zoom - w) < 2 && Math.abs(actual[1] * zoom - h) < 2,
+        JSON.stringify({ actual, w, h, zoom }),
+      );
+      console.log("viewport", w, h, zoom);
       await capture(zoom === 1 ? "competition-" + w : "competition-125");
       for (const view of ["Overview", "Standings", "Teams", "Leaders", "Players", "Games"]) {
         await run("await tab(" + JSON.stringify(view) + ")");
@@ -120,6 +131,28 @@ app
     await until(()=>document.querySelector(".fx-worldhead"));await tab("Teams");
     document.querySelector(".fx-world tr[data-row] button").click();await wait(200);
     document.querySelector(".fx-history").click();await until(()=>document.querySelector('[data-tabs="World view"] [aria-selected=true]')?.textContent==="Teams")`);
+    await run(`await tab("Players");
+      const link=()=>document.querySelector('.fx-world tbody [data-col="name"] button');
+      await until(link);link().focus();link().click();
+      const facts=()=>[...document.querySelectorAll(".fx-playerpage dt")].find(x=>x.textContent==="Current team")?.nextElementSibling;
+      await until(()=>facts()?.querySelectorAll("button").length===2);
+      for(const i of [0,1]){
+        const b=facts().querySelectorAll("button")[i],name=b.textContent.trim();
+        b.click();await until(()=>document.querySelector(".fx-worldhead h2")?.textContent===name && !document.querySelector(".fx-playerpage"));
+        document.querySelector(".fx-history").click();await until(()=>facts()?.querySelectorAll("button").length===2);
+      }
+      document.querySelector(".fx-history").click();await until(()=>link()&&document.activeElement===link());`);
+    win.setContentSize(1440, 900);
+    await run(`document.querySelector('nav button[aria-label="Scouting & Draft"]').click();
+    await press("Prospects");
+    const source=()=>document.querySelector('tbody [data-col=league] button');
+    await until(source);const name=source().textContent.trim();
+    source().focus();source().click();
+    await until(()=>document.querySelector(".fx-worldhead h2")?.textContent.startsWith(name));
+    document.querySelector(".fx-history").click();
+    await until(()=>source()&&document.activeElement===source());`);
+    await capture("scouting-back");
+    console.log("PASS player team, league, prospect league and Back");
     console.log("PASS world directory, favorites, tabs, fixtures and reload");
   })
   .then(
