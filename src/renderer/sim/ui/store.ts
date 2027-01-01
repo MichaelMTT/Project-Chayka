@@ -21,6 +21,7 @@ import {
   throughAffiliate,
   viewOf,
 } from "../franchise/affiliate.mts";
+import { canTalk } from "../franchise/market.mts";
 import { setupFor } from "../franchise/lines.mts";
 import { archive, verify } from "../franchise/replay.mts";
 import { backupDue, type BackupInfo } from "../franchise/backups.mts";
@@ -343,6 +344,14 @@ export function rememberPlayerOrder(
   set({ trail: [...trail.slice(0, -1), { ...last, playerOrder, playerList }] });
 }
 
+/** Recheck availability after each action. Unavailable rows remain open for inspection. */
+export function nextExtension(l: League, ids: string[], reviewed?: ReadonlySet<string>) {
+  return ids.find((id) => {
+    const p = l.players[id];
+    return !reviewed?.has(id) && p?.clubId === l.user && p.contract && !canTalk(l, p, l.user);
+  });
+}
+
 /** The signed row may be gone. Prefer the next unreviewed player without wrapping. */
 function restorePlayerList(last: Stop) {
   const list = last.playerList;
@@ -359,12 +368,17 @@ function restorePlayerList(last: Stop) {
     const original = rows.get(list.from);
     const origin = last.origin?.deref();
     if (original && origin && original.contains(origin)) return false;
-    const { reviewedExtensions } = get();
-    const next = last.playerOrder
+    const { league, reviewedExtensions } = get();
+    const later = last.playerOrder
       .slice(last.playerOrder.indexOf(list.from) + 1)
-      .find((id) => !reviewedExtensions?.has(id) && rows.has(id));
-    const id = original ? list.from : next;
-    const target = rows.get(id)?.querySelector<HTMLButtonElement>(".fx-name");
+      .filter((id) => rows.has(id));
+    const next =
+      last.page === "Contracts" && league
+        ? nextExtension(league, later, reviewedExtensions)
+        : later[0];
+    // At the end, keep keyboard focus in the list even if no further talks are possible.
+    const id = original ? list.from : (next ?? later[0] ?? Array.from(rows.keys()).at(-1));
+    const target = id && rows.get(id)?.querySelector<HTMLButtonElement>(".fx-name");
     if (id && target) {
       list.select(id);
       target.focus({ preventScroll: true });
@@ -373,7 +387,7 @@ function restorePlayerList(last: Stop) {
     }
   }
   const tab = document.querySelector<HTMLButtonElement>(
-    '[role="tablist"][data-tabs="Contracts"] [aria-selected="true"]',
+    `[role="tablist"][data-tabs="${last.page}"] [aria-selected="true"]`,
   );
   tab?.focus({ preventScroll: true });
   return !!tab;
@@ -381,7 +395,9 @@ function restorePlayerList(last: Stop) {
 /** Count completed actions only when working from the Extensions table. */
 export function markExtensionReviewed(id: string) {
   const { trail, reviewedExtensions } = get();
-  if (!trail.at(-1)?.playerOrder?.includes(id) || reviewedExtensions?.has(id)) return;
+  const last = trail.at(-1);
+  if (last?.page !== "Contracts" || !last.playerOrder?.includes(id) || reviewedExtensions?.has(id))
+    return;
   set({ reviewedExtensions: new Set(reviewedExtensions).add(id) });
 }
 /** Which league the pages show */

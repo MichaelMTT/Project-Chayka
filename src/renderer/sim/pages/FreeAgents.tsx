@@ -149,6 +149,7 @@ function Everyone({ l }: { l: League }) {
   return (
     <FilterTable<R>
       label="Free agents"
+      keepPlayerOrder
       kit={{
         search: nameOfRow,
         facets: [
