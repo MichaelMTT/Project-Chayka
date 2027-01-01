@@ -1,3 +1,4 @@
+import { addDays } from "./core.mts";
 import { validAppearances } from "./appearances.mts";
 import { D1 } from "./collegeData.mts";
 import { leagueOfTeam } from "./world.mts";
@@ -6,12 +7,23 @@ import type { League } from "./types.mts";
 
 // Compare production within a league and role before ordering across contexts.
 // Inputs deliberately omit Player, scout reports and team needs.
-type Sample = Readonly<{ id: string; group: string; rate: number; exposure: number; age?: number }>;
+type Sample = Readonly<{
+  id: string;
+  group: string;
+  rate: number;
+  exposure: number;
+  age?: number;
+  lastDay?: number;
+}>;
 const valid = (x: unknown): x is number =>
   typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
 const slot = (position: string) => (position === "G" ? "G" : position.endsWith("D") ? "D" : "F");
 
-export function productionScores(samples: readonly Sample[], candidates: ReadonlySet<string>) {
+export function productionScores(
+  samples: readonly Sample[],
+  candidates: ReadonlySet<string>,
+  through?: (day: number) => void,
+) {
   const groups = new Map<string, Sample[]>();
   for (const item of samples) {
     if (
@@ -29,16 +41,19 @@ export function productionScores(samples: readonly Sample[], candidates: Readonl
   for (const rows of groups.values())
     for (const target of rows) {
       if (!candidates.has(target.id)) continue;
-      let wins = 0,
+      let latest = target.lastDay ?? -1,
+        wins = 0,
         peers = 0;
       for (const other of rows) {
         if (other.id === target.id) continue;
         if (target.age != null && (other.age == null || Math.abs(target.age - other.age) > 1))
           continue;
+        latest = Math.max(latest, other.lastDay ?? -1);
         peers++;
         wins += target.rate > other.rate ? 1 : target.rate === other.rate ? 0.5 : 0;
       }
       if (peers < 3) continue;
+      if (latest >= 0) through?.(latest);
       // Three neutral comparisons and one qualifying sample shrink small fields
       // toward the middle. This is a relative production signal, not an NHL grade.
       scores.set(
@@ -73,11 +88,15 @@ function recordedProduction(l: League, eligible: ReadonlySet<string>) {
     )
       continue;
     const goalie = p.position === "G";
-    const groups = new Map<string, { gp: number; points: number; sa: number; ga: number }>();
+    const groups = new Map<
+      string,
+      { gp: number; points: number; sa: number; ga: number; lastDay: number }
+    >();
     for (const [season, league, , days, box] of p.appearances) {
       if (season !== l.season || !box || goalie !== (box.length === 5)) continue;
-      const row = groups.get(league) ?? { gp: 0, points: 0, sa: 0, ga: 0 };
+      const row = groups.get(league) ?? { gp: 0, points: 0, sa: 0, ga: 0, lastDay: 0 };
       row.gp += days.length;
+      row.lastDay = days.at(-1)!;
       row.points += box[0] + box[1];
       if (box.length === 5) {
         row.sa += box[2];
@@ -93,12 +112,18 @@ function recordedProduction(l: League, eligible: ReadonlySet<string>) {
     samples.push({
       id: p.id,
       group: league + "/" + slot(p.position),
+      lastDay: line.lastDay,
       age: seasonAge(p, l.season),
       rate: goalie ? (line.sa - line.ga) / line.sa : line.points / line.gp,
       exposure: goalie ? Math.min(line.gp / 9, line.sa / 150) : line.gp / 9,
     });
   }
-  return { date: l.date, scores: productionScores(samples, eligible) };
+  let last = -1;
+  const scores = productionScores(samples, eligible, (day) => {
+    last = Math.max(last, day);
+  });
+  if (last < 0) return;
+  return { date: addDays(l.season + "-07-01", last), scores };
 }
 
 const snapshot = "2026-12-31";

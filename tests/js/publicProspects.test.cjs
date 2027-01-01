@@ -239,7 +239,7 @@ test("Later supplied classes use filed production across moves without borrowing
     p.birth = "2010-03-01";
     p.appearances = [[2027, "USHL", "Waterloo", days, [i, 0]]];
   }
-  const [a, b, c, d, e, f] = people;
+  const [a, , , , e, f] = people;
   a.appearances = [
     [2027, "USHL", "Waterloo", days.slice(0, 4), [3, 1]],
     [2027, "USHL", "Chicago", days.slice(4), [4, 2]],
@@ -253,7 +253,7 @@ test("Later supplied classes use filed production across moves without borrowing
     eligible: rows.filter((r) => r.eligibility === "eligible").length,
     covered: 4,
     unranked: rows.filter((r) => r.eligibility === "eligible").length - 4,
-    asOf: l.date,
+    asOf: "2027-10-17",
     source: "career-results",
   });
   assert.equal(rows.find((r) => r.id === a.id).publicRank, 1);
@@ -263,6 +263,8 @@ test("Later supplied classes use filed production across moves without borrowing
       .filter((r) => r.publicRank)
       .map((r) => [r.id, r.publicRank]);
   const before = ranks(l);
+  l.date = "2028-02-01";
+  assert.equal(x.publicCoverage(read(l), 2028).asOf, "2027-10-17");
   a.nation = "CAN";
   a.potential = 99;
   assert.deepEqual(ranks(l), before);
