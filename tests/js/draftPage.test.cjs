@@ -53,7 +53,7 @@ test("a whole draft can be done on the draft page", async () => {
   let l = league(x);
   const mine = x.prospects(l).find((p) => p.id === l.scouting.list[0]);
   let html = x.page(l);
-  assert.match(html, /Your shortlist/);
+  assert.match(html, /Prospect Watchlist/);
   assert.ok(html.includes(mine.name), "the shortlist shows before the draft");
   assert.equal(count(html, 'aria-label="Draft '), 0);
 
@@ -104,12 +104,27 @@ test("Scouting works before, during and after the draft, and no longer drafts", 
     assert.equal(count(html, ">Draft</button>"), 0);
     return html;
   };
-  assert.match(see(), /Shortlist \(2\)/);
+  assert.match(see(), /Prospect Watchlist \(2\)/);
   x.openDraft(l);
   see();
   l = x.runDraft(l, true);
   see();
   assert.equal(x.blocker(l), null);
+});
+
+test("the saved Shortlist tab and scout route display as Prospect Watchlist", async () => {
+  const x = await load(),
+    l = league(x);
+  x.tab("Shortlist");
+  const watch = x.scouting(l);
+  assert.match(watch, /Prospect Watchlist \(2\)/);
+  assert.match(watch, /off your prospect watchlist/);
+  assert.doesNotMatch(watch, />Shortlist|your shortlist/i);
+  x.tab("Scouts");
+  assert.match(x.scouting(l), /value="Shortlist"[^>]*>Prospect Watchlist<\/option>/);
+  l.scouting.list = [];
+  x.tab("Shortlist");
+  assert.match(x.scouting(l), /Your prospect watchlist is empty/);
 });
 
 test("the draft page shows what the scouts report, never a prospect's true rating", async () => {

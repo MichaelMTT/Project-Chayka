@@ -75,14 +75,18 @@ export function DraftOverview({ l, of }: { l: League; of: ReturnType<typeof useB
         </div>
       </Feature>
       <Panel
-        title={own.length ? "Your shortlist" : "The scouts' ranking"}
+        title={own.length ? "Prospect Watchlist" : "The scouts' ranking"}
         more={
           <button onClick={() => go("Draft", own.length ? "Shortlist" : "Prospects")}>
-            {own.length ? "Shortlist" : "All prospects"}
+            {own.length ? "View list" : "All prospects"}
           </button>
         }
       >
-        <Fit as="ol" className="fx-ranks" aria-label={own.length ? "Your shortlist" : "Ranking"}>
+        <Fit
+          as="ol"
+          className="fx-ranks"
+          aria-label={own.length ? "Prospect Watchlist" : "Ranking"}
+        >
           {(own.length ? own : board.slice(1, 25)).map((r) => (
             <Line key={r.p.id} l={l} r={r} n={own.length ? r.mine : r.rank} />
           ))}

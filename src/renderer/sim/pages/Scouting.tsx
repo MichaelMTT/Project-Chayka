@@ -94,7 +94,7 @@ export function Scouting({ l }: { l: League }) {
     rankCol,
     button("off", (r) => (
       <button
-        aria-label={`Take ${r.p.name} off the shortlist`}
+        aria-label={`Take ${r.p.name} off your prospect watchlist`}
         onClick={() => use(shortlist(l, r.p.id))}
       >
         Remove
@@ -117,7 +117,7 @@ export function Scouting({ l }: { l: League }) {
             value={tab}
             onChange={setTab}
             names={{
-              Shortlist: own.length ? `Shortlist (${own.length})` : undefined,
+              Shortlist: own.length ? `Prospect Watchlist (${own.length})` : undefined,
               Compare: compared.length ? `Compare (${compared.length})` : undefined,
             }}
           />
@@ -136,7 +136,7 @@ export function Scouting({ l }: { l: League }) {
       {tab === "Mocks" && <MockDraft l={l} />}
       {tab === "Shortlist" && !own.length && (
         <Panel
-          title="Nobody is on your shortlist yet. Start with the scouts' highest"
+          title="Your prospect watchlist is empty. Start with your scouts’ top picks."
           className="fx-fill"
         >
           <Suggested tiles rows={of.board} l={l} action={listButton} />
@@ -155,7 +155,7 @@ export function Scouting({ l }: { l: League }) {
               </span>
             </div>
             <Table
-              label="Shortlist"
+              label="Prospect Watchlist"
               rows={own}
               id={(r) => r.p.id}
               sort={{ key: "mine", dir: -1 }}
@@ -248,6 +248,7 @@ export function Scouting({ l }: { l: League }) {
                     <Pick
                       hide
                       label={`Assignment for ${s.name}`}
+                      names={{ Shortlist: "Prospect Watchlist" }}
                       value={l.scouting.assigned[s.id] ?? "Automatic"}
                       list={[
                         "Automatic",

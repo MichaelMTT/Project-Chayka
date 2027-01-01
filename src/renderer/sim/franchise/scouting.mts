@@ -182,13 +182,13 @@ export function scoutSecondOpinions(l: League) {
   if (!target)
     return {
       ...status,
-      reason: "Waiting for a shortlisted prospect with one report from another scout.",
+      reason: "Waiting for a prospect on your watchlist with one report from another scout.",
     };
   return {
     ...status,
     nextPlayerId: target.id,
     reason:
-      "The scout can use one daily visit to get another opinion on this shortlisted prospect.",
+      "The scout can use one daily visit to get another opinion on this prospect from your watchlist.",
   };
 }
 
@@ -358,7 +358,7 @@ function reorder(l: League, ids: string[]) {
 /** Puts a prospect at a place on the user's list. 0 is the first. */
 export function rankListed(l: League, playerId: string, place: number): League {
   const list = listed(l);
-  if (!list.includes(playerId)) throw Error("That prospect is not on your shortlist.");
+  if (!list.includes(playerId)) throw Error("That prospect is not on your prospect watchlist.");
   const rest = list.filter((id) => id !== playerId);
   rest.splice(clamp(place, 0, rest.length), 0, playerId);
   return reorder(l, rest);

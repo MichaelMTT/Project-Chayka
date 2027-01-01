@@ -55,7 +55,7 @@ async function test() {
   async function open() {
     await load();
     await run(`await press("Continue");await press("Scouting & Draft");await press("Scouts");
-   window.panel=()=>document.querySelector('section[aria-label="Shortlist second opinions"]');
+   window.panel=()=>document.querySelector('section[aria-label="Prospect Watchlist second opinions"]');
    await until(panel);await document.fonts.ready;
    window.pick=async (el,value)=>{el.value=value;el.dispatchEvent(new Event("change",{bubbles:true}));await wait(130)};
    window.assignment=()=>[...document.querySelectorAll("label")].find(e=>e.querySelector("span")?.textContent==="Assignment for "+${JSON.stringify(scout.name)})?.querySelector("select");`);

@@ -814,3 +814,24 @@ test("full-book depth exchanges retain deals and require a willing legal partner
   for (const { id: key } of move.participants)
     assert.deepEqual(l.players[key].contract, before.players[key].contract);
 });
+
+test("NHL expansion starts on deadline day without waiving the cap or changing a GM's roster", async () => {
+  const x = await load(),
+    l = make(x);
+  l.phase = "Regular season";
+  x.roster(l, l.user, "minors")[0].status = "club";
+  const g = l.schedule.find((g) => [g.home, g.away].includes(l.user));
+  const deadline = x.seasonDates(l.season).deadline;
+  l.date = g.date = x.addDays(deadline, -1);
+  assert.equal(x.blocker(l)?.page, "Roster");
+  l.date = g.date = deadline;
+  const before = structuredClone(l);
+  assert.equal(x.payroll(l, l.user).count, 24);
+  assert.equal(x.blocker(l), null);
+  assert.equal(x.spare(l, l.user), 0);
+  assert.deepEqual(l, before);
+  l.config.cap = x.payroll(l, l.user).used - 1;
+  assert.equal(x.blocker(l)?.page, "Contracts");
+  l.config.nhlRules = false;
+  assert.equal(x.spare(l, l.user), 1);
+});

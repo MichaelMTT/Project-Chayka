@@ -39,7 +39,7 @@ test("the shortlist keeps the user's own order", async () => {
   assert.deepEqual(x.listed(x.rankListed(l, a, 99)), [b, c, d, a]);
   assert.deepEqual(x.listed(x.rankListed(l, a, -5)), [a, b, c, d]);
   assert.deepEqual(x.listed(l), [a, b, c, d], "changes return a copy");
-  assert.throws(() => x.rankListed(l, x.prospects(l)[10].id, 0), /not on your shortlist/);
+  assert.throws(() => x.rankListed(l, x.prospects(l)[10].id, 0), /not on your prospect watchlist/);
   const kept = x.checkLeague(JSON.parse(JSON.stringify(x.rankListed(l, c, 0))));
   assert.deepEqual(x.listed(kept), [c, a, b, d], "the order is saved");
 });

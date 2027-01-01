@@ -65,7 +65,7 @@ export function MockDraft({ l }: { l: League }) {
         {l.phase !== "Free agency" && (
           <div className="fx-actions">
             <button onClick={() => openPage("Draft", "Boards")}>Scout rankings</button>
-            <button onClick={() => openPage("Draft", "Shortlist")}>Shortlist</button>
+            <button onClick={() => openPage("Draft", "Shortlist")}>Prospect Watchlist</button>
           </div>
         )}
       </Panel>
