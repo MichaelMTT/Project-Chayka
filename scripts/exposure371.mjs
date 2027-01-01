@@ -78,6 +78,7 @@ export function reconcile(shifts, rows, report, playoff) {
     offset = 0,
     period = 0,
     clock = 0;
+  let postHornTicks = 0;
   const byPlayer = new Map(),
     states = { even: 0, pp: 0, pk: 0 };
   for (const s of shifts) {
@@ -89,8 +90,18 @@ export function reconcile(shifts, rows, report, playoff) {
     }
     if (s.startClock !== clock || n !== clock - s.endClock || n <= 0) throw Error("Clock gap");
     clock = s.endClock;
-    ticks += n;
-    if (s.goalies.includes(null)) empty += n;
+    // A last-tick whistle can restart at 0:00 in 0.35. Preserve sheet credit,
+    // isolate the single post-horn tick and never count it as legal exposure.
+    if (clock < 0) {
+      if (clock !== -1 || s.startClock !== 0 || !s.restart || n !== 1)
+        throw Error("Invalid negative clock");
+      postHornTicks++;
+      s.postHorn = true;
+      clock = 0;
+    } else ticks += n;
+    if (s.postHorn) {
+      if (rows[offset]?.release.tick < s.endTick) throw Error("Post-horn shot");
+    } else if (s.goalies.includes(null)) empty += n;
     else states[s.states[0]] += n;
     for (let i = 0; i < 2; i++) {
       const ids = [...s.groups[i], s.goalies[i]];
@@ -128,7 +139,7 @@ export function reconcile(shifts, rows, report, playoff) {
         releaseChanges++;
       s.attempts.push(id);
     }
-    if (!s.attempts.length) zero++;
+    if (!s.attempts.length && !s.postHorn) zero++;
   }
   if (offset !== rows.length || Math.round(report.final.clock * 10) !== clock)
     throw Error("Incomplete game");
@@ -152,7 +163,8 @@ export function reconcile(shifts, rows, report, playoff) {
     empty,
     ...states,
     zero,
-    stints: shifts.length,
+    postHornTicks,
+    stints: shifts.length - postHornTicks,
     releaseChanges,
     asymmetric,
     differences,
