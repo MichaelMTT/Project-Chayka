@@ -171,7 +171,8 @@ export function reviewPro(l: League, id: string): League {
     now,
     now,
     0,
-    (previous?.[5] ?? 0) + 1,
+    // A request without games tracks the cooldown but supplies no prior observation.
+    previous && gamesReviewed(previous[7]) > 0 ? previous[5] + 1 : 1,
     sight(l, l.user, 0)(p),
     coverage,
   ];
