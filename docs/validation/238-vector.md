@@ -1,13 +1,13 @@
 # Skill vector v2 · prospective lab only
 
-Base f5b357ff, engine 0.36.0-lab.skills.1. Reproduce with Node 24 using
+Base f5b357ff. The initial five channels used 0.36.0-lab.skills.1. The expanded lab uses 0.36.0-lab.skills.2. Reproduce with Node 24 using
 `node --test tests/js/vectorLab238.test.cjs` and `node scripts/vectorPanel238.mjs`.
-Only the private module URL receives five single-site substitutions. Check the LF-normalized
+Only the private module URL receives the site substitutions. Check the LF-normalized
 0.35 source and dependency hashes before loading. No runtime registration, production
 data, save migration, gameplay UI or scouting export. Keep the prior shift checkpoint 5b47251.
 
 The typed vector is a sparse per-skater map. Missing and unknown values use stock behavior.
-Reject unsupported keys, goalies, ambiguous IDs, nonfinite values, unsupported versions,
+Reject unsupported keys, cross-position inputs, ambiguous IDs, nonfinite values, unsupported versions,
 claimed direct measurements and exact grades without uncertainty. A fictional prior uses
 a central scenario value with explicit low and high sensitivity bounds. These are deliberate
 fictional inputs in post-curve quality units, not measured ratings or confidence intervals.
@@ -72,3 +72,44 @@ to upstream data. No raw provider files were accessed.
 Keep offline pending clock review, narrower position-sensitive prior validation,
 independent lineup and workload coverage, sustained balance and realistic scoring tests,
 a frozen production dependency graph, save migration and native privacy/replay checks.
+
+## Release families and rebound control
+
+Use `node scripts/releasePanel238.mjs` to reproduce the extension. The vector now accepts
+ten named inputs. Passing remains parked. Snap and slap accuracy use the wrist conditional
+miss mechanism on their own release family only. Nominal speed at 75 is 98 ft/s for snaps
+and 128 for slaps with the same experimental slope. No effect on tips, one-timers, backhands,
+selection or goal odds. No new measurement claim. Smother still contributes once to the
+existing deflection calculation. Only after a guarded save survives the cover decision does
+the goalie rebound input replace the general goaltending term in the direction check.
+A central return is the engine's dangerous rebound branch, not a guaranteed scoring chance.
+
+- At inputs 60 and 90, both shot families recorded 94 and 76 misses per 200 matched
+  non-goal draws. With ten release locations per family, higher speed reduced flight ticks
+  for seven snaps and four slaps. Other flights tied at 0.1-second resolution.
+- At the same goalie inputs, 100 and 64 of 200 matched uncovered saves returned centrally.
+  Shooter evidence, original outcome and cover probability stayed fixed. Covered saves
+  and misses skipped the direction read.
+- Twelve held-out seeds 38120–38131 per arm, three opponent depth settings and the original
+  synthetic lineup pair. Change one home skill for all applicable players to 65 [53,77].
+  No other vector values are supplied. No clock overruns occurred in these 72 games.
+
+| Arm                    | Both teams goals / shots on goal | Even strength per 60 | Unequal strength per 60 | All play per 60 | Home central / uncovered saves |
+| ---------------------- | -------------------------------: | -------------------: | ----------------------: | --------------: | -----------------------------: |
+| Legacy fallback        |                         71 / 639 |         5.12 / 50.30 |           10.47 / 65.44 |    5.83 / 52.43 |                       74 / 188 |
+| Snap accuracy          |                         63 / 612 |         4.42 / 48.33 |            9.45 / 59.08 |    5.17 / 50.21 |                       75 / 184 |
+| Snap power             |                         81 / 643 |         5.76 / 49.72 |           12.27 / 73.65 |    6.64 / 52.72 |                       80 / 185 |
+| Slap accuracy          |                         72 / 637 |         5.12 / 50.30 |           10.47 / 65.44 |    5.91 / 52.26 |                       74 / 188 |
+| Slap power             |                         70 / 633 |         5.28 / 49.81 |            9.24 / 70.34 |    5.78 / 52.25 |                       70 / 178 |
+| Goalie rebound control |                         68 / 638 |         4.77 / 49.94 |           10.12 / 67.62 |    5.62 / 52.75 |                      102 / 189 |
+
+Rates pool goals and shots for both clubs over actual phase minutes. Unequal strength
+includes shorthanded attempts. Empty nets are excluded from both strength columns and
+included in all play. Each arm has only 1–2 empty-net goals. No shootout awards count.
+The changed goalie made 189 qualifying direction reads. Snap and slap sample sizes were
+only 50–58 guarded non-goal unblocked attempts per family on the home side. No arm reversed
+the observed strength ordering of goal or shot rates. All paired whole-game goal and shot
+differences have approximate 95% t intervals including zero. This small synthetic sample
+does not establish equivalence, NHL plausibility or safety for activation. Do not refit
+slopes on these results. Old lab records need their original version. No production
+engine, viewer, save data or release package imports this experiment.

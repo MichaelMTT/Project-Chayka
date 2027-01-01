@@ -6,6 +6,14 @@ import { compile, vectorVersion } from "./skillVector238.mts";
 import { roleRatings } from "../src/renderer/engine/systems.mts";
 import { instrument, runSession } from "./releaseLab371.mjs";
 import { liveEngine as stock } from "../src/renderer/sim/engine/liveEngine.mts";
+const family = (type) =>
+  type === "Wrist shot"
+    ? "wrist"
+    : type === "Snap shot"
+      ? "snap"
+      : type === "Slap shot"
+        ? "slap"
+        : null;
 const base = new URL("../src/renderer/engine/live.mts", import.meta.url);
 const privateUrl = base.href + "?vector238";
 const pin = "d13567d0cd8415129845a9dabec9feb635affd67ae9bdb2e7f2c28e0dc9a5247";
@@ -38,13 +46,10 @@ function variant() {
     if (code.split(from).length !== 2) throw Error("Ambiguous site: " + from);
     code = code.replace(from, to);
   };
-  swap(
-    '(p.r("shooting") - 75) * 0.003',
-    '((type === "Wrist shot" ? this.skill(p,"wristAccuracy","shooting") : p.r("shooting")) - 75) * 0.003',
-  );
+  swap('(p.r("shooting") - 75) * 0.003', "(this.placement(p,type) - 75) * 0.003");
   swap(
     ": 98;\n    const ticks = Math.max(1, Math.round((gap(from, to)",
-    ': type === "Wrist shot" ? this.velocity(p) : 98;\n    const ticks = Math.max(1, Math.round((gap(from, to)',
+    ": this.velocity(p,type,98);\n    const ticks = Math.max(1, Math.round((gap(from, to)",
   );
   swap(
     '(p.r("passing") + p.a("tape")) / 100',
@@ -52,6 +57,14 @@ function variant() {
   );
   swap('(p.r("shooting") - 75) * 0.0025', '(this.skill(p,"shotVolume","shooting") - 75) * 0.0025');
   swap('q.r("defence") + q.a("block")', 'this.skill(q,"blocking","defence") + q.a("block")');
+  swap(
+    'type === "Slap shot"\n        ? 128',
+    'type === "Slap shot"\n        ? this.velocity(p,type,128)',
+  );
+  swap(
+    'rng() < 0.42 - (keeper!.r("goaltending") + keeper!.a("smother") * 1.3 - 75) * 0.006;',
+    "this.reboundLane(keeper!,rng());",
+  );
   return code;
 }
 let ready;
@@ -78,7 +91,7 @@ async function load() {
     const baseClass = (await import(privateUrl)).LiveMatch;
     LiveMatch = class extends instrument(baseClass) {
       read(p, channel) {
-        const id = "skater." + channel;
+        const id = (p.goalie ? "goalie." : "skater.") + channel;
         const v = this.lab.lookup(p.id, id);
         if (v !== undefined) this.lab.reads[id] = (this.lab.reads[id] ?? 0) + 1;
         return v;
@@ -90,9 +103,26 @@ async function load() {
         const sheet = { ...p.sheet, ratings: { ...p.sheet.ratings, [rating]: v } };
         return roleRatings(sheet, p.assigned)[rating] * (0.9 + 0.001 * p.energy);
       }
-      velocity(p) {
-        const v = this.read(p, "wristPower");
-        return v === undefined ? 98 : 98 + (v - 75) * 0.6;
+      placement(p, type) {
+        const k = family(type);
+        return k ? this.skill(p, k + "Accuracy", "shooting") : p.r("shooting");
+      }
+      velocity(p, type, standard) {
+        const k = family(type);
+        const v = k ? this.read(p, k + "Power") : undefined;
+        return v === undefined ? standard : standard + (v - 75) * 0.6;
+      }
+      reboundLane(p, u) {
+        const v = this.read(p, "reboundControl");
+        const quality = v === undefined ? p.r("goaltending") : v * (0.9 + 0.001 * p.energy);
+        const central = u < 0.42 - (quality + p.a("smother") * 1.3 - 75) * 0.006;
+        const counts = (this.lab.rebounds ??= [
+          { eligible: 0, central: 0 },
+          { eligible: 0, central: 0 },
+        ])[p.i];
+        counts.eligible++;
+        counts.central += Number(central);
+        return central;
       }
     };
     const { liveEngine } = await import(wrapper);

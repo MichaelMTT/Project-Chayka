@@ -52,8 +52,9 @@ function fixture(skills) {
   for (const d of foe.ice) Object.assign(d, { x: 0, y: 30 });
   return { lab, g, t, p, q };
 }
-function fire(skills, u, type = "Wrist shot") {
+function fire(skills, u, type = "Wrist shot", x = 35) {
   const { g, t, p, lab } = fixture(skills);
+  p.x = g.puck.x = x;
   let n = 0;
   g.rng = () => (n++ === 0 ? 0.999 : u);
   g.fire(p, t, type, 0.25, netView(p, g.dir(0)), false);
@@ -130,7 +131,25 @@ test("all 33 pinned games replay with absent or explicitly unknown skills", asyn
       const g = await v.play(
         s,
         m.commands,
-        i % 2 ? input(id, { "skater.wristAccuracy": { kind: "unknown" } }) : undefined,
+        i % 2
+          ? {
+              version: 2,
+              players: [
+                {
+                  player: id,
+                  skills: Object.fromEntries(
+                    ["wristAccuracy", "snapPower", "snapAccuracy", "slapPower", "slapAccuracy"].map(
+                      (k) => ["skater." + k, { kind: "unknown" }],
+                    ),
+                  ),
+                },
+                {
+                  player: s.teams[1].lines.goalies[0],
+                  skills: { "goalie.reboundControl": { kind: "unknown" } },
+                },
+              ],
+            }
+          : undefined,
       );
       assert.equal(digest(g), m.digest);
       assert.equal(g.exposure.differences, 0);
@@ -162,4 +181,115 @@ test("paired vector replay retains old sheet accounting but flags a zero-clock r
   assert.equal(a.exposure.postHornTicks, 1);
   assert.equal(a.exposure.differences, 0);
   assert.equal(a.shifts.filter((x) => x.postHorn)[0].period, 2);
+});
+
+test("snap and slap accuracy and velocity each affect their own release only", async (t) => {
+  await v.engine();
+  for (const family of ["snap", "slap"]) {
+    const type = family === "snap" ? "Snap shot" : "Slap shot";
+    const accuracy = "skater." + family + "Accuracy",
+      power = "skater." + family + "Power";
+    const misses = [],
+      ticks = [];
+    for (const value of [60, 90]) {
+      const acc = { [accuracy]: grade(value) },
+        vel = { [power]: grade(value) };
+      let n = 0;
+      for (let i = 0; i < 200; i++) {
+        const r = fire(acc, (i + 0.5) / 200, type);
+        assert.deepEqual(r.reads, { [accuracy]: 1 });
+        n += Number(r.result.outcome === "missed");
+      }
+      misses.push(n);
+      const standard = fire({}, 0.9, type).result;
+      const faster = fire(vel, 0.9, type);
+      assert.deepEqual(faster.reads, { [power]: 1 });
+      assert.deepEqual({ ...faster.result, ticks: standard.ticks }, standard);
+      ticks.push(faster.result.ticks);
+      assert.deepEqual(fire(acc, 0.9, type).result, standard);
+      assert.deepEqual(fire({ ...vel, ...acc }, 0.9, type).result, faster.result);
+      for (const other of [
+        "Snap shot",
+        "Slap shot",
+        "Wrist shot",
+        "Tip",
+        "One-timer",
+        "Backhand",
+      ].filter((x) => x !== type))
+        assert.deepEqual(fire({ ...vel, ...acc }, 0.8, other), fire({}, 0.8, other));
+    }
+    assert.ok(misses[1] < misses[0]);
+    const distances = [25, 30, 35, 40, 45, 50, 55, 60, 65, 70];
+    const pairs = distances.map((x) =>
+      [60, 90].map((v) => fire({ [power]: grade(v) }, 0.9, type, x).result.ticks),
+    );
+    assert.ok(pairs.every(([slow, fast]) => fast <= slow));
+    const quicker = pairs.filter(([slow, fast]) => fast < slow).length;
+    assert.ok(quicker > 0);
+    t.diagnostic(JSON.stringify({ type, misses, ticks, quicker }));
+  }
+});
+function save(value, u, cover = 0.99, miss = false) {
+  const { g, t, p, lab } = fixture({});
+  const keeper = g.teams[1].goalie;
+  keeper.energy = 100;
+  keeper.gifts = { smother: 1 };
+  lab.lookup = compile(
+    base(),
+    input(keeper.id, {
+      "goalie.reboundControl": value === null ? { kind: "unknown" } : grade(value),
+    }),
+  );
+  let n = 0;
+  g.rng = () => (n++ === 0 ? 0.99 : miss ? 0.01 : 0.8);
+  g.fire(p, t, "Snap shot", 0.25, netView(p, g.dir(0)), false);
+  const a = g.flight;
+  assert.equal(a.outcome, miss ? "missed" : "saved");
+  g.tick = a.end;
+  let j = 0;
+  g.rng = () => [0.99, cover, u][j++] ?? 0.55;
+  g.flyShot(a);
+  return {
+    evidence: lab.rows[0],
+    reads: lab.reads,
+    rebounds: lab.rebounds,
+    central: g.rebound > g.tick,
+    side: Math.abs(g.puck.vy),
+    phase: g.phase,
+  };
+}
+test("goalie rebound direction starts only on a live uncovered save", async (t) => {
+  await v.engine();
+  const s = base(),
+    team = s.teams[0],
+    key = "goalie.reboundControl";
+  assert.throws(() => compile(s, input(team.lines.forwards[0][0], { [key]: grade(75) })));
+  assert.throws(() =>
+    compile(s, input(team.lines.goalies[0], { [key]: grade(75), "skater.slapPower": grade(85) })),
+  );
+  const totals = [0, 0];
+  for (let i = 0; i < 200; i++) {
+    const u = (i + 0.5) / 200;
+    const pair = [60, 90].map((v) => save(v, u));
+    assert.deepEqual(pair[0].evidence, pair[1].evidence);
+    for (const [index, x] of pair.entries()) {
+      assert.deepEqual(x.reads, { [key]: 1 });
+      assert.equal(x.rebounds[1].eligible, 1);
+      assert.equal(x.rebounds[0].eligible, 0);
+      assert.equal(x.central, x.side < 20);
+      totals[index] += Number(x.central);
+    }
+  }
+  assert.ok(totals[0] > totals[1]);
+  for (const args of [
+    [0.5, 0.05],
+    [0.5, 0.99, true],
+  ]) {
+    const a = save(60, ...args);
+    assert.deepEqual(a, save(90, ...args));
+    assert.deepEqual(a.reads, {});
+    assert.equal(a.rebounds, undefined);
+  }
+  assert.deepEqual(save(null, 0.2).reads, {});
+  t.diagnostic(JSON.stringify({ central: totals }));
 });

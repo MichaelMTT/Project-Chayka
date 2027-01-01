@@ -1,7 +1,12 @@
-export const vectorVersion = "0.36.0-lab.skills.1";
+export const vectorVersion = "0.36.0-lab.skills.2";
 const keys = [
   "skater.wristAccuracy",
   "skater.wristPower",
+  "skater.snapAccuracy",
+  "skater.snapPower",
+  "skater.slapAccuracy",
+  "skater.slapPower",
+  "goalie.reboundControl",
   "skater.passing",
   "skater.shotVolume",
   "skater.blocking",
@@ -39,14 +44,17 @@ export function compile(setup: Setup, vector?: SkillVector) {
         !player ||
         rows.has(player) ||
         selected.length !== 1 ||
-        selected[0].position === "G" ||
+        (selected[0].position === "G" &&
+          skills &&
+          !Object.hasOwn(skills, "goalie.reboundControl")) ||
         !skills ||
         Object.getPrototypeOf(skills) !== Object.prototype
       )
-        throw Error("Invalid skater");
+        throw Error("Invalid player");
       const copy: Partial<Record<Key, Grade>> = {};
       for (const id of Object.keys(skills) as Key[]) {
-        if (!keys.includes(id)) throw Error("Unsupported skill");
+        if (!keys.includes(id) || (selected[0].position === "G") !== id.startsWith("goalie."))
+          throw Error("Unsupported skill");
         const g = skills[id];
         if (g?.kind === "unknown") exact(g, "kind");
         else {
