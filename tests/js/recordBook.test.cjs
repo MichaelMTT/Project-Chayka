@@ -303,8 +303,8 @@ test("First senior game separates recorded facts from an assigned scout's follow
     if (coverage !== "none") watch(l, p, scout.id, 64, 30);
     l.scouting.assigned[scout.id] = coverage === "elsewhere" ? "elsewhere" : p.nation;
     const saved = JSON.stringify([l.serial, l.scouting, p.potential]);
-    const g = play(p, 2);
-    assert.deepEqual(g.result.debut, { playerId: p.id, clubId: home, seconds: 900, points: 2 });
+    const g = play(p, 2, false, false, 899.6);
+    assert.deepEqual(g.result.debut, { playerId: p.id, clubId: home, seconds: 899.6, points: 2 });
     assert.equal(JSON.stringify([l.serial, l.scouting, p.potential]), saved);
     const posts = (l) => feed(l).filter((r) => r.id === "debut-" + g.id);
     assert.equal(posts(l).length, 1);

@@ -3,7 +3,7 @@ import { regularOpener } from "./preseason.mts";
 import { seasonDates } from "./create.mts";
 import { trait } from "./form.mts";
 import { headlines, type RecordEvent } from "./recordBook.mts";
-import { tabulate } from "./records.mts";
+import { clock, tabulate } from "./records.mts";
 import {
   clubReference,
   locateMentions,
@@ -470,9 +470,7 @@ function games(l: League, since: string, turnOn: (d: string) => Turn, add: (d: D
             " put up " +
             debut.points +
             " points in " +
-            Math.floor(debut.seconds / 60) +
-            ":" +
-            String(debut.seconds % 60).padStart(2, "0") +
+            clock(debut.seconds) +
             " for " +
             clubOf(l, debut.clubId).short +
             " in his league debut at 18.",
