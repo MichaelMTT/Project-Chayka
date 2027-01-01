@@ -94,6 +94,13 @@ export function DevelopmentReport({ l, p }: { l: League; p: Player }) {
           <b>Regular season · </b>
           {d.rateNote}
         </p>
+        {p.domestic && (
+          <p>
+            {d.selection && <strong>{d.selection} </strong>}
+            Swedish minutes are modeled per appearance. Senior cover is a limited role within the
+            same club.
+          </p>
+        )}
         {!!p.appearances?.length && (
           <details>
             <summary>Simulated prospect games by club</summary>

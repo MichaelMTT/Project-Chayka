@@ -1,3 +1,4 @@
+import { registerJunior, reviewCover } from "./domesticSelection.mts";
 import { collegeRecorder } from "./collegeSeason.mts";
 import { destination } from "./draftEligibility.mts";
 import { verifiedName } from "./realLeagues.mts";
@@ -15,6 +16,7 @@ import type { League, AppearanceTotals } from "./types.mts";
 // or images go into a save. A legacy career starts observing on its next day.
 export function backgroundRecorder(data: WorldData = {}) {
   const college = collegeRecorder();
+  const fields = new Map<string, string>();
   const claims = new Map<string, { league: string; team: string } | null>();
   let season: number | undefined;
   const calendar = new Map<string, ReturnType<typeof options>>();
@@ -28,6 +30,7 @@ export function backgroundRecorder(data: WorldData = {}) {
     college(l);
     if (season !== l.season) {
       calendar.clear();
+      fields.clear();
       season = l.season;
       // Resolve cross-league conflicts before selecting today's fixtures. A
       // Results-only or idle club may also claim this identity. It gets no stats.
@@ -51,6 +54,7 @@ export function backgroundRecorder(data: WorldData = {}) {
           }
       for (const e of loaded(options(sources, true), l)) {
         if (!e.field || e.trimmed) continue;
+        fields.set(e.name, e.id);
         for (const date of backgroundCalendar(season, e.field).dates) {
           const group = calendar.get(date) ?? [];
           group.push(e);
@@ -59,7 +63,7 @@ export function backgroundRecorder(data: WorldData = {}) {
       }
     }
     const due = calendar.get(l.date);
-    if (!due) return;
+    if (!due) return reviewCover(l, claims);
     const away = atCup(l, l.date);
     const played = new Map<string, [string, string, AppearanceTotals] | null>();
     for (const { field } of directory(due, l)) {
@@ -108,6 +112,11 @@ export function backgroundRecorder(data: WorldData = {}) {
       }
     }
     for (const [id, where] of played)
-      if (where) appearance(l.players[id], l.season, l.date, ...where);
+      if (where) {
+        const p = l.players[id];
+        appearance(p, l.season, l.date, ...where);
+        if (!claims.has(id)) registerJunior(l, p, where[0], where[1], fields);
+      }
+    reviewCover(l, claims);
   };
 }

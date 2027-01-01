@@ -1,3 +1,4 @@
+import { domesticPlace } from "./domesticSelection.mts";
 import { swedenU20 } from "./swedenU20.mts";
 import { eligibility } from "./worldEligibility.mts";
 import { campus } from "./collegePath.mts";
@@ -29,6 +30,7 @@ export function destination(l: League, p: Player) {
   if (school) return school;
   if (p.collegePath) return;
   if (!l.realCompetitions || p.real || !(p.status === "pool" || (p.drafted && !p.contract))) return;
+  if (p.domestic) return domesticPlace(l, p);
   const league =
     p.nation === "USA"
       ? "USHL"

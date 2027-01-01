@@ -193,6 +193,8 @@ export type Player = {
   };
   /** Seasons in the leagues prospects play in, oldest first */
   world?: WorldLine[];
+  /** Simulated domestic club registration, independent of NHL rights. */
+  domestic?: import("./domesticSelection.mts").DomesticSeason[];
   /** Forward-only appearances, one compact list of days since July 1 per stint. */
   appearances?: [
     season: number,
