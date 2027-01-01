@@ -121,7 +121,7 @@ export function campReadiness(l: League, playerId: string): CampReadiness | null
         nextStep:
           "On your Prospect Watchlist for the " +
           year +
-          " draft. Revisit his role and playing time in his draft season.",
+          " draft. Revisit his role and ice time in his draft season.",
       };
     }
   }
