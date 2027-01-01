@@ -1,3 +1,4 @@
+import { draftInterviewDay } from "./draftInterviews.mts";
 import { carryDraftVisits } from "./draftVisits.mts";
 import { afterDraft, carryReports, nextIntake } from "./cohorts.mts";
 import { championNames } from "./engraving.mts";
@@ -459,6 +460,7 @@ function nextDay(l: League, handoff?: (l: League) => void) {
   l.offers = l.offers.filter((o) => o.date > addDays(date, -7));
   settleBids(l);
   scoutDay(l);
+  draftInterviewDay(l);
   staffDay(l, makeStaff);
   if (date === cupDays(l.season).group[0]) openCup(l);
   playWorld(l, previousDate);
