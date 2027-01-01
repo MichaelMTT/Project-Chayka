@@ -249,7 +249,7 @@ export function simulate(c: Career, f: Fixture): Match {
       (x) => x.id === f.id && x.home === f.home && x.away === f.away && x.day === f.day,
     )
   )
-    throw Error("Unknown fixture.");
+    throw Error("Game not found on the schedule.");
   const rng = random(c.seed ^ hash(f.id));
   const teams = [f.home, f.away].map((id) => {
     const roster = c.players.filter((p) => p.clubId === id);
@@ -382,14 +382,14 @@ export function simulate(c: Career, f: Fixture): Match {
 }
 export function commitResult(c: Career, f: Fixture, r: MatchResult): Career {
   if (c.results.some((x) => x.fixtureId === f.id))
-    throw Error("Fixture has already been completed.");
+    throw Error("This game has already been played.");
   if (
     f.day !== nextDay(c) ||
     !c.fixtures.some(
       (x) => x.id === f.id && x.home === f.home && x.away === f.away && x.day === f.day,
     )
   )
-    throw Error("Complete fixtures in schedule order.");
+    throw Error("Play games in schedule order.");
   // The authoritative result must match the deterministic engine, not a client-edited scoreboard.
   if (JSON.stringify(simulate(c, f).result) !== JSON.stringify(r))
     throw Error("Result does not match the simulation.");

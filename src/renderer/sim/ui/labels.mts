@@ -21,6 +21,7 @@ const tabLabels = new Map<string, string>([
   ["Trades/Log", "Transactions"],
   ["Free agents/Available", "Best available"],
   ["Free agents/Everyone", "All free agents"],
+  ["Draft/Shortlist", "Prospect Watchlist"],
   ["Draft/Boards", "Scout rankings"],
   ["Draft/Mocks", "Mock drafts"],
   ["League/Clubs", "Teams"],

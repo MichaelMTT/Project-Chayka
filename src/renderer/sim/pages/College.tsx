@@ -361,7 +361,7 @@ export function College({
               onChange={(e) => search(e.target.value)}
             />
             <button aria-pressed={only} onClick={() => setOnly(!only)}>
-              {only ? "Show all" : "Shortlist"} ({follow.length})
+              {only ? "Show all" : "College watchlist"} ({follow.length})
             </button>
           </div>
           <div
@@ -445,7 +445,9 @@ export function College({
                     )
                   }
                 >
-                  {follow.includes(p.key) ? "Remove from shortlist" : "Add to shortlist"}
+                  {follow.includes(p.key)
+                    ? "Remove from college watchlist"
+                    : "Add to college watchlist"}
                 </button>
               </article>
             ) : (
