@@ -383,3 +383,42 @@ test("playtest: hot takes vary with the seed and reference completed weekly resu
     ),
   );
 });
+
+test("draft watch needs two filed seasons, a real selection and no hidden grade", async () => {
+  const x = await load(),
+    l = small(x),
+    p = Object.values(l.players)[0];
+  l.date = x.seasonDates(l.season).draft;
+  const line = (s) => [
+    s,
+    "cju",
+    "HC Lipnik Vlci",
+    Array.from({ length: 30 }, (_, i) => 120 + i),
+    [20, 25],
+  ];
+  Object.assign(p, {
+    position: "RW",
+    birth: l.season - 17 + "-01-01",
+    drafted: null,
+    appearances: [line(l.season - 1), line(l.season)],
+  });
+  const posts = (day = l) => x.feed(day).filter((d) => d.id.startsWith("draft-watch-"));
+  assert.deepEqual(posts(), []);
+  p.drafted = { year: l.season + 1, clubId: l.user, round: 1, overall: 9 };
+  const shown = posts();
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].playerId, p.id);
+  assert.match(shown[0].text, /45 points in 30 games/);
+  p.potential = 1;
+  assert.deepEqual(posts(JSON.parse(JSON.stringify(l))), shown);
+  p.appearances[0][4] = [20, 24];
+  assert.deepEqual(posts(), []);
+  p.appearances[0].pop();
+  assert.deepEqual(posts(), []);
+  p.appearances[0] = line(l.season - 1);
+  p.appearances[1][1] = "unrelated";
+  assert.deepEqual(posts(), []);
+  p.appearances[1] = line(l.season);
+  p.estimatedBirth = true;
+  assert.deepEqual(posts(), []);
+});

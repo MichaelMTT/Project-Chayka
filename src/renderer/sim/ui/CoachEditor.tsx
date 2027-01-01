@@ -1,3 +1,4 @@
+import { gmNations } from "../franchise/managers.mts";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { GM } from "../franchise/managers.mts";
 import {
@@ -178,6 +179,20 @@ export function GMEditor({ value: c, onChange }: { value: GM; onChange: (c: GM) 
             />
           </label>
           <label>
+            Nationality
+            <select
+              value={c.nation ?? ""}
+              onChange={(e) => put({ nation: e.target.value || undefined })}
+            >
+              <option value="">Not specified</option>
+              {Object.entries(gmNations).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             Portrait age · {age}
             <input
               type="range"
@@ -308,7 +323,7 @@ export function GMEditor({ value: c, onChange }: { value: GM; onChange: (c: GM) 
         <CoachPortrait of={of(look)} />
         <div className="ce-plate">
           <strong>{c.name.trim() || "Your name"}</strong>
-          <span>General manager</span>
+          <span>General manager{c.nation && " · " + gmNations[c.nation]}</span>
         </div>
         <div className="ce-tools">
           <button type="button" onClick={random}>
