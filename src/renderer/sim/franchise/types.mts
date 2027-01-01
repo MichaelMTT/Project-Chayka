@@ -188,6 +188,8 @@ export type Player = {
   };
   /** Seasons in the leagues prospects play in, oldest first */
   world?: WorldLine[];
+  /** Forward-only appearances, one compact list of days since July 1 per stint. */
+  appearances?: [season: number, competition: string, club: string, days: number[]][];
   abroad?: import("./abroad.mts").Placement;
   abilities?: Ability[];
   /** 0 to 100. Left out means 60. */

@@ -1,3 +1,4 @@
+import { appearance } from "./appearances.mts";
 import { alpine } from "./abroad.mts";
 import type { Ratings } from "../engine/contract.mts";
 import { hash } from "./affiliate.mts";
@@ -127,6 +128,7 @@ function playDay(
   byTeam: Map<string, Player[]>,
   levels: Map<string, Level>,
   active: WorldLeague[],
+  recordFrom: string,
 ) {
   const world = l.world!,
     away = atCup(l, date);
@@ -149,7 +151,11 @@ function playDay(
         const s = sides[i],
           won = goals[i] > goals[1 - i];
         const line = (id: string) => (world.stats[id] ??= fresh(l.season, team));
-        for (const x of s.skaters) line(x.id).gp++;
+        for (const x of s.skaters) {
+          line(x.id).gp++;
+          // Legacy world catch-up lacks a contemporaneous roster for prior dates.
+          if (date >= recordFrom) appearance(l.players[x.id], l.season, date, w.id, team);
+        }
         for (let k = 0; k < goals[i]; k++) {
           const by = choose(box, s.skaters, "g", s.rest[0], []);
           if (by) line(by).g++;
@@ -162,6 +168,7 @@ function playDay(
         }
         if (s.goalie) {
           const t = line(s.goalie.id);
+          if (date >= recordFrom) appearance(l.players[s.goalie.id], l.season, date, w.id, team);
           t.gp++;
           t.ga = (t.ga ?? 0) + goals[1 - i];
           t.sa = (t.sa ?? 0) + goals[1 - i] + poisson(box, 26);
@@ -184,7 +191,7 @@ function turnPage(l: League) {
   l.world = { season: l.season, date: `${l.season}-09-30`, stats: {}, table: {} };
 }
 /** Plays every day that is due. A career from before 0.5.0 catches up on its season at once. */
-export function playWorld(l: League) {
+export function playWorld(l: League, recordFrom = l.date) {
   if (l.world?.season !== l.season) turnPage(l);
   const world = l.world!;
   if (world.date >= l.date) return;
@@ -210,7 +217,7 @@ export function playWorld(l: League) {
       quality: mean(quality),
     });
   }
-  for (const d of days) playDay(l, d, byTeam, levels, active);
+  for (const d of days) playDay(l, d, byTeam, levels, active, recordFrom);
 }
 export type WorldStanding = {
   team: string;
