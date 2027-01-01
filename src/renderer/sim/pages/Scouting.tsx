@@ -32,6 +32,7 @@ import {
   useBoard,
 } from "./ProspectBoard";
 import { ProspectCompare, span, type Row } from "./ProspectCompare";
+import { LaterWatched, ProspectRankings } from "./ProspectRankings";
 
 import { ScoutOpinions } from "./ScoutOpinions";
 
@@ -56,6 +57,7 @@ export function Scouting({ l }: { l: League }) {
         (t) =>
           t === "Watchlist" ||
           t === "Overview" ||
+          t === "Rankings" ||
           t === "Scouts" ||
           (t === "Mocks" && l.scouting.mocks?.length),
       )
@@ -142,6 +144,7 @@ export function Scouting({ l }: { l: League }) {
       )}
       {tab === "Watchlist" && <WorldWatchlist l={l} />}
       {tab === "Overview" && <DraftOverview l={l} of={of} />}
+      {tab === "Rankings" && <ProspectRankings l={l} />}
       {tab === "Prospects" && (
         <ProspectList l={l} of={of}>
           <span className="fx-muted">
@@ -156,6 +159,7 @@ export function Scouting({ l }: { l: League }) {
           title="Your prospect watchlist is empty. Start with your scouts’ top picks."
           className="fx-fill"
         >
+          <LaterWatched l={l} />
           <Suggested tiles rows={of.board} l={l} action={listButton} />
         </Panel>
       )}
@@ -171,6 +175,7 @@ export function Scouting({ l }: { l: League }) {
                 The list ends with the draft.
               </span>
             </div>
+            <LaterWatched l={l} />
             <Table
               label="Prospect Watchlist"
               rows={own}
