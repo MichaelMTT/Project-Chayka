@@ -226,6 +226,7 @@ export function directory(entries: Entry[], l: League): Entry[] {
         linked.get(p.id) ||
         !where ||
         where.league === "NCAA" ||
+        where.league === "NCAA D3" ||
         eligibility(where.league, p.birth, l.season).hold
       )
         continue;
@@ -264,8 +265,13 @@ export function directory(entries: Entry[], l: League): Entry[] {
       };
     }),
     ...college.map((e) =>
-      e.id === "local-d1" && l.season >= 2027 && l.realCompetitions && l.config.nhlRules
-        ? { ...e, coverage: collegeProspects(l).length + " career prospects · 2026–27 archive" }
+      l.season >= 2027 && l.realCompetitions && l.config.nhlRules
+        ? {
+            ...e,
+            coverage:
+              collegeProspects(l, e.id === "local-d3" ? "NCAA D3" : "NCAA").length +
+              " career prospects · 2026–27 archive",
+          }
         : e,
     ),
   ];

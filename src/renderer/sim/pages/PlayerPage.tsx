@@ -549,11 +549,14 @@ export function PlayerPage({
             </div>
           ))}
         </dl>
-        {p.collegePath && location?.league === "NCAA" && !p.worldOrigin && (
-          <p>
-            {location.team} · NCAA Division I · Enrolled {p.collegePath.entered} · Fictional recruit
-          </p>
-        )}
+        {p.collegePath &&
+          (location?.league === "NCAA" || location?.league === "NCAA D3") &&
+          !p.worldOrigin && (
+            <p>
+              {location.team} · NCAA Division {location.league === "NCAA D3" ? "III" : "I"} ·
+              Enrolled {p.collegePath.entered} · Fictional recruit
+            </p>
+          )}
         {collegeLine && <p className="fx-muted">{collegeLine}</p>}
         {p.worldOrigin && (
           <p className="fx-muted" data-origin>
