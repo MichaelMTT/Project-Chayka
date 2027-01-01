@@ -20,18 +20,34 @@ async function test() {
   if (!a.schedule.some((g) => !g.result && g.date === a.date))
     a = (await x.advance(a, x.quickEngine, "day")).league;
   assert.equal(a.series.at(-1).round, 2);
+  // The first seed does not always win. Find both perspectives using the
+  // current engine on copies before opening the untouched deciding game.
+  const { engine } = await import("../../src/renderer/sim/engine/registry.mts");
+  const benches = new Map();
+  for (const user of a.series.at(-1).clubs) {
+    const { league } = await x.advance({ ...a, user }, engine(), "day");
+    const winner = league.series.at(-1).winner;
+    assert.ok(a.series.at(-1).clubs.includes(winner), "The final must have a winner");
+    benches.set(winner === user ? "on" : "off", user);
+  }
+  assert.equal(benches.size, 2, "Cover the Cup ceremony and an eliminated club");
   const errors = [],
     titles = new Set();
   for (const recaps of ["off", "on"])
     for (const watched of [false, true]) {
       // Watched from both benches, so one ends with the Cup and one without.
-      a.user = a.series.at(-1).clubs[watched && recaps === "off" ? 1 : 0];
+      a.user = benches.get(recaps);
       console.log("Testing", recaps, watched);
       const win = new BrowserWindow({
+        show: false,
         width: 1024,
         height: 768,
         useContentSize: true,
-        webPreferences: { partition: "series-" + recaps + watched, backgroundThrottling: false },
+        webPreferences: {
+          offscreen: true,
+          partition: "series-" + recaps + watched,
+          backgroundThrottling: false,
+        },
       });
       const wc = win.webContents;
       wc.on("console-message", (e) => {
@@ -63,6 +79,7 @@ localStorage.setItem("blue-line-match-playback",JSON.stringify({mode:"Instant"})
         );
         assert.match(title, /^(You are champions|Your season is over)$/);
         titles.add(title);
+        assert.equal(trophy, recaps === "on");
         assert.equal(trophy, title === "You are champions");
         assert.equal(stars, 3);
         if (process.env.SHOTS) {
