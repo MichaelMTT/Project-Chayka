@@ -242,7 +242,8 @@ export function fileGame(
     if (!p || !s.toi) continue;
     const side = p.clubId === game.home ? 0 : 1;
     const line = (book[id] ??= blank(l.season, !!game.series, p.clubId ?? clubs[side]));
-    if (!exhibitionStats) {
+    {
+      // Exhibition books retain their own stints, separate from regular and career totals.
       const team = clubs[side];
       const stints = (line.stints ??= []);
       let current = stints.at(-1);

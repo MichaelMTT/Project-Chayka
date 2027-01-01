@@ -80,7 +80,7 @@ export function validPreseason(l: League) {
   if (p === undefined) return true;
   if (
     !p ||
-    l.season !== l.config.startYear ||
+    l.season < l.config.startYear ||
     !Array.isArray(p.games) ||
     !p.stats ||
     typeof p.stats !== "object" ||
@@ -138,4 +138,25 @@ export function validPreseason(l: League) {
         [s.toi, s.g, s.a, s.sa, s.ga].every(Number.isFinite),
     )
   );
+}
+
+// Later camps keep their existing calendar unless the GM requests exhibitions.
+// Only schedule future games, without moving the regular opener or consuming RNG.
+export function canScheduleCamp(l: League) {
+  const { camp, open, exhibitions } = campCalendar(l.season);
+  return (
+    !l.level &&
+    !l.preseason &&
+    l.phase === "Training camp" &&
+    l.season > l.config.startYear &&
+    l.date >= camp &&
+    l.date < exhibitions[0] &&
+    l.schedule[0]?.date === open &&
+    open === seasonDates(l.season).open &&
+    !l.schedule.some((g) => g.result || g.date < open)
+  );
+}
+export function scheduleCamp(l: League): League {
+  if (!canScheduleCamp(l)) throw Error("Four exhibitions no longer fit before opening night.");
+  return { ...l, preseason: { games: fixtures(l), stats: {} } };
 }

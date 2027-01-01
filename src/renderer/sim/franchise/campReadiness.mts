@@ -11,6 +11,9 @@ type Deployment = {
   games: number;
   averageMinutes: number;
   shotsFaced: number | null;
+  goals: number;
+  assists: number;
+  allowed: number;
 };
 
 /** A review window is a staff checkpoint, never a projected debut or a roster decision. */
@@ -21,7 +24,7 @@ export type CampReadiness = {
   reviewOn: string | null;
   nextStep: string | null;
   evidence: {
-    camp: { games: number; averageMinutes: number } | null;
+    camp: Deployment | null;
     nhl: Deployment | null;
     affiliate: Deployment | null;
     scouting: { date: string; looks: number } | null;
@@ -32,7 +35,8 @@ function recentDeployment(l: League, lines: readonly (SeasonLine | undefined)[],
   for (const line of lines) {
     if (!line || line.playoffs || line.season < l.season - 1 || line.season > l.season) continue;
     const stints = (line.stints ?? []).filter(
-      ([club, first, last, games, seconds, , , faced]) =>
+      ([club, first, last, games, seconds, goals, assists, faced, allowed]) =>
+        [goals, assists, allowed].every((v) => Number.isSafeInteger(v) && v >= 0) &&
         club === l.user &&
         validDate(first) &&
         validDate(last) &&
@@ -53,6 +57,9 @@ function recentDeployment(l: League, lines: readonly (SeasonLine | undefined)[],
       date: last[2],
       games,
       averageMinutes: Math.round(stints.reduce((n, s) => n + s[4], 0) / (6 * games)) / 10,
+      goals: stints.reduce((n, s) => n + s[5], 0),
+      assists: stints.reduce((n, s) => n + s[6], 0),
+      allowed: stints.reduce((n, s) => n + s[8], 0),
       shotsFaced: goalie ? stints.reduce((n, s) => n + s[7], 0) : null,
     };
   }
@@ -83,19 +90,7 @@ export function campReadiness(l: League, playerId: string): CampReadiness | null
     ? recentDeployment(l, [l.affiliate.stats[p.id], ...[...(p.minors ?? [])].reverse()], goalie)
     : null;
   const campLine = trackPro ? l.preseason?.stats[p.id] : undefined;
-  const camp =
-    campLine?.clubId === l.user &&
-    campLine.season === l.season &&
-    Number.isSafeInteger(campLine.gp) &&
-    campLine.gp > 0 &&
-    Number.isFinite(campLine.toi) &&
-    campLine.toi > 0
-      ? {
-          games: campLine.gp,
-          averageMinutes: Math.round(campLine.toi / (6 * campLine.gp)) / 10,
-        }
-      : null;
-
+  const camp = campLine?.season === l.season ? recentDeployment(l, [campLine], goalie) : null;
   const eligiblePool = p.status === "pool" && eligibilityFor(l, p, draftYear(l)) === "eligible";
   const ourRights = p.clubId === l.user && unsignedRights(p);
   const saved =
@@ -141,6 +136,19 @@ export function campReadiness(l: League, playerId: string): CampReadiness | null
       observedOn: affiliate.date,
       nextStep: "Review the AHL deployment. This contract does not permit an NHL recall.",
     };
+  if (ourRights && p.worldOrigin && validDate(p.worldOrigin.date) && p.worldOrigin.date <= l.date) {
+    const source = p.worldOrigin.league;
+    return {
+      ...result,
+      observedOn: scouting?.date ?? null,
+      nextStep:
+        source === "NCAA"
+          ? "Review college eligibility and rights before offering a contract. A signing ends NCAA participation."
+          : ["OHL", "WHL", "QMJHL", "CHL"].includes(source)
+            ? "Review junior eligibility and the development assignment before considering a pro contract."
+            : "Check the current club agreement and NHL rights before considering a move.",
+    };
+  }
   if (scouting)
     return {
       ...result,

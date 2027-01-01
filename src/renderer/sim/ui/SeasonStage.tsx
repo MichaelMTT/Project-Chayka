@@ -313,8 +313,8 @@ export function StagePanel({
               : l.config.nhlRules && cap.floorShortfall > 0
                 ? `Add ${money(cap.floorShortfall)} in salaries to reach the salary floor.`
                 : l.preseason
-                  ? "Try different lines. Injuries and fatigue carry into the season."
-                  : "Your roster fits the limits. Set your lines before your first game."}
+                  ? "Choose Ask the assistant on Roster to compare camp roles. Injuries and fatigue carry over."
+                  : "Review camp roles and exhibition options under Ask the assistant on Roster."}
         </p>
         <div className="fx-actions">
           <button onClick={() => go("Coaching", "Lines")}>Lines</button>
