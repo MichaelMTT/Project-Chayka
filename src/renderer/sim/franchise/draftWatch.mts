@@ -55,6 +55,6 @@ export function draftWatch(l: League, p: Player, draftDate: string) {
     now.games +
     " in the " +
     competition.name +
-    ". Generational talent? Two big seasons start that debate. Now let's see what translates against pros."
+    ". Two big junior seasons. What will translate against pros?"
   );
 }

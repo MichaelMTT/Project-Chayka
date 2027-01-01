@@ -117,6 +117,7 @@ import {
 } from "./market.mts";
 import { fileGame, points, savePct, standings } from "./records.mts";
 import { lastCall, restrictedDay, waiting } from "./restricted.mts";
+import { prospectWatch } from "./prospectWatch.mts";
 import { classText, classView } from "./draftClass.mts";
 import { leagueDraft } from "./postseason.mts";
 import { openSeries, playSeries, scheduleSeries } from "./series.mts";
@@ -480,6 +481,11 @@ function nextDay(l: League, handoff?: (l: League) => void) {
   staffDay(l, makeStaff);
   if (date === cupDays(l.season).group[0]) openCup(l);
   playWorld(l, previousDate);
+  // One editorial checkpoint. Never reconstruct a missed review with later games.
+  if (!l.level && !l.prospectSpotlight && date === l.season + 1 + "-05-15") {
+    const story = prospectWatch(l);
+    if (story) l.prospectSpotlight = story;
+  }
   const share = growthDays(l.season)[date];
   if (share) growthDay(l, share);
   if (date.endsWith("-06-20")) reviewAbilities(l);
@@ -926,6 +932,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
   l.playoffStats = {};
   l.series = [];
   l.season++;
+  delete l.prospectSpotlight;
   l.phase = "Training camp";
   if (l.realCompetitions) l.regionalDepthFrom ??= l.season;
   enrollJuniors(l);

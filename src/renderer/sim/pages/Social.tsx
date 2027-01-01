@@ -53,12 +53,14 @@ function MentionText({
   text,
   clubs,
   mentions,
+  postId,
 }: {
   text: string;
   clubs: string[];
   mentions?: SocialMention[];
+  postId?: string;
 }) {
-  const parts = useContext(Mentions)(text, clubs, mentions);
+  const parts = useContext(Mentions)(text, clubs, mentions, postId);
   return parts.map(({ text, target }, i) =>
     target ? (
       <button
@@ -352,7 +354,7 @@ function Card({ l, p, author }: { l: League; p: Post; author: (voice: Voice) => 
         <time dateTime={p.date}>{p.date === l.date ? "Today" : shortDate(p.date)}</time>
       </header>
       <p>
-        <MentionText text={p.text} clubs={p.clubs} mentions={p.mentions} />
+        <MentionText text={p.text} clubs={p.clubs} mentions={p.mentions} postId={p.id} />
       </p>
       {p.graphic && <Art l={l} m={p.graphic} clubs={p.clubs} />}
       {p.meme && <Picture l={l} m={p.meme} clubs={p.clubs} />}

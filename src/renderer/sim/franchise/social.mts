@@ -1,3 +1,4 @@
+import { worldLeagues } from "./worldClubs.mts";
 import { draftWatch } from "./draftWatch.mts";
 import { addDays, clubName, clubOf, daysBetween, money, parseMoney } from "./core.mts";
 import { regularOpener } from "./preseason.mts";
@@ -378,10 +379,44 @@ export function feed(l: League): Post[] {
     recordPosts(l, since, leagueFirsts, add);
     for (const first of leagueFirsts.values()) add(first);
   }
+  const story = l.prospectSpotlight;
+  if (story && story.draftYear === l.season + 1 && story.asOf <= l.date) {
+    const p = l.players[story.playerId];
+    const [last, now] = story.evidence;
+    const competition = (id: string) => worldLeagues.find((c) => c.id === id)?.name ?? id;
+    if (p && !p.real)
+      add({
+        id: "prospect-watch-" + story.draftYear + "-" + p.id,
+        who: scout,
+        clubs: [],
+        date: story.asOf,
+        weight: 15,
+        playerId: p.id,
+        about: { kind: "player", id: p.id, label: p.name },
+        text:
+          "Prospect Watch: " +
+          p.name +
+          " scored " +
+          last.points +
+          " points in " +
+          last.games +
+          " games in the " +
+          competition(last.league) +
+          " last season. This year? " +
+          now.points +
+          " in " +
+          now.games +
+          (now.league === last.league ? "" : " in the " + competition(now.league)) +
+          ". No. " +
+          story.publicRank +
+          " on the public production board. Two seasons like that invite generational talk. How much will translate?",
+      });
+  }
   // A selection has to be on the public record first. No lottery or draft spoilers.
   const draftDate = seasonDates(l.season).draft;
   if (draftDate >= since && draftDate <= l.date)
     for (const p of Object.values(l.players)) {
+      if (story?.playerId === p.id && story.draftYear === l.season + 1) continue;
       const text = draftWatch(l, p, draftDate);
       if (text && p.drafted)
         add({
