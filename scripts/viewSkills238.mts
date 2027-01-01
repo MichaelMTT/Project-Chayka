@@ -22,7 +22,7 @@ export type ScoutRange = Omit<SkillView, "asOf"> &
     skill: string;
     date: string;
   }>;
-type Role = "Sniper" | "Playmaker" | "Two-way" | "Shutdown" | "Goalie";
+type Role = "Sniper" | "Playmaker" | "Two-way" | "Shutdown" | "Goalie" | "Puck-moving goalie";
 type Weights = Record<string, number>;
 export type Projection = {
   evidence: Array<
@@ -46,7 +46,10 @@ function day(value: string) {
 // summaries. No bonuses or imputation from a different role or position.
 function profiles(position: Position): Array<[Role, Weights]> {
   if (position === "G")
-    return [["Goalie", { positioning: 3, tracking: 3, reboundControl: 2, lateralSpeed: 2 }]];
+    return [
+      ["Goalie", { positioning: 3, tracking: 3, reboundControl: 2, lateralSpeed: 2 }],
+      ["Puck-moving goalie", { puckHandling: 3, outlet: 3, positioning: 2, tracking: 2 }],
+    ];
   const d = position === "LD" || position === "RD";
   return [
     [

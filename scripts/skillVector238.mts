@@ -1,4 +1,4 @@
-export const vectorVersion = "0.36.0-lab.skills.3";
+export const vectorVersion = "0.36.0-lab.skills.4";
 const keys = [
   "skater.wristAccuracy",
   "skater.wristPower",
@@ -14,6 +14,7 @@ const keys = [
   "skater.interception",
   "skater.puckControl",
   "goalie.positioning",
+  "goalie.puckHandling",
 ] as const;
 export type Key = (typeof keys)[number];
 type Grade =

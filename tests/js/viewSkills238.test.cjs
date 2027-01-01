@@ -52,7 +52,10 @@ test("equal synthetic overall and identical pillar averages can favour opposite 
 test("goalie and skater evidence never mix, centre draws and point shots affect only applicable roles", () => {
   const goalie = reports("G");
   const g = project(goalie, "G");
-  assert.deepEqual(g.roles, [{ name: "Goalie", fit: { low: 72, high: 78 } }]);
+  assert.deepEqual(g.roles, [
+    { name: "Goalie", fit: { low: 72, high: 78 } },
+    { name: "Puck-moving goalie", fit: { low: 72, high: 78 } },
+  ]);
   assert.deepEqual(project(goalie), project([]));
   assert.deepEqual(project([...goalie, ...reports()], "G"), g);
   assert.equal(
@@ -165,4 +168,19 @@ test("attribute evidence carries only dated, viewer-authorized estimates", () =>
     range: { low: 72, high: 78 },
   });
   assert.equal(project([row]).categories.Offense, null);
+});
+
+test("puck-moving fit uses disclosed goalie evidence without inventing outlet or changing shot stopping", () => {
+  const rows = reports("G", { "goalie.puckHandling": 90, "goalie.outlet": 85 });
+  const full = project(rows, "G"),
+    partial = project(
+      rows.filter((x) => x.skill !== "goalie.outlet"),
+      "G",
+    );
+  assert.equal(full.roles[0].name, "Puck-moving goalie");
+  assert.deepEqual(fit(full, "Goalie"), fit(partial, "Goalie"));
+  assert.equal(fit(partial, "Puck-moving goalie"), null);
+  assert.equal(partial.categories.Offense, null);
+  assert.equal(full.categories.Offense.low > full.categories.Defense.low, true);
+  assert.deepEqual(full.categories.Intangibles, partial.categories.Intangibles);
 });

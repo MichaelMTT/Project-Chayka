@@ -102,6 +102,10 @@ function variant() {
   );
   // Only the separate deviation envelope supplies synthetic workload changes.
   swap("0.066 *", "this.shiftCost(p) *");
+  swap(
+    "if (rng() > (speed < 30 ? 0.12 : 0.03)) continue;",
+    "if (!this.retrieve(t.goalie, x, puck.y, speed, rng())) continue;",
+  );
   return code;
 }
 let ready;
@@ -127,6 +131,18 @@ async function load() {
   try {
     const baseClass = (await import(privateUrl)).LiveMatch;
     LiveMatch = class extends instrument(baseClass) {
+      retrieve(p, x, y, speed, u) {
+        const baseline = speed < 30 ? 0.12 : 0.03;
+        // Conservative centre strip entirely within the trapezoid. Preserve stock
+        // outside it, on expired ticks and whenever there is no hypothetical grade.
+        if (x >= -89 || Math.abs(y) > 10 || this.clock < 0) return u <= baseline;
+        const v = this.read(p, "puckHandling");
+        const threshold = v === undefined ? baseline : baseline * (1 + (v - 75) / 100);
+        const won = u <= threshold;
+        const row = (this.lab.retrievals ??= [[], []])[p.i];
+        row.push({ tick: this.tick, player: p.id, slow: speed < 30, won, baseline: u <= baseline });
+        return won;
+      }
       shiftCost(p) {
         const delta = this.lab.loadDeltas?.get(p.id);
         if (!delta || this.clock < 0 || p.goalie) return 0.066;
