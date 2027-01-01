@@ -15,8 +15,8 @@ export function ScoutOpinions({ l }: { l: League }) {
   const target = status.nextPlayerId ? l.players[status.nextPlayerId] : undefined;
 
   return (
-    <section aria-label="Shortlist second opinions">
-      <h3>Shortlist second opinions</h3>
+    <section aria-label="Prospect Watchlist second opinions">
+      <h3>Prospect Watchlist second opinions</h3>
       <p className="fx-muted" role="status">
         {authorized && <strong>{authorized.name} authorized. </strong>}
         {status.reason}

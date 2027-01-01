@@ -81,7 +81,7 @@ export const rankCol: Col<Row> = {
 export const mineCol: Col<Row> = {
   key: "mine",
   label: "Mine",
-  title: "The rank on your shortlist",
+  title: "Your prospect watchlist ranking",
   value: (r) => r.mine && -r.mine,
   show: (r) => r.mine ?? "—",
 };
@@ -213,8 +213,16 @@ export function useBoard(l: League) {
     );
   };
   const listButton = (r: Row) => (
-    <button aria-pressed={!!r.mine} onClick={() => use(shortlist(l, r.p.id))}>
-      {r.mine ? "On shortlist" : "Shortlist"}
+    <button
+      aria-label={
+        r.mine
+          ? `Remove ${r.p.name} from prospect watchlist`
+          : `Watch ${r.p.name} on your prospect watchlist`
+      }
+      aria-pressed={!!r.mine}
+      onClick={() => use(shortlist(l, r.p.id))}
+    >
+      {r.mine ? "Watching" : "Watch"}
     </button>
   );
   const compareButton = (r: Row) => {
@@ -312,8 +320,8 @@ export function ProspectList({
     quick: [
       {
         key: "mine",
-        name: "Shortlist",
-        title: "Only the prospects on your shortlist, in your order",
+        name: "Prospect Watchlist",
+        title: "Show only your watchlist, in your order",
         fits: (r) => !!r.mine,
       },
       isNeeded(thin),
