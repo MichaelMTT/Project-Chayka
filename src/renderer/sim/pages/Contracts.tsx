@@ -45,7 +45,7 @@ import { moodText, moraleOf } from "../franchise/morale.mts";
 import { promiseKinds, promiseText } from "../franchise/promises.mts";
 import type { ClauseKind, League, Player, PromiseKind } from "../franchise/types.mts";
 import { agentFor, swayOn, viewOf } from "../franchise/agents.mts";
-import { patienceOf } from "../franchise/negotiate.mts";
+import { offerWorth, patienceOf, salaryFor } from "../franchise/negotiate.mts";
 import { offersTo } from "../franchise/offers.mts";
 import { styles, wantsOf, wantText } from "../franchise/wants.mts";
 import { basicCols, TeamLink, dealCols, nameCol, TalkButton } from "../ui/bits";
@@ -492,14 +492,36 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { ask, demand } = first;
   const resumed = extensionCounter(l, p);
   const initial = resumed?.options?.[0];
-  const [salary, setSalary] = useState(initial?.salary ?? demand.salary);
-  const [affiliate, setAffiliate] = useState(
-    initial ? !!initial.twoWay : !!p.contract?.minorSalary,
+  // Match the value of the one-way ask using the existing negotiation pricing.
+  // This is a starting offer only. Never replace a counter or a typed salary.
+  const [suggested] = useState(() => {
+    if (initial || !p.contract || p.clubId !== l.user || !twoWayEligible(l, p)) return null;
+    if (!p.contract.minorSalary && p.status !== "minors" && roleAt(l, p, l.user).text !== "Extra")
+      return null;
+    const minor = Math.min(
+      affiliateMaximum(p, demand.salary, l),
+      Math.max(affiliateMinimum, p.contract.minorSalary ?? affiliateSalary(demand.salary)),
+    );
+    const value = offerWorth(ask, demand, false);
+    return {
+      salary: Math.min(
+        offerLimit(l, p),
+        salaryFor(ask, value, demand.years, undefined, false, undefined, minor),
+      ),
+      minorSalary: minor,
+    };
+  });
+  const [affiliate, setAffiliate] = useState(initial ? !!initial.twoWay : suggested !== null);
+  const [editedSalary, setSalary] = useState(
+    initial?.salary ?? (suggested === null ? demand.salary : undefined),
   );
+  const salary = editedSalary ?? (affiliate ? suggested?.salary : null) ?? demand.salary;
   const entry = entryDeal(p, l);
   const fixed = !!fixedEntryYears(l, p);
   const twoWay = entry || (affiliate && twoWayEligible(l, p));
-  const [rate, setRate] = useState<number | null>(initial?.minorSalary ?? null);
+  const [rate, setRate] = useState<number | null>(
+    initial?.minorSalary ?? suggested?.minorSalary ?? null,
+  );
   const [assign, setAssign] = useState(false);
   const maximum = affiliateMaximum(p, salary, l);
   const minorSalary =
@@ -547,6 +569,10 @@ export function Talks({ l, p }: { l: League; p: Player }) {
         pair.scrollIntoView({ block: "start" });
     });
   }
+  // A fresh proposal may already be two-way. Keep a resumed agent reply at the top.
+  useEffect(() => {
+    if (!resumed) revealTerms();
+  }, []);
   const initialAhl = twoWay && !entry && seekingNhl(p);
   const ahlBlock = initialAhl ? affiliateSigningBlock(l, p, salary, minorSalary) : null;
   const cap = !entry && seekingNhl(p) ? payroll(l, l.user) : null;
