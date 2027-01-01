@@ -1,4 +1,3 @@
-import { viewerKnowledge, visibleOverall } from "./viewerKnowledge.mts";
 import { group, clubName, clubOf, logMove, overall, tell } from "./core.mts";
 import { qualityOf } from "../../engine/curve.mts";
 import { points } from "./records.mts";
@@ -221,7 +220,11 @@ export const oldDrafts = (l: League) =>
     .filter((y) => y <= l.season - JUDGE_AFTER)
     .sort((a, b) => b - a);
 /** Everyone from a draft who played in the league, in the order they would be picked today */
-export function redraft(l: League, year: number): Redrafted[] {
+export function redraft(
+  l: League,
+  year: number,
+  project?: (league: League, player: Player) => { label: string; midpoint?: number | null } | null,
+): Redrafted[] {
   return Object.values(l.players)
     .filter((p) => p.drafted?.year === year)
     .map((p) => {
@@ -234,8 +237,8 @@ export function redraft(l: League, year: number): Redrafted[] {
         sum = (k: "gp" | "g" | "a" | "w") => all.reduce((n, s) => n + s[k], 0);
       const retired = p.status === "retired";
       const own = p.status === "club" && p.clubId === l.user && !!p.contract;
-      const report = retired || own ? null : viewerKnowledge(l, p);
-      const current = own ? overall(p) : report ? visibleOverall(l, p) : null;
+      const report = retired || own ? null : project?.(l, p);
+      const current = own ? overall(p) : (report?.midpoint ?? null);
       return {
         p,
         best: retired || own ? peak(p) : null,

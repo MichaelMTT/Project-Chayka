@@ -1,3 +1,4 @@
+import { viewerKnowledge } from "../franchise/viewerKnowledge.mts";
 import { useState } from "react";
 import { clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import {
@@ -267,7 +268,7 @@ function Drafts({ l }: { l: League }) {
       </Empty>
     );
   const shown = years.includes(year) ? year : years[0],
-    rows = redraft(l, +shown).map((r, i) => ({ ...r, now: i + 1 }));
+    rows = redraft(l, +shown, viewerKnowledge).map((r, i) => ({ ...r, now: i + 1 }));
   return (
     <div className="fx-fill">
       <div className="fx-actions">

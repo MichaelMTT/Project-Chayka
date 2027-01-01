@@ -120,6 +120,7 @@ test("Weak reports stay ranges, goalies use shots against, malformed samples fai
 
 test("Draft history masks rival peaks, current grades and ranking ties", async () => {
   const { l, p, line } = await setup();
+  const { viewerKnowledge } = await import("../../src/renderer/sim/franchise/viewerKnowledge.mts");
   const { redraft } = await import("../../src/renderer/sim/franchise/legacy.mts");
   const q = Object.values(l.players).find(
     (q) =>
@@ -134,7 +135,7 @@ test("Draft history masks rival peaks, current grades and ranking ties", async (
     l.stats[a.id] = { ...line };
   }
   const shown = () =>
-    redraft(l, 2019)
+    redraft(l, 2019, viewerKnowledge)
       .filter((r) => r.p === q || r.p === p)
       .map(({ p, best, current, label }) => [p.id, best, current, label]);
   const prior = shown();
