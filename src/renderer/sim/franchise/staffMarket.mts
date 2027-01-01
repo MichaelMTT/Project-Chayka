@@ -243,6 +243,9 @@ function fire(l: League, s: Staff) {
   );
   leave(l, s);
 }
+export const expiringStaff = (l: League) =>
+  l.staff.filter((s) => s.clubId === l.user && s.years === 1 && !isYou(s));
+
 /** Days with a decision: the season's firings, reminders, and every empty post of another club */
 export function staffDay(l: League, make: Make) {
   const month = l.date.slice(5, 7);
@@ -251,7 +254,7 @@ export function staffDay(l: League, make: Make) {
     for (const s of l.staff)
       if (s.role === "Head coach" && s.clubId && s.clubId !== l.user)
         if (at.get(s.clubId)! > 0.84 && roll(l) < chance.season) fire(l, s);
-    const ends = l.staff.filter((s) => s.clubId === l.user && s.years === 1 && !isYou(s));
+    const ends = expiringStaff(l);
     if (month === "03" && ends.length)
       tell(
         l,

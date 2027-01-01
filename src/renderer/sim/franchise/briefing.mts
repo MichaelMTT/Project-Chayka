@@ -5,6 +5,7 @@ import { seasonDates } from "./create.mts";
 import { canTalk, payroll, restricted, rightsUntil } from "./market.mts";
 import { lastDay } from "./promises.mts";
 import { isRestricted, walkAway } from "./restricted.mts";
+import { expiringStaff } from "./staffMarket.mts";
 import type { Subject } from "./subjects.mts";
 import type { League, Player } from "./types.mts";
 import { unsignedPicks } from "./unsignedPicks.mts";
@@ -22,6 +23,18 @@ const names = (players: Player[]) =>
     .slice(0, 2)
     .map((p) => p.name)
     .join(", ") + (players.length > 2 ? ` and ${players.length - 2} more` : "");
+
+/** Advisory only. Keep the March reminder visible until the last day to extend. */
+export function staffAdvisory(l: League) {
+  const { market } = seasonDates(l.season);
+  const ending = l.date >= `${l.season + 1}-03-01` && l.date < market ? expiringStaff(l) : [];
+  return {
+    scouts: l.staff.filter((s) => s.clubId === l.user && s.role === "Scout"),
+    ending,
+    scoutsEnding: ending.filter((s) => s.role === "Scout").length,
+    lastDay: addDays(market, -1),
+  };
+}
 
 export type Ahead = Extract<BriefingItem, { name: string }>;
 /** What has to be done after this week, the first date first. Nothing that briefing() already lists. */

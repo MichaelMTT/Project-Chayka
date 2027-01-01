@@ -248,7 +248,16 @@ export function StaffPage({ l, tabs }: { l: League; tabs?: ReactNode }) {
   const budget = staffBudget(l);
   const f = useFilter("Staff", free, {
     search: (s) => s.name,
-    facets: [byWord("role", "Role", "All roles", free, (s) => s.role)],
+    // Keep the Scout filter valid even when the last available scout signs.
+    facets: [
+      byWord<Pick<Staff, "role">>(
+        "role",
+        "Role",
+        "All roles",
+        [...free, { role: "Scout" }],
+        (s) => s.role,
+      ),
+    ],
     quick: [
       {
         key: "better",
