@@ -498,7 +498,8 @@ function nextDay(l: League, handoff?: (l: League) => void) {
   if (l.phase === "Draft") clubsTrade(l);
   if (l.phase === "Free agency") {
     clubsTrade(l);
-    restrictedDay(l);
+    // Address a summer award while trading partners still have room.
+    restrictedDay(l, (clubId) => fitCap(l, clubId));
     clubsShop(l, date < addDays(dates.market, 10) ? l.clubs.length : 8);
     if (roll(l) < 0.05) incomingOffer(l);
     if (date === dates.camp) openCamp(l, handoff);

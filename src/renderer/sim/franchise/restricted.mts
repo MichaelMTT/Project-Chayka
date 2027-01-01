@@ -75,6 +75,7 @@ function file(l: League, p: Player, by: "club" | "player") {
   const ask = asks(l, p, p.clubId!).salary;
   const round = (n: number) => Math.max(l.config.minimum, Math.round(n / 25000) * 25000);
   l.hearings.push({
+    filedBy: by,
     playerId: p.id,
     clubId: p.clubId!,
     date: addDays(summerDates(l.season).hearings, l.hearings.length % 10),
@@ -402,7 +403,11 @@ export function lastCall(l: League): string {
 // An optional award cannot consume the money needed to dress the rest of
 // the team. Use today's committed charges, including prior buyouts, and
 // count the returning skater or goalie once against positional vacancies.
-function canKeepAward(l: League, p: Player, salary: number) {
+function canKeepAward(l: League, p: Player, h: Hearing) {
+  const { salary, years } = h.award!;
+  // CBA 12.10: no immediate release on a two-year award. The CPU elects
+  // to keep both years. A club election or an unknown filing is never waived.
+  if (l.config.nhlRules && (h.filedBy !== "player" || years !== 1)) return true;
   if (salary < walkAway(l)) return true;
   if (quality(p) < rated.leading && salary >= worth(quality(p), l.config) * 1.2) return false;
   if (!l.config.nhlRules) return true;
@@ -412,7 +417,7 @@ function canKeepAward(l: League, p: Player, salary: number) {
 }
 
 /** Runs once a day during free agency. */
-export function restrictedDay(l: League) {
+export function restrictedDay(l: League, repair?: (clubId: string) => void) {
   const dates = summerDates(l.season);
   // A player whose rights were given up is out of both processes.
   const held = (x: { playerId: string }, clubId: string) => {
@@ -440,8 +445,11 @@ export function restrictedDay(l: League) {
       const p = l.players[h.playerId],
         text = `${money(h.award.salary)} for ${h.award.years} year${h.award.years > 1 ? "s" : ""}`;
       logPlayers(l, p, "Arbitration", `${p.name} awarded ${text}`, h.clubId);
-      if (h.clubId !== l.user) settleAward(l, h, canKeepAward(l, p, h.award.salary));
-      else
+      if (h.clubId !== l.user) {
+        const accept = canKeepAward(l, p, h);
+        settleAward(l, h, accept);
+        if (accept && l.config.nhlRules && payroll(l, h.clubId).space < 0) repair?.(h.clubId);
+      } else
         tell(
           l,
           "Contract",

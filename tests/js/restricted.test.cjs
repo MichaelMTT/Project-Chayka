@@ -271,10 +271,12 @@ test("CPU awards leave room for a second goalie after buyouts, without refusing 
   const amount = 8000000;
   const charge = x.payroll(l, foe.id).space - amount - l.config.minimum;
   assert.ok(charge > 0);
-  const decide = (salary, extra) => {
+  const decide = (salary, extra, age = 26, filedBy = "player") => {
     const n = structuredClone(l);
+    n.players[theirs.id].birth = n.season - age + "-01-01";
     n.dead.push({ clubId: foe.id, playerId: "former", amount: charge + extra, years: 2 });
     n.hearings.push({
+      ...(filedBy && { filedBy }),
       playerId: theirs.id,
       clubId: foe.id,
       date: n.date,
@@ -306,6 +308,48 @@ test("CPU awards leave room for a second goalie after buyouts, without refusing 
     assert.equal(x.shortOf(x.roster(opening, foe.id)), null);
     assert.deepEqual(opening.dead, dead);
   }
+  for (const [age, by, years] of [
+    [23, "player", 2],
+    [26, "club", 1],
+    [26, null, 1],
+  ]) {
+    const signed = decide(amount, 25000, age, by).players[theirs.id].contract;
+    assert.equal(signed.salary, amount);
+    assert.equal(signed.years, years);
+  }
   const binding = decide(3000000, 5025000);
   assert.equal(binding.players[theirs.id].contract.salary, 3000000);
+});
+
+test("Calendar: a two-year player award stays paid while the CPU clears summer space", async () => {
+  const { x, l, foe, theirs } = await summer();
+  const date = x.summerDates(l.season).hearings;
+  l.affiliate.schedule = [];
+  l.date = x.addDays(date, -1);
+  const salary = 8000000;
+  const original = x.payroll(l, foe.id).space - salary + 2000000;
+  l.dead.push({ clubId: foe.id, playerId: "former", amount: original, years: 2 });
+  l.hearings.push({
+    playerId: theirs.id,
+    clubId: foe.id,
+    club: salary,
+    player: salary,
+    date,
+    filedBy: "player",
+  });
+  const start = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.equal(start.hearings[0].filedBy, "player");
+  const { league: n } = await x.advance(start, quiet, "day");
+  assert.equal(n.date, date);
+  assert.equal(n.players[theirs.id].contract.salary, salary);
+  assert.equal(n.players[theirs.id].contract.years, 2);
+  assert.equal(n.players[theirs.id].clubId, foe.id);
+  assert.equal(n.dead[0].amount, original);
+  assert.ok(x.payroll(n, foe.id).space >= 0);
+  assert.equal(x.shortOf(x.roster(n, foe.id)), null);
+  assert.equal(n.hearings.length, 0);
+  assert.equal(
+    n.moves.filter((m) => m.kind === "Arbitration" && m.text.includes(theirs.name)).length,
+    1,
+  );
 });

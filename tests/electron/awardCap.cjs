@@ -111,14 +111,18 @@ async function main() {
   });
 
   await load();
-  for (const [label, salary, extra, paid] of [
+  for (const [label, salary, extra, paid, age = 26, filedBy = "player"] of [
     ["optional too tight", award, 25_000, legacy ? award : null],
     ["optional fits exactly", award, 0, award],
     ["binding below threshold", 3_000_000, 5_025_000, 3_000_000],
+    ["two years", award, 25000, award, 23],
+    ["club election", award, 25000, award, 26, "club"],
+    ["legacy unknown", award, 25000, award, 26, null],
   ]) {
     const state = structuredClone(base);
     state.dead.push({ clubId: foe.id, playerId: "former", amount: hold + extra, years: 2 });
-    Object.assign(state.hearings[0], { club: salary, player: salary });
+    state.players[id].birth = state.season - age + "-01-01";
+    Object.assign(state.hearings[0], { club: salary, player: salary, ...(filedBy && { filedBy }) });
     await run(
       `await record("readwrite", store => store.put(${JSON.stringify(x.checkLeague(state))}));`,
     );
@@ -142,6 +146,7 @@ async function main() {
     assert.equal(result.outcome.length, paid ? 1 : 2, "arbitration events");
     assert.ok(result.outcome.some((move) => move.text.includes("awarded")));
     if (paid) {
+      assert.equal(saved.players[id].contract.years, age === 23 ? 2 : 1);
       assert.deepEqual(result.player, [foe.id, "club", paid], label + " signed award");
       if (label === "optional fits exactly") assert.equal(result.capSpace, base.config.minimum);
     } else {
