@@ -1,3 +1,4 @@
+import { WorldSearch } from "./ui/WorldSearch";
 import { calendarGames } from "./franchise/preseason.mts";
 import {
   ArrowLeft,
@@ -17,6 +18,7 @@ import {
   Search,
   Settings2,
   Telescope,
+  Globe2,
   Trophy,
   UserPlus,
   Users,
@@ -78,6 +80,7 @@ import {
   type Page,
   halt,
   moveOn,
+  openDirectory,
   openClub,
   openPage,
   openPlayer,
@@ -327,7 +330,7 @@ const placeOf = (l: League, to: ReturnType<typeof useFranchise.getState>["trail"
 const nth = (n: number) =>
   n + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
 function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeave: () => void }) {
-  const { page, player, game, busy, open, trail, ahead, moment, saveStatus, recap } =
+  const { page, player, game, busy, open, trail, ahead, moment, saveStatus, recap, tab } =
     useFranchise();
   const previous = trail.at(-1);
   const backTitle = l && previous ? "Back to " + placeOf(l, previous) : "Back";
@@ -335,6 +338,7 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
   // A replay may come from another engine than the one new games use.
   const info = open?.match.engine ?? engine().info;
   const level = useLevel();
+  const world = page === "League" && tab.League === "Other leagues" && level !== "AHL";
   const v = l && level === "AHL" ? affiliateView(l) : l;
   const row = v && rowOf(v, v.user);
   const club = v && clubOf(v, v.user);
@@ -357,9 +361,10 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
               role="group"
               aria-label={["Today", "Team", "Front Office", "League", "Settings"][i]}
               key={group[0]}
-              style={{ "--n": group.length } as CSSProperties}
+              style={{ "--n": group.length + Number(group.includes("League")) } as CSSProperties}
             >
               {group.map((name) => {
+                const active = page === name && !world;
                 const Icon = icons[name];
                 const label = pageLabel(name);
                 const count = name === "Inbox" ? unread : 0;
@@ -369,12 +374,16 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
                     title={count ? `${label}, ${count} unread` : label}
                     aria-label={label}
                     aria-description={count ? count + " unread messages" : undefined}
-                    aria-current={!locked && page === name && !player && !game ? "page" : undefined}
-                    data-inside={(!locked && page === name) || undefined}
+                    aria-current={!locked && active && !player && !game ? "page" : undefined}
+                    data-inside={(!locked && active) || undefined}
                     disabled={!!busy}
                     onClick={() => {
                       if (locked) onLeave();
                       if (useFranchise.getState().open) return;
+                      if (name === "League" && tab.League === "Other leagues") {
+                        if (locked || recap || moment) return go("League", "Standings", level);
+                        return openPage("League", "Standings", level);
+                      }
                       if (locked || recap || moment || name === page)
                         go(name, name === "Coaching" ? "Lines" : undefined);
                       else openPage(name, name === "Coaching" ? "Lines" : undefined, level);
@@ -386,6 +395,25 @@ function Bar({ l, locked, onLeave }: { l: League | null; locked: boolean; onLeav
                   </button>
                 );
               })}
+              {group.includes("League") && (
+                <button
+                  aria-label="Hockey World"
+                  title="Hockey World"
+                  aria-current={!locked && world && !player && !game ? "page" : undefined}
+                  data-inside={(!locked && world) || undefined}
+                  disabled={!!busy}
+                  onClick={() => {
+                    if (locked) onLeave();
+                    if (useFranchise.getState().open) return;
+                    if (locked || recap || moment)
+                      go("League", "Other leagues/Prospect leagues", "NHL");
+                    openDirectory();
+                  }}
+                >
+                  <Globe2 size={20} aria-hidden="true" />
+                  <span>Hockey World</span>
+                </button>
+              )}
             </div>
           ))}
         </nav>
@@ -507,6 +535,7 @@ const Preview = () => (
 function Finder({ l, level }: { l: League; level: Level }) {
   const [q, set] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLElement>(null);
   const college =
     q.trim().length >= 2
       ? [...D1, ...D3]
@@ -555,22 +584,22 @@ function Finder({ l, level }: { l: League; level: Level }) {
       <input
         ref={input}
         value={q}
-        placeholder="Player or team"
+        placeholder="Search"
+        aria-description="Search players, teams and leagues"
         aria-label="Find a player or team"
         aria-keyshortcuts="Control+k"
         onChange={(e) => set(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") set("");
           if (e.key === "Enter") {
-            if (teams[0]) team(teams[0].id);
-            else if (found[0]) choose(found[0].id);
-            else if (college[0]) jump(college[0]);
+            e.preventDefault();
+            results.current?.querySelector<HTMLButtonElement>("button")?.click();
           }
         }}
       />
       {!q && <kbd>Ctrl K</kbd>}
       {q.trim() && (
-        <section>
+        <section ref={results}>
           {teams.map((c) => (
             <button key={c.id} onClick={() => team(c.id)}>
               <Crest club={c} size={32} />
@@ -596,7 +625,7 @@ function Finder({ l, level }: { l: League; level: Level }) {
                   {p.status !== "pool" && <Rating v={overall(p)} />}
                 </button>
               ))
-            : !teams.length && !college.length && <p>No matching players or teams</p>}
+            : null}
           {college.map((x) => (
             <button key={x.key} onClick={() => jump(x)}>
               <span>{D3.includes(x) ? "D3" : "D1"}</span>
@@ -606,6 +635,12 @@ function Finder({ l, level }: { l: League; level: Level }) {
               </span>
             </button>
           ))}
+          <WorldSearch
+            l={l}
+            query={q}
+            clear={() => set("")}
+            empty={!teams.length && !found.length && !college.length}
+          />
         </section>
       )}
     </div>

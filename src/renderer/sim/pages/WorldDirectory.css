@@ -1,0 +1,73 @@
+.world-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.world-choice .fx-name {
+  min-width: 0;
+  flex: 1;
+}
+#root .world-choice .world-favorite {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.8rem;
+  min-height: 1.8rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bl-soft);
+}
+#root .world-choice .world-favorite[aria-pressed="true"],
+#root .world-choice .world-favorite:hover {
+  background: var(--pick);
+  color: white;
+}
+.world-depth {
+  display: block;
+  white-space: normal;
+}
+#root .fx-worldgames .fixture-link {
+  background: none;
+  border: 0;
+  padding: 0 0.12rem;
+  min-height: 1.5rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+#root .world-fixture {
+  margin: auto;
+  width: min(29rem, 90vw);
+  background: #111f30;
+  color: white;
+  border: 1px solid var(--bl-line);
+  border-radius: 0.6rem;
+  padding: 1.3rem;
+}
+.world-fixture::backdrop {
+  background: #030b17aa;
+}
+.world-fixture h2,
+.world-fixture p {
+  margin: 0 0 0.85rem;
+}
+.world-fixture .fixture-side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 1.15rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--bl-line);
+}
+.world-fixture footer {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: end;
+  margin-top: 0.7rem;
+}
+
+#root .fx-world .fx-worlddays {
+  grid-auto-rows: max-content;
+}

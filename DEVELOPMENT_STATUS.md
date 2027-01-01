@@ -1,10 +1,15 @@
 # Development status
 
-## JSIM · Club trade trees (#288)
+## JSIM · Hockey World (#271)
 
-Player transactions (#287) landed at 0a85001 and passed main CI and native reload checks. League → History → Trades now connects this club’s saved reports via tradeTree.mts. Follow a player, pick or recorded selection in either direction. Pending protected picks retain their original ID. After substitution the original can be lost, so ambiguous pick matches stop. No save, ledger or simulation changes.
+The presentation branch follows v1.0.4 at a5a9cb4. Main navigation and search open the existing catalogue. Favorites are local preferences, and game details read the same game records as the standings. Built-in NCAA and NCAA D3 retain their roster and scouting pages. No league management, eligibility, simulation or career schema changes.
 
-Use tests/js/tradeTree.test.cjs and tests/electron/tradeTree.cjs for branch and reload coverage. Existing History and My Career already cover champions, old drafts, records and retired numbers. Core agreement on CPU trades and durable pick identity remains open on #288 and #292. Do not infer ownership paths from prose.
+Windows private package on Electron 45.8.2 passed 13 smoke steps on an isolated rerun. One concurrent run timed out restoring standings focus. All 1,316 JS tests and 22 focused checks passed. The packaged renderer passed tests/electron/worldHub.cjs with a current fixture and a generated v1.0.1 career at 1440×900 and 1024×768, including 125% at the smaller size. Both college lists opened profiles (1,716 D1 and 2,867 D3). See docs/validation/271 for individual captures. Set WORLD_APP to the package resources/app folder and WORLD_CAREER to an optional disposable career JSON.
+
+Next for #271, verify full and results-only local league screens against #279–281, audit remaining scouting links and scroll restoration, and retest standings focus. Only the read model was checked at both depths. World Juniors retains the existing six-team format. No new box scores or tournament stages.
+
+Player transactions (#287) and managed-club trade trees (#298) are integrated. #288 still needs core agreement on durable CPU trade and protected-pick identities.
+
 ## Fictional draft portraits
 
 On the isolated prospect branch, new draft classes store a face version and reuse the existing GM studio. Players without the marker keep the previous appearance rules. Scout rankings and mock drafts request visible thumbnails. Pro scouting uses the same real-photo fallback as the player card.
