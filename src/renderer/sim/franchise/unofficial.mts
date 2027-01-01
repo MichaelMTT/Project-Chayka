@@ -5,7 +5,13 @@ import {
   type BackgroundClub,
   type BackgroundLeague,
 } from "./backgroundIndex.mts";
-import { clubNames, partialDirectory, verifiedClubs, verifiedName } from "./realLeagues.mts";
+import {
+  clubNames,
+  partialDirectory,
+  verifiedClubs,
+  verifiedLeagues,
+  verifiedName,
+} from "./realLeagues.mts";
 
 const events = new Map([
   ["Champions Hockey League", "TXT_CHAMPIONS_LEAGUE"],
@@ -37,7 +43,15 @@ export function unofficialIndex(source: BackgroundSource) {
       continue;
     }
     if (partialDirectory(w.name)) {
-      const clubs = verifiedClubs(w).map((club) =>
+      const recognized = verifiedClubs(w);
+      // A lone QMJHL club used the fallback field before partial sources were
+      // supported. Keep existing multi-club schedules and native IDs.
+      if (w.name === "QMJHL") {
+        if (recognized.length >= 2) leagues.push({ ...w, clubs: recognized });
+        else leagues.push(...verifiedLeagues([w]));
+        continue;
+      }
+      const clubs = recognized.map((club) =>
         w.clubs.length === 1
           ? { ...club, id: directoryClub(w.name, club.name).id, localId: club.id }
           : club,

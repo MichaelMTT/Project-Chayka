@@ -64,7 +64,8 @@ const lists: Record<string, [string, string]> = {
 };
 export const clubNames = (name: string) =>
   lists[name][1].split("|").map((x) => x.split("=").at(-1)!);
-export const partialDirectory = (name: string) => name === "USHL" || name === "Mestis";
+export const partialDirectory = (name: string) =>
+  name === "USHL" || name === "Mestis" || name === "QMJHL";
 export const missingLeagueId = (name: string) => "missing:" + name;
 export const fallbackClubs = (name: string): BackgroundClub[] =>
   clubNames(name).map((club, i) => ({

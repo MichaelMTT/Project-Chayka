@@ -57,11 +57,17 @@ const neighbor: Record<string, string> = {
   USHL: "CAN",
   ECHL: "USA",
 };
+function cover(needs: Position[], position: Position) {
+  const at = needs.indexOf(position);
+  if (at < 0) return false;
+  needs.splice(at, 1);
+  return true;
+}
 function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: number) {
   const players = [...c.players],
     used = new Set(players.map((x) => x.name));
   const junior = e.group === "Junior";
-  const needs: Position[] = [
+  const formation: Position[] = [
     "G",
     "G",
     "LD",
@@ -72,9 +78,28 @@ function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: n
     "RD",
     ...Array<Position[]>(4).fill(["C", "LW", "RW"]).flat(),
   ];
-  for (const player of players) {
-    const at = needs.indexOf(player.position);
-    if (at >= 0) needs.splice(at, 1);
+  const needs = [...formation];
+  for (const player of players) cover(needs, player.position);
+  if (e.name === "QMJHL") {
+    const vacancies = [...formation],
+      overage: Position[] = [];
+    for (const player of players)
+      if (season - Number(player.birth.slice(0, 4)) === 20) overage.push(player.position);
+      else cover(vacancies, player.position);
+
+    // Use the same three-player limit as the dressing simulation. The
+    // formation lists goalies first, and a needed goalie uses one slot.
+    let slots = overage.includes("G") && !vacancies.includes("G") ? 2 : 3;
+    for (const position of [...vacancies]) {
+      if (!slots) break;
+      if (!cover(overage, position)) continue;
+      cover(vacancies, position);
+      slots--;
+    }
+    // Generate the old slots in their original order so their names,
+    // including any collision adjustments, stay stable when adding depth.
+    for (const position of needs) cover(vacancies, position);
+    needs.push(...vacancies);
   }
   for (let i = 0; i < needs.length; i++) {
     const position = needs[i],
