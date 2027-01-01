@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ageOf, clubOf } from "../franchise/core.mts";
 import { threes } from "../franchise/records.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
-import { competitions, worldTable, type WorldStanding } from "../franchise/world.mts";
+import { competitions, leagueOfTeam, worldTable, type WorldStanding } from "../franchise/world.mts";
 import { ClubCell, nameCol, Team } from "../ui/bits";
 import { keep, openWorld, useFranchise } from "../ui/store";
 import { Grid, Panel } from "../ui/Layout";
@@ -25,7 +25,7 @@ const standing: Col<WorldStanding & { rank: number }>[] = [
     label: "Club",
     text: true,
     value: (r) => r.team,
-    show: (r) => <Team name={r.team} />,
+    show: (r) => <Team name={r.team} league={leagueOfTeam(r.team)?.id} />,
   },
   { key: "gp", label: "GP", value: (r) => r.gp },
   { key: "pts", label: "PTS", value: (r) => r.pts, show: (r) => <b>{r.pts}</b> },
@@ -78,7 +78,7 @@ export function World({ l }: { l: League }) {
       label: "Club",
       text: true,
       value: (r) => r.s.team,
-      show: (r) => <Team name={r.s.team} />,
+      show: (r) => <Team name={r.s.team} league={leagueOfTeam(r.s.team)?.id} />,
     },
     {
       key: "claim",

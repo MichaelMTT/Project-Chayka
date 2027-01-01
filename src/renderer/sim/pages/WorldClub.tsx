@@ -1,3 +1,4 @@
+import { upcoming } from "../ui/worldCoverage.mts";
 import { ageOf, clubOf, longDate, seasonLabel } from "../franchise/core.mts";
 import {
   catalogue,
@@ -48,7 +49,7 @@ function Club({ l, e, team }: { l: League; e: Entry; team: Entry["teams"][number
     goalies = people.filter((r) => r.position === "G");
   const own = view.fixtures.filter((g) => [g.home, g.away].includes(team.id)).sort(byDate);
   const past = own.filter((g) => g.score),
-    next = own.filter((g) => !g.score && g.date > l.date).slice(0, 6);
+    next = own.filter((g) => upcoming(l, e, g)).slice(0, 6);
   const form = formOf(past, team.id).slice(-5);
   const left = e.generated
     ? Object.values(l.players)
