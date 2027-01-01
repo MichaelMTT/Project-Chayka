@@ -33,6 +33,7 @@ test("Public board uses live league results independent of staff, hidden ratings
   const before = JSON.stringify(l);
   const ranks = published(l);
   assert.ok(ranks.length > 40);
+  assert.equal(x.publicCoverage(board(l), 2027).source, "career-results");
   assert.equal(JSON.stringify(l), before);
   assert.deepEqual(published(reload(l)), ranks);
   const [id] = ranks[0];
@@ -168,6 +169,7 @@ test("Supplied 32-club career limits the December snapshot to covered eligible p
     eligible: count,
     covered: 0,
     unranked: count,
+    source: null,
     asOf: null,
   });
   assert.deepEqual(published(l), []);
@@ -177,6 +179,7 @@ test("Supplied 32-club career limits the December snapshot to covered eligible p
     eligible: count,
     covered: 2,
     unranked: count - 2,
+    source: "ncaa-d1-snapshot",
     asOf: l.date,
   });
   const rows = board(l);
@@ -197,6 +200,7 @@ test("Supplied 32-club career limits the December snapshot to covered eligible p
   l.season++;
   l.date = "2027-10-01";
   assert.equal(coverage(2028).asOf, null);
+  assert.equal(coverage(2028).source, null);
   assert.equal(coverage(2028).covered, 0);
   assert.equal(x.prospectBoard(l, 2028).filter((r) => r.publicRank).length, 0);
 });

@@ -89,6 +89,9 @@ export function prospectBoard(
       ...row,
       publicScore: production?.scores.get(row.id),
       publicAsOf: production?.date,
+      publicSource: l.realCompetitions
+        ? ("ncaa-d1-snapshot" as const)
+        : ("career-results" as const),
     })),
   );
 }

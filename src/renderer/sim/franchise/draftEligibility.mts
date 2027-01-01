@@ -82,3 +82,8 @@ export function availableAtDraft(l: League, p: Player) {
     eligibilityFor(l, p, l.season + 1) === "eligible"
   );
 }
+
+export function draftLabel(l: League, p: Player, suffix = "") {
+  const year = prospectDraftYear(l, p);
+  return year === null ? "Draft year unknown" : year + " draft" + suffix;
+}
