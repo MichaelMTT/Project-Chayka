@@ -18,6 +18,8 @@ async function setup(real = true) {
         "realLeagues",
         "cohorts",
         "backgroundRounds",
+        "appearances",
+        "backgroundIndex",
       ].map((n) => import(f + n + ".mts")),
     )),
   );
@@ -85,6 +87,11 @@ test("Generated games keep played dates on calendar advance, save and repeated r
   for (const p of players)
     assert.equal(p.appearances.flatMap((s) => s[3]).length, next.world.stats[p.id].gp);
   const opened = x.checkLeague(JSON.parse(JSON.stringify(next)));
+  for (const p of players) {
+    const line = next.world.stats[p.id],
+      row = p.appearances[0];
+    assert.deepEqual(x.recordedLine(p, next.season, row[1], row[2], row[2]), line);
+  }
   x.playWorld(opened);
   for (const p of players) assert.deepEqual(opened.players[p.id].appearances, p.appearances);
 });
@@ -170,4 +177,73 @@ test("A different linked league on an idle or Results-only day cannot alternate 
   both(l);
   assert.equal(p.appearances[0][1], "WHL");
   assert.equal(p.appearances[0][3].length, 1);
+});
+
+test("Simulated scoring follows the fixture club across a move, return, rollover and reload", async () => {
+  const { x, l } = await setup();
+  const p = Object.values(l.players).find((p) => p.status === "pool" && p.position !== "G");
+  const entry = x.options([], true).find((e) => e.name === "USHL");
+  l.database = { [entry.id]: "full" };
+  p.birth = "2008-05-08";
+  const [a, b] = entry.teams.map((t) => t.name);
+  const dates = x.roundDates(l.season, entry.teams.length, 2 * (entry.teams.length - 1));
+  const observe = x.backgroundRecorder(),
+    expected = new Map();
+  const entryNow = () => x.directory([entry], l).find((e) => e.name === "USHL");
+  for (const [i, date] of dates.entries()) {
+    l.date = date;
+    const team = i < 10 || i >= 20 ? a : b;
+    p.worldOrigin = { id: "person/test", league: "USHL", team, date };
+    const field = entryNow().field;
+    const one = x.backgroundSeason(l, x.eligibleBackground(l, field), true).stats.get(p.id);
+    assert.ok(one);
+    const t = expected.get(team) ?? [0, 0, 0];
+    t[0] += one.gp;
+    t[1] += one.g;
+    t[2] += one.a;
+    expected.set(team, t);
+    observe(l);
+    observe(l);
+    const current = x.seasonView(l, entryNow()).people.find((r) => r.id === p.id).line;
+    if (t[0]) assert.deepEqual([current.gp, current.g, current.a], t);
+    else assert.equal(current, undefined);
+  }
+  assert.equal(p.appearances.length, 3);
+  assert.ok([...expected.values()].some(([, g, a]) => g + a > 0));
+  const restored = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  const q = restored.players[p.id];
+  for (const [team, t] of expected) {
+    const s = x.recordedLine(q, l.season, "USHL", team, team);
+    assert.deepEqual([s.gp, s.g, s.a], t);
+  }
+  const before = structuredClone(q.appearances);
+  restored.season++;
+  restored.date = restored.season + "-10-07";
+  observe(restored);
+  assert.deepEqual(q.appearances.slice(0, 3), before);
+  assert.equal(q.appearances[3]?.[0], restored.season);
+  assert.equal(q.appearances[3][3].length, 1);
+  assert.equal(x.recordedLine(q, restored.season, "USHL", b, b), undefined);
+});
+
+test("Old dates do not become scoreless games and damaged goalie totals are rejected", async () => {
+  const { x, l } = await setup();
+  const p = Object.values(l.players).find((p) => p.position === "G");
+  l.date = "2026-11-01";
+  p.appearances = [[2026, "WHL", "A", [100]]];
+  x.appearance(p, 2026, l.date, "WHL", "A", [0, 0, 31, 2, 1]);
+  assert.equal(p.appearances.length, 2);
+  assert.deepEqual(x.recordedLine(p, 2026, "WHL", "A", "A"), {
+    season: 2026,
+    team: "A",
+    gp: 1,
+    g: 0,
+    a: 0,
+    sa: 31,
+    ga: 2,
+    w: 1,
+  });
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  saved.players[p.id].appearances[1][4][3] = 32;
+  assert.throws(() => x.checkLeague(saved), /appearance/);
 });

@@ -1,3 +1,4 @@
+import { recordedLine } from "./appearances.mts";
 import { affiliateView } from "./affiliate.mts";
 import { alpine } from "./abroad.mts";
 import { artRows } from "./art.mts";
@@ -504,6 +505,17 @@ function localView(l: League, field: BackgroundLeague, season: number): SeasonVi
       ? clubs.flatMap((c) =>
           c.players.map((r) => {
             const age = ageOn(r.birth, l.date);
+            const candidate =
+              l.realCompetitions && r.link?.career === l.id && r.link.season === String(season)
+                ? l.players[r.link.player]
+                : undefined;
+            const p =
+              candidate &&
+              candidate.birth === r.birth &&
+              candidate.name === r.name &&
+              candidate.position === r.position
+                ? candidate
+                : undefined;
             return {
               id: r.id,
               name: r.name,
@@ -511,15 +523,8 @@ function localView(l: League, field: BackgroundLeague, season: number): SeasonVi
               birth: r.birth,
               age: age >= 0 ? age : null,
               team: c.id,
-              line: stats.get(r.id),
-              ...(r.link &&
-              l.realCompetitions &&
-              r.link.season === String(l.season) &&
-              r.link.career === l.id &&
-              l.players[r.link.player]?.birth === r.birth &&
-              l.players[r.link.player]?.name === r.name
-                ? { p: l.players[r.link.player] }
-                : {}),
+              line: p ? recordedLine(p, season, field.name, c.name, c.id) : stats.get(r.id),
+              ...(p ? { p } : {}),
             };
           }),
         )

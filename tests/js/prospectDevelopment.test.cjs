@@ -81,7 +81,7 @@ test("Separate leagues, usage, consecutive camp estimates and incomplete goalie 
   l.scouting.peaks[p.id][0][0] = y - 2;
   assert.equal(get().movement, null);
 });
-test("A confirmed season link uses exactly the same simulated line as the local league", async () => {
+test("A confirmed season link needs a filed scoring line before reporting production", async () => {
   const { x, l, p } = await setup();
   Object.assign(p, {
     name: "Example Player",
@@ -101,6 +101,8 @@ test("A confirmed season link uses exactly the same simulated line as the local 
       ) +
       "\n2,Other,Skater,2008-06-04,LW,USHL,Fargo Force,,,",
   };
+  assert.equal(x.prospectDevelopment(l, p, source).listing.line, null);
+  p.appearances = [[l.season, "USHL", "Chicago Steel", [98], [1, 2]]];
   const data = JSON.stringify(l);
   const report = x.prospectDevelopment(l, p, source);
   assert.equal(report.assignment.club, "Chicago Steel");
@@ -108,15 +110,8 @@ test("A confirmed season link uses exactly the same simulated line as the local 
   assert(report.listing.line.gp > 0);
   assert.equal(report.listing.line.gp, report.rows[0].gp);
   assert.equal(JSON.stringify(l), data);
-  const f = "../../src/renderer/sim/franchise/";
-  const { eligibleBackground } = await import(f + "backgroundIndex.mts"),
-    { unofficialIndex } = await import(f + "unofficial.mts"),
-    { backgroundSeason } = await import(f + "backgroundRounds.mts");
-  const field = unofficialIndex(source).leagues.find((w) => w.name === "USHL");
-  assert.deepEqual(
-    backgroundSeason(l, eligibleBackground(l, field)).stats.get("person/1"),
-    report.listing.line,
-  );
+  assert.equal(report.rows[0].points, 3);
+  assert.equal(report.rows[0].gp, 1);
   const stale = {
     ...source,
     players: source.players.replace("," + l.season + "\n", "," + (l.season - 1) + "\n"),

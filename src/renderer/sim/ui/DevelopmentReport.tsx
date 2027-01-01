@@ -1,4 +1,4 @@
-import { seasonLabel } from "../franchise/core.mts";
+import { addDays, seasonLabel } from "../franchise/core.mts";
 import { prospectDevelopment } from "../franchise/prospectDevelopment.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { useArt } from "./art";
@@ -94,10 +94,36 @@ export function DevelopmentReport({ l, p }: { l: League; p: Player }) {
           <b>Regular season · </b>
           {d.rateNote}
         </p>
+        {!!p.appearances?.length && (
+          <details>
+            <summary>Simulated prospect games by club</summary>
+            <p>
+              Recorded appearances only. Earlier games may be missing. National team games are
+              separate.
+            </p>
+            <ul>
+              {p.appearances.map(([year, league, team, days, row]) => {
+                const day = (d: number) => addDays(year + "-07-01", d);
+                return (
+                  <li key={year + "-" + days[0]}>
+                    {team} · {league} · {day(days[0])}
+                    {days.length > 1 ? " to " + day(days[days.length - 1]) : ""} · {days.length} GP
+                    ·{" "}
+                    {!row
+                      ? "Scoring unavailable"
+                      : row.length === 5
+                        ? row[4] + " W · " + row[2] + " SA · " + row[3] + " GA"
+                        : row[0] + " G · " + row[1] + " A · " + (row[0] + row[1]) + " PTS"}
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        )}
         {d.listing?.teamGames != null && (
           <p>
-            Simulated appearances · {d.listing.line?.gp ?? 0} of {d.listing.teamGames} team games.
-            Local links apply to this season only.
+            Scoring recorded · {d.listing.line?.gp ?? 0} of {d.listing.teamGames} team games. Local
+            links apply to this season only.
           </p>
         )}
         {d.rows.length > 0 && (

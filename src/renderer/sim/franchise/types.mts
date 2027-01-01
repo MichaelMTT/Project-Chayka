@@ -54,6 +54,9 @@ export type CareerTotal = Omit<SeasonLine, "season" | "playoffs" | "clubId" | "s
   clubs: string[];
 };
 /** A season outside the main league. sa, ga and w are for goalies. */
+export type AppearanceTotals =
+  | [goals: number, assists: number]
+  | [goals: number, assists: number, shotsFaced: number, allowed: number, wins: number];
 export type WorldLine = {
   season: number;
   team: string;
@@ -189,7 +192,13 @@ export type Player = {
   /** Seasons in the leagues prospects play in, oldest first */
   world?: WorldLine[];
   /** Forward-only appearances, one compact list of days since July 1 per stint. */
-  appearances?: [season: number, competition: string, club: string, days: number[]][];
+  appearances?: [
+    season: number,
+    competition: string,
+    club: string,
+    days: number[],
+    totals?: AppearanceTotals,
+  ][];
   abroad?: import("./abroad.mts").Placement;
   abilities?: Ability[];
   /** 0 to 100. Left out means 60. */

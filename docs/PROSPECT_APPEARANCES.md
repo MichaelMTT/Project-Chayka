@@ -9,8 +9,10 @@ This first step records participation for a career player. An appearance is a si
 - A transfer keeps all prior dates. A return after another club starts another stint. An empty interval does not prove that a player was scratched. A source change takes effect on the next advance. No opening roster import, page read or upgrade creates historical observations.
 - Temporary fill-ins, unlinked folder players, team-only results and tournaments are outside this record. International tournament participation remains separate.
 
-## Storage and next steps
+## Scoring and storage
 
-Each player carries optional tuples of season, competition, club and strictly increasing day offsets from July 1. A save has no duplicated match reports, roster snapshots or copies of source tables. An absent record means unknown. The date list is a subset of appearances when observation began mid-season.
+The optional record on a career player stores season, competition, club and day offsets from July 1. One running scoring line per stay holds goals and assists. Goalies also have shots faced, goals against and wins. A club return starts another stay. A club season summary combines only scored stays at that club. Old dates without box scores remain visible on the profile and never enter scoring-rate denominators.
 
-Local directory scoring totals are still a reconstruction from the current folder. They cannot establish prior scoring for a transferred player. Preserve scoring changes at the fixture boundary before feeding them to development or public rankings. Do not infer a previous club by subtracting cumulative totals computed from different rosters. Headless supplied simulations must pass the same observer as the interactive calendar to collect evidence.
+The simulation records the single fixture directly. It never subtracts cumulative totals calculated with different rosters. The record has no copies of source tables, roster snapshots or match reports. A missing line means unknown. These figures are simulated and kept separate from real-world snapshots, grades and potential.
+
+Unlinked directory rows are reconstructed from the current folder and cannot establish historical participation. Headless supplied simulations must pass the same observer as the interactive calendar to collect evidence.

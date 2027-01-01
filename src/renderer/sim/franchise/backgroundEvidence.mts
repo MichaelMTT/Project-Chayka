@@ -8,7 +8,7 @@ import { atCup } from "./cup.mts";
 import { loaded } from "./database.mts";
 import { available, type WorldData } from "./hockeyWorld.mts";
 import { directory, options } from "./rosterDirectory.mts";
-import type { League } from "./types.mts";
+import type { League, AppearanceTotals } from "./types.mts";
 
 // Run once per advance. Cache the schedule, never a club roster. No source rows
 // or images go into a save. A legacy career starts observing on its next day.
@@ -55,7 +55,7 @@ export function backgroundRecorder(data: WorldData = {}) {
     const due = calendar.get(l.date);
     if (!due) return;
     const away = atCup(l, l.date);
-    const played = new Map<string, [string, string] | null>();
+    const played = new Map<string, [string, string, AppearanceTotals] | null>();
     for (const { field } of directory(due, l)) {
       if (!field) continue;
       const eligible = eligibleBackground(l, field);
@@ -93,7 +93,12 @@ export function backgroundRecorder(data: WorldData = {}) {
           )
             continue;
         }
-        played.set(id, played.has(id) ? null : [field.name, team]);
+        played.set(
+          id,
+          played.has(id)
+            ? null
+            : [field.name, team, p.position === "G" ? [s.g, s.a, s.sa!, s.ga!, s.w!] : [s.g, s.a]],
+        );
       }
     }
     for (const [id, where] of played)
