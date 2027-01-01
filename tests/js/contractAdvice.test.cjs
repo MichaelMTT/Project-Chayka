@@ -195,3 +195,55 @@ test("an affordable NHL opening survives when the upper end would exceed availab
   x.validateOffer(l, p.id, advice.terms);
   assert.match(advice.impact, /NHL on signing.*\$0 room/);
 });
+test("a renewal distinguishes committed overage from optional full-roster spending", async () => {
+  const x = await load();
+  for (const [open, room] of [
+    [0, 500000],
+    [3, 4000000],
+    [3, 4400000],
+  ]) {
+    const l = x.createLeague({
+      ...x.defaultConfig(),
+      clubs: 8,
+      playoffClubs: 4,
+      games: 28,
+      seed: 4,
+      minimum: 800000,
+    });
+    const p = l.players.p7;
+    const team = Object.values(l.players).filter((q) => q.clubId === l.user && q.status === "club");
+    for (const [i, q] of team.entries()) q.contract.years = q === p || i < open ? 1 : 2;
+    l.dead.push({
+      clubId: l.user,
+      years: 2,
+      amount: l.config.cap - x.committed(l, l.user, 1) - room,
+    });
+    const before = structuredClone(l);
+    const ad = x.contractAdvice(l, p);
+    assert.deepEqual(l, before);
+    assert.equal(ad.blocked, null);
+    assert.equal(ad.terms.salary, 2000000);
+    assert.match(ad.impact, /flat cap assumption, signed deals only/);
+    if (!open) {
+      assert.match(ad.warning, /Projected \$1\.50M over.*signed deals/);
+      assert.doesNotMatch(ad.warning, /roster scenario/);
+    } else if (room === 4000000) {
+      assert.match(ad.impact, /\$2\.00M room/);
+      assert.match(ad.warning, /Full roster scenario.*3 spots.*\$800K.*\$400K short/);
+    } else assert.equal(ad.warning, undefined);
+    if (ad.warning) assert.doesNotMatch(ad.adviser, /Use the requested term/);
+    const result = x.offerContract(l, p.id, ad.terms);
+    assert.equal(result.reply.answer, "accept");
+    assert.equal(x.committed(result.league, l.user, 1), l.config.cap - room + 2000000);
+    // A published 3% forecast clears the shortage without changing today's cap.
+    const forecast = {
+      ...l,
+      date: "2027-01-15",
+      config: { ...l.config, capPath: "Steady", capGrowth: 3 },
+    };
+    const updated = x.contractAdvice(forecast, forecast.players.p7);
+    assert.match(updated.impact, /forecast, signed deals only/);
+    assert.equal(updated.warning, undefined);
+    assert.deepEqual(x.payroll(result.league, l.user), x.payroll(before, l.user));
+  }
+});
