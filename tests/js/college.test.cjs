@@ -98,6 +98,9 @@ test("College offer rechecks club, date, identity, contract and roster before a 
   };
   const source = {
     ...row,
+    id: 1496186,
+    key: "magisterial:player:1496186",
+    team_id: 25090,
     team: "University of North Dakota",
     name: "Keaton Verhoeff",
     position: "D",
@@ -111,6 +114,14 @@ test("College offer rechecks club, date, identity, contract and roster before a 
     },
   };
   const [r] = collegeRows([source], bio.players);
+  const [, namesake] = collegeRows([source, { ...source, id: row.id, key: row.key }], bio.players);
+  const [otherSchool] = collegeRows([{ ...source, team_id: row.team_id }], bio.players);
+  for (const mismatch of [namesake, otherSchool]) {
+    assert.deepEqual(mismatch.rights, r.rights); // Dated report remains available.
+    assert.equal(mismatch.unsignedId, undefined);
+    assert.equal(mismatch.birth, undefined);
+    assert.throws(() => signCollege(l, mismatch, bio, 1025000));
+  }
   const before = JSON.stringify(l);
   const sign = (league = l, p = r, t = bio) => signCollege(league, p, t, 1025000);
   assert.throws(() => sign({ ...l, date: "2027-03-01" }));
@@ -192,6 +203,10 @@ test("Opening 2026 rights belong to career clubs and cannot be duplicated or res
   const buyer = l.clubs.find((c) => c.id !== l.user).id;
   p.clubId = buyer;
   assert.throws(() => signCollege(next, row, {}, 1025000));
+  // Earlier opening rows used a display-only key and school. The career person ID is stable.
+  const legacy = { ...row, key: "opening/" + row.unsignedId, school: 1 };
+  const resumed = JSON.parse(JSON.stringify({ ...next, user: buyer }));
+  assert.equal(signCollege(resumed, legacy, {}, 1025000).id, p.id);
   const signed = signCollege({ ...next, user: buyer }, row, {}, 1025000);
   assert.equal(signed.id, p.id);
   assert.equal(signed.league.players[p.id].status, "minors");

@@ -24,6 +24,19 @@ test("Built-in school and player directory available without an art folder", () 
   assert.ok(D3.every((x) => !x.rights && !x.birth));
   for (const row of rows) assert.ok(!/https?:|avatar|headshot|api_key/i.test(JSON.stringify(row)));
 });
+test("Opening rights resolve to exactly one D1 listing and school per NHL identity", () => {
+  const { openingCollege } = require("../../src/renderer/sim/franchise/collegeOpening.mts");
+  for (const pick of openingCollege()) {
+    const rows = D1.filter((row) => row.unsignedId === pick.unsignedId);
+    assert.equal(rows.length, 1);
+    const [row] = rows;
+    assert.equal(row.key, pick.key);
+    assert.equal(row.school, pick.school);
+    assert.equal(row.name, pick.name);
+    assert.equal(row.birth, pick.birth);
+    assert.deepEqual(row.rights, pick.rights);
+  }
+});
 test("Both divisions support scouting without an inferred birthday or draft status", () => {
   for (const [league, rows] of [
     ["local-d1", D1],

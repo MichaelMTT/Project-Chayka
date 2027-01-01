@@ -24,6 +24,8 @@ function unpack(raw: string, d1: boolean): CollegeRow[] {
       const pick = d1
         ? verified.find(
             (x) =>
+              x.key === "magisterial:player:" + id &&
+              x.school === school &&
               x.name === name &&
               x.team === team &&
               (x.position === position || (x.position === "C" && position === "F")),

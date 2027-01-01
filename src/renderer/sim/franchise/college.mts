@@ -48,7 +48,9 @@ export function collegeRows(input: unknown, local?: string) {
           ? { club: label(r.club), date: label(r.evidenceDate) }
           : null;
       const match = confirmed.find(
-        ([id, who, club, pick, birth, university]) =>
+        ([id, who, club, pick, birth, university, listing, schoolId]) =>
+          row.id === listing &&
+          school === schoolId &&
           (club === "VAN" ? ["C", "F"].includes(position) : position === "D") &&
           who === name &&
           university === team &&
