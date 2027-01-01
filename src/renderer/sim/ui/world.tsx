@@ -1,6 +1,7 @@
 import { directory, options } from "../franchise/rosterDirectory.mts";
+import { upcoming } from "./worldCoverage.mts";
 import { Globe2, UserRound } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, useMemo, type ReactNode } from "react";
 import { faceOf, plain } from "../franchise/art.mts";
 import {
   available,
@@ -23,6 +24,7 @@ import { useArt } from "./art";
 import { Name } from "./bits";
 import { Crest, Flag, Picture } from "./parts";
 import {
+  replayGame,
   openPlayer,
   openClub,
   openDirectory,
@@ -405,48 +407,117 @@ export function Games({
   day?: boolean;
 }) {
   const days = [...new Set(list.map((g) => g.date))];
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selected, select] = useState<Fixture>();
+  useLayoutEffect(() => {
+    if (selected) dialog.current?.showModal();
+  }, [selected]);
+  const game =
+    e.kind === "cup" && selected?.score
+      ? l.cup?.games.find((g) => g.id === selected.id && g.score)
+      : undefined;
+  const name = (id: string) => e.teams.find((t) => t.id === id)?.name ?? id;
   return (
-    <table className="fx-table fx-worldgames" aria-label={label}>
-      <colgroup>
-        <col />
-        <col className="fx-worldscore" />
-        <col />
-      </colgroup>
-      {days.map((d) => (
-        <tbody key={d}>
-          {day && (
-            <tr className="fx-worldday">
-              <th colSpan={3} scope="rowgroup" data-text>
-                {shortDate(d)}
-              </th>
-            </tr>
-          )}
-          {list
-            .filter((g) => g.date === d)
-            .map((g) => (
-              <tr key={g.id}>
-                <td data-text>
-                  <TeamButton l={l} e={e} id={g.away} size={20} here={g.away === team} />
-                </td>
-                <td>
-                  {g.score ? (
-                    <b>
-                      {g.score[1]}–{g.score[0]}
-                      {g.finish !== "REG" && <small> {g.finish}</small>}
-                    </b>
-                  ) : (
-                    <span className="fx-muted">at</span>
-                  )}
-                  {g.stage && g.stage !== "Group" && <small className="fx-muted">{g.stage}</small>}
-                </td>
-                <td data-text>
-                  <TeamButton l={l} e={e} id={g.home} size={20} here={g.home === team} />
-                </td>
+    <>
+      <table className="fx-table fx-worldgames" aria-label={label}>
+        <colgroup>
+          <col />
+          <col className="fx-worldscore" />
+          <col />
+        </colgroup>
+        {days.map((d) => (
+          <tbody key={d}>
+            {day && (
+              <tr className="fx-worldday">
+                <th colSpan={3} scope="rowgroup" data-text>
+                  {shortDate(d)}
+                </th>
               </tr>
+            )}
+            {list
+              .filter((g) => g.date === d)
+              .map((g) => (
+                <tr key={g.id}>
+                  <td data-text>
+                    <TeamButton l={l} e={e} id={g.away} size={20} here={g.away === team} />
+                  </td>
+                  <td>
+                    <button
+                      className="fixture-link"
+                      aria-label={`Game details: ${name(g.away)} at ${name(g.home)}, ${g.date}`}
+                      onClick={() => {
+                        select(g);
+                      }}
+                    >
+                      {g.score ? (
+                        <b>
+                          {g.score[1]}–{g.score[0]}
+                          {g.finish !== "REG" && <small> {g.finish}</small>}
+                        </b>
+                      ) : (
+                        <span className="fx-muted">at</span>
+                      )}
+                    </button>
+                    {g.stage && g.stage !== "Group" && (
+                      <small className="fx-muted">{g.stage}</small>
+                    )}
+                  </td>
+                  <td data-text>
+                    <TeamButton l={l} e={e} id={g.home} size={20} here={g.home === team} />
+                  </td>
+                </tr>
+              ))}
+          </tbody>
+        ))}
+      </table>
+      <dialog
+        ref={dialog}
+        className="world-fixture"
+        onClose={() => select(undefined)}
+        aria-label="Game details"
+        onKeyDown={(ev) => ev.stopPropagation()}
+      >
+        {selected && (
+          <>
+            <h2>{e.name}</h2>
+            <p>
+              {shortDate(selected.date)}, {selected.date.slice(0, 4)}{" "}
+              {selected.stage && " · " + selected.stage} ·{" "}
+              {selected.score
+                ? "Final" +
+                  (selected.finish && selected.finish !== "REG" ? " · " + selected.finish : "")
+                : !upcoming(l, e, selected)
+                  ? "Score unavailable"
+                  : "Scheduled"}
+            </p>
+            {[selected.away, selected.home].map((id, i) => (
+              <div className="fixture-side" key={id}>
+                <span onClick={() => dialog.current?.close()}>
+                  <TeamButton l={l} e={e} id={id} />
+                </span>
+                <strong>{selected.score?.[1 - i] ?? (i ? "Home" : "Away")}</strong>
+              </div>
             ))}
-        </tbody>
-      ))}
-    </table>
+            {selected.score && !game && (
+              <p className="fx-muted">No individual box score is available.</p>
+            )}
+            <footer>
+              {game && (
+                <button
+                  onClick={() => {
+                    dialog.current?.close();
+                    void replayGame(game);
+                  }}
+                >
+                  Watch game
+                </button>
+              )}
+              <button onClick={() => dialog.current?.close()}>Close</button>
+            </footer>
+          </>
+        )}
+      </dialog>
+    </>
   );
 }
 export const byDate = (a: Fixture, b: Fixture) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);

@@ -946,12 +946,7 @@ function Create({
           }}
           value={database}
           onChange={setDatabase}
-          sources={
-            <p>
-              League selections are fixed at career creation. NCAA Division I and III rosters are
-              always included.
-            </p>
-          }
+          sources={<p>League selections are fixed at career creation.</p>}
         />
       )}
       {step === "League" && (

@@ -56,6 +56,7 @@ import {
   markExtensionReviewed,
   openClub,
   openPage,
+  openWorld,
   propose,
   switchPlayer,
   useFranchise,
@@ -221,8 +222,10 @@ export function PlayerPage({
         "Current team",
         plays ? (
           <>
-            <Team name={plays.team} />
-            <small className="fx-muted"> {plays.league.name}</small>
+            <Team name={plays.team} league={plays.league.id} />{" "}
+            <button className="fx-name" onClick={() => openWorld(plays.league.id)}>
+              {plays.league.name}
+            </button>
           </>
         ) : (
           (pool || (p.status === "rights" && !p.contract)) && "Not listed"

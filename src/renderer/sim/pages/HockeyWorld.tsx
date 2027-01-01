@@ -1,4 +1,7 @@
 import { College } from "./College";
+import { Star } from "lucide-react";
+import { coverageLabel, favoriteLeagues, toggleFavorite } from "../ui/worldCoverage.mts";
+import "./WorldDirectory.css";
 import { useMemo, useState } from "react";
 import { matches, type Kit } from "../franchise/filters.mts";
 import {
@@ -72,6 +75,7 @@ export function HockeyWorld({ l }: { l: League }) {
 }
 const MOST = 80;
 function Directory({ l, list }: { l: League; list: Entry[] }) {
+  const [favorites, setFavorites] = useState(favoriteLeagues);
   const recent = useFranchise((s) => s.recentLeagues);
   const country = {
     key: "country",
@@ -95,6 +99,12 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
       },
     ],
     quick: [
+      {
+        key: "favorites",
+        name: "Favorites",
+        title: "Show favorite leagues",
+        fits: (e) => favorites.includes(e.id),
+      },
       {
         key: "rosters",
         name: "With players",
@@ -180,6 +190,7 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
                     </tr>
                     {own.map((e) => {
                       const top = leaders.get(e.id);
+                      const favorite = favorites.includes(e.id);
                       return (
                         <tr
                           key={e.id}
@@ -190,14 +201,25 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
                           }}
                         >
                           <td data-text>
-                            <button className="fx-name" onClick={() => visitLeague(e)}>
-                              <LeagueMark l={l} e={e} />
-                              <span>{e.name}</span>
-                            </button>
+                            <div className="world-choice">
+                              <button className="fx-name" onClick={() => visitLeague(e)}>
+                                <LeagueMark l={l} e={e} />
+                                <span>{e.name}</span>
+                              </button>
+                              <button
+                                className="world-favorite"
+                                aria-label={`Favorite ${e.name}`}
+                                aria-pressed={favorite}
+                                onClick={() => setFavorites(toggleFavorite(e.id))}
+                              >
+                                <Star size={15} fill={favorite ? "currentColor" : "none"} />
+                              </button>
+                            </div>
                           </td>
                           <td data-text>{placeName(e.country)}</td>
                           <td data-text className={e.level ? undefined : "fx-muted"}>
                             {e.level ?? "Not listed"}
+                            <small className="fx-muted world-depth">{coverageLabel(e)}</small>
                           </td>
                           <td>{e.teams.length || "—"}</td>
                           <td data-text>
@@ -208,7 +230,9 @@ function Directory({ l, list }: { l: League; list: Entry[] }) {
                               </button>
                             ) : (
                               <span className="fx-muted">
-                                {e.kind === "missing" ? "No data" : "No games yet"}
+                                {coverageLabel(e) === "Directory only"
+                                  ? "No standings"
+                                  : "No games yet"}
                               </span>
                             )}
                           </td>

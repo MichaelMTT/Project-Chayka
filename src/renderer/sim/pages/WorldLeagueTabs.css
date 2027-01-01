@@ -1,0 +1,12 @@
+.fx-worldleader-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: 0.8rem 1.25rem;
+}
+.fx-worldleaders .fx-worldleader-grid > section + section {
+  margin-top: 0;
+}
+.fx-worldleader-grid:empty {
+  display: none;
+}

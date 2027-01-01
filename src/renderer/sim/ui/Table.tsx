@@ -70,10 +70,8 @@ export function Table<T>({
   keepPlayerOrder?: boolean;
   onSelectRow?: (r: T) => void;
 }) {
-  const [place] = useState(() => {
-    const saved = useFranchise.getState().restoring?.get(label);
-    return saved?.filter === filter ? saved : undefined;
-  });
+  const saved = useFranchise((s) => s.restoring?.tables.get(label));
+  const place = saved?.filter === filter ? saved : undefined;
   const t = useSort(rows, cols, place?.sort ?? sort);
   const l = useFranchise((s) => s.league);
   const level = useLevel(),
@@ -88,7 +86,7 @@ export function Table<T>({
     if (box.current) trackTable(box.current, { page, lit, filter, sort: t.sort });
   });
   useLayoutEffect(() => {
-    if (box.current && place) restoreTable(box.current, place);
+    if (box.current?.clientHeight && place) restoreTable(box.current, place);
   }, [place]);
   // A column nobody can see is worse than no card: first the columns move together,
   // then the card goes, then the columns that night.css can spare.

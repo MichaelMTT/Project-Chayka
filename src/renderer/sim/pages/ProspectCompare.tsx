@@ -8,7 +8,8 @@ import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { Empty } from "../ui/parts";
 import { span } from "../ui/bits";
 import { Badge } from "../ui/PlayerCard";
-import { openPlayer } from "../ui/store";
+import { leagueOf } from "../franchise/world.mts";
+import { openPlayer, openWorld, openTeam } from "../ui/store";
 
 export { span };
 
@@ -126,8 +127,24 @@ export function ProspectCompare({
             {plain("Size", (x) => sizeText(sizeOf(l, x.p)))}
             {plain("Age", (x) => ageOf(l, x.p))}
             {plain("Nation", (x) => x.p.nation)}
-            {plain("League", (x) => x.n.league)}
-            {plain("Club", (x) => x.n.team)}
+            {plain("League", (x) =>
+              x.n.league ? (
+                <button className="fx-name" onClick={() => openWorld(leagueOf(x.p).id)}>
+                  {x.n.league}
+                </button>
+              ) : (
+                "—"
+              ),
+            )}
+            {plain("Club", (x) =>
+              x.n.team && x.n.league ? (
+                <button className="fx-name" onClick={() => openTeam(x.n.team, leagueOf(x.p).id)}>
+                  {x.n.team}
+                </button>
+              ) : (
+                "—"
+              ),
+            )}
             {plain(`Games in ${seasonLabel(season)}`, (x) => x.n.now?.gp ?? "—")}
             {skater("Goals", (s) => s.g)}
             {skater("Assists", (s) => s.a)}
