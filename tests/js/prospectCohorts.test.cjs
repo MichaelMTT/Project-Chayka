@@ -66,6 +66,59 @@ test("Draft cutoff and evidence, no silent rights or age inference", () => {
   assert.equal(x.openCohorts(l), l);
   assert.equal(Object.keys(reload(l).players).length, Object.keys(l.players).length);
 });
+test("Kelowna underage prospect keeps one identity through the 2029 draft window", () => {
+  const l = fixture(),
+    p = find(l, "Madden Daneault");
+  assert.equal(x.firstDraft(p.birth), 2029);
+  assert.equal(x.prospectDraftYear(l, p), 2029);
+  assert.equal(x.draftLabel(l, p), "2029 draft");
+  assert.equal(x.draftLabel(l, { ...p, estimatedBirth: true }), "Draft year unknown");
+  assert.equal(x.prospectDraftYear(l, { ...p, estimatedBirth: true }), null);
+  assert.equal(x.prospectDraftYear(l, { ...p, clubId: l.user }), null);
+  assert.equal(x.prospectDraftYear(l, find(l, "Maddox Schultz")), 2028);
+  assert.equal(x.prospectDraftYear(l, find(l, "Landon DuPont")), 2027);
+  assert.equal(p.worldOrigin.team, "Kelowna Rockets");
+  assert.equal(p.drafted, null);
+  assert.equal(p.estimatedRating, true);
+  for (const year of [2027, 2028, 2029]) {
+    const rows = x.prospectBoard(l, year).filter((row) => row.name === p.name);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].id, p.id);
+    assert.equal(rows[0].eligibility, year === 2029 ? "eligible" : "watchlist-only");
+  }
+  assert.ok(!x.prospects(l).includes(p));
+  const again = reload(l);
+  assert.deepEqual(
+    Object.values(again.players)
+      .filter((v) => v.name === p.name)
+      .map((v) => v.id),
+    [p.id],
+  );
+  again.season = 2028;
+  again.date = "2028-10-01";
+  assert.ok(x.prospects(again).some((v) => v.id === p.id));
+});
+test("A rolling save predating Kelowna intake adds only the missing identity once", () => {
+  const l = fixture(),
+    original = find(l, "Madden Daneault");
+  delete l.players[original.id];
+  const known = find(l, "Landon DuPont");
+  l.scouting.knowledge[known.id] = 15;
+  const prior = JSON.stringify(l);
+  const migrated = x.openCohorts(l);
+  assert.equal(JSON.stringify(l), prior);
+  assert.equal(migrated.rng, l.rng);
+  assert.equal(migrated.serial, l.serial + 1);
+  assert.equal(migrated.scouting.knowledge[known.id], 15);
+  assert.equal(migrated.players[known.id], known);
+  assert.equal(Object.keys(migrated.players).length, Object.keys(l.players).length + 1);
+  assert.equal(find(reload(migrated), "Madden Daneault").id, find(migrated, "Madden Daneault").id);
+  assert.equal(x.openCohorts(migrated), migrated);
+  const live = { ...l, draft: { made: [], order: [] } };
+  assert.equal(x.openCohorts(live), live);
+  const late = { ...l, season: 2029 };
+  assert.equal(x.openCohorts(late), late);
+});
 test("Career links survive league change, provider alias and save without duplicate listings", () => {
   const l = fixture();
   const calce = find(l, "Max Calce"),

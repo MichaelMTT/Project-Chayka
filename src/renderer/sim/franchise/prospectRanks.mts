@@ -3,6 +3,7 @@ import type { Confidence } from "./types.mts";
 
 export type ProspectEligibility = "eligible" | "ineligible" | "unknown" | "watchlist-only";
 
+type ProductionSource = "ncaa-d1-snapshot" | "career-results";
 type ProspectIdentity = Readonly<{
   id: string;
   name: string;
@@ -18,6 +19,7 @@ export type ProspectInput = ProspectIdentity &
     /** An opinion from actual club observations, with positive coverage. */
     observedOn?: string;
     publicAsOf?: string;
+    publicSource?: ProductionSource;
     observedScore?: number | null;
     observedKnowledge?: number | null;
     observedConfidence?: Confidence | null;
@@ -29,6 +31,7 @@ export type ProspectRank = ProspectIdentity &
   Readonly<{
     observedOn: string | null;
     publicAsOf: string | null;
+    publicSource: ProductionSource | null;
     orgRank: number | null;
     publicRank: number | null;
     confidence: Confidence | null;
@@ -80,6 +83,7 @@ export function rankProspects(inputs: readonly ProspectInput[]): ProspectRank[] 
         year,
         eligibility,
         observedOn: hasKnowledge(input) ? (input.observedOn ?? null) : null,
+        publicSource: publicRanks.has(id) ? (input.publicSource ?? null) : null,
         publicAsOf: publicRanks.has(id) ? (input.publicAsOf ?? null) : null,
         orgRank: org.get(id) ?? null,
         publicRank: publicRanks.get(id) ?? null,
@@ -112,4 +116,20 @@ export function selectProspectRanks(
     })
     .sort((a, b) => a.rank - b.rank)
     .map(({ row }) => row);
+}
+
+// Use the full board before limiting a view or filtering by team or position.
+export function publicCoverage(ranks: readonly ProspectRank[], year: number) {
+  const eligible = selectProspectRanks(ranks, year, "all-eligible");
+  const covered = eligible.filter((r) => r.publicRank !== null);
+  const sources = new Set(covered.map((r) => r.publicSource));
+  const dates = new Set(covered.map((r) => r.publicAsOf));
+  return {
+    year,
+    eligible: eligible.length,
+    covered: covered.length,
+    unranked: eligible.length - covered.length,
+    source: sources.size === 1 ? covered[0].publicSource : null,
+    asOf: dates.size === 1 ? covered[0].publicAsOf : null,
+  };
 }

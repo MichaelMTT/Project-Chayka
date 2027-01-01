@@ -67,10 +67,23 @@ export function eligibilityFor(l: League, p: Player, year: number): ProspectElig
     : na.has(p.nation);
   return year - Number(p.birth.slice(0, 4)) >= (north ? 21 : 22) ? "ineligible" : "eligible";
 }
+// Search may include future watches as well as the active class. A pool
+// status alone does not establish eligibility or a confirmed draft year.
+export function prospectDraftYear(l: League, p: Player): number | null {
+  const first = firstDraft(p.birth);
+  if (first === null) return null;
+  const year = Math.max(first, draftYear(l));
+  return eligibilityFor(l, p, year) === "eligible" ? year : null;
+}
 export function availableAtDraft(l: League, p: Player) {
   return (
     p.status === "pool" &&
     l.phase !== "Free agency" &&
     eligibilityFor(l, p, l.season + 1) === "eligible"
   );
+}
+
+export function draftLabel(l: League, p: Player, suffix = "") {
+  const year = prospectDraftYear(l, p);
+  return year === null ? "Draft year unknown" : year + " draft" + suffix;
 }

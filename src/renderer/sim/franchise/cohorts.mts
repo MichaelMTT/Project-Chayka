@@ -28,11 +28,15 @@ function intake(l: League, year: number) {
 // Additive on entry to a v1.0.4 slot. No rewrites of saved birthdays,
 // completed drafts, unsigned picks or existing observations.
 export function openCohorts(l: League): League {
-  if (l.level || rolling(l)) return l;
+  if (l.level) return l;
+  const existing = rolling(l);
+  if (existing && (l.draft || !l.realCompetitions || !l.config.nhlRules)) return l;
   const next = { ...l, players: { ...l.players } };
   const current = draftYear(l);
   if (l.realCompetitions && l.config.nhlRules) {
     for (const item of draftEvidence) {
+      // Existing rolling saves already processed earlier evidence. Do not restore removed players.
+      if (existing && item.key !== "whl-daneault-2011") continue;
       if (item.year < current || (item.year === current && l.draft)) continue;
       const id = "person/" + item.key;
       if (
@@ -79,6 +83,7 @@ export function openCohorts(l: League): League {
         });
     }
   }
+  if (existing) return next.serial === l.serial ? l : next;
   if (l.phase === "Free agency") intake(next, current);
   intake(next, current + 1);
   intake(next, current + 2);
