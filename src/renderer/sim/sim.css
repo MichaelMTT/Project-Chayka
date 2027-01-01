@@ -1700,7 +1700,7 @@ ol.fx-list li:not(:has(*))::before {
   color: var(--pick-ink);
 }
 .mx-now button[aria-pressed="true"] small {
-  color: var(--glass);
+  color: inherit;
 }
 .mx-rest {
   display: grid;
