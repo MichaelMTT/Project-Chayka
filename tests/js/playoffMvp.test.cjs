@@ -49,6 +49,8 @@ test("#201 loading an older playoff award never reranks the saved winner", async
   const award = h.awards.find(isMvp);
   const [first, second] = x.awardRaces(end, h.champion).find(isMvp).list;
   const line = end.playoffStats[first.playerId];
+  // Legacy playoff lines predate per-club breakdowns. Recreate that format before forcing a tie.
+  for (const row of Object.values(end.playoffStats)) delete row.stints;
   Object.assign(end.playoffStats[second.playerId], { g: line.g, a: line.a });
   const tied = x.awardRaces(end, h.champion).find(isMvp).list;
   award.playerId = tied[1].playerId;
