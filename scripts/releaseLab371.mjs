@@ -1,8 +1,9 @@
+import { sample, reconcile } from "./exposure371.mjs";
 // Lab only. No runtime registration, viewer projection or changes to the 0.35 tape.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerHooks } from "node:module";
 import { LiveMatch as Baseline } from "../src/renderer/engine/live.mts";
-import { goalChance } from "../src/renderer/engine/rules.mts";
+import { netView, goalChance } from "../src/renderer/engine/rules.mts";
 import { liveEngine as stock } from "../src/renderer/sim/engine/liveEngine.mts";
 import { routes, syntheticProbe } from "./skillMechanisms.mjs";
 
@@ -101,17 +102,61 @@ export class LiveMatch extends Baseline {
     super(setup, tracking);
     this.lab = lab;
   }
+  skate() {
+    super.skate();
+    if (this.phase === "play" && this.lab.shifts) sample(this, this.lab.shifts);
+  }
+  join(t, p, slot, bench) {
+    super.join(t, p, slot, bench);
+    // The home box runs after home TOI and before away TOI in 0.35.
+    if (!bench && this.phase === "play" && this.lab.shifts) {
+      const s = this.lab.shifts.at(-1);
+      if (s.endTick !== this.tick + 1) throw Error("Penalty return outside play");
+      s.returnCounts = this.teams.map((u) => u.count);
+    }
+  }
   look(p, t, press) {
     const { input } = this.lab;
+    if (
+      this.lab.looks &&
+      (this.teams[1 - p.i].pulled || netView(p, this.dir(p.i)).distance <= 68)
+    ) {
+      const count = (this.lab.looks[p.id] ??= {
+        looks: 0,
+        immediate: 0,
+        feeds: 0,
+        late: 0,
+        chosen: 0,
+      });
+      count.looks++;
+    }
+    this.inLook = true;
     const decide = () => super.look(p, t, press);
-    return input?.id === "skater.shotVolume" && input.player === p.id
-      ? perturb(this.lab, p, "shooting", decide)
-      : decide();
+    const result =
+      input?.id === "skater.shotVolume" && input.player === p.id
+        ? perturb(this.lab, p, "shooting", decide)
+        : decide();
+    this.inLook = false;
+    return result;
+  }
+  shoot(p, ...args) {
+    const before = this.lab.attempts;
+    const result = super.shoot(p, ...args);
+    if (this.inLook && this.lab.looks) {
+      const c = this.lab.looks[p.id];
+      c.chosen++;
+      if (this.lab.attempts > before) c.immediate++;
+      else if (this.flight?.kind === "pass" && this.flight.tip) c.feeds++;
+      else if (this.flight === null && !this.holder) c.late++;
+      else throw Error("Unknown shot decision");
+    }
+    return result;
   }
   fire(p, t, type, pressure, view, breakaway) {
     const foe = this.teams[1 - p.i];
     const release = Object.freeze({
       at: this.time,
+      tick: this.tick,
       clock: this.clock,
       period: this.period,
       side: p.i,
@@ -205,7 +250,14 @@ async function adapter() {
 let ready;
 export async function observeGame(setup, tape = [], change = null) {
   const engine = await (ready ??= adapter());
-  const lab = { rows: [], attempts: 0, opportunities: 0, input: skillInput(setup, change) };
+  const lab = {
+    looks: Object.create(null),
+    shifts: [],
+    rows: [],
+    attempts: 0,
+    opportunities: 0,
+    input: skillInput(setup, change),
+  };
   const session = await scope.run(lab, () => engine.open(setup, tape));
   try {
     const b = await session.advance(Infinity),
@@ -215,7 +267,8 @@ export async function observeGame(setup, tape = [], change = null) {
       new Set(lab.rows.map((r) => r.id)).size !== lab.attempts
     )
       throw Error("Unresolved or duplicate flight");
-    return { ...b, report, score: report.score, ...lab };
+    const exposure = reconcile(lab.shifts, lab.rows, report, setup.rules.playoff);
+    return { ...b, exposure, report, score: report.score, ...lab };
   } finally {
     session.close();
   }

@@ -45,7 +45,43 @@ test("release observations preserve all 33 historical games including the comman
         assert.equal(r.neutralXg === null, !r.release.keeper || r.outcome === "blocked");
         assert.equal(r.tapeXg === null, r.outcome === "blocked");
       }
-      const counts = totals(g.rows);
+      for (const c of Object.values(g.looks)) {
+        assert.equal(c.chosen, c.feeds + c.late + c.immediate);
+        assert.ok(c.chosen <= c.looks);
+      }
+      const counts = { ...totals(g.rows), ...g.exposure };
+      assert.equal(counts.differences, 0);
+      assert.equal(counts.empty + counts.pp + counts.pk + counts.even, counts.ticks);
+      assert.ok(counts.zero > 0 && counts.zero < counts.stints);
+      assert.deepEqual(
+        g.shifts.flatMap((s) => s.attempts),
+        g.rows.map((r) => r.id),
+      );
+      const seconds = new Map();
+      for (const s of g.shifts) {
+        const n = s.startClock - s.endClock;
+        assert.ok(s.carries <= n && n > 0);
+        for (let i = 0; i < 2; i++) {
+          assert.equal(s.groups[i].length, s.counts[i] + Number(s.goalies[i] === null));
+          for (const id of s.groups[i]) {
+            const a = seconds.get(id) ?? { even: 0, pp: 0, pk: 0 };
+            a[s.states[i]] += n - 1;
+            const m =
+              i === 1 && s.returnCounts
+                ? s.counts[1] - s.returnCounts[0]
+                : s.counts[i] - s.counts[1 - i];
+            a[m > 0 ? "pp" : m < 0 ? "pk" : "even"]++;
+            seconds.set(id, a);
+          }
+        }
+      }
+      for (const [id, v] of seconds) {
+        const p = g.report.final.players[id];
+        assert.deepEqual(
+          [v.pp, v.pk, v.even + v.pp + v.pk],
+          [p.ppToi, p.pkToi, p.toi].map((x) => Math.round(x * 10)),
+        );
+      }
       assert.equal(
         counts.attempts,
         counts.guardedUnblocked + counts.emptyUnblocked + counts.blocked,
@@ -202,4 +238,29 @@ test("synthetic interventions replay from JSON and leave the baseline reusable",
     );
   }
   assert.equal(digest(await observeGame(setup)), base);
+});
+
+test("controlled synthetic evidence shrinks, abstains, and applies only at the selected decision", async () => {
+  const { infer } = require("../../scripts/shotPrior371.mjs");
+  const setup = setupOf("base", 37166),
+    player = setup.teams[0].lines.forwards[0][0];
+  const estimate = (looks, shots) =>
+    infer(player, { protocol: "synthetic-neutral-look-v1", looks, shots });
+  for (const prior of [estimate(0, 0), estimate(25, 3), estimate(4000, 400)])
+    assert.equal(prior.input, null);
+  for (const bad of [
+    [1, 2],
+    [100, -1],
+    [0.5, 0],
+    [10, null],
+  ])
+    assert.throws(() => estimate(...bad));
+  assert.throws(() => infer(player, { protocol: "box-score", looks: 4000, shots: 480 }));
+  const high = estimate(4000, 480),
+    low = estimate(4000, 320);
+  assert.ok(high.low > 0 && high.delta < 8 && low.high < 0 && low.delta > -8);
+  const g = await observeGame(setup, [], high.input);
+  assert.ok(g.opportunities > 0);
+  assert.equal(g.opportunities, g.looks[player].looks);
+  assert.equal(g.exposure.differences, 0);
 });

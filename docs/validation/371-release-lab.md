@@ -60,9 +60,7 @@ this shared intervention interface. Zero new grades are approved for play.
   shot-type accuracy and power, skating components and personality. Synthetic priors can drive
   controlled fictional scenarios only. Missing observations remain unknown to scouts.
 
-Next collect complete shifts including zero-shot intervals, strength, venue, score state,
-zone starts and goalie pulls, reconcile exposure with ice time and line changes, and separate
-EV, PP and PK. Require permitted multi-season coverage, stable IDs and held-out improvement
+Next verify external shifts, including zone starts and zero-shot intervals. Require permitted multi-season coverage, stable IDs and held-out improvement
 over usage and team baselines with workload-stratified uncertainty before fitting impact or
 assigning grades. Unblocked-only data cannot establish all attempts or shift exposure.
 
@@ -71,3 +69,56 @@ Before activation require an independently frozen replay dependency graph, old r
 privacy tests, then independent single-effect controls and a held-out multi-lineup season
 panel for usage, score, chances, saves, penalties and fatigue. A passing diagnostic alone
 does not authorize switching the game engine.
+
+## Simulated shift exposure
+
+At ten ticks per second sample after skating, before ice-time credit. Split intervals on
+participants, slot, penalty membership, manpower, score, period or a stoppage. Tick bounds
+are start-inclusive and end-exclusive. Count ticks with a puck carrier. Exclude dead time and
+shootouts. Preserve both penalty-based strength and the actual keeper IDs (null if pulled).
+The rollup is home perspective, with either empty net taking priority over strength.
+
+| Games | Clock seconds |       EV |     PP |     PK |  Empty | Intervals | Without attempts |
+| ----: | ------------: | -------: | -----: | -----: | -----: | --------: | ---------------: |
+|    33 |      121287.8 | 102615.4 | 7932.7 | 9251.8 | 1487.9 |     16306 |            13238 |
+
+All player times and per-slot strength ticks reconcile with the simulated sheets. On 76 ticks
+the home penalty expired after home credit but before away credit. Preserve the away sheet's
+last-tick label separately. Simultaneous exposure uses the pre-return groups. Release rows
+keep their own identities because a return can precede a release within a tick. There were
+zero such release mismatches in these fixtures. Quarantine mismatches before any impact fit.
+Roster, box, slot and count checks describe engine legality only, including any stale manual
+goalie-pull state. They do not certify all real-world substitution rules.
+
+The permitted MoneyPuck.com season aggregates lack dated shifts, starts, ends and overlap.
+A separately authorized shift chart and play-by-play feed with game, club and player keys,
+penalty and goalie states and synchronized clocks is necessary to validate real exposure.
+No external player data or impact fit is included.
+
+## One synthetic pathway
+
+Run `node scripts/shotPanel371.mjs` for pairs 37180–37191. The fixed synthetic
+protocol supplies 480 positive shooting decisions in 4000 independent standardized looks.
+The likelihood assumes 10% at neutral with the existing 0.0025 slope, before tactical or
+angle adjustments. The discrete prior is centered on zero with scale five, truncated to
+±10. Withhold any effect when the central 90% interval includes zero. For this deliberately
+strong input the median is +7 and the interval +4 to +10 touches the upper bound. These
+assumptions test wiring only. Never substitute in-game attempts, shots/60 or an NHL stat
+for standardized decisions. No player attributes are saved.
+
+Hold out 12 seeds using one synthetic roster pair and three opponent depth profiles. Apply
+the median to one home forward's willingness term only. After paths diverge, compare games
+as pairs rather than matching subsequent random numbers by index.
+
+| Measure                                      | Control | Intervention | Mean paired difference ± approximate 95% half-width |
+| -------------------------------------------- | ------: | -----------: | --------------------------------------------------: |
+| Shoot choices / eligible looks               |  10/333 |       18/325 |                      +2.55 ± 2.76 percentage points |
+| Immediate credited attempts from these looks |      10 |           17 |                                        +0.58 ± 0.63 |
+| All attempts, both clubs                     |    1248 |         1253 |                                        +0.42 ± 6.35 |
+| Goals from shots                             |      70 |           72 |                                        +0.17 ± 0.89 |
+| Penalty events                               |      57 |           64 |                                        +0.58 ± 0.99 |
+
+The rate difference weights each game equally (paired t, 11 degrees of freedom). One selected
+action became a tip feed. No late exits or shootouts occurred. Count goals independently of
+shootout scoreboard credit. The direction is plausible but the paired interval includes
+zero. No balance claim, real calibration, scouting display, or production adoption follows.
