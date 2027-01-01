@@ -656,11 +656,33 @@ test("#151: a full affiliate contract book does not strand a CPU club below the 
     l.players[key] = { ...spare, id: key, contract: { salary: l.config.minimum, years: 1 } };
   }
   l.config.floor = x.payroll(l, id).used + l.config.minimum;
+  const contracts = () =>
+    Object.values(l.players)
+      .filter((p) => p.clubId === id && p.contract)
+      .map((p) => [p.id, structuredClone(p.contract)]);
+  const original = contracts();
+  const blocked = structuredClone(l);
+  for (const p of x.roster(blocked, id, "minors"))
+    p.injury = { description: "Knee", until: x.addDays(l.date, 8) };
+  const held = JSON.stringify(blocked);
+  x.floorSignings(blocked, id);
+  assert.throws(() => x.signSomeone(blocked, id, "C"), /limit is 50/);
+  same(blocked, held);
+  assert.ok(x.payroll(blocked, id).floorShortfall > 0);
+  const full = structuredClone(l);
+  x.floorSignings(full, id);
+  assert.equal(x.payroll(full, id).floorShortfall, l.config.minimum);
+  assert.deepEqual(full.players, l.players);
+  // One active spot lets a club recall an existing contract.
+  const extra = x.surplus(x.roster(l, id)).at(-1);
+  extra.status = "minors";
+  l.config.floor = x.payroll(l, id).used + l.config.minimum;
   const user = { ...structuredClone(l), user: id };
   const before = JSON.stringify(user);
   x.floorSignings(user, id);
   same(user, before);
   x.floorSignings(l, id);
+  assert.deepEqual(contracts(), original);
   const cap = x.payroll(l, id);
   assert.equal(cap.floorShortfall, 0);
   assert.equal(cap.contracts, x.contractLimit);

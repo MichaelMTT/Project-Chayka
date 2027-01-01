@@ -85,6 +85,7 @@ test("a club with more players than jersey numbers can still sign someone", asyn
   const free = Object.values(l.players).find((p) => p.status === "free");
   x.sign(l, free, l.user, { salary: l.config.minimum, years: 1 });
   assert.equal(free.clubId, l.user);
+  const signed = structuredClone(l.players);
   x.trimClub(l, l.user);
-  assert.ok(Object.values(l.players).filter((p) => p.clubId === l.user && p.contract).length < 110);
+  assert.deepEqual(l.players, signed);
 });
