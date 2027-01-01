@@ -4,7 +4,7 @@ import { logTradeAssets } from "./transactions.mts";
 import { interruptLetter } from "./leaders.mts";
 import { qualityOf } from "../../engine/curve.mts";
 import { proKnowledge } from "./proKnowledge.mts";
-import { worldEntry } from "./worldEntry.mts";
+import { fixedEntryYears, worldEntry } from "./worldEntry.mts";
 import { deadlineChances } from "./deadline.mts";
 import { capForecast } from "./salaryCap.mts";
 import { draftEvidence, firstRoundCost, pickCredits } from "./pickMarket.mts";
@@ -277,12 +277,12 @@ function signedPayroll(l: League, clubId: string, ahead: number, signed?: Player
 export const restricted = (l: League, p: Player) => ageOf(l, p) < 27;
 
 export const entryDeal = (p: Player, l?: League) =>
-  !!worldEntry(p, l?.date) ||
+  !!(l ? fixedEntryYears(l, p) : worldEntry(p)) ||
   (p.status === "rights" && !!p.drafted && !p.firstDeal && !p.career.length && !p.minors?.length);
 export const offerLimit = (l: League, p: Player) =>
-  worldEntry(p, l.date) ? Math.min(maxSalary(l), l.config.minimum + 175000) : maxSalary(l);
+  fixedEntryYears(l, p) ? Math.min(maxSalary(l), l.config.minimum + 175000) : maxSalary(l);
 function entryTerms(l: League, p: Player, terms: Terms): Terms {
-  const years = worldEntry(p, l.date);
+  const years = fixedEntryYears(l, p);
   if (!years) return terms;
   return {
     salary: Math.min(terms.salary, offerLimit(l, p)),
@@ -354,7 +354,7 @@ export function asks(l: League, p: Player, clubId: string): Ask {
         offerLimit(l, p),
         Math.max(l.config.minimum, Math.round((l.config.cap * 0.0095) / 25000) * 25000),
       ),
-      years: worldEntry(p, l.date) || 3,
+      years: fixedEntryYears(l, p) || 3,
       reason: "Entry-level contract",
       parts,
     };
@@ -660,7 +660,7 @@ export function offerContract(
   if (offer.clause && !(offer.clause in clauseValue)) throw Error("Choose a clause.");
   const entry = entryDeal(p, l),
     extension = p.clubId === clubId && !!p.contract;
-  const term = worldEntry(p, l.date);
+  const term = fixedEntryYears(l, p);
   if (term && (term !== offer.years || offer.salary > offerLimit(l, p)))
     throw Error(
       "This entry deal requires " +
@@ -2117,7 +2117,7 @@ export function clubsShop(l: League, tries: number, only?: string) {
       courted(l, best) ||
       !!bidFor(l, best.id);
     if (waits && spots <= 0) continue;
-    if (spots <= 0) {
+    if (spots <= 0 && !entryDeal(best, l)) {
       const last = depth[group(best.position)].at(-1);
       if (!last || last.injury || last.contract!.years > 2) continue;
       if (l.config.nhlRules) {
