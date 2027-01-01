@@ -25,6 +25,7 @@ export type Watch = Follow & {
   author?: string;
   summary?: string;
   completed?: string;
+  unavailable?: true;
 };
 export function validWatch(list: unknown): list is Watch[] {
   if (!Array.isArray(list) || list.length > 1000) return false;
@@ -37,6 +38,8 @@ export function validWatch(list: unknown): list is Watch[] {
       typeof w.career === "boolean" &&
       Number.isSafeInteger(w.season) &&
       (!w.scout || typeof w.scout === "string") &&
+      (w.unavailable === undefined ||
+        (w.unavailable === true && !w.career && w.scout === undefined)) &&
       [w.author, w.completed, w.last, w.summary].every(
         (v) => v === undefined || typeof v === "string",
       ) &&
@@ -85,7 +88,8 @@ export function proTarget(l: League, p: Player): Follow {
 const identity = (w: Follow) => JSON.stringify([w.club, w.career, w.id, w.birth, plain(w.name)]);
 export const findWatch = (l: League, t: Follow) =>
   l.worldWatch?.find((w) => identity(w) === identity(t));
-export const activeWatch = (l: League, t: Follow) =>
+export const activeWatch = (l: League, t: Watch) =>
+  !t.unavailable &&
   t.club === l.user &&
   (t.career
     ? !!l.players[t.id] && identity(proTarget(l, l.players[t.id])) === identity(t)
@@ -111,6 +115,7 @@ export function updateWatch(
   const prior = findWatch(l, t);
   const rest = (l.worldWatch ?? []).filter((w) => w !== prior);
   if (action === "remove") return { ...l, worldWatch: rest };
+  if (prior?.unavailable) throw Error("This player listing is archived.");
   if (!activeWatch(l, t)) throw Error("Choose an active player in a full league.");
   if (rest.length >= 1000) throw Error("Remove a player from the watchlist first.");
   if (action === "assign" && !scoutsFor(l).some((s) => s.id === scout))
