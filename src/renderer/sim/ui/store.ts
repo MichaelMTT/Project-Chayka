@@ -1,3 +1,4 @@
+import { reconcileDepthWatches } from "../franchise/depthWatches.mts";
 import { backgroundRecorder } from "../franchise/backgroundEvidence.mts";
 import { useArt } from "./art.ts";
 import { isExhibition } from "../franchise/preseason.mts";
@@ -681,6 +682,19 @@ export async function saveNow() {
 export function use(l: League) {
   return !get().busy && publish(l);
 }
+function withCurrentDirectory(l: League) {
+  const { background: tables, sports } = useArt.getState();
+  return reconcileDepthWatches(l, { tables, sports });
+}
+// Folder changes can displace a fictional target while the career stays open.
+// Never change the league reference under an in-flight advance.
+useArt.subscribe((next, previous) => {
+  if (next.background === previous.background) return;
+  const { league, busy } = get();
+  if (!league || busy || changing) return;
+  const checked = withCurrentDirectory(league);
+  if (checked !== league) publish(checked);
+});
 function publish(l: League) {
   const current = get().league;
   if (changing || !current || l.level || appointment(l) !== appointment(current)) return false;
@@ -711,7 +725,7 @@ import { openCohorts } from "../franchise/cohorts.mts";
 import { seedCollege } from "../franchise/collegeEntry.mts";
 export function enter(l: League) {
   if (changing || get().league) return;
-  l = openCohorts(seedCollege(l));
+  l = withCurrentDirectory(openCohorts(seedCollege(l)));
   set({
     league: l,
     ask: null,
@@ -799,7 +813,7 @@ export async function moveOn(target: Target) {
     const { background: tables, sports } = useArt.getState();
     const observe = backgroundRecorder({ tables, sports });
     const r = await advance(
-      league,
+      reconcileDepthWatches(league, { tables, sports }),
       engine(),
       target,
       (l) => {
@@ -811,7 +825,7 @@ export async function moveOn(target: Target) {
       () => stop,
       (l, game, setup, report) => kept.push(archive(l, game, setup, [], report)),
     );
-    if (changing || get().league !== league || !publish(r.league)) return;
+    if (changing || get().league !== league || !publish(withCurrentDirectory(r.league))) return;
     set({ note: r.note });
     try {
       for (const a of kept) await saveGame(a);

@@ -43,6 +43,7 @@ export function Assign({ l, t }: { l: League; t: Follow }) {
     (s) => !l.worldWatch?.some((a) => a.scout === s.id && activeWatch(l, a)),
   );
   const id = staff.find((s) => s.id === choice)?.id ?? staff[0]?.id;
+  if (w?.unavailable) return <span>Archived · listing no longer available</span>;
   if (w?.scout)
     return (
       <>
@@ -204,6 +205,12 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
           <div className="fx-actions">
             <Assign l={l} t={w} />
           </div>
+        ) : w.unavailable ? (
+          <span data-watch-archived>
+            Archived · listing no longer available
+            {w.visits ? " · " + w.visits + "/3 visits" : ""}
+            {w.completed ? " · reviewed " + w.completed : ""}
+          </span>
         ) : (
           "Listing inactive · check season and league detail"
         )}

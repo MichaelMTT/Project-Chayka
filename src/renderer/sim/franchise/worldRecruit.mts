@@ -64,6 +64,8 @@ export function recruitment(l: League, e: Entry, r: Listed, t?: Tables): Route {
     };
   if (same.length || row.link)
     return no("Resolve the existing career identity before making an offer.");
+  if (e.name === "Mestis" && e.field.partial)
+    return no("Follow this listing while draft, rights, and transfer clearance are unverified.");
   if (!pastDraft(r.birth, contractSeason(l)) || eligibility(e.name, r.birth, l.season).hold)
     return no(
       "Add to watchlist and assign a scout below. Check Scouting & Draft for a matching draft prospect. Direct offers require confirmed rights or age 22 by December 31 of the last draft year.",

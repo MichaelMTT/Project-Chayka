@@ -1,5 +1,5 @@
 import { plain } from "./art.mts";
-import type { BackgroundLeague } from "./backgroundIndex.mts";
+import type { BackgroundClub, BackgroundLeague } from "./backgroundIndex.mts";
 
 // 2026–27 regular competition identities checked against the directories in
 // docs/validation/league-sources.md. Keys on the left are local folder aliases.
@@ -64,6 +64,14 @@ const lists: Record<string, [string, string]> = {
 };
 export const clubNames = (name: string) =>
   lists[name][1].split("|").map((x) => x.split("=").at(-1)!);
+export const partialDirectory = (name: string) => name === "USHL" || name === "Mestis";
+export const missingLeagueId = (name: string) => "missing:" + name;
+export const fallbackClubs = (name: string): BackgroundClub[] =>
+  clubNames(name).map((club, i) => ({
+    id: missingLeagueId(name) + "/" + i,
+    name: club,
+    players: [],
+  }));
 export const markKey = (name: string) => (lists[name]?.[0] ?? name).toUpperCase();
 export function verifiedName(league: string, club: string) {
   for (const entry of lists[league]?.[1]?.split("|") ?? []) {
@@ -73,15 +81,31 @@ export function verifiedName(league: string, club: string) {
 }
 export const missingLeagues = (leagues: BackgroundLeague[]) =>
   Object.keys(lists).filter((name) => !leagues.some((w) => w.name === name));
-export function verifiedLeagues(leagues: BackgroundLeague[]) {
+export function verifiedClubs(w: BackgroundLeague): BackgroundClub[] {
+  const clubs = w.clubs.flatMap((c) => {
+    const name = verifiedName(w.name, c.name);
+    return name ? [{ ...c, name, localName: c.name }] : [];
+  });
+  return clubs.filter((c) => clubs.filter((t) => t.name === c.name).length === 1);
+}
+export function verifiedLeagues(leagues: BackgroundLeague[]): BackgroundLeague[] {
   return leagues.flatMap((w) => {
-    const clubs = w.clubs.flatMap((c) => {
-      const name = verifiedName(w.name, c.name);
-      return name ? [{ ...c, name, localName: c.name }] : [];
-    });
-    const unique = clubs.filter((c) => clubs.filter((t) => t.name === c.name).length === 1);
-    return unique.length && unique.length === clubNames(w.name).length
-      ? [{ ...w, clubs: unique }]
-      : [];
+    const clubs = verifiedClubs(w);
+    if (!clubs.length) return [];
+    if (clubs.length === clubNames(w.name).length) return [{ ...w, clubs }];
+    if (!partialDirectory(w.name)) return [];
+    // A partial source previously used the built-in fallback. Keep its saved
+    // league selection, fixture keys and depth identities when adding local rows.
+    return [
+      {
+        ...w,
+        id: missingLeagueId(w.name),
+        partial: true,
+        clubs: fallbackClubs(w.name).map((fallback) => {
+          const local = clubs.find((c) => c.name === fallback.name);
+          return local ? { ...local, id: fallback.id, localId: local.id } : fallback;
+        }),
+      },
+    ];
   });
 }

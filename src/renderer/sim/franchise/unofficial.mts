@@ -5,7 +5,7 @@ import {
   type BackgroundClub,
   type BackgroundLeague,
 } from "./backgroundIndex.mts";
-import { clubNames, verifiedName } from "./realLeagues.mts";
+import { clubNames, partialDirectory, verifiedClubs, verifiedName } from "./realLeagues.mts";
 
 const events = new Map([
   ["Champions Hockey League", "TXT_CHAMPIONS_LEAGUE"],
@@ -24,11 +24,25 @@ export const kindOf = (name: string) =>
       : "Background league";
 export const directoryOnly = ["NCAA", "USHL", "Mestis"];
 export function unofficialIndex(source: BackgroundSource) {
-  const data = backgroundIndex(source, [...events.keys()]);
+  const data = backgroundIndex(source, [...events.keys()], true);
+  const directoryClub = (league: string, name: string) => ({
+    name,
+    id: "team/" + plain(league) + ":" + plain(name),
+    players: [],
+  });
   const leagues: BackgroundLeague[] = [];
   for (const w of data.leagues) {
     if (events.has(w.name)) {
       leagues.push(w);
+      continue;
+    }
+    if (partialDirectory(w.name)) {
+      const clubs = verifiedClubs(w).map((club) =>
+        w.clubs.length === 1
+          ? { ...club, id: directoryClub(w.name, club.name).id, localId: club.id }
+          : club,
+      );
+      leagues.push({ ...w, clubs });
       continue;
     }
     const clubs: BackgroundClub[] = [];
@@ -47,9 +61,11 @@ export function unofficialIndex(source: BackgroundSource) {
       w = { id: plain(name), name, clubs: [] };
       leagues.push(w);
     }
-    for (const club of clubNames(name))
-      if (!w.clubs.some((c) => c.name === club))
-        w.clubs.push({ name: club, id: "team/" + plain(name) + ":" + plain(club), players: [] });
+    const names = clubNames(name);
+    if (partialDirectory(name) && w.clubs.filter((c) => c.players.length).length < names.length)
+      w.partial = true;
+    for (const club of names)
+      if (!w.clubs.some((c) => c.name === club)) w.clubs.push(directoryClub(name, club));
   }
   // Short synthetic series, independent of published schedules. Odd fields need a full rotation for equal byes.
   for (const w of leagues) {
