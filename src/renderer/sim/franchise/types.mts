@@ -160,7 +160,7 @@ export type Player = {
   ceiling?: number;
   clubId: string | null;
   /** club plays, minors is the affiliate, rights is an unsigned draftee, pool is the coming draft */
-  /** Modeled Division I entry, independent of draft ownership and source identities. */
+  /** Modeled college entry, independent of draft ownership and source identities. */
   collegePath?: { school: number; entered: number; left?: string };
   worldOrigin?: import("./worldRecruit.mts").WorldOrigin;
   status: "club" | "minors" | "rights" | "free" | "pool" | "retired" | "affiliate";

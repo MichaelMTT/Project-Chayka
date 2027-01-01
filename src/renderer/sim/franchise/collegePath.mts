@@ -1,5 +1,5 @@
 import { hash } from "./affiliate.mts";
-import { D1 } from "./collegeData.mts";
+import { D1, D3 } from "./collegeData.mts";
 import { ageOn } from "./core.mts";
 import { unsignedRights } from "./unsignedRights.mts";
 import type { League, Player } from "./types.mts";
@@ -7,6 +7,8 @@ import type { League, Player } from "./types.mts";
 export const collegeSchools: ReadonlyMap<number, string> = new Map(
   D1.map((row) => [row.school, row.team]),
 );
+const thirdSchools = new Map(D3.map((row) => [row.school, row.team]));
+const thirdIds = [...thirdSchools.keys()].sort((a, b) => a - b);
 const ids = [...collegeSchools.keys()].sort((a, b) => a - b);
 function junior(p: Player, continuing = false) {
   return (
@@ -52,12 +54,15 @@ export function enrollJuniors(l: League) {
     if (player.collegePath || !junior(player) || !entryAge(player, l.season)) continue;
     if (player.appearances?.some(([, league]) => league !== "USHL")) continue;
     const key = [l.config.seed, "college", player.id].join("/");
-    if (hash(key) % 2 !== 0) continue;
-    // FNV preserves parity for a fixed suffix. Drop the bit already used for intake.
-    player.collegePath = {
-      school: ids[(hash(key + "/school") >>> 1) % ids.length],
-      entered: l.season,
-    };
+    // Preserve the existing even D1 sample.
+    // Half the remaining sample goes to D3. The rest stay in junior.
+    const draw = hash(key) % 4;
+    if (draw === 3) continue;
+    // Drop the low intake bits so the school draw can reach every campus.
+    const choice = hash(key + "/school");
+    const school =
+      draw === 1 ? thirdIds[(choice >>> 2) % thirdIds.length] : ids[(choice >>> 1) % ids.length];
+    player.collegePath = { school, entered: l.season };
   }
 }
 export function campus(l: League, p: Player) {
@@ -75,12 +80,14 @@ export function campus(l: League, p: Player) {
     !entryAge(p, path.entered)
   )
     return;
-  const team = collegeSchools.get(path.school);
-  if (team) return { league: "NCAA", team, school: path.school, entered: path.entered };
+  const d1 = collegeSchools.get(path.school);
+  const team = d1 ?? thirdSchools.get(path.school);
+  if (team)
+    return { league: d1 ? "NCAA" : "NCAA D3", team, school: path.school, entered: path.entered };
 }
-export function collegeProspects(l: League) {
+export function collegeProspects(l: League, division: "NCAA" | "NCAA D3" = "NCAA") {
   return Object.values(l.players).flatMap((player) => {
     const where = campus(l, player);
-    return where ? [{ player, ...where }] : [];
+    return where?.league === division ? [{ player, ...where }] : [];
   });
 }

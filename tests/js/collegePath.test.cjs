@@ -155,3 +155,82 @@ test("intake selection leaves every Division I school reachable and preserves ea
   );
   assert.deepEqual(schools, new Set(x.D1.map((r) => r.school)));
 });
+
+test("D3 intake preserves the D1 draw, school identities and career records", () => {
+  const {
+    campusField,
+    campusLine,
+    collegeDates,
+    collegeRecorder,
+  } = require("../../src/renderer/sim/franchise/collegeSeason.mts");
+  const l = fixture();
+  const before = structuredClone(l);
+  const schools = new Set(x.D3.map((p) => p.school));
+  assert.ok(x.D1.every((p) => !schools.has(p.school)));
+  x.enrollJuniors(l);
+  const d1 = x.collegeProspects(l);
+  const d3 = x.collegeProspects(l, "NCAA D3");
+  assert.deepEqual(
+    d1.map((r) => r.player.id),
+    ["p387", "p390", "p404", "p411", "p417", "p424", "p426", "p431", "p437", "p455"],
+  );
+  assert.ok(d3.length);
+  assert.equal(l.rng, before.rng);
+  assert.deepEqual(Object.keys(l.players), Object.keys(before.players));
+  const directory = x.directory([x.missing("USHL")], l);
+  const ushl = directory.find((e) => e.name === "USHL").field.clubs.flatMap((c) => c.players);
+  assert.ok(
+    directory.find((e) => e.id === "local-d3").coverage.startsWith(d3.length + " career prospects"),
+  );
+  const control = structuredClone(l);
+  for (const { player, school, team } of d3) {
+    assert.ok(x.D3.some((row) => row.school === school && row.team === team));
+    assert.equal(x.destination(l, player).league, "NCAA D3");
+    assert.ok(!ushl.some((r) => r.link?.player === player.id));
+    delete control.players[player.id].collegePath;
+    assert.deepEqual(control.players[player.id], before.players[player.id]);
+  }
+  assert.deepEqual(campusField(l), campusField(control));
+  const opened = reload(l);
+  x.enrollJuniors(opened);
+  assert.deepEqual(x.collegeProspects(opened, "NCAA D3"), JSON.parse(JSON.stringify(d3)));
+  opened.phase = "Regular season";
+  opened.date = collegeDates(l.season)[0];
+  collegeRecorder()(opened);
+  for (const { player } of x.collegeProspects(opened, "NCAA D3")) {
+    assert.equal(campusLine(opened, player), undefined);
+    assert.deepEqual(player.appearances, before.players[player.id].appearances);
+    assert.equal(x.campus({ ...opened, season: 2031 }, player), undefined);
+  }
+});
+
+test("D3 never enrolls a real or ineligible junior and a professional deal ends enrollment", () => {
+  const l = fixture();
+  x.enrollJuniors(l);
+  const p = x.collegeProspects(l, "NCAA D3")[0].player;
+  for (const patch of [
+    { real: true },
+    { estimatedBirth: true },
+    { worldOrigin: {} },
+    { birth: "2009-09-02" },
+    { birth: "2007-09-01" },
+    { contract: {} },
+    { ahlDeal: {} },
+    { appearances: [[2026, "Mestis", "IPK", [5]]] },
+  ]) {
+    const q = { ...p, collegePath: undefined, ...patch };
+    x.enrollJuniors({ ...l, players: { [q.id]: q } });
+    assert.equal(q.collegePath, undefined);
+  }
+  Object.assign(p, {
+    status: "rights",
+    drafted: { year: 2027, round: 4, overall: 27, clubId: l.user },
+    clubId: l.user,
+  });
+  assert.equal(x.campus(l, p).league, "NCAA D3");
+  assert.equal(x.canTalk(l, p, l.user), null);
+  x.sign(l, p, l.user, { salary: 975000, years: 3 });
+  assert.equal(p.collegePath.left, l.date);
+  assert.equal(x.campus(l, p), undefined);
+  assert.ok(!x.collegeProspects(reload(l), "NCAA D3").some((r) => r.player.id === p.id));
+});
