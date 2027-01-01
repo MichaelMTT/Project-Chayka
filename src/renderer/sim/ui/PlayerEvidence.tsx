@@ -1,3 +1,4 @@
+import { roleObservation } from "../franchise/roleTrust.mts";
 import { Interview } from "./Interview";
 import type { League, Player } from "../franchise/types.mts";
 import { playerPlayStyle, recordedActionStyles } from "../franchise/playerPlayStyle.mts";
@@ -6,6 +7,7 @@ import { letterOf } from "../franchise/leaders.mts";
 import { longDate } from "../franchise/core.mts";
 
 export function PlayerEvidence({ l, p }: { l: League; p: Player }) {
+  const usage = roleObservation(l, p);
   const learning = learningEvidence(l, p.id);
   if (!learning) return null;
   const { pace, mentoring, positionPractice } = learning;
@@ -72,6 +74,15 @@ export function PlayerEvidence({ l, p }: { l: League; p: Player }) {
         </p>
       )}
       <h3>Intangibles</h3>
+      {usage && (
+        <p>
+          Role patience · {usage.label}{" "}
+          <span className="fx-muted">
+            ({longDate(usage.date)} · {usage.before} to {usage.after} min/game over consecutive
+            five-game stretches)
+          </span>
+        </p>
+      )}
       {letter && <p>Leadership role · {letter === "C" ? "Captain" : "Alternate captain"}</p>}
       <p>
         Learning pace ·{" "}

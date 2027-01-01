@@ -1,3 +1,4 @@
+import { draftInterviewReservations } from "./draftInterviews.mts";
 import { observeDraft, draftOpinion, visitGain } from "./draftVisits.mts";
 import { availableAtDraft, rolling } from "./draftEligibility.mts";
 import { reviewBlock, reviewPro } from "./proScouting.mts";
@@ -234,11 +235,13 @@ export function scoutDay(l: League) {
   const pool = prospects(l);
   const legacy = legacyClass(l);
   const routed = !legacy && rolling(l);
-  if (routed && l.scouting.lastRouteDate === l.date) return;
-  if (routed) l.scouting.lastRouteDate = l.date;
+  const reservations = draftInterviewReservations(l);
+  const interview = reservations.get(l.user);
+  if ((routed || interview) && l.scouting.lastRouteDate === l.date) return;
+  if (routed || interview) l.scouting.lastRouteDate = l.date;
   const seen = new Set<string>(),
     short = new Set(l.scouting.list);
-  if (!legacy && pool.length && !l.draft) observeDraft(l, pool);
+  if (!legacy && pool.length && !l.draft) observeDraft(l, pool, reservations);
   const open = (p: Player) => (l.scouting.knowledge[p.id] ?? 0) < DONE;
   const due = (p: Player) => {
     const last = newestView(l.scouting.views?.[p.id]);
@@ -293,7 +296,7 @@ export function scoutDay(l: League) {
     const select = routed ? route(l, pool, s, seen, short) : null;
     const broad = select ? pool.filter(open) : [];
     const duePool = select && !broad.length ? pool.filter(due) : [];
-    for (let i = 0; i < (reserved ? 3 : 4); i++) {
+    for (let i = 0; i < 4 - Number(reserved) - Number(interview === s.id); i++) {
       if (!legacy && !list.length) {
         list = pool.filter(open);
         followUp = !list.length;

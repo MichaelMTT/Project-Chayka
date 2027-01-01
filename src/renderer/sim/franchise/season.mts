@@ -75,6 +75,7 @@ import {
   stepsText,
   tend,
 } from "./assistant.mts";
+import { watchUsageTrust } from "./roleTrust.mts";
 import { markRole, settleMorale } from "./morale.mts";
 import { whisper } from "./rumors.mts";
 import { judgePromises, makePromise, settlePromises, watchPromises } from "./promises.mts";
@@ -183,6 +184,7 @@ export function recordGame(l: League, game: Game, r: MatchReport, setup?: MatchS
   const finishRecords = beforeRecords(l, game, r);
   fileGame(l, game, r, (days, clubId) => gameRecovery(l, clubId, days), setup);
   finishRecords();
+  watchUsageTrust(l, game, r);
   clubGame(l, game, r.final.players);
   const thrownOut = new Set(r.suspensions?.map((s) => s.player));
   watchPromises(l, game, r.final.players, setup, thrownOut);

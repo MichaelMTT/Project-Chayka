@@ -27,14 +27,7 @@ import { leadership, letterOf } from "../franchise/leaders.mts";
 import { toggleKeep } from "../franchise/assistant.mts";
 import { callUp, seekingNhl, dealText, release, toggleBlock } from "../franchise/market.mts";
 import { clock, gaa, num, points, recordText, savePct, threes } from "../franchise/records.mts";
-import {
-  moodText,
-  moraleGoal,
-  moraleOf,
-  moraleReasons,
-  natureOf,
-  natures,
-} from "../franchise/morale.mts";
+import { moodText, moraleGoal, moraleOf, moraleReasons } from "../franchise/morale.mts";
 import { rumorOf } from "../franchise/rumors.mts";
 import { currentTeam } from "../franchise/hockeyWorld.mts";
 import { inWorld, worldLines } from "../franchise/world.mts";
@@ -152,7 +145,7 @@ export function PlayerPage({
   const drafted = p.drafted?.clubId === l.user ? l.scouting.drafted?.[p.id] : undefined;
   const mine = p.clubId === l.user;
   const offers = (mine || seekingNhl(p)) && !pool;
-  const mood = moraleReasons(l, p);
+  const mood = mine ? moraleReasons(l, p) : [];
   const close = p.clubId && p.status === "club" ? friendsOf(l, p.clubId).get(p.id)! : [];
   const goalie = p.position === "G";
   // Opened from the extension list, the page moves straight on to the next player.
@@ -671,15 +664,16 @@ export function PlayerPage({
                 )}
               </Panel>
             )}
-
-            {view === "Personality" && (
+            {view === "Personality" && !mine && (
+              <Panel title="Morale">
+                <p>Club assessments are private.</p>
+              </Panel>
+            )}{" "}
+            {view === "Personality" && mine && (
               <Panel title="Morale">
                 <p>
                   <strong>{moodText(moraleOf(p))}</strong>, {moraleOf(p)} of 100, heading for{" "}
                   {moraleGoal(mood)}. It changes every Monday.
-                </p>
-                <p className="fx-muted">
-                  {natureOf(p)}: {natures[natureOf(p)]}
                 </p>
                 <Points rows={mood.map((r) => [r.label, r.by, (r.by > 0 ? "+" : "") + r.by])} />
                 {mood.map(
@@ -697,7 +691,7 @@ export function PlayerPage({
                 )}
               </Panel>
             )}
-            {view === "Personality" && close.length > 0 && (
+            {view === "Personality" && mine && close.length > 0 && (
               <Panel title="Closest teammates">
                 <ul className="fx-close">
                   {close.map((f) => (
@@ -709,7 +703,6 @@ export function PlayerPage({
                 </ul>
               </Panel>
             )}
-
             {view === "Personality" && l.config.commissioner && p.contract && (
               <Panel label="Clause">
                 <ClauseEditor key={p.id + JSON.stringify(p.contract.clause)} l={l} p={p} />

@@ -17,7 +17,7 @@ export const visitGain = (k: number, rating: number) =>
 // Rotate through the same eligible field, spending four visits per employed
 // scout. Keep one compact assessment per player for each scouting department.
 // Never advance game RNG or derive priority from generation order.
-export function observeDraft(l: League, pool: Player[]) {
+export function observeDraft(l: League, pool: Player[], interviews?: ReadonlyMap<string, string>) {
   if (l.phase === "Free agency" || !pool.length || !rolling(l) || l.draftVisits?.date === l.date)
     return;
   const year = draftYear(l);
@@ -33,12 +33,17 @@ export function observeDraft(l: League, pool: Player[]) {
       players: {},
     });
     if (!scouts.length) continue;
+    const unavailable = interviews?.get(club.id);
+    const visits = unavailable
+      ? [...scouts, ...scouts, ...scouts, ...scouts.filter((s) => s.id !== unavailable)]
+      : null;
     let used = 0;
-    for (let i = 0; i < field.length && used < scouts.length * 4; i++) {
+    for (let i = 0; i < field.length && used < (visits?.length ?? scouts.length * 4); i++) {
       const p = field[book.cursor++ % field.length];
       const previous = book.players[p.id];
       if (previous && previous[7] >= 95 && daysBetween(previous[0], l.date) < lookDays) continue;
-      const scout = scouts[used++ % scouts.length];
+      const scout = visits?.[used] ?? scouts[used % scouts.length];
+      used++;
       const counted = !previous || daysBetween(previous[1], l.date) >= lookDays;
       const looks = (previous?.[5] ?? 0) + Number(counted);
       const coverage = visitGain(previous?.[7] ?? 0, scout.rating);

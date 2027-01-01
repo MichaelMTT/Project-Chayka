@@ -50,6 +50,7 @@ export function Interview({ l, p }: { l: League; p: Player }) {
             />{" "}
             Let scouts schedule interviews
           </label>
+          <p className="fx-muted">Each interview costs one scouting visit the following day.</p>
           {state.mode === "delegated" && (
             <p className="fx-muted">Scouts can use remaining slots in the final four days.</p>
           )}
