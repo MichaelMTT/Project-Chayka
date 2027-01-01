@@ -75,7 +75,7 @@ async function main() {
     await fill(input,"Malhotra");await until(()=>report().includes("Boston University")&&report().includes("Only the Vancouver Canucks"));if(button("Negotiate entry contract"))throw Error("wrong club");await fill(input,"Carson Carels");await until(()=>report().includes("Only the Calgary Flames"));if(button("Negotiate entry contract"))throw Error("wrong club");
     await fill(input,"Cullen Potter");await until(()=>report().includes("Signing unavailable"));if(button("Negotiate entry contract"))throw Error("unverified contract");
     await fill(input,"Verhoeff");await until(()=>report().includes("2008-06-19"));await until(()=>document.querySelector("[data-college] img.fx-face")?.naturalWidth>0);const before=report();
-    await press("Add to shortlist");await fill(input,"");await press("Shortlist (1)");await until(()=>report()===before.replace("Add to shortlist","Remove from shortlist"));
+    await press("Add to college watchlist");await fill(input,"");await press("College watchlist (1)");await until(()=>report()===before.replace("Add to college watchlist","Remove from college watchlist"));
     return [document.querySelector('[aria-label="College scouting"]').innerText.slice(0,330),before]`);
     assert.match(details[0], /62 schools.*1716 players.*4 dated NHL links.*4 confirmed birthdays/);
     assert.match(details[1], /SJS/);
@@ -236,7 +236,7 @@ return [row.innerText,document.querySelector("[data-recruit]")?.innerText,!!docu
   await run('await until(()=>document.querySelectorAll("[data-reviewed]").length>=2)');
   await shot("affiliate-review");
   await run(
-    'await press("Scouting & Draft");await press("Prospects");(await until(()=>document.querySelector("tbody button.fx-name"))).click();await press("Add to shortlist");await until(()=>button("Remove from shortlist"));await press("Development")',
+    'await press("Scouting & Draft");await press("Prospects");(await until(()=>document.querySelector("tbody button.fx-name"))).click();await press("Add to prospect watchlist");await until(()=>button("Remove from prospect watchlist"));await press("Development")',
   );
   await shot("shortlisted");
   assert.deepEqual(errors, []);

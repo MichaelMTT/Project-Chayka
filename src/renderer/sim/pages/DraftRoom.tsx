@@ -91,7 +91,7 @@ export function Boards({
       key: "club",
       label: "Club",
       title:
-        "Priority for your club before your shortlist. Needs can separate close scouting grades.",
+        "Team priority before applying your prospect watchlist. Needs can separate close scouting grades.",
       value: (r) => -ranks.get(r.p.id)!.rank,
       show: (r) => ranks.get(r.p.id)!.rank,
     },

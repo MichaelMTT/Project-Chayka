@@ -257,7 +257,7 @@ export function Standalone() {
               <div className="sa-career-grid">
                 <section className="sa-panel">
                   <div className="sa-panel-title">
-                    <h2>{day ? "Round " + day + " fixtures" : "Season complete"}</h2>
+                    <h2>{day ? "Round " + day + " schedule" : "Season complete"}</h2>
                     <button disabled={day === null} onClick={() => save(completeDay(career))}>
                       Simulate remaining round
                     </button>
@@ -286,17 +286,13 @@ export function Standalone() {
                         </div>
                       );
                     })}
-                  {!day && (
-                    <p>
-                      All regular-season fixtures have been completed. View the final standings.
-                    </p>
-                  )}
+                  {!day && <p>The regular season is over. View the final standings.</p>}
                 </section>
                 <section className="sa-panel">
                   <h2>
                     <Settings2 size={18} /> Tactical approach
                   </h2>
-                  <p className="sa-muted">Changes apply to future fixtures.</p>
+                  <p className="sa-muted">Changes apply to upcoming games.</p>
                   <div className="sa-tactics">
                     {(["Balanced", "Pressure", "Counter"] as Tactic[]).map((t) => (
                       <button

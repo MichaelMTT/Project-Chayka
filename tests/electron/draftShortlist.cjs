@@ -77,7 +77,8 @@ window.hit=e=>{const b=e.getBoundingClientRect();return e.contains(document.elem
     await key("Tab");
   assert.ok(await run('return document.activeElement===order() && order().value==="Scouts"'));
   await key("Down");
-  await key("Tab");
+  // The position filter comes before the player list.
+  await reach(prospect.name);
   assert.equal(await focus(), prospect.name);
   const bounds = await run(`
 const name=document.activeElement;
@@ -85,6 +86,7 @@ const b=name.getBoundingClientRect(), d=pick().getBoundingClientRect();
 return {right:b.right,draft:d.left,hitName:hit(name),hitDraft:hit(pick()),fits:name.scrollWidth<=name.clientWidth,order:order().value,images:document.images.length}`);
   console.log(bounds);
   assert.equal(bounds.order, "Shortlist");
+  assert.equal(await run("return order().selectedOptions[0].textContent"), "Prospect Watchlist");
   assert.equal(bounds.images, 0);
   assert.ok(bounds.right <= bounds.draft && bounds.hitName && bounds.hitDraft && bounds.fits);
   await key("Space");
@@ -103,12 +105,16 @@ return {right:b.right,draft:d.left,hitName:hit(name),hitDraft:hit(pick()),fits:n
     "Draft " + prospect.name,
   );
   await key("Space");
+  assert.equal(await focus(), "Cancel");
+  await press("Draft " + prospect.name);
+  await press("Continue");
   await run(
-    'await until(()=>document.body.innerText.includes("Nobody on your shortlist is left."))',
+    'await until(()=>document.body.innerText.includes("No players remain on your prospect watchlist."))',
   );
   const clock = await run('return document.querySelector(".fx-draftclock").innerText');
   assert.match(clock, /Round 1, pick 7/);
-  assert.ok(clock.includes("Last pick: " + prospect.name));
+  assert.match(clock, /Pick 6,/i);
+  assert.ok(clock.includes(prospect.name));
   assert.ok(await run('return !pick() && !document.querySelector("[role=alert]")'));
   assert.deepEqual(errors, []);
 }
