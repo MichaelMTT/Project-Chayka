@@ -48,7 +48,8 @@ function recentDeployment(l: League, lines: readonly (SeasonLine | undefined)[],
         Number.isFinite(seconds) &&
         seconds > 0 &&
         Number.isSafeInteger(faced) &&
-        faced >= 0,
+        faced >= 0 &&
+        (!goalie || allowed <= faced),
     );
     const last = stints.at(-1);
     if (!last) continue;
@@ -56,7 +57,7 @@ function recentDeployment(l: League, lines: readonly (SeasonLine | undefined)[],
     return {
       date: last[2],
       games,
-      averageMinutes: Math.round(stints.reduce((n, s) => n + s[4], 0) / (6 * games)) / 10,
+      averageMinutes: stints.reduce((n, s) => n + s[4], 0) / (60 * games),
       goals: stints.reduce((n, s) => n + s[5], 0),
       assists: stints.reduce((n, s) => n + s[6], 0),
       allowed: stints.reduce((n, s) => n + s[8], 0),
@@ -101,7 +102,15 @@ export function campReadiness(l: League, playerId: string): CampReadiness | null
     saved && saved.looks >= 2 && saved.coverage >= 50
       ? { date: saved.date, looks: saved.looks }
       : null;
-  const evidence = { camp, nhl, affiliate, scouting };
+  // Round only for display. Even one second below a workload threshold matters.
+  const display = (data: Deployment | null) =>
+    data && { ...data, averageMinutes: Math.round(data.averageMinutes * 10) / 10 };
+  const evidence = {
+    camp: display(camp),
+    nhl: display(nhl),
+    affiliate: display(affiliate),
+    scouting,
+  };
   const result: CampReadiness = {
     window: "Uncertain",
     confidence: null,
