@@ -1347,6 +1347,17 @@ function directionCost(l: League, after: League, d: Deal, swing: number) {
 }
 
 /** clubs[0] proposes, clubs[1] answers. */
+// A pending assignment still counts today. Separately test the salary that
+// would remain after clearance. A claim could remove even more salary.
+function clearanceGap(l: League, id: string, cap: Payroll) {
+  let lost = 0;
+  for (const w of l.waivers) {
+    const p = l.players[w.playerId];
+    if (w.clubId === id && p?.clubId === id && p.status === "club" && p.contract)
+      lost += recallCost(l, p);
+  }
+  return Math.max(0, l.config.floor - cap.used - cap.relief + lost);
+}
 export function judge(l: League, d: Deal): Verdict {
   return assess(l, d, draftEvidence(l, d.clubs[1]));
 }
@@ -1492,6 +1503,13 @@ function assess(
       then.floorShortfall > before.floorShortfall
     )
       problems.push(short + " would fall below the salary floor.");
+    else if (
+      l.config.nhlRules &&
+      l.phase === "Regular season" &&
+      l.date === seasonDates(l.season).deadline &&
+      clearanceGap(after, owner, then) > clearanceGap(l, owner, before)
+    )
+      problems.push(short + " would be below the salary floor after pending waivers clear.");
     caps.push({ before, after: then });
     const incoming = new Set(d.players[1 - i]);
     const down = (p: Player, why = "") =>

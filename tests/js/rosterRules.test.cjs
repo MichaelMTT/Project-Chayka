@@ -835,3 +835,29 @@ test("NHL expansion starts on deadline day without waiving the cap or changing a
   l.config.nhlRules = false;
   assert.equal(x.spare(l, l.user), 1);
 });
+
+test("a deadline trade must cover pending waiver clearance without changing the current charge", async () => {
+  const x = await load(),
+    l = make(x),
+    id = l.user;
+  l.phase = "Regular season";
+  l.date = x.seasonDates(l.season).deadline;
+  const [out, pending] = skaters(x, l, id).filter((p) => x.needsWaivers(l, p));
+  const incoming = skaters(x, l, foeOf(l))[0];
+  out.contract.salary = 3000000;
+  incoming.contract.salary = 2000000;
+  pending.contract.salary = 2000000;
+  l.config.cap = 150000000;
+  x.toMinors(l, pending);
+  const d = deal(l, [out.id], [incoming.id]),
+    cap = x.payroll(l, id);
+  assert.equal(x.assignmentSavings(l, pending), 0);
+  l.config.floor = cap.used - x.recallCost(l, pending) - 500000;
+  const before = JSON.stringify(l);
+  const v = x.judge(l, d);
+  assert.equal(v.caps[0].after.floorShortfall, 0);
+  assert.ok(v.problems.some((s) => s.includes("pending waivers clear")));
+  same(l, before);
+  l.config.floor -= 500000;
+  assert.ok(!x.judge(l, d).problems.some((s) => s.includes("salary floor")));
+});
