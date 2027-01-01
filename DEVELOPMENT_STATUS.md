@@ -1,10 +1,15 @@
 # Development status
 
-## JSIM · Club trade trees (#288)
+## JSIM · Hockey World (#271)
 
-Player transactions (#287) landed at 0a85001 and passed main CI and native reload checks. League → History → Trades now connects this club’s saved reports via tradeTree.mts. Follow a player, pick or recorded selection in either direction. Pending protected picks retain their original ID. After substitution the original can be lost, so ambiguous pick matches stop. No save, ledger or simulation changes.
+The presentation branch follows v1.0.4 at a5a9cb4. Main navigation and search open the existing catalogue. Favorites are local preferences, and game details read the same game records as the standings. Built-in NCAA and NCAA D3 retain their roster and scouting pages. No league management, eligibility, simulation or career schema changes.
 
-Use tests/js/tradeTree.test.cjs and tests/electron/tradeTree.cjs for branch and reload coverage. Existing History and My Career already cover champions, old drafts, records and retired numbers. Core agreement on CPU trades and durable pick identity remains open on #288 and #292. Do not infer ownership paths from prose.
+PR #305 adds direct links from watchlists, pro scouting and player profiles. Returning to a table now restores focus after the destination mounts. Grouping, player type and scroll position survive team and player visits. Directory Back previously reset 64 pixels to zero. A delayed Schedule callback stole standings focus on cycle 13. The history guard passed the forced delayed-frame regression and 15 repeated cycles. Both final Windows smoke runs passed all 13 steps with the same five-second deadline.
+
+Run tests/electron/worldDepth.cjs with the private package directory. It uses a disposable copy, replaces only the smoke driver, and advances separate Full and Results only careers through the existing engine. All 14 SHL standings rows and 12 latest scores matched in both modes. Both the current and v1.0.1 careers passed six resolutions and 125% at 1024×768. See [validation and captures](docs/validation/271/README.md). For tests/electron/worldHub.cjs set WORLD_APP to the package resources/app folder and WORLD_CAREER to an optional disposable career JSON. World Juniors retains the existing six-team format. No new box scores or tournament stages.
+
+Player transactions (#287) and managed-club trade trees (#298) are integrated. #288 still needs core agreement on durable CPU trade and protected-pick identities.
+
 ## Fictional draft portraits
 
 On the isolated prospect branch, new draft classes store a face version and reuse the existing GM studio. Players without the marker keep the previous appearance rules. Scout rankings and mock drafts request visible thumbnails. Pro scouting uses the same real-photo fallback as the player card.

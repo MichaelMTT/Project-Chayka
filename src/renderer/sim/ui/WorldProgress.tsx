@@ -11,6 +11,7 @@ import { affiliation } from "../franchise/backgroundIndex.mts";
 import { plain } from "../franchise/art.mts";
 import { useArt } from "./art";
 import { Picture, Crest, Empty } from "./parts";
+import { useCatalogue, visitTeam, visitLeague } from "./world";
 import { openClub, openWorld } from "./store";
 import { Panel } from "./Layout";
 
@@ -20,6 +21,34 @@ function Badge({ name }: { name: string }) {
     <Picture file={file} size={24} className="fx-crest fx-logo">
       {null}
     </Picture>
+  );
+}
+// An affiliation can point outside this career's selected leagues. Only link exact,
+// unique catalogue matches. The current simulated team and NHL rights remain separate.
+function LocalAffiliation({ l, league, club }: { l: League; league: string; club: string }) {
+  const entries = useCatalogue(l).filter((e) => e.name === league);
+  const entry = entries.length === 1 ? entries[0] : undefined;
+  const clubs = entry?.teams.filter((t) => t.name === club);
+  const team = clubs?.length === 1 ? clubs[0] : undefined;
+  return (
+    <div className="fx-actions">
+      Local listing ·{" "}
+      {entry ? (
+        <button className="fx-name" onClick={() => visitLeague(entry)}>
+          {league}
+        </button>
+      ) : (
+        league
+      )}
+      <Badge name={club} />
+      {entry && team ? (
+        <button className="fx-name" onClick={() => visitTeam(entry, team)}>
+          {club}
+        </button>
+      ) : (
+        <strong>{club}</strong>
+      )}
+    </div>
   );
 }
 export function WorldClubs({ l, p }: { l: League; p: Player }) {
@@ -34,16 +63,11 @@ export function WorldClubs({ l, p }: { l: League; p: Player }) {
   const team = teamOf(p);
   return (
     <div data-affiliation>
-      {local && (
-        <div className="fx-actions">
-          Local listing · {local.league} <Badge name={local.club} />
-          <strong>{local.club}</strong>
-        </div>
-      )}
+      {local && <LocalAffiliation l={l} {...local} />}
       <div className="fx-actions">
         {local ? "Career games for" : "Plays for"} <Badge name={team} />
-        <Team name={team} />{" "}
-        <button className="fx-name" onClick={() => openWorld(leagueOf(p).name)}>
+        <Team name={team} league={leagueOf(p).id} />{" "}
+        <button className="fx-name" onClick={() => openWorld(leagueOf(p).id)}>
           {leagueOf(p).name}
         </button>
       </div>
@@ -166,21 +190,34 @@ export function WorldProgress({ l, p }: { l: League; p: Player }) {
                 </tr>
               </thead>
               <tbody>
-                {lines.map((s) => (
-                  <tr key={s.season + s.team}>
-                    <td>{seasonLabel(s.season)}</td>
-                    <td>{p.estimatedBirth ? "—" : seasonAge(p, s.season)}</td>
-                    <td>{s.gp}</td>
-                    {(goalie
-                      ? [s.w, s.sa, s.ga, threes(observedRate(s, true))]
-                      : [s.g, s.a, s.g + s.a, observedRate(s, false)?.toFixed(2)]
-                    ).map((v, i) => (
-                      <td key={i}>{v ?? "—"}</td>
-                    ))}
-                    <td data-text>{leagueOfTeam(s.team) ? <Team name={s.team} /> : s.team}</td>
-                    <td data-text>{leagueOfTeam(s.team)?.name ?? "Unknown"}</td>
-                  </tr>
-                ))}
+                {lines.map((s) => {
+                  const league = leagueOfTeam(s.team);
+                  return (
+                    <tr key={s.season + s.team}>
+                      <td>{seasonLabel(s.season)}</td>
+                      <td>{p.estimatedBirth ? "—" : seasonAge(p, s.season)}</td>
+                      <td>{s.gp}</td>
+                      {(goalie
+                        ? [s.w, s.sa, s.ga, threes(observedRate(s, true))]
+                        : [s.g, s.a, s.g + s.a, observedRate(s, false)?.toFixed(2)]
+                      ).map((v, i) => (
+                        <td key={i}>{v ?? "—"}</td>
+                      ))}
+                      <td data-text>
+                        {league ? <Team name={s.team} league={league.id} /> : s.team}
+                      </td>
+                      <td data-text>
+                        {league ? (
+                          <button className="fx-name" onClick={() => openWorld(league.id)}>
+                            {league.name}
+                          </button>
+                        ) : (
+                          "Unknown"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

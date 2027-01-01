@@ -15,7 +15,8 @@ import { evenly } from "../franchise/scoutViews.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Badge } from "../ui/PlayerCard";
 import { Empty, Face, Flag } from "../ui/parts";
-import { keep, openPlayer, use, useFranchise } from "../ui/store";
+import { leagueOf } from "../franchise/world.mts";
+import { keep, openPlayer, openWorld, use, useFranchise } from "../ui/store";
 import { byWord, type Facet, type Kit, type Quick } from "../franchise/filters.mts";
 import { FilterBar, nameOfRow, NoneLeft, useFilter } from "../ui/Filters";
 import { Table, type Col } from "../ui/Table";
@@ -97,7 +98,13 @@ const numberCols = (rows: Row[]): Col<Row>[] => {
       value: (r) => r.n.short,
       show: (r) =>
         r.n.short ? (
-          <span title={`${r.n.team}, ${r.n.league}`}>{r.n.short}</span>
+          <button
+            className="fx-name"
+            title={`${r.n.team}, ${r.n.league}`}
+            onClick={() => openWorld(leagueOf(r.p).id)}
+          >
+            {r.n.short}
+          </button>
         ) : (
           <span title="No confirmed affiliation">—</span>
         ),

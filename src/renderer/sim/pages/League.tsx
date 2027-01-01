@@ -117,7 +117,7 @@ const cols = (l: League): Col<Row & { rank: number }>[] => [
   },
 ];
 function Standings({ l }: { l: League }) {
-  const [by, setBy] = useState<"Conference" | "Division" | "League">("Conference");
+  const [by, setBy] = useTab("Standings grouping", ["Conference", "Division", "League"] as const);
   const all = useMemo(() => standings(l), [l]);
   const names =
     by === "League"

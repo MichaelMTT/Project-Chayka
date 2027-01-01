@@ -50,8 +50,8 @@ export const Person = ({ l, id, name }: { l: League; id: string; name?: string }
     <>{name ?? "Retired player"}</>
   );
 /** A junior or college club */
-export const Team = ({ name }: { name: string }) => (
-  <button className="fx-name" onClick={() => openTeam(name)}>
+export const Team = ({ name, league }: { name: string; league?: string }) => (
+  <button className="fx-name" onClick={() => openTeam(name, league)}>
     {name}
   </button>
 );

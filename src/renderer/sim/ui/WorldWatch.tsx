@@ -14,7 +14,7 @@ import { seasonView, type Entry, type Listed } from "../franchise/hockeyWorld.mt
 import { shortlist } from "../franchise/scouting.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { useCatalogue } from "./world";
-import { act, openListing, openPlayer } from "./store";
+import { act, openListing, openPlayer, openWorld, openTeam } from "./store";
 import { Panel } from "./Layout";
 
 function Toggle({ l, t }: { l: League; t: Follow }) {
@@ -148,6 +148,7 @@ export function WorldControls({ l, e, r }: { l: League; e: Entry; r: Listed }) {
 }
 function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
   const e = !w.career ? list.find((e) => e.id === w.league) : undefined;
+  const team = e?.teams.find((t) => t.id === w.team);
   const visible =
     activeWatch(l, w) &&
     (w.career ||
@@ -175,13 +176,26 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
       </td>
       <td>{w.position}</td>
       <td>
-        {w.league === "local-d1"
-          ? "NCAA D1"
-          : w.league === "local-d3"
-            ? "NCAA D3"
-            : w.career
-              ? "Career"
-              : (e?.name ?? "Unavailable")}
+        {visible && e ? (
+          <>
+            <button className="fx-name" onClick={() => openWorld(e.id)}>
+              {e.id === "local-d1" ? "NCAA D1" : e.name}
+            </button>
+            {team && (
+              <>
+                {" "}
+                ·{" "}
+                <button className="fx-name" onClick={() => openTeam(team.id, e.id)}>
+                  {team.name}
+                </button>
+              </>
+            )}
+          </>
+        ) : w.career ? (
+          "Career"
+        ) : (
+          (e?.name ?? "Unavailable")
+        )}
       </td>
       <td>
         {visible ? (

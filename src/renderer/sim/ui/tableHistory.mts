@@ -43,3 +43,47 @@ export function restoreTable(box: HTMLElement, place: TablePlace) {
     row?.querySelectorAll("button")[place.button]?.focus({ preventScroll: true });
   }
 }
+
+// Directory, schedule and scouting panels aren't Table components. Keep only positions and
+// a control identity, never a reference to a detached page or a copy of a roster.
+const panels =
+  ".fx-world .fx-panel-body, .fx-worlddays, .fx-scouting .fx-sheet:not([aria-label]), [aria-label='Pro report'] .fx-panel-body";
+function panelBoxes() {
+  return Array.from(window.document?.querySelectorAll?.<HTMLElement>(panels) ?? []).filter(
+    (el) => el.clientHeight,
+  );
+}
+function identity(b: Element) {
+  return b.getAttribute("aria-label") ?? b.textContent;
+}
+export function historyPlaces(behind?: { tables: ReturnType<typeof tablePlaces> }) {
+  const positions = panelBoxes().map((box) => {
+    const active = document.activeElement;
+    const button = active?.closest<HTMLButtonElement>("button");
+    const controls =
+      button && box.contains(button) && !button.closest(".fx-sheet[aria-label]")
+        ? Array.from(box.querySelectorAll("button"))
+        : [];
+    return {
+      top: box.scrollTop,
+      left: box.scrollLeft,
+      index: button ? controls.indexOf(button) : -1,
+      key: button ? identity(button) : null,
+    };
+  });
+  const tables = tablePlaces();
+  if (behind)
+    for (const [label, place] of behind.tables) if (!tables.has(label)) tables.set(label, place);
+  return { tables, positions };
+}
+export function restorePanels(saved: ReturnType<typeof historyPlaces>) {
+  panelBoxes().forEach((box, i) => {
+    const pos = saved.positions[i];
+    if (!pos) return;
+    box.scrollTo(pos.left, pos.top);
+    if (pos.index < 0) return;
+    const buttons = Array.from(box.querySelectorAll("button"));
+    const b = buttons[pos.index];
+    if (b && identity(b) === pos.key) b.focus({ preventScroll: true });
+  });
+}
