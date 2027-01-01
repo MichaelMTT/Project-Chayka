@@ -90,7 +90,7 @@ async function test() {
   // Represent an unverified identity without changing any supplied roster.
   if (!folder) l.players[matches[2].id].real = true;
   // The fourth player had no games at review. Current stats cannot rewrite that opinion.
-  const historic = reviewPro({ ...l, date: l.season + "-11-01", stats: {} }, matches[3].id);
+  const historic = reviewPro({ ...l, date: l.season + "-10-20", stats: {} }, matches[3].id);
   l = { ...l, scouting: historic.scouting };
   for (const p of matches.slice(1, 5)) if (p.id !== matches[3].id) l = reviewPro(l, p.id);
   await load();
@@ -216,7 +216,7 @@ async function test() {
        return [buttons[3].innerText,...Array.from(document.querySelectorAll('[aria-label="Pro report"] dd'),e=>e.innerText)];
       `);
       assert.match(unknown[0], /Peak unknown/);
-      assert.deepEqual(unknown.slice(2), ["38 days", "0", "Low", "Unknown", "Too uncertain"]);
+      assert.deepEqual(unknown.slice(2), ["50 days", "0", "Low", "Unknown", "Too uncertain"]);
       await snap("insufficient-" + width);
       await run(
         'const first=document.querySelector("button.pro-summary");first.click();await until(()=>first.getAttribute("aria-pressed")==="true"&&printFace())',
@@ -234,6 +234,18 @@ async function test() {
   );
   wc.setZoomFactor(1);
   assert.ok(folder ? result.photos >= 2 : result.avatars >= 2);
+  // The old request predates any games. Only the new review has evidence.
+  const refreshed = await run(`
+    document.querySelectorAll("button.pro-summary")[3].click();
+    await until(()=>button("Review again") && !button("Review again").disabled);
+    await press("Review again");
+    await until(()=>button("Review again")?.disabled);
+    const fields=Array.from(document.querySelectorAll('[aria-label="Pro report"] dd'),e=>e.innerText);
+    document.querySelector("button.pro-summary").click();
+    await until(()=>document.querySelector("button.pro-summary").getAttribute("aria-pressed")==="true");
+    return fields;`);
+  assert.match(refreshed[0], /\b1 look$/);
+  assert.equal(refreshed[2], "20");
   console.log("reopening");
   await open();
   const reloaded = await run(

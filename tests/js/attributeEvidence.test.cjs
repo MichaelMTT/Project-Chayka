@@ -148,3 +148,30 @@ test("Draft history masks rival peaks, current grades and ranking ties", async (
   p.career = [{ ...line, season: 2019, gp: 1 }];
   assert.equal(shown().find((row) => row[0] === p.id)[1], null);
 });
+
+test("a no-game request cannot give repeat-observation credit to the first pro sample", async () => {
+  for (const position of ["C", "G"]) {
+    const { x, l, p, view } = await setup(position, 80);
+    const empty = structuredClone(l);
+    empty.date = x.addDays(l.date, -45);
+    delete empty.stats[p.id];
+    const request = x.reviewPro(empty, p.id);
+    assert.equal(x.proReport(request, p.id).games, 0);
+    const next = x.checkLeague(JSON.parse(JSON.stringify(request)));
+    next.date = l.date;
+    next.stats[p.id] = structuredClone(l.stats[p.id]);
+    const first = x.reviewPro(l, p.id);
+    const repeated = x.reviewPro(next, p.id);
+
+    assert.ok(view(first).rows.every((r) => !r.label.startsWith("~")));
+    assert.deepEqual(view(repeated), view(first));
+    assert.deepEqual(x.proReport(repeated, p.id), x.proReport(first, p.id));
+    assert.equal(x.reviewPro(repeated, p.id), repeated);
+    repeated.date = x.addDays(l.date, 45);
+    repeated.stats[p.id].gp++;
+    const renewed = x.reviewPro(repeated, p.id);
+    assert.equal(x.proReport(renewed, p.id).looks, 2);
+    assert.ok(view(renewed).rows.every((r) => r.label.startsWith("~")));
+    assert.equal(renewed.rng, l.rng);
+  }
+});
