@@ -1,6 +1,6 @@
 import { daysBetween } from "./core.mts";
 import { seasonDates } from "./create.mts";
-import { draftYear, eligibilityFor } from "./draftEligibility.mts";
+import { draftYear, eligibilityFor, prospectDraftYear } from "./draftEligibility.mts";
 import { validDate } from "./publicProspects.mts";
 import { unsignedRights } from "./unsignedRights.mts";
 import { savedOpinion } from "./viewerKnowledge.mts";
@@ -110,6 +110,21 @@ export function campReadiness(l: League, playerId: string): CampReadiness | null
     nextStep: null,
     evidence,
   };
+
+  if (p.status === "pool" && l.scouting.list.includes(p.id)) {
+    const year = prospectDraftYear(l, p);
+    if (year && year > draftYear(l)) {
+      const reviewOn = seasonDates(year - 2).camp;
+      return {
+        ...result,
+        reviewOn: reviewOn > l.date ? reviewOn : null,
+        nextStep:
+          "On your Prospect Watchlist for the " +
+          year +
+          " draft. Revisit his role and ice time in his draft season.",
+      };
+    }
+  }
 
   if (mine && p.status === "club" && regularRole(nhl, false))
     return {
