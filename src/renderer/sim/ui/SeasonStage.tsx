@@ -1,4 +1,4 @@
-import { offersForClub } from "../franchise/agenda.mts";
+import { deadlineView } from "../franchise/deadlineView.mts";
 import type { CSSProperties, ReactNode } from "react";
 import {
   clubName,
@@ -33,6 +33,7 @@ import { theClub } from "../franchise/stakes.mts";
 import { trophyWon, wonTitle, type Trophy } from "../franchise/trophies.mts";
 import type { League } from "../franchise/types.mts";
 import { ClubCell } from "./bits";
+import { DeadlineActivity } from "./DeadlineActivity";
 import { TrophyArt } from "./Trophy";
 import { Panel } from "./Layout";
 import { LotteryOdds, LotteryOrder } from "./Lottery";
@@ -324,7 +325,7 @@ export function StagePanel({
     );
   }
   if (stage === "Deadline") {
-    const n = offersForClub(l).length;
+    const activity = deadlineView(l);
     return (
       <Panel
         title="Trade deadline"
@@ -336,14 +337,10 @@ export function StagePanel({
               "Last day for trades",
               `${shortDate(d.deadline)}, ${daysText(l, d.deadline).toLowerCase()}`,
             ],
-            ["Offers waiting for your answer", n],
+            ["Offers waiting for your answer", activity.offers.length],
           ]}
         />
-        {n > 0 && (
-          <div className="fx-actions">
-            <button onClick={() => go("Trades", "Offers")}>See the offers</button>
-          </div>
-        )}
+        <DeadlineActivity l={l} view={activity} />
         <h3>Contracts that end this summer</h3>
         {ending(l).length ? (
           <PlayerList l={l} list={ending(l)} fit />
