@@ -134,10 +134,14 @@ function swedenDraw(season: number, clubs: readonly Club[]): Draw | undefined {
   };
 }
 
-export function backgroundCalendar(season: number, league: Field) {
+export function backgroundCalendar(season: number, league: Field, home?: League["eljHome"]) {
+  if (league.name === czechELJ && league.draw)
+    return { games: league.draw.dates.length, dates: league.draw.dates, draw: league.draw };
   if (league.name === swedenU20 || league.name === czechELJ) {
     const draw =
-      league.name === czechELJ ? czechDraw(season, league.clubs) : swedenDraw(season, league.clubs);
+      league.name === czechELJ
+        ? czechDraw(season, league.clubs, home)
+        : swedenDraw(season, league.clubs);
     return { games: draw?.dates.length ?? 0, dates: draw?.dates ?? [], draw };
   }
   const n = league.clubs.length,
@@ -148,7 +152,7 @@ export function backgroundCalendar(season: number, league: Field) {
 
 /** Rebuild only the selected competition through the career date. No player ratings or save state. */
 export function backgroundSeason(
-  l: Pick<League, "season" | "date" | "config">,
+  l: Pick<League, "season" | "date" | "config" | "eljHome">,
   league: Field,
   onlyToday = false,
 ): { games: number; table: WorldStanding[]; stats: Map<string, WorldLine> } {
@@ -180,7 +184,7 @@ export function backgroundSeason(
     }
     return { row, skaters, goalies, overage };
   });
-  const { games, dates, draw } = backgroundCalendar(l.season, league);
+  const { games, dates, draw } = backgroundCalendar(l.season, league, l.eljHome);
   const threePoints = league.name === czechELJ;
   // Fix one club, rotate the rest, then repeat with venues reversed. Odd fields rotate a bye.
   const ring: (Side | undefined)[] = [...sides];

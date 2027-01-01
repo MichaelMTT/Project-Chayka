@@ -138,14 +138,24 @@ test("all 33 pinned games replay with absent or explicitly unknown skills", asyn
                 {
                   player: id,
                   skills: Object.fromEntries(
-                    ["wristAccuracy", "snapPower", "snapAccuracy", "slapPower", "slapAccuracy"].map(
-                      (k) => ["skater." + k, { kind: "unknown" }],
-                    ),
+                    [
+                      "wristAccuracy",
+                      "snapPower",
+                      "snapAccuracy",
+                      "slapPower",
+                      "slapAccuracy",
+                      "stickChecking",
+                      "puckControl",
+                      "interception",
+                    ].map((k) => ["skater." + k, { kind: "unknown" }]),
                   ),
                 },
                 {
                   player: s.teams[1].lines.goalies[0],
-                  skills: { "goalie.reboundControl": { kind: "unknown" } },
+                  skills: {
+                    "goalie.reboundControl": { kind: "unknown" },
+                    "goalie.positioning": { kind: "unknown" },
+                  },
                 },
               ],
             }
@@ -292,4 +302,139 @@ test("goalie rebound direction starts only on a live uncovered save", async (t) 
   }
   assert.deepEqual(save(null, 0.2).reads, {});
   t.diagnostic(JSON.stringify({ central: totals }));
+});
+function contest(which, u, check = 75, control = 75, read = 75, far = false, foul = 0.99) {
+  const { g, t, p, q, lab } = fixture({});
+  const d = g.teams[1].ice[0];
+  Object.assign(d, { x: far ? 47 : 37, y: 0, energy: 100, vx: 0, vy: 0, busy: 0, down: 0 });
+  Object.assign(p, { vx: 0, vy: 0 });
+  d.gifts = { stick: 1 };
+  p.gifts = { hands: 1 };
+  lab.lookup = compile(base(), {
+    version: 2,
+    players: [
+      {
+        player: d.id,
+        skills: { "skater.stickChecking": grade(check), "skater.interception": grade(read) },
+      },
+      { player: p.id, skills: { "skater.puckControl": grade(control) } },
+    ],
+  });
+  g.rng = () => 0.5;
+  if (which === "lane") g.send(p, q, t, 0.5);
+  const uniforms = which === "lane" ? [u, 0.99, 0.5, 0.5] : [0.1, 0.5, u, foul, 0.5, 0.5];
+  let n = 0;
+  g.rng = () => uniforms[n++] ?? 0.99;
+  if (which === "lane") g.flyPass(g.flight);
+  else g.challenge(p);
+  return {
+    reads: lab.reads,
+    failedStick: lab.fouls?.[1],
+    called: g.called?.infraction,
+    result: lab.contests?.[1][which]?.won ?? null,
+    busy: d.busy,
+    phase: g.phase,
+    draws: n,
+    loose: !g.holder && !g.flight,
+  };
+}
+test("matched stick challenges trade one check against one retention input", async (t) => {
+  await v.engine();
+  const counts = [0, 0, 0, 0];
+  for (let i = 0; i < 200; i++) {
+    const u = (i + 0.5) / 200;
+    const rows = [
+      [60, 75],
+      [90, 75],
+      [75, 60],
+      [75, 90],
+    ].map(([d, p]) => contest("stick", u, d, p));
+    for (const [j, row] of rows.entries()) {
+      assert.deepEqual(row.reads, { "skater.stickChecking": 1, "skater.puckControl": 1 });
+      assert.equal(row.result, Number(row.loose));
+      counts[j] += row.result;
+    }
+    assert.deepEqual(rows[0], rows[3]);
+    assert.deepEqual(rows[1], rows[2]);
+    assert.deepEqual(contest("stick", u, 60, 60, 90), contest("stick", u, 90, 90, 60));
+  }
+  assert.ok(counts[0] < counts[1] && counts[2] > counts[3]);
+  assert.deepEqual(contest("stick", 0.9, 60, 75), contest("stick", 0.9, 90, 75));
+  assert.deepEqual(contest("stick", 0.5, 60, 60, 75, true).reads, {});
+  t.diagnostic(JSON.stringify({ stick: counts }));
+});
+test("lane reaches change disruption only, independent of carrier and stick grades", async (t) => {
+  await v.engine();
+  const counts = [0, 0];
+  for (let i = 0; i < 200; i++) {
+    const u = (i + 0.5) / 200;
+    for (const [j, read] of [60, 90].entries()) {
+      const result = contest("lane", u, 60, 90, read);
+      assert.deepEqual(result.reads, { "skater.interception": 1 });
+      assert.deepEqual(result, contest("lane", u, 90, 60, read));
+      assert.equal(result.result, Number(result.loose));
+      counts[j] += result.result;
+    }
+  }
+  assert.ok(counts[0] < counts[1]);
+  assert.deepEqual(contest("lane", 0.1, 75, 75, 75, true).reads, {});
+  t.diagnostic(JSON.stringify({ lane: counts }));
+});
+function position(value, state) {
+  const { g, p, lab } = fixture({});
+  const t = g.teams[1],
+    keeper = t.goalie,
+    d = g.dir(1);
+  lab.lookup = compile(
+    base(),
+    input(keeper.id, { "goalie.positioning": value ? grade(value) : { kind: "unknown" } }),
+  );
+  Object.assign(keeper, { x: -87 * d, y: 0, vx: 0, vy: 0, energy: 85 });
+  Object.assign(g.puck, { x: (state === "far" ? -10 : -68) * d, y: 17 });
+  if (state === "own") g.holder = t.ice[0];
+  if (state === "loose") g.holder = null;
+  if (state === "flight") g.flight = { kind: "shot", by: p, to: { y: 1 } };
+  if (state === "pulled") t.pulled = true;
+  g.tend(t, d);
+  return {
+    reads: lab.reads,
+    x: keeper.tx,
+    y: keeper.ty,
+    pace: keeper.effort,
+    energy: keeper.energy,
+    vx: keeper.vx,
+    vy: keeper.vy,
+  };
+}
+test("goalie targets change only before shots on controlled attacks", async (t) => {
+  await v.engine();
+  const ref = position(null);
+  const gaps = [60, 90].map((v) => {
+    const a = position(v);
+    assert.deepEqual(a.reads, { "goalie.positioning": 1 });
+    assert.deepEqual({ ...a, x: ref.x, y: ref.y, reads: {} }, ref);
+    return Math.hypot(a.x - ref.x, a.y - ref.y);
+  });
+  assert.ok(gaps[1] < gaps[0] && gaps[1] > 0);
+  for (const state of ["own", "loose", "far", "flight", "pulled"])
+    assert.deepEqual(position(90, state), position(null, state));
+  assert.throws(() =>
+    compile(
+      base(),
+      input(base().teams[0].lines.forwards[0][0], { "goalie.positioning": grade(75) }),
+    ),
+  );
+  t.diagnostic(JSON.stringify({ targetGapFeet: gaps }));
+});
+
+test("failed stick checks preserve the same foul threshold, queued call and RNG consumption", async () => {
+  await v.engine();
+  for (const roll of [0, 0.99]) {
+    const a = contest("stick", 0.999, 60, 90, 75, false, roll);
+    const b = contest("stick", 0.999, 90, 60, 75, false, roll);
+    assert.deepEqual(a, b);
+    assert.equal(a.failedStick.failed, 1);
+    assert.equal(a.failedStick.queued, Number(!roll));
+    assert.equal(a.called, roll ? undefined : "Hooking");
+  }
 });

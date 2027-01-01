@@ -42,8 +42,10 @@ export function WorldClub({
 }
 function Club({ l, e, team }: { l: League; e: Entry; team: Entry["teams"][number] }) {
   const { season, list, view } = useWorldSeason(l, e);
-  const at = view.table.findIndex((r) => r.id === team.id),
-    row = view.table[at];
+  const index = view.groups?.findIndex((t) => t.some((r) => r.id === team.id)) ?? -1;
+  const table = view.groups?.[index] ?? view.table;
+  const at = table.findIndex((r) => r.id === team.id),
+    row = table[at];
   const people = view.people?.filter((r) => r.team === team.id) ?? [];
   const skaters = people.filter((r) => r.position !== "G"),
     goalies = people.filter((r) => r.position === "G");
@@ -76,7 +78,14 @@ function Club({ l, e, team }: { l: League; e: Entry; team: Entry["teams"][number
     : [];
   const facts: [string, React.ReactNode][] = [
     ["Season", <SeasonPick key="season" season={season} list={list} />],
-    ["Record", row?.gp ? `${row.w}-${row.l}-${row.otl}` : "No games yet this season"],
+    [
+      "Record",
+      row?.gp
+        ? `${row.w}-${row.l}-${row.otl}`
+        : index >= 0
+          ? "No group games yet"
+          : "No games yet this season",
+    ],
     ...((row?.gp
       ? [
           ["Points", `${row.pts} (${threes(share(row))})`],
@@ -115,7 +124,9 @@ function Club({ l, e, team }: { l: League; e: Entry; team: Entry["teams"][number
           <h2>{team.name}</h2>
           <p>
             {team.city && !plain(team.name).includes(plain(team.city)) && team.city + " · "}
-            {row?.gp ? `${nth(at + 1)} of ${view.table.length} in ` : ""}
+            {row?.gp
+              ? `${nth(at + 1)} of ${table.length} in ${index < 0 ? "" : ["Group A · ", "Group B · ", "Group C · ", "Bottom four · "][index]}`
+              : ""}
             <button className="fx-name" onClick={() => openWorld(e.id)}>
               {e.name}
             </button>

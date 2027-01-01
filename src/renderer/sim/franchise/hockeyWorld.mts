@@ -1,3 +1,4 @@
+import { secondPhase } from "./czechGroups.mts";
 import { czechELJ, czechFields } from "./czechELJ.mts";
 import { swedenField, swedenU20 } from "./swedenU20.mts";
 import { recordedLine } from "./appearances.mts";
@@ -341,6 +342,7 @@ export function findTeam(list: Entry[], key: string | undefined, league?: string
 }
 
 export type Place = {
+  threePoints?: true;
   id: string;
   gp: number;
   w: number;
@@ -374,6 +376,7 @@ export type Listed = {
 export type SeasonView = {
   season: number;
   table: Place[];
+  groups?: Place[][];
   /** Games each team plays */
   games: number | null;
   played: number;
@@ -396,11 +399,11 @@ const twoPoints = "2 points for a win, 1 for an overtime loss";
  * both clubs. When anything does not fit, there are no games to show instead of wrong ones.
  */
 export function backgroundFixtures(
-  l: Pick<League, "season" | "date" | "config">,
+  l: Pick<League, "season" | "date" | "config" | "eljHome">,
   league: BackgroundLeague,
 ): Fixture[] | null {
   const bare = { ...league, clubs: league.clubs.map((c) => ({ ...c, players: [] })) };
-  const { games, dates, draw } = backgroundCalendar(l.season, bare);
+  const { games, dates, draw } = backgroundCalendar(l.season, bare, l.eljHome);
   const ids = bare.clubs.map((c) => c.id).sort();
   if (!games || ids.length < 2) return [];
   const ring: (string | undefined)[] = [...ids];
@@ -480,19 +483,48 @@ function generatedView(l: League, w: WorldLeague): SeasonView {
 }
 function localView(l: League, field: BackgroundLeague, season: number): SeasonView {
   const now = season === l.season;
-  const at = { season, config: l.config, date: now ? l.date : season + 1 + "-06-30" };
+  const at = {
+    season,
+    config: l.config,
+    eljHome: l.eljHome,
+    date: now ? l.date : season + 1 + "-06-30",
+  };
   const { clubs, excluded } = eligibleBackground(l, field);
-  const { games, table, stats } = backgroundSeason(at, { ...field, clubs });
+  const first = backgroundSeason(at, { ...field, clubs });
+  const { table, stats } = first;
+  const czech = field.name === czechELJ;
+  const later = czech
+    ? secondPhase({ ...at, players: l.players }, { ...field, clubs }, first)
+    : undefined;
+  const rank = (r: WorldStanding): Place => (czech ? { ...place(r), threePoints: true } : place(r));
+  if (later)
+    for (const [id, line] of later.stats) {
+      const prior = stats.get(id);
+      if (!prior) continue;
+      for (const k of ["gp", "g", "a", "sa", "ga", "w"] as const)
+        if (line[k] != null) prior[k] = (prior[k] ?? 0) + line[k]!;
+    }
+  const games = first.games + (czech && first.games === 45 ? 6 : 0);
   const total = (games * clubs.length) / 2,
-    played = table.reduce((n, r) => n + r.gp, 0) / 2;
+    played = table.reduce((n, r) => n + r.gp, 0) / 2 + (later?.played ?? 0);
   return {
     season,
-    table: table.map(place),
+    table: table.map(rank),
+    groups: later?.tables.map((rows) => rows.map(rank)),
     games,
     played,
     total,
     get fixtures() {
       const value = backgroundFixtures(at, field) ?? [];
+      if (later)
+        for (const game of backgroundFixtures(at, later.field) ?? []) {
+          const i = later.tables.findIndex((t) => t.some((r) => r.team === game.home));
+          value.push({
+            ...game,
+            id: "group/" + game.id,
+            stage: ["Group A", "Group B", "Group C", "Bottom four"][i],
+          });
+        }
       Object.defineProperty(this, "fixtures", { value });
       return value;
     },
@@ -504,7 +536,7 @@ function localView(l: League, field: BackgroundLeague, season: number): SeasonVi
     ),
     rules:
       field.name === czechELJ
-        ? "Simulated first phase only. Three games against each opponent. A regulation win earns 3 points, an overtime win 2 and an overtime loss 1. No second phase, playoffs or movement between divisions."
+        ? "45 games, then six in groups. A, B and C reset. The bottom four carry all points. Wins earn 3 in regulation or 2 in overtime. An overtime loss earns 1. Simulated dates and tiebreaks. Skaters need 23 first-phase games here. Special approvals are outside this model. First-phase top eight earn an extra home game next season. No playoffs or movement between divisions"
         : field.name === swedenU20
           ? "Simulated regular season, September 3 to February 27. Norra and Södra each have 12 clubs and 44 games per club. " +
             twoPoints +
@@ -619,7 +651,7 @@ export function leaderOf(l: League, e: Entry): WorldTeam | undefined {
     : seasonView(l, e).table[0];
   return top?.gp ? e.teams.find((t) => t.id === top.id) : undefined;
 }
-export const share = (r: Place) => (r.gp ? r.pts / (2 * r.gp) : null);
+export const share = (r: Place) => (r.gp ? r.pts / ((r.threePoints ? 3 : 2) * r.gp) : null);
 /** W, L or OT from a team's finished games, oldest first */
 export function formOf(fixtures: Fixture[], team: string) {
   return fixtures

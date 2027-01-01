@@ -339,11 +339,13 @@ export function StandingsTable({
   view,
   mine,
   label = e.name + " standings",
+  rows = view.table,
 }: {
   l: League;
   e: Entry;
   view: SeasonView;
   mine?: string;
+  rows?: Place[];
   label?: string;
 }) {
   type R = Place & { rank: number };
@@ -376,7 +378,7 @@ export function StandingsTable({
     <Table<R>
       wide
       label={label}
-      rows={view.table.map((r, i) => ({ ...r, rank: i + 1 }))}
+      rows={rows.map((r, i) => ({ ...r, rank: i + 1 }))}
       id={(r) => r.id}
       cols={cols}
       size={64}
