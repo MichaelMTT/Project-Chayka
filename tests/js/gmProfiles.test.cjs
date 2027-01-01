@@ -102,3 +102,17 @@ test("active profiles are local and removal leaves existing franchises intact", 
   assert.equal(x.readManagers().active, null);
   assert.deepEqual(saved.gm, gm);
 });
+
+test("nationality is optional and preserved only from an explicit manager selection", async () => {
+  const x = await load(),
+    gm = profile(x),
+    l = league(x);
+  assert.equal(x.gmLabel(gm), gm.name);
+  assert.equal(x.managedBy(l, gm).gm.nation, undefined);
+  for (const nation of ["", null, 123, "NA", "EUR", "INT", "ZZZ", "constructor"])
+    assert.equal(x.validGM({ ...gm, nation }), false);
+  const n = x.managedBy(l, { ...gm, nation: "FIN" });
+  assert.equal(x.gmLabel(n.gm), "Avery Lee \u00b7 Finland");
+  assert.equal(x.checkLeague(JSON.parse(JSON.stringify(n))).gm.nation, "FIN");
+  assert.deepEqual(l.staff, n.staff);
+});
