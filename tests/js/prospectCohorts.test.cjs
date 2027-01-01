@@ -8,6 +8,7 @@ const x = Object.assign(
     "cohorts",
     "prospectBoard",
     "prospectRanks",
+    "pickMarket",
     "collegeData",
     "collegeEntry",
     "create",
@@ -170,4 +171,14 @@ test("July releases only age-outs, never disputed ownership or unknown eligibili
   assert.equal(held.status, "pool");
   assert.equal(unknown.status, "pool");
   assert.equal(aged.status, "free");
+});
+
+test("CPU and GM pick context ignores future cohorts and draft-ineligible watches", () => {
+  const l = fixture();
+  const active = x.prospects(l);
+  const snapshot = x.draftEvidence(l, l.user)();
+  assert.equal(snapshot.board.length, active.length);
+  for (const p of Object.values(l.players))
+    if (p.status === "pool" && !active.includes(p)) delete l.players[p.id];
+  assert.deepEqual(x.draftEvidence(l, l.user)().board, snapshot.board);
 });
