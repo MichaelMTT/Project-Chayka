@@ -176,6 +176,23 @@ test("July releases only age-outs, never disputed ownership or unknown eligibili
 test("CPU and GM pick context ignores future cohorts and draft-ineligible watches", () => {
   const l = fixture();
   const active = x.prospects(l);
+  assert.deepEqual(x.draftEvidence(l, l.user)().board, []);
+  const players = Object.fromEntries(
+    active.map((p) => [p.id, [l.date, l.date, 55, 72, 0, 2, 75, 40]]),
+  );
+  l.draftVisits = { year: 2027, date: l.date, clubs: { [l.user]: { cursor: 0, players } } };
+  for (const p of active) {
+    Object.defineProperty(p, "ratings", {
+      get() {
+        throw Error("Private attributes read");
+      },
+    });
+    Object.defineProperty(p, "potential", {
+      get() {
+        throw Error("Private potential read");
+      },
+    });
+  }
   const snapshot = x.draftEvidence(l, l.user)();
   assert.equal(snapshot.board.length, active.length);
   for (const p of Object.values(l.players))
