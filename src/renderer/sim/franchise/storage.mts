@@ -638,6 +638,14 @@ export function checkLeague(v: unknown): League {
           !Number.isSafeInteger(row.season) ||
           !Number.isSafeInteger(row.games) ||
           row.games < 1 ||
+          (row.repeated !== undefined &&
+            (!Array.isArray(row.repeated) ||
+              row.repeated.length > 3 ||
+              new Set(row.repeated).size !== row.repeated.length ||
+              row.repeated.some(
+                (key: unknown) =>
+                  (key !== "shots" && key !== "draws" && key !== "saves") || !row[key],
+              ))) ||
           [row.shots, row.draws, row.saves].some(
             (pair) =>
               pair !== undefined &&

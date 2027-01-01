@@ -177,6 +177,25 @@ export function reviewPro(l: League, id: string): League {
     coverage,
   ];
   const sample = proSample(l, p);
+  const prior = l.scouting.proSamples?.[id];
+  // Repeat evidence belongs to the observed skill, not to the whole player.
+  if (
+    sample &&
+    prior &&
+    prior.club === l.user &&
+    prior.season === sample.season &&
+    prior.date === views?.[id]?.[key]?.[0] &&
+    prior.games < sample.games
+  ) {
+    const repeated = (["shots", "draws", "saves"] as const).filter((skill) => {
+      const before = prior[skill],
+        after = sample[skill];
+      if (!before || !after || after[0] < before[0] || after[1] - after[0] < before[1] - before[0])
+        return false;
+      return after[1] > before[1] || prior.repeated?.includes(skill);
+    });
+    if (repeated.length) sample.repeated = repeated;
+  }
   return {
     ...l,
     scouting: {

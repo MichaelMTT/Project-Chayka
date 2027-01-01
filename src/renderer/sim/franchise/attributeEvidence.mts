@@ -71,7 +71,7 @@ export function attributeEvidence(l: League, p: Player) {
     const letter =
       grade >= 88 ? "A" : grade >= 80 ? "B" : grade >= 72 ? "C" : grade >= 64 ? "D" : "E";
     const skill = reviewed ? view[6] : 0;
-    const repeat = reviewed && view[5] > 1;
+    const repeat = reviewed && view[5] > 1 && saved.repeated?.includes(key) === true;
     if (n < 2 * min || sample.games < 10) return { name, label: letter, detail };
     if (
       reviewed &&
