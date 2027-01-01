@@ -1191,6 +1191,7 @@ export function signSomeone(
     .filter(
       (p) =>
         p.status === "free" &&
+        !entryDeal(p, l) &&
         plays(p, kind) &&
         available(l, p) &&
         ageOf(l, p) >= 19 &&

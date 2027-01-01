@@ -235,3 +235,102 @@ test("D3 never enrolls a real or ineligible junior and a professional deal ends 
   assert.equal(x.campus(l, p), undefined);
   assert.ok(!x.collegeProspects(reload(l), "NCAA D3").some((r) => r.player.id === p.id));
 });
+
+test("a fictional college free agent keeps age-based entry terms through offer and signing", () => {
+  for (const league of ["NCAA", "NCAA D3"]) {
+    const l = fixture();
+    x.enrollJuniors(l);
+    const p = x
+      .collegeProspects(l, league)
+      .find(
+        ({ player }) => player.birth.slice(0, 4) === "2008" && player.birth.slice(5) <= "09-15",
+      ).player;
+    assert.ok(x.canTalk(l, p, l.user));
+    l.phase = "Free agency";
+    l.date = "2029-07-01";
+    l.season = 2028;
+    x.afterDraft(l);
+    assert.equal(p.status, "free");
+    assert.ok(x.campus(l, p));
+    assert.equal(x.entryDeal(p, l), true);
+    assert.equal(x.talksWith(l, p).ask.years, 3);
+    l.season = 2029;
+    l.date = "2030-07-01";
+    const ask = x.talksWith(l, p).ask;
+    assert.equal(ask.years, 2);
+    assert.throws(() => x.offerContract(l, p.id, { salary: ask.salary, years: 1 }), /entry deal/);
+    assert.throws(
+      () => x.offerContract(l, p.id, { salary: x.offerLimit(l, p) + 1, years: 2 }),
+      /entry deal/,
+    );
+    assert.throws(
+      () => x.offerContract(l, p.id, { salary: ask.salary, years: 2, twoWay: false }),
+      /two-way/,
+    );
+    const result = x.offerContract(l, p.id, {
+      salary: ask.salary,
+      years: 2,
+      twoWay: true,
+      minorSalary: 80000,
+    });
+    assert.equal(result.reply.answer, "accept");
+    const signed = reload(result.league).players[p.id];
+    assert.equal(signed.contract.entry, true);
+    assert.equal(signed.contract.years, 2);
+    assert.equal(signed.status, "minors");
+    assert.equal(signed.contract.minorSalary, 80000);
+    assert.equal(signed.collegePath.left, l.date);
+    assert.ok(x.campus(l, p));
+    const cpu = structuredClone(l),
+      q = cpu.players[p.id];
+    x.sign(cpu, q, cpu.clubs[1].id, { salary: ask.salary, years: 1 });
+    assert.equal(q.contract.years, 2);
+    assert.equal(q.status, "minors");
+    assert.equal(q.collegePath.left, l.date);
+  }
+});
+test("one-way emergency approval cannot consume a two-way college entry deal", () => {
+  const l = fixture();
+  x.enrollJuniors(l);
+  const p = x.collegeProspects(l)[0].player;
+  l.phase = "Free agency";
+  l.date = "2029-07-01";
+  l.season = 2028;
+  x.afterDraft(l);
+  assert.equal(p.status, "free");
+  p.position = "C";
+  for (const k of Object.keys(p.ratings)) p.ratings[k] = 55;
+  const exclude = new Set(Object.keys(l.players).filter((id) => id !== p.id));
+  const fill = x.signSomeone(l, l.user, "C", exclude, "one-way");
+  assert.notEqual(fill.id, p.id);
+  assert.equal(fill.status, "club");
+  assert.equal(fill.contract.years, 1);
+  assert.equal(fill.contract.salary, l.config.minimum);
+  assert.equal(p.status, "free");
+  assert.ok(x.campus(l, p));
+});
+test("CPU signing a college entry deal does not demote an NHL player to make an AHL opening", () => {
+  const l = fixture();
+  x.enrollJuniors(l);
+  const p = x.collegeProspects(l)[0].player;
+  l.phase = "Free agency";
+  l.season = 2028;
+  l.date = "2029-07-02";
+  x.afterDraft(l);
+  for (const q of Object.values(l.players))
+    if (q !== p && q.status === "free") for (const k of Object.keys(q.ratings)) q.ratings[k] = 55;
+  const club = l.clubs.find((c) => c.id !== l.user).id;
+  const before = x.roster(l, club).map((q) => q.id);
+  l.config.roster = x.payroll(l, club).count;
+  l.config.cap *= 2;
+  p.position = "C";
+  for (const k of Object.keys(p.ratings)) p.ratings[k] = 98;
+  x.clubsShop(l, 1, club);
+  assert.equal(p.clubId, club);
+  assert.equal(p.contract.entry, true);
+  assert.equal(p.status, "minors");
+  assert.deepEqual(
+    x.roster(l, club).map((q) => q.id),
+    before,
+  );
+});

@@ -1,3 +1,4 @@
+import { fixedEntryYears } from "../franchise/worldEntry.mts";
 import { publicUnits } from "../franchise/proKnowledge.mts";
 import { contractLimit, maxTerm } from "../franchise/market.mts";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -491,6 +492,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const [salary, setSalary] = useState(demand.salary);
   const [affiliate, setAffiliate] = useState(!!p.contract?.minorSalary);
   const entry = entryDeal(p, l);
+  const fixed = !!fixedEntryYears(l, p);
   const twoWay = entry || (affiliate && twoWayEligible(l, p));
   const [rate, setRate] = useState<number | null>(null);
   const [assign, setAssign] = useState(false);
@@ -649,7 +651,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               label="Years"
               value={String(years)}
               list={
-                entry && p.worldOrigin
+                fixed
                   ? [String(ask.years)]
                   : Array.from({ length: maxTerm(l, p, l.user) }, (_, i) => String(i + 1))
               }
@@ -658,7 +660,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             {twoWayEligible(l, p) && (
               <>
                 {entry ? (
-                  <strong>Entry-level / Two-way{p.worldOrigin ? " / Reports to AHL" : ""}</strong>
+                  <strong>Entry-level / Two-way{fixed ? " / Reports to AHL" : ""}</strong>
                 ) : (
                   <Pick
                     label="Contract type"
@@ -684,7 +686,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             <MoneyInput
               label="Salary a season"
               min={l.config.minimum}
-              max={entry && p.worldOrigin ? offerLimit(l, p) : Math.floor(l.config.cap * 0.2)}
+              max={fixed ? offerLimit(l, p) : Math.floor(l.config.cap * 0.2)}
               value={salary}
               onChange={setSalary}
             />

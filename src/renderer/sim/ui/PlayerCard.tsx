@@ -336,7 +336,7 @@ function answers(
       about: "",
       facts: [
         ["Role with you", role],
-        !entryDeal(p) && talks
+        !entryDeal(p, l) && talks
           ? [
               "Looks for",
               wantsOf(l, p)
@@ -348,7 +348,9 @@ function answers(
         ["Clause", clauseText(l, p)],
         [
           "Agent",
-          talks && !entryDeal(p) && `${agentFor(l, p).name}, ${agentFor(l, p).style.toLowerCase()}`,
+          talks &&
+            !entryDeal(p, l) &&
+            `${agentFor(l, p).name}, ${agentFor(l, p).style.toLowerCase()}`,
         ],
         form,
         ["Morale", signed && moodText(moraleOf(p))],
