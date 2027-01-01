@@ -2444,3 +2444,54 @@ td:not([data-text]) > .fx-worldwhere {
     width: 14.5rem;
   }
 }
+
+/* Keep Potential and the editable focus visible alongside longer names. */
+@media (max-width: 1150px) {
+  .fx-sheet:is(
+      [aria-label="Development"],
+      [aria-label="Own picks"],
+      [aria-label="Acquired rights"],
+      [aria-label="Other rights"]
+    )
+    [data-col="name"]
+    .fx-name {
+    display: flex;
+    align-items: center;
+    width: 10.2rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+}
+@media (max-width: 960px) {
+  .fx-sheet[aria-label="Development"][data-tight] :is(th, td) {
+    padding-inline: 0.2rem;
+  }
+}
+@media (max-width: 1080px) {
+  /* Draft rights need room for the rights deadline and the offer button. */
+  .fx-page
+    > .fx-grid:has(
+      .fx-sheet:is(
+        [aria-label="Own picks"],
+        [aria-label="Acquired rights"],
+        [aria-label="Other rights"]
+      )
+    ) {
+    grid-template-rows: minmax(0, 1fr) 9rem;
+    > * {
+      grid-column: 1/-1;
+    }
+    > .fx-grid {
+      overflow-y: auto;
+    }
+    @media (max-width: 900px) {
+      .fx-sheet[data-tight] [data-col="deal"] button {
+        max-width: 7rem;
+        white-space: normal;
+        line-height: 1.15;
+        padding-block: 0.15rem;
+      }
+    }
+  }
+}
