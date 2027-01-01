@@ -544,7 +544,22 @@ function nextDay(l: League, handoff?: (l: League) => void) {
       if (id === l.user) continue;
       const cap = payroll(l, id);
       if (cap.space < 0) fitCap(l, id);
-      else if (l.phase === "Regular season" && cap.floorShortfall) floorRecall(l, id);
+      else if (
+        l.config.nhlRules &&
+        !l.level &&
+        l.phase === "Regular season" &&
+        cap.floorShortfall &&
+        date < dates.deadline
+      ) {
+        // Clearance can lower payroll a day after a valid opening roster.
+        // Resolve existing loans first, then use the ordinary market only
+        // after this club's pending claims or assignments have settled.
+        if (
+          (!floorRecall(l, id) || payroll(l, id).floorShortfall > 0) &&
+          !l.waivers.some((w) => w.clubId === id || w.claims.includes(id))
+        )
+          floorSignings(l, id);
+      }
     }
   tidyPlans(l, date === dates.camp && l.phase === "Training camp");
 }

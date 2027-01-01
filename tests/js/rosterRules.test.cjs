@@ -723,3 +723,59 @@ test("a floor deal still covers the outgoing salary when a pending waiver clears
     assert.ok(x.payroll(n, id).space >= 0);
   }
 });
+test("a pending offer reserves the final contract slot during an emergency", async () => {
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  const spare = x.roster(l, id, "minors")[0];
+  while (x.payroll(l, id).contracts < 49) {
+    const key = "depth-" + x.payroll(l, id).contracts;
+    l.players[key] = { ...spare, id: key, contract: { salary: l.config.minimum, years: 1 } };
+  }
+  const free = Object.values(l.players).find((p) => p.status === "free");
+  l.sheets.push({ to: id, playerId: free.id });
+  assert.equal(x.payroll(l, id).contracts, 50);
+  const before = structuredClone(l);
+  assert.throws(() => x.signSomeone(l, id, "G"), /limit is 50/);
+  assert.deepEqual(l, before);
+});
+test("a return after the deadline need not force an optional loan below the floor", async () => {
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  l.phase = "Regular season";
+  const extra = x.roster(l, id, "minors")[0];
+  extra.status = "club";
+  const cap = x.payroll(l, id);
+  l.config.floor = cap.used;
+  assert.equal(cap.count, 24);
+  l.date = x.seasonDates(l.season).deadline;
+  const earlier = structuredClone(l);
+  earlier.date = x.addDays(l.date, -1);
+  x.upkeep(earlier, id);
+  assert.equal(x.payroll(earlier, id).count, 23);
+  x.upkeep(l, id);
+  assert.deepEqual(x.payroll(l, id), cap);
+  assert.equal(l.waivers.length, 0);
+});
+test("daily CPU review protects the floor when an older pending loan clears", async () => {
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  l.phase = "Regular season";
+  l.date = l.season + "-10-09";
+  const p = x.surplus(x.roster(l, id))[0];
+  p.birth = l.season - 30 + "-01-01";
+  delete p.contract.entry;
+  delete p.firstDeal;
+  x.toMinors(l, p);
+  assert.ok(l.waivers.some((w) => w.playerId === p.id));
+  l.config.floor = x.payroll(l, id).used;
+  const n = (await x.advance(l, quickEngine, "day")).league;
+  assert.notEqual(n.date, l.date);
+  assert.ok(n.players[p.id].contract);
+  assert.equal(x.payroll(n, id).floorShortfall, 0);
+  assert.ok(x.payroll(n, id).count <= n.config.roster);
+  assert.ok(x.payroll(n, id).space >= 0);
+});

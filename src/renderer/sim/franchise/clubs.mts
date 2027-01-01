@@ -30,6 +30,7 @@ import {
   contractLimit,
   assignmentSavings,
   canTalk,
+  entryDeal,
   needsWaivers,
   recallCost,
   clubsShop,
@@ -642,7 +643,11 @@ export function floorRecall(l: League, id: string) {
     : [];
   for (const p of roster(l, id, "minors")
     .filter((p) => p.contract && !p.ahlDeal && available(l, p))
-    .sort((a, b) => quality(b) - quality(a))) {
+    .sort(
+      (a, b) =>
+        Number(recallCost(l, b) >= cap.floorShortfall) -
+          Number(recallCost(l, a) >= cap.floorShortfall) || quality(b) - quality(a),
+    )) {
     const cost = recallCost(l, p);
     const cut = cuts.find(
       (q) =>
@@ -672,7 +677,17 @@ export function floorSignings(l: League, id: string) {
       return;
     }
     const options = Object.values(l.players)
-      .filter((p) => p.status === "free" && available(l, p) && ageOf(l, p) >= 20)
+      .filter(
+        (p) =>
+          p.status === "free" &&
+          !p.contract &&
+          !p.clubId &&
+          !p.ahlDeal &&
+          !p.collegePath &&
+          !entryDeal(p, l) &&
+          available(l, p) &&
+          ageOf(l, p) >= 20,
+      )
       .sort((a, b) => quality(b) - quality(a));
     const own = roster(l, id)
       .filter((p) => available(l, p) && !cannotMoveDown(l, p))
@@ -682,8 +697,16 @@ export function floorSignings(l: League, id: string) {
       const cut =
         cap.count >= l.config.roster
           ? (own.find(
-              (q) => group(q.position) === group(p.position) && !q.promise && !needsWaivers(l, q),
-            ) ?? own.find((q) => group(q.position) === group(p.position) && !q.promise))
+              (q) =>
+                group(q.position) === group(p.position) &&
+                !q.promise &&
+                quality(q) < rated.leading &&
+                !needsWaivers(l, q),
+            ) ??
+            own.find(
+              (q) =>
+                group(q.position) === group(p.position) && !q.promise && quality(q) < rated.leading,
+            ))
           : undefined;
       if (cap.count >= l.config.roster && !cut) continue;
       const saved = cut ? assignmentSavings(l, cut) : 0;
