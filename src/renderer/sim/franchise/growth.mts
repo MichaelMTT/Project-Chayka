@@ -1,6 +1,6 @@
 import { ageOf, bell, clamp, group, overall, roll, tell, promise, quality } from "./core.mts";
 import { form, trait } from "./form.mts";
-import { activeMentor, mentorSkill } from "./mentors.mts";
+import { activeMentor, mentorLean, mentorSkill } from "./mentors.mts";
 import { lessons, skillAt, type Area } from "./specialities.mts";
 import { ceilingFrom, declineWith, teach } from "./staff.mts";
 import type { Focus, League, Player, Ratings } from "./types.mts";
@@ -126,6 +126,7 @@ export function shares(
   type: Kind,
   age: number,
   mentored?: Skill,
+  lessonLean = 1.4,
 ): Record<Skill, number> {
   const spot = group(p.position) as "C" | "W" | "D",
     use = weights[spot],
@@ -147,7 +148,7 @@ export function shares(
       (1 + (byAge[k] ?? 0) * late) *
       (focus.includes(k) ? FOCUS : 1) *
       ahead;
-    if (k === mentored) out[k] *= 1.4;
+    if (k === mentored) out[k] *= lessonLean;
     sum += out[k] * (use[k] ?? 0);
   }
   for (const k of Object.keys(out) as Skill[]) out[k] /= sum;
@@ -296,12 +297,16 @@ export function develop(l: League, months = 1) {
     l.clubs.map((c) => [c.id, declineWith(skillAt(l, c.id, "Trainer", ["older players"]))]),
   );
   const kindIn = kinds(l);
-  const mentored = new Map<string, Skill>();
+  const mentored = new Map<string, { skill: Skill; lean: number }>();
   // Use the mentor's ratings at the start of the update, regardless of player order.
   for (const p of Object.values(l.players)) {
     const mentor = activeMentor(l, p);
     const skill = mentor && mentorSkill(p, mentor);
-    if (skill) mentored.set(p.id, skill);
+    if (mentor && skill)
+      mentored.set(p.id, {
+        skill,
+        lean: mentorLean(l, p, mentor, focusKeys[p.focus].includes(skill)),
+      });
   }
   for (const p of Object.values(l.players)) {
     if (p.status === "retired") continue;
@@ -337,7 +342,8 @@ export function develop(l: League, months = 1) {
     // A good trainer keeps older players fit for longer.
     const fit = trainers.get(p.clubId!) ?? 1;
     const fade = (Math.min(2.6, past * 0.4) * own.fade * fit * months * step(ovr)) / 12;
-    const share = kind && grow ? shares(p, kind, age, mentored.get(p.id)) : null;
+    const lesson = mentored.get(p.id);
+    const share = kind && grow ? shares(p, kind, age, lesson?.skill, lesson?.lean) : null;
     for (const k of Object.keys(p.ratings) as (keyof Ratings)[]) {
       if (goalie !== (k === "goaltending")) continue;
       const up = grow * (share ? share[k as Skill] : 1);
