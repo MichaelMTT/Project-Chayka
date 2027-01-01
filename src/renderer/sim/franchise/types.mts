@@ -822,6 +822,7 @@ export type League = {
         shots?: [number, number];
         draws?: [number, number];
         saves?: [number, number];
+        repeated?: ("shots" | "draws" | "saves")[];
       }
     >;
     drafted?: Record<string, DraftView>;
