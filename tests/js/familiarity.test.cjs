@@ -238,3 +238,53 @@ test("#204 completion reports only recorded even-strength slot time without chan
     assert.deepEqual(current.saved, old.saved);
   }
 });
+
+test("#204 the saved training target reaches the live centre and progresses with actual game sheets", async () => {
+  const x = await load();
+  const { LiveMatch } = await import("../../src/renderer/engine/live.mts");
+  const { liveEngine } = await import("../../src/renderer/sim/engine/liveEngine.mts");
+  const { l, id } = fixture(x);
+  let n = x.setLineLock(x.setLines(l, null), { unit: "forwards", row: 0, slot: 1 }, id);
+  n.config.injuries = false;
+  const ratings = structuredClone(n.players[id].ratings);
+  const games = n.schedule.filter((g) => g.home === n.user || g.away === n.user);
+  let last = 0;
+  for (let i = 0; i <= 40; i++) {
+    const g = games[i],
+      side = g.home === n.user ? 0 : 1;
+    const setup = x.setupFor(n, g);
+    assert.equal(setup.teams[side].lines.forwards[0][1], id);
+    const p = n.players[id];
+    if ([0, 10, 30, 40].includes(i)) {
+      const match = new LiveMatch(structuredClone(setup), true);
+      match.run(1, () => {});
+      const q = match.teams[side].ice.find((s) => s.id === id);
+      assert.equal(q.slot, 1);
+      const ratio = q.effective.faceoffs / q.sheet.ratings.faceoffs;
+      assert.ok(ratio > last && ratio <= 1);
+      assert.equal(
+        x.fit(p, "C"),
+        x.overallAs(
+          {
+            ...p.ratings,
+            faceoffs: p.ratings.faceoffs * ratio,
+            passing: p.ratings.passing * ratio,
+            puck: p.ratings.puck * ratio,
+            defence: p.ratings.defence * ratio,
+          },
+          "C",
+        ),
+      );
+      last = ratio;
+    }
+    if (i === 40) break;
+    const report = await liveEngine.result(setup);
+    assert.ok(report.final.players[id].toi > 0);
+    x.watchPlans(n, "club", g, report, setup);
+    if (i === 19) n = reopen(x, n);
+    if (i < 39) assert.equal(n.players[id].plan.learning.games, i + 1);
+  }
+  assert.equal(last, 1);
+  assert.equal(n.players[id].alternate, "C");
+  assert.deepEqual(n.players[id].ratings, ratings);
+});

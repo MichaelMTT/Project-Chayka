@@ -359,7 +359,10 @@ function Development({ l, minors }: { l: League; minors: boolean }) {
     );
   return (
     <>
-      <div className="fx-actions">{pick}</div>
+      <div className="fx-actions">
+        {pick}
+        <button onClick={() => setShow("Plans")}>Position training & plans</button>
+      </div>
       <p className="fx-muted">
         Players develop five times a year: January 1, March 1, the end of the season, June 20 and
         training camp, which counts most. Skater coaching {Math.round(coaching(l, l.user, false))},

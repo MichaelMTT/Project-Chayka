@@ -62,6 +62,8 @@ async function test() {
   );
   // Exercise load and presentation independently from the match-count test.
   l.players[p.id].plan.learning.games = 32;
+  const target = process.argv.includes("--target");
+  if (target) delete l.players[p.id].plan;
   const drag = process.argv.includes("--drag");
   if (drag) l = setLineLock(l, { unit: "forwards", row: 0, slot: 1 }, null);
   await load();
@@ -96,7 +98,7 @@ async function test() {
     console.log(before, natural, "restored after save and reload");
     return;
   }
-  const open = async () => {
+  const open = async (progress = "32/40") => {
     await load();
     await run(
       `await press("Continue");await press("Lines & Systems");await until(()=>document.querySelector(".fx-spot"));await document.fonts.ready;await wait(600)`,
@@ -104,13 +106,50 @@ async function test() {
     const card = await run(
       `const line=[...document.querySelectorAll('button.lineup-hit')].find(b=>b.getAttribute("aria-label")?.includes(${JSON.stringify(p.name)}));if(!line)throw Error("No pinned skater");line.focus();await wait(200);return document.querySelector('.fx-spot-hero').innerText`,
     );
-    assert.ok(card.includes(p.name) && card.includes("32/40"), card);
+    assert.ok(
+      card.includes(p.name) && (progress ? card.includes(progress) : !card.includes("/40")),
+      card,
+    );
   };
   const snap = async (width) => {
     const pic = await wc.capturePage({ stayHidden: true });
     fs.writeFileSync(path.join(dir, width + ".png"), pic.toPNG());
     fs.writeFileSync(path.join(dir, width + "-check.png"), pic.resize({ width: 780 }).toPNG());
   };
+  if (target) {
+    win.setContentSize(1024, 768);
+    const edit = async (expected, next, submit) => {
+      await run(
+        'await press("Position training");await until(()=>document.querySelector("dialog[open] form"));await wait(150)',
+      );
+      const a = await run(
+        `const d=document.querySelector("dialog[open]"),sel=[...d.querySelectorAll("label")].find(x=>x.textContent.includes("Second position")).querySelector("select"); const old=sel.value;sel.value=${JSON.stringify(next)};sel.dispatchEvent(new Event("change",{bubbles:true}));await wait(150);return [old,Array.from(sel.options,x=>x.value),d.scrollWidth-d.clientWidth,d.innerText]`,
+      );
+      assert.deepEqual(a.slice(0, 3), [expected, ["", "C", "RW"], 0]);
+      assert.match(a[3], /half the game/);
+      if (next) assert.ok(a[3].includes(next + " OVR "));
+      await snap("training-" + next + "-" + submit);
+      await run(
+        `const d=document.querySelector("dialog[open]");[...d.querySelectorAll("button")].find(b=>b.textContent.trim()===${JSON.stringify(submit)}).click();await until(()=>!document.querySelector("dialog[open]"));await wait(900)`,
+      );
+    };
+    await open("");
+    await edit("", "C", "Save plan");
+    await open("C unfamiliar");
+    await edit("C", "RW", "Cancel");
+    await open("C unfamiliar");
+    await edit("C", "RW", "Save plan");
+    await open("RW unfamiliar");
+    await edit("RW", "", "Save plan");
+    await open("");
+    assert.deepEqual(errors, []);
+    await run(
+      'await press("Roster");await press("Development");await press("Position training & plans");await until(()=>document.querySelector("[aria-label=\\"Development plans\\"]"))',
+    );
+    console.log("Position training selected, cancelled, changed and cleared after reload");
+
+    return;
+  }
   await open();
   await run(`const hero=document.querySelector(".fx-spot-hero");
  if(hero.querySelector("canvas.fx-face")) await until(()=>hero.querySelector("canvas[data-drawn]")||!hero.querySelector("canvas.fx-face"));
