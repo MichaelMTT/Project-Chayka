@@ -98,7 +98,17 @@ export function proTarget(l: League, p: Player): Follow {
     career: true,
   };
 }
-const identity = (w: Follow) => JSON.stringify([w.club, w.career, w.id, w.birth, plain(w.name)]);
+// A returning depth player has a new season of games to observe. A past
+// report must not reveal the new sample or block a new assignment.
+const identity = (w: Follow) =>
+  JSON.stringify([
+    w.club,
+    w.career,
+    w.id,
+    w.birth,
+    plain(w.name),
+    !w.career && w.id.startsWith("depth/") ? w.season : null,
+  ]);
 export const findWatch = (l: League, t: Follow) =>
   l.worldWatch?.find((w) => identity(w) === identity(t));
 export const activeWatch = (l: League, t: Watch) =>

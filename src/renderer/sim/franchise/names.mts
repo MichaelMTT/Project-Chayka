@@ -86,6 +86,15 @@ const pool = people.map(([nation, weight, f, s]) => ({
   last: s.split(" "),
 }));
 export const nations = pool.map((p) => p.nation);
+// Give each formation slot a disjoint slice of the regional name pool.
+// A surviving player never rerolls when a different slot changes cohort.
+export function depthName(nation: string, seed: number, slot: number, size: number) {
+  const region = pool.find((p) => p.nation === nation)!;
+  const { first, last } = region;
+  const combinations = first.length * last.length;
+  const index = slot + size * (seed % Math.floor(combinations / size));
+  return first[index % first.length] + " " + last[Math.floor(index / first.length)];
+}
 export function person(random: () => number, nation?: string) {
   let n = random() * pool.reduce((sum, p) => sum + p.weight, 0);
   const from = pool.find((p) => (nation ? p.nation === nation : (n -= p.weight) < 0)) ?? pool[0];

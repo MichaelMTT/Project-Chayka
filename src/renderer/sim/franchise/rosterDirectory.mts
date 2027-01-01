@@ -1,3 +1,4 @@
+import { swedenU20 } from "./swedenU20.mts";
 import { collegeProspects } from "./collegePath.mts";
 import { draftEvidence, formerNames } from "./draftEvidence.mts";
 import { destination } from "./draftEligibility.mts";
@@ -5,7 +6,7 @@ import { eligibility } from "./worldEligibility.mts";
 import { plain } from "./art.mts";
 import { D1, D3 } from "./collegeData.mts";
 import { hash } from "./affiliate.mts";
-import { person } from "./names.mts";
+import { depthName, person } from "./names.mts";
 import {
   eligibleBackground,
   type BackgroundClub,
@@ -51,6 +52,7 @@ const surnames =
     " ",
   );
 const neighbor: Record<string, string> = {
+  [swedenU20]: "FIN",
   Mestis: "SWE",
   HockeyAllsvenskan: "FIN",
   "Extraliga ledniho hokeje": "SVK",
@@ -105,14 +107,13 @@ function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: n
     const position = needs[i],
       slot = needs.slice(0, i).filter((x) => x === position).length,
       key = ["depth", e.id, c.id, position, slot].join("/"),
-      span = junior ? 4 : 12,
+      span = e.name === swedenU20 ? 3 : junior ? 4 : 12,
       cohort = season - ((season + hash(key)) % span),
       id = key + "/" + cohort;
     // Keep established depth identities. For later intakes in nearby
     // markets, model occasional imports without assigning any rights.
     const region =
-      regionalDepthFrom !== undefined &&
-      cohort >= regionalDepthFrom &&
+      (e.name === swedenU20 || (regionalDepthFrom !== undefined && cohort >= regionalDepthFrom)) &&
       neighbor[e.name] &&
       hash("import/" + id) % 10 === 0
         ? neighbor[e.name]
@@ -120,9 +121,15 @@ function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: n
     let seed = hash(id) >>> 0;
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     const pick = (pool: string[]) => pool[Math.floor(random() * pool.length)];
+    const swedish = e.name === swedenU20;
+    const index = swedish ? formation.flatMap((p, j) => (p === position ? [j] : []))[slot] : 0;
     let name: string;
     let attempts = 0;
     do {
+      if (swedish) {
+        name = depthName(region, hash("name/" + id), index, formation.length) + " (fictional)";
+        break;
+      }
       const candidate = person(random, region);
       name =
         (["GER", "SUI", "AUT"].includes(e.country)
@@ -135,7 +142,7 @@ function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: n
     used.add(name);
     const birth =
       cohort -
-      (junior ? 16 : 21) +
+      (e.name === swedenU20 ? 17 : junior ? 16 : 21) +
       "-" +
       String(1 + Math.floor(random() * 12)).padStart(2, "0") +
       "-" +
@@ -160,7 +167,7 @@ function complete(e: Entry): Entry {
     ...e,
     kind: "local",
     coverage: "Fictional rosters",
-    field: { name: e.name, id: e.id, clubs },
+    field: { name: e.name, id: e.id, clubs, ...(e.name === swedenU20 && { simulatedGames: 44 }) },
     teams: clubs.map((c) => ({ id: c.id, name: c.name, art: c.name, players: 20 })),
   };
 }

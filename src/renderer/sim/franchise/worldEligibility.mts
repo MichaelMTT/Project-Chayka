@@ -1,3 +1,4 @@
+import { swedenU20 } from "./swedenU20.mts";
 /** Junior eligibility is a birth cohort, not age on the day of the game.
  * No club assignment, draft or employment rights follow from this screen. */
 export function eligibility(league: string, birth: string, season: number) {
@@ -27,6 +28,18 @@ export function eligibility(league: string, birth: string, season: number) {
     return {
       hold: birth < "2006-06-01" || cohort < 17,
       note: "Russian junior eligibility and dispensations require review.",
+    };
+  // SIF 2026–27 series rules §U20 Nationell p.21. No verified
+  // registrations for the additional three skaters and one goalie at 20.
+  if (league === swedenU20)
+    return {
+      hold: cohort < 17 || cohort > 19,
+      note:
+        cohort === 20
+          ? "Overage registration unconfirmed. Up to three skaters and one goalie."
+          : cohort < 17 || cohort > 19
+            ? "Outside the standard U20 cohorts."
+            : "Standard Swedish U20 cohort. Registration unverified.",
     };
   if (league === "SM-sarja U20 (Finland)" && season === 2026)
     return { hold: cohort > 21, note: "Finnish junior overage limits require review." };
