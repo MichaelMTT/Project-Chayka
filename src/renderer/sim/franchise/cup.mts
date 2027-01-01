@@ -4,6 +4,7 @@ import {
   type MatchSetup,
   type Position,
 } from "../engine/contract.mts";
+import { clock } from "./records.mts";
 import { hash } from "./affiliate.mts";
 import { ageOn, clubOf, overall, roll, tell } from "./core.mts";
 import { makePlayer } from "./create.mts";
@@ -187,6 +188,35 @@ export function fileCup(l: League, g: CupGame, r: MatchReport) {
       line.ga = (line.ga ?? 0) + s.ga;
       line.w = (line.w ?? 0) + Number(r.final.goalies[i] === id && r.score[i] > r.score[1 - i]);
     }
+  // A filed box score supports one public headline, never an extra scout observation.
+  const standout = [g.home, g.away]
+    .flatMap((nation) =>
+      l.cup!.teams[nation].flatMap((id) => {
+        const row = r.final.players[id],
+          p = l.players[id];
+        return p && p.position !== "G" && row?.toi > 0 && row.g + row.a >= 4
+          ? [{ id, nation, points: row.g + row.a, row }]
+          : [];
+      }),
+    )
+    .sort((a, b) => b.points - a.points || b.row.g - a.row.g || a.id.localeCompare(b.id))[0];
+  if (standout) {
+    const { id, nation, points, row } = standout,
+      line = l.cup!.stats[id],
+      opponent = nation === g.home ? g.away : g.home;
+    g.standout = { playerId: id, goals: row.g, assists: row.a };
+    // Use the same news boundaries as record notices. Never consume future career IDs.
+    const latest = Math.max(l.serial, l.news[0]?.id ?? 0);
+    l.news.unshift({
+      id: (Math.floor(latest * 256) + 1) / 256,
+      date: g.date,
+      kind: "Scouting",
+      playerId: id,
+      title: `World Juniors: ${l.players[id].name} puts up ${points} points`,
+      body: `${cupNations[nation].name} vs. ${cupNations[opponent].name} · ${g.stage} · ${row.g} G, ${row.a} A in ${clock(row.toi)}. Tournament total: ${line.g + line.a} points in ${line.gp} ${line.gp === 1 ? "game" : "games"}.`,
+    });
+    l.news.length = Math.min(l.news.length, 250);
+  }
   const { games } = l.cup!,
     days = cupDays(l.season);
   if (games.some((x) => !x.score)) return;

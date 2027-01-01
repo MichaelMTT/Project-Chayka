@@ -1126,6 +1126,30 @@ function talk(l: League, since: string, turnOn: (d: string) => Turn, add: (d: Dr
       });
     }
   }
+  // Publish only the filed scoring line. Never copy a private scouting message.
+  for (const g of l.cup?.games ?? []) {
+    const line = g.standout;
+    if (
+      !g.score ||
+      !line ||
+      ![line.goals, line.assists].every((n) => Number.isInteger(n) && n >= 0) ||
+      line.goals + line.assists < 4
+    )
+      continue;
+    const p = l.players[line.playerId];
+    if (!p || ![g.home, g.away].includes(p.nation) || !l.cup?.teams[p.nation]?.includes(p.id))
+      continue;
+    add({
+      id: "wjc-" + g.id + "-" + p.id,
+      about: p.status === "pool" ? { kind: "player", id: p.id, label: p.name } : undefined,
+      who: office,
+      weight: 9,
+      clubs: [],
+      date: g.date,
+      playerId: p.id,
+      text: `World Juniors · ${g.stage}: ${p.name} recorded ${line.goals} G and ${line.assists} A for ${p.nation} against ${p.nation === g.home ? g.away : g.home}.`,
+    });
+  }
   const monday = lastMonday(l.date);
   const regular = l.phase === "Regular season";
   // The public block has no timestamp. Show only a current snapshot.
