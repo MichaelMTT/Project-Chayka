@@ -1,5 +1,5 @@
 import { unsignedRights } from "../franchise/viewerKnowledge.mts";
-import { overall } from "../franchise/core.mts";
+import { byVisibleOverall } from "../franchise/viewerKnowledge.mts";
 import { matches } from "../franchise/filters.mts";
 import type { League } from "../franchise/types.mts";
 
@@ -9,7 +9,7 @@ export function findPlayers(l: League, q: string, most = 7) {
   return [
     ...found
       .filter((p) => p.status !== "pool" && !unsignedRights(p))
-      .sort((a, b) => overall(b) - overall(a)),
+      .sort((a, b) => byVisibleOverall(l, a, b)),
     ...found
       .filter((p) => p.status === "pool" || unsignedRights(p))
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1)),

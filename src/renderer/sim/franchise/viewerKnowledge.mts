@@ -1,3 +1,5 @@
+import { proKnowledge } from "./proKnowledge.mts";
+import { overall } from "./core.mts";
 import type { League, Player } from "./types.mts";
 import { combineViews, newestView } from "./scoutViews.mts";
 import { validDate } from "./publicProspects.mts";
@@ -58,3 +60,16 @@ export function rightsKnowledge(l: League, p: Player) {
     band: range ? v.ceiling : null,
   };
 }
+
+export function viewerKnowledge(l: League, p: Player) {
+  return rightsKnowledge(l, p) ?? proKnowledge(l, p);
+}
+export function visibleOverall(l: League, p: Player) {
+  if (unsignedRights(p) || p.status === "pool") return null;
+  const pro = proKnowledge(l, p);
+  return pro ? pro.midpoint : overall(p);
+}
+export const byVisibleOverall = (l: League, a: Player, b: Player) =>
+  (visibleOverall(l, b) ?? -1) - (visibleOverall(l, a) ?? -1) ||
+  a.name.localeCompare(b.name) ||
+  a.id.localeCompare(b.id);

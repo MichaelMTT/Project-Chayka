@@ -63,7 +63,15 @@ test("amateurs and own contracted players have no outside pro view; sparse and n
   assert.equal(proKnowledge(league, player, player.clubId), null);
   assert.equal(proKnowledge(league, own, opponent).midpoint, null);
   for (const status of ["pool", "rights"]) {
-    const copy = { ...player, status };
+    const copy = {
+      ...player,
+      status,
+      contract: null,
+      firstDeal: undefined,
+      career: [],
+      minors: [],
+      totals: undefined,
+    };
     const view = { ...league, players: { ...league.players, [player.id]: copy } };
     assert.equal(proKnowledge(view, copy), null);
   }
@@ -144,4 +152,46 @@ test("only fresh, credible, club-specific review metadata narrows the public ran
     league.scouting.views[player.id]["pro:" + league.user] = invalid;
     assert.deepEqual(proKnowledge(league, player), publicView);
   }
+});
+
+test("Fixed professional evidence gives identical public market comparisons and search order", async () => {
+  const { league, player, own, line, proKnowledge } = await setup();
+  const { displayedMarket } = await import("../../src/renderer/sim/franchise/market.mts");
+  const { byVisibleOverall } = await import("../../src/renderer/sim/franchise/viewerKnowledge.mts");
+  assert.equal(displayedMarket(league, player), null);
+  league.stats[player.id] = line({ gp: 32, toi: 32 * 18 * 60, g: 13, a: 16 });
+  const key = "pro:" + league.user;
+  const saved = ["2027-01-06", "2027-01-06", 99, 99, 0, 1, 45, 60];
+  league.scouting.views = { [player.id]: { [key]: saved } };
+  const before = proKnowledge(league, player);
+  saved[6] = 90;
+  const after = proKnowledge(league, player);
+  assert.ok(after.range[0] > before.range[0]);
+  assert.equal(after.midpoint, before.midpoint);
+  function compare(grade) {
+    for (const k in player.ratings) player.ratings[k] = grade;
+    player.potential = grade;
+    return [
+      displayedMarket(league, player),
+      byVisibleOverall(league, player, own),
+      proKnowledge(league, player),
+    ];
+  }
+  const sample = compare(40);
+  assert.ok(Number.isFinite(sample[0]));
+  assert.deepEqual(compare(99), sample);
+});
+
+test("Outside unit strength uses only public samples and reports missing coverage", async () => {
+  const { league, player, line } = await setup();
+  const { publicUnits } = await import("../../src/renderer/sim/franchise/proKnowledge.mts");
+  const view = () => publicUnits(league, player.clubId);
+  assert.ok(view().every((u) => u.label === "?"));
+  league.stats[player.id] = line({ gp: 24, toi: 24 * 16 * 60, g: 10, a: 14 });
+  const prior = view();
+  assert.equal(prior[0].count, 1);
+  assert.notEqual(prior[0].label, "?");
+  for (const p of Object.values(league.players).filter((p) => p.clubId === player.clubId))
+    for (const k in p.ratings) p.ratings[k] = 99;
+  assert.deepEqual(view(), prior);
 });

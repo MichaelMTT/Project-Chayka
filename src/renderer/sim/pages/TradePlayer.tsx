@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ageOf, clubName, clubOf, hit, money, overall } from "../franchise/core.mts";
 import { listedPositions } from "../franchise/positions.mts";
-import { roleAt } from "../franchise/tradeRole.mts";
-import { rightsKnowledge } from "../franchise/viewerKnowledge.mts";
+import { viewerKnowledge } from "../franchise/viewerKnowledge.mts";
 import type { TradeFit } from "../franchise/tradeFit.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { Radar, Badge } from "../ui/PlayerCard";
@@ -39,7 +38,7 @@ export function TradePlayer({
   openProfile: (detail: number) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const knowledge = rightsKnowledge(l, p);
+  const knowledge = viewerKnowledge(l, p);
   useLayoutEffect(() => {
     const d = dialog.current!;
     d.showModal();
@@ -86,14 +85,12 @@ export function TradePlayer({
               {knowledge.date && " - " + knowledge.date}
             </p>
           )}
-          {!knowledge && fit && (
+          {fit && (
             <>
               <h3>
                 Fit with {clubName(clubOf(l, to))} · {fit.label}
               </h3>
-              <p>
-                {roleAt(l, p, to).text} by overall · {fit.need}
-              </p>
+              <p>{fit.need}</p>
               {fit.signals.map((s) => (
                 <p key={s.metric}>
                   <b>{s.source === "Team tactics" ? "Team system: " : "Observed usage: "}</b>

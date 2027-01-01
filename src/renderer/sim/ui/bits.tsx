@@ -1,4 +1,4 @@
-import { rightsKnowledge, unsignedRights } from "../franchise/viewerKnowledge.mts";
+import { viewerKnowledge, visibleOverall } from "../franchise/viewerKnowledge.mts";
 import { letterOf } from "../franchise/leaders.mts";
 import { listedPositions } from "../franchise/positions.mts";
 import { backText } from "../franchise/medical.mts";
@@ -88,11 +88,11 @@ export const potentialCol = <T extends P>(l: League): Col<T> => {
     label: "Potential",
     title: "Where your staff expect the player to peak. They can be wrong.",
     value: (r) => {
-      if (unsignedRights(r.p)) return null;
+      if (viewerKnowledge(l, r.p)) return null;
       const [low, high] = project(r.p).range;
       return low + high;
     },
-    show: (r) => rightsKnowledge(l, r.p)?.peak ?? span(project(r.p).range),
+    show: (r) => viewerKnowledge(l, r.p)?.peak ?? span(project(r.p).range),
   };
 };
 export const nameCol = <T extends P>(l: League): Col<T> => ({
@@ -115,8 +115,8 @@ export const basicCols = <T extends P>(l: League): Col<T>[] => [
   {
     key: "ovr",
     label: "OVR",
-    value: (r) => (unsignedRights(r.p) ? null : overall(r.p)),
-    show: (r) => rightsKnowledge(l, r.p)?.label ?? <Rating v={overall(r.p)} />,
+    value: (r) => visibleOverall(l, r.p),
+    show: (r) => viewerKnowledge(l, r.p)?.label ?? <Rating v={overall(r.p)} />,
   },
 ];
 export const dealCols = <T extends P>(): Col<T>[] => [

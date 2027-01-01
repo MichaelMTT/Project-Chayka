@@ -1,5 +1,6 @@
+import { unsignedRights } from "./unsignedRights.mts";
 import { mainOf } from "./affiliate.mts";
-import { clamp, daysBetween, group } from "./core.mts";
+import { clamp, daysBetween, group, overall, roster } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { lookDays } from "./scoutViews.mts";
 import type { League, Player, SeasonLine } from "./types.mts";
@@ -70,6 +71,7 @@ function review(l: League, p: Player, viewer: string, current: SeasonLine | unde
   const watched = saved[0],
     counted = saved[1],
     looks = saved[5],
+    skill = saved[6],
     coverage = saved[7];
   if (
     !validDate(watched) ||
@@ -78,6 +80,9 @@ function review(l: League, p: Player, viewer: string, current: SeasonLine | unde
     watched > l.date ||
     counted < seasonDates(l.season).open ||
     daysBetween(watched, l.date) >= lookDays * 2 ||
+    !Number.isFinite(skill) ||
+    skill < 0 ||
+    skill > 100 ||
     !Number.isSafeInteger(looks) ||
     looks < 1 ||
     !Number.isFinite(coverage) ||
@@ -86,7 +91,9 @@ function review(l: League, p: Player, viewer: string, current: SeasonLine | unde
   )
     return null;
   const games = Math.round((10 * coverage) / (100 - coverage));
-  return games >= 10 && games <= current.gp ? { date: watched, extra: looks > 1 ? 2 : 1 } : null;
+  return games >= 10 && games <= current.gp
+    ? { date: watched, extra: (looks > 1 ? 2 : 1) + (skill >= 80 ? 1 : 0) }
+    : null;
 }
 
 /** A display-only view of outside professionals. No game, trade or contract decisions. */
@@ -95,7 +102,8 @@ export function proKnowledge(l: League, p: Player, viewer = l.user): ProKnowledg
   const player = main.players[p.id] ?? p;
   if (
     player.status === "pool" ||
-    player.status === "rights" ||
+    unsignedRights(player) ||
+    player.status === "retired" ||
     (player.clubId === viewer && !!player.contract) ||
     player.ahlDeal?.clubId === viewer
   )
@@ -131,4 +139,28 @@ export function proKnowledge(l: League, p: Player, viewer = l.user): ProKnowledg
     midpoint,
     range,
   };
+}
+
+// Show coverage beside each positional estimate. Sparse groups do not
+// silently inherit known grades from teammates who have played more games.
+export function publicUnits(l: League, id: string) {
+  const players = roster(l, id);
+  return (["F", "D", "G"] as const).map((unit) => {
+    const groupPlayers = players.filter((p) => {
+      const k = group(p.position);
+      return (k === "G" || k === "D" ? k : "F") === unit;
+    });
+    const bands = groupPlayers.flatMap((p) => {
+      if (id === l.user && p.contract) return [[overall(p), overall(p)]];
+      const evidence = proKnowledge(l, p)?.range;
+      return evidence ? [evidence] : [];
+    });
+    const mean = (i: number) => Math.round(bands.reduce((sum, b) => sum + b[i], 0) / bands.length);
+    const label = !bands.length
+      ? "?"
+      : id === l.user
+        ? String(mean(0))
+        : [mean(0), mean(1)].join("–");
+    return { unit, label, count: bands.length, total: groupPlayers.length };
+  });
 }

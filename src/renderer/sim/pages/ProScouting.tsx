@@ -1,3 +1,4 @@
+import { proKnowledge } from "../franchise/proKnowledge.mts";
 import { useMemo, useState } from "react";
 import { ageOf, clubOf, money, shortDate } from "../franchise/core.mts";
 import { clock } from "../franchise/records.mts";
@@ -155,7 +156,10 @@ export function ProScouting({ l }: { l: League }) {
                       <small>
                         {seen
                           ? seen.range
-                            ? "At review " + seen.now + " · Peak " + seen.range.join("–")
+                            ? "Est. OVR " +
+                              proKnowledge(l, p)?.label +
+                              " / Peak " +
+                              seen.range.join("-")
                             : "Peak unknown"
                           : "No report"}
                       </small>

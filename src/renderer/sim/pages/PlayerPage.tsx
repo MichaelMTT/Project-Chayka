@@ -298,7 +298,7 @@ export function PlayerPage({
   if (letter)
     facts.unshift([
       letter === "C" ? "Captain" : "Alternate captain",
-      `${leadership(l, p).word} leader${letter === "C" && club?.leaders?.since ? `, since ${shortDate(club.leaders.since)} ${club.leaders.since.slice(0, 4)}` : ""}`,
+      `${rights ? "Named by club" : leadership(l, p).word + " leader"}${letter === "C" && club?.leaders?.since ? `, since ${shortDate(club.leaders.since)} ${club.leaders.since.slice(0, 4)}` : ""}`,
     ]);
   const rumor = rumorOf(l, p);
   if (rumor && !p.request)
@@ -581,8 +581,8 @@ export function PlayerPage({
               >
                 {rights ? (
                   <Empty>
-                    {rights.date
-                      ? "Scouting estimates only. Individual skills unavailable."
+                    {rights.date || rights.label !== "?"
+                      ? "Estimated overall. Individual skills unavailable."
                       : "No scouting report."}
                   </Empty>
                 ) : pool ? (
