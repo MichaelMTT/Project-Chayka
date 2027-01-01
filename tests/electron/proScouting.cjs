@@ -134,7 +134,12 @@ async function test() {
   assert.equal(result.rendered, count);
   const expected = proReport(reviewPro(l, matches[0].id), matches[0].id);
   const reviewed = await run('return document.querySelector(".pro-summary .pro-bio").innerText');
-  assert.ok(reviewed.includes("At review " + expected.now + " · Peak " + expected.range.join("–")));
+  const { proKnowledge } = await import("../../src/renderer/sim/franchise/proKnowledge.mts");
+  const visible = proKnowledge(reviewPro(l, matches[0].id), l.players[matches[0].id]);
+  assert.ok(
+    reviewed.includes("Est. OVR " + visible.label + " / Peak " + expected.range.join("-")),
+    reviewed,
+  );
   if (!folder)
     assert.ok(
       await run(

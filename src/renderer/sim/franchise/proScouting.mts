@@ -1,5 +1,5 @@
-import { addDays, daysBetween, group, hit, overall, yearsLeft } from "./core.mts";
-import { projections } from "./projections.mts";
+import { addDays, daysBetween, group, hit, yearsLeft } from "./core.mts";
+import { proKnowledge } from "./proKnowledge.mts";
 import { legacyClass } from "./scouting.mts";
 import { combineViews, lookDays } from "./scoutViews.mts";
 import { sight } from "./specialities.mts";
@@ -32,7 +32,12 @@ const exposure = (l: League, p: Player) => {
   const games = line(l, p)?.gp ?? 0;
   return (100 * games) / (games + 10);
 };
-const source = (l: League) => "pro:" + l.user;
+// Honor old review dates and cooldowns without showing private grades from legacy tuples.
+const source = (l: League) => "pro:public:" + l.user;
+const priorReview = (l: League, id: string) => {
+  const views = l.scouting.views?.[id];
+  return views?.[source(l)] ?? views?.["pro:" + l.user];
+};
 
 // These are current deployment facts. No scouting estimates or sale decisions enter this list.
 export function proTargets(l: League, filters: ProFilter = {}) {
@@ -79,7 +84,7 @@ export function proTargets(l: League, filters: ProFilter = {}) {
           pk,
           killer,
           games: s?.gp ?? 0,
-          watched: l.scouting.views?.[p.id]?.[source(l)]?.[0],
+          watched: priorReview(l, p.id)?.[0],
         },
       ];
     })
@@ -152,13 +157,13 @@ export function reviewPro(l: League, id: string): League {
   if (block) throw Error(block);
   const key = source(l),
     views = l.scouting.views,
-    previous = views?.[id]?.[key];
+    previous = priorReview(l, id);
   const coverage = exposure(l, p);
   if (previous && (daysBetween(previous[0], l.date) < lookDays || coverage <= previous[7]))
     return l;
-  // Keep the existing numeric save format. The public current rating fills
-  // the required peak slot until there is enough evidence for a projection.
-  const now = overall(p);
+  // Save a dated public midpoint. Zero is an unavailable sentinel, never displayed.
+  // Without evidence of future improvement, project from the observed role alone.
+  const now = proKnowledge(l, p)?.midpoint ?? 0;
   const opinion: ScoutView = [
     l.date,
     l.date,
@@ -169,12 +174,6 @@ export function reviewPro(l: League, id: string): League {
     sight(l, l.user, 0)(p),
     coverage,
   ];
-  // A single opinion's confidence depends on its sample and scout, not its peak.
-  if (supportsPeak(l, opinion)) {
-    const projected = projections(l)(p);
-    opinion[3] = Math.round(projected.middle);
-    opinion[4] = Math.round(projected.learns * 100);
-  }
   return {
     ...l,
     scouting: { ...l.scouting, views: { ...views, [id]: { ...views?.[id], [key]: opinion } } },
@@ -193,39 +192,44 @@ function costBand(now: number, peak: number, years: number) {
 export function proReport(l: League, id: string) {
   const p = l.players[id],
     key = source(l),
-    saved = l.scouting.views?.[id]?.[key];
+    saved = priorReview(l, id);
   if (!eligible(l, p) || !saved) return null;
-  const [watched, , now, , , looks, , coverage] = saved;
+  const [watched, , , , , looks, , coverage] = saved;
+  const legacy = !l.scouting.views?.[id]?.[key];
+  const now = legacy ? 0 : saved[2];
   const view = combineViews(l, { [key]: saved }, watched, coverage, false);
   const age = daysBetween(watched, l.date),
     stale = age >= lookDays * 2;
   const games = gamesReviewed(coverage);
   const newGames = exposure(l, p) > coverage;
-  const range: [number, number] | null = supportsPeak(l, saved)
-    ? [Math.max(now, view.ceiling[0]), Math.max(now, view.ceiling[1])]
-    : null;
+  const range: [number, number] | null =
+    now > 0 && supportsPeak(l, saved)
+      ? [Math.max(now, view.ceiling[0]), Math.max(now, view.ceiling[1])]
+      : null;
   const confidence = stale || !range ? "Low" : view.confidence;
   const [low, high] = range?.map((v) => costBand(now, v, yearsLeft(p))) ?? [];
   const estimate = confidence === "Low" ? null : low === high ? low : low + " to " + high;
   const plan = l.clubs.find((c) => c.id === l.user)?.plan;
-  const advice = !range
-    ? games < 10
-      ? "A peak estimate needs at least 10 games at review."
-      : "The scouts need more evidence to project a peak."
-    : stale
-      ? "Refresh this report before offering."
-      : confidence === "Low"
-        ? "Watch again before setting a price."
-        : plan === "Rebuilding" && yearsLeft(p) < 2
-          ? "Compare players under longer control."
-          : low !== high
-            ? "Compare alternatives before paying for upside."
-            : "Explore a trade at the projected cost.";
+  const advice = legacy
+    ? "Older report. Request a new look after more games."
+    : !range
+      ? games < 10
+        ? "A peak estimate needs at least 10 games at review."
+        : "The scouts need more evidence to project a peak."
+      : stale
+        ? "Refresh this report before offering."
+        : confidence === "Low"
+          ? "Watch again before setting a price."
+          : plan === "Rebuilding" && yearsLeft(p) < 2
+            ? "Compare players under longer control."
+            : low !== high
+              ? "Compare alternatives before paying for upside."
+              : "Explore a trade at the projected cost.";
   return {
     watched,
     age,
     stale,
-    now,
+    now: now || null,
     range,
     looks,
     confidence,
