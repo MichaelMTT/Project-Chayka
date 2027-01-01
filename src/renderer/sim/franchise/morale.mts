@@ -11,6 +11,7 @@ import {
   shortDate,
   tell,
 } from "./core.mts";
+import { roleAdjustment } from "./roleTrust.mts";
 import { worth } from "./create.mts";
 import { form, service, titles, trait } from "./form.mts";
 import { outcome, pointsOf } from "./eras.mts";
@@ -216,10 +217,21 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
     label: string,
     points: number,
     help?: string,
-    about: About = "other",
+    about: About | "usage" = "other",
     note?: string,
   ) => {
-    const by = Math.round(points * weight(nature, about, points));
+    const adjustment = about === "usage" && points < 0 ? roleAdjustment(l, p) : 0;
+    const by =
+      Math.round(points * weight(nature, about === "usage" ? "role" : about, points)) + adjustment;
+    if (adjustment && p.clubId === l.user)
+      note = [
+        note,
+        adjustment < 0
+          ? "Recent deployment has worn down patience with this role."
+          : "Recent deployment has softened this concern.",
+      ]
+        .filter(Boolean)
+        .join(" ");
     if (by) out.push({ label, by, ...(by < 0 && help && { help }), ...(note && { note }) });
   };
   if (!a || !p.clubId) return out;
@@ -302,7 +314,7 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
       add("Belongs in the NHL lineup, not with the affiliate", -32, "Call the player up.", "role");
     else if (age >= 26) add("Stuck with the affiliate", -12, "Call the player up.", "role");
   } else if (role && !p.injury && !p.suspension) {
-    if (sitsOut(p, should, role)) add(SITS, -30, "Put the player in the lineup.", "role");
+    if (sitsOut(p, should, role)) add(SITS, -30, "Put the player in the lineup.", "usage");
     else if (should < top[kind] && does >= top[kind] * 2)
       add(
         kind === "G"
@@ -310,7 +322,7 @@ export function moraleReasons(l: League, p: Player, a = p.clubId ? around(l, p.c
           : "Disagrees with the coach about ice time",
         -20,
         kind === "G" ? "Give the goalie more starts." : "Move the player to a higher line or pair.",
-        "role",
+        "usage",
         (kind === "G"
           ? `Played ${role.gp} of the last ${role.club} games.`
           : `${Math.round(role.toi / 60 / Math.max(1, role.gp))} minutes a game lately, ${nth(does + 1)} among the club's ${plural[kind]}.`) +
@@ -439,6 +451,7 @@ export function newStart(p: Player) {
   p.morale = Math.max(62, p.morale ?? 60);
   // What happened elsewhere does not count here.
   p.marks = [];
+  delete p.usageTrust;
   delete p.promise;
   delete p.plan;
   delete p.request;

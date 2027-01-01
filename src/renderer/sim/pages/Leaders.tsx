@@ -14,7 +14,8 @@ import {
   toggleAlternate,
   type Leadership,
 } from "../franchise/leaders.mts";
-import { moodText, moraleOf, natureOf } from "../franchise/morale.mts";
+import { roleObservation } from "../franchise/roleTrust.mts";
+import { moodText, moraleOf } from "../franchise/morale.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { nameCol } from "../ui/bits";
 import { Grid, Panel } from "../ui/Layout";
@@ -53,7 +54,12 @@ export function Leaders({ l }: { l: League }) {
       title: "Full seasons in a row, as far as this career knows",
       value: (r) => service(r.p),
     },
-    { key: "nature", label: "Personality", text: true, value: (r) => natureOf(r.p) },
+    {
+      key: "nature",
+      label: "Role patience",
+      text: true,
+      value: (r) => roleObservation(l, r.p)?.label ?? "Unknown",
+    },
     {
       key: "mood",
       label: "Morale",
@@ -66,7 +72,7 @@ export function Leaders({ l }: { l: League }) {
       title: "From age, seasons here, personality and place in the team",
       value: (r) => r.lead.score,
       show: (r) => (
-        <span title={r.lead.why.map((w) => `${w.label} ${w.by > 0 ? "+" : ""}${w.by}`).join(", ")}>
+        <span title="Staff estimate of leadership in this dressing room">
           {r.lead.word} <small className="fx-muted">{r.lead.score}</small>
         </span>
       ),
