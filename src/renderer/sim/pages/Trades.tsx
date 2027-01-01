@@ -1118,13 +1118,13 @@ function Offers({ l, onCounter }: { l: League; onCounter: (d: Deal) => void }) {
                 <span>{clubName(clubOf(l, d.clubs[0]))}</span>
               </h2>
               <span className="fx-muted">Received {shortDate(d.date)}</span>
-              <Terms l={l} d={d} />
-              <Room l={l} d={d} />
               {v.problems.map((x) => (
                 <p key={x} className="fx-alert">
                   {x}
                 </p>
               ))}
+              <Terms l={l} d={d} />
+              <Room l={l} d={d} />
               {v.problems.length > 0 && v.fixes.length > 0 && (
                 <p className="fx-muted">Use Change it to add the roster move or ask the player.</p>
               )}

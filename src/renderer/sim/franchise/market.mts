@@ -1436,6 +1436,10 @@ function clearanceGap(l: League, id: string, cap: Payroll) {
   }
   return Math.max(0, l.config.floor - cap.used - cap.relief + lost);
 }
+export function worsensCap(l: League, before: Payroll, after: Payroll) {
+  return after.used > l.config.cap && after.used > before.used;
+}
+
 /** clubs[0] proposes, clubs[1] answers. */
 export function judge(l: League, d: Deal): Verdict {
   return assess(l, d, draftEvidence(l, d.clubs[1]));
@@ -1606,7 +1610,7 @@ function assess(
           .slice(0, 3)
           .forEach((p) => down(p, needsWaivers(l, p) ? ", through waivers" : ""));
     }
-    if (then.used > l.config.cap && then.used > before.used) {
+    if (worsensCap(l, before, then)) {
       const over = then.used - l.config.cap;
       problems.push(
         `${short} would be ${money(over)} over the cap. Payroll goes from ${money(before.used)} to ${money(then.used)}.`,
