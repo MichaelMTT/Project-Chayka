@@ -72,7 +72,7 @@ export function Leaders({ l }: { l: League }) {
       title: "From age, seasons here, personality and place in the team",
       value: (r) => r.lead.score,
       show: (r) => (
-        <span title="Staff estimate of leadership in this dressing room">
+        <span title="Staff estimate of locker room leadership">
           {r.lead.word} <small className="fx-muted">{r.lead.score}</small>
         </span>
       ),
