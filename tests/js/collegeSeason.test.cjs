@@ -143,3 +143,121 @@ test("school summaries follow recorded games across seasons and do not reuse the
   assert.deepEqual(p.appearances[0], line[0]);
   assert.ok(x.campusLine(l, p).gp <= 32);
 });
+
+test("D3 schedules 24 distinct opponents, 12 home games and three rotating byes per school", () => {
+  const l = setup();
+  const { field } = x.campusField(l, "NCAA D3");
+  const { dates, pairs } = field.draw;
+  assert.equal(field.clubs.length, 99);
+  assert.equal(new Set(dates).size, 27);
+  assert.deepEqual(dates, x.collegeDates(l.season, "NCAA D3"));
+  const schools = field.clubs.map(() => ({ opponents: new Set(), home: 0, byes: [] }));
+  for (const r of dates.keys()) {
+    const today = new Set();
+    for (const [a, b] of pairs(r)) {
+      assert.notEqual(a, b);
+      schools[a].opponents.add(b);
+      schools[b].opponents.add(a);
+      schools[a].home++;
+      today.add(a);
+      today.add(b);
+    }
+    assert.equal(today.size, 88);
+    schools.forEach((school, i) => {
+      if (!today.has(i)) school.byes.push(r);
+    });
+  }
+  for (const school of schools) {
+    assert.equal(school.home, 12);
+    assert.equal(school.opponents.size, 24);
+    assert.deepEqual(
+      school.byes.map((r) => Math.floor(r / 9)),
+      [0, 1, 2],
+    );
+  }
+  assert.deepEqual(pairs(0), x.campusField(reload(l), "NCAA D3").field.draw.pairs(0));
+  assert.notDeepEqual(
+    pairs(0),
+    x.campusField({ ...l, season: l.season + 1 }, "NCAA D3").field.draw.pairs(0),
+  );
+  const result = x.backgroundSeason({ ...l, date: dates.at(-1) }, field);
+  assert.ok(result.table.every((row) => row.gp === 24));
+});
+
+test("D3 evidence survives duplicate days and a reload, without changing D1 or player rights", () => {
+  let l = setup();
+  const control = structuredClone(l);
+  l.database["local-d3"] = "full";
+  const rng = l.rng;
+  const third = "NCAA D3";
+  const { field } = x.campusField(l, third);
+  const dates = [...new Set([...x.collegeDates(l.season), ...field.draw.dates])].sort();
+  let play = x.backgroundRecorder();
+  const first = x.backgroundRecorder();
+  for (const [i, date] of dates.entries()) {
+    l.date = control.date = date;
+    first(control);
+    play(l);
+    if (i === 13) {
+      l = reload(l);
+      play = x.backgroundRecorder();
+    }
+    play(l);
+  }
+  assert.equal(l.rng, rng);
+  assert.deepEqual(Object.keys(l.players), Object.keys(control.players));
+  const result = x.backgroundSeason(l, field);
+  const thirdIds = new Set(x.collegeProspects(l, third).map((r) => r.player.id));
+  assert.ok(thirdIds.size);
+  for (const p of Object.values(l.players)) {
+    const before = control.players[p.id];
+    if (thirdIds.has(p.id)) {
+      assert.equal(before.appearances, undefined);
+      assert.deepEqual(x.campusLine(l, p), result.stats.get(p.id));
+      assert.ok(x.campusLine(l, p).gp > 0 && x.campusLine(l, p).gp <= 24);
+      assert.equal(p.appearances.length, 1);
+      assert.equal(p.appearances[0][1], third);
+      assert.match(x.lastCollegeLine(l, p), /Simulated NCAA D3/);
+      assert.match(x.campusSummary(l, p), /Simulated NCAA D3/);
+      const { appearances, ...rest } = p;
+      assert.deepEqual(rest, JSON.parse(JSON.stringify(before)));
+    } else assert.deepEqual(p.appearances, before.appearances);
+  }
+});
+
+test("D3 respects separate full coverage, records no backfill and stops at signing", () => {
+  const l = setup(),
+    third = "NCAA D3";
+  const dates = x.collegeDates(l.season, third);
+  const play = x.collegeRecorder();
+  const { player: p } = x.collegeProspects(l, third)[0];
+  l.database = { "local-d3": "results" };
+  for (const d of dates.slice(0, 8)) {
+    l.date = d;
+    play(l);
+  }
+  assert.equal(p.appearances, undefined);
+  l.database = { "local-d3": "full" };
+  for (const d of dates.slice(8, 17)) {
+    l.date = d;
+    play(l);
+  }
+  assert.ok(x.campusLine(l, p).gp > 0 && x.campusLine(l, p).gp <= 8);
+  assert.ok(x.collegeProspects(l).every((r) => !r.player.appearances));
+  const saved = structuredClone(p.appearances);
+  Object.assign(p, {
+    status: "rights",
+    clubId: l.user,
+    drafted: { year: 2027, round: 3, overall: 24, clubId: l.user },
+  });
+  x.sign(l, p, l.user, { salary: 975000, years: 3 });
+  for (const d of dates.slice(17)) {
+    l.date = d;
+    play(l);
+  }
+  assert.deepEqual(reload(l).players[p.id].appearances, saved);
+  assert.equal(x.campusLine(l, p), undefined);
+  assert.match(x.lastCollegeLine(l, p), /Simulated NCAA D3/);
+  l.database = { "local-d1": "full" };
+  assert.equal(x.lastCollegeLine(l, p), undefined);
+});

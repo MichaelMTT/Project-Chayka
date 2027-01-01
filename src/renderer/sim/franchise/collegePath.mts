@@ -7,7 +7,9 @@ import type { League, Player } from "./types.mts";
 export const collegeSchools: ReadonlyMap<number, string> = new Map(
   D1.map((row) => [row.school, row.team]),
 );
-const thirdSchools = new Map(D3.map((row) => [row.school, row.team]));
+export const thirdSchools: ReadonlyMap<number, string> = new Map(
+  D3.map((row) => [row.school, row.team]),
+);
 const thirdIds = [...thirdSchools.keys()].sort((a, b) => a - b);
 const ids = [...collegeSchools.keys()].sort((a, b) => a - b);
 function junior(p: Player, continuing = false) {
@@ -83,7 +85,12 @@ export function campus(l: League, p: Player) {
   const d1 = collegeSchools.get(path.school);
   const team = d1 ?? thirdSchools.get(path.school);
   if (team)
-    return { league: d1 ? "NCAA" : "NCAA D3", team, school: path.school, entered: path.entered };
+    return {
+      league: d1 ? ("NCAA" as const) : ("NCAA D3" as const),
+      team,
+      school: path.school,
+      entered: path.entered,
+    };
 }
 export function collegeProspects(l: League, division: "NCAA" | "NCAA D3" = "NCAA") {
   return Object.values(l.players).flatMap((player) => {
