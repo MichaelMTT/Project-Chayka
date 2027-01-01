@@ -3,7 +3,8 @@ import { skillOf, viewing } from "./specialities.mts";
 import { unsignedRights } from "./unsignedRights.mts";
 import { eligibility } from "./worldEligibility.mts";
 import { plain } from "./art.mts";
-import { tell } from "./core.mts";
+import { worldGrade } from "./worldGrade.mts";
+import { ageOn, tell } from "./core.mts";
 import type { League, Player, Staff } from "./types.mts";
 import type { Listed, Entry } from "./hockeyWorld.mts";
 
@@ -17,6 +18,7 @@ export type Follow = {
   club: string;
   season: number;
   career: boolean;
+  collegeModel?: { id: string; role: "regular" | "first round" };
 };
 export type Watch = Follow & {
   scout?: string;
@@ -26,6 +28,7 @@ export type Watch = Follow & {
   summary?: string;
   completed?: string;
   unavailable?: true;
+  collegePlayer?: string;
 };
 export function validWatch(list: unknown): list is Watch[] {
   if (!Array.isArray(list) || list.length > 1000) return false;
@@ -40,6 +43,16 @@ export function validWatch(list: unknown): list is Watch[] {
       (!w.scout || typeof w.scout === "string") &&
       (w.unavailable === undefined ||
         (w.unavailable === true && !w.career && w.scout === undefined)) &&
+      (w.collegeModel === undefined ||
+        (typeof w.collegeModel?.id === "string" &&
+          w.collegeModel.id.length <= 200 &&
+          ["regular", "first round"].includes(w.collegeModel.role))) &&
+      (w.collegePlayer === undefined ||
+        (w.unavailable === true &&
+          w.league === "local-d1" &&
+          typeof w.collegePlayer === "string" &&
+          w.collegePlayer.length > 0 &&
+          w.collegePlayer.length <= 200)) &&
       [w.author, w.completed, w.last, w.summary].every(
         (v) => v === undefined || typeof v === "string",
       ) &&
@@ -165,6 +178,18 @@ export function visitWorld(l: League, s: Staff, observe?: (p: Player, s: Staff) 
   if (next.visits >= 3) {
     next.completed = l.date;
     delete next.scout;
+    if (!w.career && w.league === "local-d1" && w.collegeModel && w.birth) {
+      // Freeze the range the club earned on visit three. No career ratings are read.
+      const estimate = worldGrade(
+        "NCAA",
+        w.collegeModel.id,
+        w.position,
+        ageOn(w.birth, "2026-12-31"),
+        undefined,
+        w.collegeModel.role,
+      );
+      if (estimate) next.summary = "Projected NHL OVR " + estimate.range;
+    }
     if (w.career) {
       const p = l.players[w.id],
         line = (p.status === "minors" || p.status === "affiliate" ? l.affiliate.stats : l.stats)[

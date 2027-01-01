@@ -1,3 +1,4 @@
+import { archiveCollege } from "./collegeHistory.mts";
 import { incomingOfferPriority, permitsInquiry } from "./incomingOfferPriority.mts";
 import { closeOffers, repeatedProposal } from "./offerCooldown.mts";
 import { logTradeAssets } from "./transactions.mts";
@@ -813,6 +814,7 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
   if (l.config.nhlRules && !p.firstDeal)
     p.firstDeal = firstDealAt(p, contractSeason(l) + Number(pendingEntry(l, p)));
   if (!extension) {
+    archiveCollege(l, p);
     if (p.collegePath) p.collegePath.left ??= l.date;
     p.clubId = clubId;
     delete p.abroad;

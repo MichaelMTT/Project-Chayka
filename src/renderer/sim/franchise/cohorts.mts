@@ -69,15 +69,24 @@ export function openCohorts(l: League): League {
       });
       next.players[player.id] = player;
       const row = item.league === "NCAA" ? item : undefined;
+      // Keep dated listing visits in their own season until signing. Only
+      // an unreviewed, verified, active follow can move to a new career target.
       if (row && next.worldWatch)
         next.worldWatch = next.worldWatch.map((w) => {
           if (
             w.career ||
+            w.unavailable ||
+            w.visits ||
+            w.completed ||
+            w.season !== 2026 ||
+            w.season !== l.season ||
+            w.position !== row.listedPosition ||
+            (w.collegeModel && w.collegeModel.id !== id) ||
             w.league !== "local-d1" ||
             w.team !== String(row.school) ||
             w.name !== row.name ||
             w.id !== row.key + "/" + row.school + "/" + row.listedPosition ||
-            (w.birth && w.birth !== item.birth)
+            w.birth !== item.birth
           )
             return w;
           return { ...w, ...proTarget(next, player), club: w.club, season: w.season };

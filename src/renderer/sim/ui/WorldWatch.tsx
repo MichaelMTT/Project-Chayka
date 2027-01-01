@@ -1,3 +1,4 @@
+import { collegeHistory } from "../franchise/collegeHistory.mts";
 import { useState } from "react";
 import {
   activeWatch,
@@ -150,6 +151,8 @@ export function WorldControls({ l, e, r }: { l: League; e: Entry; r: Listed }) {
   );
 }
 function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
+  const signed = w.collegePlayer && l.players[w.collegePlayer];
+  const historical = signed && collegeHistory(l, signed) === w;
   const e = !w.career ? list.find((e) => e.id === w.league) : undefined;
   const team = e?.teams.find((t) => t.id === w.team);
   const visible =
@@ -166,7 +169,11 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
   return (
     <tr>
       <td data-text>
-        {visible ? (
+        {historical ? (
+          <button className="fx-name" onClick={() => openPlayer(signed.id)}>
+            {w.name}
+          </button>
+        ) : visible ? (
           <button
             className="fx-name"
             onClick={() => (w.career ? openPlayer(w.id) : openListing(w.league, w.team, w.id))}
@@ -207,7 +214,7 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
           </div>
         ) : w.unavailable ? (
           <span data-watch-archived>
-            Archived · listing no longer available
+            {historical ? "Archived · NCAA D1 scouting" : "Archived · listing no longer available"}
             {w.visits ? " · " + w.visits + "/3 visits" : ""}
             {w.completed ? " · reviewed " + w.completed : ""}
           </span>

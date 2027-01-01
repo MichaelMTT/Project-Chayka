@@ -1,3 +1,4 @@
+import { collegeHistory } from "../franchise/collegeHistory.mts";
 import { lastCollegeLine } from "../franchise/collegeSeason.mts";
 import { PlayerEvidence } from "../ui/PlayerEvidence";
 import { AttributeEstimates } from "../ui/AttributeEstimates";
@@ -240,6 +241,7 @@ export function PlayerPage({
   const plays = currentTeam(l, p);
   const location = destination(l, p);
   const collegeLine = lastCollegeLine(l, p);
+  const review = collegeHistory(l, p);
   const bio: [string, ReactNode][] = [
     [
       "Born",
@@ -564,6 +566,18 @@ export function PlayerPage({
               Enrolled {p.collegePath.entered} · Fictional recruit
             </p>
           )}
+        {review && (
+          <p className="fx-muted" data-college-history>
+            NCAA D1 scouting · {review.last} · {review.visits}/3 visits ·{" "}
+            {!review.completed
+              ? "Incomplete review"
+              : review.collegeModel
+                ? "Low confidence"
+                : "Review complete"}
+            {review.author && " · " + review.author}
+            {review.summary && " · " + review.summary}
+          </p>
+        )}
         {collegeLine && <p className="fx-muted">{collegeLine}</p>}
         {p.worldOrigin && (
           <p className="fx-muted" data-origin>
