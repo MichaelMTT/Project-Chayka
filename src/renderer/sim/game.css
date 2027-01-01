@@ -973,3 +973,16 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 }
+
+#root .fx-playerpage .fx-talks form > .fx-contract-advice {
+  grid-column: 1 / -1;
+}
+.fx-contract-advice summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.fx-contract-advice > div {
+  display: grid;
+  gap: 0.45rem;
+  margin-block: 0.45rem;
+}

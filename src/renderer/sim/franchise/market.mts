@@ -719,11 +719,8 @@ export function extensionCounter(l: League, p: Player): Reply | null {
   };
 }
 
-export function offerContract(
-  l: League,
-  playerId: string,
-  offer: Terms,
-): { league: League; reply: Reply } {
+// Shared read-only checks. Stop before pricing or answering the proposal.
+export function validateOffer(l: League, playerId: string, offer: Terms) {
   const clubId = l.user,
     p = l.players[playerId];
   const stop = canTalk(l, p, clubId);
@@ -774,6 +771,17 @@ export function offerContract(
     if (cap.count >= l.config.roster)
       throw Error("Your roster is full. Send someone down or make a trade first.");
   }
+  return { pay, assign, entry, extension };
+}
+
+export function offerContract(
+  l: League,
+  playerId: string,
+  offer: Terms,
+): { league: League; reply: Reply } {
+  const clubId = l.user,
+    p = l.players[playerId];
+  const { pay, assign, entry, extension } = validateOffer(l, playerId, offer);
   const ask = asksUser(l, p);
   const r = answer(
     p,
