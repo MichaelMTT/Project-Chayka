@@ -215,6 +215,15 @@ export function surplus(fit: Player[]): Player[] {
  * limit, because everyone who is left has to play.
  */
 export function spare(l: League, clubId: string) {
+  // Article 16.4(a): expansion starts on the deadline date. This only
+  // removes a mandatory cut. Payroll and game eligibility still apply.
+  if (
+    l.config.nhlRules &&
+    !l.level &&
+    (l.phase === "Playoffs" ||
+      (l.phase === "Regular season" && l.date >= seasonDates(l.season).deadline))
+  )
+    return 0;
   const over = payroll(l, clubId).count - l.config.roster;
   if (over <= 0) return 0;
   return Math.min(over, surplus(roster(l, clubId).filter((p) => available(l, p))).length);
