@@ -774,6 +774,19 @@ export type League = {
     /** At most seven days of delegated visits. Ordinary scouting is not recorded here. */
     secondOpinionActivity?: { clubId: string; visits: ScoutSecondOpinion[] };
     views?: Record<string, Record<string, ScoutView>>;
+    /** Regular-season results at the last pro review, never private skill grades. */
+    proSamples?: Record<
+      string,
+      {
+        club: string;
+        date: string;
+        season: number;
+        games: number;
+        shots?: [number, number];
+        draws?: [number, number];
+        saves?: [number, number];
+      }
+    >;
     drafted?: Record<string, DraftView>;
     /** The user's players only, oldest first. Kept as they were written. */
     peaks?: Record<string, PeakView[]>;

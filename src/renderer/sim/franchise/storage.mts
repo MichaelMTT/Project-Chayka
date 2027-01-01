@@ -584,6 +584,32 @@ export function checkLeague(v: unknown): League {
         secondOpinionActivity.visits.length)
   )
     fail("Delegated scouting activity is damaged.");
+  const samples = l.scouting.proSamples;
+  if (
+    samples !== undefined &&
+    (!isRecord(samples) ||
+      Object.values(samples).some(
+        (row) =>
+          !isRecord(row) ||
+          typeof row.club !== "string" ||
+          !validDate(row.date) ||
+          row.date > l.date ||
+          !Number.isSafeInteger(row.season) ||
+          !Number.isSafeInteger(row.games) ||
+          row.games < 1 ||
+          [row.shots, row.draws, row.saves].some(
+            (pair) =>
+              pair !== undefined &&
+              (!Array.isArray(pair) ||
+                pair.length !== 2 ||
+                !pair.every(Number.isSafeInteger) ||
+                pair[0] < 0 ||
+                pair[1] < 1 ||
+                pair[0] > pair[1]),
+          ),
+      ))
+  )
+    fail("A pro scouting sample is damaged.");
   if (mocks !== undefined && !validMocks(mocks, l)) fail("A mock draft is damaged.");
   if (
     views !== undefined &&
