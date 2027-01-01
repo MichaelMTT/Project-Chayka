@@ -1,4 +1,4 @@
-// electron tests/electron/collegePool.cjs ASSETS RELEASE_HTML [CANDIDATE_HTML [--fresh|--rights|--pro]]
+// electron tests/electron/collegePool.cjs ASSETS RELEASE_HTML [CANDIDATE_HTML [--fresh|--rights|--pro|--opening]]
 const { app, BrowserWindow, ipcMain } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -283,6 +283,36 @@ async function main() {
     console.log(
       "Passed unsigned rights search, profile, stats and trade comparison at four knowledge levels",
     );
+    return;
+  }
+  if (process.argv[5] === "--opening") {
+    await start(candidate);
+    const snapshot = () =>
+      run(`
+      const l=await savedCareer();
+      const names=["Connor McDavid","Nikita Kucherov","Nathan MacKinnon","Tage Thompson"];
+      const input=document.querySelector('.quick [aria-label="Find a player or team"]');
+      const rows=[];
+      for (const name of names) {
+        fill(input,name);
+        const hit=await until(()=>[...document.querySelectorAll(".quick section button")].find(b=>b.querySelector("strong")?.textContent===name),name+" global search");
+        rows.push(hit.innerText);
+        if(name===names.at(-1))hit.click();
+      }
+      await until(()=>document.querySelector(".fx-playerpage"),"outside profile");
+      return [l.id,rows];
+    `);
+    const first = await snapshot();
+    assert.deepEqual(
+      first[1].map((row) => row.split("\n").at(-1)),
+      ["83\u201399", "81\u201399", "83\u201399", "?"],
+    );
+    await load(candidate);
+    await run(
+      'await press("Continue");await until(()=>document.querySelector(".quick"),"resumed")',
+    );
+    assert.deepEqual(await snapshot(), first);
+    console.log("Passed supplied opening search and reload for three NHL leaders and one unknown");
     return;
   }
   if (fresh) {

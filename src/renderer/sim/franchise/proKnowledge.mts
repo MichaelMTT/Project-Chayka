@@ -49,12 +49,26 @@ function observed(line: SeasonLine, position: Player["position"]) {
   }
   if (!Number.isSafeInteger(line.g) || line.g < 0 || !Number.isSafeInteger(line.a) || line.a < 0)
     return null;
-  const points = (line.g + line.a) / line.gp;
+  return skaterSample(position, line.gp, minutes, line.g + line.a);
+}
+
+function skaterSample(position: Player["position"], games: number, minutes: number, total: number) {
+  const points = total / games;
   const defense = group(position) === "D";
   const usage = clamp((minutes - (defense ? 19.5 : 15)) * 0.8, -5, 5);
   const production = clamp((points - (defense ? 0.35 : 0.55)) * (defense ? 3 : 4), -4, 5);
-  return { midpoint: (defense ? 83 : 82) + usage + production, games: line.gp };
+  return { midpoint: (defense ? 83 : 82) + usage + production, games };
 }
+
+// Final NHL regular-season leaders, released April 17, 2026. Average ice
+// time is rounded to seconds. These observations never populate career stats.
+// https://www.nhl.com/news/connor-mcdavid-art-ross-nathan-mackinnon-rocket-richard-avalanche-jennings-trophy
+// https://www.nhl.com/news/2025-26-nhl-all-star-teams-announced
+const leaders = [
+  { name: "Connor McDavid", birth: "1997-01-13", gp: 82, points: 138, seconds: 22 * 60 + 59 },
+  { name: "Nikita Kucherov", birth: "1993-06-17", gp: 76, points: 130, seconds: 20 * 60 + 20 },
+  { name: "Nathan MacKinnon", birth: "1995-09-01", gp: 80, points: 127, seconds: 22 * 60 + 16 },
+];
 
 const validDate = (date: string) =>
   typeof date === "string" &&
@@ -117,6 +131,24 @@ export function proKnowledge(l: League, p: Player, viewer = l.user): ProKnowledg
   ];
   let weighted = 0;
   let evidence = 0;
+  const elapsed = main.season - 2025;
+  if (
+    !main.level &&
+    main.source?.kind === "import" &&
+    player.real &&
+    ["C", "LW", "RW"].includes(player.position) &&
+    elapsed >= 1 &&
+    elapsed <= 2 &&
+    main.date >= "2026-07-01" &&
+    !prior.some((line) => line.season === 2025 && !line.playoffs)
+  ) {
+    const entry = leaders.find((row) => row.name === player.name && row.birth === player.birth);
+    if (entry) {
+      const sample = skaterSample(player.position, entry.gp, entry.seconds / 60, entry.points);
+      evidence = Math.min(sample.games, 40) / 2 ** elapsed;
+      weighted = evidence * sample.midpoint;
+    }
+  }
   for (const line of lines) {
     const age = main.season - line.season;
     if (line.playoffs || age > 2) continue;
