@@ -264,6 +264,7 @@ export function campHandoff(source: League, id: string) {
     l.talks = {};
     l.waives = [];
     l.offers = [];
+    delete l.closedOffers;
     delete l.bids;
     for (const staff of l.staff) {
       delete staff.talks;

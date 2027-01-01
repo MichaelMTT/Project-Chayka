@@ -751,6 +751,8 @@ export type League = {
   waivers: { playerId: string; clubId: string; date: string; claims: string[] }[];
   /** Offers waiting for the user */
   offers: Deal[];
+  /** Declined, withdrawn or expired incoming offers, for short-lived club-specific contact limits. */
+  closedOffers?: Deal[];
   waives: Waive[];
   /** The user's players other clubs know are available */
   block: string[];

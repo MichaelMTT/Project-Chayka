@@ -1,3 +1,4 @@
+import { closeOffers } from "./offerCooldown.mts";
 import { draftInterviewDay } from "./draftInterviews.mts";
 import { carryDraftVisits } from "./draftVisits.mts";
 import { afterDraft, carryReports, nextIntake } from "./cohorts.mts";
@@ -459,7 +460,14 @@ function nextDay(l: League, handoff?: (l: League) => void) {
         .map((r) => r.clubId)
         .reverse(),
     );
-  l.offers = l.offers.filter((o) => o.date > addDays(date, -7));
+  if (l.offers.length || l.closedOffers?.length) {
+    const cutoff = addDays(date, -7);
+    l.closedOffers = closeOffers(
+      l,
+      l.offers.filter((o) => o.date <= cutoff),
+    );
+    l.offers = l.offers.filter((o) => o.date > cutoff);
+  }
   settleBids(l);
   scoutDay(l);
   draftInterviewDay(l);
