@@ -1,3 +1,4 @@
+import { collegeProspects } from "./collegePath.mts";
 import { draftEvidence, formerNames } from "./draftEvidence.mts";
 import { destination } from "./draftEligibility.mts";
 import { eligibility } from "./worldEligibility.mts";
@@ -246,6 +247,10 @@ export function directory(entries: Entry[], l: League): Entry[] {
           clubs.reduce((n, c) => n + c.players.length, 0) + " players · includes fictional depth",
       };
     }),
-    ...college,
+    ...college.map((e) =>
+      e.id === "local-d1" && l.season >= 2027 && l.realCompetitions && l.config.nhlRules
+        ? { ...e, coverage: collegeProspects(l).length + " career prospects · 2026–27 archive" }
+        : e,
+    ),
   ];
 }

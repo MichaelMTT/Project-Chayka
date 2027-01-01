@@ -1,3 +1,4 @@
+import { campus, enrollJuniors } from "./collegePath.mts";
 import { closeOffers } from "./offerCooldown.mts";
 import { draftInterviewDay } from "./draftInterviews.mts";
 import { carryDraftVisits } from "./draftVisits.mts";
@@ -901,6 +902,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
   l.series = [];
   l.season++;
   l.phase = "Training camp";
+  enrollJuniors(l);
   l.hearings = [];
   l.sheets = [];
   l.talks = {};
@@ -916,7 +918,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
         (age > 24 && ovr < 70) ||
         (age > 20 && promise(p) < 70) ||
         (age > 27 && ovr < 74 && roll(l) < 0.4));
-    if (done) {
+    if (done && !campus(l, p)) {
       if (p.drafted?.clubId === l.user || ovr >= rated.good)
         tell(l, "League", `${p.name} retires`, `Aged ${age}, without a contract.`, p.id);
       retire(l, p);

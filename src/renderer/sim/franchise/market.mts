@@ -511,6 +511,7 @@ export function signAffiliate(l: League, playerId: string) {
   if (!affiliatePayroll(l).open) throw Error("The affiliate depth target is full.");
   return change(l, (n) => {
     const q = n.players[playerId];
+    if (q.collegePath) q.collegePath.left ??= n.date;
     q.ahlDeal = { clubId: n.user, salary, through: contractSeason(n) };
     q.status = "affiliate";
     logPlayers(
@@ -802,6 +803,7 @@ export function sign(l: League, p: Player, clubId: string, offer: Terms, extensi
   if (l.config.nhlRules && !p.firstDeal)
     p.firstDeal = firstDealAt(p, contractSeason(l) + Number(pendingEntry(l, p)));
   if (!extension) {
+    if (p.collegePath) p.collegePath.left ??= l.date;
     p.clubId = clubId;
     delete p.abroad;
     p.status = entry || offer.assign ? "minors" : "club";

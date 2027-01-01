@@ -1,3 +1,4 @@
+import { campus } from "./collegePath.mts";
 import type { League, Player } from "./types.mts";
 import type { ProspectEligibility } from "./prospectRanks.mts";
 import { draftEvidence } from "./draftEvidence.mts";
@@ -22,6 +23,9 @@ export function destination(l: League, p: Player) {
   if (p.worldOrigin?.id === "person/ohl-calce-2009" && l.date < "2026-11-24")
     return { league: "DEL", team: "Adler Mannheim" };
   if (p.worldOrigin) return p.worldOrigin;
+  const school = campus(l, p);
+  if (school) return school;
+  if (p.collegePath) return;
   if (!l.realCompetitions || p.real || !(p.status === "pool" || (p.drafted && !p.contract))) return;
   const league =
     p.nation === "USA"

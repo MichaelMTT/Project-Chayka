@@ -1,3 +1,4 @@
+import { campus } from "./collegePath.mts";
 import { destination } from "./draftEligibility.mts";
 import { photoKey, plain, artRows as rows, type Tables } from "./art.mts";
 import { eligibility } from "./worldEligibility.mts";
@@ -152,6 +153,7 @@ export function eligibleBackground(l: Pick<League, "players">, league: Backgroun
         name = verifiedName(league.name, c.name);
       if (
         !q ||
+        campus(l as League, q) ||
         !name ||
         q.birth !== p.birth ||
         q.position !== p.position ||
@@ -193,6 +195,7 @@ export function affiliation(l: League, p: Player, source?: BackgroundSource) {
   if (
     !source?.players?.split("\n", 1)[0].includes("career_player_id") ||
     p.estimatedBirth ||
+    campus(l, p) ||
     p.contract ||
     (p.status !== "pool" && p.status !== "rights") ||
     !inWorld(l, p) ||

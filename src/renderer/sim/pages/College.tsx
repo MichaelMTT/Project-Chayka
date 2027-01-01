@@ -1,3 +1,5 @@
+import { collegeProspects } from "../franchise/collegePath.mts";
+import { proTarget } from "../franchise/worldWatch.mts";
 import { D1, D3 } from "../franchise/collegeData.mts";
 import { openDirectory } from "../ui/store";
 import { faceOf } from "../franchise/art.mts";
@@ -132,6 +134,8 @@ export function College({
         : x;
     });
   });
+  const active = !d3 && l.realCompetitions && l.config.nhlRules && l.season >= 2027;
+  const [archive, showArchive] = useState(!!initial);
   const [schools, toggle] = useState(false),
     [query, search] = useState(""),
     [team, choose] = useState(school),
@@ -139,6 +143,104 @@ export function College({
     [follow, setFollow] = useState<string[]>([]),
     [only, setOnly] = useState(false);
   const teams = new Map(pool.map((p) => [String(p.school), p.team]));
+  const prospects = active ? collegeProspects(l) : [];
+  if (active && !archive) {
+    const current = prospects.filter(
+      ({ player, team: name, school: id }) =>
+        (!team || String(id) === team) &&
+        [player.name, name].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
+    );
+    const selected = current.find((x) => x.player.id === id) ?? current[0];
+    return (
+      <section
+        className="fx-sheet"
+        aria-label="College scouting"
+        style={{ overflow: "auto", padding: "1rem" }}
+      >
+        <div className="fx-actions">
+          <button onClick={() => openDirectory()}>Hockey World</button>
+          <h2>
+            NCAA Division I · {l.season}–{String(l.season + 1).slice(-2)}
+          </h2>
+          <button
+            onClick={() => {
+              showArchive(true);
+              search("");
+              scout("");
+            }}
+          >
+            2026–27 snapshot
+          </button>
+        </div>
+        <p>
+          Career prospects · {prospects.length} fictional recruits from the USHL. Only tracked
+          players are shown. School enrollment grants no NHL rights.
+        </p>
+        <div className="fx-actions">
+          <select aria-label="School" value={team} onChange={(e) => choose(e.target.value)}>
+            <option value="">All schools</option>
+            {[...teams]
+              .sort((a, b) => a[1].localeCompare(b[1]))
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+          </select>
+          <input
+            aria-label="Find college players"
+            placeholder="Find college players"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </div>
+        {selected ? (
+          <div
+            style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: "1rem" }}
+          >
+            <div style={{ maxHeight: "48vh", overflow: "auto" }}>
+              {current.map((x) => (
+                <button
+                  key={x.player.id}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    textAlign: "left",
+                    whiteSpace: "normal",
+                  }}
+                  aria-pressed={selected === x}
+                  onClick={() => scout(x.player.id)}
+                >
+                  {x.player.name} · {x.player.position} · {x.team}
+                </button>
+              ))}
+            </div>
+            <div>
+              <h3>{selected.player.name}</h3>
+              <p>
+                {selected.team} · Entered {selected.entered}
+              </p>
+              <p>
+                {selected.player.status === "rights"
+                  ? "NHL rights held by " +
+                    (l.clubs.find((c) => c.id === selected.player.clubId)?.nickname ??
+                      "an unconfirmed club")
+                  : selected.player.status === "free"
+                    ? "No active NHL rights"
+                    : "Undrafted prospect"}
+              </p>
+              <button onClick={() => openPlayer(selected.player.id)}>Open career profile</button>
+              <Assign key={selected.player.id} l={l} t={proTarget(l, selected.player)} />
+            </div>
+          </div>
+        ) : (
+          <p>
+            No tracked college prospects match this selection. New recruits are assessed at camp.
+          </p>
+        )}
+      </section>
+    );
+  }
   const signed = new Set(
     Object.values(l.players)
       .filter((p) => p.status !== "rights" && p.status !== "pool")
@@ -185,6 +287,17 @@ export function College({
         >
           Players
         </button>
+        {active && (
+          <button
+            onClick={() => {
+              showArchive(false);
+              search("");
+              scout("");
+            }}
+          >
+            Career prospects
+          </button>
+        )}
         <button aria-pressed={schools} onClick={() => toggle(true)}>
           Teams
         </button>
