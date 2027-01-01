@@ -1909,7 +1909,7 @@ export function incomingOffer(l: League) {
   // Clubs like to tie a high pick to how the player works out for them.
   for (const id of picks) {
     const k = l.picks.find((x) => x.id === id)!;
-    const t = termChoices(l, k, them.id, l.user, [wants.id]);
+    const t = termChoices(l, k, them.id, l.user, [wants.id], "cpu");
     if (k.round <= 2 && t.length && roll(l) < 0.4) deal.terms = { [id]: pick(l, t) };
   }
   if (judge(l, deal).problems.length) return;
