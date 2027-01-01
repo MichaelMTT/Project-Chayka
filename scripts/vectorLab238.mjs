@@ -65,6 +65,43 @@ function variant() {
     'rng() < 0.42 - (keeper!.r("goaltending") + keeper!.a("smother") * 1.3 - 75) * 0.006;',
     "this.reboundLane(keeper!,rng());",
   );
+  swap(
+    'q.r("defence") + q.a("stick") - p.r("puck")',
+    'this.skill(q,"stickChecking","defence") + q.a("stick") - this.skill(p,"puckControl","puck")',
+  );
+  swap(
+    'q.r("defence") + q.a("stick") - 72',
+    'this.skill(q,"interception","defence") + q.a("stick") - 72',
+  );
+  swap(
+    "if (rng() < win) {\n        if (rng() < 0.12)",
+    'if (this.contest(q.i,"stick",rng()<win)) {\n        if (rng() < 0.12)',
+  );
+  swap("if (rng() > sharp) continue;", 'if (!this.contest(q.i,"lane",!(rng()>sharp))) continue;');
+  swap(
+    "this.go(g, netX + (d * dx * out) / dist, clamp((puck.y * out) / dist, -3.4, 3.4), 1);",
+    "this.angle(g, netX + (d * dx * out) / dist, clamp((puck.y * out) / dist, -3.4, 3.4),dx);",
+  );
+
+  // Count conditional opportunities with the same single uniform and stock threshold.
+  swap(
+    'if (rng() < 0.006 * beaten * penaltyFactor * (1.6 - q.r("defence") / 130)) {',
+    'if (this.stickRoll(q.i,rng(),0.006 * beaten * penaltyFactor * (1.6 - q.r("defence") / 130))) {',
+  );
+  swap(
+    "const c = this.called!;",
+    "const c = this.called!; if (this.stickCall && c===this.stickCall) this.lab.fouls[c.by.i].served++;",
+  );
+  swap(
+    "this.called = { by, on, infraction, minutes, out };",
+    "this.called = { by, on, infraction, minutes, out }; if (this.pendingStick) { this.stickCall=this.called; this.lab.fouls[by.i].queued++; this.pendingStick=false; }",
+  );
+  swap(
+    'if (this.called || this.phase !== "play") return;',
+    'if (this.called || this.phase !== "play") { this.pendingStick=false;return; }',
+  );
+  // Only the separate deviation envelope supplies synthetic workload changes.
+  swap("0.066 *", "this.shiftCost(p) *");
   return code;
 }
 let ready;
@@ -90,6 +127,29 @@ async function load() {
   try {
     const baseClass = (await import(privateUrl)).LiveMatch;
     LiveMatch = class extends instrument(baseClass) {
+      shiftCost(p) {
+        const delta = this.lab.loadDeltas?.get(p.id);
+        if (!delta || this.clock < 0 || p.goalie) return 0.066;
+        if (delta !== -1 && delta !== 1) throw Error("Unsupported workload deviation");
+        const hits = (this.lab.loadTicks ??= new Map());
+        hits.set(p.id, (hits.get(p.id) ?? 0) + 1);
+        return 0.066 * (1 - 0.05 * delta);
+      }
+      stickRoll(side, u, threshold) {
+        const rows = (this.lab.fouls ??= [0, 1].map(() => ({
+          failed: 0,
+          expected: 0,
+          hits: 0,
+          queued: 0,
+          served: 0,
+        })));
+        const r = rows[side];
+        r.failed++;
+        r.expected += threshold;
+        this.pendingStick = u < threshold;
+        if (this.pendingStick) r.hits++;
+        return this.pendingStick;
+      }
       read(p, channel) {
         const id = (p.goalie ? "goalie." : "skater.") + channel;
         const v = this.lab.lookup(p.id, id);
@@ -102,6 +162,30 @@ async function load() {
         // Substitute the task rating before position and fatigue. Preserve existing ability terms once.
         const sheet = { ...p.sheet, ratings: { ...p.sheet.ratings, [rating]: v } };
         return roleRatings(sheet, p.assigned)[rating] * (0.9 + 0.001 * p.energy);
+      }
+      contest(side, key, won) {
+        const all = (this.lab.contests ??= [{}, {}]);
+        const row = (all[side][key] ??= { tested: 0, won: 0 });
+        row.tested++;
+        row.won += Number(won);
+        return won;
+      }
+      angle(g, x, y, dx) {
+        // Synthetic partial adjustment to the stock target on controlled attacks only.
+        // No read on a shot in flight, free puck, pull, or play outside the defending zone.
+        if (
+          !this.holder ||
+          this.holder.i === g.i ||
+          this.flight ||
+          dx >= 64 ||
+          this.teams[g.i].pulled
+        )
+          return this.go(g, x, y, 1);
+        const value = this.read(g, "positioning");
+        if (value === undefined) return this.go(g, x, y, 1);
+        // Lag the target itself, never adjust leg speed, odds, or puck trajectory here.
+        const lag = (99 - value) / 200;
+        return this.go(g, x + (g.x - x) * lag, y + (g.y - y) * lag, 1);
       }
       placement(p, type) {
         const k = family(type);
