@@ -29,6 +29,7 @@ import {
   committed,
   contractLimit,
   assignmentSavings,
+  needsWaivers,
   recallCost,
   clubsShop,
   dressed,
@@ -652,12 +653,15 @@ export function floorSignings(l: League, id: string) {
           : undefined;
       if (cap.count >= l.config.roster && !cut) continue;
       const saved = cut ? assignmentSavings(l, cut) : 0;
+      // A waiver frees a spot now but still counts against today's ceiling.
+      // Budget for a claim removing the full charge from tomorrow's floor.
+      const outgoing = cut && needsWaivers(l, cut) ? hit(cut) : saved;
       const salary = Math.min(
         Math.floor(l.config.cap * 0.2),
         cap.space + saved,
-        Math.max(asks(l, p, id).salary, short + saved),
+        Math.max(asks(l, p, id).salary, short + outgoing),
       );
-      if (salary <= saved || salary < asks(l, p, id).salary) continue;
+      if (salary <= outgoing || salary < asks(l, p, id).salary) continue;
       if (spare) {
         release(spare);
         logPlayers(l, spare, "Release", spare.name + " released", id);

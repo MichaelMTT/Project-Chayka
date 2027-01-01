@@ -667,3 +667,37 @@ test("#151: a full affiliate contract book does not strand a CPU club below the 
   assert.ok(cap.count <= l.config.roster && cap.space >= 0);
   assert.ok(x.repairLines(l, x.clubOf(l, id)).lines);
 });
+test("a floor deal still covers the outgoing salary when a pending waiver clears or is claimed", async () => {
+  const x = await load(),
+    l = make(x),
+    id = foeOf(l);
+  l.config.roster = x.payroll(l, id).count;
+  for (const p of x.roster(l, id)) {
+    delete p.firstDeal;
+    p.birth = l.season - 30 + "-01-01";
+    delete p.contract.entry;
+  }
+  l.config.floor = x.payroll(l, id).used + 8000000;
+  l.config.cap = l.config.floor + 30000000;
+  const old = x.payroll(l, id);
+  x.floorSignings(l, id);
+  const w = l.waivers.find((w) => w.clubId === id);
+  assert.ok(w);
+  assert.equal(x.payroll(l, id).contracts, old.contracts + 1);
+  assert.equal(x.payroll(l, id).count, old.count);
+  assert.ok(x.payroll(l, id).space >= 0);
+  for (const claimed of [false, true]) {
+    const n = structuredClone(l);
+    n.date = x.addDays(n.date, 1);
+    if (claimed) {
+      n.config.roster++;
+      n.waivers.find((a) => a.playerId === w.playerId).claims = [n.user];
+    }
+    x.settleWaivers(n, claimed ? [n.user] : []);
+    const out = n.players[w.playerId];
+    assert.equal(out.clubId, claimed ? n.user : id);
+    assert.ok(out.contract);
+    assert.equal(x.payroll(n, id).floorShortfall, 0);
+    assert.ok(x.payroll(n, id).space >= 0);
+  }
+});
