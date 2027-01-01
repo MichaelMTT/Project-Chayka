@@ -158,3 +158,43 @@ test("A linked partial USHL roster records its fixture and retains the existing 
   l.database["missing:USHL"] = "results";
   assert.equal(prospectAssignments(l, data)(p), null);
 });
+
+test("QMJHL partial and complete sources preserve the saved field and season eligibility", () => {
+  const names = clubNames("QMJHL");
+  for (const count of [1, 2, names.length]) {
+    const clubs = names.slice(0, count);
+    const data = source(
+      clubs.map((name, i) => [i, name, "QMJHL"]),
+      clubs.map((name, i) => [
+        i,
+        name,
+        "QMJHL",
+        "Example",
+        "Player" + i,
+        i ? "2008-02-01" : "2006-02-01",
+        "LD",
+      ]),
+    );
+    for (const unofficialLeagues of [false, true]) {
+      const native = count === names.length || (unofficialLeagues && count >= 2);
+      const id = native ? "qmjhl" : "missing:QMJHL";
+      const l = { ...career(), unofficialLeagues, database: { [id]: "full" } };
+      const entry = open(l, data, "QMJHL");
+      assert.equal(entry.id, id);
+      assert.equal(entry.teams.length, native ? count : names.length);
+      assert.equal(entry.teams.find((t) => t.name === names[0]).id, native ? "team/0" : id + "/0");
+      const listed = (e) =>
+        e.field.clubs.flatMap((c) => c.players).filter((p) => p.id.startsWith("person/"));
+      assert.equal(listed(entry).length, count);
+      const player = seasonView(l, entry).people.find((r) => r.id === "person/0");
+      assert.match(recruitment(l, entry, player, data).reason, /watchlist/);
+      const restored = checkLeague(JSON.parse(JSON.stringify(l)));
+      assert.deepEqual(open(restored, data, "QMJHL"), entry);
+      const next = open({ ...restored, season: l.season + 1 }, data, "QMJHL");
+      assert.deepEqual(
+        listed(next),
+        listed(entry).filter((p) => p.id !== player.id),
+      );
+    }
+  }
+});
