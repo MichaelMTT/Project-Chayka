@@ -1,5 +1,6 @@
 import { incomingOfferPriority, permitsInquiry } from "./incomingOfferPriority.mts";
 import { closeOffers, repeatedProposal } from "./offerCooldown.mts";
+import { logTradeAssets } from "./transactions.mts";
 import { interruptLetter } from "./leaders.mts";
 import { qualityOf } from "../../engine/curve.mts";
 import { proKnowledge } from "./proKnowledge.mts";
@@ -1814,13 +1815,7 @@ export function swap(l: League, d: Deal) {
   }
   const names = d.clubs.map((id) => clubOf(l, id).short);
   const line = `${names[0]} send ${text[0]} to ${names[1]} for ${text[1]}`;
-  logPlayers(
-    l,
-    d.players.flat().map((id) => l.players[id]),
-    "Trade",
-    line,
-    ...d.clubs,
-  );
+  logTradeAssets(l, d, line);
   if (d.clubs.includes(l.user)) tell(l, "Trade", "Trade completed", line + ".");
   for (const id of d.clubs) {
     const club = clubOf(l, id);
