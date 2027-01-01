@@ -52,3 +52,27 @@ These weights remain illustrative. Nothing in the diagnostic modifies game ratin
 Credit [MoneyPuck.com](https://moneypuck.com/data.htm) for the NHL regular-season summary definitions and any results using its data. Respect the permitted non-commercial scope. The CLI expects normalized anonymous inputs prepared separately. Include the source credit alongside any results you retain.
 
 The [SCORE NHL Shots educational example](https://data.scorenetwork.org/hockey/nhl-shots.html) by Ron Yurko, collected using Dan Morse’s hockeyR, illustrates why a description field is unsuitable for comparing shot accuracy when missing labels depend on the outcome. No player matching or model fitting uses those descriptions. Neither dataset is included here.
+
+## Attribute catalogue v1.0.0
+
+`scripts/skillCatalogue.mjs` lists 27 skater and 15 goalie definitions. IDs include the position group. Retain IDs across revisions and increase the major version for changes in meaning or units. The validator accepts the complete current version in any row order. It rejects added fields, missing definitions and substituted requirements. The game never reads this catalogue.
+
+The source field describes the observation required. For unsupported entries it is a proposed measurement protocol only. Sample minima are candidate screening rules, without a claim of statistical sufficiency. Count distinct opportunities for one verified identity, season, position and comparable deployment. Reject duplicates, unknown denominators, unavailable dates, incompatible units and mixed contexts upstream. An unknown stays unknown. `reviewSample` only checks declared metadata and workload. It cannot authenticate sources or generate ratings.
+
+| Diagnostic | Workload | What the evidence permits |
+| --- | --- | --- |
+| Shot volume and primary distribution | 300 five-on-five minutes | MoneyPuck.com season counts per 60 minutes can inform position-specific forecasts. Report the interval from a separate calibration season and evaluate on later returning players. |
+| Faceoffs | 200 credited draws | Report observed wins over attempts with sampling uncertainty. Matchups and deployment limit prediction. |
+| Goalie stopping | 300 five-on-five shots faced | MoneyPuck.com saves over shots on goal with sampling uncertainty. This is a pooled benchmark for checking component models. |
+
+For observed fractions start with a 90% Wilson interval and check sensitivity to clustering by game and opponent before relying on it. For forecasts compare against a prior position mean, shrink small workloads toward that mean, and report coverage, width, bias and error by position and workload. Keep a separate future season for evaluation. If a forecast loses to the baseline, withhold the individual estimate. Shot volume was more stable than primary assists in the initial returning-player comparison. Defence primary assists failed that baseline. Survivorship and shared teammates limit inference.
+
+### Why other skills stay unknown
+
+- Aggregate shots lack reliable shot-type labels, tracked release speeds and comparable attempts by type and location. A high shot count cannot distinguish wrist, snap and slap accuracy or power. Goal rates also reflect shot selection and opposition.
+- Primary assists mix linemates, opportunities and finishing. They do not identify pass execution. Awareness requires decisions observed against available alternatives and role or system context.
+- Top speed does not measure acceleration or agility. Those require timed starts and matched turns. Total distance cannot isolate endurance. Contact counts cannot isolate strength.
+- Aggregate goalie workload and expected goals cannot separate glove technique, screening, angle or rebound control. A modeled rebound probability is not an observed rebound destination.
+- Intangibles need repeated dated evidence and validation. Fictional coaching histories can support a future simulation experiment. Never assign personality from a name, nationality, interview line or captaincy. No real-person trait inference is supported.
+
+Mechanisms describe future experiments only. Test one attribute at a time with matched seeds, negative controls and frozen historical replays. Keep performance benchmarks out of the engine when testing their component mechanisms. Role templates and category summaries stay separate from potential and skill definitions. Wider evidence intervals express less confidence even for an equally strong player. Missing inputs must never be filled from role labels, private skills or country. The synthetic role comparisons use the existing broad-input pilot and do not translate catalogue observations into grades.
