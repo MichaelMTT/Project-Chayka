@@ -15,10 +15,12 @@ app
   .then(async () => {
     const w = new BrowserWindow({
       show: false,
+      paintWhenInitiallyHidden: true,
       width: 1440,
       height: 900,
       useContentSize: true,
       webPreferences: {
+        offscreen: true,
         backgroundThrottling: false,
         contextIsolation: true,
         nodeIntegration: false,
@@ -26,6 +28,10 @@ app
       },
     });
     const wc = w.webContents;
+    let last;
+    wc.on("paint", (_e, _rect, img) => {
+      last = img.toPNG();
+    });
     const run = (code) => wc.executeJavaScript(code);
     const wait = async (condition) => {
       for (let n = 0; n < 90; n++) {
@@ -71,7 +77,21 @@ app
     await key("Escape");
     await ready();
     assert.ok(await run("document.activeElement.matches('.fx-career-entry')"));
+    w.setContentSize(1024, 768);
     await click("Create GM");
+    await wait("!!document.querySelector('.ce-form select')");
+    assert.equal(await run("document.querySelector('.ce-form select').value"), "");
+    await run("document.querySelector('.ce-form select').focus()");
+    for (const type of ["keyDown", "keyUp"]) wc.sendInputEvent({ type, keyCode: "End" });
+    await wait("document.querySelector('.ce-plate').textContent.includes('United States')");
+    wc.invalidate();
+    await pause(1250);
+    assert.ok(
+      await run(
+        "document.querySelector('.ce-form select').getBoundingClientRect().right <= innerWidth",
+      ),
+    );
+
     await click("Head");
     await click("Head 3");
     await click("Identity");
@@ -80,17 +100,28 @@ app
     );
     await click("Head");
     await click("Head 1");
-    await pause(700);
+    wc.invalidate();
+    await pause(1250);
     assert.equal(
       await run("document.querySelector('.ce-plate strong').textContent"),
       "Taylor Morgan",
     );
+    assert.ok(
+      await run("document.querySelector('.ce-plate').textContent.includes('United States')"),
+    );
+    fs.writeFileSync(path.join(profile, "nationality.png"), last);
+    await click("Identity");
+    await pause(500);
+    fs.writeFileSync(path.join(profile, "identity.png"), last);
+    console.log(profile);
     await click("Save GM");
+    w.setContentSize(1440, 900);
     await ready();
     await load();
     await wait("!!document.querySelector('.gm-profile select')");
     const gm = await run("JSON.parse(localStorage.getItem('chayka.gm.v1')).profiles[0]");
     assert.equal(gm.name, "Taylor Morgan");
+    assert.equal(gm.nation, "USA");
     await click("New career");
     await click("Next");
     assert.doesNotMatch(await run("document.body.innerText"), /Create (a )?coach/i);
@@ -108,7 +139,7 @@ app
     assert.ok(!row.staff.some((s) => s.id === "you"));
     assert.equal(row.staff.filter((s) => s.role === "Head coach").length, 1);
     await load();
-    await wait("document.body.innerText.includes('GM Taylor Morgan')");
+    await wait("document.body.innerText.includes('GM Taylor Morgan \u00b7 United States')");
     const resume = async (name) => {
       await run(
         `[...document.querySelectorAll('li[data-club]')].find(l=>l.innerText.includes('${name}')).querySelector('button.primary').click()`,

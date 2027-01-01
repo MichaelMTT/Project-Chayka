@@ -714,7 +714,7 @@ export type League = {
   /** The user as a person, from coach.mts. Left out until they make one. */
   coach?: Coach;
   /** Local manager identity, independent of paid staff and simulation attributes. */
-  gm?: { id: string; name: string; age: number; look: Coach["look"] };
+  gm?: { id: string; name: string; nation?: string; age: number; look: Coach["look"] };
   config: Config;
   /** Where the roster came from */
   source: { kind: "original" | "import"; label: string; statement?: string };

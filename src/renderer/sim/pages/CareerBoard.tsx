@@ -1,3 +1,4 @@
+import { gmLabel } from "../franchise/managers.mts";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArrowLeft, ArrowUpRight, ChevronRight, History, Trophy } from "lucide-react";
 import {
@@ -509,7 +510,7 @@ export function CareerBoard({ entries, saved, onBack, onOpen, onForget, onReset 
                   <span>
                     <strong>{s.clubName}</strong>
                     {league?.gm ? (
-                      <span>GM · {league.gm.name}</span>
+                      <span>GM · {gmLabel(league.gm)}</span>
                     ) : (
                       league?.coach && <span>Legacy GM · {league.coach.name}</span>
                     )}
