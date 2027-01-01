@@ -1,3 +1,4 @@
+import { draftWatch } from "./draftWatch.mts";
 import { addDays, clubName, clubOf, daysBetween, money, parseMoney } from "./core.mts";
 import { regularOpener } from "./preseason.mts";
 import { seasonDates } from "./create.mts";
@@ -377,6 +378,23 @@ export function feed(l: League): Post[] {
     recordPosts(l, since, leagueFirsts, add);
     for (const first of leagueFirsts.values()) add(first);
   }
+  // A selection has to be on the public record first. No lottery or draft spoilers.
+  const draftDate = seasonDates(l.season).draft;
+  if (draftDate >= since && draftDate <= l.date)
+    for (const p of Object.values(l.players)) {
+      const text = draftWatch(l, p, draftDate);
+      if (text && p.drafted)
+        add({
+          id: "draft-watch-" + p.drafted.year + "-" + p.id,
+          who: scout,
+          clubs: [p.drafted.clubId],
+          date: draftDate,
+          weight: 9,
+          playerId: p.id,
+          about: { kind: "player", id: p.id, label: p.name },
+          text,
+        });
+    }
   moves(l, since, turnOn, add);
   talk(l, since, turnOn, add);
 

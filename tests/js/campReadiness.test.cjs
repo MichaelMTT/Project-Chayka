@@ -161,3 +161,26 @@ test("only eligible prospects with recent dated club scout looks receive a scout
   p.clubId = l.clubs.find((c) => c.id !== l.user).id;
   assert.equal(x.campReadiness(l, p.id).nextStep, null);
 });
+
+test("a future watchlist review uses the confirmed draft season without offering an NHL forecast", async () => {
+  const x = await load(),
+    l = fresh(x);
+  const p = Object.values(l.players).find((p) => p.status === "pool" && !p.real);
+  p.birth = "2010-03-01";
+  delete p.estimatedBirth;
+  l.scouting.list = [p.id];
+  const read = x.campReadiness(l, p.id);
+  assert.equal(read.window, "Uncertain");
+  assert.equal(read.confidence, null);
+  assert.equal(read.reviewOn, x.seasonDates(2026).camp);
+  assert.match(read.nextStep, /2028 draft/);
+  assert.deepEqual(x.campReadiness(JSON.parse(JSON.stringify(l)), p.id), read);
+  hideAbility(p);
+  assert.deepEqual(x.campReadiness(l, p.id), read);
+  p.estimatedBirth = true;
+  assert.equal(x.campReadiness(l, p.id).reviewOn, null);
+  delete p.estimatedBirth;
+  l.season = 2027;
+  l.date = "2027-10-07";
+  assert.equal(x.campReadiness(l, p.id).reviewOn, null);
+});
