@@ -112,3 +112,72 @@ test("the calendar plays it, and its games can be watched again", async () => {
     r = await x.engine().result(setup);
   await x.verify(x.archive(live, g, setup, [], r), x.engineFor);
 });
+test("A four-point World Juniors game makes one public story and leaves scouting and rights intact", async () => {
+  const x = await load(),
+    { openCohorts } = await import("../../src/renderer/sim/franchise/cohorts.mts");
+  const l = openCohorts(career(x, 17));
+  l.date = x.cupDays(l.season).group[0];
+  x.openCup(l);
+  const nation = Object.keys(l.cup.teams).find((n) =>
+    l.cup.teams[n].some((id) => l.players[id].position !== "G" && l.players[id].status === "pool"),
+  );
+  const id = l.cup.teams[nation].find(
+    (i) => l.players[i].position !== "G" && l.players[i].status === "pool",
+  );
+  const stable = (L) =>
+    JSON.stringify([
+      L.players[id].potential,
+      L.players[id].clubId,
+      L.players[id].drafted,
+      L.players[id].status,
+      L.rng,
+      L.serial,
+      L.scouting,
+    ]);
+  const before = stable(l),
+    n = l.news.length;
+  const games = l.cup.games.filter((g) => [g.home, g.away].includes(nation)).slice(0, 3);
+  for (const [i, g] of games.entries()) {
+    l.date = g.date;
+    const r = {
+      matchId: g.id,
+      score: nation === g.home ? [4, 0] : [0, 4],
+      finish: "REG",
+      final: { players: { [id]: { toi: 979.25, g: [1, 0, 2][i], a: [0, 0, 2][i] } } },
+    };
+    x.fileCup(l, g, r);
+    assert.equal(l.news.length, n + Number(i === 2));
+    assert.throws(() => x.fileCup(l, g, r), /already/);
+  }
+  const restored = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  assert.equal(stable(restored), before);
+  const story = restored.news[0];
+  assert.equal(story.playerId, id);
+  assert.equal(story.date, games[2].date);
+  assert.match(story.title, /World Juniors: .* puts up 4 points/);
+  assert.match(story.body, /2 G, 2 A in 16:20.*5 points in 3 games/);
+  assert.ok(
+    story.body.includes(
+      x.cupNations[games[2].home === nation ? games[2].away : games[2].home].name,
+    ),
+  );
+  assert.throws(
+    () =>
+      x.fileCup(
+        restored,
+        restored.cup.games.find((g) => g.id === games[2].id),
+        {},
+      ),
+    /already/,
+  );
+  assert.equal(restored.news.length, n + 1);
+  const { feed } = await import(sim + "franchise/social.mts");
+  const publicGame = (L) => feed(L).filter((post) => post.id === "wjc-" + games[2].id + "-" + id);
+  const saved = publicGame(restored);
+  assert.equal(saved.length, 1);
+  restored.news[0].body = "Private evaluation";
+  assert.deepEqual(publicGame(restored), saved);
+  assert.match(saved[0].text, /2 G and 2 A/);
+  assert.equal(saved[0].playerId, id);
+  assert.deepEqual(saved[0].about, { kind: "player", id, label: l.players[id].name });
+});
