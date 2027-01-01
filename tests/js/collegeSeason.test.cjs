@@ -255,9 +255,59 @@ test("D3 respects separate full coverage, records no backfill and stops at signi
     l.date = d;
     play(l);
   }
+  const {
+    prospectDevelopment,
+  } = require("../../src/renderer/sim/franchise/prospectDevelopment.mts");
+  const after = prospectDevelopment(l, p);
+  assert.notEqual(after.assignment?.league, third);
+  assert.equal(after.rows.find((row) => row.league === third)?.gp, saved[0][3].length);
+  assert.match(after.rateNote, /current league/);
+  assert.equal(after.change, null);
   assert.deepEqual(reload(l).players[p.id].appearances, saved);
   assert.equal(x.campusLine(l, p), undefined);
   assert.match(x.lastCollegeLine(l, p), /Simulated NCAA D3/);
   l.database = { "local-d1": "full" };
   assert.equal(x.lastCollegeLine(l, p), undefined);
+});
+
+test("development uses saved simulated college games without an external directory", () => {
+  const {
+    prospectDevelopment,
+  } = require("../../src/renderer/sim/franchise/prospectDevelopment.mts");
+  for (const league of ["NCAA", "NCAA D3"]) {
+    const l = setup(),
+      key = league === "NCAA" ? "local-d1" : "local-d3";
+    l.database = { [key]: "full" };
+    const { player: p, team } = x.collegeProspects(l, league)[0];
+    p.position = league === "NCAA" ? "LW" : "G";
+    const observe = x.backgroundRecorder();
+    for (const day of x.collegeDates(l.season, league)) {
+      l.date = day;
+      observe(l);
+    }
+    const actual = x.campusLine(l, p);
+    assert.ok(actual?.gp);
+    const loaded = reload(l),
+      q = loaded.players[p.id],
+      before = JSON.stringify(loaded);
+    const d = prospectDevelopment(loaded, q);
+    assert.equal(d.assignment?.club, team);
+    assert.equal(d.assignment?.league, league);
+    assert.equal(d.rows.length, 1);
+    assert.equal(d.rows[0].gp, actual.gp);
+    assert.equal(d.rows[0].minutes, null);
+    assert.equal(d.rows[0].points, q.position === "G" ? null : actual.g + actual.a);
+    assert.equal(d.rows[0].shots, q.position === "G" ? actual.sa : null);
+    assert.doesNotMatch(d.rateNote, /No regular-season/);
+    assert.equal(JSON.stringify(loaded), before);
+    loaded.database[key] = "results";
+    assert.deepEqual(prospectDevelopment(loaded, q).rows, []);
+    loaded.database[key] = "full";
+    q.collegePath.left = loaded.date;
+    assert.equal(prospectDevelopment(loaded, q).assignment, null);
+    assert.equal(prospectDevelopment(loaded, q).rows[0].gp, actual.gp);
+    // A legacy date-only stint cannot prove scoring.
+    q.appearances[0].length = 4;
+    assert.deepEqual(prospectDevelopment(loaded, q).rows, []);
+  }
 });
