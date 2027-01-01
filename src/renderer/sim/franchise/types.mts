@@ -335,6 +335,8 @@ export type Game = {
     goals: { player: string; clubId: string; period: number; clock: number; assists: string[] }[];
     stars: string[];
     byPeriod: [number[], number[]];
+    /** Verified senior first game, captured at filing before future trades. */
+    debut?: { playerId: string; clubId: string; seconds: number; points: number };
     /** Goalies of record, home first */
     goalies?: [string, string];
   };
