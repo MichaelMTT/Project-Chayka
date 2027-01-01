@@ -169,9 +169,43 @@ test("a no-game request cannot give repeat-observation credit to the first pro s
     assert.equal(x.reviewPro(repeated, p.id), repeated);
     repeated.date = x.addDays(l.date, 45);
     repeated.stats[p.id].gp++;
+    const unchanged = x.reviewPro(repeated, p.id);
+    assert.ok(view(unchanged).rows.every((r) => !r.label.startsWith("~")));
+    if (position === "G") repeated.stats[p.id].sa++;
+    else {
+      repeated.stats[p.id].sog++;
+      repeated.stats[p.id].fol++;
+    }
     const renewed = x.reviewPro(repeated, p.id);
     assert.equal(x.proReport(renewed, p.id).looks, 2);
     assert.ok(view(renewed).rows.every((r) => r.label.startsWith("~")));
     assert.equal(renewed.rng, l.rng);
   }
+});
+
+test("a prior shooting review cannot grant repeat credit on the first faceoff sample", async () => {
+  const { x, l, p, line, view } = await setup("C", 80);
+  const original = structuredClone(line);
+  Object.assign(line, { gp: 15, sog: 70, g: 7, fow: 0, fol: 0 });
+  const early = x.reviewPro(l, p.id);
+  assert.equal(view(early).rows[1].label, "?");
+  const next = x.checkLeague(JSON.parse(JSON.stringify(early)));
+  next.date = x.addDays(next.date, x.lookDays);
+  next.stats[p.id] = original;
+  const renewed = x.reviewPro(next, p.id);
+  assert.equal(x.proReport(renewed, p.id).looks, 2);
+  assert.match(view(renewed).rows[0].label, /^~/);
+  assert.match(view(renewed).rows[1].label, /^\d+\u2013\d+$/);
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(renewed)));
+  assert.deepEqual(view(saved), view(renewed));
+  const old = structuredClone(saved);
+  delete old.scouting.proSamples[p.id].repeated;
+  assert.ok(view(x.checkLeague(old)).rows.every((r) => !r.label.startsWith("~")));
+  const damaged = structuredClone(saved);
+  damaged.scouting.proSamples[p.id].repeated = ["saves"];
+  assert.throws(() => x.checkLeague(damaged), /sample/);
+  saved.date = x.addDays(saved.date, x.lookDays);
+  saved.stats[p.id].gp++;
+  saved.stats[p.id].fow++;
+  assert.ok(view(x.reviewPro(saved, p.id)).rows.every((r) => r.label.startsWith("~")));
 });
