@@ -15,7 +15,7 @@ import type { League, Position } from "./types.mts";
 import type { Entry } from "./hockeyWorld.mts";
 import { missing } from "./hockeyWorld.mts";
 import { loaded } from "./database.mts";
-import { clubNames, missingLeagues, verifiedName } from "./realLeagues.mts";
+import { fallbackClubs, missingLeagues, verifiedName } from "./realLeagues.mts";
 function division(rows: typeof D1, third: boolean): Entry {
   const schools = new Map<string, { id: string; name: string; art: string; players: number }>();
   for (const row of rows) {
@@ -130,7 +130,7 @@ export function supported(entries: Entry[]) {
 }
 function complete(e: Entry): Entry {
   if (e.kind !== "missing") return e;
-  const clubs = clubNames(e.name).map((name, i) => ({ id: e.id + "/" + i, name, players: [] }));
+  const clubs = fallbackClubs(e.name);
   return {
     ...e,
     kind: "local",
@@ -156,7 +156,11 @@ export function options(entries: Entry[], real?: boolean) {
 }
 export function directory(entries: Entry[], l: League): Entry[] {
   const projected = supported(entries)
-    .flatMap((e) => (e.kind === "missing" ? loaded([complete(e)], l) : [e]))
+    .flatMap((e) => {
+      if (e.kind === "missing") return loaded([complete(e)], l);
+      if (e.field?.partial && !e.trimmed && l.database) return loaded(options([e]), l);
+      return [e];
+    })
     .map((entry) => ({
       entry,
       field:

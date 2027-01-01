@@ -12,7 +12,7 @@ import { backgroundSeason } from "./backgroundRounds.mts";
 import { addDays, ageOf, ageOn, clubName, daysBetween } from "./core.mts";
 import { loaded } from "./database.mts";
 import { cupNations, cupTable } from "./cup.mts";
-import { markKey, missingLeagues, verifiedLeagues } from "./realLeagues.mts";
+import { markKey, missingLeagueId, missingLeagues, verifiedLeagues } from "./realLeagues.mts";
 import { standings } from "./records.mts";
 import type { League, Player, Position, WorldLine } from "./types.mts";
 import { eventMark, kindOf, unofficialIndex } from "./unofficial.mts";
@@ -223,7 +223,7 @@ const local = (w: BackgroundLeague, cities: Map<string, string>): Entry => {
       id: c.id,
       name: c.name,
       art: c.localName ?? c.name,
-      city: cities.get(c.id),
+      city: cities.get(c.localId ?? c.id),
       players: c.players.length,
     })),
     field: w,
@@ -250,7 +250,7 @@ const cup = (l: League): Entry => ({
 export const missing = (name: string): Entry => {
   const [group, country, level] = describe(name);
   return {
-    id: "missing:" + name,
+    id: missingLeagueId(name),
     name,
     kind: "missing",
     group,
@@ -271,7 +271,7 @@ function fields(l: Chooser, { tables, sports }: WorldData): BackgroundLeague[] {
     const list = unofficialIndex(tables).leagues;
     return sports && sports.edition === l.sportsEdition ? [...list, ...sports.fields] : list;
   }
-  const { leagues } = registry(tables);
+  const { leagues } = registry(tables, l.realCompetitions);
   return l.realCompetitions ? verifiedLeagues(leagues) : leagues;
 }
 /** Towns by the club ids of the index. Rows that only hold a text key say nothing. */

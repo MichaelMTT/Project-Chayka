@@ -2,7 +2,7 @@ import { campus } from "./collegePath.mts";
 import { destination } from "./draftEligibility.mts";
 import { photoKey, plain, artRows as rows, type Tables } from "./art.mts";
 import { eligibility } from "./worldEligibility.mts";
-import { verifiedName } from "./realLeagues.mts";
+import { partialDirectory, verifiedName } from "./realLeagues.mts";
 import { inWorld } from "./world.mts";
 import type { League, Player, Position } from "./types.mts";
 
@@ -36,12 +36,14 @@ export type BackgroundPerson = {
 };
 export type BackgroundClub = {
   localName?: string;
+  localId?: string;
   id: string;
   name: string;
   players: BackgroundPerson[];
 };
 export type BackgroundLeague = {
   simulatedGames?: number;
+  partial?: true;
   id: string;
   name: string;
   clubs: BackgroundClub[];
@@ -66,7 +68,7 @@ const compare = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.
 /** Read opt-in local metadata, never pictures, skill estimates, rights or contracts.
  * A source ID identifies one row only inside this folder. It is not a career player ID.
  */
-export function backgroundIndex(source: BackgroundSource, events?: string[]) {
+export function backgroundIndex(source: BackgroundSource, events?: string[], keepPartial = false) {
   const names = events ? [...labels, ...events] : labels;
   const allowed = new Map(names.map((label) => [plain(label), label]));
   const teams = rows(source.teams),
@@ -125,7 +127,8 @@ export function backgroundIndex(source: BackgroundSource, events?: string[]) {
     const league = leagues.get(plain(label));
     if (!league) continue;
     league.clubs = league.clubs.filter((c) => events || c.players.length).sort(compare);
-    if (league.clubs.length < 2 || league.clubs.length > 64) {
+    const minimum = keepPartial && partialDirectory(label) ? 1 : 2;
+    if (league.clubs.length < minimum || league.clubs.length > 64) {
       rejected += league.clubs.reduce((n, c) => n + c.players.length, 0);
       continue;
     }
@@ -181,11 +184,13 @@ export function eligibleBackground(l: Pick<League, "players">, league: Backgroun
 
 // The folder is static and local. Never write an international roster to a save.
 const cache = new WeakMap<BackgroundSource, ReturnType<typeof backgroundIndex>>();
-export function registry(source: BackgroundSource) {
-  let data = cache.get(source);
+const partialCache = new WeakMap<BackgroundSource, ReturnType<typeof backgroundIndex>>();
+export function registry(source: BackgroundSource, keepPartial = false) {
+  const selected = keepPartial ? partialCache : cache;
+  let data = selected.get(source);
   if (!data) {
-    data = backgroundIndex(source);
-    cache.set(source, data);
+    data = backgroundIndex(source, undefined, keepPartial);
+    selected.set(source, data);
   }
   return data;
 }
@@ -202,7 +207,7 @@ export function affiliation(l: League, p: Player, source?: BackgroundSource) {
     l.players[p.id] !== p
   )
     return;
-  const matches = registry(source).leagues.flatMap((w) =>
+  const matches = registry(source, l.realCompetitions).leagues.flatMap((w) =>
     w.clubs.flatMap((c) =>
       c.players
         .filter(
