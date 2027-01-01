@@ -22,6 +22,7 @@ import { learnTogether, serveSuspensions } from "./condition.mts";
 import {
   addDays,
   ageOn,
+  dollars,
   draftEntryStarts,
   ageOf,
   available,
@@ -154,7 +155,7 @@ export function blocker(l: League): { text: string; page: string } | null {
     return { text: "You have more than 50 contracts. Trade a player.", page: "Contracts" };
   if (l.config.nhlRules && l.phase === "Regular season" && cap.floorShortfall > 0)
     return {
-      text: "You are below the salary floor. Recall, sign or trade for a player.",
+      text: `You are ${dollars(cap.floorShortfall)} below the salary floor. Recall, sign or trade for a player.`,
       page: "Contracts",
     };
   if (!userGame(l)) return null;
