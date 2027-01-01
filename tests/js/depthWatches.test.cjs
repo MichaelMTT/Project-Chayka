@@ -24,6 +24,8 @@ const source = (teams, players) => ({
 const open = (l, data, name) => directory(catalogue(l, data), l).find((e) => e.name === name);
 const empty = source([], []);
 const fixtures = [
+  [false, "QMJHL", "Halifax Mooseheads", "2008-01-01"],
+  [true, "QMJHL", "Halifax Mooseheads", "2008-01-01"],
   [false, "USHL", "Chicago Steel", "2008-01-01"],
   [true, "USHL", "Chicago Steel", "2008-01-01"],
   [false, "Mestis", "Hermes", "1995-08-08"],
