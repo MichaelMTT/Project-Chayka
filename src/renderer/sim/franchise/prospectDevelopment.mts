@@ -1,4 +1,6 @@
-import { recordedLine } from "./appearances.mts";
+import { campus } from "./collegePath.mts";
+import { collegeFull } from "./collegeSeason.mts";
+import { recordedLine, validAppearances } from "./appearances.mts";
 import { addDays, ageOf, clubName, daysBetween, group, overall } from "./core.mts";
 import { eligibility } from "./worldEligibility.mts";
 import { backgroundSeason } from "./backgroundRounds.mts";
@@ -109,6 +111,43 @@ export function developmentSeasons(l: League, p: Player) {
       rows.push(seasonRow(league, s, p.position === "G"));
     }
   }
+  // A dated stint survives signing or a change of school. Never infer games
+  // from the current roster or treat a legacy date-only line as zero scoring.
+  if (p.collegePath && validAppearances(p.appearances, l.season, l.date)) {
+    const goalie = p.position === "G";
+    for (const [season, league, , days, box] of p.appearances ?? []) {
+      if (
+        (league !== "NCAA" && league !== "NCAA D3") ||
+        !collegeFull(l, league) ||
+        !box ||
+        box.length !== (goalie ? 5 : 2)
+      )
+        continue;
+      let row = rows.find((r) => r.season === season && r.league === league);
+      if (!row) {
+        row = {
+          season,
+          league,
+          gp: 0,
+          minutes: null,
+          points: goalie ? null : 0,
+          shots: goalie ? 0 : null,
+          against: goalie ? 0 : null,
+          rate: null,
+        };
+        rows.push(row);
+      }
+      row.gp += days.length;
+      if (box.length === 5) {
+        row.shots = (row.shots ?? 0) + box[2];
+        row.against = (row.against ?? 0) + box[3];
+        row.rate = row.shots ? 1 - row.against / row.shots : null;
+      } else {
+        row.points = (row.points ?? 0) + box[0] + box[1];
+        row.rate = row.points / row.gp;
+      }
+    }
+  }
   return rows.sort((a, b) => b.season - a.season);
 }
 export const developmentEligible = (l: League, p: Player) =>
@@ -133,16 +172,19 @@ export function prospectDevelopment(
   const age = p.estimatedBirth ? null : ageOf(l, p);
   const holder = rights ? l.clubs.find((c) => c.id === p.clubId) : undefined;
   const team = playingTeam(l, p),
-    listing = !team ? resolve(p) : null;
+    school = !team ? campus(l, p) : undefined,
+    listing = !team && !school ? resolve(p) : null;
   const assignment = team
     ? {
         club: (team.city + " " + team.nickname).trim(),
         league: p.status === "minors" ? "AHL" : "NHL",
         origin: "Career",
       }
-    : listing
-      ? { ...listing, origin: "Linked local listing" }
-      : null;
+    : school
+      ? { club: school.team, league: school.league, origin: "Simulated college" }
+      : listing
+        ? { ...listing, origin: "Linked local listing" }
+        : null;
   const rows = developmentSeasons(l, p);
   if (listing?.line?.gp) {
     const s = listing.line,
@@ -161,7 +203,10 @@ export function prospectDevelopment(
   }
   const current =
     rows.find((s) => s.season === l.season && s.league === assignment?.league) ??
-    rows.find((s) => s.season === l.season);
+    rows.find(
+      (s) =>
+        s.season === l.season && (!assignment || (s.league !== "NCAA" && s.league !== "NCAA D3")),
+    );
   const prior = rows.find((s) => s.season === l.season - 1 && s.league === current?.league);
   const enough = (s: DevelopmentSeason) =>
     s.rate != null && s.gp >= 10 && (!goalie || (s.shots ?? 0) >= 150);
@@ -260,7 +305,9 @@ export function prospectDevelopment(
           current!.league +
           " vs last season"
         : !current
-          ? "No regular-season games recorded this season."
+          ? assignment && rows.some((row) => row.season === l.season)
+            ? "No regular-season games recorded in the current league this season."
+            : "No regular-season games recorded this season."
           : !prior
             ? "No prior season at the same level."
             : "Each season needs 10 GP" +
