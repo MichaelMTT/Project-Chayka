@@ -1,6 +1,10 @@
+import { assignWatchRound, planWatchRound } from "../franchise/worldWatch.mts";
+import { rolling } from "../franchise/draftEligibility.mts";
+import { legacyClass, prospects } from "../franchise/scouting.mts";
+import { lookDays, newestView } from "../franchise/scoutViews.mts";
 import { WorldWatchlist } from "../ui/WorldWatch";
 import { useMemo } from "react";
-import { clubName, clubOf, shortDate } from "../franchise/core.mts";
+import { daysBetween, clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
 import { classText, classView } from "../franchise/draftClass.mts";
 import { nations } from "../franchise/names.mts";
@@ -203,11 +207,16 @@ export function Scouting({ l }: { l: League }) {
       {tab === "Scouts" && (
         <Grid cols="minmax(0,1.7fr) minmax(0,1fr)">
           <div className="fx-fill">
-            <p className="fx-muted">
-              Scouts make up to four visits a day. They finish an assignment's coverage first, then
-              revisit prospects with older reports. With nobody due, they help out everywhere. A
-              manual assignment, including Everywhere, revokes second-opinion permission.
-            </p>
+            {rolling(l) && !legacyClass(l) ? (
+              <ScoutBrief l={l} />
+            ) : (
+              <p className="fx-muted">
+                Scouts make up to four visits a day. They finish an assignment's coverage first,
+                then revisit prospects with older reports. With nobody due, they help out
+                everywhere. A manual assignment, including Everywhere, revokes second-opinion
+                permission.
+              </p>
+            )}
             <Table
               label="Scouts"
               rows={l.staff.filter((s) => s.clubId === l.user && s.role === "Scout")}
@@ -240,7 +249,15 @@ export function Scouting({ l }: { l: League }) {
                       hide
                       label={`Assignment for ${s.name}`}
                       value={l.scouting.assigned[s.id] ?? "Automatic"}
-                      list={["Automatic", "Everywhere", "Shortlist", ...nations]}
+                      list={[
+                        "Automatic",
+                        "Everywhere",
+                        "Shortlist",
+                        "Forwards",
+                        "Defence",
+                        "Goalies",
+                        ...nations,
+                      ]}
                       onChange={(w) =>
                         act((x) => assignScout(x, s.id, w === "Automatic" ? null : w))
                       }
@@ -354,6 +371,33 @@ export function UnsignedPicks({ l }: { l: League }) {
         <PicksHeld l={l} />
       </Panel>
     </Grid>
+  );
+}
+function ScoutBrief({ l }: { l: League }) {
+  const pool = prospects(l);
+  const dates = pool.map((p) => newestView(l.scouting.views?.[p.id]));
+  const seen = dates.filter(Boolean).length;
+  const due = dates.filter((d) => d && daysBetween(d, l.date) >= lookDays).length;
+  const dispatch = planWatchRound(l).length;
+  return (
+    <div className="fx-muted">
+      <strong>
+        Draft coverage · {seen} of {pool.length} seen · {due} due for another look
+      </strong>
+      <p>
+        Automatic routes balance regions and specialities. An assignment gets first priority each
+        day. The other visits cover the class, up to four per scout. Manual assignments cancel
+        delegated second opinions.
+      </p>
+      {dispatch > 0 && (
+        <button
+          title="Give each available scout one watchlist player for three days, using one daily visit."
+          onClick={() => act(assignWatchRound)}
+        >
+          Assign {dispatch} watchlist {dispatch === 1 ? "review" : "reviews"}
+        </button>
+      )}
+    </div>
   );
 }
 /** What the scouts know about the prospects of every nation */
