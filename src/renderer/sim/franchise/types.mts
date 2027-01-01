@@ -759,6 +759,12 @@ export type League = {
   pastOffers?: Record<string, PastOffer[]>;
   /** The user's trades, oldest first */
   pastTrades?: PastTrade[];
+  /** Private draft observations by club. Absent on pre-coverage careers. */
+  draftVisits?: {
+    year: number;
+    date: string;
+    clubs: Record<string, { cursor: number; players: Record<string, ScoutView> }>;
+  };
   scouting: {
     knowledge: Record<string, number>;
     assigned: Record<string, string>;

@@ -815,6 +815,7 @@ function openMarket(l: League) {
       p.status = "free";
     }
   afterDraft(l);
+  delete l.draftVisits;
   settlePicks(l);
   l.draft = null;
   clubsBuyOut(l);

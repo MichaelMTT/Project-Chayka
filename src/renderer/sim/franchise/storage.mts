@@ -533,6 +533,27 @@ export function checkLeague(v: unknown): League {
     )
       fail("A player's overlapping injuries are damaged.");
   }
+  const visits = l.draftVisits;
+  if (
+    visits !== undefined &&
+    (!isRecord(visits) ||
+      visits.year !== l.season + 1 ||
+      !validDate(visits.date) ||
+      visits.date > l.date ||
+      !isRecord(visits.clubs) ||
+      Object.entries(visits.clubs).some(
+        ([club, book]) =>
+          !l.clubs.some((c) => c.id === club) ||
+          !isRecord(book) ||
+          !Number.isSafeInteger(book.cursor) ||
+          book.cursor < 0 ||
+          !isRecord(book.players) ||
+          Object.entries(book.players).some(
+            ([id, view]) => !Object.hasOwn(l.players, id) || !validView(view, visits.date),
+          ),
+      ))
+  )
+    fail("A club draft report is damaged.");
   const { views, drafted, peaks, mocks, secondOpinionScout, secondOpinionActivity } = l.scouting;
   if (
     secondOpinionScout !== undefined &&

@@ -1,3 +1,4 @@
+import { observeDraft, draftOpinion, visitGain } from "./draftVisits.mts";
 import { availableAtDraft } from "./draftEligibility.mts";
 import { visitWorld } from "./worldWatch.mts";
 import { clubBoard, draftPriorities, needs, spotOf, type Need } from "./draftRoom.mts";
@@ -185,6 +186,7 @@ export function scoutSecondOpinions(l: League) {
 export function scoutDay(l: League) {
   const pool = prospects(l);
   const legacy = legacyClass(l);
+  if (!legacy && pool.length && !l.draft) observeDraft(l, pool);
   const open = (p: Player) => (l.scouting.knowledge[p.id] ?? 0) < DONE;
   const due = (p: Player) => {
     const last = newestView(l.scouting.views?.[p.id]);
@@ -192,7 +194,7 @@ export function scoutDay(l: League) {
   };
   const visit = (p: Player, s: Staff) => {
     const k = l.scouting.knowledge[p.id] ?? 0;
-    const coverage = clamp(k + (s.rating / 70) * 7 * (1 - k / 130), 0, 100);
+    const coverage = visitGain(k, s.rating);
     l.scouting.knowledge[p.id] = coverage;
     if (!legacy || p.worldOrigin || p.id.startsWith("cohort-"))
       watch(l, p, s.id, skillOf(l, s, [viewing(p)]), coverage);
@@ -380,7 +382,8 @@ function clubsChoice(l: League, turn: Turn, table: Map<string, Need[]> | null) {
   const priority = table ? draftPriorities(l, turn.clubId, table.get(turn.clubId)!) : null;
   const counts = { C: 0, W: 0, D: 0, G: 0 };
   for (const p of own) counts[group(p.position)]++;
-  const legacy = legacyClass(l);
+  const books = l.draftVisits?.year === l.season + 1 ? l.draftVisits.clubs : undefined;
+  const legacy = !books && legacyClass(l);
   const skill = sight(l, turn.clubId, cpuScouting.fallback);
   let best = pool[0],
     top = -1;
@@ -395,6 +398,13 @@ function clubsChoice(l: League, turn: Turn, table: Map<string, Need[]> | null) {
       peak = promise(p);
       now = quality(p);
       extra = (noise(p.id + turn.clubId, 7) - 0.5) * 8;
+    } else if (books) {
+      const opinion = draftOpinion(l, books[turn.clubId]?.players[p.id]);
+      if (priority) thin = priority(spotOf(p), opinion.confidence);
+      // All unseen players share a neutral fallback. Only position, need and
+      // the independent tie break can distinguish them until a visit.
+      peak = qualityOf(opinion.peak);
+      now = qualityOf(opinion.now);
     } else {
       const rating = skill(p);
       const view = estimate(l, p, `club:${turn.clubId}`, rating, cpuScouting.coverage, 1);
