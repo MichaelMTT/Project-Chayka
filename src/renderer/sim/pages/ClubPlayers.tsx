@@ -1,7 +1,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { isTryout, mainOf } from "../franchise/affiliate.mts";
 import { clubName, clubOf, money, roster, shortDate } from "../franchise/core.mts";
-import { payroll, tradeBlock } from "../franchise/market.mts";
+import { payroll, publicTradeBlock } from "../franchise/market.mts";
 import { recordText } from "../franchise/records.mts";
 import { rivalOf, rivalText, tradesWith } from "../franchise/rivals.mts";
 import { playerOf } from "../franchise/secondCareers.mts";
@@ -29,7 +29,7 @@ export function Players({ l }: { l: League }) {
     .filter((p) => !isTryout(p.id))
     .map((p) => ({ p, s: l.stats[p.id] }));
   type R = (typeof rows)[number];
-  const offered = useMemo(() => new Set(tradeBlock(main).map((x) => x.p.id)), [l]);
+  const offered = useMemo(() => new Set(publicTradeBlock(main).map((x) => x.p.id)), [l]);
   return (
     <div className="fx-fill">
       <div className="fx-champion fx-clubhead" style={{ "--spot": club.field } as CSSProperties}>
@@ -74,8 +74,8 @@ export function Players({ l }: { l: League }) {
           quick: [
             {
               key: "block",
-              name: "Available",
-              title: "The club would trade them",
+              name: "Possible targets",
+              title: "Possible targets based on public evidence",
               fits: (r) => offered.has(r.p.id),
             },
           ],

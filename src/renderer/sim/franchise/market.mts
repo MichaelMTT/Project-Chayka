@@ -1825,7 +1825,14 @@ export function swap(l: League, d: Deal) {
 }
 /** Only automatic listings and offers. A human can still ask about anyone. */
 function canShop(l: League, p: Player, recent: Set<string>, cap?: ReturnType<typeof payroll>) {
-  if (!availableForTrade(l, p)) return false;
+  return availableForTrade(l, p) && listingCooldownCleared(l, p, recent, cap);
+}
+function listingCooldownCleared(
+  l: League,
+  p: Player,
+  recent: Set<string>,
+  cap?: ReturnType<typeof payroll>,
+) {
   if (!recent.has(p.id) || p.request || !p.clubId || p.clubId === l.user) return true;
   const deadline = seasonDates(l.season).deadline;
   if (
@@ -2080,39 +2087,76 @@ export function clubsShop(l: League, tries: number, only?: string) {
   }
 }
 
-/** Players other clubs would listen to offers for, and why */
-export function tradeBlock(l: League): { p: Player; reason: string }[] {
+/** CPU listing membership controls rumor generation and the simulation calendar. */
+export function tradeBlock(l: League) {
+  return listings(l, false);
+}
+/** Possible targets inferred from announced usage, contract situation and public results. */
+export function publicTradeBlock(l: League) {
+  return listings(l, true);
+}
+function listings(l: League, projected: boolean): { p: Player; reason: string }[] {
   if (l.phase === "Playoffs") return [];
   const recent = recentlyTraded(l);
+  // Announced deployment, dated performance and contract control are public.
+  // The public list cannot be a probe into a club's private reserve price.
+  const estimates = new Map<string, number | null>();
+  const estimate = (p: Player) => {
+    if (!estimates.has(p.id)) estimates.set(p.id, proKnowledge(l, p, "")?.midpoint ?? null);
+    return estimates.get(p.id) ?? null;
+  };
+  const order = (a: { p: Player }, b: { p: Player }) =>
+    !projected
+      ? quality(b.p) - quality(a.p)
+      : (estimate(b.p) ?? -1) - (estimate(a.p) ?? -1) ||
+        hit(b.p) - hit(a.p) ||
+        a.p.id.localeCompare(b.p.id);
   if (l.config.nhlRules && l.config.clubIdentity) {
     return l.clubs
       .filter((c) => c.id !== l.user)
       .flatMap((c) => {
-        const own = roster(l, c.id).sort((a, b) => quality(b) - quality(a));
+        const own = roster(l, c.id);
+        if (!projected) own.sort((a, b) => quality(b) - quality(a));
+        const lines = projected ? c.lines : undefined;
+        const dressed = new Set(
+          lines ? [...lines.forwards.flat(), ...lines.defence.flat(), ...lines.goalies] : [],
+        );
+        const leading = new Set(
+          lines ? [...lines.forwards[0], ...lines.defence[0], lines.goalies[0]] : [],
+        );
         const cap = payroll(l, c.id);
         const candidates = own.flatMap((p) => {
-          if (!p.contract || !canShop(l, p, recent, cap)) return [];
+          if (!p.contract || !(projected ? listingCooldownCleared : canShop)(l, p, recent, cap))
+            return [];
           if (p.request) return [{ p, reason: "Asked for a trade", priority: 10 }];
+          const observed = projected ? estimate(p) : null;
+          const grade = !projected ? quality(p) : observed === null ? null : qualityOf(observed);
           if (
-            isStar(p) ||
+            (!projected && isStar(p)) ||
+            (observed !== null && observed >= 88) ||
+            (leading.has(p.id) && (observed === null || yearsLeft(p) > 1)) ||
             ageOf(l, p) < 25 ||
             p.contract.next ||
             !healthy(l, p) ||
             clauseStops(l, p, l.user) ||
-            quality(p) < rated.replacement
+            (grade !== null && grade < rated.replacement)
           )
             return [];
           const age = ageOf(l, p);
           const unit = (q: Player) =>
             q.position === "G" ? "G" : q.position.endsWith("D") ? "D" : "F";
-          const rank = own.filter((q) => unit(q) === unit(p)).indexOf(p);
-          const surplus = rank >= { G: 2, D: 6, F: 12 }[unit(p)];
+          const rank = projected ? -1 : own.filter((q) => unit(q) === unit(p)).indexOf(p);
+          const surplus = projected
+            ? !!lines && !dressed.has(p.id)
+            : rank >= { G: 2, D: 6, F: 12 }[unit(p)];
+
           const rental = yearsLeft(p) === 1 && !restricted(l, p);
           const costly =
             cap.space < l.config.cap * 0.035 &&
             hit(p) > l.config.cap * 0.025 &&
-            quality(p) < rated.leading &&
-            hit(p) > worth(quality(p), l.config) * 1.2;
+            grade !== null &&
+            grade < rated.leading &&
+            hit(p) > worth(grade, l.config) * 1.2;
           const priority =
             rental && c.plan === "Rebuilding"
               ? 4
@@ -2120,7 +2164,11 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
                 ? 3
                 : surplus
                   ? 2
-                  : rental && age >= 29 && c.plan === "Building" && quality(p) < rated.good
+                  : rental &&
+                      age >= 29 &&
+                      c.plan === "Building" &&
+                      grade !== null &&
+                      grade < rated.good
                     ? 1
                     : 0;
           if (!priority) return [];
@@ -2149,7 +2197,7 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
           .filter((v, i) => i < limit || !!v.p.request)
           .map(({ p, reason }) => ({ p, reason }));
       })
-      .sort((a, b) => quality(b.p) - quality(a.p));
+      .sort(order);
   }
   return Object.values(l.players)
     .filter(
@@ -2157,8 +2205,10 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
         p.status === "club" &&
         p.contract &&
         p.clubId !== l.user &&
-        canShop(l, p, recent) &&
-        quality(p) >= rated.useful,
+        (projected
+          ? listingCooldownCleared(l, p, recent) &&
+            (p.request || estimate(p) === null || qualityOf(estimate(p)!) >= rated.useful)
+          : canShop(l, p, recent) && quality(p) >= rated.useful),
     )
     .flatMap((p) => {
       const club = clubOf(l, p.clubId),
@@ -2167,12 +2217,14 @@ export function tradeBlock(l: League): { p: Player; reason: string }[] {
         ? "Asked for a trade"
         : club.plan === "Rebuilding" && age >= 28
           ? "The club is rebuilding"
-          : hit(p) > worth(quality(p), l.config) * 1.35 && hit(p) > l.config.cap * 0.02
+          : (!projected || estimate(p) !== null) &&
+              hit(p) > worth(projected ? qualityOf(estimate(p)!) : quality(p), l.config) * 1.35 &&
+              hit(p) > l.config.cap * 0.02
             ? "Paid above his level"
             : "";
       return reason ? [{ p, reason }] : [];
     })
-    .sort((a, b) => quality(b.p) - quality(a.p));
+    .sort(order);
 }
 export function toggleBlock(l: League, playerId: string): League {
   if (l.players[playerId]?.clubId !== l.user) throw Error("That player is not yours.");
