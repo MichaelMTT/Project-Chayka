@@ -1,0 +1,1 @@
+- Clubs base first-round trade comparisons on their own recorded scouting when the available class is covered. Unseen or incomplete fields use the existing slot economics without inferred player grades.

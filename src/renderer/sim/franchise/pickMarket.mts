@@ -1,24 +1,28 @@
 import { availableAtDraft } from "./draftEligibility.mts";
 import { clamp, clubOf, contractSeason } from "./core.mts";
 import { draftPriorities, needs, spotOf, type Spot } from "./draftRoom.mts";
-import { baseline } from "./scoutViews.mts";
+import { draftOpinion } from "./draftVisits.mts";
 import type { League, Pick, Deal } from "./types.mts";
 
 // An alternative to keeping an early first must cover the opportunity to choose.
 // Keep this separate from #198's neutral asset price and from compensation sheets.
 type Candidate = { grade: number; spot: Spot };
-function publicBoard(l: League): Candidate[] {
-  // Never substitute true class strength or the user's private reports.
-  if (l.scouting.views === undefined && Object.keys(l.scouting.knowledge).length) return [];
+function observedBoard(l: League, owner: string): Candidate[] {
+  const records =
+    l.draftVisits?.year === l.season + 1 ? l.draftVisits.clubs[owner]?.players : undefined;
+  if (!records) return [];
   const picked = new Set(l.draft?.made.map((m) => m.playerId));
   const board: Candidate[] = [];
   for (const p of Object.values(l.players)) {
     if (!availableAtDraft(l, p) || picked.has(p.id)) continue;
-    const { now, ceiling } = baseline(l, p);
+    // A partial field cannot map a report to a guaranteed pick number.
+    const record = records[p.id];
+    if (!record) return [];
+    const { now, peak } = draftOpinion(l, record);
     const spot = spotOf(p);
     board.push({
       spot,
-      grade: 0.19 * (now[0] + now[1]) + 0.31 * (ceiling[0] + ceiling[1]) - (spot === "G" ? 3 : 0),
+      grade: 0.38 * now + 0.62 * peak - (spot === "G" ? 3 : 0),
     });
   }
   return board.sort((a, b) => b.grade - a.grade || a.spot.localeCompare(b.spot));
@@ -27,11 +31,14 @@ function publicBoard(l: League): Candidate[] {
 // Reuse only inside a single counteroffer search. The league can mutate between calls.
 export function draftEvidence(l: League, owner: string) {
   let snapshot: { board: Candidate[]; priority: ReturnType<typeof draftPriorities> } | undefined;
-  return () =>
-    (snapshot ??= {
-      board: publicBoard(l),
-      priority: draftPriorities(l, owner, needs(l, "Media").get(owner)!),
+  return () => {
+    if (snapshot) return snapshot;
+    const board = observedBoard(l, owner);
+    return (snapshot = {
+      board,
+      priority: board.length ? draftPriorities(l, owner, needs(l, "Media").get(owner)!) : () => 0,
     });
+  };
 }
 export function firstRoundCost(
   l: League,
@@ -91,7 +98,7 @@ export function firstRoundCost(
         const alternative = board[index + 5];
         const back = board[index + fallback - slot];
         if (back && fallback > slot) {
-          // Wide public projections support a range of substitutes. Moving
+          // Similar club estimates support a range of substitutes. Moving
           // farther or leaving a position of need still carries a cost.
           const gap = target.grade - back.grade;
           const overlap = clamp(1 - gap / 3, 0, 1);
