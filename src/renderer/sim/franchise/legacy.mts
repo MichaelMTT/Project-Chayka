@@ -1,3 +1,4 @@
+import { viewerKnowledge, visibleOverall } from "./viewerKnowledge.mts";
 import { group, clubName, clubOf, logMove, overall, tell } from "./core.mts";
 import { qualityOf } from "../../engine/curve.mts";
 import { points } from "./records.mts";
@@ -207,7 +208,9 @@ export function rivalries(l: League): Rivalry[] {
 export const JUDGE_AFTER = 5;
 export type Redrafted = {
   p: Player;
-  best: number;
+  best: number | null;
+  current: number | null;
+  label: string;
   gp: number;
   points: number;
   w: number;
@@ -229,8 +232,25 @@ export function redraft(l: League, year: number): Redrafted[] {
         kept = p.totals?.regular,
         all = kept ? [...lines, kept] : lines,
         sum = (k: "gp" | "g" | "a" | "w") => all.reduce((n, s) => n + s[k], 0);
-      return { p, best: peak(p), gp: sum("gp"), points: sum("g") + sum("a"), w: sum("w") };
+      const retired = p.status === "retired";
+      const own = p.status === "club" && p.clubId === l.user && !!p.contract;
+      const report = retired || own ? null : viewerKnowledge(l, p);
+      const current = own ? overall(p) : report ? visibleOverall(l, p) : null;
+      return {
+        p,
+        best: retired || own ? peak(p) : null,
+        current,
+        label: retired ? "Retired" : (report?.label ?? String(current ?? "?")),
+        gp: sum("gp"),
+        points: sum("g") + sum("a"),
+        w: sum("w"),
+      };
     })
     .filter((r) => r.gp)
-    .sort((a, b) => b.best - a.best || b.gp - a.gp);
+    .sort(
+      (a, b) =>
+        (b.best ?? b.current ?? -1) - (a.best ?? a.current ?? -1) ||
+        b.gp - a.gp ||
+        a.p.drafted!.overall - b.p.drafted!.overall,
+    );
 }
