@@ -144,6 +144,9 @@ export function fileGame(
   injuryDate: (days: number, clubId: string | null) => string | { until: string; days: number },
   setup?: MatchSetup,
   exhibitionStats?: League["stats"],
+  otherLevel: Pick<League, "stats" | "playoffStats"> | undefined = l.level
+    ? undefined
+    : l.affiliate,
 ) {
   if (game.result) throw Error("This game already has a result.");
   if (r.matchId !== game.id) throw Error("That result belongs to another game.");
@@ -175,6 +178,29 @@ export function fileGame(
     if (!p || !s.toi) continue;
     const side = p.clubId === game.home ? 0 : 1;
     const line = (book[id] ??= blank(l.season, !!game.series, p.clubId ?? clubs[side]));
+    if (!exhibitionStats) {
+      const team = clubs[side];
+      const stints = (line.stints ??= []);
+      let current = stints.at(-1);
+      // An actual game at the other level separates two spells with the same club.
+      const returned =
+        current &&
+        [otherLevel?.stats[id], otherLevel?.playoffStats[id]].some(
+          (other) =>
+            other?.season === line.season && (other.stints?.at(-1)?.[2] ?? "") > current![2],
+        );
+      if (!current || current[0] !== team || returned) {
+        current = [team, game.date, game.date, 0, 0, 0, 0, 0, 0];
+        stints.push(current);
+      }
+      current[2] = game.date;
+      current[3]++;
+      current[4] += s.toi;
+      current[5] += s.g;
+      current[6] += s.a;
+      current[7] += s.sa;
+      current[8] += s.ga;
+    }
     addStats(line, s);
     line.gp++;
     // On every line of such a league, because a number one season lacks makes a career total unknown.

@@ -257,7 +257,7 @@ export function fileAffiliate(
     for (const { player } of r.injuries)
       if (l.players[player] && v.players[player])
         v.players[player].injury = l.players[player].injury;
-  fileGame(v, g, r, (days, clubId) => gameRecovery(l, clubId, days), setup);
+  fileGame(v, g, r, (days, clubId) => gameRecovery(l, clubId, days), setup, undefined, l);
   for (const book of [l.affiliate.stats, l.affiliate.playoffStats])
     for (const id of Object.keys(book)) if (isTryout(id)) delete book[id];
   if (setup) learnTogether(v, setup);

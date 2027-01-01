@@ -5,8 +5,9 @@ import type { CareerTotal, Player, SeasonLine } from "./types.mts";
  * reads them once a player is done, so only the sums are kept.
  */
 export function addLine(into: CareerTotal | undefined, line: SeasonLine): CareerTotal {
-  const { season, playoffs: _, clubId, ...stats } = line;
-  if (!into) return { ...stats, seasons: 1, first: season, last: season, clubs: [clubId] };
+  const { season, playoffs: _, clubId, stints, ...stats } = line;
+  const teams = stints?.length ? [...new Set(stints.map((row) => row[0]))] : [clubId];
+  if (!into) return { ...stats, seasons: 1, first: season, last: season, clubs: teams };
   const { seasons, first, last, clubs, ...sums } = into;
   const a = sums as Record<string, number | null | undefined>,
     b = stats as Record<string, number | null | undefined>;
@@ -23,7 +24,7 @@ export function addLine(into: CareerTotal | undefined, line: SeasonLine): Career
     seasons: seasons + 1,
     first: Math.min(first, season),
     last: Math.max(last, season),
-    clubs: clubs.includes(clubId) ? clubs : [...clubs, clubId],
+    clubs: [...new Set([...clubs, ...teams])],
   };
 }
 /** Replaces the season lines of a retired player by totals. Doing it again changes nothing. */

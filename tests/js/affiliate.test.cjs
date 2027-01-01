@@ -245,14 +245,31 @@ test("ten AHL games with a recall and a reassignment keep both statistics apart"
   Object.assign(l.players[spare.id], { status: "minors" });
   l = x.callUp(l, p.id);
   assert.ok(!x.roster(x.viewOf(l), l.user).some((q) => q.id === p.id));
+  const lines = x.autoLines(x.roster(l, l.user).filter((q) => x.available(l, q)));
+  const unit = p.position.endsWith("D") ? lines.defence : lines.forwards;
+  if (!unit.flat().includes(p.id)) {
+    const out = unit.at(-1)[0];
+    l = x.setLines(l, JSON.parse(JSON.stringify(lines, (_, v) => (v === out ? p.id : v))));
+  }
   const from = played(l);
   while (played(l) < from + 2) l = (await x.advance(l, x.quickEngine, "day")).league;
   assert.equal(l.affiliate.stats[p.id].gp, gp);
+  const first = copy(l.affiliate.stats[p.id].stints);
+  assert.equal(first[0][3], gp);
   l = x.sendDown(l, p.id);
   assert.equal(l.players[p.id].status, "minors");
   while (played(l) < from + 5) l = (await x.advance(l, x.quickEngine, "day")).league;
   assert.ok(played(l) >= 10);
   assert.ok(l.affiliate.stats[p.id].gp > gp);
+  const stints = l.affiliate.stats[p.id].stints;
+  assert.equal(
+    stints.reduce((n, r) => n + r[3], 0),
+    l.affiliate.stats[p.id].gp,
+  );
+  assert.ok(l.stats[p.id]?.gp);
+  assert.equal(stints.length, 2);
+  assert.deepEqual(stints[0], first[0]);
+  assert.ok(stints[1][1] > l.stats[p.id].stints[0][2]);
   assert.ok(x.checkLeague(copy(l)));
 });
 
