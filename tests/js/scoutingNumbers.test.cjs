@@ -198,3 +198,58 @@ test("a career without prospect leagues yet shows dashes", () => {
   const rows = table(x.draw(x.Scouting, { l }), "Prospects");
   assert.ok(rows.every((r) => r.GP === "—" && r.PTS === "—" && r.League));
 });
+test("Overview separates recorded tendencies, club skills and dated learning without leaking grades", () => {
+  const l = march();
+  const centers = Object.values(l.players).filter((p) => p.status === "club" && p.position === "C");
+  const own = centers.find((p) => p.clubId === l.user),
+    other = centers.find((p) => p.clubId !== l.user);
+  const render = (p) => x.draw(x.PlayerPage, { l, p });
+  const evidence = (p) => render(p).split('class="fx-evidence">')[1].split("</div>")[0];
+  for (const p of centers)
+    l.stats[p.id] = {
+      ...x.blank(l.season, false, p.clubId),
+      gp: 20,
+      toi: 18000,
+      attempts: 40,
+      passes: 560,
+    };
+  own.ratings.shooting = 85;
+  own.ratings.passing = 77;
+  assert.match(evidence(own), /Skill emphasis/);
+  l.stats[other.id].attempts = 150;
+  const view = evidence(other);
+  assert.match(view, /Shoot-first/);
+  assert.doesNotMatch(view, /Skill emphasis/);
+  other.ratings.shooting = 30;
+  other.ratings.passing = 98;
+  other.potential = 97;
+  assert.equal(evidence(other), view);
+  const goalie = Object.values(l.players).find((p) => p.status === "club" && p.position === "G");
+  assert.match(evidence(goalie), /Goalie style unavailable/);
+  const prospect = Object.values(l.players).find((p) => p.status === "pool");
+  prospect.estimatedBirth = true;
+  assert.match(render(prospect), /Born<\/dt><dd>Unknown/);
+  assert.match(evidence(prospect), /Intangibles.*Learning pace.*Unknown/);
+  l.scouting.knowledge[prospect.id] = 91;
+  x.watch(l, prospect, "regional", 82, 91);
+  assert.match(evidence(prospect), /scout report/);
+});
+test("progress alone cannot move a prospect's profile ring or reorder scouted neighbours", () => {
+  const l = march();
+  const [target, first, second, hidden] = x.prospects(l).slice(0, 4);
+  for (const p of [target, first, second]) {
+    l.scouting.knowledge[p.id] = 90;
+    x.watch(l, p, "scout", 71, 90);
+  }
+  l.scouting.knowledge[hidden.id] = 95;
+  const draw = (p) => x.draw(x.PlayerPage, { p, l });
+  const baseline = draw(target),
+    unknown = draw(hidden);
+  assert.ok(baseline.includes(first.name));
+  assert.ok(!baseline.includes(hidden.name));
+  assert.ok(unknown.includes("No comparison available"));
+  for (const key of Object.keys(hidden.ratings)) hidden.ratings[key] = 99;
+  hidden.potential = 99;
+  assert.equal(draw(hidden) === unknown, true, "unobserved player's own profile changed");
+  assert.equal(draw(target) === baseline, true, "unobserved rival moved ranked peers");
+});

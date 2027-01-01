@@ -1,3 +1,4 @@
+import { PlayerEvidence } from "../ui/PlayerEvidence";
 import { AttributeEstimates } from "../ui/AttributeEstimates";
 import { destination } from "../franchise/draftEligibility.mts";
 import { PlayerTransactions } from "./PlayerTransactions";
@@ -67,7 +68,61 @@ import { promiseState, promiseText } from "../franchise/promises.mts";
 import { expiring, Talks } from "./Contracts";
 import { Person, span, Team } from "../ui/bits";
 import { WorldProgress } from "../ui/WorldProgress";
-import { Peers } from "./ProspectBoard";
+import { useBoard } from "./ProspectBoard";
+import { ProspectCompare, type Row } from "./ProspectCompare";
+import { savedOpinion } from "../franchise/viewerKnowledge.mts";
+import { learningEvidence } from "../franchise/learningEvidence.mts";
+import { boardScore } from "../franchise/scouting.mts";
+import { evenly } from "../franchise/scoutViews.mts";
+
+// Never let an unseen neighbour change an observed player's rank on the profile.
+// Keep shortlist and compare callbacks bound to the actual career and board rows.
+function profileReport(l: League, p: Player) {
+  const observation = savedOpinion(l, p.id);
+  if (!observation) return null;
+  const { v, coverage } = observation;
+  const learns = learningEvidence(l, p.id)?.pace?.label ?? null;
+  return { ...v, known: Math.round(coverage), learns, rank: boardScore(...v.estimate, learns) };
+}
+function ProfilePeers({ l, p }: { l: League; p: Player }) {
+  const { board, listButton, compareButton } = useBoard(l);
+  const actions = (r: Row) => (
+    <span className="fx-move">
+      {listButton(r)}
+      {compareButton(r)}
+    </span>
+  );
+  const original = new Map(board.map((r) => [r.p.id, r]));
+  const ranked = board
+    .flatMap((row) => {
+      const r = profileReport(l, row.p);
+      return r && !row.p.estimatedBirth ? [{ ...row, r }] : [];
+    })
+    .sort((a, b) => b.r.rank - a.r.rank || evenly(a.p.id, b.p.id))
+    .map((row, i) => ({ ...row, rank: i + 1 }));
+  const at = ranked.findIndex((row) => row.p.id === p.id);
+  if (at < 0 || ranked.length < 2) {
+    const row = original.get(p.id);
+    return (
+      <>
+        <p className="fx-muted">
+          {at < 0
+            ? "No comparison available for this player."
+            : "Another dated report is needed for comparison."}
+        </p>
+        {row && actions(row)}
+      </>
+    );
+  }
+  const start = Math.max(0, Math.min(at - 1, ranked.length - 3));
+  return (
+    <ProspectCompare
+      l={l}
+      rows={ranked.slice(start, start + 3)}
+      actions={(r) => actions(original.get(r.p.id)!)}
+    />
+  );
+}
 import { recallKey } from "./RecallAdvice";
 import { affiliateView } from "../franchise/affiliate.mts";
 import "./PlayerAbilities.css";
@@ -87,7 +142,13 @@ export function PlayerPage({
 }) {
   const club = p.clubId ? clubOf(l, p.clubId) : null;
   const pool = p.status === "pool";
-  const { seen, now, ceiling, peak, confidence, rights } = known(l, p);
+  const existing = pool ? null : known(l, p);
+  const seen = pool ? profileReport(l, p) : null;
+  const now = existing?.now ?? (seen ? span(seen.now) : "?"),
+    ceiling = existing?.ceiling ?? (seen ? span(seen.ceiling) : "?"),
+    peak = existing?.peak,
+    confidence = existing ? existing.confidence : (seen?.confidence ?? "Unknown"),
+    rights = existing?.rights;
   const drafted = p.drafted?.clubId === l.user ? l.scouting.drafted?.[p.id] : undefined;
   const mine = p.clubId === l.user;
   const offers = (mine || seekingNhl(p)) && !pool;
@@ -179,7 +240,12 @@ export function PlayerPage({
   const plays = currentTeam(l, p);
   const location = destination(l, p);
   const bio: [string, ReactNode][] = [
-    ["Born", `${shortDate(p.birth)} ${p.birth.slice(0, 4)}, age ${ageOf(l, p)}`],
+    [
+      "Born",
+      p.estimatedBirth
+        ? "Unknown"
+        : `${shortDate(p.birth)} ${p.birth.slice(0, 4)}, age ${ageOf(l, p)}`,
+    ],
     [
       "Nation",
       <>
@@ -300,7 +366,7 @@ export function PlayerPage({
   if (letter)
     facts.unshift([
       letter === "C" ? "Captain" : "Alternate captain",
-      `${rights ? "Named by club" : leadership(l, p).word + " leader"}${letter === "C" && club?.leaders?.since ? `, since ${shortDate(club.leaders.since)} ${club.leaders.since.slice(0, 4)}` : ""}`,
+      `${!mine || rights ? "Named by club" : leadership(l, p).word + " leader"}${letter === "C" && club?.leaders?.since ? `, since ${shortDate(club.leaders.since)} ${club.leaders.since.slice(0, 4)}` : ""}`,
     ]);
   const rumor = rumorOf(l, p);
   if (rumor && !p.request)
@@ -473,7 +539,10 @@ export function PlayerPage({
           {rights ? (
             <Ring value={0} text={now} label="Estimate" />
           ) : (
-            <Ring value={seen ? (seen.now[0] + seen.now[1]) / 2 : overall(p)} text={now} />
+            <Ring
+              value={seen ? (seen.now[0] + seen.now[1]) / 2 : pool ? 0 : overall(p)}
+              text={now}
+            />
           )}
         </div>
         <dl className="fx-card-facts">
@@ -574,11 +643,12 @@ export function PlayerPage({
                     </div>
                   ))}
                 </dl>
+                {!pool && <PlayerEvidence l={l} p={p} />}
               </Panel>
             )}
             {view === "Overview" && (
               <Panel
-                title={pool ? "Beside the prospects ranked around them" : "Ratings"}
+                title={pool ? "Prospect profile and scouted peers" : "Ratings"}
                 className={pool ? undefined : goalie ? undefined : "fx-ratingbox fx-double"}
               >
                 {rights ? (
@@ -588,7 +658,10 @@ export function PlayerPage({
                     <AttributeEstimates l={l} p={p} />
                   )
                 ) : pool ? (
-                  <Peers l={l} p={p} />
+                  <>
+                    <PlayerEvidence l={l} p={p} />
+                    <ProfilePeers l={l} p={p} />
+                  </>
                 ) : (
                   <div className="fx-ratings">
                     {!goalie && <Radar p={p} />}

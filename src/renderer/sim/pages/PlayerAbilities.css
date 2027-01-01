@@ -75,3 +75,17 @@
     gap: 0.3rem 0.9rem;
   }
 }
+
+.fx-playerpage .fx-evidence {
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.fx-playerpage .fx-evidence h3 {
+  margin: 0.65rem 0 0.25rem;
+  border-top: 1px solid currentColor;
+  padding-top: 0.45rem;
+  font-size: 1rem;
+}
+.fx-playerpage .fx-evidence p {
+  margin: 0.2rem 0;
+}
