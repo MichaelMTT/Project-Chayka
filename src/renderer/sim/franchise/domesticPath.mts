@@ -11,21 +11,84 @@ export type DomesticPath = Readonly<{ association: string; junior: Team; senior:
 // this verified season's framework for simulated registration.
 // https://swehockey.se/media/i4rjtabl/taevlingsbestaemmelser-2026-2027-1.pdf#page=20 §§4:1–4:5
 // https://swehockey.se/media/bxbpbvqe/sb-2026-2027-260922.pdf#page=21
+// These are explicit SIF association links. The optional senior label is the
+// exact game catalogue key. Never match a senior side by a name prefix.
+function swedishClub(
+  association: string,
+  league: "SHL" | "HockeyAllsvenskan",
+  team = association,
+): DomesticPath {
+  return {
+    association,
+    junior: { league: swedenU20, team: association + " U20" },
+    senior: { league, team },
+  };
+}
+
 const paths: readonly DomesticPath[] = [
+  // https://stats.swehockey.se/District/Stockholm/AIK/ScheduleAndResults/Overview/20963
+  // https://stats.swehockey.se/District/Stockholm/AIK/ScheduleAndResults/Overview/20962
+  swedishClub("AIK", "HockeyAllsvenskan"),
+  // https://stats.swehockey.se/District/Gastrikland/BrynasIF/ScheduleAndResults/Overview/20963
+  // https://stats.swehockey.se/District/Gastrikland/BrynasIF/ScheduleAndResults/Overview/20961
+  swedishClub("Brynäs IF", "SHL"),
+  // https://stats.swehockey.se/District/Stockholm/DjurgardensIF/ScheduleAndResults/Overview/20963
+  // https://stats.swehockey.se/District/Stockholm/DjurgardensIF/ScheduleAndResults/Overview/20961
+  swedishClub("Djurgårdens IF", "SHL"),
+  // https://stats.swehockey.se/District/Vasterbotten/IFBjorkloven/ScheduleAndResults/Overview/20963
+  // https://stats.swehockey.se/District/Vasterbotten/IFBjorkloven/ScheduleAndResults/Overview/20961
+  swedishClub("IF Björklöven", "SHL"),
+  // https://stats.swehockey.se/District/Dalarna/LeksandsIF/ScheduleAndResults/Overview/20963
+  // https://stats.swehockey.se/District/Dalarna/LeksandsIF/ScheduleAndResults/Overview/20962
+  swedishClub("Leksands IF", "HockeyAllsvenskan", "Leksand"),
+  // https://stats.swehockey.se/District/Norrbotten/LuleaHF/ScheduleAndResults/Overview/20963
+  // https://stats.swehockey.se/District/Norrbotten/LuleaHF/ScheduleAndResults/Overview/20961
+  swedishClub("Luleå HF", "SHL"),
   // https://stats.swehockey.se/District/Angermanland/MoDoHockey/ScheduleAndResults/Overview/20963
   // https://stats.swehockey.se/District/Angermanland/MoDoHockey/ScheduleAndResults/Overview/20962
-  {
-    association: "MoDo Hockey",
-    junior: { league: swedenU20, team: "MoDo Hockey U20" },
-    senior: { league: "HockeyAllsvenskan", team: "MoDo" },
-  },
+  swedishClub("MoDo Hockey", "HockeyAllsvenskan", "MoDo"),
+  // https://stats.swehockey.se/District/Dalarna/MoraIK/ScheduleAndResults/Overview/20963
+  // https://stats.swehockey.se/District/Dalarna/MoraIK/ScheduleAndResults/Overview/20962
+  swedishClub("Mora IK", "HockeyAllsvenskan", "Mora"),
+  // https://stats.swehockey.se/District/Vasterbotten/SkellefteaAIK/ScheduleAndResults/Overview/20963
+  // https://stats.swehockey.se/District/Vasterbotten/SkellefteaAIK/ScheduleAndResults/Overview/20961
+  swedishClub("Skellefteå AIK", "SHL"),
   // https://stats.swehockey.se/District/Medelpad/TimraIK/ScheduleAndResults/Overview/20963
   // https://stats.swehockey.se/District/Medelpad/TimraIK/ScheduleAndResults/Overview/20961
-  {
-    association: "Timrå IK",
-    junior: { league: swedenU20, team: "Timrå IK U20" },
-    senior: { league: "SHL", team: "Timrå IK" },
-  },
+  swedishClub("Timrå IK", "SHL"),
+  // https://stats.swehockey.se/District/Varmland/BoforsIKKarlskoga/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Varmland/BoforsIKKarlskoga/ScheduleAndResults/Overview/20962
+  swedishClub("BIK Karlskoga", "HockeyAllsvenskan"),
+  // https://stats.swehockey.se/District/Varmland/FarjestadBK/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Varmland/FarjestadBK/ScheduleAndResults/Overview/20961
+  swedishClub("Färjestad BK", "SHL"),
+  // https://stats.swehockey.se/District/Goteborg/FrolundaHC/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Goteborg/FrolundaHC/ScheduleAndResults/Overview/20961
+  swedishClub("Frölunda HC", "SHL"),
+  // https://stats.swehockey.se/District/Smaland/HV71/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Smaland/HV71/ScheduleAndResults/Overview/20961
+  swedishClub("HV 71", "SHL", "HV71"),
+  // https://stats.swehockey.se/District/Skane/IFMalmoRedhawks/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Skane/IFMalmoRedhawks/ScheduleAndResults/Overview/20961
+  swedishClub("IF Malmö Redhawks", "SHL"),
+  // https://stats.swehockey.se/District/Ostergotland/LinkopingHC/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Ostergotland/LinkopingHC/ScheduleAndResults/Overview/20961
+  swedishClub("Linköping HC", "SHL"),
+  // https://stats.swehockey.se/District/Orebro/OrebroHK/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Orebro/OrebroHK/ScheduleAndResults/Overview/20961
+  swedishClub("Örebro HK", "SHL"),
+  // https://stats.swehockey.se/District/Skane/RogleBK/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Skane/RogleBK/ScheduleAndResults/Overview/20961
+  swedishClub("Rögle BK", "SHL"),
+  // https://stats.swehockey.se/District/Sodermanland/SodertaljeSK/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Sodermanland/SodertaljeSK/ScheduleAndResults/Overview/20962
+  swedishClub("Södertälje SK", "HockeyAllsvenskan", "Södertälje"),
+  // https://stats.swehockey.se/District/Vastmanland/Vasteras/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Vastmanland/Vasteras/ScheduleAndResults/Overview/20962
+  swedishClub("Västerås IK", "HockeyAllsvenskan", "Västerås"),
+  // https://stats.swehockey.se/District/Smaland/VaxjoLakersHC/ScheduleAndResults/Overview/20964
+  // https://stats.swehockey.se/District/Smaland/VaxjoLakersHC/ScheduleAndResults/Overview/20961
+  swedishClub("Växjö Lakers HC", "SHL"),
 ];
 const supportedSeason = (season: number) =>
   Number.isSafeInteger(season) && season >= 2026 && season < 9999;

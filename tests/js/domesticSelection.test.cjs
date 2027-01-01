@@ -18,14 +18,14 @@ const junior = missingLeagueId(swedenU20),
   senior = missingLeagueId("HockeyAllsvenskan");
 const id = "cohort-2028-164z3sh";
 const reload = (l) => checkLeague(JSON.parse(JSON.stringify(l)));
-function fresh() {
+function fresh(seed = 27998) {
   const l = openCohorts(
     createLeague({
       ...defaultConfig(),
       clubs: 8,
       playoffClubs: 4,
       games: 28,
-      seed: 27998,
+      seed,
       nhlRules: false,
     }),
   );
@@ -155,4 +155,92 @@ test("the junior cohort can stay until 19 and then needs actual senior use to co
   assert.equal(destination(l, p).team, "MoDo");
   p.contract = {};
   assert.equal(destination(l, p), undefined);
+});
+
+test("the 24 Swedish junior clubs use only the 21 catalogued senior associations", () => {
+  const { clubNames } = load("realLeagues");
+  const { pathFor } = load("domesticPath");
+  const { registerJunior, reviewCover } = load("domesticSelection");
+  const l = fresh();
+  const shl = missingLeagueId("SHL");
+  l.database[shl] = "full";
+  const fields = new Map([
+    [swedenU20, junior],
+    ["SHL", shl],
+    ["HockeyAllsvenskan", senior],
+  ]);
+  const waiting = [],
+    selected = new Map();
+  const clubs = clubNames(swedenU20);
+  assert.equal(clubs.length, 24);
+  l.date = "2026-11-01";
+  for (const [i, team] of clubs.entries()) {
+    const p = structuredClone(l.players[id]);
+    p.id = "cohort-2028-club" + i;
+    p.name = "Fixture " + i;
+    l.players[p.id] = p;
+    p.appearances = [[2026, swedenU20, team, [65, 69, 73, 77, 81, 85, 89, 93], [3, 4]]];
+    registerJunior(l, p, swedenU20, team, fields);
+    const path = pathFor(swedenU20, team, l.season);
+    if (!path) {
+      waiting.push(team);
+      assert.equal(p.domestic, undefined);
+      continue;
+    }
+    assert.ok(clubNames(path.senior.league).includes(path.senior.team));
+    assert.equal(path.junior.team, path.association + " U20");
+    assert.equal(destination(l, p).team, team);
+    selected.set(p.id, path);
+  }
+  assert.deepEqual(waiting.sort(), ["Huddinge IK U20", "Sollentuna HC U20", "Tingsryds AIF U20"]);
+  const targets = [...selected.values()].map((r) => r.senior);
+  assert.equal(new Set(targets.map((r) => r.team)).size, 21);
+  assert.equal(targets.filter((r) => r.league === "SHL").length, 14);
+  assert.equal(targets.filter((r) => r.league === "HockeyAllsvenskan").length, 7);
+  reviewCover(l, new Map());
+  l.date = "2026-11-02";
+  const saved = reload(l);
+  const check = (key) => {
+    const entries = directory(catalogue(saved), saved);
+    const links = entries.flatMap(
+      (e) =>
+        e.field?.clubs.flatMap((c) =>
+          c.players
+            .filter((r) => selected.has(r.link?.player))
+            .map((r) => [r.link.player, { league: e.name, team: c.name }]),
+        ) ?? [],
+    );
+    assert.equal(links.length, selected.size);
+    const byId = new Map(links);
+    for (const [pid, path] of selected) {
+      const p = saved.players[pid];
+      assert.deepEqual(byId.get(pid), path[key]);
+      assert.deepEqual(destination(saved, p), path[key]);
+      assert.equal(p.status, "pool");
+      assert.ok(!p.clubId && !p.contract && !p.drafted);
+    }
+  };
+  check("senior");
+  saved.date = "2026-11-23";
+  check("junior");
+});
+
+test("Brynäs selects one generated skater for SHL cover only in Full and returns the same identity", () => {
+  const pid = "cohort-2028-13x2a8p",
+    shl = missingLeagueId("SHL");
+  for (const mode of ["full", "results", "off"]) {
+    const l = fresh(385);
+    l.database = { [junior]: "full", ...(mode !== "off" && { [shl]: mode }) };
+    play(l, "2026-11-22");
+    const saved = reload(l),
+      p = saved.players[pid];
+    assert.equal(destination(saved, p).team, mode === "full" ? "Brynäs IF" : "Brynäs IF U20");
+    const seniorLine = developmentSeasons(saved, p).find((r) => r.league === "SHL");
+    assert.equal(seniorLine?.gp, mode === "full" ? 3 : undefined);
+    play(saved, "2026-11-23");
+    assert.equal(destination(saved, p).team, "Brynäs IF U20");
+    const days = p.appearances.flatMap((a) => a[3]);
+    assert.equal(days.length, new Set(days).size);
+    assert.ok(!p.clubId && !p.contract && !p.drafted);
+  }
 });

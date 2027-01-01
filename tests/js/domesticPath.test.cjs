@@ -28,7 +28,7 @@ function sample(p, points, { path = modo, games = 8, year = season } = {}) {
   return p;
 }
 
-test("Only the two evidenced same-association pathways repeat from the 2026–27 simulation", () => {
+test("The original same-club pathways repeat from the 2026–27 simulation", () => {
   assert.deepEqual(modo, {
     association: "MoDo Hockey",
     junior: { league: swedenU20, team: "MoDo Hockey U20" },
@@ -43,7 +43,7 @@ test("Only the two evidenced same-association pathways repeat from the 2026–27
   for (const [league, team, year] of [
     [swedenU20, modo.junior.team, 2025],
     [swedenU20, modo.junior.team, 2026.5],
-    [swedenU20, "Brynäs IF U20", 2026],
+    [swedenU20, "Huddinge IK U20", 2026],
     [swedenU20, "MoDo U20", 2026],
     ["SHL", timra.junior.team, 2026],
   ])
