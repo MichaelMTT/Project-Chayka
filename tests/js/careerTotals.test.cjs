@@ -150,3 +150,24 @@ test("training camp files the last season first, then keeps only totals", async 
     if (q.status === "retired") assert.ok(!q.career.length && !q.minors && q.totals, q.id);
   assert.ok(Object.values(l.players).some((q) => q.status !== "retired" && q.career.length));
 });
+
+test("an affiliate-only retirement preserves both AHL totals and no NHL games through reload", async () => {
+  const x = await load(),
+    l = small(x);
+  const { retire } = await import(f + "clubs.mts");
+  const p = Object.values(l.players).find((q) => q.status === "free" && !q.career.length);
+  p.minors = [
+    line(x, 2025, false, l.user, { gp: 24, g: 4 }),
+    line(x, 2025, true, l.user, { gp: 3, g: 1 }),
+  ];
+  retire(l, p);
+  assert.equal(l.players[p.id]?.status, "retired");
+  x.keepTotals(p);
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(l))).players[p.id];
+  x.keepTotals(saved);
+  assert.equal(saved.totals.affiliate.gp, 24);
+  assert.equal(saved.totals.affiliatePlayoffs.gp, 3);
+  assert.equal(saved.totals.regular, undefined);
+  assert.equal(saved.totals.playoffs, undefined);
+  assert.equal(saved.minors, undefined);
+});

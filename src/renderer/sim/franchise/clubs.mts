@@ -107,7 +107,7 @@ export function retire(l: League, p: Player, linked = draftReceiptPlayers(l)) {
         bench,
         bench.lineLocks.filter((x) => x.playerId !== p.id),
       );
-  if (p.career.length || l.stats[p.id] || linked.has(p.id))
+  if (p.career.length || p.minors?.some((s) => s.gp > 0) || l.stats[p.id] || linked.has(p.id))
     Object.assign(p, { status: "retired", clubId: null, contract: null });
   else delete l.players[p.id];
 }
