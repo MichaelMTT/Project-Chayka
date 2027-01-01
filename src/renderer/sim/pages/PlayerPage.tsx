@@ -540,6 +540,7 @@ export function PlayerPage({
             <Ring value={0} text={now} label="Estimate" />
           ) : (
             <Ring
+              label={pool ? "Estimate" : "Overall"}
               value={seen ? (seen.now[0] + seen.now[1]) / 2 : pool ? 0 : overall(p)}
               text={now}
             />

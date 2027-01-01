@@ -1,3 +1,4 @@
+import { Interview } from "./Interview";
 import type { League, Player } from "../franchise/types.mts";
 import { playerPlayStyle, recordedActionStyles } from "../franchise/playerPlayStyle.mts";
 import { learningEvidence } from "../franchise/learningEvidence.mts";
@@ -96,6 +97,7 @@ export function PlayerEvidence({ l, p }: { l: League; p: Player }) {
           Training at {positionPractice.slot} · {positionPractice.games} qualifying games
         </p>
       )}
+      <Interview key={p.id} l={l} p={p} />
     </div>
   );
 }

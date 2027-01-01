@@ -89,3 +89,14 @@
 .fx-playerpage .fx-evidence p {
   margin: 0.2rem 0;
 }
+
+.fx-playerpage .fx-interview label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+.fx-playerpage .fx-interview button {
+  margin: 0.3rem 0;
+}
