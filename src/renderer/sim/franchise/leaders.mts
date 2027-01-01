@@ -66,10 +66,18 @@ const ranked = (l: League, clubId: string | null) =>
 export const canLead = (p: Player | undefined, clubId: string) =>
   !!p && p.clubId === clubId && p.status === "club" && p.position !== "G";
 
+/** Keep the vacancy for the regular weekly replacement process, even if
+ * the player returns before Monday. Placing him on waivers is not an exit. */
+export function interruptLetter(l: League, p: Player) {
+  if (!p.clubId) return;
+  const leaders = clubOf(l, p.clubId).leaders;
+  if (leaders && (leaders.captain === p.id || leaders.alternates.includes(p.id)))
+    (leaders.tenure ??= {})[p.id] = null;
+}
 export type Letters = { captain: string | null; alternates: string[] };
 /** Who wears a letter today. Someone who left or was sent down does not. */
 export function leadersOf(l: League, club: Club): Letters {
-  const on = (id: string) => canLead(l.players[id], club.id);
+  const on = (id: string) => club.leaders?.tenure?.[id] !== null && canLead(l.players[id], club.id);
   const { captain, alternates = [] } = club.leaders ?? {};
   return {
     captain: captain && on(captain) ? captain : null,
@@ -79,6 +87,7 @@ export function leadersOf(l: League, club: Club): Letters {
 export function letterOf(l: League, p: Player): "C" | "A" | null {
   if (!p.clubId || p.status !== "club") return null;
   const { leaders } = clubOf(l, p.clubId);
+  if (leaders?.tenure?.[p.id] === null) return null;
   return leaders?.captain === p.id ? "C" : leaders?.alternates.includes(p.id) ? "A" : null;
 }
 /** Whom the staff would name, keeping the letters that are worn */
@@ -180,7 +189,10 @@ export function nameCaptain(l: League, id: string | null): League {
     throw Error("Take an A away first or promote an alternate.");
   const tenure = currentTenure(n, club);
   if (before && leaders.since !== n.date) (leaders.lost ??= {})[before] = n.date;
-  if (id) delete leaders.lost?.[id];
+  if (id) {
+    delete leaders.lost?.[id];
+    delete leaders.tenure?.[id];
+  }
   leaders.captain = id;
   leaders.since = n.date;
   leaders.alternates = leadersOf(n, club).alternates.filter((x) => x !== id);
@@ -200,10 +212,18 @@ export function toggleAlternate(l: League, id: string): League {
         : "You have two alternates. Take one A away first.",
     );
   const tenure = currentTenure(n, club);
+  const inactive =
+    leaders.captain && leaders.tenure?.[leaders.captain] === null ? leaders.captain : null;
+  if (inactive === id) {
+    delete leaders.captain;
+    delete leaders.since;
+  }
+  delete leaders.tenure?.[id];
   leaders.alternates = alternates.includes(id)
     ? alternates.filter((x) => x !== id)
     : [...alternates, id];
   keepTenure(n, club, tenure);
+  if (inactive && inactive !== id) (leaders.tenure ??= {})[inactive] = null;
   return n;
 }
 /** Gives out the letters nobody wears, as the staff would. */
@@ -212,6 +232,7 @@ export function nameSuggested(l: League): League {
   const before = leadersOf(n, club).captain;
   const tenure = currentTenure(n, club);
   Object.assign(leaders, suggested(n, n.user, leadersOf(n, club)));
+  delete leaders.tenure;
   if (leaders.captain !== before) {
     leaders.since = n.date;
     if (leaders.captain) delete leaders.lost?.[leaders.captain];
@@ -280,6 +301,7 @@ export function settleLeaders(l: League) {
           );
       }
     }
+    delete leaders.tenure;
     keepTenure(l, club, tenure);
   }
 }
@@ -302,7 +324,8 @@ export function validLeaders(v: unknown, today: string): boolean {
       (record(tenure) &&
         Object.entries(tenure).every(
           ([id, date]) =>
-            (id === captain || alternates.includes(id)) && validTenureDate(date) && date <= today,
+            (id === captain || alternates.includes(id)) &&
+            (date === null || (validTenureDate(date) && date <= today)),
         ))) &&
     (lost === undefined || (record(lost) && Object.values(lost).every(day))) &&
     (left === undefined || (record(left) && typeof left.id === "string" && day(left.date)))

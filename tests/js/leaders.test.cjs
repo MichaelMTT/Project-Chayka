@@ -349,3 +349,33 @@ test("settlement preserves a legacy captain's known start and drops departed alt
   damaged.clubs.find((c) => c.id === l.user).leaders.tenure[captain] = "2025-02-31";
   assert.throws(() => x.checkLeague(damaged), /captains are damaged/);
 });
+test("a weekend loan ends service even after a save and recall before settlement", async () => {
+  const x = await load(),
+    { callUp, sendDown } = await import(f + "market.mts");
+  for (const role of ["C", "A"]) {
+    let l = started(x);
+    const { captain, alternates } = mine(x, l);
+    const id = role === "C" ? captain : alternates[0];
+    l.date = "2026-11-06";
+    const p = l.players[id];
+    p.contract.entry = true;
+    l.config.nhlRules = false;
+    assert.equal(x.letterOf(l, p), role);
+    l = sendDown(l, id);
+    assert.equal(l.players[id].status, "minors");
+    l = x.checkLeague(JSON.parse(JSON.stringify(l)));
+    l.date = "2026-11-08";
+    l = callUp(l, id);
+    assert.equal(x.letterOf(l, l.players[id]), null);
+    assert.notEqual(mine(x, l).captain, id);
+    assert.ok(!mine(x, l).alternates.includes(id));
+    if (role === "C") {
+      l = x.toggleAlternate(l, alternates[1]);
+      assert.equal(x.letterOf(l, l.players[id]), null);
+    }
+    l = role === "C" ? x.nameCaptain(l, id) : x.toggleAlternate(l, id);
+    assert.equal(x.letterOf(l, l.players[id]), role);
+    assert.equal(x.clubOf(l, l.user).leaders.tenure[id], l.date);
+    x.checkLeague(l);
+  }
+});
