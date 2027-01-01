@@ -102,6 +102,15 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
     }
     await choose("One-way");
     if (pay[1].isConnected || document.activeElement !== type) throw Error("One-way focus or fields changed");
+    // Applying explicitly replaces even an invalid draft, without submitting.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(pay[0], "abc");
+    pay[0].dispatchEvent(new Event("input", { bubbles: true }));
+    await until(() => !pay[0].validity.valid);
+    document.querySelector(".fx-contract-advice summary").click();
+    await press("Apply suggestion");
+    const filled = document.querySelector('input[aria-label="NHL cap hit per season"]');
+    if (!filled.validity.valid || document.querySelector(".fx-reply") || document.querySelector(".fx-contract-advice").open)
+      throw Error("Advice did not replace the draft cleanly");
     await press("Back");
     await until(() => document.activeElement === untouched);
     const focusReturned = document.activeElement === untouched;

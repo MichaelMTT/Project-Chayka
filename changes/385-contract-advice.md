@@ -1,0 +1,1 @@
+Open Contract advice during an extension, free-agent negotiation or entry-level offer to compare staff assessments, similar salaries and projected cap room. Apply suggestion fills editable terms. Only Send offer submits them.
