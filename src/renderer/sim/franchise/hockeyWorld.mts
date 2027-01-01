@@ -504,7 +504,7 @@ function localView(l: League, field: BackgroundLeague, season: number): SeasonVi
     ),
     rules:
       field.name === czechELJ
-        ? "Simulated first phase only. Three games against each opponent. A regulation win earns 3 points, an overtime win 2 and an overtime loss 1. No second phase, playoffs or relegation."
+        ? "Simulated first phase only. Three games against each opponent. A regulation win earns 3 points, an overtime win 2 and an overtime loss 1. No second phase, playoffs or movement between divisions."
         : field.name === swedenU20
           ? "Simulated regular season, September 3 to February 27. Norra and Södra each have 12 clubs and 44 games per club. " +
             twoPoints +
