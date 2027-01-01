@@ -66,6 +66,36 @@ test("Draft cutoff and evidence, no silent rights or age inference", () => {
   assert.equal(x.openCohorts(l), l);
   assert.equal(Object.keys(reload(l).players).length, Object.keys(l.players).length);
 });
+test("Kelowna underage prospect keeps one identity through the 2029 draft window", () => {
+  const l = fixture(),
+    p = find(l, "Madden Daneault");
+  assert.equal(x.firstDraft(p.birth), 2029);
+  assert.equal(x.prospectDraftYear(l, p), 2029);
+  assert.equal(x.prospectDraftYear(l, { ...p, estimatedBirth: true }), null);
+  assert.equal(x.prospectDraftYear(l, { ...p, clubId: l.user }), null);
+  assert.equal(x.prospectDraftYear(l, find(l, "Maddox Schultz")), 2028);
+  assert.equal(x.prospectDraftYear(l, find(l, "Landon DuPont")), 2027);
+  assert.equal(p.worldOrigin.team, "Kelowna Rockets");
+  assert.equal(p.drafted, null);
+  assert.equal(p.estimatedRating, true);
+  for (const year of [2027, 2028, 2029]) {
+    const rows = x.prospectBoard(l, year).filter((row) => row.name === p.name);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].id, p.id);
+    assert.equal(rows[0].eligibility, year === 2029 ? "eligible" : "watchlist-only");
+  }
+  assert.ok(!x.prospects(l).includes(p));
+  const again = reload(l);
+  assert.deepEqual(
+    Object.values(again.players)
+      .filter((v) => v.name === p.name)
+      .map((v) => v.id),
+    [p.id],
+  );
+  again.season = 2028;
+  again.date = "2028-10-01";
+  assert.ok(x.prospects(again).some((v) => v.id === p.id));
+});
 test("Career links survive league change, provider alias and save without duplicate listings", () => {
   const l = fixture();
   const calce = find(l, "Max Calce"),

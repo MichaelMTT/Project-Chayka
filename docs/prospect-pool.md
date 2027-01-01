@@ -11,7 +11,7 @@ Use **prospectBoard(league, year)** from franchise/prospectBoard.mts for year-sp
 
 ## Evidence checked 2026-12-31
 
-The supplied 2026 start adds five verified identities before their respective drafts. The existing college keys and exact school/name match the two bundled rows. Other verified names are matched by birth date with explicit alias handling. A prior career identity wins over creating another. No scouting grades, public rankings, portraits or private source files are imported. Ratings and development are simulated. RD is a simulation slot for a right-shot defenceman.
+The supplied 2026 start adds six verified identities before their respective drafts. The existing college keys and exact school/name match the two bundled rows. Other verified names are matched by birth date with explicit alias handling. A prior career identity wins over creating another. No scouting grades, public rankings, portraits or private source files are imported. Ratings and development are simulated. RD is a simulation slot for a right-shot defenceman.
 
 | Player | First year | Identity and current affiliation |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ The supplied 2026 start adds five verified identities before their respective dr
 | Dima Zhilkin | 2027 | [Saginaw](https://chl.ca/ohl/roster/34/88/single/), also Dimian, [Canada roster](https://www.nhl.com/news/topic/world-junior-championship/canada-2027-world-junior-championship-roster). A future commitment does not move him now. |
 | Max Calce | 2027 | [Former name Penkin](https://www.adler-mannheim.de/aktuelles/2026/02/penkin-neuer-nachname-neuer-vertrag), [OHL import class](https://chl.ca/ohl/article/ohl-clubs-select-32-players-in-2026-chl-import-draft/), [Mannheim to Brantford, November 24](https://chl.ca/ohl-bulldogs/article/three-more-bulldogs-join-vilmer-salen-forsberg-in-being-named-to-2027-connor-mcdavid-ohl-top-prospects-game). |
 | Maddox Schultz | 2028 | [Regina](https://chl.ca/whl-pats/players/30069/game_by_game), [NHL](https://www.nhl.com/news/maddox-schultz-talks-playing-for-canada-at-world-junior-championship). Watch only in 2027. |
+| Madden Daneault | 2029 | [Kelowna 2026–27 roster](https://chl.ca/whl-rockets/roster/), [Canada White](https://chl.ca/whl-rockets/article/daneault-named-to-canada-u17/), [Rockets recall](https://chl.ca/whl-rockets/article/rockets-recall-daneault-nov-7/). May 7, 2011 birth date sets the first draft year. Club affiliation does not imply full-time WHL participation. |
 
 [Caleb Malhotra](https://www.nhl.com/news/2026-nhl-draft-1st-round-pick-signings-tracker) is a 2026 Vancouver selection. College participation does not remove his rights.
 
