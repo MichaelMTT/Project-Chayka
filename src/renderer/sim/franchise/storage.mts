@@ -1,3 +1,4 @@
+import { validAppearances } from "./appearances.mts";
 import { draftYear } from "./draftEligibility.mts";
 import { validWatch } from "./worldWatch.mts";
 import { validDatabase } from "./database.mts";
@@ -552,6 +553,7 @@ export function checkLeague(v: unknown): League {
   )
     fail("A development plan is damaged.");
   for (const p of Object.values(l.players)) {
+    if (!validAppearances(p?.appearances, l.season, l.date)) fail("Dated appearances are damaged.");
     const injury = p?.injury;
     if (!injury || injury.overlapping === undefined) continue;
     if (
