@@ -231,12 +231,9 @@ export function College({
                     : "Undrafted prospect"}
               </p>
               <p>
-                {d3
-                  ? "Division III games are not simulated."
-                  : collegeFull(l)
-                    ? (campusSummary(l, selected.player) ??
-                      "No recorded college games this season.")
-                    : "College game tracking is off in this database."}
+                {collegeFull(l, d3 ? "NCAA D3" : "NCAA")
+                  ? (campusSummary(l, selected.player) ?? "No recorded college games this season.")
+                  : "College game tracking is off in this database."}
               </p>
               <button onClick={() => openPlayer(selected.player.id)}>Open career profile</button>
               <Assign key={selected.player.id} l={l} t={proTarget(l, selected.player)} />

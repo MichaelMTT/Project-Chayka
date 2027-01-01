@@ -195,6 +195,7 @@ test("D3 intake preserves the D1 draw, school identities and career records", ()
   x.enrollJuniors(opened);
   assert.deepEqual(x.collegeProspects(opened, "NCAA D3"), JSON.parse(JSON.stringify(d3)));
   opened.phase = "Regular season";
+  opened.database = { "local-d1": "full" };
   opened.date = collegeDates(l.season)[0];
   collegeRecorder()(opened);
   for (const { player } of x.collegeProspects(opened, "NCAA D3")) {

@@ -23,12 +23,16 @@ import { cannotMoveDown, clauseStops, usualClause } from "./clauses.mts";
 import { seasonDates, worth } from "./create.mts";
 import {
   asks,
+  surplus,
   availableForTrade,
   isStar,
   buyOut,
   committed,
   contractLimit,
   assignmentSavings,
+  canTalk,
+  entryDeal,
+  needsWaivers,
   recallCost,
   clubsShop,
   dressed,
@@ -516,6 +520,67 @@ export function clubsTrade(l: League) {
   for (let i = 0; i < left * 12 && left > 0; i++) if (tryTrade(l)) left--;
 }
 
+/** Exchange depth only when a full book prevents an ordinary emergency signing.
+ * Never commit the GM's assets, a protected pick or an automatic extra cut. */
+export function exchangeDepth(l: League, from: string, fits: (p: Player) => boolean) {
+  if (
+    l.level ||
+    from === l.user ||
+    (!fullBook(l, from) && !reserveListBlock(l, payroll(l, from))) ||
+    l.phase !== "Regular season" ||
+    (l.config.tradeDeadline && l.date >= seasonDates(l.season).deadline)
+  )
+    return false;
+  // In a shortage, consider an established depth piece even if teammates still remember a previous trade. Never immediately flip or return him.
+  const recent = new Set(
+      l.clubs.flatMap((c) =>
+        (c.trades ?? [])
+          .filter((t) => addDays(t.date, 30) > l.date || c.id === from)
+          .flatMap((t) => t.sent),
+      ),
+    ),
+    locked = lockedPicks(l);
+  const depth = (id: string) =>
+    surplus(roster(l, id).filter((p) => available(l, p))).filter(
+      (p) =>
+        !p.promise && !recent.has(p.id) && availableForTrade(l, p) && quality(p) < rated.leading,
+    );
+  const picks = l.picks
+    .filter((p) => p.owner === from && p.round >= 5 && !locked.has(p.id))
+    .sort((a, b) => b.round - a.round || a.year - b.year);
+  for (const p of depth(from).reverse()) {
+    if (fits(p)) continue;
+    for (const { id, trades } of others(l)) {
+      if (id === from || trades?.some((t) => t.sent.includes(p.id)) || clauseStops(l, p, id))
+        continue;
+      for (const q of depth(id).filter(fits)) {
+        if (clauseStops(l, q, from)) continue;
+        for (const pick of [undefined, ...picks]) {
+          const deal: Deal = {
+            id: "d" + (l.serial + 1),
+            date: l.date,
+            clubs: [from, id],
+            players: [[p.id], [q.id]],
+            picks: [pick ? [pick.id] : [], []],
+          };
+          const v = judge(l, deal);
+          if (
+            !v.ok ||
+            v.auto.length ||
+            v.get > v.give * 1.3 ||
+            v.caps.some((x) => x.after.floorShortfall || x.after.space < 0)
+          )
+            continue;
+          l.serial++;
+          swap(l, deal);
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 /** Find a cheaper player at the same position. The receiving club must
  * accept the deal under the normal cap, roster, clause and value checks. */
 export function capTrade(l: League, from: string, candidates: Player[]) {
@@ -599,6 +664,7 @@ function depthContracts(l: League, own: Player[]) {
     .sort((a, b) => promise(a) + quality(a) - promise(b) - quality(b));
 }
 export function trimClub(l: League, clubId: string, limit = contractLimit) {
+  if (l.config.nhlRules) return; // A binding contract cannot be cut to open a slot.
   const own = Object.values(l.players).filter((p) => p.clubId === clubId && p.contract);
   for (const p of depthContracts(l, own).slice(0, Math.max(0, own.length - limit))) {
     release(p);
@@ -615,31 +681,75 @@ export function reachFloor(l: League) {
     }
   }
 }
+// An immediate loan and recall must preserve positional cover. Do not
+// assume a post-deadline exception or spend the human GM's budget.
+export function floorRecall(l: League, id: string) {
+  if (
+    !l.config.nhlRules ||
+    id === l.user ||
+    l.level ||
+    (l.phase !== "Training camp" && l.phase !== "Regular season") ||
+    (l.phase === "Regular season" && l.date >= seasonDates(l.season).deadline)
+  )
+    return false;
+  const cap = payroll(l, id);
+  if (!cap.floorShortfall || cap.count > l.config.roster || cap.contracts > contractLimit)
+    return false;
+  const full = cap.count === l.config.roster;
+  const cuts = full
+    ? roster(l, id)
+        .filter(
+          (p) => available(l, p) && !p.promise && !cannotMoveDown(l, p) && !needsWaivers(l, p),
+        )
+        .sort((a, b) => quality(a) - quality(b))
+    : [];
+  for (const p of roster(l, id, "minors")
+    .filter((p) => p.contract && !p.ahlDeal && available(l, p))
+    .sort(
+      (a, b) =>
+        Number(recallCost(l, b) >= cap.floorShortfall) -
+          Number(recallCost(l, a) >= cap.floorShortfall) || quality(b) - quality(a),
+    )) {
+    const cost = recallCost(l, p);
+    const cut = cuts.find(
+      (q) =>
+        group(q.position) === group(p.position) &&
+        cost - recallCost(l, q) >= cap.floorShortfall &&
+        quality(q) <= quality(p),
+    );
+    if (full && !cut) continue;
+    const gain = cost - (cut ? recallCost(l, cut) : 0);
+    if (gain <= 0 || gain > cap.space) continue;
+    if (cut) toMinors(l, cut);
+    p.status = "club";
+    logPlayers(l, p, "Recall", p.name + " recalled", id);
+    return true;
+  }
+  return false;
+}
 /** Fill a payroll shortfall with one-year deals. A full roster needs a corresponding cut. */
 export function floorSignings(l: League, id: string) {
   if (!l.config.nhlRules) return;
   for (let i = 0; i < 6; i++) {
     const cap = payroll(l, id);
     const short = cap.floorShortfall;
-    if (short <= 0 || cap.contracts > contractLimit || reserveListBlock(l, cap)) return;
-    // A CPU club at 50 can make room as it does at camp. Only trim a healthy depth
-    // contract with no cap charge, and only once a replacement deal is ready.
-    const full = cap.contracts === contractLimit;
-    if (full && id === l.user) return;
-    const spare = full
-      ? depthContracts(l, roster(l, id, "minors")).find(
-          (p) =>
-            p.contract &&
-            !p.contract.next &&
-            !p.contract.retained?.length &&
-            hit(p) <= recallCost(l, p) &&
-            available(l, p) &&
-            !cannotMoveDown(l, p),
-        )
-      : undefined;
-    if (full && !spare) return;
+    if (short <= 0 || cap.contracts > contractLimit || cap.count > l.config.roster) return;
+    if (cap.contracts === contractLimit || reserveListBlock(l, cap)) {
+      if (floorRecall(l, id)) continue;
+      return;
+    }
     const options = Object.values(l.players)
-      .filter((p) => p.status === "free" && available(l, p) && ageOf(l, p) >= 20)
+      .filter(
+        (p) =>
+          p.status === "free" &&
+          !p.contract &&
+          !p.clubId &&
+          !p.ahlDeal &&
+          !p.collegePath &&
+          !entryDeal(p, l) &&
+          available(l, p) &&
+          ageOf(l, p) >= 20,
+      )
       .sort((a, b) => quality(b) - quality(a));
     const own = roster(l, id)
       .filter((p) => available(l, p) && !cannotMoveDown(l, p))
@@ -648,20 +758,30 @@ export function floorSignings(l: League, id: string) {
     for (const p of options) {
       const cut =
         cap.count >= l.config.roster
-          ? own.find((q) => group(q.position) === group(p.position))
+          ? (own.find(
+              (q) =>
+                group(q.position) === group(p.position) &&
+                !q.promise &&
+                quality(q) < rated.leading &&
+                !needsWaivers(l, q),
+            ) ??
+            own.find(
+              (q) =>
+                group(q.position) === group(p.position) && !q.promise && quality(q) < rated.leading,
+            ))
           : undefined;
       if (cap.count >= l.config.roster && !cut) continue;
       const saved = cut ? assignmentSavings(l, cut) : 0;
+      // A waiver frees a spot now but still counts against today's ceiling.
+      // Budget for a claim removing the full charge from tomorrow's floor.
+      const outgoing = cut && needsWaivers(l, cut) ? hit(cut) : saved;
       const salary = Math.min(
         Math.floor(l.config.cap * 0.2),
         cap.space + saved,
-        Math.max(asks(l, p, id).salary, short + saved),
+        Math.max(asks(l, p, id).salary, short + outgoing),
       );
-      if (salary <= saved || salary < asks(l, p, id).salary) continue;
-      if (spare) {
-        release(spare);
-        logPlayers(l, spare, "Release", spare.name + " released", id);
-      }
+      if (salary <= outgoing || salary < asks(l, p, id).salary) continue;
+      if (canTalk(l, p, id)) continue;
       if (cut) toMinors(l, cut);
       sign(l, p, id, { salary, years: 1 });
       signed = true;
