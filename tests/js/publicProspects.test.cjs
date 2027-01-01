@@ -224,3 +224,54 @@ test("Only dated draft opinions support staff ranks, with old scout evidence ret
   assert.equal(row().observedOn, "2025-01-01");
   assert.equal(row().confidence, "Low");
 });
+test("Later supplied classes use filed production across moves without borrowing roster or scouting knowledge", () => {
+  const l = career();
+  l.realCompetitions = true;
+  delete l.world;
+  l.season = 2027;
+  l.date = "2027-12-31";
+  const people = Object.values(l.players)
+    .filter((p) => p.status === "pool" && ["C", "LW", "RW"].includes(p.position))
+    .slice(0, 6);
+  assert.equal(people.length, 6);
+  const days = Array.from({ length: 9 }, (_, i) => 100 + i);
+  for (const [i, p] of people.entries()) {
+    p.birth = "2010-03-01";
+    p.appearances = [[2027, "USHL", "Waterloo", days, [i, 0]]];
+  }
+  const [a, , , , e, f] = people;
+  a.appearances = [
+    [2027, "USHL", "Waterloo", days.slice(0, 4), [3, 1]],
+    [2027, "USHL", "Chicago", days.slice(4), [4, 2]],
+  ];
+  e.appearances[0].pop();
+  delete f.appearances;
+  const read = (l) => x.prospectBoard(l, 2028, true);
+  const rows = read(l);
+  assert.deepEqual(x.publicCoverage(rows, 2028), {
+    year: 2028,
+    eligible: rows.filter((r) => r.eligibility === "eligible").length,
+    covered: 4,
+    unranked: rows.filter((r) => r.eligibility === "eligible").length - 4,
+    asOf: "2027-10-17",
+    source: "career-results",
+  });
+  assert.equal(rows.find((r) => r.id === a.id).publicRank, 1);
+  assert.ok(rows.every((r) => !r.orgRank && !r.confidence));
+  const ranks = (l) =>
+    read(l)
+      .filter((r) => r.publicRank)
+      .map((r) => [r.id, r.publicRank]);
+  const before = ranks(l);
+  l.date = "2028-02-01";
+  assert.equal(x.publicCoverage(read(l), 2028).asOf, "2027-10-17");
+  a.nation = "CAN";
+  a.potential = 99;
+  assert.deepEqual(ranks(l), before);
+  assert.deepEqual(ranks(reload(l)), before);
+  a.appearances.push([2027, "OHL", "London", days.map((d) => d + 10), [9, 0]]);
+  assert.deepEqual(ranks(l), []);
+  a.appearances.pop();
+  l.date = "2027-10-15";
+  assert.deepEqual(ranks(l), []);
+});

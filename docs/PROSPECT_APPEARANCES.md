@@ -16,3 +16,8 @@ The optional record on a career player stores season, competition, club and day 
 The simulation records each game directly. It never subtracts cumulative totals calculated with different rosters. The record has no copies of source tables, roster snapshots or match reports. A missing line means unknown. These figures are simulated and kept separate from real-world snapshots, grades and potential.
 
 Unlinked directory rows are reconstructed from the current folder and cannot establish historical participation. Headless supplied simulations must pass the same observer as the interactive calendar to collect evidence.
+## Public production coverage
+
+In supplied careers the opening college snapshot still applies only from December 31, 2026 to the end of that season. From 2027–28 on, the public list uses measured games in that season only. The evidence date is the latest game in a ranked sample or its comparison group. Advancing through an idle week does not refresh it.
+
+Count coverage on the full eligible class before displaying a Top 100. The comparison needs nine scored appearances and at least three peers in the same competition and position group within one year of age. Goalies need 150 shots faced. Shots and games limit the weight of small samples, and short peer lists pull the result toward the middle. An equal split between leagues stays unranked. Unranked players remain in All Eligible. A public rank establishes neither a scout opinion nor a claim about eventual NHL ability.

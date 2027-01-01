@@ -24,12 +24,12 @@ async function fixture() {
   const [p, q] = x.roster(l, home).filter((a) => a.position !== "G");
   const [gh, ga] = [home, away].map((c) => x.roster(l, c).find((a) => a.position === "G"));
   let n = 0;
-  function play(scorer, goals, po = false, relief = false) {
+  function play(scorer, goals, po = false, relief = false, seconds = 900) {
     const date = (l.date = x.addDays(l.date, 1));
     const game = { id: "event" + ++n, home, away, date, ...(po && { series: "cup" }) };
     const side = scorer.clubId === home ? "home" : "away";
     const players = {
-      [scorer.id]: { ...x.emptyStats(), toi: 900, g: goals },
+      [scorer.id]: { ...x.emptyStats(), toi: seconds, g: goals },
       [gh.id]: { ...x.emptyStats(), toi: 3600, sa: 42, ga: side === "home" ? 0 : goals },
       [ga.id]: { ...x.emptyStats(), toi: 3600, sa: 32, ga: side === "home" ? goals : 0 },
     };
@@ -290,4 +290,46 @@ test("An upgraded season counts only new appearances in the breakdown", async ()
   assert.equal(row.gp, 2);
   assert.equal(row.g, 3);
   assert.deepEqual(row.stints[0].slice(0, 6), [away, g.date, g.date, 1, 900, 2]);
+});
+test("First senior game separates recorded facts from an assigned scout's follow-up", async () => {
+  const { feed } = await import(root + "franchise/social.mts");
+  const { watch } = await import(root + "franchise/scoutViews.mts");
+  for (const coverage of ["none", "elsewhere", "file"]) {
+    const { x, l, p, play, home, away } = await fixture();
+    l.date = "2026-10-16";
+    p.birth = "2008-04-20";
+    p.drafted = { clubId: home, year: l.season, overall: 2, round: 1 };
+    const scout = l.staff.find((s) => s.clubId === l.user && s.role === "Scout");
+    if (coverage !== "none") watch(l, p, scout.id, 64, 30);
+    l.scouting.assigned[scout.id] = coverage === "elsewhere" ? "elsewhere" : p.nation;
+    const saved = JSON.stringify([l.serial, l.scouting, p.potential]);
+    const g = play(p, 2, false, false, 899.6);
+    assert.deepEqual(g.result.debut, { playerId: p.id, clubId: home, seconds: 899.6, points: 2 });
+    assert.equal(JSON.stringify([l.serial, l.scouting, p.potential]), saved);
+    const posts = (l) => feed(l).filter((r) => r.id === "debut-" + g.id);
+    assert.equal(posts(l).length, 1);
+    assert.match(posts(l)[0].text, /2 points in 15:00/);
+    assert.equal(
+      l.news.filter((n) => n.title.startsWith("Prospect Watch")).length,
+      Number(coverage === "file"),
+    );
+    assert.deepEqual(posts(x.checkLeague(JSON.parse(JSON.stringify(l)))), posts(l));
+    p.clubId = away;
+    assert.equal(play(p, 3).result.debut, undefined);
+    assert.equal(posts(l).length, 1);
+  }
+});
+test("No senior debut report from a cameo, routine scoring, older player or playoff", async () => {
+  for (const [gp, sec, birth, po] of [
+    [2, 23, "2008", false],
+    [1, 900, "2008", false],
+    [3, 900, "2007", false],
+    [2, 900, "2008", true],
+  ]) {
+    const { l, p, play, home } = await fixture();
+    l.date = "2026-10-16";
+    p.birth = birth + "-04-20";
+    p.drafted = { clubId: home, year: l.season, overall: 3, round: 1 };
+    assert.equal(play(p, gp, po, false, sec).result.debut, undefined);
+  }
 });
