@@ -691,7 +691,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   )}
                   <span>
                     {includesPlayers && !verdict.problems.length
-                      ? "Review the proposal to get their answer."
+                      ? "Review the terms before submitting an offer."
                       : verdict.text}
                     {!includesPlayers &&
                     !verdict.problems.length &&
@@ -729,17 +729,22 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               className="primary"
               disabled={includesPlayers ? !!verdict.problems.length : !verdict.ok}
               onClick={(e) =>
-                !verdict.ok
-                  ? setTip("They declined this proposal.")
-                  : reviewTrade(l, clean, e.currentTarget, () => {
-                      const awaitingClearance = Object.entries(clean.moves ?? {}).some(
-                        ([id, to]) => to === "minors" && needsWaivers(l, l.players[id]),
-                      );
-                      const note = awaitingClearance
-                        ? "Trade completed. AHL assignments are pending for players on waivers."
-                        : "Trade completed.";
-                      if (act((x) => trade(x, clean), note)) onChange(freshDeal(l, clean.clubs[1]));
-                    })
+                reviewTrade(
+                  l,
+                  clean,
+                  e.currentTarget,
+                  () => {
+                    if (!verdict.ok) return setTip("They declined this proposal.");
+                    const awaitingClearance = Object.entries(clean.moves ?? {}).some(
+                      ([id, to]) => to === "minors" && needsWaivers(l, l.players[id]),
+                    );
+                    const note = awaitingClearance
+                      ? "Trade completed. AHL assignments are pending for players on waivers."
+                      : "Trade completed.";
+                    if (act((x) => trade(x, clean), note)) onChange(freshDeal(l, clean.clubs[1]));
+                  },
+                  includesPlayers,
+                )
               }
             >
               Review trade
@@ -748,7 +753,13 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
               disabled={!some || (!includesPlayers && verdict.ok) || verdict.problems.length > 0}
               onClick={() => {
                 if (includesPlayers)
-                  return setTip(verdict.ok ? "They would accept this proposal." : verdict.text);
+                  return setTip(
+                    "They want " +
+                      priorities.wants.toLowerCase() +
+                      ". " +
+                      priorities.needs +
+                      ". Submit an offer for their decision.",
+                  );
                 const c = counter(l, clean);
                 if (!c) return setTip("No single change on your side would make this work.");
                 const next = structuredClone(clean);

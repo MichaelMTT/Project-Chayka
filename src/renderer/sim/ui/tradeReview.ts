@@ -4,7 +4,13 @@ import { judge, needsWaivers, pickLabel } from "../franchise/market.mts";
 import type { Deal, League } from "../franchise/types.mts";
 import { askFirst } from "./store";
 
-export function reviewTrade(l: League, d: Deal, origin: HTMLElement, run: () => unknown) {
+export function reviewTrade(
+  l: League,
+  d: Deal,
+  origin: HTMLElement,
+  run: () => unknown,
+  proposal = false,
+) {
   const v = judge(l, d);
   const side = d.clubs.indexOf(l.user);
   const assets = (i: number) =>
@@ -35,7 +41,11 @@ export function reviewTrade(l: League, d: Deal, origin: HTMLElement, run: () => 
   askFirst(
     {
       text: [
-        "Trade with " + clubOf(l, d.clubs[1 - side]).nickname + "? This cannot be undone.",
+        proposal
+          ? "Submit this offer to " +
+            clubOf(l, d.clubs[1 - side]).nickname +
+            "? If accepted, the trade is final."
+          : "Trade with " + clubOf(l, d.clubs[1 - side]).nickname + "? This cannot be undone.",
         "You send • " + assets(side),
         "You receive • " + assets(1 - side),
         ...moves,
@@ -51,7 +61,7 @@ export function reviewTrade(l: League, d: Deal, origin: HTMLElement, run: () => 
       ]
         .filter(Boolean)
         .join("\n"),
-      yes: "Confirm trade",
+      yes: proposal ? "Submit offer" : "Confirm trade",
       run,
     },
     origin,
