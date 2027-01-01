@@ -177,6 +177,8 @@ export function learningWord(by: number) {
       : ("Usual" as const);
 }
 
+export const observationWeight = (watched: string, date: string) =>
+  2 ** (-Math.max(0, daysBetween(watched, date)) / model.combine.halfLife);
 /** Combine saved opinions, including any from scouts who have left the club. */
 export function combineViews(
   l: League,
@@ -186,7 +188,7 @@ export function combineViews(
   tells: boolean,
 ) {
   const rule = model.combine;
-  const freshness = 2 ** (-Math.max(0, daysBetween(watched, l.date)) / rule.halfLife);
+  const freshness = observationWeight(watched, l.date);
   const opinions = Object.values(views).map(([date, , now, peak, learns, looks, rating, seen]) => {
     const q = quality(rating),
       width = model.halfWidth;

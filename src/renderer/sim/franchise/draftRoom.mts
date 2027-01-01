@@ -122,7 +122,8 @@ export function needs(l: League, by: "Staff" | "Media" = "Staff"): Map<string, N
     l.clubs.map((c) => [c.id, { C: [], W: [], D: [], G: [] } as Record<Spot, Player[]>]),
   );
   for (const p of Object.values(l.players))
-    if (owned(p) && !selected.has(p.id)) books.get(p.clubId!)?.[group(p.position) as Spot].push(p);
+    if (owned(p) && !selected.has(p.id) && !(by === "Media" && p.status === "rights"))
+      books.get(p.clubId!)?.[group(p.position) as Spot].push(p);
   /** A rating three years from now, from the chosen perspective */
   const later = (p: Player) => {
     const now = overall(p),

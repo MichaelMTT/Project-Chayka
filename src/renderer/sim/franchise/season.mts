@@ -1,3 +1,4 @@
+import { carryDraftVisits } from "./draftVisits.mts";
 import { afterDraft, carryReports, nextIntake } from "./cohorts.mts";
 import { championNames } from "./engraving.mts";
 import { beforeRecords } from "./recordBook.mts";
@@ -815,6 +816,7 @@ function openMarket(l: League) {
       p.status = "free";
     }
   afterDraft(l);
+  carryDraftVisits(l);
   settlePicks(l);
   l.draft = null;
   clubsBuyOut(l);
@@ -914,6 +916,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
   handoff?.(l);
   if (!l.config.draftHorizon) l.picks.push(...makePicks(l, l.season + 3));
   carryReports(l);
+  carryDraftVisits(l);
   delete l.scouting.mocks;
   pruneDraftViews(l);
   nextIntake(l);

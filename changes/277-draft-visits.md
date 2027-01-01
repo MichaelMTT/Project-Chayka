@@ -1,0 +1,1 @@
+- In careers with rolling prospect classes, CPU scouts record observations during the season. A club with no scouts earns no new reports. Existing draft-day saves keep their original decision path.

@@ -114,15 +114,31 @@ function setClass(l, stars = 0) {
   }
   return pool;
 }
-test("current public tier, position shortage and remaining choices matter", () => {
+test("Only the owner’s dated observations, position shortage and remaining choices inform a tier", () => {
   const { l, d } = fixture([16, 65], [2]);
   const ask = () => x.judge(l, d).give;
-  setClass(l);
+  const pool = setClass(l);
+  const neutral = ask();
+  setClass(l, 2);
+  assert.equal(ask(), neutral);
+  const owner = d.clubs[1];
+  const players = Object.fromEntries(
+    pool.map((p) => [p.id, [l.date, l.date, 50, 60, 0, 2, 75, 40]]),
+  );
+  l.draftVisits = { year: l.season + 1, date: l.date, clubs: { [owner]: { cursor: 0, players } } };
   const flat = ask();
-  const pool = setClass(l, 2);
+  setClass(l, 0);
+  assert.equal(ask(), flat);
+  for (const p of pool.slice(0, 2)) players[p.id] = [l.date, l.date, 95, 97, 0, 2, 75, 40];
   const steep = ask();
   assert.ok(steep > flat);
-  l.scouting.shortlist = [pool[1].id];
+  l.scouting.list = [pool[1].id];
+  l.scouting.knowledge[pool[1].id] = 99;
+  l.scouting.views = { [pool[1].id]: { private: [l.date, l.date, 30, 31, 0, 3, 95, 99] } };
+  assert.equal(ask(), steep);
+  delete players[pool.at(-1).id];
+  assert.equal(ask(), neutral);
+  players[pool.at(-1).id] = [l.date, l.date, 50, 60, 0, 2, 75, 40];
   l.rng++;
   assert.equal(ask(), steep);
   for (const p of Object.values(l.players))
@@ -237,7 +253,7 @@ test("public tier gaps and shortages influence early and middle firsts", async (
     assert.ok(ask(3, false) > ask(1, false) && ask(1, false) > ask(0, false));
   }
 });
-test("public boards vary on a trade down, but neither side can move up for free", () => {
+test("A trade down remains possible without observations, but neither side can move up for free", () => {
   const answers = [];
   for (const seed of [4, 161, 198]) {
     const { l, d } = fixture([14, 42], [11]);
