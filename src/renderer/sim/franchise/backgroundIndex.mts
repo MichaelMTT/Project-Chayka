@@ -1,3 +1,4 @@
+import { destination } from "./draftEligibility.mts";
 import { photoKey, plain, artRows as rows, type Tables } from "./art.mts";
 import { eligibility } from "./worldEligibility.mts";
 import { verifiedName } from "./realLeagues.mts";
@@ -157,6 +158,16 @@ export function eligibleBackground(l: Pick<League, "players">, league: Backgroun
         plain(q.name) !== plain(p.name)
       )
         return false;
+      if (
+        q.id === p.id &&
+        p.link.career === (l as League).id &&
+        p.link.season === String((l as League).season) &&
+        !q.contract &&
+        (q.status === "pool" || q.status === "rights")
+      ) {
+        const place = destination(l as League, q);
+        return place?.league === league.name && place.team === name;
+      }
       const link = affiliation(l as League, q, linkedSources.get(p));
       return link?.league === league.name && verifiedName(link.league, link.club) === name;
     });

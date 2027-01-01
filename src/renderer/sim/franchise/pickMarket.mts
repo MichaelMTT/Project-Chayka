@@ -1,3 +1,4 @@
+import { availableAtDraft } from "./draftEligibility.mts";
 import { clamp, clubOf, contractSeason } from "./core.mts";
 import { draftPriorities, needs, spotOf, type Spot } from "./draftRoom.mts";
 import { baseline } from "./scoutViews.mts";
@@ -12,7 +13,7 @@ function publicBoard(l: League): Candidate[] {
   const picked = new Set(l.draft?.made.map((m) => m.playerId));
   const board: Candidate[] = [];
   for (const p of Object.values(l.players)) {
-    if (p.status !== "pool" || picked.has(p.id)) continue;
+    if (!availableAtDraft(l, p) || picked.has(p.id)) continue;
     const { now, ceiling } = baseline(l, p);
     const spot = spotOf(p);
     board.push({

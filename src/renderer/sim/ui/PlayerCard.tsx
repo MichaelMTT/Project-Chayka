@@ -1,3 +1,4 @@
+import { firstDraft, draftYear } from "../franchise/draftEligibility.mts";
 import { fit as slotOverall } from "../franchise/lines.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
@@ -62,7 +63,7 @@ export const placeText = (l: League, p: Player) =>
     affiliate: "AHL contract",
     rights: isRestricted(l, p) ? "Restricted free agent" : "Unsigned pick",
     free: "Free agent",
-    pool: `${l.season + 1} draft prospect`,
+    pool: `${Math.max(firstDraft(p.birth) ?? 0, draftYear(l))} draft prospect`,
     retired: "Retired",
   })[p.status];
 /** The photo or drawn face, or a generic silhouette when no image is available */

@@ -1,3 +1,4 @@
+import { availableAtDraft } from "./draftEligibility.mts";
 import { addDays, group } from "./core.mts";
 import { seasonDates } from "./create.mts";
 import { draftPriorities, needs, spotOf, type Spot } from "./draftRoom.mts";
@@ -93,7 +94,7 @@ export function mockRound(
 /** Whether the user's staff know anything the media do not */
 const staffKnow = (l: League) =>
   Object.keys(legacyClass(l) ? l.scouting.knowledge : (l.scouting.views ?? {})).some(
-    (id) => l.players[id]?.status === "pool",
+    (id) => l.players[id] && availableAtDraft(l, l.players[id]),
   );
 
 /** Writes the versions that are due today. Returns whether there are new ones. */

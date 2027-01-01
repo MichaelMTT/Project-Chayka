@@ -18,7 +18,8 @@ test("Built-in school and player directory available without an art folder", () 
       ["NCAA D3", 99, 2867],
     ],
   );
-  assert.equal(rows.filter((x) => x.birth || x.unsignedId || x.rights).length, 4);
+  assert.equal(rows.filter((x) => x.birth || x.unsignedId || x.rights).length, 6);
+  assert.equal(rows.filter((x) => x.rights).length, 4);
   assert.equal(D1.find((x) => x.name === "Caleb Malhotra").rights.club, "VAN");
   assert.ok(D3.every((x) => !x.rights && !x.birth));
   for (const row of rows) assert.ok(!/https?:|avatar|headshot|api_key/i.test(JSON.stringify(row)));

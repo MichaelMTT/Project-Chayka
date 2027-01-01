@@ -33,15 +33,16 @@ export const teamOf = (p: Player) => {
   const { clubs } = leagueOf(p);
   return clubs[hash("team" + p.id) % clubs.length];
 };
-const expanded = [...worldLeagues, alpine];
+// The placement module imports career creation. Read the extra competition only after initialization.
+const expanded = () => [...worldLeagues, alpine];
 export const competitions = (l: League) =>
   l.realCompetitions
     ? []
     : Object.values(l.players).some((p) => p.abroad) ||
         (l.world?.season === l.season && alpine.clubs.some((t) => l.world?.table[t]))
-      ? expanded
+      ? expanded()
       : worldLeagues;
-export const leagueOfTeam = (team: string) => expanded.find((w) => w.clubs.includes(team));
+export const leagueOfTeam = (team: string) => expanded().find((w) => w.clubs.includes(team));
 
 const plans = new Map<string, Map<string, Game[]>>();
 /** The games of one league by date. Worked out again when needed, never saved. */

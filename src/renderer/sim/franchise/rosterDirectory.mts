@@ -1,3 +1,7 @@
+import { draftEvidence, formerNames } from "./draftEvidence.mts";
+import { destination } from "./draftEligibility.mts";
+import { eligibility } from "./worldEligibility.mts";
+import { plain } from "./art.mts";
 import { D1, D3 } from "./collegeData.mts";
 import { hash } from "./affiliate.mts";
 import { person } from "./names.mts";
@@ -62,7 +66,11 @@ function fill(e: Entry, c: BackgroundClub, season: number) {
   }
   for (let i = 0; i < needs.length; i++) {
     const position = needs[i],
-      id = ["depth", e.id, c.id, season, position, i].join("/");
+      slot = needs.slice(0, i).filter((x) => x === position).length,
+      key = ["depth", e.id, c.id, position, slot].join("/"),
+      span = junior ? 4 : 12,
+      cohort = season - ((season + hash(key)) % span),
+      id = key + "/" + cohort;
     let seed = hash(id) >>> 0;
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     const pick = (pool: string[]) => pool[Math.floor(random() * pool.length)];
@@ -80,8 +88,8 @@ function fill(e: Entry, c: BackgroundClub, season: number) {
     } while (used.has(name));
     used.add(name);
     const birth =
-      season -
-      (junior ? 17 + Math.floor(random() * 3) : 21 + Math.floor(random() * 12)) +
+      cohort -
+      (junior ? 16 : 21) +
       "-" +
       String(1 + Math.floor(random() * 12)).padStart(2, "0") +
       "-" +
@@ -126,13 +134,58 @@ export function options(entries: Entry[], real?: boolean) {
   ];
 }
 export function directory(entries: Entry[], l: League): Entry[] {
+  const residents = new Map<string, BackgroundClub["players"]>();
+  const aliases = new Set(
+    draftEvidence
+      .filter(
+        (x) =>
+          formerNames[x.key] &&
+          Object.values(l.players).some((p) => p.worldOrigin?.id === "person/" + x.key),
+      )
+      .map((x) => plain(formerNames[x.key]) + x.birth),
+  );
+  if (l.realCompetitions)
+    for (const p of Object.values(l.players)) {
+      if (
+        (p.status !== "pool" && p.status !== "rights") ||
+        p.contract ||
+        p.abroad ||
+        p.ahlDeal ||
+        p.career.length ||
+        p.minors?.length
+      )
+        continue;
+      const where = destination(l, p);
+      if (!where || where.league === "NCAA" || eligibility(where.league, p.birth, l.season).hold)
+        continue;
+      const key = where.league + "/" + where.team;
+      const list = residents.get(key) ?? [];
+      list.push({
+        id: p.id,
+        name: p.name,
+        birth: p.birth,
+        position: p.position,
+        link: { career: l.id, season: String(l.season), player: p.id },
+      });
+      residents.set(key, list);
+    }
   return [
     ...supported(entries)
       .flatMap((e) => (e.kind === "missing" ? loaded([complete(e)], l) : [e]))
       .map((e) => {
         if (!e.field || e.trimmed) return e;
         const eligible = eligibleBackground(l, e.field);
-        const clubs = eligible.clubs.map((c) => fill(e, c, l.season));
+        const clubs = eligible.clubs.map((c) => {
+          const people = residents.get(e.name + "/" + c.name) ?? [];
+          const listed = c.players.filter(
+            (x) =>
+              !aliases.has(plain(x.name) + x.birth) &&
+              !people.some(
+                (p) => p.id === x.id || (p.birth === x.birth && plain(p.name) === plain(x.name)),
+              ),
+          );
+          return fill(e, { ...c, players: [...listed, ...people] }, l.season);
+        });
         return {
           ...e,
           field: { ...e.field, clubs },

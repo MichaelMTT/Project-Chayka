@@ -3,7 +3,7 @@ import { clamp } from "./core.mts";
 import { sizes2026 } from "./sizes2026.mts";
 import type { League, Player } from "./types.mts";
 
-type Size = { height: number; weight: number; estimated: boolean };
+type Size = { unavailable?: boolean; height: number; weight: number; estimated: boolean };
 
 const defence = [74, 2.2, 204, 16] as const;
 const byPosition = {
@@ -58,13 +58,17 @@ export function sizeOf(l: League, p: Player): Size {
   return {
     height: height ?? clamp(Math.round(meanHeight + heightSpread * heightSample), 67, 80),
     weight: weight ?? clamp(Math.round(meanWeight + weightSpread * weightZ), 155, 260),
-    estimated: l.source.kind !== "original" && p.status !== "pool" && !draftedHere(l, p),
+    ...(p.real && p.worldOrigin && p.estimatedRating ? { unavailable: true } : {}),
+    estimated:
+      !!(p.real && p.worldOrigin && p.estimatedRating) ||
+      (l.source.kind !== "original" && p.status !== "pool" && !draftedHere(l, p)),
   };
 }
 
 export const heightText = (height: number) => `${Math.floor(height / 12)}′${height % 12}″`;
 
-export function sizeText({ height, weight, estimated }: Size, long = false): string {
+export function sizeText({ height, weight, estimated, unavailable }: Size, long = false): string {
+  if (unavailable) return "Unknown";
   const feet = heightText(height);
   const metricHeight = long ? ` (${Math.round(height * 2.54)} cm)` : "";
   const metricWeight = long ? ` (${Math.round(weight * 0.45359237)} kg)` : "";

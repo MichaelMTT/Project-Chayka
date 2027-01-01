@@ -172,6 +172,16 @@ export const kindOf = (p: Player): "G" | "D" | "F" => {
   return g === "G" || g === "D" ? g : "F";
 };
 const centre = (p: Player) => p.position === "C";
+export function lineupVacancies(signed: Player[]) {
+  const count = (kind: "G" | "D" | "F") => signed.filter((p) => kindOf(p) === kind).length;
+  // A missing centre can fill a vacant forward spot at the same time.
+  return (
+    Math.max(0, least.G - count("G")) +
+    Math.max(0, least.D - count("D")) +
+    Math.max(0, least.F - count("F"), least.C - signed.filter(centre).length)
+  );
+}
+
 /** Where these players are too few to dress a team, or null */
 export function shortOf(fit: Player[]): Kind | null {
   for (const kind of ["G", "D"] as const)
@@ -1257,12 +1267,7 @@ export function tradeNeeds(l: League, d: Deal) {
 export function nextLineupCost(l: League, clubId: string) {
   const signed: Player[] = [];
   const signedCost = signedPayroll(l, clubId, 1, signed);
-  const count = (kind: "G" | "D" | "F") => signed.filter((p) => kindOf(p) === kind).length;
-  // A missing centre can fill a vacant forward spot at the same time.
-  const vacancies =
-    Math.max(0, least.G - count("G")) +
-    Math.max(0, least.D - count("D")) +
-    Math.max(0, least.F - count("F"), least.C - signed.filter(centre).length);
+  const vacancies = lineupVacancies(signed);
   const forecast = capForecast(l);
   const room = (forecast ?? l.config.cap) - signedCost - vacancies * l.config.minimum;
   return { signedCost, vacancies, forecast, room };

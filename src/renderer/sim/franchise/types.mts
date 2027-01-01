@@ -443,6 +443,8 @@ export type Bid = {
 };
 /** A restricted free agent and the club, waiting for an arbitrator */
 export type Hearing = {
+  /** Missing on older hearings. Do not assume a player election. */
+  filedBy?: "player" | "club";
   playerId: string;
   clubId: string;
   date: string;
