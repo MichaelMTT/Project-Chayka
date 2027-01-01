@@ -1,3 +1,5 @@
+import { czechELJ, czechClubs } from "./czechELJ.mts";
+import { canRegister } from "./domesticPath.mts";
 import { domesticPlace } from "./domesticSelection.mts";
 import { swedenU20 } from "./swedenU20.mts";
 import { eligibility } from "./worldEligibility.mts";
@@ -6,7 +8,7 @@ import type { League, Player } from "./types.mts";
 import type { ProspectEligibility } from "./prospectRanks.mts";
 import { draftEvidence } from "./draftEvidence.mts";
 import { hash } from "./affiliate.mts";
-import { clubNames } from "./realLeagues.mts";
+import { clubNames, missingLeagueId } from "./realLeagues.mts";
 
 export const draftYear = (l: League) => l.season + (l.phase === "Free agency" ? 2 : 1);
 // CBA Articles 8.4, 8.10. First eligible if 18 by September 15, inclusive.
@@ -21,7 +23,7 @@ export function firstDraft(birth: string) {
 }
 export const rolling = (l: League) => Object.keys(l.players).some((id) => id.startsWith("cohort-"));
 const na = new Set(["CAN", "USA"]);
-export function destination(l: League, p: Player) {
+export function destination(l: League, p: Player, juniorId = missingLeagueId(czechELJ)) {
   if (p.abroad) return { league: "Abroad", team: p.abroad.team };
   if (p.worldOrigin?.id === "person/ohl-calce-2009" && l.date < "2026-11-24")
     return { league: "DEL", team: "Adler Mannheim" };
@@ -31,6 +33,18 @@ export function destination(l: League, p: Player) {
   if (p.collegePath) return;
   if (!l.realCompetitions || p.real || !(p.status === "pool" || (p.drafted && !p.contract))) return;
   if (p.domestic) return domesticPlace(l, p);
+  if (
+    p.nation === "CZE" &&
+    p.id.startsWith("cohort-") &&
+    p.position !== "G" &&
+    !p.appearances?.some((a) => a[1] === "Extraliga ledniho hokeje")
+  ) {
+    if (canRegister(p, l.season, czechELJ)) {
+      if (l.database && l.database[juniorId] !== "full") return;
+      return { league: czechELJ, team: czechClubs[hash("home/" + p.id) % czechClubs.length] };
+    }
+    if (p.appearances?.some((a) => a[1] === czechELJ)) return;
+  }
   const league =
     p.nation === "USA"
       ? "USHL"
