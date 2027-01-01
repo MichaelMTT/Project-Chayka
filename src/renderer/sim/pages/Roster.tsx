@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { byVisibleOverall, viewerKnowledge } from "../franchise/viewerKnowledge.mts";
 import { isTryout, mainOf } from "../franchise/affiliate.mts";
 import { ageOf, dollars, clubName, clubOf, healthy, overall, roster } from "../franchise/core.mts";
 import { abilities, tierNames } from "../franchise/abilities.mts";
@@ -93,7 +94,7 @@ export function Roster({ l: shown }: { l: League }) {
 function AffiliateContracts({ l, book }: { l: League; book: ReturnType<typeof affiliatePayroll> }) {
   const choices = Object.values(l.players)
     .filter((p) => ahlQuote(l, p))
-    .sort((a, b) => overall(b) - overall(a));
+    .sort((a, b) => byVisibleOverall(l, a, b));
   const [selected, select] = useState("");
   const player = choices.find((p) => p.id === selected) ?? choices[0];
   return (
@@ -117,7 +118,8 @@ function AffiliateContracts({ l, book }: { l: League; book: ReturnType<typeof af
           >
             {choices.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} · {p.position} · {ageOf(l, p)} yrs · {overall(p)} OVR
+                {p.name} · {p.position} · {ageOf(l, p)} yrs · Est. OVR{" "}
+                {viewerKnowledge(l, p)?.label ?? "?"}
               </option>
             ))}
           </select>
@@ -341,7 +343,7 @@ function Development({ l, minors }: { l: League; minors: boolean }) {
       const { learns, middle } = project(p);
       return { learns, peak: middle };
     });
-  type Row = { p: Player };
+  type Row = { p: Player; limited: boolean };
   if (show === "History")
     return (
       <>
@@ -380,17 +382,18 @@ function Development({ l, minors }: { l: League; minors: boolean }) {
               key: "room",
               name: "Room to grow",
               title: "Staff expect at least 3 more overall",
-              fits: (r) => project(r.p).middle - overall(r.p) >= 3,
+              fits: (r) => !r.limited && project(r.p).middle - overall(r.p) >= 3,
             },
             {
               key: "up",
               name: "Better this season",
               title: "A higher overall than when the season began",
-              fits: (r) => !!r.p.growth.length && overall(r.p) > r.p.growth.at(-1)!.overall,
+              fits: (r) =>
+                !r.limited && !!r.p.growth.length && overall(r.p) > r.p.growth.at(-1)!.overall,
             },
           ],
         }}
-        rows={list.map((p) => ({ p }))}
+        rows={list.map((p) => ({ p, limited: !!viewerKnowledge(l, p) }))}
         id={(r) => r.p.id}
         sort={{ key: "pot", dir: -1 }}
         cols={[
@@ -401,16 +404,17 @@ function Development({ l, minors }: { l: League; minors: boolean }) {
             key: "gain",
             label: "Gain",
             title: "How far the middle of the projection is above the overall now",
-            value: (r) => Math.round(Math.max(0, project(r.p).middle - overall(r.p))),
+            value: (r) =>
+              r.limited ? null : Math.round(Math.max(0, project(r.p).middle - overall(r.p))),
           },
           {
             key: "camp",
             label: "Camp",
             title: `Where your staff expect potential to go at the next camp, through age ${JUDGED}.`,
             text: true,
-            value: (r) => (ageOf(l, r.p) > JUDGED ? "—" : trend(r.p, why(r.p))),
+            value: (r) => (r.limited || ageOf(l, r.p) > JUDGED ? "—" : trend(r.p, why(r.p))),
             show: (r) => {
-              if (ageOf(l, r.p) > JUDGED) return "—";
+              if (r.limited || ageOf(l, r.p) > JUDGED) return "—";
               const reasons = why(r.p);
               return (
                 <span title={reasons.map((x) => x.text).join(", ") || undefined}>
@@ -423,9 +427,10 @@ function Development({ l, minors }: { l: League; minors: boolean }) {
             key: "since",
             label: "Change",
             title: "Change in overall since the season began",
-            value: (r) => (r.p.growth.length ? overall(r.p) - r.p.growth.at(-1)!.overall : null),
+            value: (r) =>
+              !r.limited && r.p.growth.length ? overall(r.p) - r.p.growth.at(-1)!.overall : null,
             show: (r) =>
-              r.p.growth.length
+              !r.limited && r.p.growth.length
                 ? (overall(r.p) > r.p.growth.at(-1)!.overall ? "+" : "") +
                   (overall(r.p) - r.p.growth.at(-1)!.overall)
                 : "—",
@@ -444,8 +449,10 @@ function Development({ l, minors }: { l: League; minors: boolean }) {
               "What a skater is best at, which decides the skills that grow most. For goalies from 23 on: late, streaky or steady.",
             text: true,
             value: (r) =>
-              kindIn(r.p) ??
-              (r.p.position === "G" && ageOf(l, r.p) >= GOALIE_KNOWN ? goalieKind(r.p) : "—"),
+              r.limited
+                ? "-"
+                : (kindIn(r.p) ??
+                  (r.p.position === "G" && ageOf(l, r.p) >= GOALIE_KNOWN ? goalieKind(r.p) : "—")),
           },
           {
             key: "focus",
