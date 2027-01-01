@@ -1,3 +1,4 @@
+import { czechELJ } from "./czechELJ.mts";
 import { swedenU20 } from "./swedenU20.mts";
 /** Junior eligibility is a birth cohort, not age on the day of the game.
  * No club assignment, draft or employment rights follow from this screen. */
@@ -43,7 +44,22 @@ export function eligibility(league: string, birth: string, season: number) {
     };
   if (league === "SM-sarja U20 (Finland)" && season === 2026)
     return { hold: cohort > 21, note: "Finnish junior overage limits require review." };
-  if ((league === "SuperElit U20 (Sweden)" || league === "ELJ (Czech-Republic)") && season === 2026)
+  // Czech Hockey technical rules 2026/27, articles 1-6. No inferred exceptions.
+  // https://www.czehockey.cz/competition/format/1
+  if (league === czechELJ) {
+    const valid =
+      /^\d{4}-\d{2}-\d{2}$/.test(birth) &&
+      Number.isFinite(Date.parse(birth)) &&
+      new Date(birth).toISOString().slice(0, 10) === birth;
+    const hold = !valid || season < 2026 || !Number.isInteger(season) || cohort < 18 || cohort > 19;
+    return {
+      hold,
+      note: hold
+        ? "Outside the standard junior cohorts. No exception assumed."
+        : "Standard Czech junior cohort. Registration is simulated.",
+    };
+  }
+  if (league === "SuperElit U20 (Sweden)" && season === 2026)
     return { hold: cohort > 20, note: "Junior category and exceptions require review." };
   if (league === "NCAA")
     return { hold: false, note: "College eligibility and seasons used are unknown." };

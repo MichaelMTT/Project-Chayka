@@ -1,3 +1,4 @@
+import { czechELJ, czechFields } from "./czechELJ.mts";
 import { swedenField, swedenU20 } from "./swedenU20.mts";
 import { recordedLine } from "./appearances.mts";
 import { affiliateView } from "./affiliate.mts";
@@ -133,6 +134,7 @@ const about: Record<string, About> = {
   QMJHL: ["Junior", "CAN", "Major junior"],
   USHL: ["Junior", "USA", "Tier 1 junior"],
   NCAA: ["College", "USA", "Division I"],
+  [czechELJ]: ["Junior", "CZE", "Extraliga juniorů"],
   [swedenU20]: ["Junior", "SWE", "U20 Nationell"],
   SHL: ["Professional", "SWE", "Top division"],
   HockeyAllsvenskan: ["Professional", "SWE", "Second division"],
@@ -271,12 +273,14 @@ function fields(l: Chooser, { tables, sports }: WorldData): BackgroundLeague[] {
   if (!tables) return [];
   if (l.realCompetitions && l.unofficialLeagues) {
     const list = unofficialIndex(tables).leagues;
-    return sports && sports.edition === l.sportsEdition
-      ? [...list, ...sports.fields.map(swedenField)]
-      : list;
+    return czechFields(
+      sports && sports.edition === l.sportsEdition
+        ? [...list, ...sports.fields.map(swedenField)]
+        : list,
+    );
   }
   const { leagues } = registry(tables, l.realCompetitions);
-  return l.realCompetitions ? verifiedLeagues(leagues) : leagues;
+  return l.realCompetitions ? czechFields(verifiedLeagues(leagues)) : leagues;
 }
 /** Towns by the club ids of the index. Rows that only hold a text key say nothing. */
 const towns = (tables: BackgroundSource) =>
@@ -499,11 +503,13 @@ function localView(l: League, field: BackgroundLeague, season: number): SeasonVi
       0,
     ),
     rules:
-      field.name === swedenU20
-        ? "Simulated regular season, September 3 to February 27. Norra and Södra each have 12 clubs and 44 games per club. " +
-          twoPoints +
-          ". No postseason is modeled"
-        : twoPoints,
+      field.name === czechELJ
+        ? "Simulated first phase only. Three games against each opponent. A regulation win earns 3 points, an overtime win 2 and an overtime loss 1. No second phase, playoffs or movement between divisions."
+        : field.name === swedenU20
+          ? "Simulated regular season, September 3 to February 27. Norra and Södra each have 12 clubs and 44 games per club. " +
+            twoPoints +
+            ". No postseason is modeled"
+          : twoPoints,
     // The folder only knows today's rosters, so nobody is put on a team of an earlier season.
     people: now
       ? clubs.flatMap((c) =>
