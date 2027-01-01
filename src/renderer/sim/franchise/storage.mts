@@ -620,6 +620,9 @@ export function checkLeague(v: unknown): League {
         secondOpinionActivity.visits.length)
   )
     fail("Delegated scouting activity is damaged.");
+  const routed = l.scouting.lastRouteDate;
+  if (routed !== undefined && (!validDate(routed) || routed > l.date))
+    fail("Invalid scouting route date.");
   const samples = l.scouting.proSamples;
   if (
     samples !== undefined &&

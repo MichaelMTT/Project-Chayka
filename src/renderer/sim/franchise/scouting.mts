@@ -1,6 +1,7 @@
 import { observeDraft, draftOpinion, visitGain } from "./draftVisits.mts";
-import { availableAtDraft } from "./draftEligibility.mts";
-import { visitWorld } from "./worldWatch.mts";
+import { availableAtDraft, rolling } from "./draftEligibility.mts";
+import { reviewBlock, reviewPro } from "./proScouting.mts";
+import { activeWatch, visitWorld } from "./worldWatch.mts";
 import { clubBoard, draftPriorities, needs, spotOf, type Need } from "./draftRoom.mts";
 import { settleConditions } from "./conditions.mts";
 import {
@@ -112,13 +113,19 @@ export function report(l: League, p: Player): Report {
 }
 export const prospects = (l: League) =>
   Object.values(l.players).filter((p) => availableAtDraft(l, p));
-/** The prospects an assignment covers: everyone, the shortlist or one nation */
+/** The prospects an assignment covers: everyone, the shortlist, one position group or one nation */
 export const covered = (l: League, where: string, pool = prospects(l)) =>
   where === "Shortlist"
     ? pool.filter((p) => l.scouting.list.includes(p.id))
     : where === "Everywhere"
       ? pool
-      : pool.filter((p) => p.nation === where);
+      : where === "Forwards" || where === "Defence" || where === "Goalies"
+        ? pool.filter(
+            (p) =>
+              viewing(p) ===
+              ({ Forwards: "forwards", Defence: "defensemen", Goalies: "goalies" } as const)[where],
+          )
+        : pool.filter((p) => p.nation === where);
 /** The shortlist is in the user's order. A baseline estimate is not a scout's report. */
 function secondOpinionTarget(l: League, scoutId: string) {
   return l.scouting.list
@@ -183,9 +190,54 @@ export function scoutSecondOpinions(l: League) {
   };
 }
 
+// Coverage comes first. A shortlist or a specialty can break a near tie,
+// but cannot keep the rest of the class out of the rotation.
+function route(l: League, pool: Player[], s: Staff, seen: Set<string>, short: Set<string>) {
+  const region = new Map<string, { total: number; n: number }>();
+  for (const p of pool) {
+    const r = region.get(p.nation) ?? { total: 0, n: 0 };
+    r.total += l.scouting.knowledge[p.id] ?? 0;
+    r.n++;
+    region.set(p.nation, r);
+  }
+  const score = (p: Player) => {
+    const k = l.scouting.knowledge[p.id] ?? 0;
+    const r = region.get(p.nation)!;
+    const last = newestView(l.scouting.views?.[p.id]);
+    const their = l.scouting.views?.[p.id]?.[s.id];
+    return (
+      (!their ? 10 : daysBetween(their[1], l.date) >= lookDays ? 7 : 0) +
+      (last ? 0 : 1000) +
+      (last && daysBetween(last, l.date) >= lookDays ? 8 : 0) -
+      k -
+      (0.1 * r.total) / r.n +
+      (short.has(p.id) ? 4 : 0) +
+      (skillOf(l, s, [viewing(p)]) - s.rating) / 3
+    );
+  };
+  const scores = new Map(pool.map((p) => [p, score(p)]));
+  return (list: Player[]) => {
+    let top: Player | undefined;
+    for (const p of list) {
+      if (seen.has(p.id)) continue;
+      if (
+        !top ||
+        scores.get(p)! > scores.get(top)! ||
+        (scores.get(p) === scores.get(top) && evenly(p.id, top.id) < 0)
+      )
+        top = p;
+    }
+    return top;
+  };
+}
 export function scoutDay(l: League) {
   const pool = prospects(l);
   const legacy = legacyClass(l);
+  const routed = !legacy && rolling(l);
+  if (routed && l.scouting.lastRouteDate === l.date) return;
+  if (routed) l.scouting.lastRouteDate = l.date;
+  const seen = new Set<string>(),
+    short = new Set(l.scouting.list);
   if (!legacy && pool.length && !l.draft) observeDraft(l, pool);
   const open = (p: Player) => (l.scouting.knowledge[p.id] ?? 0) < DONE;
   const due = (p: Player) => {
@@ -193,16 +245,27 @@ export function scoutDay(l: League) {
     return last !== null && daysBetween(last, l.date) >= lookDays;
   };
   const visit = (p: Player, s: Staff) => {
+    seen.add(p.id);
     const k = l.scouting.knowledge[p.id] ?? 0;
     const coverage = visitGain(k, s.rating);
     l.scouting.knowledge[p.id] = coverage;
     if (!legacy || p.worldOrigin || p.id.startsWith("cohort-"))
       watch(l, p, s.id, skillOf(l, s, [viewing(p)]), coverage);
   };
+  const watchVisit = (s: Staff) => {
+    const target = l.worldWatch?.find(
+      (w) => w.scout === s.id && !w.completed && w.career && activeWatch(l, w),
+    );
+    const done = visitWorld(l, s, visit);
+    if (done && routed && target && target.visits === 2) {
+      const p = l.players[target.id];
+      if (p && l.stats[p.id]?.gp && !reviewBlock(l, p)) l.scouting = reviewPro(l, p.id).scouting;
+    }
+    return done;
+  };
   if (!pool.length) {
     if (l.worldWatch?.length)
-      for (const s of l.staff)
-        if (s.role === "Scout" && s.clubId === l.user) visitWorld(l, s, visit);
+      for (const s of l.staff) if (s.role === "Scout" && s.clubId === l.user) watchVisit(s);
     return;
   }
   for (const s of l.staff.filter((x) => x.role === "Scout" && x.clubId === l.user)) {
@@ -226,15 +289,23 @@ export function scoutDay(l: League) {
         : null;
     const priority =
       recent && !recent.some((v) => v.date === l.date) ? secondOpinionTarget(l, s.id) : undefined;
-    const reserved = visitWorld(l, s, visit);
+    const reserved = watchVisit(s);
+    const select = routed ? route(l, pool, s, seen, short) : null;
+    const broad = select ? pool.filter(open) : [];
+    const duePool = select && !broad.length ? pool.filter(due) : [];
     for (let i = 0; i < (reserved ? 3 : 4); i++) {
       if (!legacy && !list.length) {
         list = pool.filter(open);
         followUp = !list.length;
         if (followUp) list = pool.filter(due);
       }
-      // Use the usual draw if a normal visit was possible, even when a second opinion takes its slot.
-      const ordinary = list.length ? pick(l, list) : undefined;
+      // Old classes retain their usual draw. Rolling classes never roll for a target.
+      const ordinary = select
+        ? ((i === 0 && where !== "Everywhere" ? select(list) : undefined) ??
+          select(broad.length ? broad : duePool))
+        : list.length
+          ? pick(l, list)
+          : undefined;
       const delegated = i === 0 ? priority : undefined;
       const p = delegated ?? ordinary;
       if (!p) break;

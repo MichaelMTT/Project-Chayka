@@ -1,3 +1,4 @@
+import { skillOf, viewing } from "./specialities.mts";
 import { unsignedRights } from "./unsignedRights.mts";
 import { eligibility } from "./worldEligibility.mts";
 import { plain } from "./art.mts";
@@ -120,6 +121,34 @@ export function updateWatch(
   return { ...l, worldWatch: [...rest, next] };
 }
 // One of the scout's four daily visits. No extra ratings, development or player records.
+/** A one-time dispatch, so canceling a review never silently starts it again. */
+export function planWatchRound(l: League) {
+  const queue = (l.worldWatch ?? []).filter((w) => activeWatch(l, w) && !w.completed && !w.scout);
+  const staff = scoutsFor(l).filter(
+    (s) => !l.worldWatch?.some((w) => w.scout === s.id && activeWatch(l, w)),
+  );
+  const plan: { target: Watch; scout: Staff }[] = [];
+  for (const target of queue) {
+    if (!staff.length) break;
+    const p = target.career ? l.players[target.id] : null;
+    const area = p
+      ? viewing(p)
+      : target.position === "G"
+        ? "goalies"
+        : target.position.endsWith("D")
+          ? "defensemen"
+          : "forwards";
+    staff.sort((a, b) => skillOf(l, b, [area]) - skillOf(l, a, [area]) || a.id.localeCompare(b.id));
+    plan.push({ target, scout: staff.shift()! });
+  }
+  return plan;
+}
+export function assignWatchRound(l: League) {
+  return planWatchRound(l).reduce(
+    (next, { target, scout }) => updateWatch(next, target, "assign", scout.id),
+    l,
+  );
+}
 export function visitWorld(l: League, s: Staff, observe?: (p: Player, s: Staff) => void) {
   if (!l.worldWatch?.length || !scoutsFor(l).some((a) => a.id === s.id)) return false;
   const w = l.worldWatch.find((r) => r.scout === s.id && activeWatch(l, r) && !r.completed);

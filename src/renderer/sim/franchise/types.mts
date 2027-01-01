@@ -781,6 +781,7 @@ export type League = {
   scouting: {
     knowledge: Record<string, number>;
     assigned: Record<string, string>;
+    lastRouteDate?: string;
     list: string[];
     /** One named scout may use one daily visit to give a shortlisted prospect a second opinion. */
     secondOpinionScout?: { clubId: string; scoutId: string };
