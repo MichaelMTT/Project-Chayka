@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { CampReview } from "../ui/CampReview";
 import { Sure } from "../ui/Sure";
 import {
   applyRosterPlan,
@@ -8,7 +9,8 @@ import {
   rosterPlan,
   type Step,
 } from "../franchise/assistant.mts";
-import { overall } from "../franchise/core.mts";
+import { floorReview } from "../franchise/campCompetition.mts";
+import { overall, money } from "../franchise/core.mts";
 import type { League } from "../franchise/types.mts";
 import { act, openPlayer } from "../ui/store";
 
@@ -24,6 +26,7 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
   const plan = useMemo(() => rosterPlan(l, refused), [l, refused]);
   const flip = (id: string) =>
     setRefused((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
+  const gap = floorReview(plan.after);
   const wire = plan.steps.filter((s) => s.kind === "waivers").map((s) => s.playerId);
   const signings = plan.steps.filter((s) => s.kind === "sign");
   const approval = plan.steps
@@ -51,8 +54,8 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
   return (
     <section className="fx-plan" aria-label="The assistant's plan">
       <h2>What the assistant would do</h2>
-      {!plan.steps.length && !refused.length && !plan.left && (
-        <p>Nothing. Your roster is legal and you can dress a team.</p>
+      {!plan.steps.length && !refused.length && !plan.left && !gap && (
+        <p>No proposed moves. Check payroll and set your lines before the next game.</p>
       )}
       <ul>
         {plan.steps.map((s) => {
@@ -101,6 +104,25 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
           </li>
         ))}
       </ul>
+      {gap && (
+        <p role="status">
+          {plan.steps.length ? "After these moves, the club would be" : "The club is"}{" "}
+          {money(gap.shortfall)} below the salary floor.{" "}
+          {gap.insufficient
+            ? "Recalls alone cannot cover it. Review signings or trades."
+            : "Review available recalls and recheck payroll."}
+          {!plan.steps.length &&
+            gap.options.slice(0, 3).map(({ player, charge }) => (
+              <span key={player.id}>
+                {" "}
+                <button className="fx-name" onClick={() => openPlayer(player.id)}>
+                  {player.name}
+                </button>{" "}
+                (+{money(charge)})
+              </span>
+            ))}
+        </p>
+      )}
       {plan.left && <p role="status">{plan.left}</p>}
       {wire.length > 0 && (
         <p>
@@ -145,6 +167,7 @@ export function RosterPlan({ l, close }: { l: League; close: () => void }) {
         Let the roster assistant recall players and make waiver-free assignments when simulating a
         week or more. Contracts and waivers always need your approval.
       </label>
+      <CampReview l={l} refused={refused} />{" "}
     </section>
   );
 }

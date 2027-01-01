@@ -1,3 +1,4 @@
+import { Readiness } from "./CampReview";
 import { roleObservation } from "../franchise/roleTrust.mts";
 import { Interview } from "./Interview";
 import type { League, Player } from "../franchise/types.mts";
@@ -108,6 +109,7 @@ export function PlayerEvidence({ l, p }: { l: League; p: Player }) {
           Training at {positionPractice.slot} · {positionPractice.games} qualifying games
         </p>
       )}
+      <Readiness l={l} p={p} />
       <Interview key={p.id} l={l} p={p} />
     </div>
   );
