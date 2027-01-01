@@ -1,3 +1,4 @@
+import { draftYear } from "./draftEligibility.mts";
 import { validWatch } from "./worldWatch.mts";
 import { validDatabase } from "./database.mts";
 import { validHistory } from "./transactions.mts";
@@ -537,7 +538,7 @@ export function checkLeague(v: unknown): League {
   if (
     visits !== undefined &&
     (!isRecord(visits) ||
-      visits.year !== l.season + 1 ||
+      visits.year !== draftYear(l) ||
       !validDate(visits.date) ||
       visits.date > l.date ||
       !isRecord(visits.clubs) ||

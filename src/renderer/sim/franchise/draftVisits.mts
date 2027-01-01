@@ -1,7 +1,14 @@
 import { clamp, daysBetween } from "./core.mts";
 import { hash } from "./affiliate.mts";
-import { rolling } from "./draftEligibility.mts";
-import { estimate, lookDays, combineViews, boundEstimate, evenly } from "./scoutViews.mts";
+import { rolling, draftYear, eligibilityFor } from "./draftEligibility.mts";
+import {
+  observationWeight,
+  estimate,
+  lookDays,
+  combineViews,
+  boundEstimate,
+  evenly,
+} from "./scoutViews.mts";
 import { skillOf, viewing } from "./specialities.mts";
 import type { League, Player, ScoutView } from "./types.mts";
 export const visitGain = (k: number, rating: number) =>
@@ -11,8 +18,9 @@ export const visitGain = (k: number, rating: number) =>
 // scout. Keep one compact assessment per player for each scouting department.
 // Never advance game RNG or derive priority from generation order.
 export function observeDraft(l: League, pool: Player[]) {
-  if (!pool.length || !rolling(l) || l.draftVisits?.date === l.date) return;
-  const year = l.season + 1;
+  if (l.phase === "Free agency" || !pool.length || !rolling(l) || l.draftVisits?.date === l.date)
+    return;
+  const year = draftYear(l);
   if (l.draftVisits?.year !== year) l.draftVisits = { year, date: l.date, clubs: {} };
   const books = l.draftVisits;
   books.date = l.date;
@@ -51,10 +59,30 @@ export function observeDraft(l: League, pool: Player[]) {
 }
 export function draftOpinion(l: League, view?: ScoutView) {
   if (!view) return { now: 50, peak: 60, confidence: "Low" as const };
+  const weight = observationWeight(view[0], l.date);
   const opinion = combineViews(l, { department: view }, view[0], view[7], false);
   return {
-    now: boundEstimate(opinion.estimate[0]),
-    peak: boundEstimate(opinion.estimate[1]),
+    now: boundEstimate(50 + (opinion.estimate[0] - 50) * weight),
+    peak: boundEstimate(60 + (opinion.estimate[1] - 60) * weight),
     confidence: opinion.confidence,
   };
+}
+
+// July opens the next draft year before the season number changes. Retain
+// assessments only for known re-entries, without granting a summer visit.
+export function carryDraftVisits(l: League) {
+  const books = l.draftVisits;
+  if (!books) return;
+  const year = draftYear(l);
+  const keep = new Set(
+    Object.values(l.players)
+      .filter((p) => p.status === "pool" && eligibilityFor(l, p, year) === "eligible")
+      .map((p) => p.id),
+  );
+  for (const [club, book] of Object.entries(books.clubs)) {
+    for (const id of Object.keys(book.players)) if (!keep.has(id)) delete book.players[id];
+    if (year !== books.year)
+      book.cursor = hash([l.config.seed, club, year].join("/")) % Math.max(1, keep.size);
+  }
+  books.year = year;
 }

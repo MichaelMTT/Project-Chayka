@@ -143,3 +143,65 @@ test("A missing club in an active draft book has the same neutral view as an emp
   }
   assert.equal(first(old), neutral);
 });
+
+test("July and camp preserve eligible re-entry opinions without granting fresh visits", () => {
+  const {
+    l,
+    clubs: [club],
+    pool,
+  } = make();
+  observe(l, pool, 20);
+  const [kept, taken, unknown, aged, gone] = pool;
+  taken.status = "rights";
+  unknown.real = true;
+  unknown.estimatedBirth = true;
+  aged.birth = "2003-01-01";
+  delete l.players[gone.id];
+  const books = l.draftVisits;
+  const prior = structuredClone(books.clubs[club].players[kept.id]);
+  const date = books.date;
+  l.phase = "Free agency";
+  l.date = "2027-07-01";
+  x.afterDraft(l);
+  x.carryDraftVisits(l);
+  assert.equal(books.year, 2028);
+  assert.equal(books.date, date);
+  const july = reload(l);
+  x.scoutDay(july);
+  assert.deepEqual(july.draftVisits, books);
+  july.season++;
+  july.phase = "Training camp";
+  july.date = "2027-09-16";
+  x.carryDraftVisits(july);
+  const next = reload(july).draftVisits.clubs[club].players;
+  assert.deepEqual(next[kept.id], prior);
+  for (const p of [taken, unknown, aged, gone]) assert.equal(next[p.id], undefined);
+});
+test("An old report loses weight and confidence without changing the stored observation", () => {
+  const { l } = make();
+  const note = [l.date, l.date, 76, 88, 0, 4, 95, 100],
+    before = structuredClone(note);
+  const recent = x.draftOpinion(l, note);
+  l.date = x.addDays(l.date, 180);
+  const old = x.draftOpinion(l, note);
+  assert.equal(old.peak, 74);
+  assert.equal(old.now, 63);
+  assert.ok(old.peak < recent.peak);
+  l.date = x.addDays(l.date, 540);
+  assert.notEqual(x.draftOpinion(l, note).confidence, recent.confidence);
+  assert.deepEqual(note, before);
+});
+test("Calendar week, seven individual days and a midweek reload agree", async () => {
+  const { quickEngine } = await import("../../scripts/quick.mjs");
+  const { advance } = require("../../src/renderer/sim/franchise/season.mts");
+  const { l } = make();
+  const week = (await advance(l, quickEngine, "week")).league;
+  let days = reload(l);
+  for (let i = 0; i < 7; i++) {
+    days = (await advance(days, quickEngine, "day")).league;
+    if (i === 2) days = reload(days);
+  }
+  assert.equal(week.date, days.date);
+  assert.ok(week.draftVisits);
+  assert.deepEqual(week.draftVisits, days.draftVisits);
+});
