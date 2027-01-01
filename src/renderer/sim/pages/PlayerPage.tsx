@@ -74,9 +74,15 @@ import { evenly } from "../franchise/scoutViews.mts";
 function profileReport(l: League, p: Player) {
   const observation = savedOpinion(l, p.id);
   if (!observation) return null;
-  const { v, coverage } = observation;
+  const { v, coverage, date } = observation;
   const learns = learningEvidence(l, p.id)?.pace?.label ?? null;
-  return { ...v, known: Math.round(coverage), learns, rank: boardScore(...v.estimate, learns) };
+  return {
+    ...v,
+    date,
+    known: Math.round(coverage),
+    learns,
+    rank: boardScore(...v.estimate, learns),
+  };
 }
 function ProfilePeers({ l, p }: { l: League; p: Player }) {
   const { board, listButton, compareButton } = useBoard(l);
@@ -270,7 +276,7 @@ export function PlayerPage({
   const strip = (
     [
       ["Potential", ceiling],
-      ["Last report", rights?.date],
+      ["Last report", seen ? longDate(seen.date) : rights?.date],
       ["Scouted", seen && `${seen.known}%`],
       ["Confidence", confidence],
       [
@@ -382,9 +388,10 @@ export function PlayerPage({
       "Suspension",
       `${p.suspension.reason}, ${p.suspension.games} game${p.suspension.games > 1 ? "s" : ""} left`,
     ]);
-  const chart = rights ? [] : [...p.growth, { season: l.season + 0.5, overall: overall(p) }];
+  const chart =
+    rights || pool ? [] : [...p.growth, { season: l.season + 0.5, overall: overall(p) }];
   const [projectedLow, projectedHigh] = peak ?? [0, 0],
-    open = !rights && projectedHigh > overall(p),
+    open = !pool && !rights && projectedHigh > overall(p),
     expected = pool || rights ? [] : peakYears(l, p);
   const low = Math.min(...chart.map((g) => g.overall)) - 3,
     high =
@@ -664,6 +671,14 @@ export function PlayerPage({
                   )
                 ) : pool ? (
                   <>
+                    {!seen && (
+                      <p className="fx-muted">
+                        No dated scouting report.{" "}
+                        <button className="fx-name" onClick={() => openPage("Draft", "Scouts")}>
+                          Scout assignments
+                        </button>
+                      </p>
+                    )}
                     <PlayerEvidence l={l} p={p} />
                     <ProfilePeers l={l} p={p} />
                   </>

@@ -1,7 +1,7 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
 const f = "../../src/renderer/sim/franchise/";
-const { rightsKnowledge: read } = require(f + "viewerKnowledge.mts");
+const { rightsKnowledge: read, savedOpinion } = require(f + "viewerKnowledge.mts");
 const { createLeague, defaultConfig } = require(f + "create.mts");
 const { updateWatch, proTarget, scoutsFor } = require(f + "worldWatch.mts");
 const { scoutDay } = require(f + "scouting.mts");
@@ -51,6 +51,29 @@ test("Unsigned prospects need observed evidence, even after acquiring their righ
   p.status = "club";
   assert.equal(read(l, p), null);
 });
+test("A draft profile uses dated evidence instead of the preliminary board grade", () => {
+  const l = createLeague({ ...defaultConfig(), seed: 337 });
+  const p = Object.values(l.players).find((x) => x.status === "pool" && x.name === "Chase Brennan");
+  assert.equal(p.status, "pool");
+  l.scouting.knowledge[p.id] = 65;
+  const day = l.date;
+  const row = [day, day, 67, 82, 0, 1, 80, 65];
+  l.scouting.views = { [p.id]: { "pro:test": row, future: ["2099-10-07", ...row.slice(1)] } };
+  assert.equal(savedOpinion(l, p.id), undefined);
+  for (const field of ["ratings", "potential"])
+    Object.defineProperty(p, field, {
+      get() {
+        throw new Error("Read hidden prospect " + field);
+      },
+    });
+  assert.equal(savedOpinion(l, p.id), undefined);
+  l.scouting.views[p.id].scout = row;
+  const observed = savedOpinion(l, p.id);
+  assert.equal(observed.date, day);
+  assert.equal(observed.coverage, 65);
+  assert.deepEqual(observed.v.estimate, [67, 82]);
+});
+
 test("A scout's actual rights assignment survives camp and reload without extra looks", () => {
   let { l, p } = fixture();
   const scout = scoutsFor(l)[0];
