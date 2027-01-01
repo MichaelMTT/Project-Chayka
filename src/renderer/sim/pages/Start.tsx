@@ -1,3 +1,4 @@
+import { gmLabel } from "../franchise/managers.mts";
 import { startPreseason } from "../franchise/preseason.mts";
 import { openingRefreshDate } from "../franchise/openingRefresh2026.mts";
 import { RosterSetup } from "../ui/ArtFolder";
@@ -308,7 +309,7 @@ export function Start() {
                   )}
                   <div>
                     <strong>{clubName(l, l.user)}</strong>
-                    {l.gm && <span>GM {l.gm.name}</span>}
+                    {l.gm && <span>GM {gmLabel(l.gm)}</span>}
                     {l.coach && (
                       <span title="Original head coaching role retained">
                         Legacy GM {l.coach.name}
@@ -731,7 +732,7 @@ function Create({
             <option value="">Play as guest</option>
             {managers.profiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
-                {profile.name}
+                {gmLabel(profile)}
               </option>
             ))}
           </select>
@@ -1040,7 +1041,7 @@ function Create({
               />
             )}
             <div>
-              <strong>{gm?.name ?? "Guest GM"}</strong>
+              <strong>{gm ? gmLabel(gm) : "Guest GM"}</strong>
               <span>
                 General manager, {club.city} {club.nickname}
               </span>

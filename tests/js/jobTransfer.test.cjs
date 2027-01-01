@@ -76,6 +76,7 @@ test("A to B to A across camp, reload and fresh permission boundaries", async ()
   l.office.trust = 74;
   l.pastOffers = { [player.id]: [{ date: l.date, salary: 900000, years: 1, answer: "counter" }] };
   l.news = [{ date: l.date, kind: "Club", id: 123, title: "A only", body: "Private file" }];
+  l.gm.nation = "FIN";
   const invited = x.issueInvitation(l),
     first = invited.employment.offer;
   const before = structuredClone(invited);
@@ -94,6 +95,7 @@ test("A to B to A across camp, reload and fresh permission boundaries", async ()
   assert.deepEqual(x.clubTradeReports(next), []);
   assert.equal(agents.viewOf(next, agent).why.length, 0);
   assert.equal(next.gm.id, l.gm.id);
+  assert.equal(next.gm.nation, "FIN");
   assert.equal(next.phase, "Training camp");
   assert.deepEqual(next.history, l.history);
   assert.equal(next.office.trust, 60);
@@ -122,6 +124,7 @@ test("A to B to A across camp, reload and fresh permission boundaries", async ()
   const second = back.employment.offer;
   const again = reopen(x, x.acceptInvitation(back, second.id));
   assert.equal(again.user, a);
+  assert.equal(again.gm.nation, "FIN");
   const returned = careerSnapshot(again, board);
   assert.ok(isCareerSnapshot(returned));
   assert.deepEqual(
