@@ -53,7 +53,11 @@ export function enrollJuniors(l: League) {
     if (player.appearances?.some(([, league]) => league !== "USHL")) continue;
     const key = [l.config.seed, "college", player.id].join("/");
     if (hash(key) % 2 !== 0) continue;
-    player.collegePath = { school: ids[hash(key + "/school") % ids.length], entered: l.season };
+    // FNV preserves parity for a fixed suffix. Drop the bit already used for intake.
+    player.collegePath = {
+      school: ids[(hash(key + "/school") >>> 1) % ids.length],
+      entered: l.season,
+    };
   }
 }
 export function campus(l: League, p: Player) {

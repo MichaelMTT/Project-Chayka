@@ -136,3 +136,22 @@ test("real, uncertain, professional and out-of-window identities cannot be infer
     assert.ok(q.collegePath);
   }
 });
+test("intake selection leaves every Division I school reachable and preserves earlier choices", () => {
+  const l = fixture();
+  x.enrollJuniors(l);
+  const first = x.collegeProspects(l)[0].player;
+  const existing = { ...first.collegePath };
+  for (let i = 0; i < 4096; i++) {
+    const id = "future-junior-" + i;
+    l.players[id] = { ...first, id, collegePath: undefined };
+  }
+  x.enrollJuniors(l);
+  assert.deepEqual(first.collegePath, existing);
+  const schools = new Set(
+    x
+      .collegeProspects(l)
+      .filter((r) => r.player.id.startsWith("future-junior-"))
+      .map((r) => r.school),
+  );
+  assert.deepEqual(schools, new Set(x.D1.map((r) => r.school)));
+});
