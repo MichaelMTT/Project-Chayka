@@ -16,6 +16,8 @@ type ProspectIdentity = Readonly<{
 export type ProspectInput = ProspectIdentity &
   Readonly<{
     /** An opinion from actual club observations, with positive coverage. */
+    observedOn?: string;
+    publicAsOf?: string;
     observedScore?: number | null;
     observedKnowledge?: number | null;
     observedConfidence?: Confidence | null;
@@ -25,6 +27,8 @@ export type ProspectInput = ProspectIdentity &
 
 export type ProspectRank = ProspectIdentity &
   Readonly<{
+    observedOn: string | null;
+    publicAsOf: string | null;
     orgRank: number | null;
     publicRank: number | null;
     confidence: Confidence | null;
@@ -75,6 +79,8 @@ export function rankProspects(inputs: readonly ProspectInput[]): ProspectRank[] 
         league,
         year,
         eligibility,
+        observedOn: hasKnowledge(input) ? (input.observedOn ?? null) : null,
+        publicAsOf: publicRanks.has(id) ? (input.publicAsOf ?? null) : null,
         orgRank: org.get(id) ?? null,
         publicRank: publicRanks.get(id) ?? null,
         confidence: hasKnowledge(input) ? (input.observedConfidence ?? null) : null,

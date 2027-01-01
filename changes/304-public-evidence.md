@@ -1,0 +1,1 @@
+- The prospect data feed now distinguishes dated club observations from public production ranks. Unseen prospects and players with incomplete results can remain unranked.
