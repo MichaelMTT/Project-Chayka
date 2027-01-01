@@ -1,0 +1,119 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const setup = async (position = "C", skill = 100) => {
+  const root = "../../src/renderer/sim/franchise/";
+  const x = Object.assign(
+    {},
+    ...(await Promise.all(
+      [
+        "create",
+        "core",
+        "attributeEvidence",
+        "proScouting",
+        "storage",
+        "cohorts",
+        "scoutViews",
+      ].map((name) => import(root + name + ".mts")),
+    )),
+  );
+  const l = x.createLeague({
+    ...x.defaultConfig(),
+    seed: 149,
+    clubs: 8,
+    games: 84,
+    playoffClubs: 4,
+  });
+  l.date = "2027-01-10";
+  l.phase = "Regular season";
+  const p = Object.values(l.players).find(
+    (p) => p.clubId !== l.user && p.status === "club" && p.position === position && p.contract,
+  );
+  for (const s of l.staff) if (s.role === "Scout" && s.clubId === l.user) s.rating = skill;
+  const line = (l.stats[p.id] = {
+    clubId: p.clubId,
+    season: l.season,
+    playoffs: false,
+    toi: 40 * 60 * (position === "G" ? 56 : 18),
+    gp: 40,
+    g: 25,
+    a: 20,
+    sog: 200,
+    fow: 200,
+    fol: 150,
+    sa: 1000,
+    ga: 74,
+  });
+  const view = (s = l) => x.attributeEvidence(s, s.players[p.id]);
+  return { x, l, p, line, view };
+};
+test("Public samples advance separately, without a hidden attribute or overall read", async () => {
+  const { p, line, view } = await setup();
+  Object.defineProperty(p, "ratings", {
+    get() {
+      throw Error("private read");
+    },
+  });
+  Object.defineProperty(p, "potential", {
+    get() {
+      throw Error("private read");
+    },
+  });
+  line.sog = 20;
+  line.fol = 0;
+  line.fow = 0;
+  assert.deepEqual(
+    view().rows.map((r) => r.label),
+    ["?", "?"],
+  );
+  line.sog = 70;
+  line.g = 6;
+  line.fow = 80;
+  line.fol = 80;
+  assert.match(view().rows[0].label, /^[A-E]$/);
+  assert.match(view().rows[1].label, /^\d+\u2013\d+$/);
+  line.fow = NaN;
+  assert.equal(view().rows[1].label, "?");
+  line.playoffs = true;
+  assert.equal(view(), null);
+});
+test("Dated club review is frozen, fades, survives reload and cannot be rerolled", async () => {
+  const { x, l, p, view } = await setup();
+  const publicView = view();
+  const seen = x.reviewPro(l, p.id);
+  const fresh = view(seen);
+  assert.ok(fresh.rows.every((r) => r.label.startsWith("~")));
+  assert.equal(x.reviewPro(seen, p.id), seen);
+  assert.equal(seen.rng, l.rng);
+  const copy = x.checkLeague(JSON.parse(JSON.stringify(seen)));
+  copy.stats[p.id].g = 0;
+  copy.stats[p.id].gp++;
+  assert.deepEqual(view(copy), fresh);
+  copy.date = x.addDays(l.date, x.lookDays);
+  assert.equal(view(copy).source, "Aging review");
+  assert.ok(!view(copy).rows[0].label.startsWith("~"));
+  copy.date = x.addDays(l.date, 2 * x.lookDays);
+  assert.equal(view(copy).source, "Public results");
+  const switched = structuredClone(seen);
+  switched.user = l.clubs.find((c) => c.id !== l.user && c.id !== p.clubId).id;
+  assert.deepEqual(view(switched), publicView);
+  const old = structuredClone(seen);
+  delete old.scouting.proSamples;
+  assert.deepEqual(view(x.checkLeague(old)), publicView);
+  x.carryReports(seen);
+  assert.equal(seen.scouting.proSamples, undefined);
+});
+test("Weak reports stay ranges, goalies use shots against, malformed samples fail closed", async () => {
+  const { x, l, p, line, view } = await setup("G", 30);
+  const seen = x.reviewPro(l, p.id);
+  assert.equal(view(seen).rows.length, 1);
+  assert.match(view(seen).rows[0].label, /^\d+\u2013\d+$/);
+  line.g = 5000;
+  assert.deepEqual(view().rows[0].label, view(seen).rows[0].label);
+  line.ga = 2000;
+  assert.equal(view().rows[0].label, "?");
+  const broken = structuredClone(seen);
+  broken.scouting.proSamples[p.id].saves = [20, 10];
+  assert.throws(() => x.checkLeague(broken), /sample/);
+  p.clubId = l.user;
+  assert.equal(view(), null);
+});

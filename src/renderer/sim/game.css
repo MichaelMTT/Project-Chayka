@@ -916,3 +916,25 @@
     font-size: 1rem;
   }
 }
+
+.pro-attribute-estimates {
+  font-variant-numeric: tabular-nums;
+}
+.pro-attribute-estimates dl {
+  margin: 0.35rem 0;
+}
+.pro-attribute-estimates dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.2rem 0;
+}
+.pro-attribute-estimates dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pro-attribute-estimates dt small {
+  display: block;
+}

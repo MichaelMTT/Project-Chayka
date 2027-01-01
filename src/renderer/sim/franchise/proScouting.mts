@@ -1,4 +1,5 @@
 import { addDays, daysBetween, group, hit, yearsLeft } from "./core.mts";
+import { proSample } from "./attributeEvidence.mts";
 import { proKnowledge } from "./proKnowledge.mts";
 import { legacyClass } from "./scouting.mts";
 import { combineViews, lookDays } from "./scoutViews.mts";
@@ -174,9 +175,14 @@ export function reviewPro(l: League, id: string): League {
     sight(l, l.user, 0)(p),
     coverage,
   ];
+  const sample = proSample(l, p);
   return {
     ...l,
-    scouting: { ...l.scouting, views: { ...views, [id]: { ...views?.[id], [key]: opinion } } },
+    scouting: {
+      ...l.scouting,
+      ...(sample ? { proSamples: { ...l.scouting.proSamples, [id]: sample } } : {}),
+      views: { ...views, [id]: { ...views?.[id], [key]: opinion } },
+    },
   };
 }
 

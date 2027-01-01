@@ -121,5 +121,6 @@ export function carryReports(l: League) {
     l.scouting.views = Object.fromEntries(
       Object.entries(l.scouting.views).filter(([id]) => keep(id)),
     );
+  delete l.scouting.proSamples;
   if (!Object.keys(l.scouting.knowledge).length) delete l.scouting.views;
 }

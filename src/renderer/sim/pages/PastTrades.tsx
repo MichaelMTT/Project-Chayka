@@ -1,4 +1,4 @@
-import { rightsKnowledge } from "../franchise/viewerKnowledge.mts";
+import { viewerKnowledge } from "../franchise/viewerKnowledge.mts";
 import { tradeLinks } from "../franchise/tradeTree.mts";
 import "./TradeTree.css";
 import { clubTradeReports } from "../franchise/clubHistory.mts";
@@ -211,7 +211,7 @@ function Side({
     if (p.status === "retired") return "Retired";
     return (
       <>
-        {rightsKnowledge(l, p)?.label ?? overall(p)} overall,{" "}
+        {viewerKnowledge(l, p)?.label ?? overall(p)} overall,{" "}
         {p.clubId ? clubOf(l, p.clubId).short : "free agent"}
       </>
     );

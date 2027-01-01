@@ -1,3 +1,4 @@
+import { AttributeEstimates } from "./AttributeEstimates";
 import { viewerKnowledge, byVisibleOverall } from "../franchise/viewerKnowledge.mts";
 import { draftLabel } from "../franchise/draftEligibility.mts";
 import { fit as slotOverall } from "../franchise/lines.mts";
@@ -589,7 +590,9 @@ export function Spotlight({
             {!healthy(l, p) ? " · Injured" : p.suspension ? " · Suspended" : ""}
           </span>
         )}
-        {rights || seen ? (
+        {rights ? (
+          <AttributeEstimates l={l} p={p} />
+        ) : seen ? (
           <p>Skill chart unavailable until scouted ratings are confirmed.</p>
         ) : (
           <Radar p={p} />

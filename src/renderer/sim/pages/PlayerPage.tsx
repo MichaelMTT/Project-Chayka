@@ -1,3 +1,4 @@
+import { AttributeEstimates } from "../ui/AttributeEstimates";
 import { destination } from "../franchise/draftEligibility.mts";
 import { PlayerTransactions } from "./PlayerTransactions";
 import { CareerWatch } from "../ui/WorldWatch";
@@ -580,11 +581,11 @@ export function PlayerPage({
                 className={pool ? undefined : goalie ? undefined : "fx-ratingbox fx-double"}
               >
                 {rights ? (
-                  <Empty>
-                    {rights.date || rights.label !== "?"
-                      ? "Estimated overall. Individual skills unavailable."
-                      : "No scouting report."}
-                  </Empty>
+                  rights.label === "?" && !rights.date && p.status === "rights" ? (
+                    <Empty>No scouting report.</Empty>
+                  ) : (
+                    <AttributeEstimates l={l} p={p} />
+                  )
                 ) : pool ? (
                   <Peers l={l} p={p} />
                 ) : (
