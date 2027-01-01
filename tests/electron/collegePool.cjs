@@ -127,9 +127,9 @@ async function main() {
           await press("Open career profile", detail);
           const profile = await until(() => document.querySelector(".fx-playerpage"), name + " career profile");
           if (!profile.innerText.includes(name)) throw Error("Wrong career profile for " + name);
-          await press("Add to shortlist", profile);
+          await press("Add to prospect watchlist", profile);
           let shortlisted;
-          await until(() => profile.innerText.includes("Remove from shortlist"), name + " shortlist action");
+          await until(() => profile.innerText.includes("Remove from prospect watchlist"), name + " shortlist action");
           for (let i = 0; i < 40 && !shortlisted; i++) {
             const state = await savedCareer();
             shortlisted = ids(state).find(p => state.scouting.list.includes(p.id));
@@ -144,10 +144,10 @@ async function main() {
             name + " global draft prospect");
           hit.click();
           const opened = await until(() => document.querySelector(".fx-playerpage"), name + " global profile");
-          if (!opened.innerText.includes(name) || !opened.innerText.includes("Remove from shortlist")) {
+          if (!opened.innerText.includes(name) || !opened.innerText.includes("Remove from prospect watchlist")) {
             throw Error("Global search did not reopen the same shortlisted prospect: " + name);
           }
-          await press("Remove from shortlist", opened);
+          await press("Remove from prospect watchlist", opened);
           return {
             matches: ids(await savedCareer()).map(p => p.id),
             id: shortlisted?.id,

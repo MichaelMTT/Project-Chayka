@@ -29,7 +29,9 @@ export function CareerWatch({ l, p }: { l: League; p: Player }) {
   if (p.status === "pool")
     return (
       <button onClick={() => act((x) => shortlist(x, p.id))}>
-        {l.scouting.list.includes(p.id) ? "Remove from shortlist" : "Add to shortlist"}
+        {l.scouting.list.includes(p.id)
+          ? "Remove from prospect watchlist"
+          : "Add to prospect watchlist"}
       </button>
     );
   return p.status === "retired" ? null : <Toggle l={l} t={proTarget(l, p)} />;

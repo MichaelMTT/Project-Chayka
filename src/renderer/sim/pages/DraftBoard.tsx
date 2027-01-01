@@ -66,7 +66,7 @@ export function DraftClock({ l, clock }: { l: League; clock: Turn }) {
         )}
         <Sure
           when={mine || !!next}
-          ask="Let the assistant make your remaining picks? Your shortlist comes first, in your order. After that your scouts decide."
+          ask="Let the assistant make your remaining picks? Your prospect watchlist comes first, in your order. After that your scouts decide."
           yes="Finish the draft"
           run={() => act((x) => runDraft(x, true), "The draft is over.")}
         >
@@ -171,12 +171,12 @@ export function Available({
           hide
           value={by}
           list={["Scouts", "Shortlist"] as const}
-          names={{ Scouts: "Your scouts' order", Shortlist: "Your shortlist" }}
+          names={{ Scouts: "Your scouts' order", Shortlist: "Prospect Watchlist" }}
           onChange={setBy}
         />
       </FilterBar>
       {by === "Shortlist" && !of.own.length ? (
-        <p className="fx-empty">Nobody on your shortlist is left.</p>
+        <p className="fx-empty">No players remain on your prospect watchlist.</p>
       ) : !f.rows.length && f.total ? (
         <Empty>
           <NoneLeft of={f} />

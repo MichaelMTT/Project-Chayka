@@ -82,7 +82,7 @@ export function Spectator({
             if (!onRecord || !time || confirm("Leave without recording this result?")) onBack();
           }}
         >
-          <ArrowLeft size={16} /> {onRecord ? "Fixtures" : "Back"}
+          <ArrowLeft size={16} /> {onRecord ? "Schedule" : "Back"}
         </button>
         <strong>Match centre</strong>
         <span>ROUND {fixture.day}</span>
