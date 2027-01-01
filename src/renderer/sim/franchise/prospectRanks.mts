@@ -113,3 +113,17 @@ export function selectProspectRanks(
     .sort((a, b) => a.rank - b.rank)
     .map(({ row }) => row);
 }
+
+// Use the full board before limiting a view or filtering by team or position.
+export function publicCoverage(ranks: readonly ProspectRank[], year: number) {
+  const eligible = selectProspectRanks(ranks, year, "all-eligible");
+  const covered = eligible.filter((r) => r.publicRank !== null);
+  const dates = new Set(covered.map((r) => r.publicAsOf));
+  return {
+    year,
+    eligible: eligible.length,
+    covered: covered.length,
+    unranked: eligible.length - covered.length,
+    asOf: dates.size === 1 ? covered[0].publicAsOf : null,
+  };
+}

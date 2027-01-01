@@ -5,6 +5,7 @@ const x = Object.assign(
   {},
   ...[
     "create",
+    "opening2026",
     "cohorts",
     "world",
     "prospectBoard",
@@ -14,12 +15,8 @@ const x = Object.assign(
     "storage",
   ].map((n) => require(dir + n + ".mts")),
 );
-function career(real = false, seed = 2) {
+function career(seed = 2) {
   const a = x.createLeague({ ...x.defaultConfig(), seed, clubs: 8, playoffClubs: 4, games: 28 });
-  if (real) {
-    a.realCompetitions = true;
-    a.config.nhlRules = true;
-  }
   return x.openCohorts(a);
 }
 const board = (l) => x.prospectBoard(l, 2027);
@@ -60,7 +57,7 @@ test("Public board uses live league results independent of staff, hidden ratings
   assert.deepEqual(published(l), []);
 });
 test("Thin peer groups, small goalie exposure, cup and unrecorded results stay unranked", () => {
-  const l = career(false, 3);
+  const l = career(3);
   l.date = "2027-02-01";
   x.playWorld(l);
   const rows = board(l).filter((v) => v.publicRank);
@@ -112,11 +109,83 @@ test("Legacy incomplete results cannot crash the board or create undated ranks",
     assert.deepEqual(published(reload(l)), []);
   }
 });
-test("College snapshot cannot leak into earlier dates or appear as a new season", () => {
-  const l = career(true);
+test("Supplied 32-club career limits the December snapshot to covered eligible prospects and expires it next season", () => {
+  const names = {
+    ANA: ["Anaheim", "Ducks"],
+    BOS: ["Boston", "Bruins"],
+    BUF: ["Buffalo", "Sabres"],
+    CGY: ["Calgary", "Flames"],
+    CAR: ["Carolina", "Hurricanes"],
+    CHI: ["Chicago", "Blackhawks"],
+    COL: ["Colorado", "Avalanche"],
+    CBJ: ["Columbus Blue", "Jackets"],
+    DAL: ["Dallas", "Stars"],
+    DET: ["Detroit", "Red Wings"],
+    EDM: ["Edmonton", "Oilers"],
+    FLA: ["Florida", "Panthers"],
+    LA: ["Los Angeles", "Kings"],
+    MIN: ["Minnesota", "Wild"],
+    MTL: ["Montreal", "Canadiens"],
+    NSH: ["Nashville", "Predators"],
+    NJD: ["New Jersey", "Devils"],
+    NYI: ["New York", "Islanders"],
+    NYR: ["New York", "Rangers"],
+    OTT: ["Ottawa", "Senators"],
+    PHI: ["Philadelphia", "Flyers"],
+    PIT: ["Pittsburgh", "Penguins"],
+    SJ: ["San Jose", "Sharks"],
+    SEA: ["Seattle", "Kraken"],
+    STL: ["St. Louis", "Blues"],
+    TBL: ["Tampa Bay", "Lightning"],
+    TOR: ["Toronto Maple", "Leafs"],
+    UT: ["Utah", "Mammoth"],
+    VAN: ["Vancouver", "Canucks"],
+    VGK: ["Vegas", "Golden Knights"],
+    WSH: ["Washington", "Capitals"],
+    WPG: ["Winnipeg", "Jets"],
+  };
+  const teams = new Map();
+  for (const [id, { club, ...data }] of x.opening) {
+    if (!teams.has(club)) {
+      const [city, nickname] = names[club];
+      teams.set(club, { look: { city, nickname, short: club }, players: [], current: [] });
+    }
+    teams
+      .get(club)
+      .current.push({ ...data, name: id, birth: id.slice(-10), number: 10, nation: "CAN" });
+  }
+  const config = { ...x.defaultConfig(), seed: 26 };
+  const league = x.createLeague(config, undefined, [...teams.values()]);
+
+  const l = x.openCohorts(league);
+  assert.equal(l.realCompetitions, true);
+  const coverage = (year) => x.publicCoverage(x.prospectBoard(l, year, true), year);
+  const count = x.selectProspectRanks(board(l), 2027).length;
+  assert.ok(count > 100);
   l.date = "2026-12-30";
+  assert.deepEqual(coverage(2027), {
+    year: 2027,
+    eligible: count,
+    covered: 0,
+    unranked: count,
+    asOf: null,
+  });
   assert.deepEqual(published(l), []);
   l.date = "2026-12-31";
+  assert.deepEqual(coverage(2027), {
+    year: 2027,
+    eligible: count,
+    covered: 2,
+    unranked: count - 2,
+    asOf: l.date,
+  });
+  const rows = board(l);
+  assert.deepEqual(x.selectProspectRanks(rows, 2027, "org-top-100"), []);
+  assert.equal(
+    x.selectProspectRanks(rows, 2027, "all-eligible").filter((r) => r.publicRank === null).length,
+    count - 2,
+  );
+  assert.equal(coverage(2028).covered, 0);
   const ranks = published(l);
   assert.deepEqual(ranks.map(([id]) => l.players[id].name).sort(), [
     "Landon DuPont",
@@ -127,6 +196,8 @@ test("College snapshot cannot leak into earlier dates or appear as a new season"
   assert.deepEqual(published(reload(l)), ranks);
   l.season++;
   l.date = "2027-10-01";
+  assert.equal(coverage(2028).asOf, null);
+  assert.equal(coverage(2028).covered, 0);
   assert.equal(x.prospectBoard(l, 2028).filter((r) => r.publicRank).length, 0);
 });
 test("Only dated draft opinions support staff ranks, with old scout evidence retained", () => {
