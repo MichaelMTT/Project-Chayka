@@ -5,6 +5,7 @@ import { reviewBlock, reviewPro } from "./proScouting.mts";
 import { activeWatch, visitWorld } from "./worldWatch.mts";
 import { clubBoard, draftPriorities, needs, spotOf, type Need } from "./draftRoom.mts";
 import { settleConditions } from "./conditions.mts";
+import { logTrackedSelection, trackedDraftPicks } from "./transactions.mts";
 import {
   addDays,
   clamp,
@@ -425,7 +426,7 @@ export function turns(l: League): Turn[] {
   ).flat();
 }
 export const onClock = (l: League) => (l.draft ? turns(l)[l.draft.made.length] : undefined);
-function take(l: League, turn: Turn, p: Player) {
+function take(l: League, turn: Turn, p: Player, tracked = trackedDraftPicks(l)) {
   if (turn.clubId === l.user) {
     const {
       ceiling: [low, high],
@@ -442,7 +443,8 @@ function take(l: League, turn: Turn, p: Player) {
     clubId: turn.clubId,
     playerId: p.id,
   });
-  if (turn.round === 1 || turn.clubId === l.user)
+  if (tracked.has(turn.pickId)) logTrackedSelection(l, turn, p);
+  else if (turn.round === 1 || turn.clubId === l.user)
     logMove(
       l,
       "Draft",
@@ -503,6 +505,7 @@ export function runDraft(l: League, all = false): League {
   if (!n.draft) throw Error("The draft is not open.");
   // The scouting pool changes on every turn. The pre-draft roster does not.
   let table: Map<string, Need[]> | null = null;
+  const tracked = trackedDraftPicks(n);
   for (let t = onClock(n); t && (all || t.clubId !== n.user); t = onClock(n))
     take(
       n,
@@ -510,6 +513,7 @@ export function runDraft(l: League, all = false): League {
       t.clubId === n.user
         ? assistantsChoice(n)
         : clubsChoice(n, t, legacyClass(n) ? null : (table ??= needs(n, "Media"))),
+      tracked,
     );
   return n;
 }

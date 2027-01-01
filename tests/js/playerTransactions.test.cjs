@@ -50,7 +50,10 @@ test("#287 verifies a legacy trade from its structured report without duplicatin
   assert.equal(playerTransactions(l, q).filter((m) => m.kind === "Trade").length, 1);
   const old = JSON.parse(JSON.stringify(l));
   old.schema = 17;
-  for (const m of old.moves) delete m.participants;
+  for (const m of old.moves) {
+    delete m.participants;
+    delete m.asset;
+  }
   old.pastTrades[0].picks[0].push({
     id: "replacement-pick",
     label: "2029 second-round pick",
