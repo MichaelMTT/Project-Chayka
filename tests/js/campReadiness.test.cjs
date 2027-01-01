@@ -184,3 +184,37 @@ test("a future watchlist review uses the confirmed draft season without offering
   l.date = "2027-10-07";
   assert.equal(x.campReadiness(l, p.id).reviewOn, null);
 });
+
+test("saved deployment uses exact time before rounding NHL and affiliate minutes", async () => {
+  const x = await load(),
+    l = fresh(x);
+  l.date = "2027-01-10";
+  const p = x.roster(l, l.user).find((q) => q.position !== "G");
+  const read = () => x.campReadiness(x.checkLeague(x.upgrade(JSON.parse(JSON.stringify(l)))), p.id);
+  for (const [book, games, minutes, window] of [
+    [l.stats, 10, 10, "NHL role observed"],
+    [l.affiliate.stats, 15, 13, "Next camp"],
+  ]) {
+    const line = (book[p.id] = stint(x, l, 5, { games, minutes }));
+    line.toi -= 1;
+    line.stints[0][4] -= 1;
+    assert.equal(read().window, "Uncertain");
+    line.toi += 1;
+    line.stints[0][4] += 1;
+    assert.equal(read().window, window);
+    delete book[p.id];
+  }
+});
+test("saved goalie stints cannot count more goals against than shots", async () => {
+  const x = await load(),
+    l = fresh(x);
+  l.date = "2027-01-10";
+  const p = x.roster(l, l.user).find((q) => q.position === "G");
+  const line = (l.stats[p.id] = stint(x, l, 5, { games: 8, minutes: 54, shots: 160 }));
+  const read = () => x.campReadiness(x.checkLeague(x.upgrade(JSON.parse(JSON.stringify(l)))), p.id);
+  line.ga = line.stints[0][8] = 161;
+  assert.equal(read().evidence.nhl, null);
+  assert.equal(read().window, "Uncertain");
+  line.ga = line.stints[0][8] = 15;
+  assert.equal(read().window, "NHL role observed");
+});
