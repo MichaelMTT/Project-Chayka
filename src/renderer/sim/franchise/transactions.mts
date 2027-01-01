@@ -1,13 +1,32 @@
-import type { Deal, League, PickTerms, Player } from "./types.mts";
-import { clubName, clubOf, logPlayers } from "./core.mts";
+import type { Condition, Deal, League, PickTerms, Player } from "./types.mts";
+import { clubName, clubOf, logMove, logPlayers } from "./core.mts";
 
 type Move = League["moves"][number];
-type TradePick = { id: string; terms?: PickTerms; fallbackId?: string };
+type TradePick = { id: string; terms?: PickTerms; fallbackId?: string; conditionId?: string };
 type TradeSide = {
   players: { id: string; retainedShare?: number }[];
   picks: TradePick[];
 };
+export type SettlementStage = "playoffs" | "season" | "draft";
+type Settlement = {
+  stage: SettlementStage;
+  /** Games, points, playoff qualification (0/1), or one-based lottery position. */
+  observed: number | null;
+  conditionMet: boolean;
+  protection: "exercised" | "cleared" | "unknown" | null;
+  originalOwnerId: string | null;
+  award?: { pickId: string; clubId: string };
+};
+type ConditionalReceipt = Settlement & {
+  kind: "Conditional pick";
+  conditionId: string;
+  pickId: string;
+  fallbackId?: string;
+  terms: PickTerms;
+  season: number;
+};
 export type ReceiptAsset =
+  | ConditionalReceipt
   | { kind: "Trade"; sides: [TradeSide, TradeSide] }
   | {
       kind: "Draft";
@@ -29,10 +48,15 @@ export function logTradeAssets(l: League, d: Deal, text: string) {
       const terms = d.terms?.[id];
       if (!terms) return { id };
       const { kind, subject, target } = terms;
-      const fallbackId = l.conditions.find(
+      const condition = l.conditions.find(
         (c) => c.pick === id && c.from === d.clubs[i] && c.to === d.clubs[1 - i],
-      )?.otherwise;
-      return { id, terms: { kind, subject, target }, ...(fallbackId && { fallbackId }) };
+      );
+      return {
+        id,
+        terms: { kind, subject, target },
+        ...(condition && { conditionId: condition.id }),
+        ...(condition?.otherwise && { fallbackId: condition.otherwise }),
+      };
     }),
   });
   logPlayers(
@@ -45,17 +69,42 @@ export function logTradeAssets(l: League, d: Deal, text: string) {
   l.moves[0].asset = { kind: "Trade", sides: [side(0), side(1)] };
 }
 
-/** Based only on structured trades. No inference from old receipt text or current pick owners. */
+/** Record the ruling while its actual award and the outstanding condition are both known. */
+export function logConditionalSettlement(
+  l: League,
+  c: Condition,
+  result: Settlement,
+  text: string,
+) {
+  const { kind, subject, target } = c;
+  logMove(l, "Conditional pick", text, c.from, c.to);
+  l.moves[0].asset = {
+    kind: "Conditional pick",
+    conditionId: c.id,
+    pickId: c.pick,
+    ...(c.otherwise && { fallbackId: c.otherwise }),
+    terms: { kind, subject, target },
+    season: c.season,
+    ...result,
+  };
+}
+
+/** Only structured exchanges and rulings establish a link. Old receipt text is left intact. */
 export function trackedDraftPicks(l: League) {
   const ids = new Set<string>();
   for (const rows of [l.moves, l.earlierMoves ?? []])
-    for (const row of rows)
+    for (const row of rows) {
       if (row.asset?.kind === "Trade")
         for (const side of row.asset.sides)
           for (const pick of side.picks) {
             ids.add(pick.id);
             if (pick.fallbackId) ids.add(pick.fallbackId);
           }
+      if (row.asset?.kind === "Conditional pick") {
+        ids.add(row.asset.pickId);
+        if (row.asset.award) ids.add(row.asset.award.pickId);
+      }
+    }
   return ids;
 }
 
@@ -87,9 +136,55 @@ const record = (v: unknown): v is Record<string, unknown> =>
 const id = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const positive = (v: unknown) => Number.isSafeInteger(v) && Number(v) > 0;
 const termKinds = ["playoffs", "games", "points", "lottery"] as readonly unknown[];
+const validTerms = (v: unknown): v is PickTerms =>
+  record(v) && termKinds.includes(v.kind) && id(v.subject) && positive(v.target);
+
+function validSettlement(v: Record<string, unknown>, move: Move) {
+  if (
+    move.clubs.length !== 2 ||
+    move.clubs[0] === move.clubs[1] ||
+    !id(v.conditionId) ||
+    !id(v.pickId) ||
+    (v.fallbackId !== undefined && (!id(v.fallbackId) || v.fallbackId === v.pickId)) ||
+    !positive(v.season) ||
+    (v.stage !== "playoffs" && v.stage !== "season" && v.stage !== "draft") ||
+    !validTerms(v.terms) ||
+    !(v.originalOwnerId === null || id(v.originalOwnerId))
+  )
+    return false;
+  const observed = v.observed;
+  const { kind, target } = v.terms;
+  if (
+    kind === "lottery"
+      ? observed !== null && !positive(observed)
+      : typeof observed !== "number" || !Number.isSafeInteger(observed) || observed < 0
+  )
+    return false;
+  if (kind === "playoffs" && observed !== 0 && observed !== 1) return false;
+  const met =
+    typeof observed === "number" &&
+    (kind === "lottery"
+      ? observed > target
+      : kind === "playoffs"
+        ? observed === 1
+        : observed >= target);
+  const protection =
+    kind !== "lottery" ? null : observed === null ? "unknown" : met ? "cleared" : "exercised";
+  if (v.conditionMet !== met || v.protection !== protection) return false;
+  if (v.award === undefined) return !met || v.originalOwnerId === null;
+  return (
+    record(v.award) &&
+    id(v.award.pickId) &&
+    v.award.clubId === move.clubs[1] &&
+    (met
+      ? v.award.pickId === v.pickId && v.originalOwnerId === v.award.clubId
+      : v.award.pickId === v.fallbackId)
+  );
+}
 
 function validAsset(v: unknown, move: Move): v is ReceiptAsset {
   if (!record(v) || v.kind !== move.kind) return false;
+  if (v.kind === "Conditional pick") return validSettlement(v, move);
   if (v.kind === "Draft")
     return (
       move.clubs.length === 1 &&
@@ -121,14 +216,8 @@ function validAsset(v: unknown, move: Move): v is ReceiptAsset {
     }
     for (const p of side.picks) {
       if (!record(p) || !id(p.id) || picks.has(p.id)) return false;
-      if (
-        p.terms !== undefined &&
-        (!record(p.terms) ||
-          !termKinds.includes(p.terms.kind) ||
-          !id(p.terms.subject) ||
-          !positive(p.terms.target))
-      )
-        return false;
+      if (p.terms !== undefined && !validTerms(p.terms)) return false;
+      if (p.conditionId !== undefined && (!id(p.conditionId) || !validTerms(p.terms))) return false;
       if (
         p.fallbackId !== undefined &&
         (!id(p.fallbackId) || !record(p.terms) || p.terms.kind !== "lottery")

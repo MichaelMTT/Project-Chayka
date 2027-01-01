@@ -1,4 +1,5 @@
-import { clamp, clubName, clubOf, logMove, overall, tell, quality } from "./core.mts";
+import { clamp, clubName, clubOf, overall, tell, quality } from "./core.mts";
+import { logConditionalSettlement, type SettlementStage } from "./transactions.mts";
 import { conferenceOf, points, standings } from "./records.mts";
 import type { Condition, League, Pick, PickTerms } from "./types.mts";
 import { scoring } from "./scale.mts";
@@ -146,28 +147,56 @@ export function addCondition(l: League, k: Pick, t: PickTerms, from: string, to:
 }
 const label = (k: Pick) => `${k.year} round ${k.round} pick`;
 /** Settles what is known at this point of the year. */
-export function settleConditions(l: League, at: "playoffs" | "season" | "draft") {
+export function settleConditions(l: League, at: SettlementStage) {
   const due = (c: Condition) =>
     c.season <= l.season &&
     (at === "playoffs" ? c.kind === "playoffs" : at === "season" ? c.kind !== "lottery" : true);
   for (const c of l.conditions.filter(due)) {
     const k = pickOf(l, c.pick);
-    const met =
+    const rank = c.kind === "lottery" && k ? (l.draft?.order.indexOf(k.original) ?? -1) + 1 : 0;
+    const line = l.stats[c.subject];
+    const observed =
       c.kind === "playoffs"
-        ? l.series.some((s) => s.clubs.includes(c.subject))
+        ? Number(l.series.some((s) => s.clubs.includes(c.subject)))
         : c.kind === "lottery"
-          ? !!k && l.draft!.order.indexOf(k.original) >= c.target
-          : (c.kind === "games"
-              ? (l.stats[c.subject]?.gp ?? 0)
-              : l.stats[c.subject]
-                ? points(l.stats[c.subject])
-                : 0) >= c.target;
+          ? rank || null
+          : c.kind === "games"
+            ? (line?.gp ?? 0)
+            : line
+              ? points(line)
+              : 0;
+    const met =
+      observed !== null &&
+      (c.kind === "lottery"
+        ? observed > c.target
+        : c.kind === "playoffs"
+          ? observed === 1
+          : observed >= c.target);
     const moves = met ? k : c.otherwise ? pickOf(l, c.otherwise) : undefined;
     if (moves) moves.owner = c.to;
     const text = moves
       ? `${clubName(clubOf(l, c.to))} get the ${label(moves)} from ${clubName(clubOf(l, c.from))}`
       : `${clubName(clubOf(l, c.from))} keep the ${k ? label(k) : "pick"}`;
-    logMove(l, "Conditional pick", `${text} (${termsText(l, c)})`, c.from, c.to);
+    logConditionalSettlement(
+      l,
+      c,
+      {
+        stage: at,
+        observed,
+        conditionMet: met,
+        protection:
+          c.kind !== "lottery"
+            ? null
+            : observed === null
+              ? "unknown"
+              : met
+                ? "cleared"
+                : "exercised",
+        originalOwnerId: k?.owner ?? null,
+        ...(moves && { award: { pickId: moves.id, clubId: moves.owner } }),
+      },
+      `${text} (${termsText(l, c)})`,
+    );
     if ([c.from, c.to].includes(l.user))
       tell(l, "Trade", "A condition is settled", `${text}, ${termsText(l, c)}.`);
   }
