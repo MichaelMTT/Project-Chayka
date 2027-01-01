@@ -86,7 +86,13 @@ export function roundDates(season: number, n: number, games: number) {
 /** Rebuild only the selected competition through the career date. No player ratings or save state. */
 export function backgroundSeason(
   l: Pick<League, "season" | "date" | "config">,
-  league: { name?: string; simulatedGames?: number; id: string; clubs: readonly Club[] },
+  league: {
+    name?: string;
+    simulatedGames?: number;
+    id: string;
+    clubs: readonly Club[];
+    draw?: { dates: string[]; pairs: (round: number) => [number, number][] };
+  },
   onlyToday = false,
 ): { games: number; table: WorldStanding[]; stats: Map<string, WorldLine> } {
   const stats = new Map<string, WorldLine>();
@@ -122,18 +128,20 @@ export function backgroundSeason(
   const ring: (Side | undefined)[] = [...sides];
   if (ring.length % 2) ring.push(undefined);
 
-  const dates = roundDates(l.season, sides.length, games);
+  const dates = league.draw?.dates ?? roundDates(l.season, sides.length, games);
   for (const [round, date] of dates.entries()) {
     if (date > l.date) break;
     if (onlyToday && date !== l.date) {
       ring.splice(1, 0, ring.pop());
       continue;
     }
-    for (let i = 0; i < ring.length / 2; i++) {
-      const a = ring[i],
-        b = ring[ring.length - 1 - i];
+    // Optional draws index the same ID-sorted field and provide the home side first.
+    const pairs = league.draw?.pairs(round);
+    for (let i = 0; i < (pairs?.length ?? ring.length / 2); i++) {
+      const a = pairs ? sides[pairs[i][0]] : ring[i],
+        b = pairs ? sides[pairs[i][1]] : ring[ring.length - 1 - i];
       if (!a || !b) continue;
-      const [home, away] = round % 2 === 0 ? [a, b] : [b, a];
+      const [home, away] = pairs || round % 2 === 0 ? [a, b] : [b, a];
       const box = {
         rng: hash(
           [
