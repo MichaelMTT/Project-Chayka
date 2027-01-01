@@ -32,6 +32,10 @@ test("learning pace requires recent saved club observations and does not expose 
   assert.deepEqual(read(l), view);
   l.date = x.addDays(l.date, 181);
   assert.equal(read(l).pace, null);
+  x.watch(l, p, "second", 80, 1);
+  assert.equal(read(l).pace, null);
+  x.watch(l, p, "second", 80, 92);
+  assert.equal(read(l).pace.observedOn, l.date);
   l.date = x.addDays(l.date, -182);
   assert.equal(read(l).pace, null);
   p.estimatedBirth = true;
