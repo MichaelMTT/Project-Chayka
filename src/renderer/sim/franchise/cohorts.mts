@@ -1,3 +1,4 @@
+import { unsignedRights } from "./unsignedRights.mts";
 import { proTarget } from "./worldWatch.mts";
 import { worldGrade } from "./worldGrade.mts";
 import { ageOn } from "./core.mts";
@@ -110,7 +111,9 @@ export function afterDraft(l: League) {
   l.scouting.list = l.scouting.list.filter((id) => l.players[id]?.status === "pool");
 }
 export function carryReports(l: League) {
-  const keep = (id: string) => l.players[id]?.status === "pool";
+  const keep = (id: string) =>
+    l.players[id]?.status === "pool" ||
+    (l.players[id] && unsignedRights(l.players[id]) && !!l.scouting.views?.[id]);
   l.scouting.knowledge = Object.fromEntries(
     Object.entries(l.scouting.knowledge).filter(([id]) => keep(id)),
   );

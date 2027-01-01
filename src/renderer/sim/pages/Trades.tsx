@@ -35,6 +35,7 @@ import {
 import { rivalOf, rivalText } from "../franchise/rivals.mts";
 import { tradeFitsAt } from "../franchise/tradeFit.mts";
 import { TradePlayer, tradeStats } from "./TradePlayer";
+import { rightsKnowledge, unsignedRights } from "../franchise/viewerKnowledge.mts";
 import { roleAt, rolesAt } from "../franchise/tradeRole.mts";
 import type { Deal, League, Player } from "../franchise/types.mts";
 import { basicCols, ClubCell, clubCol, nameCol } from "../ui/bits";
@@ -297,6 +298,9 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const verdict = judge(l, clean);
   const priorities = useMemo(() => tradeNeeds(l, clean), [l, clean]);
   const some = clean.players.flat().length + clean.picks.flat().length > 0;
+  const includesRights = clean.players.some((side) =>
+    side.some((id) => unsignedRights(l.players[id])),
+  );
   const [tip, setTip] = useState("");
   const [expandedFilters, setExpandedFilters] = useState([false, false]);
   const offered = useMemo(() => new Set(tradeBlock(l).map((x) => x.p.id)), [l]);
@@ -318,7 +322,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
         choices: [70, 75, 80, 85, 90].map((n) => ({
           id: String(n),
           name: n + "+ OVR",
-          fits: ({ p }) => overall(p) >= n,
+          fits: ({ p }) => !unsignedRights(p) && overall(p) >= n,
         })),
       },
     ],
@@ -358,6 +362,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     ];
   /** Before a player is chosen, the best one they have */
   const best = roster(l, clean.clubs[1]).sort((a, b) => overall(b) - overall(a))[0];
+  const preview = shown ?? best;
   const [homeOrder, sortHome] = useTab("Trade order home", orders);
   const [awayOrder, sortAway] = useTab("Trade order away", orders);
   const [homeKind, listHome] = useTab("Trade list home", kinds);
@@ -399,7 +404,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
     const list = [
       ...fits,
       ...clean.players[i].map((id) => l.players[id]).filter((p) => !fits.includes(p)),
-    ].sort((a, b) => inOrder(l, by, a, b) || overall(b) - overall(a));
+    ].sort((a, b) => inOrder(l, by, a, b));
     const picks = pickRows.filter(
       ({ k, label, reason }) =>
         clean.picks[i].includes(k.id) ||
@@ -528,9 +533,10 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             </Empty>
           )}
           {list.map((p) => {
-            const fit = fitsAt[1 - i](p);
+            const knowledge = rightsKnowledge(l, p);
+            const fit = knowledge ? null : fitsAt[1 - i](p);
             const stats = tradeStats(l, p);
-            const index = marketIndex(l, p);
+            const index = knowledge ? null : marketIndex(l, p);
             const selected = clean.players[i].includes(p.id);
             return (
               <div className="trade-piece" key={p.id} data-selected={selected || undefined}>
@@ -555,19 +561,27 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                   />
                   <Badge l={l} p={p} size="small" />
                   <span>{p.name}</span>
-                  <Rating v={overall(p)} />
+                  {knowledge ? (
+                    <span title="Scouted overall">{knowledge.label}</span>
+                  ) : (
+                    <Rating v={overall(p)} />
+                  )}
                 </label>
                 <button
                   id={"trade-fit-" + p.id}
                   onFocus={() => !clean.players.flat().length && setSeen(p.id)}
                   className="trade-fit"
                   aria-haspopup="dialog"
-                  aria-label={`Review ${p.name} with ${receiving}. Fit: ${fit.label}.${fit.signals.length ? " " + fit.confidence + " confidence." : ""}`}
-                  title={fit.signals[0]?.reason ?? fit.explanation}
+                  aria-label={
+                    fit
+                      ? `Review ${p.name} with ${receiving}. Fit: ${fit.label}.${fit.signals.length ? " " + fit.confidence + " confidence." : ""}`
+                      : `Review scouting for ${p.name}`
+                  }
+                  title={fit?.signals[0]?.reason ?? fit?.explanation}
                   onClick={(e) => showDetails({ id: p.id, side: i, origin: e.currentTarget })}
                 >
-                  {fit.signals.length ? `Fit: ${fit.label}` : "Compare"}
-                  {fit.signals.length > 0 && <small>{fit.confidence} confidence</small>}
+                  {fit ? (fit.signals.length ? `Fit: ${fit.label}` : "Compare") : "Scouting"}
+                  {fit && fit.signals.length > 0 && <small>{fit.confidence} confidence</small>}
                 </button>
                 <div className="trade-piece-facts">
                   <small>
@@ -582,33 +596,39 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
                           : ""}
                   </small>
                 </div>
-                <small
-                  className="trade-piece-role"
-                  title={`Projected depth for ${receiving}, ranked by overall`}
-                >
-                  {roleAt(l, p, clean.clubs[1 - i]).text}
-                </small>
-                <small
-                  className="trade-piece-stats trade-index"
-                  title="Current play and contract, with first overall worth 100. Team needs and projected development can change the asking price."
-                >
-                  <span>
-                    Market {index.toFixed(1)}
-                    {index > 100
-                      ? " · " + (index / 100).toFixed(2) + "× No. 1"
-                      : index < 0
-                        ? " · Cap cost"
-                        : ""}
-                  </span>
-                  <meter
-                    min={0}
-                    max={100}
-                    value={Math.max(0, Math.min(100, index))}
-                    aria-label="Market value against first overall"
-                    aria-valuetext={index.toFixed(1)}
-                  />
-                  {stats && <span>{stats}</span>}
-                </small>
+                {!knowledge && (
+                  <small
+                    className="trade-piece-role"
+                    title={`Projected depth for ${receiving}, ranked by overall`}
+                  >
+                    {roleAt(l, p, clean.clubs[1 - i]).text}
+                  </small>
+                )}
+                {index !== null ? (
+                  <small
+                    className="trade-piece-stats trade-index"
+                    title="Current play and contract, with first overall worth 100. Team needs and projected development can change the asking price."
+                  >
+                    <span>
+                      Market {index.toFixed(1)}
+                      {index > 100
+                        ? " · " + (index / 100).toFixed(2) + "× No. 1"
+                        : index < 0
+                          ? " · Cap cost"
+                          : ""}
+                    </span>
+                    <meter
+                      min={0}
+                      max={100}
+                      value={Math.max(0, Math.min(100, index))}
+                      aria-label="Market value against first overall"
+                      aria-valuetext={index.toFixed(1)}
+                    />
+                    {stats && <span>{stats}</span>}
+                  </small>
+                ) : (
+                  stats && <small className="trade-piece-stats">{stats}</small>
+                )}
               </div>
             );
           })}
@@ -662,19 +682,24 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             {some && (
               <>
                 <div className="fx-interest" role="status">
-                  <i
-                    data-ok={verdict.ok || undefined}
-                    style={{
-                      width:
-                        Math.min(
-                          100,
-                          Math.max(3, (verdict.get / Math.max(0.1, verdict.need)) * 100),
-                        ) + "%",
-                    }}
-                  />
+                  {!includesRights && (
+                    <i
+                      data-ok={verdict.ok || undefined}
+                      style={{
+                        width:
+                          Math.min(
+                            100,
+                            Math.max(3, (verdict.get / Math.max(0.1, verdict.need)) * 100),
+                          ) + "%",
+                      }}
+                    />
+                  )}
                   <span>
                     {verdict.text}
-                    {!verdict.problems.length && verdict.need > 0 && verdict.get > verdict.need
+                    {!includesRights &&
+                    !verdict.problems.length &&
+                    verdict.need > 0 &&
+                    verdict.get > verdict.need
                       ? " Offer covers " +
                         Math.round((100 * verdict.get) / verdict.need) +
                         "% of their ask."
@@ -747,14 +772,18 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
             </button>
           </div>
         </section>
-        {(shown ?? best) && <Spotlight l={l} p={shown ?? best} />}
+        {preview && <Spotlight l={l} p={preview} />}
       </div>
       {side(1)}
       {details && (
         <TradePlayer
           l={l}
           p={l.players[details.id]}
-          fit={fitsAt[1 - details.side](l.players[details.id])}
+          fit={
+            unsignedRights(l.players[details.id])
+              ? null
+              : fitsAt[1 - details.side](l.players[details.id])
+          }
           to={clean.clubs[1 - details.side]}
           origin={details.origin}
           close={() => showDetails(null)}
@@ -815,14 +844,29 @@ const orders = [
   "Most expensive first",
 ] as const;
 type Order = (typeof orders)[number];
-const inOrder = (l: League, by: Order, a: Player, b: Player) =>
-  by === "Youngest first"
-    ? ageOf(l, a) - ageOf(l, b)
-    : by === "Market value"
-      ? marketIndex(l, b) - marketIndex(l, a)
-      : by === "Best first"
-        ? 0
-        : (hit(a) - hit(b)) * (by === "Cheapest first" ? 1 : -1);
+function inOrder(l: League, by: Order, a: Player, b: Player) {
+  const aRights = unsignedRights(a),
+    bRights = unsignedRights(b);
+  if (by === "Best first" || by === "Market value") {
+    if (aRights !== bRights) return Number(aRights) - Number(bRights);
+    if (aRights) return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+    return (
+      (by === "Market value" ? marketIndex(l, b) - marketIndex(l, a) : 0) || overall(b) - overall(a)
+    );
+  }
+  const visible =
+    by === "Youngest first"
+      ? ageOf(l, a) - ageOf(l, b)
+      : (hit(a) - hit(b)) * (by === "Cheapest first" ? 1 : -1);
+  return (
+    visible ||
+    (aRights || bRights
+      ? Number(aRights) - Number(bRights) ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id)
+      : overall(b) - overall(a))
+  );
+}
 const kinds = ["Everything", "Roster", "Affiliate", "Unsigned rights", "Picks"] as const;
 type Kind = (typeof kinds)[number];
 function rosterMoveText(l: League, p: Player, to: "club" | "minors", applyWaivers: boolean) {
@@ -917,7 +961,7 @@ function OwnBlock({ l }: { l: League }) {
               <Badge l={l} p={p} />
               <div>
                 <button className="fx-name" onClick={() => openPlayer(p.id)}>
-                  {p.name}, {p.position}, {overall(p)}
+                  {p.name}, {p.position}, {rightsKnowledge(l, p)?.label ?? overall(p)}
                 </button>
                 <small className="fx-muted">{dealText(l, p)}</small>
               </div>
@@ -985,7 +1029,8 @@ function Terms({ l, d, onChange }: { l: League; d: Deal; onChange?: (d: Deal) =>
             <div key={id} className="fx-term">
               <Badge l={l} p={l.players[id]} />
               <button className="fx-name" onClick={(e) => openPlayerFromButton(id, e.detail)}>
-                {l.players[id].name}, {l.players[id].position}, {overall(l.players[id])}
+                {l.players[id].name}, {l.players[id].position},{" "}
+                {rightsKnowledge(l, l.players[id])?.label ?? overall(l.players[id])}
               </button>
               <small className="fx-muted">{dealText(l, l.players[id])}</small>
               {onChange && l.players[id].contract ? (

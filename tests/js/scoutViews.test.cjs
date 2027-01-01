@@ -293,6 +293,7 @@ test("manual and assistant picks keep their draft-day opinions through changes a
     l.players[playerId].potential = 99;
   }
   const copies = structuredClone(l.scouting.drafted);
+  const observed = structuredClone(l.scouting.views);
   const undrafted = x.prospects(l).map((p) => p.id);
   assert.ok(undrafted.length > 0);
   l.date = x.addDays(dates.market, -1);
@@ -301,8 +302,16 @@ test("manual and assistant picks keep their draft-day opinions through changes a
     undrafted.every((id) => !l.scouting.views[id] && l.scouting.knowledge[id] === undefined),
   );
   l = await enterCamp(x, l);
-  assert.equal(l.scouting.views, undefined);
-  assert.deepEqual(roundTrip(x, l).scouting.drafted, copies);
+  const retained = Object.fromEntries(
+    Object.entries(observed).filter(
+      ([id]) => l.players[id]?.status === "rights" && !l.players[id].contract,
+    ),
+  );
+  assert.ok(Object.keys(retained).length > 0);
+  assert.deepEqual(l.scouting.views, retained);
+  const saved = roundTrip(x, l);
+  assert.deepEqual(saved.scouting.views, retained);
+  assert.deepEqual(saved.scouting.drafted, copies);
 });
 
 test("prospects rated alike are not listed in the order the class was made, best first", async () => {

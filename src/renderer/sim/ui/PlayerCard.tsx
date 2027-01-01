@@ -1,3 +1,4 @@
+import { rightsKnowledge, unsignedRights } from "../franchise/viewerKnowledge.mts";
 import { draftLabel } from "../franchise/draftEligibility.mts";
 import { fit as slotOverall } from "../franchise/lines.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
@@ -72,10 +73,21 @@ export function Portrait({ l, p, size }: { l: League; p: Player; size: number })
 }
 /** Overall and potential as the user may know them. A prospect only has what the scouts think. */
 export function known(l: League, p: Player) {
+  const rights = rightsKnowledge(l, p);
+  if (rights)
+    return {
+      rights,
+      seen: null,
+      now: rights.label,
+      ceiling: rights.peak,
+      peak: null,
+      confidence: rights.confidence,
+    };
   const seen = p.status === "pool" ? report(l, p) : null;
   const view = seen ?? projections(l)(p);
   const peak = "range" in view ? view.range : view.ceiling;
   return {
+    rights: null,
     seen,
     now: seen ? range(seen.now) : String(overall(p)),
     ceiling: range(peak),
@@ -266,7 +278,7 @@ function answers(
     line = now.list.map(([k, v]) => `${v} ${short[k] ?? k}`),
     form: Fact = ["Season", line.length ? line.join(", ") : null],
     signed = p.status === "club" || p.status === "minors",
-    role = p.status !== "retired" && roleAt(l, p, l.user).text;
+    role = !unsignedRights(p) && p.status !== "retired" && roleAt(l, p, l.user).text;
   const view = known(l, p);
   const basic: Fact[] = [
     ["Age", ageOf(l, p)],
@@ -275,6 +287,16 @@ function answers(
     ["Size", sizeText(sizeOf(l, p))],
   ];
   const deal: Fact = ["Contract", c ? `${money(hit(p))}, ${years(c.years)}` : "None"];
+  if (view.rights)
+    return {
+      list: [
+        ["Potential", view.ceiling],
+        ["Report", view.rights.date ?? "None"],
+        ["Confidence", view.confidence],
+      ] as Fact[],
+      about: now.about,
+      facts: [form, ...basic.filter(([k]) => k !== "Potential"), deal],
+    };
   if (view.seen)
     return {
       list: [
@@ -482,7 +504,7 @@ export function Spotlight({
   const page = useFranchise((s) => topicOf(s.page, s.tab[s.page], s.tab[levelKey]));
   const topic = given ?? page;
   const club = p.clubId ? clubOf(l, p.clubId) : null;
-  const { seen, now } = known(l, p);
+  const { seen, now, rights } = known(l, p);
   const position = positionSummary(l, p);
   const t = useMemo(() => answers(l, p, topic), [l, p, topic]);
   // What stops the player from playing or staying comes first on every page.
@@ -495,7 +517,7 @@ export function Spotlight({
     ["Trade request", p.request?.reason],
   ];
   const facts = [...urgent, ...t.facts].filter(([, v]) => v || v === 0);
-  const skills = !seen && p.position !== "G" && <Skills p={p} />;
+  const skills = !rights && !seen && p.position !== "G" && <Skills p={p} />;
   return (
     <aside
       className="fx-spot"
@@ -532,9 +554,11 @@ export function Spotlight({
               {club && ` #${p.number}`}
               {club && placeText(l, p) && `, ${placeText(l, p).toLowerCase()}`}
             </p>
-            {position.progress && <p title={position.grade ?? undefined}>{position.progress}</p>}
+            {!rights && position.progress && (
+              <p title={position.grade ?? undefined}>{position.progress}</p>
+            )}
           </div>
-          <strong aria-label={seen ? "Overall, estimated" : "Overall"}>{now}</strong>
+          <strong aria-label={rights || seen ? "Overall, estimated" : "Overall"}>{now}</strong>
         </div>
         {t.list.length > 0 && (
           <dl className="fx-spot-tiles" data-long={topic !== "player" || undefined}>
@@ -550,7 +574,7 @@ export function Spotlight({
           <button className="primary" onClick={() => openPlayer(p.id)}>
             Full profile
           </button>
-          {!seen && !!p.abilities?.length && (
+          {!rights && !seen && !!p.abilities?.length && (
             <span className="fx-muted">
               {p.abilities.length} {p.abilities.length === 1 ? "ability" : "abilities"}
             </span>
@@ -558,14 +582,14 @@ export function Spotlight({
           {children}
         </div>
         <WorldClubs l={l} p={p} />
-        {slot && !seen && (
+        {slot && !rights && !seen && (
           <span className="fx-preview-role">
             {slot} · {slotOverall(p, slot)} OVR · {p.position === "G" ? "Catches" : "Shoots"}{" "}
             {p.shoots}
             {!healthy(l, p) ? " · Injured" : p.suspension ? " · Suspended" : ""}
           </span>
         )}
-        {seen ? (
+        {rights || seen ? (
           <p>Skill chart unavailable until scouted ratings are confirmed.</p>
         ) : (
           <Radar p={p} />

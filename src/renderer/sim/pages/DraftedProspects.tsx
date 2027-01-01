@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { ageOf, clubName, clubOf, overall, shortDate } from "../franchise/core.mts";
+import { ageOf, clubName, clubOf, shortDate } from "../franchise/core.mts";
 import { byAge, byPosition } from "../franchise/filters.mts";
 import { currentTeam } from "../franchise/hockeyWorld.mts";
-import { projections } from "../franchise/projections.mts";
+import { rightsKnowledge } from "../franchise/viewerKnowledge.mts";
 import { threes } from "../franchise/records.mts";
 import type { League, Player, WorldLine } from "../franchise/types.mts";
 import { leagueOfTeam, worldLines } from "../franchise/world.mts";
@@ -27,9 +27,10 @@ const trend = (l: League, p: Player) => {
   };
 };
 /** What the staff see now against what was written down on draft day. Only the user's own picks have that. */
-function scouting(l: League, p: Player, range: [number, number]) {
+function scouting(l: League, p: Player, report: ReturnType<typeof rightsKnowledge>) {
   const day = p.clubId === l.user ? l.scouting.drafted?.[p.id] : undefined;
-  if (!day) return null;
+  const range = report?.band;
+  if (!day || !range || !report.date || report.date <= day[0]) return null;
   const by = range[0] + range[1] - day[1] - day[2];
   return {
     word: by > 2 ? "Up" : by < -2 ? "Down" : "Level",
@@ -49,7 +50,7 @@ const Word = ({ of: t }: { of: { word: string | null; why: string } | null }) =>
 export function DraftedProspects({ l }: { l: League }) {
   const [kind, setKind] = useState<"Skaters" | "Goalies">("Skaters");
   const goalies = kind === "Goalies";
-  const project = projections(l);
+  const knowledge = (p: Player) => rightsKnowledge(l, p);
   const all: R[] = Object.values(l.players)
     .filter((p) => p.status === "rights" && p.clubId && !p.contract && p.drafted)
     .map((p) => {
@@ -85,10 +86,6 @@ export function DraftedProspects({ l }: { l: League }) {
   );
   const rate = (s?: WorldLine) => (s ? observedRate(s, goalies) : null);
   const show = (n: number | null) => (n == null ? "—" : goalies ? threes(n) : n.toFixed(2));
-  const grown = (p: Player) => {
-    const last = p.growth.at(-1);
-    return last ? overall(p) - last.overall : null;
-  };
   const cols: Col<R>[] = [
     nameCol(l),
     { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
@@ -162,22 +159,19 @@ export function DraftedProspects({ l }: { l: League }) {
       show: (r) => <Word of={trend(l, r.p)} />,
     },
     {
-      key: "grown",
-      label: "OVR +/-",
-      title: "Change in overall since the start of the season",
-      value: (r) => grown(r.p),
-      show: (r) => {
-        const n = grown(r.p);
-        return n == null ? "—" : n > 0 ? "+" + n : n;
-      },
+      key: "estimate",
+      label: "Est. OVR",
+      text: true,
+      title: "Your scouts’ estimate",
+      value: (r) => knowledge(r.p)?.label,
     },
     {
       key: "scouts",
       label: "Scouts",
       text: true,
       title: "Your staff's expected peak now, against draft day. Known for your own picks.",
-      value: (r) => scouting(l, r.p, project(r.p).range)?.word,
-      show: (r) => <Word of={scouting(l, r.p, project(r.p).range)} />,
+      value: (r) => scouting(l, r.p, knowledge(r.p))?.word,
+      show: (r) => <Word of={scouting(l, r.p, knowledge(r.p))} />,
     },
   ];
   return (
