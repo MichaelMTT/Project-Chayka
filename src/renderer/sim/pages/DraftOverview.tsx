@@ -3,6 +3,7 @@ import { ageOf, clubOf, daysBetween, longDate } from "../franchise/core.mts";
 import { seasonDates } from "../franchise/create.mts";
 import { picksNow } from "../franchise/events.mts";
 import type { League } from "../franchise/types.mts";
+import { savedOpinion } from "../franchise/viewerKnowledge.mts";
 import { ClubCell } from "../ui/bits";
 import { Feature, Figures } from "../ui/Feature";
 import { Fit } from "../ui/Fit";
@@ -13,29 +14,33 @@ import { go, openPlayer, openPlayerFromButton } from "../ui/store";
 import type { useBoard } from "./ProspectBoard";
 import { span, type Row } from "./ProspectCompare";
 
-const Line = ({ l, r, n }: { l: League; r: Row; n: ReactNode }) => (
-  <li>
-    <button onClick={() => openPlayer(r.p.id)}>
-      <em>{n}</em>
-      <Badge l={l} p={r.p} />
-      <span>
-        <strong>{r.p.name}</strong>
-        <small>
-          {r.p.position}, {r.n.short}
-        </small>
-      </span>
-      <b title={`Potential estimate, ${r.r.confidence.toLowerCase()} confidence`}>
-        {span(r.r.ceiling)}
-      </b>
-    </button>
-  </li>
-);
+const Line = ({ l, r, n }: { l: League; r: Row; n: ReactNode }) => {
+  const observed = savedOpinion(l, r.p.id);
+  return (
+    <li>
+      <button onClick={() => openPlayer(r.p.id)}>
+        <em>{n}</em>
+        <Badge l={l} p={r.p} />
+        <span>
+          <strong>{r.p.name}</strong>
+          <small>
+            {r.p.position}, {r.n.short}
+          </small>
+        </span>
+        <b title={observed ? "Potential from a dated scouting report" : "No dated scouting report"}>
+          {observed ? span(observed.v.ceiling) : "?"}
+        </b>
+      </button>
+    </li>
+  );
+};
 /** The road to the draft: how long it is, who everyone talks about, and what the user has to spend */
 export function DraftOverview({ l, of }: { l: League; of: ReturnType<typeof useBoard> }) {
   const { own, board, listButton } = of;
   if (!board.length) return <LastDraft l={l} />;
   const first = board[0],
     p = first.p,
+    observed = savedOpinion(l, p.id),
     date = seasonDates(l.season).draft,
     left = daysBetween(l.date, date),
     picks = picksNow(l, l.user)
@@ -47,7 +52,7 @@ export function DraftOverview({ l, of }: { l: League; of: ReturnType<typeof useB
         l={l}
         p={p}
         clubId={l.user}
-        label="First in the scouts' ranking"
+        label={observed ? "Dated scouting report" : "Preliminary board ranking"}
         title={
           <>
             <small>
@@ -58,18 +63,21 @@ export function DraftOverview({ l, of }: { l: League; of: ReturnType<typeof useB
         }
       >
         <p>
-          Your scouts have this {ageOf(l, p)}-year-old first. {first.n.team}, {first.n.league}.
+          Age {ageOf(l, p)}. {first.n.team}, {first.n.league}.
+          {observed
+            ? ` Scouting report from ${longDate(observed.date)}.`
+            : " Preliminary board ranking. Your scouts haven't filed a report yet."}
         </p>
         <Figures
           rows={[
             ["Position", p.position],
-            ["Potential", span(first.r.ceiling)],
-            ["Confidence", first.r.confidence],
+            ["Potential", observed ? span(observed.v.ceiling) : "?"],
+            ["Confidence", observed?.v.confidence ?? "Unknown"],
           ]}
         />
         <div className="fx-actions">
           <button className="primary" onClick={() => openPlayer(p.id)}>
-            Full report
+            {observed ? "Full report" : "Prospect profile"}
           </button>
           {listButton(first)}
         </div>
