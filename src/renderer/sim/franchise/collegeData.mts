@@ -1,7 +1,8 @@
 import { draftEvidence } from "./draftEvidence.mts";
 // Magisterial API, 2026–27 men’s hockey, retrieved 2026-12-31. https://magisterial.ai/docs
 // Whitelisted listing fields only. No media, rights, birth dates or third-party enrichment.
-import { openingCollege, type CollegeRow } from "./college.mts";
+import type { CollegeRow } from "./college.mts";
+import { openingCollege } from "./collegeOpening.mts";
 const verified = openingCollege();
 function unpack(raw: string, d1: boolean): CollegeRow[] {
   return (

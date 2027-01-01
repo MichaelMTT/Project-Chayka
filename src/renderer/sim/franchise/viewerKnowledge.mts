@@ -1,6 +1,6 @@
 import { proKnowledge } from "./proKnowledge.mts";
 import { overall } from "./core.mts";
-import type { League, Player } from "./types.mts";
+import type { League, Player, ScoutView } from "./types.mts";
 import { combineViews, newestView } from "./scoutViews.mts";
 import { validDate } from "./publicProspects.mts";
 import { TELLS } from "./scouting.mts";
@@ -8,7 +8,7 @@ import { daysBetween } from "./core.mts";
 
 // Never fall back to a synthetic unseen estimate or mix pro reports into
 // draft observations. Retain the opinions of scouts who have since left.
-export function savedOpinion(l: League, id: string) {
+export function savedOpinion(l: League, id: string, include?: (v: ScoutView) => boolean) {
   const views = Object.fromEntries(
     Object.entries(l.scouting.views?.[id] ?? {}).filter(
       ([key, v]) =>
@@ -19,7 +19,8 @@ export function savedOpinion(l: League, id: string) {
         v.slice(2, 8).every(Number.isFinite) &&
         v.length >= 8 &&
         v[5] > 0 &&
-        v[7] > 0,
+        v[7] > 0 &&
+        (!include || include(v)),
     ),
   );
   const date = newestView(views);

@@ -20,7 +20,13 @@ import { iceRows } from "./iceTime.mts";
 import { repairLines } from "./lines.mts";
 import { leadership } from "./leaders.mts";
 import { recallCost, needsWaivers, payroll } from "./market.mts";
-import { activeMentor, assignedMentor } from "./mentors.mts";
+import {
+  activeMentor,
+  assignedMentor,
+  mentorGames,
+  watchMentor,
+  type MentorPractice,
+} from "./mentors.mts";
 import { moraleOf } from "./morale.mts";
 import { projections } from "./projections.mts";
 import { growthDays } from "./season.mts";
@@ -93,6 +99,7 @@ export type Plan = Terms & {
   last?: Review;
   learning?: Learning;
   mentor?: string;
+  mentorPractice?: MentorPractice;
 };
 
 const atClub = (l: League, p: Player) =>
@@ -145,7 +152,10 @@ export function tidyPlans(l: League, camp = false) {
     if (!p.plan) continue;
     if (!planOf(l, p) || (camp && !canPlan(l, p))) delete p.plan;
     else {
-      if (p.plan.mentor !== undefined && !assignedMentor(l, p.plan.mentor)) delete p.plan.mentor;
+      if (p.plan.mentor !== undefined && !assignedMentor(l, p.plan.mentor)) {
+        delete p.plan.mentor;
+        delete p.plan.mentorPractice;
+      }
       if (camp) Object.assign(p.plan, baseline(l, p), { log: [] });
     }
   }
@@ -204,6 +214,9 @@ export function savePlan(
   else delete plan.learning;
   if (mentor != null) plan.mentor = mentor;
   else delete plan.mentor;
+  if (mentor != null && mentor === old?.mentor && old.mentorPractice)
+    plan.mentorPractice = old.mentorPractice;
+  else delete plan.mentorPractice;
   return { ...l, players: { ...l.players, [id]: { ...p, focus: focus ?? p.focus, plan } } };
 }
 
@@ -524,6 +537,7 @@ export function watchPlans(
       report.suspensions?.some((x) => x.player === p.id)
     )
       continue;
+    if (where === "club") watchMentor(l, p, report);
     const started = (goalies?.[0] ?? report.final.goalies[side]) === p.id;
     const played =
       p.position === "G"
@@ -607,6 +621,11 @@ export function validPlan(
     !validLearning(v.learning, learningChoices(p)) ||
     (v.mentor !== undefined &&
       (typeof v.mentor !== "string" || !Object.hasOwn(l.players, v.mentor))) ||
+    (v.mentorPractice !== undefined &&
+      (typeof v.mentor !== "string" ||
+        !record(v.mentorPractice) ||
+        !throughToday(v.mentorPractice.date) ||
+        !int(v.mentorPractice.games, 1, mentorGames))) ||
     !Array.isArray(v.log) ||
     v.log.length > planGames ||
     ![...v.log].every(
@@ -638,4 +657,28 @@ export function validPlan(
       typeof r.advice === "string" &&
       Object.hasOwn(adviceText, r.advice))
   );
+}
+
+/** Coach advice is a preview only. Saving still validates the actual assignment. */
+export function recommendedMentor(l: League, p: Player) {
+  if (p.estimatedBirth || p.clubId !== l.user) return;
+  const goalie = p.position === "G";
+  const coach = l.staff.find(
+    (s) =>
+      s.clubId === l.user &&
+      s.years > 0 &&
+      (goalie
+        ? s.role === "Goalie coach"
+        : s.role === "Assistant coach" || s.role === "Head coach"),
+  );
+  if (!coach) return;
+  const candidates = mentorChoices(l, p).filter(
+    ({ player: q }) =>
+      !q.estimatedBirth &&
+      healthy(l, q) &&
+      !q.suspension &&
+      (goalie || (group(p.position) === "D") === (group(q.position) === "D")),
+  );
+  const pick = candidates.find(({ player }) => player.position === p.position) ?? candidates[0];
+  if (pick) return { coach: coach.name, player: pick.player };
 }

@@ -794,6 +794,8 @@ export type League = {
     date: string;
     clubs: Record<string, { cursor: number; players: Record<string, ScoutView> }>;
   };
+  /** Optional club-private pre-draft interview reports and delegation. */
+  draftInterviewBook?: import("./draftInterviews.mts").InterviewBook;
   scouting: {
     knowledge: Record<string, number>;
     assigned: Record<string, string>;
