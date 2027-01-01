@@ -1346,7 +1346,6 @@ function directionCost(l: League, after: League, d: Deal, swing: number) {
   return { price: strain + shortTerm, reason };
 }
 
-/** clubs[0] proposes, clubs[1] answers. */
 // A pending assignment still counts today. Separately test the salary that
 // would remain after clearance. A claim could remove even more salary.
 function clearanceGap(l: League, id: string, cap: Payroll) {
@@ -1358,6 +1357,7 @@ function clearanceGap(l: League, id: string, cap: Payroll) {
   }
   return Math.max(0, l.config.floor - cap.used - cap.relief + lost);
 }
+/** clubs[0] proposes, clubs[1] answers. */
 export function judge(l: League, d: Deal): Verdict {
   return assess(l, d, draftEvidence(l, d.clubs[1]));
 }
@@ -1506,7 +1506,10 @@ function assess(
     else if (
       l.config.nhlRules &&
       l.phase === "Regular season" &&
-      l.date === seasonDates(l.season).deadline &&
+      !l.level &&
+      // Clearance is next day. Ordinary floor repair stops on the calendar deadline,
+      // even in games where trading remains open.
+      addDays(l.date, 1) >= seasonDates(l.season).deadline &&
       clearanceGap(after, owner, then) > clearanceGap(l, owner, before)
     )
       problems.push(short + " would be below the salary floor after pending waivers clear.");

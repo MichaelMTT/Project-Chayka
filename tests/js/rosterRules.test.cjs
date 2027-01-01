@@ -858,6 +858,12 @@ test("a deadline trade must cover pending waiver clearance without changing the 
   assert.equal(v.caps[0].after.floorShortfall, 0);
   assert.ok(v.problems.some((s) => s.includes("pending waivers clear")));
   same(l, before);
+  const deadline = l.date;
+  l.date = l.waivers[0].date = x.addDays(deadline, -1);
+  assert.ok(x.judge(l, d).problems.some((s) => s.includes("pending waivers clear")));
+  l.date = l.waivers[0].date = x.addDays(deadline, -2);
+  assert.ok(!x.judge(l, d).problems.some((s) => s.includes("pending waivers clear")));
+  l.date = l.waivers[0].date = deadline;
   l.config.floor -= 500000;
   assert.ok(!x.judge(l, d).problems.some((s) => s.includes("salary floor")));
 });
