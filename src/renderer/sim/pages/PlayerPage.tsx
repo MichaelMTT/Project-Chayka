@@ -547,6 +547,11 @@ export function PlayerPage({
             </div>
           ))}
         </dl>
+        {p.collegePath && location?.league === "NCAA" && !p.worldOrigin && (
+          <p>
+            {location.team} · NCAA Division I · Enrolled {p.collegePath.entered} · Fictional recruit
+          </p>
+        )}
         {p.worldOrigin && (
           <p className="fx-muted" data-origin>
             {p.status === "rights" && p.worldOrigin.league === "NCAA"
