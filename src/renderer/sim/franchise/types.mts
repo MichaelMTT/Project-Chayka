@@ -499,6 +499,7 @@ export type Bench = {
 };
 /** A game of the world juniors, between nations */
 export type CupGame = {
+  standout?: { playerId: string; goals: number; assists: number };
   id: string;
   date: string;
   home: string;
