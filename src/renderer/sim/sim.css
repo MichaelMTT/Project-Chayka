@@ -1311,10 +1311,10 @@ ol.fx-list li:not(:has(*))::before {
   grid-area: 1/2;
 }
 .mx-score .away-side {
-  padding-right: 10.5% !important;
+  padding-right: max(10.5%, 4.8rem) !important;
 }
 .mx-score .home-side {
-  padding-left: 10.5% !important;
+  padding-left: max(10.5%, 4.8rem) !important;
 }
 .mx-score strong {
   display: block;

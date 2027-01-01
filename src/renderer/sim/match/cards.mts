@@ -1,4 +1,5 @@
 import type { MatchEvent, Side } from "../engine/contract.mts";
+import { skaters } from "../analytics/derive.mts";
 import { goalNumber } from "./playback.mts";
 
 export type CardKind =
@@ -86,6 +87,19 @@ export const goalsBy = (events: readonly MatchEvent[], goal: MatchEvent) =>
   events.filter(
     (e) => e.type === "goal" && e.side === goal.side && e.player === goal.player && e.id <= goal.id,
   );
+/** The engine writes home first. The scoreboard places the visitors on the left.
+ * Show the actual counts without inferring a power play from a pulled goalie. */
+export function clockStrength(strength: string, home: string, away: string) {
+  const text = skaters(strength);
+  const counts = /^([3-6]) on ([3-6])$/.exec(text);
+  if (!counts || counts[1] === counts[2]) return text;
+  return `${away} ${counts[2]}v${counts[1]} ${home}`;
+}
+
+export function shootoutAttempts(goals: number, attempts: number) {
+  return `${goals} ${goals === 1 ? "goal" : "goals"} in ${attempts} ${attempts === 1 ? "attempt" : "attempts"}`;
+}
+
 /** What kind of goal it was, from the scorer's side. Empty at five on five. */
 export function manpower(strength: string | undefined, side: Side) {
   const [, h, a] = /^(\d)v(\d)$/.exec(strength ?? "") ?? [];
