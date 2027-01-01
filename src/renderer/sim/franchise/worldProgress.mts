@@ -5,10 +5,13 @@ import { leagueOfTeam, worldLines } from "./world.mts";
 export const seasonAge = (p: Pick<Player, "birth">, season: number) =>
   ageOn(p.birth, season + "-10-01");
 
+const count = (value: number | undefined): value is number =>
+  value !== undefined && Number.isSafeInteger(value) && value >= 0;
+
 export function observedRate(s: WorldLine, goalie: boolean) {
-  if (!s.gp) return null;
-  if (!goalie) return (s.g + s.a) / s.gp;
-  return s.sa && s.ga != null && s.ga >= 0 && s.ga <= s.sa ? (s.sa - s.ga) / s.sa : null;
+  if (!count(s.gp) || !s.gp) return null;
+  if (!goalie) return count(s.g) && count(s.a) ? (s.g + s.a) / s.gp : null;
+  return count(s.sa) && s.sa > 0 && count(s.ga) && s.ga <= s.sa ? (s.sa - s.ga) / s.sa : null;
 }
 
 const minPeers = 3;
@@ -19,7 +22,10 @@ const minShots = 150;
 export function worldProgress(l: League, p: Player) {
   if (p.estimatedBirth)
     return { reason: "A confirmed birth date is needed to compare ages." } as const;
-  const lines = worldLines(l, p);
+  // The world book may still hold the prior season at camp. The league season is the upper bound.
+  const lines = worldLines(l, p).filter(
+    (s) => Number.isSafeInteger(s.season) && s.season <= l.season,
+  );
   const [latest, earlier] = lines;
   if (!earlier || earlier.season + 1 !== latest.season)
     return { reason: "Two consecutive seasons needed." } as const;
