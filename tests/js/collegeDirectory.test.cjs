@@ -87,3 +87,146 @@ test("Missing registered club sets are playable as fictional depth, with preset 
     assert.ok(entry.teams.every((t) => t.players === 20));
   }
 });
+
+test("A validated USHL link replaces inferred placement without duplicating career rights", () => {
+  const load = (name) => require("../../src/renderer/sim/franchise/" + name + ".mts");
+  const { catalogue, seasonView } = load("hockeyWorld");
+  const { createLeague, defaultConfig } = load("create");
+  const { openCohorts } = load("cohorts");
+  const { destination } = load("draftEligibility");
+  const { clubNames } = load("realLeagues");
+  const { canTalk } = load("market");
+  const { checkLeague } = load("storage");
+  const career = openCohorts({
+    ...createLeague({ ...defaultConfig(), clubs: 8, playoffClubs: 4, games: 28, seed: 27953 }),
+    realCompetitions: true,
+  });
+  career.date = "2026-10-07";
+  const p = Object.values(career.players).find(
+    (p) => p.status === "pool" && p.nation === "USA" && !p.real && p.birth.startsWith("2009"),
+  );
+  assert.ok(p);
+  const [, owner] = career.clubs;
+  Object.assign(p, {
+    status: "rights",
+    clubId: owner.id,
+    drafted: { year: 2026, clubId: owner.id, round: 2, overall: 34 },
+  });
+  const clubs = clubNames("USHL");
+  const fallback = destination(career, p).team;
+  const destinationTeam = clubs.find((club) => club !== fallback);
+  const source = {
+    teams:
+      "team_id,name,league\n" + clubs.map((club, i) => [i + 1, club, "USHL"].join(",")).join("\n"),
+    players:
+      "game_id,first_name,last_name,birth_date,position,league,team,career_id,career_player_id,career_season\n" +
+      clubs
+        .map((club, i) =>
+          club === destinationTeam
+            ? [
+                "fixture279",
+                ...p.name.split(" "),
+                p.birth,
+                p.position,
+                "USHL",
+                club,
+                career.id,
+                p.id,
+                career.season,
+              ].join(",")
+            : [
+                "league" + i,
+                "Sample",
+                "Skater" + i,
+                "2009-02-02",
+                "RW",
+                "USHL",
+                club,
+                "",
+                "",
+                "",
+              ].join(","),
+        )
+        .join("\n"),
+  };
+  function listing(l) {
+    const entries = directory(catalogue(l, { tables: source }), l);
+    const ushl = entries.find((e) => e.name === "USHL");
+    if (!ushl || ushl.trimmed) return [];
+    return seasonView(l, ushl)
+      .people.filter((row) => row.p?.id === p.id)
+      .map((row) => [ushl.teams.find((club) => club.id === row.team).name, row.p.id, row.p.clubId]);
+  }
+  const before = JSON.stringify(career);
+  const match = [[destinationTeam, p.id, owner.id]];
+  assert.deepEqual(listing(career), match);
+  assert.deepEqual(listing(checkLeague(JSON.parse(before))), match);
+  assert.deepEqual(listing({ ...career, unofficialLeagues: true }), match);
+  assert.equal(JSON.stringify(career), before);
+  assert.match(canTalk(career, p, career.user), /Another club holds/);
+  assert.deepEqual(listing({ ...career, database: { ushl: "results" } }), []);
+  const later = checkLeague(JSON.parse(before));
+  later.season++;
+  later.date = "2027-10-07";
+  assert.deepEqual(listing(later), [[fallback, p.id, owner.id]]);
+  const ohlClubs = clubNames("OHL");
+  const otherTeams = {
+    teams:
+      "team_id,name,league\n" +
+      ohlClubs.map((club, i) => [i + 101, club, "OHL"].join(",")).join("\n"),
+    players:
+      source.players.split("\n")[0] +
+      "\n" +
+      ohlClubs
+        .map((club, i) =>
+          i === 0
+            ? [
+                "fixture279second",
+                ...p.name.split(" "),
+                p.birth,
+                p.position,
+                "OHL",
+                club,
+                career.id,
+                p.id,
+                career.season,
+              ].join(",")
+            : [
+                "otherleague" + i,
+                "Second",
+                "Skater" + i,
+                "2009-02-02",
+                "RW",
+                "OHL",
+                club,
+                "",
+                "",
+                "",
+              ].join(","),
+        )
+        .join("\n"),
+  };
+  const ushl = catalogue(career, { tables: source }).find((e) => e.name === "USHL");
+  const ohl = catalogue(career, { tables: otherTeams }).find((e) => e.name === "OHL");
+  const conflicting = directory([ohl, ushl], career).filter((entry) => entry.field);
+  assert.deepEqual(
+    conflicting.flatMap((entry) =>
+      seasonView(career, entry)
+        .people.filter((row) => row.p?.id === p.id)
+        .map((row) => [
+          entry.name,
+          entry.teams.find((club) => club.id === row.team).name,
+          row.p.clubId,
+        ]),
+    ),
+    [["USHL", fallback, owner.id]],
+  );
+
+  p.worldOrigin = {
+    id: "fixture/persisted-origin",
+    league: "USHL",
+    team: fallback,
+    date: career.date,
+  };
+  assert.deepEqual(listing(career), [[fallback, p.id, owner.id]]);
+});
