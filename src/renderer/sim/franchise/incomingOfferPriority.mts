@@ -1,3 +1,4 @@
+import { cooling } from "./offerCooldown.mts";
 import { hash } from "./affiliate.mts";
 import { activeClause, clauseStops, consent } from "./clauses.mts";
 import { addDays, ageOf, available, group, hit, roster, yearsLeft } from "./core.mts";
@@ -18,7 +19,7 @@ const buyersPerTarget = 3;
 const ageKnown = (p: Player) => !p.estimatedBirth && Number.isFinite(Date.parse(p.birth));
 
 /** A reported request is a private opening for a conversation, not consent to move. */
-function permitsInquiry(l: League, p: Player, other: string) {
+export function permitsInquiry(l: League, p: Player, other: string) {
   if (clauseStops(l, p, other)) return false;
   const clause = p.request && activeClause(l, p);
   if (!clause) return true;
@@ -50,9 +51,7 @@ function publicDeployment(l: League, p: Player) {
   return enough(l.stats[p.id]) || p.career.some(enough);
 }
 
-const pendingTarget = (buyerId: string, targetId: string) => buyerId + "/" + targetId;
-
-/** Shadow candidate search only. Current trade judging and pricing still own every full package. */
+/** Shortlist only. Current trade judging and pricing still own every full package. */
 export function incomingOfferPriority(l: League): Candidate[] {
   const deadline = seasonDates(l.season).deadline;
   const regular = l.phase === "Regular season";
@@ -67,11 +66,6 @@ export function incomingOfferPriority(l: League): Candidate[] {
   const recent = recentlyTraded(l);
   const contested = new Set([...l.sheets, ...l.hearings].map((item) => item.playerId));
   const listed = new Set(l.block);
-  const open = new Set(
-    l.offers
-      .filter((o) => o.date > addDays(l.date, -7) && o.clubs[1] === l.user)
-      .flatMap((o) => o.players[1].map((id) => pendingTarget(o.clubs[0], id))),
-  );
   const targets = openRoster(l, l.user, recent, contested).map((p) => ({
     p,
     listed: listed.has(p.id),
@@ -96,7 +90,7 @@ export function incomingOfferPriority(l: League): Candidate[] {
 
     for (const target of targets) {
       const { p, kind, salary } = target;
-      if (open.has(pendingTarget(buyer.id, p.id)) || !permitsInquiry(l, p, buyer.id)) continue;
+      if (cooling(l, buyer.id, p.id) || !permitsInquiry(l, p, buyer.id)) continue;
       const shortage = Math.max(0, dressed[kind] - counts[kind]);
       const thin = counts[kind] === dressed[kind];
       const rental = target.rental && buyer.plan === "Contending" && (shortage > 0 || thin);

@@ -1,3 +1,4 @@
+import { viewerKnowledge } from "../franchise/viewerKnowledge.mts";
 import { reviewTrade } from "../ui/tradeReview";
 import { reviewOffer } from "../franchise/offerReview.mts";
 import { offersForClub } from "../franchise/agenda.mts";
@@ -48,7 +49,8 @@ function Offer({ l, d, until }: { l: League; d: Deal; until: string }) {
               {d.players[i].map((id) => (
                 <span key={id}>
                   <Person l={l} id={id} /> {l.players[id]?.position}{" "}
-                  {l.players[id] && overall(l.players[id])}
+                  {l.players[id] &&
+                    (viewerKnowledge(l, l.players[id])?.label ?? overall(l.players[id]))}
                   {d.retain?.[id]
                     ? `, ${Math.round(d.retain[id] * 100)}% of the salary retained`
                     : ""}

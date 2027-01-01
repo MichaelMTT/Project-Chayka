@@ -126,3 +126,64 @@ test("waivers, recent trades, contested contracts and clauses remain barriers ev
   l.clubs.find((c) => c.id !== l.user).trades = [{ date: l.date, sent: [listed.id], by: {} }];
   assert.ok(!priority(l).some((c) => c.targetId === listed.id));
 });
+
+const { proposalKey, repeatedProposal, closeOffers, cooling } = require(root + "offerCooldown.mts");
+const { reviewOffer } = require(root + "offerReview.mts");
+test("reordered packages and serials cannot bypass saved club contact limits", () => {
+  const { l, buyer, listed, unhappy } = fixture();
+  const offer = {
+    id: "one",
+    date: l.date,
+    clubs: [buyer.id, l.user],
+    players: [
+      ["a", "b"],
+      [listed.id, unhappy.id],
+    ],
+    picks: [["k", "j"], []],
+    retain: { a: 0.25 },
+    terms: { k: { kind: "games", subject: listed.id, target: 20 } },
+  };
+  l.offers = [offer];
+  const reordered = {
+    ...offer,
+    id: "two",
+    players: offer.players.map((ids) => [...ids].reverse()),
+    picks: [["j", "k"], []],
+  };
+  assert.equal(proposalKey(offer), proposalKey(reordered));
+  assert.ok(repeatedProposal(l, reordered));
+  const declined = reviewOffer(l, offer)(l, "decline");
+  const saved = JSON.parse(JSON.stringify(declined));
+  assert.deepEqual(l.offers, [offer]);
+  assert.equal(saved.offers.length, 0);
+  const improved = { ...reordered, retain: { a: 0.5 } };
+  assert.notEqual(proposalKey(offer), proposalKey(improved));
+  assert.ok(repeatedProposal(saved, improved));
+  const other = l.clubs.find((c) => !offer.clubs.includes(c.id)).id;
+  assert.ok(!cooling(saved, other, listed.id));
+  saved.offers = [{ ...offer, clubs: [other, l.user] }];
+  assert.ok(cooling(saved, "third", listed.id));
+  saved.offers = [];
+  saved.date = core.addDays(l.date, 28);
+  assert.ok(!repeatedProposal(saved, improved));
+  assert.ok(repeatedProposal(saved, reordered));
+  saved.date = core.addDays(l.date, 90);
+  assert.deepEqual(closeOffers(saved, []), []);
+  assert.ok(!repeatedProposal(saved, reordered));
+});
+test("expiry memory leaves an alternative buyer in the running without changing the proposal or rating", () => {
+  const { l, listed } = fixture();
+  const first = priority(l)[0];
+  const offer = {
+    id: "past",
+    date: core.addDays(l.date, -7),
+    clubs: [first.buyerId, l.user],
+    players: [[first.counterpartIds[0]], [listed.id]],
+    picks: [[], []],
+  };
+  l.closedOffers = closeOffers(l, [offer]);
+  const next = priority(l);
+  assert.ok(next.some((c) => c.targetId === listed.id && c.buyerId !== first.buyerId));
+  assert.ok(!next.some((c) => c.targetId === listed.id && c.buyerId === first.buyerId));
+  assert.deepEqual(next, priority(JSON.parse(JSON.stringify(l))));
+});

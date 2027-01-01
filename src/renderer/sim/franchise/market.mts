@@ -1,3 +1,5 @@
+import { incomingOfferPriority, permitsInquiry } from "./incomingOfferPriority.mts";
+import { closeOffers, repeatedProposal } from "./offerCooldown.mts";
 import { interruptLetter } from "./leaders.mts";
 import { qualityOf } from "../../engine/curve.mts";
 import { proKnowledge } from "./proKnowledge.mts";
@@ -1828,7 +1830,18 @@ export function swap(l: League, d: Deal) {
   const moved = new Set(d.players.flat());
   l.waives = l.waives.filter((w) => !moved.has(w.playerId));
   l.block = l.block.filter((id) => !moved.has(id));
-  l.offers = l.offers.filter((o) => o.id !== d.id && !o.players.flat().some((id) => moved.has(id)));
+  // A withdrawn bid still counts as contact, even when the target stayed put.
+  if (l.offers.length) {
+    const movedPicks = new Set(d.picks.flat());
+    const withdrawn = l.offers.filter(
+      (o) =>
+        o.id !== d.id &&
+        (o.players.flat().some((id) => moved.has(id)) ||
+          o.picks.flat().some((id) => movedPicks.has(id))),
+    );
+    if (withdrawn.length) l.closedOffers = closeOffers(l, withdrawn);
+    l.offers = l.offers.filter((o) => o.id !== d.id && !withdrawn.includes(o));
+  }
 }
 /** Only automatic listings and offers. A human can still ask about anyone. */
 function canShop(l: League, p: Player, recent: Set<string>, cap?: ReturnType<typeof payroll>) {
@@ -1856,31 +1869,36 @@ function listingCooldownCleared(
   return space < 0 || count > l.config.roster;
 }
 
-/** Pending CPU proposals contain at most one player per side and one pick.
- * Ignore the serial and date, but a different condition or salary share matters. */
-function proposalKey(d: Deal) {
-  return JSON.stringify([
-    d.clubs,
-    d.players,
-    d.picks,
-    d.players.flat().map((id) => d.retain?.[id] ?? 0),
-    d.picks.flat().map((id) => {
-      const term = d.terms?.[id];
-      return term && [term.kind, term.subject, term.target];
-    }),
-  ]);
-}
-
 /** Now and then another club asks about someone on the user's roster. */
 export function incomingOffer(l: League) {
-  const them = pick(
-    l,
-    l.clubs.filter((c) => c.id !== l.user),
-  );
-  const open = roster(l, l.user).filter((p) => !clauseStops(l, p, them.id)),
+  const contextual = l.config.nhlRules && l.config.clubIdentity;
+  const deadline = seasonDates(l.season).deadline;
+  if (
+    contextual &&
+    (l.level || (l.phase === "Regular season" && l.config.tradeDeadline && l.date > deadline))
+  )
+    return;
+  const lead =
+    contextual &&
+    (l.block.length ||
+      roster(l, l.user).some((p) => p.request) ||
+      (l.phase === "Regular season" && l.config.tradeDeadline && l.date >= addDays(deadline, -13)))
+      ? incomingOfferPriority(l)[0]
+      : undefined;
+  const them = lead
+    ? clubOf(l, lead.buyerId)
+    : pick(
+        l,
+        l.clubs.filter((c) => c.id !== l.user),
+      );
+  const open = roster(l, l.user).filter((p) =>
+      contextual ? permitsInquiry(l, p, them.id) : !clauseStops(l, p, them.id),
+    ),
     offered = open.filter((p) => l.block.includes(p.id));
   // Clubs ask about players they know are available first.
-  const wants = pick(l, offered.length && roll(l) < 0.7 ? offered : open);
+  const wants = lead
+    ? l.players[lead.targetId]
+    : pick(l, offered.length && roll(l) < 0.7 ? offered : open);
   if (!wants) return;
   const recent = recentlyTraded(l);
   const value = playerValue(l, wants, l.user);
@@ -1888,8 +1906,9 @@ export function incomingOffer(l: League) {
     ...roster(l, them.id)
       .filter(
         (p) =>
+          (!lead || lead.counterpartIds.includes(p.id)) &&
           canShop(l, p, recent) &&
-          !clauseStops(l, p, l.user) &&
+          (contextual ? permitsInquiry(l, p, l.user) : !clauseStops(l, p, l.user)) &&
           Math.abs(hit(p) - hit(wants)) < l.config.cap * 0.05,
       )
       .map((p) => ({ k: "p", id: p.id, v: playerValue(l, p, l.user) })),
@@ -1939,11 +1958,10 @@ export function incomingOffer(l: League) {
   )
     return;
   if (l.config.nhlRules && l.config.clubIdentity) {
-    const key = proposalKey(deal);
-    if (l.offers.some((o) => proposalKey(o) === key)) return;
+    if (repeatedProposal(l, deal)) return;
   }
   l.offers.unshift(deal);
-  l.offers.length = Math.min(l.offers.length, 8);
+  if (l.offers.length > 8) l.closedOffers = closeOffers(l, l.offers.splice(8));
   tell(
     l,
     "Trade",

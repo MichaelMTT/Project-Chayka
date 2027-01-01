@@ -282,7 +282,7 @@ test("M38 reasons respect legality, core players and neutral preview", async () 
   assert.equal(shut.text, shut.problems[0]);
 });
 
-test("M38 identical active proposals do not repeat after reload, changed terms still matter", async () => {
+test("M38 identical active proposals do not repeat after reload, changed terms must wait for the open bid to close", async () => {
   const { x } = await setup();
   const l = x.createLeague({ ...x.defaultConfig(), clubs: 8, playoffClubs: 4, seed: 12 });
   l.date = "2027-01-10";
@@ -298,6 +298,7 @@ test("M38 identical active proposals do not repeat after reload, changed terms s
   copy.offers[0].retain = { p78: 0.25 };
   copy.rng = 3662734236;
   x.incomingOffer(copy);
-  assert.equal(copy.offers.length, 2);
+  assert.equal(copy.offers.length, 1);
+  assert.deepEqual(copy.offers[0].retain, { p78: 0.25 });
   assert.equal(copy.rng, l.rng);
 });

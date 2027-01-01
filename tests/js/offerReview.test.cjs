@@ -52,7 +52,7 @@ test("A to B to A and reload never restore the old league or authorize the old b
     assert.throws(() => answer(back, action), /no longer current/);
   }
   const declined = x.reviewOffer(back, back.offers[0])(back, "decline");
-  assert.deepEqual(declined, { ...back, offers: [] });
+  assert.deepEqual(declined, { ...back, offers: [], closedOffers: [back.offers[0]] });
   assert.equal(declined.office.trust, 38);
 });
 test("reject missing, ambiguous, modified or expired terms even with the original proposal ID", async () => {
@@ -112,4 +112,18 @@ test("#155 interactive runs stop before an open decision expires, including afte
   assert.ok((await managedAdvance(declined, quickEngine, "week")).league.date > deadline);
   const other = { ...n, offers: [{ ...d, clubs: [d.clubs[0], b] }] };
   assert.ok((await managedAdvance(other, quickEngine, "week")).league.date > deadline);
+});
+
+test("withdrawn returns stay on cooldown when the original target remains", async () => {
+  const { l, d, x } = await scenario();
+  const target = x.roster(l, l.user).find((p) => !d.players[1].includes(p.id));
+  const withdrawn = { ...d, id: "another", players: [d.players[0], [target.id]] };
+  l.offers.push(withdrawn);
+  const accepted = x.reviewOffer(l, d)(l, "accept");
+  assert.equal(accepted.players[target.id].clubId, l.user);
+  assert.deepEqual(accepted.closedOffers, [withdrawn]);
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(accepted)));
+  saved.date = x.addDays(saved.date, 10);
+  const { cooling } = await import("../../src/renderer/sim/franchise/offerCooldown.mts");
+  assert.ok(cooling(saved, d.clubs[0], target.id));
 });

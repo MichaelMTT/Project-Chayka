@@ -52,6 +52,10 @@ app
     const d = deal(l.user, "mine"),
       other = deal(b, "other");
     l.offers = [d, other];
+    const { viewerKnowledge } =
+      await import("../../src/renderer/sim/franchise/viewerKnowledge.mts");
+    const evidence = viewerKnowledge(l, l.players[d.players[0][0]]);
+    assert.ok(evidence);
     const load = async () => {
       await w.loadFile(path.resolve(__dirname, "../../dist/franchise/franchise.html"));
       await ready();
@@ -69,7 +73,7 @@ app
       );
     const read = () =>
       run(
-        `new Promise(resolve=>{const r=indexedDB.open('project-chayka',1);r.onsuccess=()=>{const q=r.result.transaction('careers').objectStore('careers').get('${l.id}');q.onsuccess=()=>{r.result.close();resolve([q.result.offers.map(o=>o.id),q.result.players['${d.players[0][0]}'].clubId])}}})`,
+        `new Promise(resolve=>{const r=indexedDB.open('project-chayka',1);r.onsuccess=()=>{const q=r.result.transaction('careers').objectStore('careers').get('${l.id}');q.onsuccess=()=>{r.result.close();resolve([q.result.offers.map(o=>o.id),q.result.players['${d.players[0][0]}'].clubId,(q.result.closedOffers??[]).map(o=>o.id)])}}})`,
       );
     for (const via of ["Trades", "Decisions"])
       for (const action of ["Decline", "Accept"]) {
@@ -84,12 +88,22 @@ app
           await click("Answer");
           await wait("!!document.querySelector('.fx-answer button.primary')");
         }
+        const summary = await run(
+          "document.querySelector('.fx-offers section, .fx-answer').innerText",
+        );
+        assert.ok(summary.includes(evidence.label), summary);
         await click(action);
+        if (action === "Accept") await click("Confirm trade");
         await pause(550);
         const state = await read();
         console.log(via, action, state);
         assert.equal(state[1], action === "Decline" ? partner : l.user);
-        if (action === "Decline") assert.deepEqual(state[0], ["other"]);
+        if (action === "Decline") {
+          assert.deepEqual(state[0], ["other"]);
+          await load();
+          await click("Continue");
+          assert.deepEqual((await read())[2], ["mine"]);
+        }
       }
     w.destroy();
     app.exit(0);

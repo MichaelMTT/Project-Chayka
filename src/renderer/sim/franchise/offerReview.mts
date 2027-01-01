@@ -1,3 +1,4 @@
+import { closeOffers } from "./offerCooldown.mts";
 import { offerLastDay } from "./agenda.mts";
 import { trade } from "./market.mts";
 import type { Deal, League } from "./types.mts";
@@ -27,7 +28,12 @@ export function reviewOffer(shown: League, deal: Deal) {
     )
       throw Error("This offer is no longer current. Check the offers to your club.");
     if (choice === "accept") return trade(l, current, false);
-    if (choice === "decline") return { ...l, offers: l.offers.filter((o) => o !== current) };
+    if (choice === "decline")
+      return {
+        ...l,
+        closedOffers: closeOffers(l, [current]),
+        offers: l.offers.filter((o) => o !== current),
+      };
     throw Error("Choose whether to accept or decline the offer.");
   };
 }
