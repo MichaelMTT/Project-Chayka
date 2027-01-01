@@ -1,3 +1,4 @@
+import { finnishU20 } from "./finnishU20.mts";
 import { czechELJ } from "./czechELJ.mts";
 import { swedenU20 } from "./swedenU20.mts";
 import {
@@ -203,7 +204,12 @@ export function selectionNote(l: League, p: Player) {
 }
 
 export function domesticMinutes(p: Player, season: number, league: string, team: string) {
-  if (league === czechELJ && p.nation === "CZE" && !p.real && p.id.startsWith("cohort-"))
+  if (
+    ((league === czechELJ && p.nation === "CZE") ||
+      (league === finnishU20 && p.nation === "FIN")) &&
+    !p.real &&
+    p.id.startsWith("cohort-")
+  )
     return roleMinutes(p, false);
   const r = p.domestic?.find((row) => row.season === season) ?? p.domestic?.at(-1);
   if (!r || r.season > season) return;

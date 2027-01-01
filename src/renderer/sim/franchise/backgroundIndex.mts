@@ -1,3 +1,4 @@
+import { finnishU20 } from "./finnishU20.mts";
 import { czechELJ } from "./czechELJ.mts";
 import { campus } from "./collegePath.mts";
 import { destination } from "./draftEligibility.mts";
@@ -171,7 +172,11 @@ export function eligibleBackground(l: Pick<League, "players">, league: Backgroun
         !q.contract &&
         (q.status === "pool" || q.status === "rights")
       ) {
-        const place = destination(l as League, q, league.name === czechELJ ? league.id : undefined);
+        const place = destination(
+          l as League,
+          q,
+          league.name === czechELJ || league.name === finnishU20 ? league.id : undefined,
+        );
         return place?.league === league.name && place.team === name;
       }
       const link = affiliation(l as League, q, linkedSources.get(p));

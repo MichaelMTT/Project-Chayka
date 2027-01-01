@@ -1,3 +1,4 @@
+import { finnishU20 } from "./finnishU20.mts";
 import { czechELJ } from "./czechELJ.mts";
 import { swedenU20 } from "./swedenU20.mts";
 /** Junior eligibility is a birth cohort, not age on the day of the game.
@@ -42,8 +43,21 @@ export function eligibility(league: string, birth: string, season: number) {
             ? "Outside the standard U20 cohorts."
             : "Standard Swedish U20 cohort. Registration unverified.",
     };
-  if (league === "SM-sarja U20 (Finland)" && season === 2026)
-    return { hold: cohort > 21, note: "Finnish junior overage limits require review." };
+  // https://www.finhockey.fi/tuomarille/saannot-ja-tulkinnat/kilpailusaannot
+  // Model the ordinary U20 and U19 birth years. No overage registration assumed.
+  if (league === finnishU20) {
+    const valid =
+      /^\d{4}-\d{2}-\d{2}$/.test(birth) &&
+      Number.isFinite(Date.parse(birth)) &&
+      new Date(birth).toISOString().slice(0, 10) === birth;
+    const hold = !valid || !Number.isInteger(season) || season < 2026 || cohort < 18 || cohort > 19;
+    return {
+      hold,
+      note: hold
+        ? "Outside the two simulated Finnish junior cohorts. No special registration assumed."
+        : "Simulated Finnish junior cohort. No senior registration inferred.",
+    };
+  }
   // Czech Hockey technical rules 2026/27, articles 1-6. No inferred exceptions.
   // https://www.czehockey.cz/competition/format/1
   if (league === czechELJ) {

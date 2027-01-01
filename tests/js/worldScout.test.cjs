@@ -63,7 +63,9 @@ test("Aging out preserves the source row, history and career rights", () => {
   assert(!eligibility("IIHF World Junior Championship", "2007-01-01", 2026).hold);
   assert(!eligibility("NCAA", "1996-01-01", 2026).hold);
   assert(!eligibility("SHL", "1996-01-01", 2026).hold);
-  assert(!eligibility("SM-sarja U20 (Finland)", "2005-12-31", 2026).hold);
+  // Inside the conditional overage limit, but without a recorded exception.
+  assert(eligibility("SM-sarja U20 (Finland)", "2005-12-31", 2026).hold);
+  assert(!eligibility("SM-sarja U20 (Finland)", "2007-01-01", 2026).hold);
   assert(eligibility("MHL (Russia)", "2006-05-31", 2026).hold);
   assert(!eligibility("MHL (Russia)", "2006-06-01", 2026).hold);
   const { l, entry, tables } = setup(),

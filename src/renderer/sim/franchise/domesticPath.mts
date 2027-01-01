@@ -1,3 +1,4 @@
+import { finnishU20 } from "./finnishU20.mts";
 import { czechELJ } from "./czechELJ.mts";
 import { validAppearances } from "./appearances.mts";
 import { ageOn, daysBetween } from "./core.mts";
@@ -127,7 +128,11 @@ export function canRegister(p: Player, season: number, league: string = swedenU2
   if (
     !supportedSeason(season) ||
     !/^cohort-\d{4}-[a-z0-9]+$/.test(p.id) ||
-    (league === czechELJ ? p.nation !== "CZE" : league !== swedenU20 || p.nation !== "SWE") ||
+    (league === finnishU20
+      ? p.nation !== "FIN"
+      : league === czechELJ
+        ? p.nation !== "CZE"
+        : league !== swedenU20 || p.nation !== "SWE") ||
     p.position === "G" ||
     p.real ||
     p.estimatedBirth ||
@@ -153,7 +158,7 @@ export function canRegister(p: Player, season: number, league: string = swedenU2
   if (!Number.isFinite(birth) || new Date(birth).toISOString().slice(0, 10) !== p.birth)
     return false;
   const cohort = season - Number(p.birth.slice(0, 4));
-  return cohort >= (league === czechELJ ? 18 : 17) && cohort <= 19;
+  return cohort >= (league === swedenU20 ? 17 : 18) && cohort <= 19;
 }
 
 export function readyForCover(p: Player, path: DomesticPath, season: number) {

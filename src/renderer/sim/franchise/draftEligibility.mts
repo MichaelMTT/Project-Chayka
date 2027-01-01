@@ -1,3 +1,4 @@
+import { finnishU20, finnishClubs } from "./finnishU20.mts";
 import { czechELJ, czechClubs } from "./czechELJ.mts";
 import { canRegister } from "./domesticPath.mts";
 import { domesticPlace } from "./domesticSelection.mts";
@@ -23,7 +24,11 @@ export function firstDraft(birth: string) {
 }
 export const rolling = (l: League) => Object.keys(l.players).some((id) => id.startsWith("cohort-"));
 const na = new Set(["CAN", "USA"]);
-export function destination(l: League, p: Player, juniorId = missingLeagueId(czechELJ)) {
+export function destination(
+  l: League,
+  p: Player,
+  juniorId = missingLeagueId(p.nation === "FIN" ? finnishU20 : czechELJ),
+) {
   if (p.abroad) return { league: "Abroad", team: p.abroad.team };
   if (p.worldOrigin?.id === "person/ohl-calce-2009" && l.date < "2026-11-24")
     return { league: "DEL", team: "Adler Mannheim" };
@@ -34,16 +39,22 @@ export function destination(l: League, p: Player, juniorId = missingLeagueId(cze
   if (!l.realCompetitions || p.real || !(p.status === "pool" || (p.drafted && !p.contract))) return;
   if (p.domestic) return domesticPlace(l, p);
   if (
-    p.nation === "CZE" &&
+    (p.nation === "CZE" || p.nation === "FIN") &&
     p.id.startsWith("cohort-") &&
     p.position !== "G" &&
-    !p.appearances?.some((a) => a[1] === "Extraliga ledniho hokeje")
+    !p.appearances?.some((a) =>
+      p.nation === "FIN"
+        ? a[1] === "Mestis" || a[1] === "Liiga"
+        : a[1] === "Extraliga ledniho hokeje",
+    )
   ) {
-    if (canRegister(p, l.season, czechELJ)) {
+    const junior = p.nation === "FIN" ? finnishU20 : czechELJ,
+      clubs = p.nation === "FIN" ? finnishClubs : czechClubs;
+    if (canRegister(p, l.season, junior)) {
       if (l.database && l.database[juniorId] !== "full") return;
-      return { league: czechELJ, team: czechClubs[hash("home/" + p.id) % czechClubs.length] };
+      return { league: junior, team: clubs[hash("home/" + p.id) % clubs.length] };
     }
-    if (p.appearances?.some((a) => a[1] === czechELJ)) return;
+    if (p.appearances?.some((a) => a[1] === junior)) return;
   }
   const league =
     p.nation === "USA"
