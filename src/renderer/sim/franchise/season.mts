@@ -413,6 +413,7 @@ export function acceptInvitation(l: League, id: string): League {
 }
 function nextDay(l: League, handoff?: (l: League) => void) {
   followTrades(l);
+  const previousDate = l.date;
   l.date = addDays(l.date, 1);
   const dates = seasonDates(l.season);
   const { date } = l;
@@ -460,7 +461,7 @@ function nextDay(l: League, handoff?: (l: League) => void) {
   scoutDay(l);
   staffDay(l, makeStaff);
   if (date === cupDays(l.season).group[0]) openCup(l);
-  playWorld(l);
+  playWorld(l, previousDate);
   const share = growthDays(l.season)[date];
   if (share) growthDay(l, share);
   if (date.endsWith("-06-20")) reviewAbilities(l);

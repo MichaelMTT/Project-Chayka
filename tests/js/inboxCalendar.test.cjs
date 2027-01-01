@@ -220,7 +220,9 @@ test("Back returns to the inbox and its place from a page, and from a player ope
     load: (url, context, next) =>
       next(
         url,
-        url.endsWith("/ui/store.ts") ? { ...context, format: "module-typescript" } : context,
+        url.endsWith("/ui/store.ts") || url.endsWith("/ui/art.ts")
+          ? { ...context, format: "module-typescript" }
+          : context,
       ),
   });
   global.window = { scrollY: 0, scrollTo: (_, y) => (window.scrollY = y) };

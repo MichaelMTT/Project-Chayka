@@ -1,3 +1,5 @@
+import { backgroundRecorder } from "../franchise/backgroundEvidence.mts";
+import { useArt } from "./art.ts";
 import { isExhibition } from "../franchise/preseason.mts";
 import { historyPlaces } from "./tableHistory.mts";
 import { newSeriesOutcome } from "../franchise/events.mts";
@@ -794,11 +796,14 @@ export async function moveOn(target: Target) {
   const kept: Archive[] = [];
   let shown = 0;
   try {
+    const { background: tables, sports } = useArt.getState();
+    const observe = backgroundRecorder({ tables, sports });
     const r = await advance(
       league,
       engine(),
       target,
       (l) => {
+        observe(l);
         if (performance.now() - shown < 90) return;
         shown = performance.now();
         set({ busy: l.date });
