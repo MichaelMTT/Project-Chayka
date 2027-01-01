@@ -13,7 +13,7 @@ const base = {
   powerPlay: "1-3-1",
   penaltyKill: "Box",
 };
-function setupOf(name, seed) {
+export function setupOf(name, seed) {
   if (name !== "base") throw Error("Unexpected #169 scenario");
   const setup = replayLineup(seed);
   setup.rules = { playoff: false, injuries: false };
