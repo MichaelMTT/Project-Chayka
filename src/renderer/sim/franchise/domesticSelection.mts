@@ -1,3 +1,4 @@
+import { czechELJ } from "./czechELJ.mts";
 import { swedenU20 } from "./swedenU20.mts";
 import {
   canRegister,
@@ -13,12 +14,16 @@ import type { League, Player } from "./types.mts";
 export type DomesticSeason = {
   season: number;
   team: string;
+  /** Absent on existing Swedish registrations. */
+  league?: typeof czechELJ;
   juniorId: string;
   seniorId: string;
+  // For Czech adults, cover includes simulated player, doctor and club approval
+  // and entry on the senior list (Art. 219). Never inferred for real players.
   cover?: true;
 };
 
-const route = (r: DomesticSeason) => pathFor(swedenU20, r.team, r.season);
+const route = (r: DomesticSeason) => pathFor(r.league ?? swedenU20, r.team, r.season);
 const full = (l: League, id: string) => !l.database || l.database[id] === "full";
 const age = (p: Player, season: number) => season - Number(p.birth.slice(0, 4));
 const coverStart = (season: number) => season + "-11-02";
@@ -33,7 +38,7 @@ export function validDomestic(l: League, p: Player) {
     p.worldOrigin ||
     p.estimatedBirth ||
     p.position === "G" ||
-    p.nation !== "SWE" ||
+    (p.nation !== "SWE" && p.nation !== "CZE") ||
     !p.id.startsWith("cohort-")
   )
     return false;
@@ -42,7 +47,8 @@ export function validDomestic(l: League, p: Player) {
       r &&
       Number.isSafeInteger(r.season) &&
       r.season <= l.season &&
-      age(p, r.season) >= 17 &&
+      (p.nation === "CZE" ? r.league === czechELJ : r.league === undefined) &&
+      age(p, r.season) >= (r.league === czechELJ ? 18 : 17) &&
       age(p, r.season) <= 19 &&
       (!i || rows[i - 1].season < r.season) &&
       typeof r.team === "string" &&
@@ -53,7 +59,9 @@ export function validDomestic(l: League, p: Player) {
       ) &&
       r.juniorId !== r.seniorId &&
       (r.cover === undefined ||
-        (r.cover === true && l.date >= r.season + "-11-01" && p.birth <= r.season - 17 + "-11-01")),
+        (r.cover === true &&
+          l.date >= r.season + "-11-01" &&
+          p.birth <= r.season - (r.league === czechELJ ? 18 : 17) + "-11-01")),
   );
 }
 
@@ -64,7 +72,7 @@ export function registerJunior(
   team: string,
   fields: ReadonlyMap<string, string>,
 ) {
-  if (!canRegister(p, l.season) || p.domestic?.at(-1)?.season === l.season) return;
+  if (!canRegister(p, l.season, league) || p.domestic?.at(-1)?.season === l.season) return;
   const path = pathFor(league, team, l.season);
   if (
     !path ||
@@ -76,7 +84,13 @@ export function registerJunior(
   const juniorId = fields.get(league),
     seniorId = fields.get(path.senior.league);
   if (!juniorId || !seniorId) return;
-  (p.domestic ??= []).push({ season: l.season, team, juniorId, seniorId });
+  (p.domestic ??= []).push({
+    season: l.season,
+    team,
+    juniorId,
+    seniorId,
+    ...(league === czechELJ ? { league: czechELJ as typeof czechELJ } : {}),
+  });
 }
 
 // A short, reversible coaching decision. The dates are a simulation
@@ -95,7 +109,7 @@ export function reviewCover(l: League, claims: ReadonlyMap<string, unknown>) {
     )
       continue;
     const path = route(r);
-    if (path && canRegister(p, l.season) && readyForCover(p, path, l.season)) r.cover = true;
+    if (path && readyForCover(p, path, l.season)) r.cover = true;
   }
 }
 
@@ -160,7 +174,7 @@ export function domesticPlace(l: League, p: Player) {
     }
     return path.senior;
   }
-  if (!canRegister(p, l.season)) return;
+  if (!canRegister(p, l.season, path.junior.league)) return;
   if (
     r.season === l.season &&
     r.cover &&
@@ -189,6 +203,8 @@ export function selectionNote(l: League, p: Player) {
 }
 
 export function domesticMinutes(p: Player, season: number, league: string, team: string) {
+  if (league === czechELJ && p.nation === "CZE" && !p.real && p.id.startsWith("cohort-"))
+    return roleMinutes(p, false);
   const r = p.domestic?.find((row) => row.season === season) ?? p.domestic?.at(-1);
   if (!r || r.season > season) return;
   const path = route(r);

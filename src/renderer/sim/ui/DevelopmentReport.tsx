@@ -1,3 +1,4 @@
+import { czechELJ } from "../franchise/czechELJ.mts";
 import { addDays, seasonLabel } from "../franchise/core.mts";
 import { prospectDevelopment } from "../franchise/prospectDevelopment.mts";
 import type { League, Player } from "../franchise/types.mts";
@@ -94,11 +95,11 @@ export function DevelopmentReport({ l, p }: { l: League; p: Player }) {
           <b>Regular season · </b>
           {d.rateNote}
         </p>
-        {p.domestic && (
+        {(p.domestic || p.appearances?.some((a) => a[1] === czechELJ)) && (
           <p>
             {d.selection && <strong>{d.selection} </strong>}
-            Swedish minutes are modeled per appearance. Senior cover is a limited role within the
-            same club.
+            Development minutes are modeled per appearance. Senior cover is a limited role within
+            the same club.
           </p>
         )}
         {!!p.appearances?.length && (

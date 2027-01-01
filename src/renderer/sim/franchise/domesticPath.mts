@@ -1,3 +1,4 @@
+import { czechELJ } from "./czechELJ.mts";
 import { validAppearances } from "./appearances.mts";
 import { ageOn, daysBetween } from "./core.mts";
 import { swedenU20 } from "./swedenU20.mts";
@@ -90,19 +91,30 @@ const paths: readonly DomesticPath[] = [
   // https://stats.swehockey.se/District/Smaland/VaxjoLakersHC/ScheduleAndResults/Overview/20961
   swedishClub("Växjö Lakers HC", "SHL"),
 ];
+// Same club, separate junior and senior registrations. The career models
+// approval only for generated adults. It does not assume consent for minors.
+// https://ceskyhokej.cz/player/detail/512
+// https://www.apklh.cz/files/documents/1789455903_2026-2027-herni-rad-a5.pdf#page=34
+// https://www.apklh.cz/files/documents/1780666305_soutezni-a-disciplinarni-rad.pdf#page=9
+const sparta: DomesticPath = {
+  association: "HC Sparta Praha",
+  junior: { league: czechELJ, team: "HC Sparta Praha" },
+  senior: { league: "Extraliga ledniho hokeje", team: "HC Sparta Praha" },
+};
 const supportedSeason = (season: number) =>
   Number.isSafeInteger(season) && season >= 2026 && season < 9999;
 
 export function pathFor(league: string, team: string, season: number): DomesticPath | undefined {
+  if (supportedSeason(season) && league === czechELJ && team === sparta.junior.team) return sparta;
   if (supportedSeason(season) && league === swedenU20)
     return paths.find((path) => path.junior.team === team);
 }
 
-export function canRegister(p: Player, season: number) {
+export function canRegister(p: Player, season: number, league: string = swedenU20) {
   if (
     !supportedSeason(season) ||
     !/^cohort-\d{4}-[a-z0-9]+$/.test(p.id) ||
-    p.nation !== "SWE" ||
+    (league === czechELJ ? p.nation !== "CZE" : league !== swedenU20 || p.nation !== "SWE") ||
     p.position === "G" ||
     p.real ||
     p.estimatedBirth ||
@@ -128,7 +140,7 @@ export function canRegister(p: Player, season: number) {
   if (!Number.isFinite(birth) || new Date(birth).toISOString().slice(0, 10) !== p.birth)
     return false;
   const cohort = season - Number(p.birth.slice(0, 4));
-  return cohort >= 17 && cohort <= 19;
+  return cohort >= (league === czechELJ ? 18 : 17) && cohort <= 19;
 }
 
 export function readyForCover(p: Player, path: DomesticPath, season: number) {
@@ -139,8 +151,8 @@ export function readyForCover(p: Player, path: DomesticPath, season: number) {
     canonical.association !== path.association ||
     canonical.senior.league !== path.senior.league ||
     canonical.senior.team !== path.senior.team ||
-    !canRegister(p, season) ||
-    ageOn(p.birth, cutoff) < 17 ||
+    !canRegister(p, season, path.junior.league) ||
+    ageOn(p.birth, cutoff) < (path.junior.league === czechELJ ? 18 : 17) ||
     !validAppearances(p.appearances, season, season + 1 + "-06-30")
   )
     return false;

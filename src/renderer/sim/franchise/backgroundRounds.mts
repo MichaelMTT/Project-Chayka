@@ -2,6 +2,8 @@ import { eligibility } from "./worldEligibility.mts";
 import { hash } from "./affiliate.mts";
 import { addDays, between, daysBetween, pick, roll } from "./core.mts";
 import { swedenGroup, swedenU20 } from "./swedenU20.mts";
+import { czechDraw } from "./czechDraw.mts";
+import { czechELJ } from "./czechELJ.mts";
 import type { League, Position, WorldLine } from "./types.mts";
 import type { WorldStanding } from "./world.mts";
 
@@ -34,13 +36,14 @@ function poisson(box: Box, mean: number) {
   return n;
 }
 
-function record(box: Box, side: Side, gf: number, ga: number, late: boolean) {
+function record(box: Box, side: Side, gf: number, ga: number, late: boolean, threePoints: boolean) {
   const { row, skaters, goalies } = side;
   row.gp++;
   row.gf += gf;
   row.ga += ga;
-  row[gf > ga ? "w" : late ? "otl" : "l"]++;
-  row.pts = row.w * 2 + row.otl;
+  const won = gf > ga;
+  row[won ? "w" : late ? "otl" : "l"]++;
+  row.pts += won ? (threePoints && !late ? 3 : 2) : Number(late);
 
   let slots = 3;
   if (goalies.length) {
@@ -132,8 +135,9 @@ function swedenDraw(season: number, clubs: readonly Club[]): Draw | undefined {
 }
 
 export function backgroundCalendar(season: number, league: Field) {
-  if (league.name === swedenU20) {
-    const draw = swedenDraw(season, league.clubs);
+  if (league.name === swedenU20 || league.name === czechELJ) {
+    const draw =
+      league.name === czechELJ ? czechDraw(season, league.clubs) : swedenDraw(season, league.clubs);
     return { games: draw?.dates.length ?? 0, dates: draw?.dates ?? [], draw };
   }
   const n = league.clubs.length,
@@ -177,6 +181,7 @@ export function backgroundSeason(
     return { row, skaters, goalies, overage };
   });
   const { games, dates, draw } = backgroundCalendar(l.season, league);
+  const threePoints = league.name === czechELJ;
   // Fix one club, rotate the rest, then repeat with venues reversed. Odd fields rotate a bye.
   const ring: (Side | undefined)[] = [...sides];
   if (ring.length % 2) ring.push(undefined);
@@ -214,8 +219,8 @@ export function backgroundSeason(
         if (roll(box) < 0.52) h++;
         else v++;
       }
-      record(box, home, h, v, late);
-      record(box, away, v, h, late);
+      record(box, home, h, v, late, threePoints);
+      record(box, away, v, h, late, threePoints);
     }
     ring.splice(1, 0, ring.pop());
   }
