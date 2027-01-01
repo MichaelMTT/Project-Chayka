@@ -857,6 +857,8 @@ export type League = {
   sportsEdition?: string;
   /** The outside leagues to load, from database.mts. Without it every league in the folder is loaded. */
   collegeOpening?: true;
+  /** First depth cohort generated with regional imports. Older identities retain their names. */
+  regionalDepthFrom?: number;
   worldWatch?: import("./worldWatch.mts").Watch[];
   database?: import("./database.mts").Database;
   world?: {

@@ -1,3 +1,4 @@
+import { eligibility } from "./worldEligibility.mts";
 import { campus } from "./collegePath.mts";
 import type { League, Player } from "./types.mts";
 import type { ProspectEligibility } from "./prospectRanks.mts";
@@ -37,6 +38,12 @@ export function destination(l: League, p: Player) {
           : p.nation === "FIN"
             ? "Mestis"
             : "Extraliga ledniho hokeje";
+  // Inferred placements only. Do not infer exceptional senior registration
+  // from a prospect's nationality. A sourced affiliation is handled above.
+  if (p.estimatedBirth || !firstDraft(p.birth)) return;
+  if (na.has(p.nation)) {
+    if (eligibility(league, p.birth, l.season).hold) return;
+  } else if (p.birth > l.season - 18 + "-09-01") return;
   const teams = clubNames(league);
   return { league, team: teams[hash("home/" + p.id) % teams.length] };
 }

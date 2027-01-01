@@ -50,7 +50,14 @@ const surnames =
   "Schmid Wagner Huber Schneider Weber Müller Fischer Bauer Weber Meier Berger Graf Keller Koch Herzog".split(
     " ",
   );
-function fill(e: Entry, c: BackgroundClub, season: number) {
+const neighbor: Record<string, string> = {
+  Mestis: "SWE",
+  HockeyAllsvenskan: "FIN",
+  "Extraliga ledniho hokeje": "SVK",
+  USHL: "CAN",
+  ECHL: "USA",
+};
+function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: number) {
   const players = [...c.players],
     used = new Set(players.map((x) => x.name));
   const junior = e.group === "Junior";
@@ -76,13 +83,22 @@ function fill(e: Entry, c: BackgroundClub, season: number) {
       span = junior ? 4 : 12,
       cohort = season - ((season + hash(key)) % span),
       id = key + "/" + cohort;
+    // Keep established depth identities. For later intakes in nearby
+    // markets, model occasional imports without assigning any rights.
+    const region =
+      regionalDepthFrom !== undefined &&
+      cohort >= regionalDepthFrom &&
+      neighbor[e.name] &&
+      hash("import/" + id) % 10 === 0
+        ? neighbor[e.name]
+        : e.country;
     let seed = hash(id) >>> 0;
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     const pick = (pool: string[]) => pool[Math.floor(random() * pool.length)];
     let name: string;
     let attempts = 0;
     do {
-      const candidate = person(random, e.country);
+      const candidate = person(random, region);
       name =
         (["GER", "SUI", "AUT"].includes(e.country)
           ? pick(german) + " " + pick(surnames)
@@ -237,7 +253,7 @@ export function directory(entries: Entry[], l: League): Entry[] {
               (p) => p.id === x.id || (p.birth === x.birth && plain(p.name) === plain(x.name)),
             ),
         );
-        return fill(e, { ...c, players: [...listed, ...people] }, l.season);
+        return fill(e, { ...c, players: [...listed, ...people] }, l.season, l.regionalDepthFrom);
       });
       return {
         ...e,

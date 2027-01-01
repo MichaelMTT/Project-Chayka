@@ -902,6 +902,7 @@ function openCamp(l: League, handoff?: (l: League) => void) {
   l.series = [];
   l.season++;
   l.phase = "Training camp";
+  if (l.realCompetitions) l.regionalDepthFrom ??= l.season;
   enrollJuniors(l);
   l.hearings = [];
   l.sheets = [];
