@@ -1,4 +1,4 @@
-import { rightsKnowledge, unsignedRights } from "../franchise/viewerKnowledge.mts";
+import { viewerKnowledge, byVisibleOverall } from "../franchise/viewerKnowledge.mts";
 import { draftLabel } from "../franchise/draftEligibility.mts";
 import { fit as slotOverall } from "../franchise/lines.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
@@ -73,7 +73,7 @@ export function Portrait({ l, p, size }: { l: League; p: Player; size: number })
 }
 /** Overall and potential as the user may know them. A prospect only has what the scouts think. */
 export function known(l: League, p: Player) {
-  const rights = rightsKnowledge(l, p);
+  const rights = viewerKnowledge(l, p);
   if (rights)
     return {
       rights,
@@ -278,7 +278,7 @@ function answers(
     line = now.list.map(([k, v]) => `${v} ${short[k] ?? k}`),
     form: Fact = ["Season", line.length ? line.join(", ") : null],
     signed = p.status === "club" || p.status === "minors",
-    role = !unsignedRights(p) && p.status !== "retired" && roleAt(l, p, l.user).text;
+    role = !viewerKnowledge(l, p) && p.status !== "retired" && roleAt(l, p, l.user).text;
   const view = known(l, p);
   const basic: Fact[] = [
     ["Age", ageOf(l, p)],
@@ -291,7 +291,7 @@ function answers(
     return {
       list: [
         ["Potential", view.ceiling],
-        ["Report", view.rights.date ?? "None"],
+        ["Report", view.rights.date ?? (view.rights.label === "?" ? "None" : "Public stats")],
         ["Confidence", view.confidence],
       ] as Fact[],
       about: now.about,
@@ -617,7 +617,7 @@ export function ClubSpotlight({ l, id }: { l: League; id: string }) {
     row = table.find((r) => r.clubId === id)!,
     cap = payroll(l, id);
   const best = roster(l, id)
-    .sort((a, b) => overall(b) - overall(a))
+    .sort((a, b) => byVisibleOverall(l, a, b))
     .slice(0, 8);
   return (
     <aside

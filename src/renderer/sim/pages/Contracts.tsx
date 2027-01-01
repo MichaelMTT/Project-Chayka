@@ -1,3 +1,4 @@
+import { publicUnits } from "../franchise/proKnowledge.mts";
 import { contractLimit, maxTerm } from "../franchise/market.mts";
 import { useEffect, useState, type CSSProperties } from "react";
 import {
@@ -10,7 +11,6 @@ import {
   endsIn,
   money,
   overall,
-  roster,
   seasonLabel,
   shortDate,
 } from "../franchise/core.mts";
@@ -367,9 +367,7 @@ export function Contracts({ l }: { l: League }) {
           rows={l.clubs.map((c) => ({
             c,
             cap: payroll(l, c.id),
-            avg:
-              roster(l, c.id).reduce((n, p) => n + overall(p), 0) /
-              Math.max(1, roster(l, c.id).length),
+            units: publicUnits(l, c.id),
           }))}
           id={(r) => r.c.id}
           sort={{ key: "space", dir: -1 }}
@@ -384,10 +382,20 @@ export function Contracts({ l }: { l: League }) {
             },
             { key: "count", label: "Players", value: (r) => r.cap.count },
             {
-              key: "avg",
-              label: "Average OVR",
-              value: (r) => r.avg,
-              show: (r) => r.avg.toFixed(1),
+              key: "units",
+              label: "F / D / G",
+              text: true,
+              title:
+                "Estimated overall by position, with observed player counts. Your own roster uses known ratings.",
+              value: (r) => r.units.map((u) => u.label).join(" / "),
+              show: (r) => (
+                <span>
+                  {r.units.map((u) => u.label).join(" / ")}
+                  <small className="fx-muted" style={{ display: "block" }}>
+                    {r.units.map((u) => u.count + "/" + u.total).join(" · ")} observed
+                  </small>
+                </span>
+              ),
             },
             {
               key: "used",

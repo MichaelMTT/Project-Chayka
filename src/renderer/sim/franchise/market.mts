@@ -1,3 +1,5 @@
+import { qualityOf } from "../../engine/curve.mts";
+import { proKnowledge } from "./proKnowledge.mts";
 import { worldEntry } from "./worldEntry.mts";
 import { deadlineChances } from "./deadline.mts";
 import { capForecast } from "./salaryCap.mts";
@@ -1043,6 +1045,14 @@ export function playerValue(l: League, p: Player, forClub: string | null, cost =
 export const marketIndex = (l: League, p: Player) =>
   (tradePrice(l, p, null, hit(p), true) * 100) / 45;
 
+// Never feed the outside club's private skills, potential or ability badges
+// into the user-facing market comparison. Unobserved assets have no index.
+export function displayedMarket(l: League, p: Player) {
+  const observed = proKnowledge(l, p);
+  if (!observed) return p.status === "rights" ? null : marketIndex(l, p);
+  if (observed.midpoint === null) return null;
+  return (tradePrice(l, p, null, hit(p), true, undefined, qualityOf(observed.midpoint)) * 100) / 45;
+}
 function tradePrice(
   l: League,
   p: Player,
@@ -1050,9 +1060,10 @@ function tradePrice(
   cost: number,
   visibleOnly = false,
   race?: () => number,
+  publishedQuality?: number,
 ) {
   const age = ageOf(l, p),
-    ovr = quality(p) + extra(p) * 0.5;
+    ovr = publishedQuality ?? quality(p) + extra(p) * 0.5;
   const plan = forClub === null ? "Building" : clubOf(l, forClub).plan;
   const future =
     age < 26 && !visibleOnly

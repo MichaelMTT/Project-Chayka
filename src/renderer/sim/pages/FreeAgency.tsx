@@ -1,3 +1,4 @@
+import { viewerKnowledge, byVisibleOverall } from "../franchise/viewerKnowledge.mts";
 import { useRef } from "react";
 import { plain } from "../franchise/art.mts";
 import {
@@ -88,8 +89,8 @@ export function FreeAgency({ l }: { l: League }) {
   const all = boards.flatMap(([, list]) => list);
   // Someone with another offer cannot wait, so they come before the best player.
   const top =
-    all.filter((p) => bidFor(l, p.id)).sort((a, b) => overall(b) - overall(a))[0] ??
-    [...all].sort((a, b) => overall(b) - overall(a))[0];
+    all.filter((p) => bidFor(l, p.id)).sort((a, b) => byVisibleOverall(l, a, b))[0] ??
+    [...all].sort((a, b) => byVisibleOverall(l, a, b))[0];
   const news = signings(l);
   if (!top)
     return <Empty>Every free agent has signed. Look at waivers, or trade for a player.</Empty>;
@@ -149,10 +150,11 @@ export function FreeAgency({ l }: { l: League }) {
                             <strong title={p.name}>{p.name}</strong>
                             <small>
                               {p.real ? "Est. " : ""}
-                              {money(talksWith(l, p).demand.salary)}, {roleAt(l, p, l.user).text}
+                              {money(talksWith(l, p).demand.salary)},{" "}
+                              {viewerKnowledge(l, p) ? "Unconfirmed" : roleAt(l, p, l.user).text}
                             </small>
                           </span>
-                          <Rating v={overall(p)} />
+                          {viewerKnowledge(l, p)?.label ?? <Rating v={overall(p)} />}
                         </button>
                       </li>
                     ))}
@@ -195,7 +197,7 @@ function Star({ l, p }: { l: League; p: Player }) {
   const { demand } = talksWith(l, p),
     rival = bidFor(l, p.id),
     stop = canTalk(l, p, l.user),
-    role = roleAt(l, p, l.user).text,
+    role = viewerKnowledge(l, p) ? "Unconfirmed" : roleAt(l, p, l.user).text,
     space = payroll(l, l.user).space;
   const wants = wantsOf(l, p)
     .slice(0, 2)
@@ -219,7 +221,7 @@ function Star({ l, p }: { l: League; p: Player }) {
       </p>
       <Figures
         rows={[
-          [p.estimatedRating ? "Est. overall" : "Overall", overall(p)],
+          ["Est. overall", viewerKnowledge(l, p)?.label ?? overall(p)],
           ["With you", role],
           [p.real ? "Est. annual ask" : "Asks a season", money(demand.salary)],
           [demand.years > 1 ? "Years" : "Year", demand.years],

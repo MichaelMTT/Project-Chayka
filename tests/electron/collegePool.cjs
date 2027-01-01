@@ -1,4 +1,4 @@
-// electron tests/electron/collegePool.cjs ASSETS RELEASE_HTML [CANDIDATE_HTML [--fresh|--rights]]
+// electron tests/electron/collegePool.cjs ASSETS RELEASE_HTML [CANDIDATE_HTML [--fresh|--rights|--pro]]
 const { app, BrowserWindow, ipcMain } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -178,7 +178,8 @@ async function main() {
     `);
     return identities;
   };
-  if (process.argv[5] === "--rights") {
+  const pro = process.argv[5] === "--pro";
+  if (pro || process.argv[5] === "--rights") {
     await start(candidate);
     const own = await run(
       `const l=await savedCareer(); const name=Object.values(l.players).find(p=>p.clubId===l.user&&p.contract&&p.status==="club"&&p.position!=="G").name; const input=document.querySelector('.quick [aria-label="Find a player or team"]'); fill(input,name); const hit=await until(()=>[...document.querySelectorAll(".quick section button")].find(b=>b.querySelector("strong")?.textContent===name),"signed player");hit.click();const page=await until(()=>document.querySelector(".fx-playerpage .fx-skills"),"contracted skills");return page.closest(".fx-playerpage").querySelector(".fx-ring b").innerText;`,
@@ -187,9 +188,14 @@ async function main() {
     await run(
       'await press("Back",document.querySelector(".fx-playerpage"));await until(()=>!document.querySelector(".fx-playerpage"),"back from signed control");',
     );
+    const target = pro
+      ? await run(
+          'const l=await savedCareer();return Object.values(l.players).find(p=>p.clubId!==l.user&&p.status==="club"&&p.contract&&p.position==="C"&&/^[A-Za-z ]+$/.test(p.name)).name;',
+        )
+      : "Caleb Malhotra";
     const snapshot = () =>
       run(`
-      const name="Caleb Malhotra";
+      const name=${JSON.stringify(target)};
       const input=document.querySelector('.quick [aria-label="Find a player or team"]');
       fill(input,name);
       const hit=await until(()=>[...document.querySelectorAll(".quick section button")].find(b=>b.querySelector("strong")?.textContent===name),name+" global search");
@@ -204,15 +210,15 @@ async function main() {
       await press("Propose a trade",profile);
       const row=await until(()=>[...document.querySelectorAll(".trade-piece")].find(r=>r.innerText.includes(name)),"trade row");
       const trade=row.innerText;
-      const sidebar=(await until(()=>document.querySelector('.fx-spot[aria-label="Card of Caleb Malhotra"]'),"rights sidebar")).innerText;
+      const sidebar=(await until(()=>document.querySelector('.fx-spot[aria-label="Card of ${target}"]'),"rights sidebar")).innerText;
       row.querySelector("[aria-haspopup=dialog]").click();
       const detail=await until(()=>document.querySelector(".trade-player-info"),"trade details");
       return {search, page, ring, stats, trade, sidebar, detail:detail.innerText};
     `);
     const replace = async (rating, looks) => {
       await run(`
-        const l=await savedCareer(),p=Object.values(l.players).find(p=>p.name==="Caleb Malhotra");
-        if(p.status!=="rights"||p.clubId===l.user||p.contract)throw Error("Expected another team's unsigned prospect");
+        const l=await savedCareer(),p=Object.values(l.players).find(p=>p.name===${JSON.stringify(target)});
+        if(${pro}){if(!p.contract||p.clubId===l.user)throw Error("Expected another team");p.career=[{...l.stats[p.id],season:l.season-1,clubId:p.clubId,playoffs:false,gp:60,toi:60*18*60,g:20,a:30,pm:10,pim:12,sa:0,ga:0}];}else if(p.status!=="rights"||p.clubId===l.user||p.contract)throw Error("Expected another team's unsigned prospect");
         for(const k of Object.keys(p.ratings))p.ratings[k]=${rating};
         p.potential=${rating};
         if(${looks}){
@@ -235,6 +241,18 @@ async function main() {
         'await press("Continue");await until(()=>document.querySelector(".quick"),"career after reload")',
       );
     };
+    if (pro) {
+      await replace(59, 0);
+      const a = await snapshot();
+      assert.match(a.search, /[0-9]+.[0-9]+$/);
+      assert.ok(a.trade.includes("Est. market"), a.trade);
+      await replace(95, 0);
+      assert.deepEqual(await snapshot(), a);
+      console.log(
+        "Professional paired search, profile, stats, sidebar, trade index and comparison passed",
+      );
+      return;
+    }
     const unknown = await snapshot();
     assert.ok(
       unknown.search.endsWith("?") &&
