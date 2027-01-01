@@ -529,6 +529,11 @@ function ContractAdvice({
               {terms.assign && " \u00b7 Starts in AHL"}
             </p>
           )}
+          {advice.warning && (
+            <p>
+              <b>{advice.warning}</b>
+            </p>
+          )}
           {advice.range && advice.range[0] !== advice.range[1] && (
             <p>
               Salary range · {dollars(advice.range[0])}–{dollars(advice.range[1])}

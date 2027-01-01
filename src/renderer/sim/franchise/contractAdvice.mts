@@ -5,7 +5,7 @@ import {
   affiliateMinimum,
   affiliateSalary,
   canTalk,
-  committed,
+  signedPayroll,
   contractLimit,
   entryDeal,
   extensionCounter,
@@ -33,6 +33,7 @@ export type ContractAdvice = {
   adviser: string;
   evidence: string;
   impact: string;
+  warning?: string;
   terms: Terms | null;
   range: [number, number] | null;
   blocked: string | null;
@@ -187,6 +188,7 @@ export function contractAdvice(l: League, p: Player, counter?: Terms): ContractA
   };
   // Validate both ends with the very same guard as Send, including direct
   // assignment, the reserve list and the college signing window.
+  let warning: string | undefined;
   function projection(offer: Terms) {
     const { pay, assign, entry, extension } = validateOffer(l, p.id, offer);
     const deal = { ...pay, salary: offer.salary, years: offer.years };
@@ -206,7 +208,23 @@ export function contractAdvice(l: League, p: Player, counter?: Terms): ContractA
     const post = payroll(after, l.user);
     if (extension) {
       const forecast = capForecast(l);
-      const space = (forecast ?? l.config.cap) - committed(after, l.user, 1);
+      const signed: Player[] = [];
+      const space = (forecast ?? l.config.cap) - signedPayroll(after, l.user, 1, signed);
+      // A full roster is optional. Keep this scenario separate from signed charges.
+      const spots = l.config.roster - signed.length;
+      const gap = spots * l.config.minimum - space;
+      if (space < 0)
+        warning = "Projected " + money(-space) + " over next season's cap on signed deals.";
+      else if (spots > 0 && gap > 0)
+        warning =
+          "Full roster scenario next season \u00b7 " +
+          spots +
+          (spots === 1 ? " spot" : " spots") +
+          " at " +
+          money(l.config.minimum) +
+          " each would leave you " +
+          money(gap) +
+          " short.";
       return `Keep ${p.status === "minors" ? "AHL" : "NHL"} assignment. ${count(post.contracts)} today. Next season · ${room(space)} (${forecast === null ? "flat cap assumption" : "forecast"}, signed deals only).`;
     }
     return `${entry || assign ? "AHL" : "NHL"} on signing · ${room(post.space)}, ${count(post.contracts)}.`;
@@ -228,18 +246,21 @@ export function contractAdvice(l: League, p: Player, counter?: Terms): ContractA
     }
   }
   const priority = wantText[wantsOf(l, p)[0].want];
-  const rationale = constrained
-    ? "Open at the lower end to stay under the cap."
-    : discount
-      ? "Start at the lower end based on peer pay."
-      : need
-        ? "Prioritize the opening."
-        : "Use the requested term.";
+  const rationale = warning
+    ? "Review next season's cap before sending."
+    : constrained
+      ? "Open at the lower end to stay under the cap."
+      : discount
+        ? "Start at the lower end based on peer pay."
+        : need
+          ? "Prioritize the opening."
+          : "Use the requested term.";
   return {
     coach,
     scout,
     evidence,
     impact,
+    warning,
     terms,
     range,
     blocked: null,
