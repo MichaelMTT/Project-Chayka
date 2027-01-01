@@ -20,10 +20,23 @@ import type { Overtime } from "./eras.mts";
 import type { Plan } from "./plans.mts";
 
 export type { Position, Ratings, StatLine };
+/** Consecutive appearances in this competition. Dates are games played, not contract dates. */
+export type ClubStint = [
+  club: string,
+  first: string,
+  last: string,
+  games: number,
+  seconds: number,
+  goals: number,
+  assists: number,
+  faced: number,
+  allowed: number,
+];
 export type SeasonLine = StatLine & {
   season: number;
   playoffs: boolean;
   clubId: string;
+  stints?: ClubStint[];
   gp: number;
   w: number;
   l: number;
@@ -33,7 +46,7 @@ export type SeasonLine = StatLine & {
   so: number;
 };
 /** The sum of a retired player's season lines */
-export type CareerTotal = Omit<SeasonLine, "season" | "playoffs" | "clubId"> & {
+export type CareerTotal = Omit<SeasonLine, "season" | "playoffs" | "clubId" | "stints"> & {
   seasons: number;
   first: number;
   last: number;

@@ -246,3 +246,48 @@ test("record notices keep their IDs across optional plan letters without consumi
   };
   assert.deepEqual(await run(true), await run(false));
 });
+
+test("Club stints retain A to B to A, separate playoffs and goalie workloads across reload", async () => {
+  const { x, l, home, away, p, gh, play } = await fixture();
+  const a = play(p, 2),
+    b = play(p, 1);
+  p.clubId = away;
+  const c = play(p, 3);
+  p.clubId = home;
+  const d = play(p, 0);
+  play(p, 1, true);
+  const saved = x.checkLeague(JSON.parse(JSON.stringify(l)));
+  const row = saved.stats[p.id];
+  assert.deepEqual(
+    row.stints.map((r) => r.slice(0, 6)),
+    [
+      [home, a.date, b.date, 2, 1800, 3],
+      [away, c.date, c.date, 1, 900, 3],
+      [home, d.date, d.date, 1, 900, 0],
+    ],
+  );
+  assert.equal(row.g, 6);
+  assert.equal(saved.playoffStats[p.id].stints.length, 1);
+  assert.equal(saved.stats[gh.id].stints[0][7], 168);
+  assert.equal(saved.stats[gh.id].stints[0][8], 3);
+  const { addLine } = await import("../../src/renderer/sim/franchise/totals.mts");
+  const compact = addLine(undefined, row);
+  assert.deepEqual(compact.clubs, [home, away]);
+  assert.equal(compact.stints, undefined);
+  assert.equal(compact.g, 6);
+  const broken = structuredClone(saved);
+  broken.stats[p.id].stints[0][5]++;
+  assert.throws(() => x.checkLeague(broken), /appearance/);
+});
+test("An upgraded season counts only new appearances in the breakdown", async () => {
+  const { x, l, p, play, away } = await fixture();
+  play(p, 1);
+  delete l.stats[p.id].stints;
+  x.checkLeague(JSON.parse(JSON.stringify(l)));
+  p.clubId = away;
+  const g = play(p, 2);
+  const row = x.checkLeague(JSON.parse(JSON.stringify(l))).stats[p.id];
+  assert.equal(row.gp, 2);
+  assert.equal(row.g, 3);
+  assert.deepEqual(row.stints[0].slice(0, 6), [away, g.date, g.date, 1, 900, 2]);
+});

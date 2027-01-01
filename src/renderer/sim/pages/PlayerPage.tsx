@@ -4,7 +4,7 @@ import { PlayerTransactions } from "./PlayerTransactions";
 import { CareerWatch } from "../ui/WorldWatch";
 import { playingTeam } from "../franchise/people.mts";
 import { positionSummary } from "../franchise/familiarity.mts";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ageOf,
   clubName,
@@ -105,6 +105,7 @@ export function PlayerPage({
   const before = l.players[queue[at - 1]];
   const nextId = queue.slice(at + 1).find((id) => !reviewed?.has(id));
   const after = nextId ? l.players[nextId] : undefined;
+  const [expandedLine, expandLine] = useState("");
   const lines = [
     ...[l.playoffStats[p.id], l.stats[p.id], ...[...p.career].reverse()].map((s) => ({
       s,
@@ -763,20 +764,67 @@ export function PlayerPage({
                         </tr>
                       </thead>
                       <tbody>
-                        {(view === "Overview" ? lines.slice(0, 1) : lines).map(({ s, farm }) => (
-                          <tr key={s.season + String(s.playoffs) + farm}>
-                            <td>
-                              {seasonLabel(s.season)}
-                              {s.playoffs && " playoffs"}
-                              {farm && " AHL"}
-                            </td>
-                            <td data-text>
-                              {clubOf(farm ? affiliateView(l) : l, s.clubId)?.short}
-                            </td>
-                            <td>{s.gp}</td>
-                            {cells(s)}
-                          </tr>
-                        ))}
+                        {(view === "Overview" ? lines.slice(0, 1) : lines).map(({ s, farm }) => {
+                          const key = p.id + "/" + s.season + String(s.playoffs) + farm;
+                          const club = (id: string) =>
+                            clubOf(farm ? affiliateView(l) : l, id)?.short;
+                          const parts = s.stints ?? [];
+                          const prior = s.gp - parts.reduce((n, row) => n + row[3], 0);
+                          const count = new Set(parts.map((row) => row[0])).size;
+                          const open = expandedLine === key;
+                          return (
+                            <Fragment key={key}>
+                              <tr>
+                                <td>
+                                  {seasonLabel(s.season)}
+                                  {s.playoffs && " playoffs"}
+                                  {farm && " AHL"}
+                                </td>
+                                <td data-text>
+                                  {parts.length ? (
+                                    <button
+                                      type="button"
+                                      className="link"
+                                      aria-expanded={open}
+                                      title="Games played by club"
+                                      onClick={() => expandLine(open ? "" : key)}
+                                    >
+                                      {prior
+                                        ? "Partial"
+                                        : count > 1
+                                          ? count + " clubs"
+                                          : club(s.clubId)}{" "}
+                                      {open ? "−" : "+"}
+                                    </button>
+                                  ) : (
+                                    club(s.clubId)
+                                  )}
+                                </td>
+                                <td>{s.gp}</td>
+                                {cells(s)}
+                              </tr>
+                              {open && (
+                                <tr>
+                                  <td colSpan={goalie ? 10 : 13} data-text>
+                                    {prior > 0 && (
+                                      <div>{prior} earlier GP · Club breakdown unavailable</div>
+                                    )}
+                                    {parts.map(([id, first, last, gp, toi, g, a, sa, ga], i) => (
+                                      <div key={i}>
+                                        <strong>{club(id)}</strong> · {first}
+                                        {last !== first ? " to " + last : ""} · {gp} GP ·{" "}
+                                        {goalie
+                                          ? sa + " SA · " + ga + " GA"
+                                          : g + " G · " + a + " A"}{" "}
+                                        · {clock(toi / gp)} TOI/G
+                                      </div>
+                                    ))}
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
                         {(view === "Overview" && lines.length ? [] : totals).map(([label, t]) => (
                           <tr key={label}>
                             <td>

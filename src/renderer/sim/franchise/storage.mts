@@ -363,6 +363,42 @@ const validDate = (v: unknown): v is string => {
   const time = Date.parse(v);
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === v;
 };
+// A season already in progress on upgrade may have unassigned earlier games.
+function validStints(line: import("./types.mts").SeasonLine, clubs: Set<string>) {
+  if (line?.stints === undefined) return true;
+  const a = line.stints;
+  if (!Array.isArray(a) || !a.length || a.length > line.gp) return false;
+  let previous = "",
+    team = "";
+  const totals = [0, 0, 0, 0, 0, 0];
+  for (const row of a) {
+    if (!Array.isArray(row) || row.length !== 9) return false;
+    const [id, first, last, games, seconds, ...counts] = row;
+    if (
+      !clubs.has(id) ||
+      (id === team && first === previous) ||
+      !validDate(first) ||
+      !validDate(last) ||
+      first > last ||
+      first < previous ||
+      !Number.isSafeInteger(games) ||
+      games < 1 ||
+      !Number.isFinite(seconds) ||
+      seconds <= 0 ||
+      !counts.every((n) => Number.isSafeInteger(n) && n >= 0)
+    )
+      return false;
+    previous = last;
+    team = id;
+    for (let i = 0; i < 6; i++) totals[i] += Number(row[i + 3]);
+  }
+  return (
+    team === line.clubId &&
+    [line.gp, line.toi, line.g, line.a, line.sa, line.ga].every((n, i) =>
+      totals[0] === line.gp ? Math.abs(n - totals[i]) < 1e-5 : n >= totals[i] - 1e-5,
+    )
+  );
+}
 const validView = (v: unknown, today: string) => {
   if (!Array.isArray(v) || v.length !== 8) return false;
   const [watched, counted, now, peak, learns, looks, rating, coverage] = v;
@@ -805,6 +841,9 @@ export function checkLeague(v: unknown): League {
       l.lotteryWins.some((w) => !w || !clubs.has(w.id) || !Number.isInteger(w.year)))
   )
     fail("The lottery history is damaged.");
+  for (const book of [l.stats, l.playoffStats, l.affiliate?.stats, l.affiliate?.playoffStats])
+    if (book && Object.values(book).some((line) => !validStints(line, clubs)))
+      fail("Club appearance history is damaged.");
   if (!clubs.has(l.user)) fail("Your club is missing.");
   if (l.clubs.some((c) => c.leaders !== undefined && !validLeaders(c.leaders, l.date)))
     fail("The captains are damaged.");
@@ -869,6 +908,8 @@ export function checkLeague(v: unknown): League {
       typeof p.name !== "string" ||
       !Array.isArray(p.career) ||
       !Array.isArray(p.minors ?? []) ||
+      p.career.some((line) => !validStints(line, clubs)) ||
+      p.minors?.some((line) => !validStints(line, clubs)) ||
       (p.clubId !== null && !clubs.has(p.clubId))
     )
       fail("A player record is damaged.");
