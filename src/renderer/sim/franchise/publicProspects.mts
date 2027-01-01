@@ -1,3 +1,4 @@
+import { validAppearances } from "./appearances.mts";
 import { D1 } from "./collegeData.mts";
 import { leagueOfTeam } from "./world.mts";
 import { observedRate, seasonAge } from "./worldProgress.mts";
@@ -57,10 +58,54 @@ export function validDate(value: unknown): value is string {
     new Date(value).toISOString().slice(0, 10) === value
   );
 }
+// Later supplied seasons have no public source snapshot. Use only filed games,
+// even when the player has since moved. A split season uses the competition
+// with the most measured appearances. Ties have no single comparison group.
+function recordedProduction(l: League, eligible: ReadonlySet<string>) {
+  const samples: Sample[] = [];
+  if (!eligible.size || !validDate(l.date)) return;
+  for (const p of Object.values(l.players)) {
+    if (
+      !p.appearances?.length ||
+      p.estimatedBirth ||
+      !validDate(p.birth) ||
+      !validAppearances(p.appearances, l.season, l.date)
+    )
+      continue;
+    const goalie = p.position === "G";
+    const groups = new Map<string, { gp: number; points: number; sa: number; ga: number }>();
+    for (const [season, league, , days, box] of p.appearances) {
+      if (season !== l.season || !box || goalie !== (box.length === 5)) continue;
+      const row = groups.get(league) ?? { gp: 0, points: 0, sa: 0, ga: 0 };
+      row.gp += days.length;
+      row.points += box[0] + box[1];
+      if (box.length === 5) {
+        row.sa += box[2];
+        row.ga += box[3];
+      }
+      groups.set(league, row);
+    }
+    const [first, next] = [...groups.entries()].sort((a, b) => b[1].gp - a[1].gp);
+    if (!first || first[1].gp === next?.[1].gp) continue;
+    const [league, line] = first;
+    // Same minimum as the dated college feed, plus a goalie shot sample.
+    if (line.gp < 9 || (goalie && line.sa < 150)) continue;
+    samples.push({
+      id: p.id,
+      group: league + "/" + slot(p.position),
+      age: seasonAge(p, l.season),
+      rate: goalie ? (line.sa - line.ga) / line.sa : line.points / line.gp,
+      exposure: goalie ? Math.min(line.gp / 9, line.sa / 150) : line.gp / 9,
+    });
+  }
+  return { date: l.date, scores: productionScores(samples, eligible) };
+}
+
 const snapshot = "2026-12-31";
 export function publicProduction(l: League, eligible: ReadonlySet<string>) {
   const samples: Sample[] = [];
   if (l.realCompetitions) {
+    if (l.season > 2026) return recordedProduction(l, eligible);
     // Snapshot has no exact ages for most classmates. Use the reported class
     // year instead. Never import results before the snapshot or roll it forward.
     if (l.season !== 2026 || l.date < snapshot) return;
