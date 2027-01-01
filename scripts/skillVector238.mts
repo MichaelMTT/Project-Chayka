@@ -1,4 +1,4 @@
-export const vectorVersion = "0.36.0-lab.skills.2";
+export const vectorVersion = "0.36.0-lab.skills.4";
 const keys = [
   "skater.wristAccuracy",
   "skater.wristPower",
@@ -10,6 +10,11 @@ const keys = [
   "skater.passing",
   "skater.shotVolume",
   "skater.blocking",
+  "skater.stickChecking",
+  "skater.interception",
+  "skater.puckControl",
+  "goalie.positioning",
+  "goalie.puckHandling",
 ] as const;
 export type Key = (typeof keys)[number];
 type Grade =
@@ -44,9 +49,7 @@ export function compile(setup: Setup, vector?: SkillVector) {
         !player ||
         rows.has(player) ||
         selected.length !== 1 ||
-        (selected[0].position === "G" &&
-          skills &&
-          !Object.hasOwn(skills, "goalie.reboundControl")) ||
+        (selected[0].position === "G" && skills && Object.keys(skills).length === 0) ||
         !skills ||
         Object.getPrototypeOf(skills) !== Object.prototype
       )
