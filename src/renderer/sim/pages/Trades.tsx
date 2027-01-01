@@ -25,7 +25,7 @@ import {
   payroll,
   pickLabel,
   trade,
-  tradeBlock,
+  publicTradeBlock,
   tradeNeeds,
   displayedMarket,
   toggleBlock,
@@ -120,7 +120,7 @@ export function Trades({ l }: { l: League }) {
             />
             <OwnBlock l={l} />
           </div>
-          <Panel title="On the block around the league">
+          <Panel title="Potential trade targets">
             <Block l={l} />
           </Panel>
         </Grid>
@@ -305,7 +305,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
   const includesPlayers = clean.players.flat().length > 0;
   const [tip, setTip] = useState("");
   const [expandedFilters, setExpandedFilters] = useState([false, false]);
-  const offered = useMemo(() => new Set(tradeBlock(l).map((x) => x.p.id)), [l]);
+  const offered = useMemo(() => new Set(publicTradeBlock(l).map((x) => x.p.id)), [l]);
   const assets = (i: 0 | 1) =>
     Object.values(l.players)
       .filter((p) => p.clubId === clean.clubs[i] && ["club", "minors", "rights"].includes(p.status))
@@ -332,8 +332,8 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
       i
         ? {
             key: "block",
-            name: "Trade block",
-            title: "Players their club is actively offering",
+            name: "Possible targets",
+            title: "Possible targets based on public evidence",
             fits: (r) => offered.has(r.p.id),
           }
         : {
@@ -812,7 +812,7 @@ function TradeDesk({ l, deal, onChange }: { l: League; deal: Deal; onChange: (d:
 function Openers({ l }: { l: League }) {
   const list = useMemo(() => {
     const { space } = payroll(l, l.user);
-    return tradeBlock(l)
+    return publicTradeBlock(l)
       .filter(({ p }) => hit(p) <= space + l.config.cap * 0.05 && visibleOverall(l, p) !== null)
       .sort((a, b) => byVisibleOverall(l, a.p, b.p))
       .slice(0, 4);
@@ -977,11 +977,11 @@ function OwnBlock({ l }: { l: League }) {
   );
 }
 function Block({ l }: { l: League }) {
-  const rows = tradeBlock(l);
+  const rows = publicTradeBlock(l);
   type R = (typeof rows)[number];
   return (
     <FilterTable<R>
-      label="Players other teams will consider offers for"
+      label="Possible targets based on public evidence"
       kit={{
         search: nameOfRow,
         facets: [byPosition(), byAge(l), byHit(), byContract(), byRole(l)],

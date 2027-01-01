@@ -1,5 +1,6 @@
+import { viewerKnowledge } from "../franchise/viewerKnowledge.mts";
 import { useState } from "react";
-import { clubName, clubOf, overall, seasonLabel } from "../franchise/core.mts";
+import { clubName, clubOf, seasonLabel } from "../franchise/core.mts";
 import {
   decideNumber,
   JUDGE_AFTER,
@@ -267,15 +268,15 @@ function Drafts({ l }: { l: League }) {
       </Empty>
     );
   const shown = years.includes(year) ? year : years[0],
-    rows = redraft(l, +shown).map((r, i) => ({ ...r, now: i + 1 }));
+    rows = redraft(l, +shown, viewerKnowledge).map((r, i) => ({ ...r, now: i + 1 }));
   return (
     <div className="fx-fill">
       <div className="fx-actions">
         <Pick label="Draft" value={shown} list={years} onChange={setYear} />
       </div>
       <p className="fx-muted">
-        {rows.length} players of this draft have played in the league. They are in the order of
-        their best overall.
+        {rows.length} players of this draft have played in the league. Ranked by known peak or
+        current scouting estimate. Players without a rating follow in games-played order.
       </p>
       <Table<Redrafted & { now: number }>
         label="Draft, looked at again"
@@ -306,12 +307,12 @@ function Drafts({ l }: { l: League }) {
             value: (r) => clubOf(l, r.p.drafted!.clubId)?.short ?? "",
             show: (r) => <ClubCell l={l} id={r.p.drafted!.clubId} />,
           },
-          { key: "best", label: "Best OVR", value: (r) => r.best },
+          { key: "best", label: "Best OVR", value: (r) => r.best, show: (r) => r.best ?? "?" },
           {
             key: "ovr",
             label: "OVR",
-            value: (r) => (r.p.status === "retired" ? null : overall(r.p)),
-            show: (r) => (r.p.status === "retired" ? "Retired" : overall(r.p)),
+            value: (r) => r.current,
+            show: (r) => r.label,
           },
           { key: "gp", label: "GP", value: (r) => r.gp },
           {

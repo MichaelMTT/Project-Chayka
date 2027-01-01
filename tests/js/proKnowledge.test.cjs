@@ -270,3 +270,83 @@ test("Trade proposal point suggestions use visible production only", async () =>
   });
   assert.deepEqual(options(), shown);
 });
+
+test("Public trade block membership, order and rationale ignore private grades", async () => {
+  const { createLeague, defaultConfig } =
+    await import("../../src/renderer/sim/franchise/create.mts");
+  const { publicTradeBlock } = await import("../../src/renderer/sim/franchise/market.mts");
+  const l = createLeague({ ...defaultConfig(), seed: 77 });
+  const board = (league) => publicTradeBlock(league).map(({ p, reason }) => [p.id, reason]);
+  for (const clubIdentity of [true, false]) {
+    l.config.clubIdentity = clubIdentity;
+    for (const withGames of [false, true]) {
+      const copy = structuredClone(l);
+      for (const p of Object.values(copy.players).filter(
+        (p) => p.status === "club" && p.clubId !== copy.user,
+      )) {
+        if (withGames)
+          copy.stats[p.id] = {
+            season: copy.season,
+            playoffs: false,
+            gp: 24,
+            toi: 24 * 60 * (p.position === "G" ? 56 : 16),
+            g: 6,
+            a: 10,
+            sa: 650,
+            ga: 65,
+          };
+      }
+      const expected = board(copy);
+      assert.ok(expected.length);
+      for (const p of Object.values(copy.players).filter(
+        (p) => p.status === "club" && p.clubId !== copy.user,
+      )) {
+        for (const key of Object.keys(p.ratings)) p.ratings[key] = 96;
+        p.potential = 99;
+      }
+      assert.deepEqual(board(copy), expected);
+    }
+  }
+});
+
+test("A projected trade target still generates the same actual shopped rumor", async () => {
+  const { createLeague, defaultConfig } =
+    await import("../../src/renderer/sim/franchise/create.mts");
+  const { roster } = await import("../../src/renderer/sim/franchise/core.mts");
+  const { whisper, isShopped } = await import("../../src/renderer/sim/franchise/rumors.mts");
+  const { tradeBlock, publicTradeBlock, playerValue } =
+    await import("../../src/renderer/sim/franchise/market.mts");
+  const l = createLeague({ ...defaultConfig(), seed: 3, clubs: 8, games: 28, playoffClubs: 4 });
+  l.phase = "Draft";
+  l.config.nhlRules = true;
+  l.config.clubIdentity = true;
+  l.date = "2027-06-07";
+  const team = l.clubs.find((c) => c.id !== l.user);
+  team.plan = "Rebuilding";
+  team.lines = null;
+  const p = roster(l, team.id).find((q) => q.position === "RW");
+  for (const q of Object.values(l.players)) {
+    for (const k of Object.keys(q.ratings)) q.ratings[k] = 62;
+    if (q.contract) q.contract = { salary: 900000, years: 3 };
+  }
+  for (const k of Object.keys(p.ratings)) p.ratings[k] = 92;
+  p.birth = "1995-10-07";
+  p.contract = { salary: 2500000, years: 1 };
+  l.stats[p.id] = {
+    season: l.season,
+    playoffs: false,
+    clubId: team.id,
+    gp: 18,
+    toi: 18 * 18 * 60,
+    g: 9,
+    a: 12,
+  };
+  const price = playerValue(l, p, team.id),
+    rng = l.rng;
+  assert.ok(publicTradeBlock(l).some((r) => r.p.id === p.id));
+  assert.ok(!tradeBlock(l).some((r) => r.p.id === p.id));
+  whisper(l);
+  assert.ok(isShopped(l, p));
+  assert.ok(playerValue(l, p, team.id) < price);
+  assert.equal(l.rng, rng);
+});

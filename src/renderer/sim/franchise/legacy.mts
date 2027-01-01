@@ -207,7 +207,9 @@ export function rivalries(l: League): Rivalry[] {
 export const JUDGE_AFTER = 5;
 export type Redrafted = {
   p: Player;
-  best: number;
+  best: number | null;
+  current: number | null;
+  label: string;
   gp: number;
   points: number;
   w: number;
@@ -218,7 +220,11 @@ export const oldDrafts = (l: League) =>
     .filter((y) => y <= l.season - JUDGE_AFTER)
     .sort((a, b) => b - a);
 /** Everyone from a draft who played in the league, in the order they would be picked today */
-export function redraft(l: League, year: number): Redrafted[] {
+export function redraft(
+  l: League,
+  year: number,
+  project?: (league: League, player: Player) => { label: string; midpoint?: number | null } | null,
+): Redrafted[] {
   return Object.values(l.players)
     .filter((p) => p.drafted?.year === year)
     .map((p) => {
@@ -229,8 +235,25 @@ export function redraft(l: League, year: number): Redrafted[] {
         kept = p.totals?.regular,
         all = kept ? [...lines, kept] : lines,
         sum = (k: "gp" | "g" | "a" | "w") => all.reduce((n, s) => n + s[k], 0);
-      return { p, best: peak(p), gp: sum("gp"), points: sum("g") + sum("a"), w: sum("w") };
+      const retired = p.status === "retired";
+      const own = p.status === "club" && p.clubId === l.user && !!p.contract;
+      const report = retired || own ? null : project?.(l, p);
+      const current = own ? overall(p) : (report?.midpoint ?? null);
+      return {
+        p,
+        best: retired || own ? peak(p) : null,
+        current,
+        label: retired ? "Retired" : (report?.label ?? String(current ?? "?")),
+        gp: sum("gp"),
+        points: sum("g") + sum("a"),
+        w: sum("w"),
+      };
     })
     .filter((r) => r.gp)
-    .sort((a, b) => b.best - a.best || b.gp - a.gp);
+    .sort(
+      (a, b) =>
+        (b.best ?? b.current ?? -1) - (a.best ?? a.current ?? -1) ||
+        b.gp - a.gp ||
+        a.p.drafted!.overall - b.p.drafted!.overall,
+    );
 }

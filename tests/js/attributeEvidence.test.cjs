@@ -117,3 +117,34 @@ test("Weak reports stay ranges, goalies use shots against, malformed samples fai
   p.clubId = l.user;
   assert.equal(view(), null);
 });
+
+test("Draft history masks rival peaks, current grades and ranking ties", async () => {
+  const { l, p, line } = await setup();
+  const { viewerKnowledge } = await import("../../src/renderer/sim/franchise/viewerKnowledge.mts");
+  const { redraft } = await import("../../src/renderer/sim/franchise/legacy.mts");
+  const q = Object.values(l.players).find(
+    (q) =>
+      q.id !== p.id &&
+      q.status === "club" &&
+      q.contract &&
+      q.clubId !== l.user &&
+      q.position === p.position,
+  );
+  for (const [i, a] of [p, q].entries()) {
+    a.drafted = { year: 2019, overall: 2 - i, clubId: a.clubId };
+    l.stats[a.id] = { ...line };
+  }
+  const shown = () =>
+    redraft(l, 2019, viewerKnowledge)
+      .filter((r) => r.p === q || r.p === p)
+      .map(({ p, best, current, label }) => [p.id, best, current, label]);
+  const prior = shown();
+  assert.equal(prior[0][0], q.id);
+  assert.ok(prior.every((r) => r[1] === null && r[2] !== null && String(r[2]) !== r[3]));
+  p.growth = [{ overall: 99 }];
+  for (const key of Object.keys(p.ratings)) p.ratings[key] = 99;
+  assert.deepEqual(shown(), prior);
+  delete l.stats[p.id];
+  p.career = [{ ...line, season: 2019, gp: 1 }];
+  assert.equal(shown().find((row) => row[0] === p.id)[1], null);
+});
