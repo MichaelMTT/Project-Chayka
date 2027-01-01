@@ -149,3 +149,17 @@ test("practice changes only normalized skill emphasis and fades when the pair ha
   l.date = x.addDays(l.date, 180);
   assert.equal(x.mentorLean(l, p, mentor, true), 1.4);
 });
+
+test("coaching advice respects role, availability and staff without replacing an assignment", async () => {
+  const x = await load(),
+    { l, p } = pairing(x);
+  const before = JSON.stringify(l);
+  const r = x.recommendedMentor(l, p);
+  assert.ok(r);
+  assert.notEqual(x.group(r.player.position), "D");
+  assert.equal(JSON.stringify(l), before);
+  assert.equal(x.recommendedMentor({ ...l, staff: [] }, p), undefined);
+  assert.equal(x.recommendedMentor(l, { ...p, estimatedBirth: true }), undefined);
+  r.player.estimatedBirth = true;
+  assert.notEqual(x.recommendedMentor(l, p)?.player.id, r.player.id);
+});

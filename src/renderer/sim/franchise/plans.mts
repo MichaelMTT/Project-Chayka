@@ -658,3 +658,27 @@ export function validPlan(
       Object.hasOwn(adviceText, r.advice))
   );
 }
+
+/** Coach advice is a preview only. Saving still validates the actual assignment. */
+export function recommendedMentor(l: League, p: Player) {
+  if (p.estimatedBirth || p.clubId !== l.user) return;
+  const goalie = p.position === "G";
+  const coach = l.staff.find(
+    (s) =>
+      s.clubId === l.user &&
+      s.years > 0 &&
+      (goalie
+        ? s.role === "Goalie coach"
+        : s.role === "Assistant coach" || s.role === "Head coach"),
+  );
+  if (!coach) return;
+  const candidates = mentorChoices(l, p).filter(
+    ({ player: q }) =>
+      !q.estimatedBirth &&
+      healthy(l, q) &&
+      !q.suspension &&
+      (goalie || (group(p.position) === "D") === (group(q.position) === "D")),
+  );
+  const pick = candidates.find(({ player }) => player.position === p.position) ?? candidates[0];
+  if (pick) return { coach: coach.name, player: pick.player };
+}

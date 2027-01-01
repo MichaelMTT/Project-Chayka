@@ -8,6 +8,7 @@ import {
   endPlan,
   learningChoices,
   mentorChoices,
+  recommendedMentor,
   mentorText,
   nextPlanReview,
   planEdits,
@@ -52,6 +53,7 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
   const [mentor, setMentor] = useState<string>();
   const slots = learningChoices(p);
   const candidates = mentorChoices(l, p);
+  const advice = recommendedMentor(l, p);
   const held = currentMentor && !candidates.some(({ player }) => player.id === currentMentor.id);
   const choices = held
     ? [{ player: currentMentor, leadership: leadership(l, currentMentor) }, ...candidates]
@@ -166,10 +168,15 @@ function PlanEditor({ l, p, close }: { l: League; p: Player; close: () => void }
                 })}
               </select>
             </label>
+            {advice && (
+              <button type="button" onClick={() => setMentor(advice.player.id)}>
+                Try {advice.player.name} · Suggested by {advice.coach}
+              </button>
+            )}
             <small className="fx-muted">
               {goalie
                 ? "Goalies get a morale lift and a close friend."
-                : "The player leans toward the mentor's best skill. It does not make them better overall."}
+                : "Shared games can shift development toward the mentor's best skill without adding extra growth."}
             </small>
           </>
         ) : (
