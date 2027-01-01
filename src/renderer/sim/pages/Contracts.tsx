@@ -35,6 +35,7 @@ import {
   offerContract,
   payroll,
   restricted,
+  extensionCounter,
   talksWith,
   type Reply,
 } from "../franchise/market.mts";
@@ -489,12 +490,16 @@ const offerAnswers = {
 export function Talks({ l, p }: { l: League; p: Player }) {
   const first = talksWith(l, p);
   const { ask, demand } = first;
-  const [salary, setSalary] = useState(demand.salary);
-  const [affiliate, setAffiliate] = useState(!!p.contract?.minorSalary);
+  const resumed = extensionCounter(l, p);
+  const initial = resumed?.options?.[0];
+  const [salary, setSalary] = useState(initial?.salary ?? demand.salary);
+  const [affiliate, setAffiliate] = useState(
+    initial ? !!initial.twoWay : !!p.contract?.minorSalary,
+  );
   const entry = entryDeal(p, l);
   const fixed = !!fixedEntryYears(l, p);
   const twoWay = entry || (affiliate && twoWayEligible(l, p));
-  const [rate, setRate] = useState<number | null>(null);
+  const [rate, setRate] = useState<number | null>(initial?.minorSalary ?? null);
   const [assign, setAssign] = useState(false);
   const maximum = affiliateMaximum(p, salary, l);
   const minorSalary =
@@ -503,10 +508,11 @@ export function Talks({ l, p }: { l: League; p: Player }) {
       maximum,
       Math.max(affiliateMinimum, p.contract?.minorSalary ?? affiliateSalary(salary)),
     );
-  const [years, setYears] = useState(ask.years);
+  const [years, setYears] = useState(initial?.years ?? ask.years);
   const [clause, setClause] = useState<ClauseKind | "none">("none");
-  const [promise, setPromise] = useState<PromiseKind | "none">("none");
-  const [reply, setReply] = useState<Reply | null>(null);
+  const [promise, setPromise] = useState<PromiseKind | "none">(initial?.promise ?? "none");
+  const [sent, setReply] = useState<{ reply: Reply; date: string } | null>(null);
+  const reply = sent?.date === l.date ? sent.reply : resumed;
   const stop = canTalk(l, p, l.user);
   const offer = {
     salary,
@@ -579,6 +585,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                   setAssign(!!o.assign);
                   setYears(o.years);
                   setClause(o.clause ?? "none");
+                  setPromise(o.promise ?? "none");
                 }}
               >
                 Use {money(o.salary)} × {o.years}
@@ -608,7 +615,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                   salary: Math.round(salary),
                   years,
                 });
-              setReply(r.reply);
+              setReply({ reply: r.reply, date: l.date });
               // Signing changes the form, so the answer also goes in the message bar.
               useFranchise.setState({
                 error: "",

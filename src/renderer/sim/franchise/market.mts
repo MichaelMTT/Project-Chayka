@@ -43,7 +43,7 @@ import { lockedPicks, pickLabel, unlockedPicks } from "./draftInventory.mts";
 export { draftInventory, lockedPicks, pickLabel, pickLocks } from "./draftInventory.mts";
 import { extra } from "./abilities.mts";
 import { noteTalks, swayOn } from "./agents.mts";
-import { recordOffer } from "./offers.mts";
+import { offersTo, recordOffer } from "./offers.mts";
 import { recordTrade } from "./pastTrades.mts";
 import {
   activeClause,
@@ -635,6 +635,89 @@ export function payText(t: { minorSalary?: number; oneWay?: true }) {
   return t.minorSalary ? "two-way, " + dollars(t.minorSalary) + " AHL" : t.oneWay ? "one-way" : "";
 }
 
+function counterSalary(
+  l: League,
+  ask: Ask,
+  at: number,
+  years: number,
+  clause: Terms["clause"],
+  entry: boolean,
+  vow: Terms["promise"],
+  minorSalary?: number,
+) {
+  return Math.max(
+    l.config.minimum,
+    (minorSalary ?? 0) + 1,
+    salaryFor(ask, at, years, clause, entry, vow, minorSalary),
+  );
+}
+
+/** Reopen today's extension only. A historical offer is never authorization to sign. */
+export function extensionCounter(l: League, p: Player): Reply | null {
+  const talk = l.talks[p.id];
+  if (
+    !p.contract ||
+    p.clubId !== l.user ||
+    talk?.on !== l.date ||
+    !talk.at ||
+    !talk.rounds ||
+    !talk.patience ||
+    canTalk(l, p, l.user)
+  )
+    return null;
+  const last = offersTo(l, p.id)[0];
+  if (
+    !last?.want ||
+    last.date !== talk.on ||
+    (last.answer !== "counter" && last.answer !== "insult") ||
+    (last.promise && !promiseKinds(p).includes(last.promise))
+  )
+    return null;
+  const { minorSalary, promise, clause, want } = last;
+  if (
+    minorSalary &&
+    (promise ||
+      clause ||
+      !twoWayEligible(l, p) ||
+      minorSalary < affiliateMinimum ||
+      minorSalary > affiliateMaximum(p, want.salary, l))
+  )
+    return null;
+  const primary: Terms = {
+    salary: want.salary,
+    years: want.years,
+    ...(minorSalary
+      ? { twoWay: true, minorSalary, assign: false }
+      : last.oneWay
+        ? { twoWay: false }
+        : {}),
+    ...(promise && { promise }),
+  };
+  const { ask, mood } = talksWith(l, p, primary);
+  if (
+    mood !== "yes" ||
+    want.years !== ask.years ||
+    want.years > maxTerm(l, p, l.user) ||
+    !Number.isSafeInteger(want.salary) ||
+    want.salary < l.config.minimum ||
+    want.salary > offerLimit(l, p)
+  )
+    return null;
+  const options = [primary];
+  // Only the primary price was recorded. Reprice the alternate term against the live stance.
+  if ((last.years !== ask.years || clause) && last.years <= maxTerm(l, p, l.user)) {
+    const salary = counterSalary(l, ask, talk.at, last.years, clause, false, promise, minorSalary);
+    const alt = { ...primary, years: last.years, salary, ...(clause && { clause }) };
+    if (salary <= offerLimit(l, p) && talksWith(l, p, alt).mood === "yes") options.push(alt);
+  }
+  return {
+    answer: "counter",
+    ask,
+    options,
+    text: p.name + "'s counteroffer is still available today.",
+  };
+}
+
 export function offerContract(
   l: League,
   playerId: string,
@@ -731,11 +814,7 @@ export function offerContract(
   const at = (years: number, clause?: Terms["clause"]): Terms => ({
     ...(offer.twoWay !== undefined && { twoWay: offer.twoWay }),
     ...(pay.minorSalary && { minorSalary: pay.minorSalary, assign }),
-    salary: Math.max(
-      l.config.minimum,
-      (pay.minorSalary ?? 0) + 1,
-      salaryFor(ask, r.talk.at!, years, clause, entry, vow, pay.minorSalary),
-    ),
+    salary: counterSalary(l, ask, r.talk.at!, years, clause, entry, vow, pay.minorSalary),
     years,
     ...(clause && { clause }),
     ...(vow && { promise: vow }),
