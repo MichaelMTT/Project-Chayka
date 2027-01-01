@@ -1,0 +1,1630 @@
+{
+  "issue": 169,
+  "engine": {
+    "id": "blue-line-live",
+    "version": "0.35.0"
+  },
+  "lineup": "tests/js/replayLineup.cjs",
+  "moments": [
+    {
+      "id": "open-net-from-own-half-a",
+      "finding": "S1",
+      "kind": "openNet",
+      "scenario": "even",
+      "seed": 8046,
+      "tick": 40228,
+      "player": "p881",
+      "commands": [],
+      "period": 3,
+      "clock": 48.2,
+      "setup": {
+        "kind": "match",
+        "shift": [{}, {}]
+      },
+      "setupHash": "c3c6581be51b29a2bf023cd0c1c881c09e4cdcd90a4371e4d261050cbbe4f2b2",
+      "score": [2, 3],
+      "shows": {
+        "carrier": "p881",
+        "otherNetEmpty": true,
+        "feetToNet": 112,
+        "nearestOpponent": 35,
+        "shotBeforeLosingIt": true,
+        "secondsKept": 16.1
+      },
+      "events": [
+        {
+          "t": 4016.6,
+          "period": 3,
+          "clock": 54.4,
+          "type": "shot",
+          "side": "home",
+          "player": "p705",
+          "other": "p891",
+          "outcome": "blocked",
+          "score": [2, 3]
+        },
+        {
+          "t": 4019.5,
+          "period": 3,
+          "clock": 51.5,
+          "type": "pass",
+          "side": "away",
+          "player": "p881",
+          "other": "p885",
+          "outcome": "complete",
+          "score": [2, 3]
+        },
+        {
+          "t": 4025.4,
+          "period": 3,
+          "clock": 45.6,
+          "type": "pass",
+          "side": "away",
+          "player": "p881",
+          "other": "p885",
+          "outcome": "failed",
+          "score": [2, 3]
+        },
+        {
+          "t": 4029.5,
+          "period": 3,
+          "clock": 41.5,
+          "type": "entry",
+          "side": "away",
+          "player": "p876",
+          "outcome": "carried",
+          "score": [2, 3]
+        }
+      ],
+      "digest": "713cce903939ba9fdb7393a34e78b7d1726b79c89c94a352b5d6cf510e0da5e5"
+    },
+    {
+      "id": "open-net-from-own-half-b",
+      "finding": "S1",
+      "kind": "openNet",
+      "scenario": "skill-not",
+      "seed": 8089,
+      "tick": 39821,
+      "player": "p706",
+      "commands": [],
+      "period": 3,
+      "clock": 94.9,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "passing": 12,
+            "puck": 12
+          },
+          {
+            "passing": -12,
+            "puck": -12
+          }
+        ]
+      },
+      "setupHash": "1645e150dcd23376ae4602e8ad89d7cee0c73ea80c5ed69db72fd62242eecb0c",
+      "score": [5, 1],
+      "shows": {
+        "carrier": "p706",
+        "otherNetEmpty": true,
+        "feetToNet": 129,
+        "nearestOpponent": 35,
+        "shotBeforeLosingIt": true,
+        "secondsKept": 14.9
+      },
+      "events": [
+        {
+          "t": 3972.5,
+          "period": 3,
+          "clock": 104.5,
+          "type": "goalie-change",
+          "side": "away",
+          "player": "p894",
+          "score": [3, 1]
+        },
+        {
+          "t": 3974.1,
+          "period": 3,
+          "clock": 102.9,
+          "type": "entry",
+          "side": "away",
+          "player": "p891",
+          "outcome": "carried",
+          "score": [3, 1]
+        },
+        {
+          "t": 3982.8,
+          "period": 3,
+          "clock": 94.2,
+          "type": "pass",
+          "side": "home",
+          "player": "p706",
+          "other": "p715",
+          "outcome": "complete",
+          "score": [3, 1]
+        },
+        {
+          "t": 3985.4,
+          "period": 3,
+          "clock": 91.6,
+          "type": "pass",
+          "side": "home",
+          "player": "p706",
+          "other": "p715",
+          "outcome": "complete",
+          "score": [3, 1]
+        }
+      ],
+      "digest": "c2092ee4e9e4d4fb91d7c1446088ac8e0f906d4b0ca6407912e1e5d18e119198"
+    },
+    {
+      "id": "over-the-empty-line-a",
+      "finding": "S2",
+      "kind": "overLine",
+      "scenario": "fast-slow",
+      "seed": 8040,
+      "tick": 40705,
+      "commands": [],
+      "period": 3,
+      "clock": 18.5,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "skating": 12
+          },
+          {
+            "skating": -12
+          }
+        ]
+      },
+      "setupHash": "a7af627132ba2318d5a3eefb252f9cf9f7d37abbd233eac0aadca9b27019a6b1",
+      "score": [5, 2],
+      "shows": {
+        "netEmpty": true,
+        "crossesFeetFromMiddle": 0,
+        "speed": 16,
+        "goalGiven": false
+      },
+      "events": [
+        {
+          "t": 4070.2,
+          "period": 3,
+          "clock": 18.8,
+          "type": "shot",
+          "side": "home",
+          "player": "p701",
+          "other": "p891",
+          "outcome": "blocked",
+          "score": [5, 2]
+        },
+        {
+          "t": 4080.3,
+          "period": 3,
+          "clock": 8.7,
+          "type": "entry",
+          "side": "away",
+          "player": "p897",
+          "outcome": "carried",
+          "score": [5, 2]
+        }
+      ],
+      "digest": "dde0a8286227db4971df9e68d1a2f59bb6f64eba1b8359bd49f711a0c38d15b1"
+    },
+    {
+      "id": "over-the-empty-line-b",
+      "finding": "S2",
+      "kind": "overLine",
+      "scenario": "fast-slow",
+      "seed": 8026,
+      "tick": 40401,
+      "commands": [],
+      "period": 3,
+      "clock": 69.1,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "skating": 12
+          },
+          {
+            "skating": -12
+          }
+        ]
+      },
+      "setupHash": "ac9c56c957bfd52ab323793fbcbb4cfbde355efd7427c1afa0ae68e0b56102cb",
+      "score": [7, 3],
+      "shows": {
+        "netEmpty": true,
+        "crossesFeetFromMiddle": 0.3,
+        "speed": 7,
+        "goalGiven": false
+      },
+      "events": [
+        {
+          "t": 4046.7,
+          "period": 3,
+          "clock": 62.5,
+          "type": "shot",
+          "side": "home",
+          "player": "p717",
+          "other": "p885",
+          "outcome": "blocked",
+          "score": [5, 3]
+        },
+        {
+          "t": 4051.9,
+          "period": 3,
+          "clock": 57.3,
+          "type": "entry",
+          "side": "away",
+          "player": "p881",
+          "outcome": "dumped",
+          "score": [5, 3]
+        }
+      ],
+      "digest": "58f3516a2fa94041f606a974907e79e5f49baef317a3a2ff075cde42737abe2a"
+    },
+    {
+      "id": "goalie-still-in",
+      "finding": "S3",
+      "kind": "goalieIn",
+      "scenario": "even",
+      "seed": 8089,
+      "tick": 40571,
+      "side": 0,
+      "commands": [],
+      "period": 3,
+      "clock": 10,
+      "setup": {
+        "kind": "match",
+        "shift": [{}, {}]
+      },
+      "setupHash": "b2b653402348484c554a7b393c3064648ab233e69a797b0d94881129ededd3a7",
+      "score": [2, 3],
+      "shows": {
+        "goalsDown": 1,
+        "secondsLeft": 10,
+        "goalieOnTheIce": true,
+        "secondsCarriedSinceSeventyTwo": 5.2,
+        "ofThoseOverHisOwnLine": 0
+      },
+      "events": [
+        {
+          "t": 4052,
+          "period": 3,
+          "clock": 15.1,
+          "type": "shot",
+          "side": "away",
+          "player": "p890",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [2, 3]
+        },
+        {
+          "t": 4058.3,
+          "period": 3,
+          "clock": 8.8,
+          "type": "stoppage",
+          "side": "home",
+          "player": "p706",
+          "score": [2, 3]
+        }
+      ],
+      "digest": "c36a9ea4646381deafca1aaa68613451b0bf4813dca4638029597f8857e310df"
+    },
+    {
+      "id": "goalie-still-in-elite",
+      "finding": "S3",
+      "kind": "goalieIn",
+      "scenario": "elite-weak",
+      "seed": 8095,
+      "tick": 41517,
+      "side": 1,
+      "commands": [],
+      "period": 3,
+      "clock": 10,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "skating": 8,
+            "shooting": 8,
+            "passing": 8,
+            "puck": 8,
+            "defence": 8,
+            "physical": 8,
+            "goaltending": 6
+          },
+          {
+            "skating": -12,
+            "shooting": -12,
+            "passing": -12,
+            "puck": -12,
+            "defence": -12,
+            "physical": -12,
+            "goaltending": -8
+          }
+        ]
+      },
+      "setupHash": "df09a46f901a6df19ba0d6982aa8c2de80ac05f04a63b73eaa2c0d87a25add86",
+      "score": [3, 4],
+      "shows": {
+        "goalsDown": 1,
+        "secondsLeft": 10,
+        "goalieOnTheIce": true,
+        "secondsCarriedSinceSeventyTwo": 8.2,
+        "ofThoseOverHisOwnLine": 4.1
+      },
+      "events": [
+        {
+          "t": 4153,
+          "period": 3,
+          "clock": 8.7,
+          "type": "goalie-change",
+          "side": "away",
+          "player": "p894",
+          "score": [3, 2]
+        },
+        {
+          "t": 4154.8,
+          "period": 3,
+          "clock": 6.9,
+          "type": "entry",
+          "side": "away",
+          "player": "p882",
+          "outcome": "carried",
+          "score": [3, 2]
+        },
+        {
+          "t": 4158.1,
+          "period": 3,
+          "clock": 3.6,
+          "type": "goal",
+          "side": "away",
+          "player": "p884",
+          "other": "p719",
+          "outcome": "goal",
+          "score": [3, 3]
+        },
+        {
+          "t": 4158.1,
+          "period": 3,
+          "clock": 3.6,
+          "type": "goalie-change",
+          "side": "away",
+          "player": "p894",
+          "score": [3, 3]
+        }
+      ],
+      "digest": "a68f460981a683b5ada4da0a587c25872532ffd38a7164978a58bf2c9720cd79"
+    },
+    {
+      "id": "last-minute-sixty-feet-back",
+      "finding": "S4",
+      "kind": "playsBack",
+      "scenario": "fast-slow",
+      "seed": 8018,
+      "tick": 40299,
+      "player": "p718",
+      "other": "p709",
+      "commands": [],
+      "period": 3,
+      "clock": 59.5,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "skating": 12
+          },
+          {
+            "skating": -12
+          }
+        ]
+      },
+      "setupHash": "f40a6cda4a127b9b76f4bff9a2af8d3106029fb28c20b1179eb1d79cebd408d2",
+      "score": [1, 3],
+      "shows": {
+        "goalsDown": 2,
+        "secondsLeft": 59.6,
+        "puckX": 23,
+        "feetBack": 62,
+        "nearestToPasser": 4,
+        "ownNetEmpty": true
+      },
+      "events": [
+        {
+          "t": 4030.6,
+          "period": 3,
+          "clock": 58.8,
+          "type": "pass",
+          "side": "home",
+          "player": "p718",
+          "other": "p709",
+          "outcome": "complete",
+          "score": [1, 3]
+        },
+        {
+          "t": 4034.7,
+          "period": 3,
+          "clock": 54.7,
+          "type": "entry",
+          "side": "home",
+          "player": "p705",
+          "outcome": "carried",
+          "score": [1, 3]
+        }
+      ],
+      "digest": "e6b405d625ca3dca42d3b39a98f3977a72bb787404988ae02f0e481881ca162c"
+    },
+    {
+      "id": "last-minute-back-again",
+      "finding": "S4",
+      "kind": "playsBack",
+      "scenario": "defence-not",
+      "seed": 8043,
+      "tick": 39680,
+      "player": "p886",
+      "other": "p892",
+      "commands": [],
+      "period": 3,
+      "clock": 57.2,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "defence": 12
+          },
+          {
+            "defence": -12
+          }
+        ]
+      },
+      "setupHash": "161f5eb500a318e1145fe030fd533cf6a0d7c40ed39c7a33aba1f680a9e01bf7",
+      "score": [3, 1],
+      "shows": {
+        "goalsDown": 2,
+        "secondsLeft": 57.3,
+        "puckX": 14,
+        "feetBack": 62,
+        "nearestToPasser": 5,
+        "ownNetEmpty": true
+      },
+      "events": [
+        {
+          "t": 3967,
+          "period": 3,
+          "clock": 58.2,
+          "type": "goalie-change",
+          "side": "away",
+          "player": "p894",
+          "score": [3, 1]
+        },
+        {
+          "t": 3969.3,
+          "period": 3,
+          "clock": 55.9,
+          "type": "pass",
+          "side": "away",
+          "player": "p886",
+          "other": "p892",
+          "outcome": "failed",
+          "score": [3, 1]
+        }
+      ],
+      "digest": "3afc482e68449a04cb0239d86f49dfcefe58be1d1c8f580c78b52f1b4da65b0f"
+    },
+    {
+      "id": "overtime-dump-nobody-near-a",
+      "finding": "S5",
+      "kind": "givesAway",
+      "scenario": "trap-trap",
+      "seed": 8025,
+      "tick": 41185,
+      "player": "p891",
+      "commands": [],
+      "period": 4,
+      "clock": 190.8,
+      "setup": {
+        "kind": "match",
+        "shift": [{}, {}],
+        "tactics": [
+          {
+            "forecheck": "1-1-3",
+            "neutralZone": "1-3-1",
+            "coverage": "Collapse",
+            "entry": "Dump and chase",
+            "breakout": "Up the boards"
+          },
+          {
+            "forecheck": "1-1-3",
+            "neutralZone": "1-3-1",
+            "coverage": "Collapse",
+            "entry": "Dump and chase",
+            "breakout": "Up the boards"
+          }
+        ]
+      },
+      "setupHash": "c094568cabe517d6691f096c65e162f39467836a156b575573964d3d763f3d27",
+      "score": [3, 2],
+      "shows": {
+        "skaters": [3, 3],
+        "puckX": 9,
+        "nearestOpponent": 48,
+        "dumped": true,
+        "nextCarrier": "other"
+      },
+      "events": [
+        {
+          "t": 4107.4,
+          "period": 4,
+          "clock": 201.9,
+          "type": "entry",
+          "side": "away",
+          "player": "p889",
+          "outcome": "dumped",
+          "score": [2, 2]
+        },
+        {
+          "t": 4118.1,
+          "period": 4,
+          "clock": 191.2,
+          "type": "giveaway",
+          "side": "home",
+          "player": "p717",
+          "other": "p891",
+          "score": [2, 2]
+        },
+        {
+          "t": 4118.5,
+          "period": 4,
+          "clock": 190.8,
+          "type": "entry",
+          "side": "away",
+          "player": "p891",
+          "outcome": "dumped",
+          "score": [2, 2]
+        },
+        {
+          "t": 4128.4,
+          "period": 4,
+          "clock": 180.9,
+          "type": "stoppage",
+          "side": "home",
+          "player": "p709",
+          "score": [2, 2]
+        }
+      ],
+      "digest": "e482c4faf497d83ba95b60aec6ef8889bea916ac4113043c2a195276905c4c33"
+    },
+    {
+      "id": "overtime-dump-nobody-near-b",
+      "finding": "S5",
+      "kind": "givesAway",
+      "scenario": "goalie-not",
+      "seed": 8087,
+      "tick": 43556,
+      "player": "p709",
+      "commands": [],
+      "period": 4,
+      "clock": 195.4,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "goaltending": 10
+          },
+          {
+            "goaltending": -10
+          }
+        ]
+      },
+      "setupHash": "9f0e9802b9a11461d5b45325032059f00a1d6a39065cd81896a89a19c81c5fa0",
+      "score": [5, 4],
+      "shows": {
+        "skaters": [3, 3],
+        "puckX": 2,
+        "nearestOpponent": 42,
+        "dumped": true,
+        "nextCarrier": "other"
+      },
+      "events": [
+        {
+          "t": 4343.9,
+          "period": 4,
+          "clock": 207.1,
+          "type": "entry",
+          "side": "away",
+          "player": "p876",
+          "outcome": "carried",
+          "score": [4, 4]
+        },
+        {
+          "t": 4345.7,
+          "period": 4,
+          "clock": 205.3,
+          "type": "shot",
+          "side": "away",
+          "player": "p876",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [4, 4]
+        },
+        {
+          "t": 4349.5,
+          "period": 4,
+          "clock": 201.5,
+          "type": "pass",
+          "side": "home",
+          "player": "p709",
+          "other": "p717",
+          "outcome": "complete",
+          "score": [4, 4]
+        },
+        {
+          "t": 4355.6,
+          "period": 4,
+          "clock": 195.4,
+          "type": "entry",
+          "side": "home",
+          "player": "p709",
+          "outcome": "dumped",
+          "score": [4, 4]
+        }
+      ],
+      "digest": "b60106837d5465fc7ed5701dae7a27c475d0a5652ba564c691ac79c7d426ac3d"
+    },
+    {
+      "id": "delayed-call-a-minute",
+      "finding": "S6",
+      "kind": "delayed",
+      "scenario": "strong-not",
+      "seed": 8021,
+      "tick": 17633,
+      "commands": [],
+      "period": 2,
+      "clock": 835.8,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "physical": 12
+          },
+          {
+            "physical": -12
+          }
+        ]
+      },
+      "setupHash": "7cb970381a18b2521285602f522f3869def59aa7a9e83e84dc643cb5a2b6286a",
+      "score": [2, 3],
+      "shows": {
+        "infraction": "Tripping",
+        "guiltyClub": "away",
+        "secondsWithoutTheGuiltyClubCarrying": 67.7,
+        "secondsWithSixSkaters": 0,
+        "goalieStaysIn": true
+      },
+      "events": [
+        {
+          "t": 1764,
+          "period": 2,
+          "clock": 835.1,
+          "type": "shot",
+          "side": "home",
+          "player": "p706",
+          "other": "p894",
+          "outcome": "missed",
+          "score": [1, 2]
+        },
+        {
+          "t": 1764.9,
+          "period": 2,
+          "clock": 834.2,
+          "type": "shot",
+          "side": "home",
+          "player": "p706",
+          "other": "p894",
+          "outcome": "saved",
+          "score": [1, 2]
+        },
+        {
+          "t": 1765,
+          "period": 2,
+          "clock": 834.1,
+          "type": "stoppage",
+          "side": "away",
+          "player": "p882",
+          "score": [1, 2]
+        },
+        {
+          "t": 1765,
+          "period": 2,
+          "clock": 834.1,
+          "type": "penalty",
+          "side": "away",
+          "player": "p882",
+          "other": "p712",
+          "score": [1, 2]
+        },
+        {
+          "t": 1772,
+          "period": 2,
+          "clock": 834.1,
+          "type": "faceoff",
+          "side": "home",
+          "player": "p701",
+          "other": "p877",
+          "score": [1, 2]
+        },
+        {
+          "t": 1774.2,
+          "period": 2,
+          "clock": 831.9,
+          "type": "goal",
+          "side": "home",
+          "player": "p702",
+          "other": "p894",
+          "outcome": "goal",
+          "score": [2, 2]
+        }
+      ],
+      "digest": "6488e65729df758eec22c46b63ce9a1810b25c7157dcdcd6906cd9fb37ce502a"
+    },
+    {
+      "id": "delayed-call-elsewhere",
+      "finding": "S6",
+      "kind": "delayed",
+      "scenario": "weak-attack",
+      "seed": 8112,
+      "tick": 15935,
+      "commands": [],
+      "period": 2,
+      "clock": 1042.5,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "skating": -12,
+            "shooting": -12,
+            "passing": -12,
+            "puck": -12,
+            "defence": -12,
+            "physical": -12,
+            "goaltending": -8
+          },
+          {
+            "skating": 8,
+            "shooting": 8,
+            "passing": 8,
+            "puck": 8,
+            "defence": 8,
+            "physical": 8,
+            "goaltending": 6
+          }
+        ],
+        "tactics": [
+          {
+            "forecheck": "2-1-2",
+            "neutralZone": "Aggressive gap",
+            "entry": "Carry in",
+            "breakout": "Stretch pass",
+            "shooting": "Shoot more"
+          },
+          {}
+        ]
+      },
+      "setupHash": "473e57358c4ac6f947cb7a272e5d3e4f41346810dbf7a632ea7407d3c54c2054",
+      "score": [3, 6],
+      "shows": {
+        "infraction": "Hooking",
+        "guiltyClub": "home",
+        "secondsWithoutTheGuiltyClubCarrying": 70,
+        "secondsWithSixSkaters": 0,
+        "goalieStaysIn": true
+      },
+      "events": [
+        {
+          "t": 1586.4,
+          "period": 2,
+          "clock": 1049.6,
+          "type": "hit",
+          "side": "home",
+          "player": "p709",
+          "other": "p890",
+          "score": [2, 3]
+        },
+        {
+          "t": 1593.9,
+          "period": 2,
+          "clock": 1042.1,
+          "type": "shot",
+          "side": "away",
+          "player": "p880",
+          "other": "p719",
+          "outcome": "missed",
+          "score": [2, 3]
+        },
+        {
+          "t": 1594.5,
+          "period": 2,
+          "clock": 1041.5,
+          "type": "stoppage",
+          "side": "home",
+          "player": "p705",
+          "score": [2, 3]
+        },
+        {
+          "t": 1594.5,
+          "period": 2,
+          "clock": 1041.5,
+          "type": "penalty",
+          "side": "home",
+          "player": "p705",
+          "other": "p877",
+          "score": [2, 3]
+        },
+        {
+          "t": 1601.8,
+          "period": 2,
+          "clock": 1041.5,
+          "type": "faceoff",
+          "side": "away",
+          "player": "p878",
+          "other": "p721",
+          "score": [2, 3]
+        }
+      ],
+      "digest": "b5a74a67a9e53760b2321d7cddaf25b18ca86fa5d25c0ad420af5ed5e2475c6a"
+    },
+    {
+      "id": "shooter-from-the-box",
+      "finding": "S7",
+      "kind": "boxShooter",
+      "scenario": "fast-slow",
+      "seed": 8105,
+      "tick": 43811,
+      "player": "p880",
+      "commands": [],
+      "period": 5,
+      "clock": 0,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "skating": 12
+          },
+          {
+            "skating": -12
+          }
+        ]
+      },
+      "setupHash": "915b04a326c5615ea5792238c80bd6bd138a993c10c43e55d6f45cd971d70c87",
+      "score": [2, 3],
+      "shows": {
+        "infraction": "Holding",
+        "secondsLeftToServe": 79.7,
+        "calledInPeriod": 4,
+        "shootsAnyway": true,
+        "outcome": "saved"
+      },
+      "events": [
+        {
+          "t": 4353.8,
+          "period": 5,
+          "clock": 0,
+          "type": "period-start",
+          "side": null,
+          "score": [2, 2]
+        },
+        {
+          "t": 4359.5,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p701",
+          "other": "p894",
+          "outcome": "saved",
+          "score": [2, 2]
+        },
+        {
+          "t": 4367.2,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p876",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [2, 2]
+        },
+        {
+          "t": 4374.1,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p705",
+          "other": "p894",
+          "outcome": "saved",
+          "score": [2, 2]
+        },
+        {
+          "t": 4381.3,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p880",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [2, 2]
+        },
+        {
+          "t": 4388.3,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p702",
+          "other": "p894",
+          "outcome": "saved",
+          "score": [2, 2]
+        },
+        {
+          "t": 4395.6,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p884",
+          "other": "p719",
+          "outcome": "goal",
+          "score": [2, 2]
+        },
+        {
+          "t": 4397,
+          "period": 5,
+          "clock": 0,
+          "type": "final",
+          "side": null,
+          "score": [2, 3]
+        }
+      ],
+      "digest": "1900c995eb79e62604700529c4d7ebb1138368f5a028b223069a43e3d2a003be"
+    },
+    {
+      "id": "shooter-from-the-box-b",
+      "finding": "S7",
+      "kind": "boxShooter",
+      "scenario": "strong-not",
+      "seed": 8110,
+      "tick": 45156,
+      "player": "p888",
+      "commands": [],
+      "period": 5,
+      "clock": 0,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "physical": 12
+          },
+          {
+            "physical": -12
+          }
+        ]
+      },
+      "setupHash": "8c3d897f7218684f12f44b303dfdc3614e72ccd4a744660d6b6a0e4ff49f8549",
+      "score": [4, 3],
+      "shows": {
+        "infraction": "Interference",
+        "secondsLeftToServe": 104.9,
+        "calledInPeriod": 4,
+        "shootsAnyway": true,
+        "outcome": "saved"
+      },
+      "events": [
+        {
+          "t": 4443.7,
+          "period": 5,
+          "clock": 0,
+          "type": "period-start",
+          "side": null,
+          "score": [3, 3]
+        },
+        {
+          "t": 4449.4,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p701",
+          "other": "p894",
+          "outcome": "saved",
+          "score": [3, 3]
+        },
+        {
+          "t": 4456.6,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p876",
+          "other": "p719",
+          "outcome": "goal",
+          "score": [3, 3]
+        },
+        {
+          "t": 4463.8,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p705",
+          "other": "p894",
+          "outcome": "goal",
+          "score": [3, 3]
+        },
+        {
+          "t": 4470.9,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p880",
+          "other": "p719",
+          "outcome": "goal",
+          "score": [3, 3]
+        },
+        {
+          "t": 4478.2,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p702",
+          "other": "p894",
+          "outcome": "goal",
+          "score": [3, 3]
+        },
+        {
+          "t": 4485.8,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p884",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [3, 3]
+        },
+        {
+          "t": 4493.3,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p709",
+          "other": "p894",
+          "outcome": "saved",
+          "score": [3, 3]
+        },
+        {
+          "t": 4500.9,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p891",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [3, 3]
+        },
+        {
+          "t": 4508.5,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p710",
+          "other": "p894",
+          "outcome": "goal",
+          "score": [3, 3]
+        },
+        {
+          "t": 4515.8,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p888",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [3, 3]
+        },
+        {
+          "t": 4517.2,
+          "period": 5,
+          "clock": 0,
+          "type": "final",
+          "side": null,
+          "score": [4, 3]
+        }
+      ],
+      "digest": "91dfa4b79e419b9bf02ada0a299078614c168d4f9097a06467181c9217ac3dec"
+    },
+    {
+      "id": "whole-shootout",
+      "finding": "S8",
+      "kind": "shootout",
+      "scenario": "stars-depth",
+      "seed": 8041,
+      "tick": 44694,
+      "commands": [],
+      "period": 5,
+      "clock": 0,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "lines": [9, -5]
+          },
+          {}
+        ]
+      },
+      "setupHash": "b1cc889a80be30e69ace8a1d42a656256168c8f85d5a8d56ba7e2f3c3481245a",
+      "score": [2, 1],
+      "shows": {
+        "attempts": 6,
+        "goals": 3,
+        "saved": 3,
+        "missed": 0,
+        "order": ["p701", "p876", "p705", "p880", "p702", "p891"]
+      },
+      "events": [
+        {
+          "t": 4449.4,
+          "period": 5,
+          "clock": 0,
+          "type": "period-start",
+          "side": null,
+          "score": [1, 1]
+        },
+        {
+          "t": 4455.3,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p701",
+          "other": "p894",
+          "outcome": "goal",
+          "score": [1, 1]
+        },
+        {
+          "t": 4462.8,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p876",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [1, 1]
+        },
+        {
+          "t": 4469.6,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p705",
+          "other": "p894",
+          "outcome": "goal",
+          "score": [1, 1]
+        },
+        {
+          "t": 4476.5,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p880",
+          "other": "p719",
+          "outcome": "goal",
+          "score": [1, 1]
+        },
+        {
+          "t": 4483.8,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "home",
+          "player": "p702",
+          "other": "p894",
+          "outcome": "saved",
+          "score": [1, 1]
+        },
+        {
+          "t": 4490.9,
+          "period": 5,
+          "clock": 0,
+          "type": "shootout",
+          "side": "away",
+          "player": "p891",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [1, 1]
+        },
+        {
+          "t": 4492.3,
+          "period": 5,
+          "clock": 0,
+          "type": "final",
+          "side": null,
+          "score": [2, 1]
+        }
+      ],
+      "digest": "3ccaf86b3617cbb2783d1813f299aabcc0e4e3a837fdb430058b6ae3731a8632"
+    },
+    {
+      "id": "better-defence-still-beaten",
+      "finding": "S9",
+      "kind": "rush",
+      "scenario": "defence-not",
+      "seed": 8054,
+      "tick": 3693,
+      "player": "p880",
+      "commands": [],
+      "period": 1,
+      "clock": 851.3,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "defence": 12
+          },
+          {
+            "defence": -12
+          }
+        ]
+      },
+      "setupHash": "113d221e903f4c219fb8870295f54a3851f3c4e042922b89c50fbf40db6874c1",
+      "score": [0, 1],
+      "shows": {
+        "carrier": "p880",
+        "carrierSkating": 94,
+        "defenders": 5,
+        "defendersGoalSide": 0,
+        "nearestDefenderBehind": 21.5,
+        "fastestDefender": 88
+      },
+      "events": [
+        {
+          "t": 364,
+          "period": 1,
+          "clock": 856.6,
+          "type": "entry",
+          "side": "home",
+          "player": "p714",
+          "outcome": "carried",
+          "score": [0, 0]
+        },
+        {
+          "t": 369.3,
+          "period": 1,
+          "clock": 851.3,
+          "type": "entry",
+          "side": "away",
+          "player": "p880",
+          "outcome": "carried",
+          "score": [0, 0]
+        },
+        {
+          "t": 371.3,
+          "period": 1,
+          "clock": 849.3,
+          "type": "shot",
+          "side": "away",
+          "player": "p880",
+          "other": "p719",
+          "outcome": "saved",
+          "score": [0, 0]
+        },
+        {
+          "t": 371.4,
+          "period": 1,
+          "clock": 849.2,
+          "type": "stoppage",
+          "side": "home",
+          "player": "p719",
+          "score": [0, 0]
+        },
+        {
+          "t": 379.3,
+          "period": 1,
+          "clock": 849.2,
+          "type": "faceoff",
+          "side": "away",
+          "player": "p876",
+          "other": "p703",
+          "score": [0, 0]
+        },
+        {
+          "t": 380.8,
+          "period": 1,
+          "clock": 847.7,
+          "type": "shot",
+          "side": "away",
+          "player": "p880",
+          "other": "p713",
+          "outcome": "blocked",
+          "score": [0, 0]
+        }
+      ],
+      "digest": "17d48ee4d361186ef0917cad07742b6e983fdc55153adf7a4abd54b5e8517a4d"
+    },
+    {
+      "id": "underdog-attack-beaten",
+      "finding": "S9",
+      "kind": "rush",
+      "scenario": "weak-attack",
+      "seed": 8118,
+      "tick": 43,
+      "player": "p880",
+      "commands": [],
+      "period": 1,
+      "clock": 1196.9,
+      "setup": {
+        "kind": "match",
+        "shift": [
+          {
+            "skating": -12,
+            "shooting": -12,
+            "passing": -12,
+            "puck": -12,
+            "defence": -12,
+            "physical": -12,
+            "goaltending": -8
+          },
+          {
+            "skating": 8,
+            "shooting": 8,
+            "passing": 8,
+            "puck": 8,
+            "defence": 8,
+            "physical": 8,
+            "goaltending": 6
+          }
+        ],
+        "tactics": [
+          {
+            "forecheck": "2-1-2",
+            "neutralZone": "Aggressive gap",
+            "entry": "Carry in",
+            "breakout": "Stretch pass",
+            "shooting": "Shoot more"
+          },
+          {}
+        ]
+      },
+      "setupHash": "f943369515db444c8e18bc884afbdf2a78ce37feb9982ddbde8b930abb71e597",
+      "score": [1, 8],
+      "shows": {
+        "carrier": "p880",
+        "carrierSkating": 99,
+        "defenders": 5,
+        "defendersGoalSide": 0,
+        "nearestDefenderBehind": 6.2,
+        "fastestDefender": 82
+      },
+      "events": [
+        {
+          "t": 0,
+          "period": 1,
+          "clock": 1200,
+          "type": "period-start",
+          "side": null,
+          "score": [0, 0]
+        },
+        {
+          "t": 1.2,
+          "period": 1,
+          "clock": 1200,
+          "type": "faceoff",
+          "side": "away",
+          "player": "p876",
+          "other": "p701",
+          "score": [0, 0]
+        },
+        {
+          "t": 4.3,
+          "period": 1,
+          "clock": 1196.9,
+          "type": "entry",
+          "side": "away",
+          "player": "p880",
+          "outcome": "carried",
+          "score": [0, 0]
+        },
+        {
+          "t": 8.8,
+          "period": 1,
+          "clock": 1192.4,
+          "type": "pass",
+          "side": "away",
+          "player": "p880",
+          "other": "p884",
+          "outcome": "failed",
+          "score": [0, 0]
+        }
+      ],
+      "digest": "2fa71414c271a14259dfee604172f64c3157c62fb9af164fa5482e5ecb53ea3f"
+    },
+    {
+      "id": "pulled-by-hand-into-overtime",
+      "finding": "S10",
+      "kind": "stillEmpty",
+      "scenario": "even",
+      "seed": 8085,
+      "tick": 41000,
+      "commands": [
+        {
+          "at": 3974.4,
+          "side": "home",
+          "command": {
+            "type": "empty-net",
+            "pulled": true
+          },
+          "status": "accepted",
+          "applies": "immediately",
+          "period": 3,
+          "clock": 167.4
+        }
+      ],
+      "period": 3,
+      "clock": 72,
+      "setup": {
+        "kind": "match",
+        "shift": [{}, {}]
+      },
+      "setupHash": "b702fb1d95cc810e573bbddda4f3e97f6a8acc0dbcfe3fcc5c24be40cab72075",
+      "score": [4, 3],
+      "shows": {
+        "pulledWithSecondsLeft": 167.4,
+        "tiedWithSecondsLeft": 144.7,
+        "overtimeSeconds": 167.3,
+        "overtimeSecondsWithTheNetEmpty": 167.3,
+        "overtimeGoal": "home"
+      },
+      "events": [
+        {
+          "t": 4100.4,
+          "period": 3,
+          "clock": 71.6,
+          "type": "stoppage",
+          "side": "away",
+          "player": "p892",
+          "score": [3, 3]
+        },
+        {
+          "t": 4111.4,
+          "period": 3,
+          "clock": 71.6,
+          "type": "faceoff",
+          "side": "home",
+          "player": "p701",
+          "other": "p879",
+          "score": [3, 3]
+        }
+      ],
+      "digest": "dbf1d9cff38974c1123f9101e776a9534a7ab0fadccc583ad613717c6d0790c2"
+    },
+    {
+      "id": "coached-last-two-minutes",
+      "finding": "S10",
+      "kind": "commands",
+      "scenario": "even",
+      "seed": 8089,
+      "tick": 40571,
+      "commands": [
+        {
+          "at": 3886.3,
+          "side": "home",
+          "command": {
+            "type": "timeout"
+          },
+          "status": "accepted",
+          "applies": "next whistle",
+          "period": 3,
+          "clock": 163.8
+        },
+        {
+          "at": 3886.3,
+          "side": "home",
+          "command": {
+            "type": "tactics",
+            "tactics": {
+              "forecheck": "2-1-2",
+              "shooting": "Shoot more",
+              "entry": "Carry in"
+            }
+          },
+          "status": "accepted",
+          "applies": "immediately",
+          "period": 3,
+          "clock": 163.8
+        },
+        {
+          "at": 3960,
+          "side": "home",
+          "command": {
+            "type": "empty-net",
+            "pulled": true
+          },
+          "status": "accepted",
+          "applies": "immediately",
+          "period": 3,
+          "clock": 103.2
+        }
+      ],
+      "period": 3,
+      "clock": 13.5,
+      "setup": {
+        "kind": "match",
+        "shift": [{}, {}]
+      },
+      "setupHash": "b2b653402348484c554a7b393c3064648ab233e69a797b0d94881129ededd3a7",
+      "score": [2, 3],
+      "shows": {
+        "attemptsAfter": 2,
+        "dumpsAfter": 1,
+        "timeouts": 1,
+        "goalieChanges": 1
+      },
+      "events": [
+        {
+          "t": 4045.6,
+          "period": 3,
+          "clock": 17.6,
+          "type": "stoppage",
+          "side": "home",
+          "player": "p716",
+          "score": [2, 3]
+        },
+        {
+          "t": 4053,
+          "period": 3,
+          "clock": 17.6,
+          "type": "faceoff",
+          "side": "away",
+          "player": "p876",
+          "other": "p701",
+          "score": [2, 3]
+        },
+        {
+          "t": 4059,
+          "period": 3,
+          "clock": 11.6,
+          "type": "entry",
+          "side": "away",
+          "player": "p880",
+          "outcome": "dumped",
+          "score": [2, 3]
+        },
+        {
+          "t": 4067.6,
+          "period": 3,
+          "clock": 3,
+          "type": "entry",
+          "side": "away",
+          "player": "p893",
+          "outcome": "dumped",
+          "score": [2, 3]
+        }
+      ],
+      "digest": "51e39479e971f29f11ea3f179ca7276ab31aca0e45713147c47ca0f1abd22fec"
+    }
+  ]
+}
