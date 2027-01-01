@@ -1,3 +1,4 @@
+import { czechELJ } from "./czechELJ.mts";
 import { campus } from "./collegePath.mts";
 import { destination } from "./draftEligibility.mts";
 import { photoKey, plain, artRows as rows, type Tables } from "./art.mts";
@@ -170,7 +171,7 @@ export function eligibleBackground(l: Pick<League, "players">, league: Backgroun
         !q.contract &&
         (q.status === "pool" || q.status === "rights")
       ) {
-        const place = destination(l as League, q);
+        const place = destination(l as League, q, league.name === czechELJ ? league.id : undefined);
         return place?.league === league.name && place.team === name;
       }
       const link = affiliation(l as League, q, linkedSources.get(p));
