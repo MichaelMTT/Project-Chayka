@@ -32,6 +32,10 @@ async function setup(boost = true) {
     gp: 12,
     toi: 12 * 900,
     pkToi: 12 * 80,
+    g: 2,
+    a: 4,
+    sa: 320,
+    ga: 26,
     clubId: p.clubId,
   };
   return { x, l, p };
@@ -180,6 +184,10 @@ test("no extra looks without new games and low samples never set an asking band"
     gp: 9,
     toi: 5000,
     pkToi: 600,
+    g: 2,
+    a: 3,
+    sa: 260,
+    ga: 25,
     clubId: p.clubId,
   };
   const short = x.reviewPro(seen, p.id);
@@ -221,7 +229,7 @@ test("pro peaks need ten reviewed games and a credible original opinion, includi
     assert.equal(!!report.estimate, gp >= 10);
     const old = JSON.parse(JSON.stringify(n));
     // A pre-fix career may have a populated peak despite no usable sample.
-    if (gp < 10) old.scouting.views[p.id]["pro:" + q.user][3] = 99;
+    if (gp < 10) old.scouting.views[p.id]["pro:public:" + q.user][3] = 99;
     const loaded = x.checkLeague(old);
     loaded.stats[p.id] = { ...l.stats[p.id], gp: 30 };
     loaded.date = x.addDays(loaded.date, 90);
@@ -262,4 +270,30 @@ test("an unobserved pro does not prompt a hidden potential read or change a trad
   const n = x.reviewPro(l, p.id);
   assert.equal(x.proReport(n, p.id).range, null);
   assert.equal(x.proReport(n, p.id).estimate, null);
+});
+
+test("Neither hidden professional skills nor old private projection slots price a report", async () => {
+  const { x, l, p } = await setup();
+  const review = (grade) => {
+    p.potential = grade;
+    for (const key of Object.keys(p.ratings)) p.ratings[key] = grade;
+    const seen = x.reviewPro(l, p.id);
+    const views = seen.scouting.views[p.id];
+    const fresh = x.proReport(seen, p.id);
+    assert.ok(fresh.range && fresh.estimate);
+    const legacy = structuredClone(seen);
+    legacy.scouting.views[p.id] = {
+      ["pro:" + l.user]: [l.date, l.date, grade, grade, 0, 1, 90, 60],
+    };
+    const loaded = x.checkLeague(JSON.parse(JSON.stringify(legacy)));
+    const old = x.proReport(loaded, p.id);
+    assert.equal(old.range, null);
+    assert.equal(old.estimate, null);
+    assert.equal(old.now, null);
+    assert.equal(x.reviewPro(loaded, p.id), loaded);
+    return { views, fresh, old };
+  };
+  assert.deepEqual(review(55), review(96));
+  delete l.stats[p.id].g;
+  assert.equal(x.proReport(x.reviewPro(l, p.id), p.id).range, null);
 });

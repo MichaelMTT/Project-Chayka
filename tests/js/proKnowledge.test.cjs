@@ -249,3 +249,24 @@ test("Opening evidence follows an imported identity, expires and never duplicate
   l.season = 2028;
   assert.equal(grade(), "?");
 });
+
+test("Trade proposal point suggestions use visible production only", async () => {
+  const { league: l, player: p, line } = await setup();
+  const { termChoices } = await import("../../src/renderer/sim/franchise/conditions.mts");
+  const k = l.picks.find((k) => k.owner === l.user && k.year > l.season && k.round === 3);
+  const options = () => termChoices(l, k, l.user, p.clubId, [p.id]);
+  const target = () => options().find((t) => t.kind === "points")?.target;
+  delete l.stats[p.id];
+  assert.equal(target(), undefined);
+  l.stats[p.id] = line({ gp: 7 });
+  assert.equal(target(), undefined);
+  l.stats[p.id] = line({ gp: 24, g: 7, a: 11 });
+  const shown = options();
+  assert.equal(target(), 20);
+  Object.defineProperty(p, "ratings", {
+    get() {
+      throw Error("private quality read");
+    },
+  });
+  assert.deepEqual(options(), shown);
+});

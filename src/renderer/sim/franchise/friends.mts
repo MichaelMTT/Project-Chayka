@@ -86,22 +86,30 @@ const wantsToWin = (l: League, p: Player) =>
 const WORSE = 3;
 
 /** Who at a club would mind a trade and why, and the same in words. Looked at before anyone moves. */
-export function roomAfter(l: League, clubId: string, sent: string[], got: string[]) {
+export function roomAfter(
+  l: League,
+  clubId: string,
+  sent: string[],
+  got: string[],
+  preview?: (p: Player) => number | null,
+) {
   const by: Record<string, Feeling> = {};
   const leaving = sent
     .map((id) => l.players[id])
     .filter((p) => p?.clubId === clubId && p.status === "club")
     .sort((a, b) => quality(b) - quality(a));
   const lines: string[] = [];
+  const grade = (p: Player) => (preview && p.clubId !== clubId ? preview(p) : quality(p));
   const arriving = got
     .map((id) => l.players[id])
     .filter((p) => p?.status === "club")
-    .sort((a, b) => quality(b) - quality(a));
+    .sort((a, b) => (grade(b) ?? 0) - (grade(a) ?? 0));
+  const covered = arriving.every((p) => grade(p) !== null);
   if (!leaving.length && !arriving.length) return { by, lines };
   const [best] = leaving,
     [star] = arriving,
     than = (a: Player | undefined, b: Player | undefined) =>
-      !!a && quality(a) >= rated.good && (b ? quality(b) : 0) < quality(a) - WORSE,
+      covered && !!a && grade(a)! >= rated.good && (b ? grade(b)! : 0) < grade(a)! - WORSE,
     selling = than(best, star),
     // Veterans of a club that has been out of it for years complain about that already.
     news = selling && !outOfIt(l, clubId),

@@ -71,6 +71,7 @@ export function termChoices(
   from: string,
   to: string,
   players: string[],
+  mode: "proposal" | "cpu" = "proposal",
 ): PickTerms[] {
   const season = conditionSeason(l),
     n = l.config.games,
@@ -85,15 +86,30 @@ export function termChoices(
   for (const id of players) {
     const p = l.players[id];
     out.push({ kind: "games", subject: id, target: Math.round(n * 0.7) });
-    if (p.position !== "G")
-      out.push({
-        kind: "points",
-        subject: id,
-        target: Math.max(
-          5,
-          Math.round((n * Math.max(0.15, (quality(p) - scoring.from) / scoring.span)) / 5) * 5,
-        ),
-      });
+    if (p.position === "G") continue;
+    // Suggested terms are visible before any offer. Use recorded production,
+    // never the private quality score. Keep CPU-generated contracts unchanged.
+    const stats = l.stats[id];
+    if (
+      mode === "proposal" &&
+      (!stats ||
+        stats.season !== l.season ||
+        stats.playoffs ||
+        !Number.isSafeInteger(stats.gp) ||
+        stats.gp < 8 ||
+        !Number.isSafeInteger(stats.g) ||
+        !Number.isSafeInteger(stats.a) ||
+        stats.g < 0 ||
+        stats.a < 0)
+    )
+      continue;
+    const rate =
+      mode === "cpu" ? (quality(p) - scoring.from) / scoring.span : points(stats) / stats.gp;
+    out.push({
+      kind: "points",
+      subject: id,
+      target: Math.max(5, Math.round((n * Math.max(0.15, rate)) / 5) * 5),
+    });
   }
   return out;
 }

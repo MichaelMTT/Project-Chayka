@@ -81,7 +81,8 @@ const validDate = (date: string) =>
 function review(l: League, p: Player, viewer: string, current: SeasonLine | undefined) {
   if (current?.season !== l.season || current.playoffs || !observed(current, p.position))
     return null;
-  const saved = l.scouting.views?.[p.id]?.["pro:" + viewer];
+  const views = l.scouting.views?.[p.id];
+  const saved = views?.["pro:public:" + viewer] ?? views?.["pro:" + viewer];
   if (!saved) return null;
   const watched = saved[0],
     counted = saved[1],
