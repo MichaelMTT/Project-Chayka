@@ -96,16 +96,29 @@ const paths: readonly DomesticPath[] = [
 // https://ceskyhokej.cz/player/detail/512
 // https://www.apklh.cz/files/documents/1789455903_2026-2027-herni-rad-a5.pdf#page=34
 // https://www.apklh.cz/files/documents/1780666305_soutezni-a-disciplinarni-rad.pdf#page=9
-const sparta: DomesticPath = {
-  association: "HC Sparta Praha",
-  junior: { league: czechELJ, team: "HC Sparta Praha" },
-  senior: { league: "Extraliga ledniho hokeje", team: "HC Sparta Praha" },
-};
+function czechClub(team: string, senior = team): DomesticPath {
+  return {
+    association: team,
+    junior: { league: czechELJ, team },
+    senior: { league: "Extraliga ledniho hokeje", team: senior },
+  };
+}
+const czechPaths = [
+  czechClub("HC Sparta Praha"),
+  // Federation game histories show junior, senior and junior again in 2026-27.
+  // https://jihocesky.ceskyhokej.cz/player/detail/3516
+  czechClub("HC Kometa Brno"),
+  // https://ceskyhokej.cz/player/detail/567
+  czechClub("BYD Energie Karlovy Vary", "HC Energie Karlovy Vary"),
+  // https://ceskyhokej.cz/player/detail/3378
+  czechClub("HC Litvínov"),
+];
 const supportedSeason = (season: number) =>
   Number.isSafeInteger(season) && season >= 2026 && season < 9999;
 
 export function pathFor(league: string, team: string, season: number): DomesticPath | undefined {
-  if (supportedSeason(season) && league === czechELJ && team === sparta.junior.team) return sparta;
+  if (supportedSeason(season) && league === czechELJ)
+    return czechPaths.find((p) => p.junior.team === team);
   if (supportedSeason(season) && league === swedenU20)
     return paths.find((path) => path.junior.team === team);
 }

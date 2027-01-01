@@ -43,7 +43,7 @@ test("ELJ offers a single simulated first phase and scoutable, unsigned Czech de
   assert.equal(e.teams.length, 16);
   assert.equal(view.people.length, 320);
   assert.equal(new Set(view.people.map((p) => p.id)).size, 320);
-  assert.match(view.rules, /first phase only/);
+  assert.match(view.rules, /six in groups/);
   assert.deepEqual(new Set(view.people.map((p) => p.birth.slice(0, 4))), new Set(["2007", "2008"]));
   assert.deepEqual(open({ ...l, database: {} }), []);
   const results = { ...l, database: { [id]: "results" } },

@@ -1,12 +1,13 @@
 import { addDays, daysBetween } from "./core.mts";
 import { czechClubs } from "./czechELJ.mts";
+import type { League } from "./types.mts";
 
 type Club = Readonly<{ id: string; name: string }>;
 type Pair = [home: number, away: number];
 const key = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 // The 2026–27 first phase assigns one extra home game to the previous season's
-// top eight. The model repeats those allocations without copying fixture dates or pairings.
+// top eight. This starts the simulation when a saved first-phase allocation is unavailable.
 // https://www.czehockey.cz/competition/description/1
 // https://stredocesky.ceskyhokej.cz/data/document/20260615/171458_e8c3_KB-extraliga-junioru.pdf
 // https://www.hokej.cz/mladez-clanek/mladeznicke-resume-medaile-pro-10-klubu-po-dvou-maji-trinec-a-pardubice/5095995?t=-1
@@ -23,7 +24,13 @@ const extraHome = new Set(
   ].map(key),
 );
 
-export function czechDraw(season: number, clubs: readonly Club[]) {
+export function validCzechHomeClubs(value: unknown): value is string[] {
+  if (!Array.isArray(value) || value.length !== 8) return false;
+  const clubs = new Set(value);
+  return clubs.size === 8 && [...clubs].every((club) => czechClubs.includes(club));
+}
+
+export function czechDraw(season: number, clubs: readonly Club[], eljHome?: League["eljHome"]) {
   if (!Number.isSafeInteger(season) || season < 2026 || season >= 9999 || clubs.length !== 16)
     return;
   if (
@@ -34,9 +41,11 @@ export function czechDraw(season: number, clubs: readonly Club[]) {
     return;
   const sorted = [...clubs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const ring = sorted.map((_, i) => i);
-  const ranked = ring.filter((i) => extraHome.has(key(sorted[i].name)));
+  const recorded = eljHome && Object.hasOwn(eljHome, season) ? eljHome[String(season)] : undefined;
+  const preferred = validCzechHomeClubs(recorded) ? new Set(recorded.map(key)) : extraHome;
+  const ranked = ring.filter((i) => preferred.has(key(sorted[i].name)));
   if (ranked.length !== 8) return;
-  const byAdvantage = [...ranked, ...ring.filter((i) => !extraHome.has(key(sorted[i].name)))];
+  const byAdvantage = [...ranked, ...ring.filter((i) => !preferred.has(key(sorted[i].name)))];
   const rotation = Array.from({ length: 15 }, (_, round) => {
     const pairs = Array.from({ length: 8 }, (_, i): Pair => {
       const a = ring[i],
