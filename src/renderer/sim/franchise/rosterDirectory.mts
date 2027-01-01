@@ -1,3 +1,4 @@
+import { czechELJ } from "./czechELJ.mts";
 import { swedenU20 } from "./swedenU20.mts";
 import { collegeProspects } from "./collegePath.mts";
 import { draftEvidence, formerNames } from "./draftEvidence.mts";
@@ -107,7 +108,7 @@ function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: n
     const position = needs[i],
       slot = needs.slice(0, i).filter((x) => x === position).length,
       key = ["depth", e.id, c.id, position, slot].join("/"),
-      span = e.name === swedenU20 ? 3 : junior ? 4 : 12,
+      span = e.name === czechELJ ? 2 : e.name === swedenU20 ? 3 : junior ? 4 : 12,
       cohort = season - ((season + hash(key)) % span),
       id = key + "/" + cohort;
     // Keep established depth identities. For later intakes in nearby
@@ -121,12 +122,12 @@ function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: n
     let seed = hash(id) >>> 0;
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     const pick = (pool: string[]) => pool[Math.floor(random() * pool.length)];
-    const swedish = e.name === swedenU20;
-    const index = swedish ? formation.flatMap((p, j) => (p === position ? [j] : []))[slot] : 0;
+    const stableSlots = e.name === swedenU20 || e.name === czechELJ;
+    const index = stableSlots ? formation.flatMap((p, j) => (p === position ? [j] : []))[slot] : 0;
     let name: string;
     let attempts = 0;
     do {
-      if (swedish) {
+      if (stableSlots) {
         name = depthName(region, hash("name/" + id), index, formation.length) + " (fictional)";
         break;
       }
@@ -142,7 +143,7 @@ function fill(e: Entry, c: BackgroundClub, season: number, regionalDepthFrom?: n
     used.add(name);
     const birth =
       cohort -
-      (e.name === swedenU20 ? 17 : junior ? 16 : 21) +
+      (e.name === czechELJ ? 18 : e.name === swedenU20 ? 17 : junior ? 16 : 21) +
       "-" +
       String(1 + Math.floor(random() * 12)).padStart(2, "0") +
       "-" +
@@ -167,7 +168,13 @@ function complete(e: Entry): Entry {
     ...e,
     kind: "local",
     coverage: "Fictional rosters",
-    field: { name: e.name, id: e.id, clubs, ...(e.name === swedenU20 && { simulatedGames: 44 }) },
+    field: {
+      name: e.name,
+      id: e.id,
+      clubs,
+      ...(e.name === swedenU20 && { simulatedGames: 44 }),
+      ...(e.name === czechELJ && { simulatedGames: 45 }),
+    },
     teams: clubs.map((c) => ({ id: c.id, name: c.name, art: c.name, players: 20 })),
   };
 }
@@ -246,6 +253,7 @@ export function directory(entries: Entry[], l: League): Entry[] {
       )
       .map((x) => plain(formerNames[x.key]) + x.birth),
   );
+  const juniorId = projected.find((e) => e.entry.name === czechELJ)?.entry.id;
   if (l.realCompetitions)
     for (const p of Object.values(l.players)) {
       if (
@@ -257,7 +265,7 @@ export function directory(entries: Entry[], l: League): Entry[] {
         p.minors?.length
       )
         continue;
-      const where = destination(l, p);
+      const where = destination(l, p, juniorId);
       if (
         linked.get(p.id) ||
         !where ||

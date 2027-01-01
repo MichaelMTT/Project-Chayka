@@ -1,3 +1,4 @@
+import { czechELJ, czechClubs } from "./czechELJ.mts";
 import { swedenU20, swedenTeams } from "./swedenU20.mts";
 import { plain } from "./art.mts";
 import type { BackgroundClub, BackgroundLeague } from "./backgroundIndex.mts";
@@ -37,6 +38,7 @@ const lists: Record<string, [string, string]> = {
     "TXT_ECHL",
     "Adirondack Thunder|Allen Americans|Atlanta Gladiators|Bloomington Bison|Cincinnati Cyclones|Florida Everblades|Fort Wayne Komets|Greensboro Gargoyles|Greenville Swamp Rabbits|Idaho Steelheads|Indy Fuel|Jacksonville Icemen|Kalamazoo Wings|Kansas City Mavericks|Maine Mariners|New Mexico Goatheads|Norfolk Admirals|Orlando Solar Bears|Rapid City Rush|Reading Royals|Savannah Ghost Pirates|South Carolina Stingrays|Tahoe Knight Monsters|Toledo Walleye|Trenton Ironhawks|Trois-Rivières Lions|Tulsa Oilers|Wheeling Nailers|Wichita Thunder|Worcester Railers",
   ],
+  [czechELJ]: ["ELJ", czechClubs.join("|")],
   [swedenU20]: ["U20 Nationell", swedenTeams],
   SHL: [
     "elitserien",
