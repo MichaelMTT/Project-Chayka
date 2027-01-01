@@ -50,6 +50,12 @@ export function collegeGrade(l: League, row: CollegeRow) {
     : {
         club: l.user,
         league: "local-d1",
+        ...(row.unsignedId && {
+          collegeModel: {
+            id: "person/" + row.unsignedId,
+            role: row.rights ? ("first round" as const) : ("regular" as const),
+          },
+        }),
         season: l.season,
         career: false,
         name: row.name,
@@ -229,9 +235,6 @@ export function collegeOffer(l: League, row: CollegeRow, t?: Tables) {
   p.growth.push({ season: l.season, overall: overall(p) });
   const league = {
     ...l,
-    worldWatch: l.worldWatch?.filter(
-      (w) => w.league !== "local-d1" || !w.id.startsWith(row.key + "/"),
-    ),
     serial: box.serial,
     players: { ...l.players, [p.id]: p },
   };
@@ -250,12 +253,7 @@ export function signCollege(l: League, row: CollegeRow, t: Tables, salary: numbe
   });
   if (result.reply.answer !== "accept") throw Error(result.reply.text + " Still in college.");
   return {
-    league: {
-      ...result.league,
-      worldWatch: result.league.worldWatch?.filter(
-        (w) => w.league !== "local-d1" || !w.id.startsWith(row.key + "/"),
-      ),
-    },
+    league: result.league,
     id: offer.id,
   };
 }
