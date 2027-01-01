@@ -254,7 +254,7 @@ export function committed(l: League, clubId: string, ahead: number) {
 }
 // Collect lineup coverage in the same pass when pricing a trade. Avoid
 // constructing a separate retained-contract list for every counteroffer.
-function signedPayroll(l: League, clubId: string, ahead: number, signed?: Player[]) {
+export function signedPayroll(l: League, clubId: string, ahead: number, signed?: Player[]) {
   let total = 0;
   for (const id in l.players) {
     const p = l.players[id];
