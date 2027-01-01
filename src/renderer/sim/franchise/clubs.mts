@@ -23,6 +23,7 @@ import { cannotMoveDown, clauseStops, usualClause } from "./clauses.mts";
 import { seasonDates, worth } from "./create.mts";
 import {
   asks,
+  surplus,
   availableForTrade,
   isStar,
   buyOut,
@@ -517,6 +518,67 @@ export function clubsTrade(l: League) {
   if (l.config.nhlRules) deals *= (2.35 * l.clubs.length) / 32;
   let left = Math.floor(deals) + Number(roll(l) < deals % 1);
   for (let i = 0; i < left * 12 && left > 0; i++) if (tryTrade(l)) left--;
+}
+
+/** Exchange depth only when a full book prevents an ordinary emergency signing.
+ * Never commit the GM's assets, a protected pick or an automatic extra cut. */
+export function exchangeDepth(l: League, from: string, fits: (p: Player) => boolean) {
+  if (
+    l.level ||
+    from === l.user ||
+    (!fullBook(l, from) && !reserveListBlock(l, payroll(l, from))) ||
+    l.phase !== "Regular season" ||
+    (l.config.tradeDeadline && l.date >= seasonDates(l.season).deadline)
+  )
+    return false;
+  // In a shortage, consider an established depth piece even if teammates still remember a previous trade. Never immediately flip or return him.
+  const recent = new Set(
+      l.clubs.flatMap((c) =>
+        (c.trades ?? [])
+          .filter((t) => addDays(t.date, 30) > l.date || c.id === from)
+          .flatMap((t) => t.sent),
+      ),
+    ),
+    locked = lockedPicks(l);
+  const depth = (id: string) =>
+    surplus(roster(l, id).filter((p) => available(l, p))).filter(
+      (p) =>
+        !p.promise && !recent.has(p.id) && availableForTrade(l, p) && quality(p) < rated.leading,
+    );
+  const picks = l.picks
+    .filter((p) => p.owner === from && p.round >= 5 && !locked.has(p.id))
+    .sort((a, b) => b.round - a.round || a.year - b.year);
+  for (const p of depth(from).reverse()) {
+    if (fits(p)) continue;
+    for (const { id, trades } of others(l)) {
+      if (id === from || trades?.some((t) => t.sent.includes(p.id)) || clauseStops(l, p, id))
+        continue;
+      for (const q of depth(id).filter(fits)) {
+        if (clauseStops(l, q, from)) continue;
+        for (const pick of [undefined, ...picks]) {
+          const deal: Deal = {
+            id: "d" + (l.serial + 1),
+            date: l.date,
+            clubs: [from, id],
+            players: [[p.id], [q.id]],
+            picks: [pick ? [pick.id] : [], []],
+          };
+          const v = judge(l, deal);
+          if (
+            !v.ok ||
+            v.auto.length ||
+            v.get > v.give * 1.3 ||
+            v.caps.some((x) => x.after.floorShortfall || x.after.space < 0)
+          )
+            continue;
+          l.serial++;
+          swap(l, deal);
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 /** Find a cheaper player at the same position. The receiving club must

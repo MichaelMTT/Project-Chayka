@@ -46,6 +46,7 @@ import {
 } from "./core.mts";
 import { makePicks, makePlayer, makeSchedule, makeStaff, seasonDates, worth } from "./create.mts";
 import {
+  exchangeDepth,
   capTrade,
   clubsBuyOut,
   clubsTrade,
@@ -1140,8 +1141,9 @@ export function upkeep(l: League, clubId: string) {
     if (up) {
       up.status = "club";
       logPlayers(l, up, "Recall", `${up.name} recalled`, clubId);
-    } else if (fullBook(l, clubId) || reserveListBlock(l, payroll(l, clubId))) break;
-    else signSomeone(l, clubId, kind);
+    } else if (fullBook(l, clubId) || reserveListBlock(l, payroll(l, clubId))) {
+      if (!exchangeDepth(l, clubId, (p) => plays(p, kind))) break;
+    } else signSomeone(l, clubId, kind);
   }
   for (let i = 0; i < 12 && payroll(l, clubId).count > l.config.roster; i++) {
     const cut = surplus(ready())
