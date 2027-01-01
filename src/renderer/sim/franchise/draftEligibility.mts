@@ -1,0 +1,76 @@
+import type { League, Player } from "./types.mts";
+import type { ProspectEligibility } from "./prospectRanks.mts";
+import { draftEvidence } from "./draftEvidence.mts";
+import { hash } from "./affiliate.mts";
+import { clubNames } from "./realLeagues.mts";
+
+export const draftYear = (l: League) => l.season + (l.phase === "Free agency" ? 2 : 1);
+// CBA Articles 8.4, 8.10. First eligible if 18 by September 15, inclusive.
+export function firstDraft(birth: string) {
+  if (
+    !/^\d{4}-\d\d-\d\d$/.test(birth) ||
+    !Number.isFinite(Date.parse(birth)) ||
+    new Date(birth).toISOString().slice(0, 10) !== birth
+  )
+    return null;
+  return Number(birth.slice(0, 4)) + 18 + Number(birth.slice(5) > "09-15");
+}
+export const rolling = (l: League) => Object.keys(l.players).some((id) => id.startsWith("cohort-"));
+const na = new Set(["CAN", "USA"]);
+export function destination(l: League, p: Player) {
+  if (p.abroad) return { league: "Abroad", team: p.abroad.team };
+  if (p.worldOrigin?.id === "person/ohl-calce-2009" && l.date < "2026-11-24")
+    return { league: "DEL", team: "Adler Mannheim" };
+  if (p.worldOrigin) return p.worldOrigin;
+  if (!l.realCompetitions || p.real || !(p.status === "pool" || (p.drafted && !p.contract))) return;
+  const league =
+    p.nation === "USA"
+      ? "USHL"
+      : p.nation === "CAN"
+        ? ["OHL", "WHL", "QMJHL"][hash(p.id) % 3]
+        : p.nation === "SWE"
+          ? "HockeyAllsvenskan"
+          : p.nation === "FIN"
+            ? "Mestis"
+            : "Extraliga ledniho hokeje";
+  const teams = clubNames(league);
+  return { league, team: teams[hash("home/" + p.id) % teams.length] };
+}
+export function blockedFromPool(p: Player) {
+  return Boolean(
+    p.status !== "pool" ||
+    p.drafted ||
+    p.clubId ||
+    p.contract ||
+    p.ahlDeal ||
+    p.firstDeal ||
+    p.career.length ||
+    p.minors?.length,
+  );
+}
+export function eligibilityFor(l: League, p: Player, year: number): ProspectEligibility {
+  if (blockedFromPool(p)) return "ineligible";
+  const first = firstDraft(p.birth);
+  if (!first || p.estimatedBirth) return "unknown";
+  if (p.real) {
+    const verified = draftEvidence.find(
+      (x) => p.worldOrigin?.id === "person/" + x.key && x.birth === p.birth && x.name === p.name,
+    );
+    if (!verified || verified.year !== first) return "unknown";
+  }
+  if (year < draftYear(l)) return "ineligible";
+  if (year < first || year > Math.max(first, draftYear(l))) return "watchlist-only";
+  // Our generated CAN/USA cohorts play North American junior hockey. Do not infer
+  // residency from citizenship for imported people.
+  const north = p.real
+    ? draftEvidence.some((x) => x.key === p.worldOrigin?.id.slice(7))
+    : na.has(p.nation);
+  return year - Number(p.birth.slice(0, 4)) >= (north ? 21 : 22) ? "ineligible" : "eligible";
+}
+export function availableAtDraft(l: League, p: Player) {
+  return (
+    p.status === "pool" &&
+    l.phase !== "Free agency" &&
+    eligibilityFor(l, p, l.season + 1) === "eligible"
+  );
+}

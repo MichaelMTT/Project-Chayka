@@ -1,3 +1,4 @@
+import { destination } from "../franchise/draftEligibility.mts";
 import { PlayerTransactions } from "./PlayerTransactions";
 import { CareerWatch } from "../ui/WorldWatch";
 import { playingTeam } from "../franchise/people.mts";
@@ -171,6 +172,7 @@ export function PlayerPage({
   const team = playingTeam(l, p);
   const badge = team ?? club;
   const plays = currentTeam(l, p);
+  const location = destination(l, p);
   const bio: [string, ReactNode][] = [
     ["Born", `${shortDate(p.birth)} ${p.birth.slice(0, 4)}, age ${ageOf(l, p)}`],
     [
@@ -468,11 +470,16 @@ export function PlayerPage({
           <p className="fx-muted" data-origin>
             {p.status === "rights" && p.worldOrigin.league === "NCAA"
               ? "College team"
-              : "Recruited from"}{" "}
-            {p.worldOrigin.team} · {p.worldOrigin.league} · {p.worldOrigin.date} ·
+              : p.status === "pool"
+                ? "Draft prospect"
+                : "Recruited from"}{" "}
+            {location?.team ?? p.worldOrigin.team} · {location?.league ?? p.worldOrigin.league} ·{" "}
+            {p.status === "pool" ? l.date : p.worldOrigin.date} ·
             {p.status === "rights" && p.worldOrigin.league === "NCAA"
               ? "Unsigned prospect"
-              : "Simulated release"}{" "}
+              : p.status === "pool"
+                ? "Unsigned prospect"
+                : "Simulated release"}{" "}
             {p.worldOrigin.line && (
               <>
                 {" "}

@@ -22,9 +22,17 @@ if (!isMainThread) {
   const x = Object.assign(
     {},
     ...(await Promise.all(
-      ["core", "create", "lines", "market", "records", "scouting", "season", "storage"].map(
-        (n) => import(f + n + ".mts"),
-      ),
+      [
+        "core",
+        "cohorts",
+        "create",
+        "lines",
+        "market",
+        "records",
+        "scouting",
+        "season",
+        "storage",
+      ].map((n) => import(f + n + ".mts")),
     )),
   );
   const flag = (n, d) =>
@@ -91,6 +99,7 @@ if (!isMainThread) {
       games: +flag("games", 28),
       seed,
     });
+    l = x.openCohorts(l);
     const rows = [];
     for (let s = 0; s < seasons; s++) {
       const year = l.season,

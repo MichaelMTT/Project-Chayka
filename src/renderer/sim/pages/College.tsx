@@ -141,7 +141,7 @@ export function College({
   const teams = new Map(pool.map((p) => [String(p.school), p.team]));
   const signed = new Set(
     Object.values(l.players)
-      .filter((p) => p.status !== "rights")
+      .filter((p) => p.status !== "rights" && p.status !== "pool")
       .map((p) => p.worldOrigin?.id)
       .filter(Boolean),
   );
@@ -309,7 +309,9 @@ export function College({
                   )}
                 </>
                 <Grade d3={d3} key={"grade" + p.key} l={l} p={p} />
-                {p.unsignedId ? (
+                {linked?.status === "pool" ? (
+                  <p>Draft prospect · not available for free agency.</p>
+                ) : p.unsignedId ? (
                   <Offer key={p.key} l={l} p={p} />
                 ) : (
                   <p>Signing unavailable · eligibility or active rights unconfirmed.</p>

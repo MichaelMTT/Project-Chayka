@@ -1,3 +1,4 @@
+import { availableAtDraft } from "./draftEligibility.mts";
 import { group } from "./core.mts";
 import type { League, Player } from "./types.mts";
 
@@ -28,7 +29,7 @@ const mean = (list: Player[]) =>
 /** The class of the next draft, with those already taken in it */
 export const classOf = (l: League) =>
   Object.values(l.players).filter(
-    (p) => p.status === "pool" || (p.status === "rights" && p.drafted?.year === l.season + 1),
+    (p) => availableAtDraft(l, p) || (p.status === "rights" && p.drafted?.year === l.season + 1),
   );
 /** The numbers behind the words. They are true ratings, so pages show only the words. */
 export function classNumbers(l: League) {

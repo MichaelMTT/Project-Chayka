@@ -1,3 +1,4 @@
+import { destination } from "./draftEligibility.mts";
 import type { League, Player, WorldLine } from "./types.mts";
 import { leagueOf, leagueOfTeam, teamOf } from "./world.mts";
 
@@ -15,14 +16,15 @@ export type Numbers = {
 };
 /** What a prospect has done on the ice. It comes from results only, never from ratings. */
 export function numbersOf(l: League, p: Player): Numbers {
-  const name = l.realCompetitions ? "" : leagueOf(p).name,
+  const home = destination(l, p);
+  const name = home?.league ?? (l.realCompetitions ? "" : leagueOf(p).name),
     line = l.world?.stats[p.id],
     season = l.world?.season ?? l.season;
   const filed = [...(p.world ?? [])].reverse();
   return {
     league: name,
     short: name.replace(/ (Junior League|Association)$/, ""),
-    team: l.realCompetitions ? "" : teamOf(p),
+    team: home?.team ?? (l.realCompetitions ? "" : teamOf(p)),
     now: line?.gp ? line : null,
     before: filed.find((x) => x.season < season && leagueOfTeam(x.team)) ?? null,
     juniors: filed.find((x) => x.season === season && !leagueOfTeam(x.team)) ?? null,

@@ -1,3 +1,4 @@
+import { proTarget } from "./worldWatch.mts";
 import { worldGrade } from "./worldGrade.mts";
 import { artRows, plain, type Tables } from "./art.mts";
 import { confirmed, type CollegeRow } from "./college.mts";
@@ -32,20 +33,31 @@ export function collegeGrade(l: League, row: CollegeRow) {
     row.position,
     ageOn(row.birth, "2026-12-31"),
     undefined,
-    row.unsignedId ? "first round" : "regular",
+    row.rights && row.unsignedId ? "first round" : "regular",
   );
   if (!model) return;
-  const target: Follow = {
-    club: l.user,
-    league: "local-d1",
-    season: l.season,
-    career: false,
-    name: row.name,
-    team: String(row.school),
-    position: row.position,
-    birth: row.birth,
-    id: row.key + "/" + row.school + "/" + row.position,
-  };
+  const linked =
+    row.unsignedId && !row.rights
+      ? Object.values(l.players).find(
+          (p) =>
+            p.worldOrigin?.id === "person/" + row.unsignedId &&
+            p.name === row.name &&
+            p.birth === row.birth,
+        )
+      : undefined;
+  const target: Follow = linked
+    ? proTarget(l, linked)
+    : {
+        club: l.user,
+        league: "local-d1",
+        season: l.season,
+        career: false,
+        name: row.name,
+        team: String(row.school),
+        position: row.position,
+        birth: row.birth,
+        id: row.key + "/" + row.school + "/" + row.position,
+      };
   const report = findWatch(l, target);
   return {
     target,

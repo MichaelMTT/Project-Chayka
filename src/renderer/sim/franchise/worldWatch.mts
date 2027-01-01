@@ -119,10 +119,11 @@ export function updateWatch(
   return { ...l, worldWatch: [...rest, next] };
 }
 // One of the scout's four daily visits. No extra ratings, development or player records.
-export function visitWorld(l: League, s: Staff) {
+export function visitWorld(l: League, s: Staff, observe?: (p: Player, s: Staff) => void) {
   if (!l.worldWatch?.length || !scoutsFor(l).some((a) => a.id === s.id)) return false;
   const w = l.worldWatch.find((r) => r.scout === s.id && activeWatch(l, r) && !r.completed);
   if (!w || w.last === l.date) return false;
+  if (w.career && l.players[w.id]?.status === "pool") observe?.(l.players[w.id], s);
   const next = { ...w, visits: (w.visits ?? 0) + 1, last: l.date, author: s.name };
   if (next.visits >= 3) {
     next.completed = l.date;

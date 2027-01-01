@@ -1,3 +1,4 @@
+import { draftEvidence } from "./draftEvidence.mts";
 // Magisterial API, 2026–27 men’s hockey, retrieved 2026-12-31. https://magisterial.ai/docs
 // Whitelisted listing fields only. No media, rights, birth dates or third-party enrichment.
 import { openingCollege, type CollegeRow } from "./college.mts";
@@ -27,6 +28,17 @@ function unpack(raw: string, d1: boolean): CollegeRow[] {
               (x.position === position || (x.position === "C" && position === "F")),
           )
         : undefined;
+      const verifiedProspect = d1
+        ? draftEvidence.find(
+            (x) =>
+              x.league === "NCAA" &&
+              x.school === school &&
+              x.listedPosition === position &&
+              x.key === "magisterial:player:" + id &&
+              x.name === name &&
+              x.team === team,
+          )
+        : undefined;
       return {
         key: "magisterial:player:" + id,
         school,
@@ -39,8 +51,8 @@ function unpack(raw: string, d1: boolean): CollegeRow[] {
         assists,
         saves,
         against,
-        unsignedId: pick?.unsignedId,
-        birth: pick?.birth,
+        unsignedId: pick?.unsignedId ?? verifiedProspect?.key,
+        birth: pick?.birth ?? verifiedProspect?.birth,
         rights: pick?.rights ?? null,
       };
     })

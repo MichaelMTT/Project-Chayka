@@ -1,3 +1,4 @@
+import { afterDraft, carryReports, nextIntake } from "./cohorts.mts";
 import { championNames } from "./engraving.mts";
 import { beforeRecords } from "./recordBook.mts";
 import { reviewClubs } from "./clubDirection.mts";
@@ -39,15 +40,7 @@ import {
   quality,
   promise,
 } from "./core.mts";
-import {
-  makeClass,
-  makePicks,
-  makePlayer,
-  makeSchedule,
-  makeStaff,
-  seasonDates,
-  worth,
-} from "./create.mts";
+import { makePicks, makePlayer, makeSchedule, makeStaff, seasonDates, worth } from "./create.mts";
 import {
   capTrade,
   clubsBuyOut,
@@ -120,7 +113,7 @@ import { openSeries, playSeries, scheduleSeries } from "./series.mts";
 export { homeIce } from "./series.mts";
 import { settleLeaders } from "./leaders.mts";
 import { writeMocks } from "./mocks.mts";
-import { onClock, openDraft, prospects, runDraft, scoutDay } from "./scouting.mts";
+import { onClock, openDraft, runDraft, scoutDay } from "./scouting.mts";
 import { staffCamp, staffDay, staffYears } from "./staffMarket.mts";
 import { fileSeason, honour, keepNumbers, seasonLeaders } from "./legacy.mts";
 import { keepTotals } from "./totals.mts";
@@ -820,15 +813,11 @@ function openMarket(l: League) {
       delete p.ahlDeal;
       p.status = "free";
     }
-  for (const p of prospects(l)) {
-    p.status = "free";
-    delete l.scouting.knowledge[p.id];
-    if (l.scouting.views) delete l.scouting.views[p.id];
-  }
+  afterDraft(l);
   settlePicks(l);
   l.draft = null;
   clubsBuyOut(l);
-  l.scouting.list = [];
+
   l.picks = l.picks.filter((k) => k.year > l.season + 1);
   // Issue the next class when the draft closes, before summer offers use those assets.
   if (l.config.draftHorizon) {
@@ -923,11 +912,10 @@ function openCamp(l: League, handoff?: (l: League) => void) {
   keepPeaks(l, notes);
   handoff?.(l);
   if (!l.config.draftHorizon) l.picks.push(...makePicks(l, l.season + 3));
-  l.scouting.knowledge = {};
-  delete l.scouting.views;
+  carryReports(l);
   delete l.scouting.mocks;
   pruneDraftViews(l);
-  makeClass(l, l.season);
+  nextIntake(l);
   const view = classView(l);
   if (view) tell(l, "Scouting", `The ${l.season + 1} draft class`, classText(view));
   l.schedule = makeSchedule(

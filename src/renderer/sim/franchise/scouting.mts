@@ -1,3 +1,4 @@
+import { availableAtDraft } from "./draftEligibility.mts";
 import { visitWorld } from "./worldWatch.mts";
 import { clubBoard, draftPriorities, needs, spotOf, type Need } from "./draftRoom.mts";
 import { settleConditions } from "./conditions.mts";
@@ -108,7 +109,8 @@ export function report(l: League, p: Player): Report {
     watched ? combineViews(l, views!, watched, known, Math.round(known) >= TELLS) : baseline(l, p),
   );
 }
-export const prospects = (l: League) => Object.values(l.players).filter((p) => p.status === "pool");
+export const prospects = (l: League) =>
+  Object.values(l.players).filter((p) => availableAtDraft(l, p));
 /** The prospects an assignment covers: everyone, the shortlist or one nation */
 export const covered = (l: League, where: string, pool = prospects(l)) =>
   where === "Shortlist"
@@ -121,7 +123,7 @@ function secondOpinionTarget(l: League, scoutId: string) {
   return l.scouting.list
     .map((id) => l.players[id])
     .find((p) => {
-      if (p?.status !== "pool") return false;
+      if (!p || !availableAtDraft(l, p)) return false;
       const views = l.scouting.views?.[p.id];
       return views && !Object.hasOwn(views, scoutId) && Object.keys(views).length === 1;
     });
@@ -182,11 +184,6 @@ export function scoutSecondOpinions(l: League) {
 
 export function scoutDay(l: League) {
   const pool = prospects(l);
-  if (!pool.length) {
-    if (l.worldWatch?.length)
-      for (const s of l.staff) if (s.role === "Scout" && s.clubId === l.user) visitWorld(l, s);
-    return;
-  }
   const legacy = legacyClass(l);
   const open = (p: Player) => (l.scouting.knowledge[p.id] ?? 0) < DONE;
   const due = (p: Player) => {
@@ -197,8 +194,15 @@ export function scoutDay(l: League) {
     const k = l.scouting.knowledge[p.id] ?? 0;
     const coverage = clamp(k + (s.rating / 70) * 7 * (1 - k / 130), 0, 100);
     l.scouting.knowledge[p.id] = coverage;
-    if (!legacy) watch(l, p, s.id, skillOf(l, s, [viewing(p)]), coverage);
+    if (!legacy || p.worldOrigin || p.id.startsWith("cohort-"))
+      watch(l, p, s.id, skillOf(l, s, [viewing(p)]), coverage);
   };
+  if (!pool.length) {
+    if (l.worldWatch?.length)
+      for (const s of l.staff)
+        if (s.role === "Scout" && s.clubId === l.user) visitWorld(l, s, visit);
+    return;
+  }
   for (const s of l.staff.filter((x) => x.role === "Scout" && x.clubId === l.user)) {
     const where = l.scouting.assigned[s.id] ?? "Everywhere";
     const assigned = covered(l, where, pool);
@@ -220,7 +224,7 @@ export function scoutDay(l: League) {
         : null;
     const priority =
       recent && !recent.some((v) => v.date === l.date) ? secondOpinionTarget(l, s.id) : undefined;
-    const reserved = visitWorld(l, s);
+    const reserved = visitWorld(l, s, visit);
     for (let i = 0; i < (reserved ? 3 : 4); i++) {
       if (!legacy && !list.length) {
         list = pool.filter(open);
@@ -264,20 +268,29 @@ export function shortlist(l: League, playerId: string): League {
 }
 /** The shortlist in the user's own order, without prospects who are already drafted */
 export const listed = (l: League) =>
-  l.scouting.list.filter((id) => l.players[id]?.status === "pool");
+  l.scouting.list.filter((id) => l.players[id] && availableAtDraft(l, l.players[id]));
+// Only reorder current-year slots. Preserve future and watch-only selections.
+function reorder(l: League, ids: string[]) {
+  const visible = new Set(ids);
+  let next = 0;
+  const list = l.scouting.list
+    .filter((id) => l.players[id]?.status === "pool")
+    .map((id) => (visible.has(id) ? ids[next++] : id));
+  return { ...l, scouting: { ...l.scouting, list } };
+}
 /** Puts a prospect at a place on the user's list. 0 is the first. */
 export function rankListed(l: League, playerId: string, place: number): League {
   const list = listed(l);
   if (!list.includes(playerId)) throw Error("That prospect is not on your shortlist.");
   const rest = list.filter((id) => id !== playerId);
   rest.splice(clamp(place, 0, rest.length), 0, playerId);
-  return { ...l, scouting: { ...l.scouting, list: rest } };
+  return reorder(l, rest);
 }
 /** Puts the user's list in the order of the scouts. */
 export function sortListed(l: League): League {
   const rank = new Map(listed(l).map((id) => [id, report(l, l.players[id]).rank]));
   const list = [...rank.keys()].sort((a, b) => rank.get(b)! - rank.get(a)! || evenly(a, b));
-  return { ...l, scouting: { ...l.scouting, list } };
+  return reorder(l, list);
 }
 export const compareLimit = 4;
 /** Which range lies wholly above all the others, or -1. Overlapping ranges say nothing yet. */
@@ -428,7 +441,8 @@ export function nextPick(l: League): League {
 export function draftPlayer(l: League, playerId: string): League {
   const t = onClock(l);
   if (!t || t.clubId !== l.user) throw Error("You are not on the clock.");
-  if (l.players[playerId]?.status !== "pool") throw Error("That player is already taken.");
+  if (!l.players[playerId] || !availableAtDraft(l, l.players[playerId]))
+    throw Error("That player is already taken.");
   const n = structuredClone(l);
   take(n, t, n.players[playerId]);
   tell(
