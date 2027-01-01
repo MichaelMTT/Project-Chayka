@@ -397,7 +397,7 @@ export function lastCall(l: League): string {
   const shown =
     names.slice(0, 4).join(", ") + (names.length > 4 ? ` and ${names.length - 4} more` : "");
   return names.length
-    ? `Camp opens tomorrow. You lose the rights to anyone unsigned: ${shown}.`
+    ? `Camp opens tomorrow. Re-sign your restricted free agents in Contracts & Cap → RFAs today: ${shown}. Choose Advance → One day to give up rights to any of these players still unsigned.`
     : "";
 }
 // An optional award cannot consume the money needed to dress the rest of

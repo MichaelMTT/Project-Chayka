@@ -220,7 +220,7 @@ test("an unsigned draft pick stays a draft pick after camp, until the age of 22"
 
 const quiet = { info: { id: "none", name: "None" } };
 test("a long simulation stops for an offer sheet, and on the last day before camp", async () => {
-  const { x, l, foe, mine } = await summer();
+  const { x, l, foe, mine, theirs } = await summer();
   l.affiliate.schedule = [];
   // Camp looks at last season's table.
   l.history = [{ year: l.season, awards: [], standings: l.clubs.map((c) => ({ clubId: c.id })) }];
@@ -229,7 +229,17 @@ test("a long simulation stops for an offer sheet, and on the last day before cam
   const eve = x.addDays(x.summerDates(l.season).camp, -1);
   const { league: n, note } = await x.advance(l, quiet, "phase");
   assert.equal(n.date, eve);
-  assert.match(note, /You lose the rights to anyone unsigned/);
+  assert.match(note, /Contracts & Cap → RFAs/);
+  assert.match(note, /Advance → One day/);
+  const { managedAdvance } = await import(f + "managedAdvance.mts");
+  const stopped = await managedAdvance(n, quiet, "week");
+  assert.equal(stopped.league.date, eve);
+  assert.equal(stopped.note, x.lastCall(n));
+  assert.ok(!stopped.note.includes(theirs.name));
+  const next = await managedAdvance(n, quiet, "day");
+  assert.equal(next.league.date, x.summerDates(n.season).camp);
+  assert.notEqual(next.league.players[mine.id].clubId, n.user);
+  assert.equal(x.lastCall(next.league), "");
   assert.ok(note.includes(mine.name), note);
   // The next step goes on.
   assert.equal((await x.advance(n, quiet, "phase")).league.phase, "Training camp");
