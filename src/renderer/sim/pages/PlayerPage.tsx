@@ -51,6 +51,7 @@ import {
   back,
   keep,
   markExtensionReviewed,
+  nextExtension,
   openClub,
   openPage,
   openWorld,
@@ -165,7 +166,7 @@ export function PlayerPage({
   const at = queue.indexOf(p.id);
   const reviewed = useFranchise((s) => s.reviewedExtensions);
   const before = l.players[queue[at - 1]];
-  const nextId = queue.slice(at + 1).find((id) => !reviewed?.has(id));
+  const nextId = working ? nextExtension(l, queue.slice(at + 1), reviewed) : undefined;
   const after = nextId ? l.players[nextId] : undefined;
   const [expandedLine, expandLine] = useState("");
   const lines = [

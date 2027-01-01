@@ -29,13 +29,21 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
   }
   await load();
   const { x } = await require("../fixtures/shortBracket.cjs")();
-  const l = x.createLeague({
-    ...x.defaultConfig(),
-    clubs: 16,
-    playoffClubs: 8,
-    games: 60,
-    seed: 5,
-  });
+  const { addDays } = await import("../../src/renderer/sim/franchise/core.mts");
+  const { sendDown } = await import("../../src/renderer/sim/franchise/market.mts");
+  const l = sendDown(
+    x.createLeague({
+      ...x.defaultConfig(),
+      clubs: 16,
+      playoffClubs: 8,
+      games: 60,
+      seed: 5,
+    }),
+    "p5",
+  ); // Leave room for a signing on the market.
+  l.players.p17.request = { date: l.date, reason: "Wants a trade" };
+  const unavailable = Object.values(l.players).find((p) => p.status === "free");
+  l.talks[unavailable.id] = { until: addDays(l.date, 7), rounds: 1, patience: 0, on: l.date };
   let goalies = 0;
   for (const p of Object.values(l.players)) {
     if (p.clubId !== l.user || !p.contract) continue;
@@ -182,6 +190,50 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
   assert.ok(result.empty);
   assert.ok(result.opened && result.focusReturned && result.visible);
   assert.ok(result.focusAfterNext && result.end && result.canRevisit && result.reset);
+  await run(`
+    const filter=document.querySelector("main .fx-actions select");
+    filter.value="D";filter.dispatchEvent(new Event("change",{bubbles:true}));
+    const sheet=()=>document.querySelector(".fx-sheet[aria-label=Extensions]");
+    await until(sheet);
+    if(!sheet().querySelector("th:first-child[aria-sort=ascending]"))
+      sheet().querySelector("th button").click();
+    const row=id=>sheet().querySelector('tr[data-row="'+id+'"]');
+    const talk=id=>row(id).querySelector("td:last-child button");
+    const sign=async id=>{
+      talk(id).focus();talk(id).click();
+      await press("Send offer");
+      await until(()=>!row(id));
+      if(button("Continue")) await press("Continue");
+    };
+    // p17 is between these two, but his trade request rules out a renewal.
+    await until(()=>row("p33")?.nextElementSibling===row("p17")&&row("p17")?.nextElementSibling===row("p15"));
+    const next=row("p15").querySelector(".fx-name").innerText;
+    await sign("p33");
+    await until(()=>button("Next unreviewed: "+next));
+    await press("Back");
+    await until(()=>row("p15").contains(document.activeElement));
+    await sign("p15");
+    await press("Back");
+    await until(()=>row("p17").contains(document.activeElement));
+
+    await press("Free Agents & Waivers");await press("All free agents");
+    const market=()=>document.querySelector('.fx-sheet[aria-label="Free agents"]');
+    const willing=document.querySelector("button[data-key=talk]");
+    willing.click();await wait(150);
+    market().querySelector("th button").click();await wait(150);
+    const rows=market().querySelectorAll("tbody tr");
+    const from=rows[29].querySelector("td:last-child button"),following=rows[30];
+    from.scrollIntoView({block:"center"});from.focus();
+    const top=market().scrollTop;
+    from.click();await press("Send offer");
+    await until(()=>!from.isConnected);
+    if(button("Continue")) await press("Continue");
+    await press("Back");
+    await until(()=>following.contains(document.activeElement)&&following.hasAttribute("data-lit"));
+    if(!top||market().scrollTop!==top||willing.ariaPressed!=="true"||
+       !market().querySelector("th:first-child[aria-sort=ascending]"))
+      throw Error("Lost market filters, sort or scroll after signing");
+  `);
   assert.deepEqual(errors, []);
 }
 
