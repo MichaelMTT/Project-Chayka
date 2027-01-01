@@ -452,6 +452,32 @@ function games(l: League, since: string, turnOn: (d: string) => Turn, add: (d: D
     .filter((g) => g.result && g.date <= l.date)
     .sort((a, b) => (a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? -1 : 1));
   for (const g of played) {
+    const debut = g.result!.debut;
+    if (debut && g.date >= since) {
+      const p = l.players[debut.playerId];
+      if (p && debut.seconds >= 60 && debut.points >= 2 && [g.home, g.away].includes(debut.clubId))
+        add({
+          id: "debut-" + g.id,
+          who: office,
+          clubs: [debut.clubId],
+          date: g.date,
+          weight: 9,
+          playerId: p.id,
+          about: { kind: "player", id: p.id, label: p.name },
+          text:
+            "Prospect Watch: " +
+            p.name +
+            " put up " +
+            debut.points +
+            " points in " +
+            Math.floor(debut.seconds / 60) +
+            ":" +
+            String(debut.seconds % 60).padStart(2, "0") +
+            " for " +
+            clubOf(l, debut.clubId).short +
+            " in his league debut at 18.",
+        });
+    }
     const [home, away] = g.result!.score;
     if (home === away && !g.series) {
       runs.delete(g.home);

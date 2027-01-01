@@ -5,7 +5,7 @@ import {
   type MatchSetup,
   type StatLine,
 } from "../engine/contract.mts";
-import { clubOf } from "./core.mts";
+import { ageOn, clubOf } from "./core.mts";
 import { hasTies, outcome, pointsOf } from "./eras.mts";
 import { recordInjury } from "./injuries.mts";
 import { rememberIce } from "./iceTime.mts";
@@ -136,6 +136,69 @@ export function goaliesOfRecord(r: MatchReport, setup?: MatchSetup): [string, st
   }
   return now;
 }
+// A documented first game, never inferred from current roster membership or
+// background GP. Limit the public item to one standout per regular game.
+function debutWatch(l: League, game: Game, r: MatchReport) {
+  if (!game.result || game.series || l.level || r.engine.preview) return;
+  const debut = Object.entries(r.final.players)
+    .flatMap(([id, s]) => {
+      if (!(s.toi >= 60) || s.g + s.a < 2) return [];
+      const p = l.players[id];
+      if (
+        !p ||
+        p.estimatedBirth ||
+        p.position === "G" ||
+        !p.clubId ||
+        ![game.home, game.away].includes(p.clubId) ||
+        !p.contract ||
+        p.drafted?.year !== l.season ||
+        ageOn(p.birth, game.date) !== 18 ||
+        l.stats[id]?.gp ||
+        p.career.some((line) => line.gp)
+      )
+        return [];
+      const points = game.result!.goals.filter(
+        (g) => g.clubId === p.clubId && (g.player === id || g.assists.includes(id)),
+      ).length;
+      return points === s.g + s.a
+        ? [{ playerId: id, clubId: p.clubId, seconds: s.toi, points }]
+        : [];
+    })
+    .sort((a, b) => b.points - a.points || a.playerId.localeCompare(b.playerId))[0];
+  if (!debut) return;
+  game.result.debut = debut;
+  const p = l.players[debut.playerId];
+  // A follow-up for a scout already covering this player and nation. No
+  // automatic visit, extra confidence, or private projection in Social.
+  if (
+    !l.staff.some((s) => {
+      const view = l.scouting.views?.[p.id]?.[s.id];
+      return (
+        s.clubId === l.user &&
+        s.role === "Scout" &&
+        l.scouting.assigned[s.id] === p.nation &&
+        view &&
+        view[0] <= game.date &&
+        view[5] > 0 &&
+        view[7] > 0
+      );
+    })
+  )
+    return;
+  const latest = Math.max(l.serial, l.news[0]?.id ?? 0);
+  l.news.unshift({
+    id: (Math.floor(latest * 256) + 1) / 256,
+    date: game.date,
+    kind: "Scouting",
+    playerId: p.id,
+    title: "Prospect Watch: " + p.name + " breaks through at 18",
+    body:
+      "Our " +
+      p.nation +
+      " scout has a report on file. Check how he handles tougher matchups over the next few games before revising his projection.",
+  });
+  l.news.length = Math.min(l.news.length, 250);
+}
 /** Files a finished game: result, season statistics and injuries. */
 export function fileGame(
   l: League,
@@ -171,6 +234,7 @@ export function fileGame(
         assists: e.assists ?? [],
       })),
   };
+  if (!exhibitionStats) debutWatch(l, game, r);
   const book = exhibitionStats ?? (game.series ? l.playoffStats : l.stats);
   if (!exhibitionStats && [game.home, game.away].includes(l.user)) rememberIce(l, r.final.players);
   for (const [id, s] of Object.entries(r.final.players)) {
