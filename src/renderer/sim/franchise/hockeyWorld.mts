@@ -1,3 +1,4 @@
+import { swedenField, swedenU20 } from "./swedenU20.mts";
 import { recordedLine } from "./appearances.mts";
 import { affiliateView } from "./affiliate.mts";
 import { alpine } from "./abroad.mts";
@@ -8,8 +9,8 @@ import {
   type BackgroundLeague,
   type BackgroundSource,
 } from "./backgroundIndex.mts";
-import { backgroundSeason } from "./backgroundRounds.mts";
-import { addDays, ageOf, ageOn, clubName, daysBetween } from "./core.mts";
+import { backgroundCalendar, backgroundSeason } from "./backgroundRounds.mts";
+import { ageOf, ageOn, clubName } from "./core.mts";
 import { loaded } from "./database.mts";
 import { cupNations, cupTable } from "./cup.mts";
 import { markKey, missingLeagueId, missingLeagues, verifiedLeagues } from "./realLeagues.mts";
@@ -132,6 +133,7 @@ const about: Record<string, About> = {
   QMJHL: ["Junior", "CAN", "Major junior"],
   USHL: ["Junior", "USA", "Tier 1 junior"],
   NCAA: ["College", "USA", "Division I"],
+  [swedenU20]: ["Junior", "SWE", "U20 Nationell"],
   SHL: ["Professional", "SWE", "Top division"],
   HockeyAllsvenskan: ["Professional", "SWE", "Second division"],
   Liiga: ["Professional", "FIN", "Top division"],
@@ -269,7 +271,9 @@ function fields(l: Chooser, { tables, sports }: WorldData): BackgroundLeague[] {
   if (!tables) return [];
   if (l.realCompetitions && l.unofficialLeagues) {
     const list = unofficialIndex(tables).leagues;
-    return sports && sports.edition === l.sportsEdition ? [...list, ...sports.fields] : list;
+    return sports && sports.edition === l.sportsEdition
+      ? [...list, ...sports.fields.map(swedenField)]
+      : list;
   }
   const { leagues } = registry(tables, l.realCompetitions);
   return l.realCompetitions ? verifiedLeagues(leagues) : leagues;
@@ -392,21 +396,15 @@ export function backgroundFixtures(
   league: BackgroundLeague,
 ): Fixture[] | null {
   const bare = { ...league, clubs: league.clubs.map((c) => ({ ...c, players: [] })) };
-  const { games } = backgroundSeason({ ...l, date: l.season + "-10-01" }, bare);
-  const ring: (string | undefined)[] = bare.clubs
-    .map((c) => c.id)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const size = ring.length;
-  if (!games || size < 2) return [];
-  if (size % 2) ring.push(undefined);
-  const rounds = games + (size % 2 ? games / (size - 1) : 0);
-  const start = l.season + "-10-07",
-    span = daysBetween(start, l.season + 1 + "-03-28");
+  const { games, dates, draw } = backgroundCalendar(l.season, bare);
+  const ids = bare.clubs.map((c) => c.id).sort();
+  if (!games || ids.length < 2) return [];
+  const ring: (string | undefined)[] = [...ids];
+  if (ring.length % 2) ring.push(undefined);
   const out: Fixture[] = [];
   let before = new Map<string, WorldStanding>(),
     last = "";
-  for (let round = 0; round < rounds; round++) {
-    const date = addDays(start, rounds > 1 ? Math.floor((span * round) / (rounds - 1)) : 0);
+  for (const [round, date] of dates.entries()) {
     if (date === last) return null;
     last = date;
     const done = date <= l.date;
@@ -415,11 +413,12 @@ export function backgroundFixtures(
       : before;
     const gain = (id: string, k: "gp" | "gf" | "ga" | "otl") =>
       now.get(id)![k] - (before.get(id)?.[k] ?? 0);
-    for (let i = 0; i < ring.length / 2; i++) {
-      const a = ring[i],
-        b = ring[ring.length - 1 - i];
+    const pairs = draw?.pairs(round);
+    for (let i = 0; i < (pairs?.length ?? ring.length / 2); i++) {
+      const a = pairs ? ids[pairs[i][0]] : ring[i],
+        b = pairs ? ids[pairs[i][1]] : ring[ring.length - 1 - i];
       if (!a || !b) continue;
-      const [home, away] = round % 2 === 0 ? [a, b] : [b, a];
+      const [home, away] = pairs || round % 2 === 0 ? [a, b] : [b, a];
       const game: Fixture = { id: [league.id, round, i].join("/"), date, home, away };
       if (done) {
         const score: [number, number] = [gain(home, "gf"), gain(home, "ga")];
@@ -499,7 +498,12 @@ function localView(l: League, field: BackgroundLeague, season: number): SeasonVi
       (n, c) => n + c.players.filter((p) => eligibility(field.name, p.birth, season).hold).length,
       0,
     ),
-    rules: twoPoints,
+    rules:
+      field.name === swedenU20
+        ? "Simulated regular season, September 3 to February 27. Norra and Södra each have 12 clubs and 44 games per club. " +
+          twoPoints +
+          ". No postseason is modeled"
+        : twoPoints,
     // The folder only knows today's rosters, so nobody is put on a team of an earlier season.
     people: now
       ? clubs.flatMap((c) =>

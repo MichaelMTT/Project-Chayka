@@ -1,6 +1,7 @@
 import { eligibility } from "./worldEligibility.mts";
 import { hash } from "./affiliate.mts";
 import { addDays, between, daysBetween, pick, roll } from "./core.mts";
+import { swedenGroup, swedenU20 } from "./swedenU20.mts";
 import type { League, Position, WorldLine } from "./types.mts";
 import type { WorldStanding } from "./world.mts";
 
@@ -8,6 +9,14 @@ type Club = {
   id: string;
   name: string;
   players: readonly { id: string; position: Position; birth?: string }[];
+};
+type Draw = { dates: string[]; pairs: (round: number) => [number, number][] };
+type Field = {
+  name?: string;
+  simulatedGames?: number;
+  id: string;
+  clubs: readonly Club[];
+  draw?: Draw;
 };
 type Side = {
   overage: Set<WorldLine>;
@@ -83,16 +92,60 @@ export function roundDates(season: number, n: number, games: number) {
     addDays(start, Math.floor((span * r) / Math.max(1, rounds - 1))),
   );
 }
+export const firstSwedenRound = (season: number) => season + "-09-03";
+
+/** The Swedish regular season repeats the two independent group rotations. */
+function swedenDraw(season: number, clubs: readonly Club[]): Draw | undefined {
+  const sorted = [...clubs].sort(byId);
+  if (new Set(sorted.map((club) => club.id)).size !== 24 || sorted.length !== 24) return;
+  const north: number[] = [],
+    south: number[] = [];
+  for (const [index, club] of sorted.entries()) {
+    const group = swedenGroup(club.name);
+    if (!group) return;
+    (group === "Norra" ? north : south).push(index);
+  }
+  if (north.length !== 12 || south.length !== 12) return;
+
+  const rotation = Array.from({ length: 11 }, (_, round) =>
+    [north, south].flatMap((ring) => {
+      const pairs = Array.from({ length: 6 }, (_, i): [number, number] => {
+        const a = ring[i],
+          b = ring[ring.length - 1 - i];
+        return round % 2 ? [b, a] : [a, b];
+      });
+      ring.splice(1, 0, ring.pop()!);
+      return pairs;
+    }),
+  );
+  const start = firstSwedenRound(season),
+    span = daysBetween(start, season + 1 + "-02-27");
+  return {
+    dates: Array.from({ length: 44 }, (_, round) =>
+      addDays(start, Math.floor((span * round) / 43)),
+    ),
+    pairs: (round) => {
+      const pairs = rotation[round % rotation.length];
+      return Math.floor(round / rotation.length) % 2 ? pairs.map(([a, b]) => [b, a]) : pairs;
+    },
+  };
+}
+
+export function backgroundCalendar(season: number, league: Field) {
+  if (league.name === swedenU20) {
+    const draw = swedenDraw(season, league.clubs);
+    return { games: draw?.dates.length ?? 0, dates: draw?.dates ?? [], draw };
+  }
+  const n = league.clubs.length,
+    games = league.simulatedGames ?? Math.max(0, 2 * (n - 1));
+  const draw = league.draw;
+  return { games, dates: draw?.dates ?? roundDates(season, n, games), draw };
+}
+
 /** Rebuild only the selected competition through the career date. No player ratings or save state. */
 export function backgroundSeason(
   l: Pick<League, "season" | "date" | "config">,
-  league: {
-    name?: string;
-    simulatedGames?: number;
-    id: string;
-    clubs: readonly Club[];
-    draw?: { dates: string[]; pairs: (round: number) => [number, number][] };
-  },
+  league: Field,
   onlyToday = false,
 ): { games: number; table: WorldStanding[]; stats: Map<string, WorldLine> } {
   const stats = new Map<string, WorldLine>();
@@ -123,12 +176,11 @@ export function backgroundSeason(
     }
     return { row, skaters, goalies, overage };
   });
-  const games = league.simulatedGames ?? Math.max(0, 2 * (sides.length - 1));
+  const { games, dates, draw } = backgroundCalendar(l.season, league);
   // Fix one club, rotate the rest, then repeat with venues reversed. Odd fields rotate a bye.
   const ring: (Side | undefined)[] = [...sides];
   if (ring.length % 2) ring.push(undefined);
 
-  const dates = league.draw?.dates ?? roundDates(l.season, sides.length, games);
   for (const [round, date] of dates.entries()) {
     if (date > l.date) break;
     if (onlyToday && date !== l.date) {
@@ -136,7 +188,7 @@ export function backgroundSeason(
       continue;
     }
     // Optional draws index the same ID-sorted field and provide the home side first.
-    const pairs = league.draw?.pairs(round);
+    const pairs = draw?.pairs(round);
     for (let i = 0; i < (pairs?.length ?? ring.length / 2); i++) {
       const a = pairs ? sides[pairs[i][0]] : ring[i],
         b = pairs ? sides[pairs[i][1]] : ring[ring.length - 1 - i];

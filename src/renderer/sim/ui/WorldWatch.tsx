@@ -218,6 +218,10 @@ function Item({ l, w, list }: { l: League; w: Watch; list: Entry[] }) {
             {w.visits ? " · " + w.visits + "/3 visits" : ""}
             {w.completed ? " · reviewed " + w.completed : ""}
           </span>
+        ) : w.id.startsWith("depth/") && w.season < l.season ? (
+          <span>
+            Archived · {w.season} · {w.visits ?? 0}/3 visits {w.completed ?? w.last}
+          </span>
         ) : (
           "Listing inactive · check season and league detail"
         )}
@@ -249,7 +253,7 @@ export function WorldWatchlist({ l }: { l: League }) {
           </thead>
           <tbody>
             {rows.map((w) => (
-              <Item key={w.id + w.birth} w={w} l={l} list={list} />
+              <Item key={w.id + w.birth + "/" + w.season} w={w} l={l} list={list} />
             ))}
           </tbody>
         </table>

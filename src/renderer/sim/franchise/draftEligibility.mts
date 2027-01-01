@@ -1,3 +1,4 @@
+import { swedenU20 } from "./swedenU20.mts";
 import { eligibility } from "./worldEligibility.mts";
 import { campus } from "./collegePath.mts";
 import type { League, Player } from "./types.mts";
@@ -43,7 +44,20 @@ export function destination(l: League, p: Player) {
   if (p.estimatedBirth || !firstDraft(p.birth)) return;
   if (na.has(p.nation)) {
     if (eligibility(league, p.birth, l.season).hold) return;
-  } else if (p.birth > l.season - 18 + "-09-01") return;
+  } else if (p.birth > l.season - 18 + "-09-01") {
+    if (p.nation !== "SWE" || eligibility(swedenU20, p.birth, l.season).hold) return;
+    // SIF TB §§4:1–4:5, https://swehockey.se/media/i4rjtabl/taevlingsbestaemmelser-2026-2027-1.pdf#page=20
+    // Simulated junior placement only. Keep the existing seeded senior
+    // destination when old enough, using the same association where possible.
+    const juniors = clubNames(swedenU20);
+    const seniors = clubNames(league);
+    const hashHome = hash("home/" + p.id);
+    const senior = seniors[hashHome % seniors.length];
+    return {
+      league: swedenU20,
+      team: juniors.find((c) => c.startsWith(senior + " ")) ?? juniors[hashHome % juniors.length],
+    };
+  }
   const teams = clubNames(league);
   return { league, team: teams[hash("home/" + p.id) % teams.length] };
 }

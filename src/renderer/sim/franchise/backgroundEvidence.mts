@@ -4,7 +4,7 @@ import { verifiedName } from "./realLeagues.mts";
 import { plain } from "./art.mts";
 import { appearance } from "./appearances.mts";
 import { eligibleBackground } from "./backgroundIndex.mts";
-import { backgroundSeason, roundDates } from "./backgroundRounds.mts";
+import { backgroundCalendar, backgroundSeason, firstSwedenRound } from "./backgroundRounds.mts";
 import { atCup } from "./cup.mts";
 import { loaded } from "./database.mts";
 import { available, type WorldData } from "./hockeyWorld.mts";
@@ -19,7 +19,11 @@ export function backgroundRecorder(data: WorldData = {}) {
   let season: number | undefined;
   const calendar = new Map<string, ReturnType<typeof options>>();
   return (l: League) => {
-    if (!l.realCompetitions || l.date < l.season + "-10-07" || l.date > l.season + 1 + "-03-28")
+    if (
+      !l.realCompetitions ||
+      l.date < firstSwedenRound(l.season) ||
+      l.date > l.season + 1 + "-03-28"
+    )
       return;
     college(l);
     if (season !== l.season) {
@@ -47,8 +51,7 @@ export function backgroundRecorder(data: WorldData = {}) {
           }
       for (const e of loaded(options(sources, true), l)) {
         if (!e.field || e.trimmed) continue;
-        const n = e.field.clubs.length;
-        for (const date of roundDates(season, n, e.field.simulatedGames ?? 2 * (n - 1))) {
+        for (const date of backgroundCalendar(season, e.field).dates) {
           const group = calendar.get(date) ?? [];
           group.push(e);
           calendar.set(date, group);
