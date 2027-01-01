@@ -2287,8 +2287,28 @@ td:not([data-text]) > .fx-worldwhere {
     width: 2.3rem;
   }
 }
+/* Long names share the two lines already used by the club and league. */
+@media (max-width: 1150px) {
+  .fx-world .fx-sheet[aria-label="Drafted prospects"] {
+    scrollbar-gutter: stable;
+  }
+  .fx-world .fx-sheet[aria-label="Drafted prospects"] [data-col="team"] .fx-worldwhere {
+    min-width: 10.5rem;
+  }
+  .fx-world .fx-sheet[aria-label="Drafted prospects"] [data-col="name"] .fx-name {
+    display: flex;
+    align-items: center;
+    width: 10.2rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+}
 /* Points and the rate stay when there is no room for every column. */
-@media (max-width: 900px) {
+@media (max-width: 960px) {
+  .fx-world .fx-sheet[aria-label="Drafted prospects"] :is(th, td) {
+    padding-inline: 0.2rem;
+  }
   .fx-world
     .fx-sheet[aria-label="Drafted prospects"]
     :is([data-col="g"], [data-col="a"], [data-col="last"], [data-col="grown"]) {

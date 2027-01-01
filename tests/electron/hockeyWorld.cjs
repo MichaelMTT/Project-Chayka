@@ -243,6 +243,7 @@ async function main() {
     }
     const picks = pool.filter((p) => l.world.stats[p.id].gp > 15).slice(0, 40);
     for (const [i, p] of picks.entries()) {
+      if (i === 0) p.name = "Jean-Christophe Gauthier";
       const clubId = i % 4 ? l.clubs[i % l.clubs.length].id : l.user;
       Object.assign(p, {
         status: "rights",
@@ -259,10 +260,12 @@ async function main() {
     const groups = await run(
       'return [...document.querySelectorAll(".fx-leagues tr[data-league]")].map(r=>r.dataset.league)',
     );
-    for (const id of ["njl", "uca", "nju", "cju", "cup"])
+    for (const id of ["njl", "uca", "nju", "cju"])
       assert.ok(groups.includes(id), id + " in " + groups);
+    // Tournaments have a dedicated tab and are excluded from the directory.
+    assert.ok(await run('return !!button("World juniors")'));
     await run(
-      'await press("Drafted prospects");await press("Clear").catch(()=>{});await until(()=>document.querySelector("tr[data-row]"))',
+      'await press("Drafted prospects");if(button("Clear"))await press("Clear");await until(()=>document.querySelector("tr[data-row]"))',
     );
     const rows = await run(
       `const f=document.querySelector('select[data-key="rights"]');f.value="";f.dispatchEvent(new Event("change",{bubbles:true}));await wait(200);return document.querySelectorAll("tr[data-row]").length`,
@@ -273,6 +276,7 @@ async function main() {
     for (const [w, h, zoom] of [
       [1024, 768, 1.25],
       [1024, 768, 1],
+      [1152, 768, 1.25],
       [1280, 720, 1],
       [1920, 1080, 1],
     ]) {
@@ -282,7 +286,32 @@ async function main() {
         `await until(()=>Math.abs(innerWidth-${w / zoom})<2);await wait(250);return loose()`,
       );
       if (bad.length) wrong.push([w, zoom, bad]);
-      if (w === 1024) await snap("drafted-" + w + "-" + zoom);
+      if (w !== 1024) continue;
+      await snap("drafted-" + w + "-" + zoom);
+      const dimensions = () =>
+        run(`
+        const sheet=document.querySelector('.fx-sheet[aria-label="Drafted prospects"]');
+        return [sheet.clientWidth,sheet.scrollWidth,sheet.querySelector('tr[data-row]').offsetHeight,
+          ...[...sheet.querySelectorAll("th")].map(th=>th.offsetWidth)]`);
+      const first = await dimensions();
+      const key = async (keyCode) => {
+        for (const type of ["keyDown", "keyUp"]) win.webContents.sendInputEvent({ type, keyCode });
+        await run("await wait(160)");
+      };
+      await run(`document.querySelector('.fx-sheet[aria-label="Drafted prospects"]').focus()`);
+      await key("PageDown");
+      assert.ok(await run(`const s=document.activeElement; return s.scrollTop>0 && !s.scrollLeft`));
+      await run('button("Next").focus()');
+      await key("Space");
+      assert.ok(await run('return !!button("Previous") && !button("Next")'));
+      const second = await dimensions();
+      assert.ok(
+        first.every((x, i) => Math.abs(x - second[i]) <= 1),
+        JSON.stringify({ first, second }),
+      );
+      await run('await press("Previous");await press("Goalies")');
+      assert.deepEqual(await run("return loose()"), []);
+      await run('await press("Skaters")');
     }
     assert.equal(wrong.map((x) => JSON.stringify(x)).join("\n"), "");
     // Rights and current team are two different things on the player's page, and both open.
