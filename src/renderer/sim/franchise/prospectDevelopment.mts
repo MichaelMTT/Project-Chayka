@@ -1,3 +1,4 @@
+import { recordedLine } from "./appearances.mts";
 import { addDays, ageOf, clubName, daysBetween, group, overall } from "./core.mts";
 import { eligibility } from "./worldEligibility.mts";
 import { backgroundSeason } from "./backgroundRounds.mts";
@@ -56,7 +57,7 @@ export function prospectAssignments(l: League, source?: BackgroundSource) {
       club,
       teamId: c.id,
       leagueId: field.id,
-      line: result.stats.get(row.id) ?? null,
+      line: recordedLine(p, l.season, field.name, c.name, c.id) ?? null,
       teamGames: result.table.find((t) => t.team === c.id)?.gp ?? null,
     };
   };
