@@ -4,8 +4,10 @@ import { ageOn } from "./core.mts";
 import { unsignedRights } from "./unsignedRights.mts";
 import type { League, Player } from "./types.mts";
 
-const schools = new Map(D1.map((row) => [row.school, row.team]));
-const ids = [...schools.keys()].sort((a, b) => a - b);
+export const collegeSchools: ReadonlyMap<number, string> = new Map(
+  D1.map((row) => [row.school, row.team]),
+);
+const ids = [...collegeSchools.keys()].sort((a, b) => a - b);
 function junior(p: Player, continuing = false) {
   return (
     !p.real &&
@@ -69,7 +71,7 @@ export function campus(l: League, p: Player) {
     !entryAge(p, path.entered)
   )
     return;
-  const team = schools.get(path.school);
+  const team = collegeSchools.get(path.school);
   if (team) return { league: "NCAA", team, school: path.school, entered: path.entered };
 }
 export function collegeProspects(l: League) {

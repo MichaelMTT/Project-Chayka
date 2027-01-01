@@ -6,7 +6,13 @@ Starting at the 2027 camp, a stable subset of existing fictional USHL prospects 
 
 The existing generator assigns US prospects to the USHL. A player needs a known birthday, age 18 or 19 on September 1, unsigned prospect status and no evidence of professional play or a different league. The seed and player ID choose a stable half-sample and a school from the bundled D1 directory. This sampling rule is a provisional design choice. It does not measure real admission rates, school capacity or recruitment. The game assumes academic clearance for these fictional recruits only. It awards no player rights or new signing permissions.
 
-The game tracks up to four consecutive campus seasons, conservatively within the NCAA window for this intake. Aging out of the NHL draft does not end study. An NHL or AHL contract ends participation even if the player never dresses. The original player ID links searches, reports and rights. No college games or production are inferred. Existing careers can add recruits at their next camp without reconstructing earlier enrollments.
+The game tracks up to four consecutive campus seasons, conservatively within the NCAA window for this intake. Aging out of the NHL draft does not end study. An NHL or AHL contract ends participation even if the player never dresses. The original player ID links searches, reports and rights. Dated roster imports never supply simulated box scores. Existing careers can add recruits at their next camp without reconstructing earlier enrollments.
+
+## Simulated school appearances
+
+From fall 2027 the full database (unset or explicit local-d1 full) models 32 rounds for 62 Division I schools. On each scheduled day only available, enrolled fictional recruits can earn a new appearance. Anonymous lineup slots provide playing-time competition without adding identities to the draft or player market. Player lines are saved with school and season. Scouting records the line at the time of the visit. A signing or absence stops new appearances and cannot rewrite prior games.
+
+This is a modeled schedule, not a reconstruction of NCAA results. There is no backfill, named full-depth intake for every slot, team standings view or Division III simulation. Results-only and disabled coverage do not accumulate player evidence. These totals have not been calibrated for player development.
 
 ## Primary references
 

@@ -1,3 +1,4 @@
+import { campusSummary } from "./collegeSeason.mts";
 import { skillOf, viewing } from "./specialities.mts";
 import { unsignedRights } from "./unsignedRights.mts";
 import { eligibility } from "./worldEligibility.mts";
@@ -164,15 +165,17 @@ export function visitWorld(l: League, s: Staff, observe?: (p: Player, s: Staff) 
         line = (p.status === "minors" || p.status === "affiliate" ? l.affiliate.stats : l.stats)[
           w.id
         ];
-      next.summary = line?.gp
-        ? line.gp +
-          " GP · " +
-          (p.position === "G"
-            ? line.sa
-              ? ((line.sa - line.ga) / line.sa).toFixed(3) + " SV%"
-              : "No shots faced"
-            : line.g + line.a + " points · " + (line.toi / 60 / line.gp).toFixed(1) + " min/game")
-        : "No current regular-season line at this level.";
+      next.summary =
+        campusSummary(l, p) ??
+        (line?.gp
+          ? line.gp +
+            " GP · " +
+            (p.position === "G"
+              ? line.sa
+                ? ((line.sa - line.ga) / line.sa).toFixed(3) + " SV%"
+                : "No shots faced"
+              : line.g + line.a + " points · " + (line.toi / 60 / line.gp).toFixed(1) + " min/game")
+          : "No current regular-season line at this level.");
     }
     tell(
       l,
