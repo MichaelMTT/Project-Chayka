@@ -262,6 +262,8 @@ export type Leaders = {
   alternates: string[];
   /** The day the captain was named */
   since?: string;
+  /** Start of each current letter holder's continuous service. Null marks a departure awaiting weekly settlement. */
+  tenure?: Record<string, string | null>;
   /** Players who had the C taken away, and when */
   lost?: Record<string, string>;
   /** The last captain who left during a season */

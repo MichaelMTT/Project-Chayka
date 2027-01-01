@@ -1,3 +1,4 @@
+import { interruptLetter } from "./leaders.mts";
 import { qualityOf } from "../../engine/curve.mts";
 import { proKnowledge } from "./proKnowledge.mts";
 import { worldEntry } from "./worldEntry.mts";
@@ -855,6 +856,7 @@ export function buyOut(l: League, p: Player) {
     `${p.name}, ${money(cost.amount)} a season for ${cost.years} seasons`,
     clubId,
   );
+  interruptLetter(l, p);
   release(p);
 }
 export function buyout(l: League, playerId: string) {
@@ -900,6 +902,7 @@ export function toMinors(l: League, p: Player) {
     l.waivers.push({ playerId: p.id, clubId: p.clubId!, date: l.date, claims: [] });
     logPlayers(l, p, "Waivers", `${p.name} placed on waivers`, p.clubId!);
   } else {
+    interruptLetter(l, p);
     p.status = "minors";
     logPlayers(l, p, "Assignment", `${p.name} sent to the affiliate`, p.clubId!);
   }
@@ -971,6 +974,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
     if (winner) {
       // The next claim must see this player's full cap hit and roster spot.
       if (l.config.nhlRules) l.waivers = l.waivers.filter((q) => q !== w);
+      interruptLetter(l, p);
       p.clubId = winner;
       p.status = "club";
       freshNumber(l, p);
@@ -991,6 +995,7 @@ export function settleWaivers(l: League, worstFirst: string[]) {
           p.id,
         );
     } else {
+      interruptLetter(l, p);
       p.status = "minors";
       logPlayers(l, p, "Assignment", `${p.name} cleared waivers`, w.clubId);
       if (w.clubId === l.user)
@@ -1764,6 +1769,7 @@ export function swap(l: League, d: Deal) {
           ...(p.contract!.retained ?? []),
           { clubId: d.clubs[i], amount, years: p.contract!.years },
         ];
+      interruptLetter(l, p);
       p.clubId = d.clubs[1 - i];
       newStart(p);
       delete l.talks[id];
@@ -1794,6 +1800,7 @@ export function swap(l: League, d: Deal) {
       toMinors(l, l.players[id]);
       continue;
     }
+    if (to === "minors") interruptLetter(l, l.players[id]);
     l.players[id].status = to;
     logPlayers(
       l,
@@ -2071,7 +2078,10 @@ export function clubsShop(l: League, tries: number, only?: string) {
       if (l.config.nhlRules) {
         if (!available(l, last) || cannotMoveDown(l, last)) continue;
         toMinors(l, last);
-      } else last.status = "minors";
+      } else {
+        interruptLetter(l, last);
+        last.status = "minors";
+      }
     }
     (waits ? bid : signWith)(l, best, club.id, {
       // A club that has to reach the salary floor pays more.
