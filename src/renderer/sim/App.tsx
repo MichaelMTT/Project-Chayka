@@ -1,3 +1,4 @@
+import { draftLabel } from "./franchise/draftEligibility.mts";
 import { restorePanels } from "./ui/tableHistory.mts";
 import { WorldSearch } from "./ui/WorldSearch";
 import { calendarGames } from "./franchise/preseason.mts";
@@ -627,7 +628,7 @@ function Finder({ l, level }: { l: League; level: Level }) {
                     {p.clubId
                       ? clubName(clubOf(l, p.clubId))
                       : p.status === "pool"
-                        ? `${l.season + 1} draft`
+                        ? draftLabel(l, p)
                         : p.status === "free"
                           ? "Free agent"
                           : "No team"}

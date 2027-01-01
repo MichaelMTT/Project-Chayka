@@ -32,9 +32,13 @@ const navigate = `
     input.dispatchEvent(new Event("input", { bubbles: true }));
   };
   window.worldPlayers = async (league) => {
-    await press("League");
-    (await until(() => [...document.querySelectorAll('.fx-top [role="tab"]')].find(
-      button => button.textContent === "Hockey World"), "Hockey World")).click();
+    const directory = document.querySelector('nav [aria-label="Hockey World"]');
+    if (directory) directory.click();
+    else {
+      await press("League");
+      (await until(() => [...document.querySelectorAll('.fx-top [role="tab"]')].find(
+        button => button.textContent === "Hockey World"), "Hockey World")).click();
+    }
     (await until(() => [...document.querySelectorAll(".fx-leagues tr[data-league] button")].find(
       button => button.textContent.trim().endsWith(league)), league)).click();
     await press("Players");
@@ -159,6 +163,19 @@ async function main() {
         expectedProfile ? "linked to one career and global draft profile" : "directory only",
       );
     }
+    if (expectedProfile)
+      await run(`
+      for(const [name,year] of [["Maddox Schultz",2028],["Madden Daneault",2029]]){
+        const input=document.querySelector('.quick [aria-label="Find a player or team"]');
+        fill(input,name);
+        const hit=await until(()=>[...document.querySelectorAll(".quick section button")].find(b=>b.querySelector("strong")?.textContent===name),name+" global search");
+        if(!hit.innerText.includes(year+" draft"))throw Error("Wrong class: "+hit.innerText);
+        hit.click();
+        await until(()=>document.querySelector(".fx-playerpage")?.innerText.includes(name) && document.querySelector(".fx-playerpage").innerText.includes(year+" draft prospect"),name+" profile year");
+        await press("Scouting & Draft");
+        await until(()=>!document.querySelector(".fx-playerpage"),"leave future profile");
+      }
+    `);
     return identities;
   };
   if (fresh) {

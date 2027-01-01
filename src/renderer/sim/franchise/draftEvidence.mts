@@ -60,6 +60,17 @@ export const draftEvidence = [
     shoots: "L",
     year: 2027,
   },
+  {
+    key: "whl-daneault-2011",
+    name: "Madden Daneault",
+    birth: "2011-05-07",
+    team: "Kelowna Rockets",
+    league: "WHL",
+    nation: "CAN",
+    position: "C",
+    shoots: "R",
+    year: 2029,
+  },
 ] as const;
 export const formerNames: Readonly<Record<string, string>> = {
   "ohl-zhilkin-2008": "Dimian Zhilkin",
