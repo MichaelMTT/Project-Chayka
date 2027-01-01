@@ -1,4 +1,5 @@
 import {
+  roster,
   careerGames,
   addDays,
   ageOf,
@@ -16,6 +17,7 @@ import {
 } from "./core.mts";
 import { seasonDates, worth } from "./create.mts";
 import {
+  lineupVacancies,
   asks,
   entryDeal,
   interest,
@@ -397,6 +399,18 @@ export function lastCall(l: League): string {
     ? `Camp opens tomorrow. You lose the rights to anyone unsigned: ${shown}.`
     : "";
 }
+// An optional award cannot consume the money needed to dress the rest of
+// the team. Use today's committed charges, including prior buyouts, and
+// count the returning skater or goalie once against positional vacancies.
+function canKeepAward(l: League, p: Player, salary: number) {
+  if (salary < walkAway(l)) return true;
+  if (quality(p) < rated.leading && salary >= worth(quality(p), l.config) * 1.2) return false;
+  if (!l.config.nhlRules) return true;
+  const club = p.clubId!;
+  const missing = lineupVacancies([...roster(l, club), p]);
+  return salary + missing * l.config.minimum <= payroll(l, club).space;
+}
+
 /** Runs once a day during free agency. */
 export function restrictedDay(l: League) {
   const dates = summerDates(l.season);
@@ -426,15 +440,7 @@ export function restrictedDay(l: League) {
       const p = l.players[h.playerId],
         text = `${money(h.award.salary)} for ${h.award.years} year${h.award.years > 1 ? "s" : ""}`;
       logPlayers(l, p, "Arbitration", `${p.name} awarded ${text}`, h.clubId);
-      if (h.clubId !== l.user)
-        settleAward(
-          l,
-          h,
-          // Nobody lets a leading player go for nothing over one or two dear seasons.
-          h.award.salary < walkAway(l) ||
-            quality(p) >= rated.leading ||
-            h.award.salary < worth(quality(p), l.config) * 1.2,
-        );
+      if (h.clubId !== l.user) settleAward(l, h, canKeepAward(l, p, h.award.salary));
       else
         tell(
           l,

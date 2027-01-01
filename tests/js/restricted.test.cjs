@@ -261,3 +261,51 @@ test("a number that rounds to zero has no minus sign", async () => {
     ["0.0", "0", "-0.1", "0.0"],
   );
 });
+
+test("CPU awards leave room for a second goalie after buyouts, without refusing binding awards", async () => {
+  const { x, l, foe, theirs } = await summer();
+  l.date = x.summerDates(l.season).hearings;
+  const backup = x.roster(l, foe.id).find((p) => p.position === "G");
+  backup.status = "minors";
+  assert.equal(x.lineupVacancies([...x.roster(l, foe.id), theirs]), 1);
+  const amount = 8000000;
+  const charge = x.payroll(l, foe.id).space - amount - l.config.minimum;
+  assert.ok(charge > 0);
+  const decide = (salary, extra) => {
+    const n = structuredClone(l);
+    n.dead.push({ clubId: foe.id, playerId: "former", amount: charge + extra, years: 2 });
+    n.hearings.push({
+      playerId: theirs.id,
+      clubId: foe.id,
+      date: n.date,
+      club: salary,
+      player: salary,
+    });
+    x.restrictedDay(n);
+    assert.equal(n.dead.at(-1).amount, charge + extra);
+    assert.equal(n.hearings.length, 0);
+    return n;
+  };
+  const tooTight = decide(amount, 25000);
+  assert.equal(tooTight.players[theirs.id].status, "free");
+  assert.equal(tooTight.players[theirs.id].contract, null);
+  assert.ok(tooTight.moves.some((m) => m.kind === "Arbitration" && m.text.includes(theirs.name)));
+  const fits = decide(amount, 0);
+  assert.equal(fits.players[theirs.id].contract.salary, amount);
+  assert.equal(x.payroll(fits, foe.id).space, l.config.minimum);
+  for (const league of [fits, tooTight]) {
+    const opening = x.checkLeague(JSON.parse(JSON.stringify(league)));
+    opening.season++;
+    opening.phase = "Regular season";
+    opening.date = x.seasonDates(opening.season).open;
+    const dead = structuredClone(opening.dead);
+    x.fitCap(opening, foe.id);
+    const cap = x.payroll(opening, foe.id);
+    assert.ok(cap.space >= 0);
+    assert.equal(cap.floorShortfall, 0);
+    assert.equal(x.shortOf(x.roster(opening, foe.id)), null);
+    assert.deepEqual(opening.dead, dead);
+  }
+  const binding = decide(3000000, 5025000);
+  assert.equal(binding.players[theirs.id].contract.salary, 3000000);
+});
