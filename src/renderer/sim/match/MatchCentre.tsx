@@ -25,7 +25,8 @@ import type {
   StatLine,
 } from "../engine/contract.mts";
 import { ink, periodName, Reports } from "../analytics/charts";
-import { isShot, skaters } from "../analytics/derive.mts";
+import { isShot } from "../analytics/derive.mts";
+import { clockStrength, shootoutAttempts } from "./cards.mts";
 import { finalPeriods } from "../franchise/recap.mts";
 import { decisionGoal } from "../franchise/decisionGoal.mts";
 import type { Game, League } from "../franchise/types.mts";
@@ -172,6 +173,7 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
     if (final) setTab((t) => (t === "Coach" || t === "Bench" ? "Box score" : t));
   }, [final]);
   const [home, away] = setup.teams;
+  const strength = clockStrength(state.strength, home.short, away.short);
   const possession = shot?.frame.possession;
   const now = shot?.frame ?? state;
   const watch = (e: MatchEvent) => match.watch(e);
@@ -240,8 +242,10 @@ export function MatchCentre({ match, title, side, about, onBack, onFinish }: Pro
               : periodName(now.period, setup.rules.playoff)}
           </span>
           {!final && (
-            <span data-special={/5 on 5|Shootout/.test(skaters(state.strength)) ? undefined : true}>
-              {skaters(state.strength)}
+            <span
+              data-special={strength === "5 on 5" || strength === "Shootout" ? undefined : true}
+            >
+              {strength}
             </span>
           )}
         </div>
@@ -612,7 +616,7 @@ function Shootout({ events, setup }: { events: MatchEvent[]; setup: MatchSetup }
           <div key={side} style={{ borderColor: t.colors.trim }}>
             <b>{goals}</b>
             <span>{t.short}</span>
-            <small aria-label={`${goals} goals in ${list.length} attempts`}>
+            <small aria-label={shootoutAttempts(goals, list.length)}>
               {list.map((e) => (e.outcome === "goal" ? "●" : "○")).join(" ") || "–"}
             </small>
           </div>

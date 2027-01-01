@@ -204,3 +204,29 @@ test("#200 timed injury, shootout and coincidental penalty cards show only visib
   assert.equal(at(100)?.kind, "shootout");
   assert.equal(at(100)?.count, 0, "shootout attempts are outside the game goal tally");
 });
+
+test("the clock labels visitors on the left and home on the right regardless of the coach", async () => {
+  const { clockStrength } = await load();
+  for (const [recorded, expected] of [
+    ["4v5", "LAK 5v4 ASH"],
+    ["5 on 4", "LAK 4v5 ASH"],
+    ["3v5", "LAK 5v3 ASH"],
+    ["4v3", "LAK 3v4 ASH"],
+    ["4v4", "4 on 4"],
+    ["3v3", "3 on 3"],
+    ["5v5", "5 on 5"],
+    ["6v5", "LAK 5v6 ASH"],
+    ["4v6", "LAK 6v4 ASH"],
+    ["Shootout", "Shootout"],
+    ["Unknown", "Unknown"],
+  ])
+    assert.equal(clockStrength(recorded, "ASH", "LAK"), expected);
+});
+
+test("shootout attempt labels agree with both totals", async () => {
+  const { shootoutAttempts } = await load();
+  assert.equal(shootoutAttempts(0, 0), "0 goals in 0 attempts");
+  assert.equal(shootoutAttempts(0, 1), "0 goals in 1 attempt");
+  assert.equal(shootoutAttempts(1, 1), "1 goal in 1 attempt");
+  assert.equal(shootoutAttempts(1, 6), "1 goal in 6 attempts");
+});
