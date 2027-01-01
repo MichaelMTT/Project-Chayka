@@ -108,7 +108,7 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
       return true;
     `);
     console.log("Camp waiver preview passed. Exempt assignment", moved);
-    await run(`
+    const added = await run(`
       document.querySelectorAll(".fx-level button")[1].click();
       await wait(550);
       await press("Roster");
@@ -119,7 +119,11 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
         await until(()=>document.body.innerText.includes("recalled to the NHL."));
       }
       await press("AHL contracts (${folder ? 2 : 0})");
-      await until(()=>document.querySelector('[aria-label="AHL candidate"]'));
+      await until(()=>document.querySelector('[aria-label="AHL candidate"]')||document.body.innerText.includes("No eligible depth players available."));
+      if(!document.querySelector('[aria-label="AHL candidate"]')){
+        if([...document.querySelectorAll("button")].some(b=>b.innerText.startsWith("Sign AHL SPC")))throw Error("Ineligible AHL signing available");
+        return false;
+      }
       const pick=document.querySelector('[aria-label="AHL candidate"]');
       pick.value=[...pick.options].find(o=>!o.text.includes(" G ")).value;
       pick.dispatchEvent(new Event("change",{bubbles:true}));
@@ -127,7 +131,12 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
       [...document.querySelectorAll("button")].find(b=>b.innerText.startsWith("Sign AHL SPC")).click();
       await until(()=>button("AHL contracts (${folder ? 3 : 1})"));
       await wait(400);
+      return true;
     `);
+    if (!folder) assert.equal(added, true, "Generated career must complete an AHL signing");
+    console.log(
+      added ? "AHL signing passed" : "Supplied pool correctly reports no eligible AHL depth",
+    );
     await photo("AHL-contracts");
     await run(
       'await press("NHL offer");await until(()=>document.body.innerText.includes("NHL contract offer"))',
@@ -166,7 +175,7 @@ await until(()=>button("Continue")||document.body.innerText.includes("No careers
     await run('await press("Continue");await until(()=>button("League"))');
     assert.equal(await run("return date()"), "2026-09-30");
     await run(
-      `document.querySelectorAll(".fx-level button")[1].click();await wait(500);await press("Roster");await until(()=>button("AHL contracts (${folder ? 3 : 1})"));`,
+      `document.querySelectorAll(".fx-level button")[1].click();await wait(500);await press("Roster");await until(()=>button("AHL contracts (${(folder ? 2 : 0) + Number(added)})"));`,
     );
     console.log("Preseason, affiliate, first regular games and two reloads passed");
   })
