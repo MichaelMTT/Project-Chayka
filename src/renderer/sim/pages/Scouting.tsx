@@ -5,6 +5,7 @@ import { lookDays, newestView } from "../franchise/scoutViews.mts";
 import { WorldWatchlist } from "../ui/WorldWatch";
 import { useMemo } from "react";
 import { daysBetween, clubName, clubOf, shortDate } from "../franchise/core.mts";
+import { staffAdvisory } from "../franchise/briefing.mts";
 import { seasonDates } from "../franchise/create.mts";
 import { classText, classView } from "../franchise/draftClass.mts";
 import { nations } from "../franchise/names.mts";
@@ -15,7 +16,7 @@ import { unsignedPicks, type UnsignedPick } from "../franchise/unsignedPicks.mts
 import { basicCols, nameCol, potentialCol } from "../ui/bits";
 import { Grid, Panel, Top } from "../ui/Layout";
 import { Crest, Empty, Flag, Pick, Tabs } from "../ui/parts";
-import { act, go, openPlayer, use, useTab } from "../ui/store";
+import { act, go, openPage, openPlayer, openScoutCandidates, use, useTab } from "../ui/store";
 import { Table, type Col } from "../ui/Table";
 import { tabsOf } from "../ui/pages.mts";
 import { DraftOverview } from "./DraftOverview";
@@ -46,6 +47,7 @@ const progress = (l: League, where: string) => {
 };
 export function Scouting({ l }: { l: League }) {
   const of = useBoard(l);
+  const { scouts, scoutsEnding, lastDay } = staffAdvisory(l);
   const [chosenTab, setTab] = useTab("Draft", tabs);
   // From July to camp there is no class, so the pages about one would all be empty.
   const between = l.phase === "Free agency" && !of.board.length;
@@ -123,6 +125,21 @@ export function Scouting({ l }: { l: League }) {
           />
         }
       />
+      {!scouts.length ? (
+        <p className="fx-alert">
+          No active scouts. New prospect visits are on hold.
+          <button onClick={openScoutCandidates}>Find scouts</button>
+        </p>
+      ) : (
+        scoutsEnding > 0 && (
+          <p className="fx-alert">
+            {scoutsEnding === scouts.length
+              ? `Scout coverage ends unless you extend ${scouts.length === 1 ? "your last scout" : "at least one scout"} by ${shortDate(lastDay)}.`
+              : `${scoutsEnding} of ${scouts.length} scouts need an extension by ${shortDate(lastDay)}.`}
+            <button onClick={() => openPage("Front office", "Staff")}>Review staff</button>
+          </p>
+        )
+      )}
       {tab === "Watchlist" && <WorldWatchlist l={l} />}
       {tab === "Overview" && <DraftOverview l={l} of={of} />}
       {tab === "Prospects" && (
@@ -219,9 +236,9 @@ export function Scouting({ l }: { l: League }) {
             )}
             <Table
               label="Scouts"
-              rows={l.staff.filter((s) => s.clubId === l.user && s.role === "Scout")}
+              rows={scouts}
               id={(s) => s.id}
-              empty="You have no scouts. Hire one in the Front office, under Staff."
+              empty="No scouts to assign."
               cols={[
                 { key: "name", label: "Scout", text: true, value: (s) => s.name },
                 { key: "rating", label: "Rating", value: (s) => s.rating },

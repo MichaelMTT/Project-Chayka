@@ -537,3 +537,48 @@ test("Home separates a mandatory floor repair from the dated briefing on a day o
     await server.close();
   }
 });
+
+test("staff renewals and scout vacancies stay visible without displacing weekly decisions", async () => {
+  const server = await briefingServer();
+  try {
+    const { Home } = await server.ssrLoadModule("/src/renderer/sim/pages/Home.tsx");
+    const { Scouting } = await server.ssrLoadModule("/src/renderer/sim/pages/Scouting.tsx");
+    const x = await load(),
+      l = small(x);
+    const render = (Page) => renderToStaticMarkup(createElement(Page, { l }));
+    const mine = l.staff.filter((s) => s.clubId === l.user);
+    for (const s of mine) s.years = s.role === "Trainer" ? 1 : 2;
+    const scouts = mine.filter((s) => s.role === "Scout");
+    l.phase = "Regular season";
+    l.date = `${l.season + 1}-02-28`;
+    assert.equal(x.staffAdvisory(l).ending.length, 0);
+    l.date = x.addDays(l.date, 1);
+    assert.deepEqual(
+      x.staffAdvisory(l).ending.map((s) => s.role),
+      ["Trainer"],
+    );
+    assert.ok(render(Home).includes("Staff expiring"));
+    assert.ok(!render(Scouting).includes("Review staff"));
+    scouts[0].years = 1;
+    assert.ok(render(Scouting).includes("1 of 3 scouts"));
+    for (const s of scouts) s.years = 1;
+    assert.ok(render(Scouting).includes("at least one scout by Jun 30"));
+    const before = x.briefing(l),
+      stop = x.blocker(l);
+    l.staff = l.staff.filter((s) => !scouts.includes(s));
+    const saved = structuredClone(l);
+    assert.ok(render(Home).includes("Find scouts"));
+    assert.ok(render(Scouting).includes("No active scouts"));
+    assert.deepEqual(x.briefing(l), before);
+    assert.deepEqual(x.blocker(l), stop);
+    assert.deepEqual(l, saved);
+    l.staff.push(scouts[0]);
+    assert.ok(render(Scouting).includes("your last scout by Jun 30"));
+    scouts[0].years++;
+    assert.ok(!render(Scouting).includes("Review staff"));
+    l.date = x.seasonDates(l.season).market;
+    assert.equal(x.staffAdvisory(l).ending.length, 0);
+  } finally {
+    await server.close();
+  }
+});

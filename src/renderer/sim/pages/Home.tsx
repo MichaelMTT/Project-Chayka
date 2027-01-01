@@ -1,7 +1,7 @@
 import { calendarGames, isExhibition } from "../franchise/preseason.mts";
 import { affiliateToday } from "../franchise/affiliate.mts";
 import { SeriesResult } from "../ui/SeriesResult";
-import { type CSSProperties, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import {
   clubName,
   clubOf,
@@ -13,6 +13,7 @@ import {
   roster,
   shortDate,
 } from "../franchise/core.mts";
+import { staffAdvisory } from "../franchise/briefing.mts";
 import { payroll } from "../franchise/market.mts";
 import { officeOf } from "../franchise/office.mts";
 import {
@@ -38,6 +39,7 @@ import {
   moveOn,
   openClub,
   openPage,
+  openScoutCandidates,
   openGame,
   openPlayer,
   useFranchise,
@@ -51,6 +53,11 @@ import { RaceList } from "./Awards";
 import { Matchup } from "./Preview";
 import { ScenarioStatus } from "./Scenarios";
 import { finishText, otherColumns, outcome } from "../franchise/eras.mts";
+
+/** With extra staff rows, let the existing panel scroll instead of hiding injury links. */
+function TeamDetails({ extra, children }: { extra: boolean; children: ReactNode }) {
+  return extra ? <>{children}</> : <Fit parts=".fx-facts > div, h3, li">{children}</Fit>;
+}
 
 export function Home({ l }: { l: League }) {
   return l.level ? <AffiliateHome l={l} /> : <MainHome l={l} />;
@@ -74,6 +81,16 @@ function MainHome({ l }: { l: League }) {
   const mine = l.schedule.filter((g) => [g.home, g.away].includes(l.user));
   const own = clubOf(l, l.user);
   const cap = payroll(l, l.user);
+  const staff = staffAdvisory(l);
+  const notices = [];
+  if (!staff.scouts.length)
+    notices.push({ label: "Find scouts", value: "None active", open: openScoutCandidates });
+  if (staff.ending.length)
+    notices.push({
+      label: "Staff expiring",
+      value: `${staff.ending.length} \u00b7 ${shortDate(staff.lastDay)}`,
+      open: () => openPage("Front office", "Staff"),
+    });
   // Between seasons and after the last game there is no opponent to show.
   const quiet =
     stage === "Draft" ||
@@ -125,6 +142,11 @@ function MainHome({ l }: { l: League }) {
         <button id="health-link" onClick={() => openPage("Roster", "Injuries")}>
           Unavailable <b>{mineOut.length}</b>
         </button>
+        {notices.map(({ label, value, open }) => (
+          <button key={label} onClick={open}>
+            {label} <b>{value}</b>
+          </button>
+        ))}
         <button id="owner-link" onClick={() => openPage("Front office", "Owner")}>
           Owner trust <b>{officeOf(l).trust}/100</b>
         </button>
@@ -222,8 +244,18 @@ function MainHome({ l }: { l: League }) {
             </>
           }
         >
-          <Fit parts=".fx-facts > div, h3, li">
+          <TeamDetails extra={notices.length > 0}>
             <dl className="fx-facts">
+              {notices.map(({ label, value, open }) => (
+                <div key={label}>
+                  <dt>
+                    <button className="fx-name" onClick={open}>
+                      {label}
+                    </button>
+                  </dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
               <div>
                 <dt>
                   <button
@@ -300,7 +332,7 @@ function MainHome({ l }: { l: League }) {
             ) : (
               <Empty>Everyone can play.</Empty>
             )}
-          </Fit>
+          </TeamDetails>
         </Panel>
       </Grid>
     </main>

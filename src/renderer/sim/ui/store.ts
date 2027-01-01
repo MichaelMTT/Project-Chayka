@@ -439,6 +439,12 @@ export const openListing = (league: string, team: string, id: string) =>
     [teamKey]: team,
     [personKey]: id,
   });
+/** Start from the willing scouts, even after a previous search for a different role. */
+export const openScoutCandidates = () =>
+  visit(null, null, "Front office", {
+    ...tabState("Front office", "Staff"),
+    [filterKey + "Staff"]: JSON.stringify({ role: "Scout", come: "yes" }),
+  });
 /** Every league, or those of one country */
 export const openDirectory = (country?: string) =>
   visit(null, null, "League", {

@@ -239,3 +239,30 @@ test("malformed permission and activity cannot load as valid delegated decisions
     );
   assert.equal(x.scoutSecondOpinions(reopen(x, permitted)).visits[0].playerId, first.id);
 });
+
+test("a replacement scout needs a visit after hiring and preserves earlier observations", async () => {
+  const x = await load();
+  let { l } = setup(x);
+  const original = l.staff.filter((s) => s.clubId === l.user && s.role === "Scout");
+  for (const s of original) l = x.dismiss(l, s.id);
+  const before = structuredClone(l.scouting.views);
+  x.scoutDay(l);
+  assert.deepEqual(l.scouting.views, before);
+  const place = x.placesOf(l).get(l.user);
+  const scout = l.staff.find(
+    (s) =>
+      !s.clubId &&
+      s.role === "Scout" &&
+      !s.former &&
+      x.interest(s, l.user, place) === "Signs" &&
+      !x.hindered(l, s, x.asks(s)),
+  );
+  assert.ok(scout);
+  l = reopen(x, x.approach(l, scout.id, x.asks(scout)).league);
+  assert.deepEqual(l.scouting.views, before);
+  l = (await x.advance(l, x.quick, "day")).league;
+  assert.ok(Object.values(l.scouting.views).some((v) => v[scout.id]?.[0] === l.date));
+  for (const [id, views] of Object.entries(before))
+    for (const [old, report] of Object.entries(views))
+      assert.deepEqual(l.scouting.views[id][old], report);
+});
