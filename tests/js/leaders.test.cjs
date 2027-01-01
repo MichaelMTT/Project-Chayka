@@ -271,3 +271,81 @@ test("opening letters do not guess between namesakes or override saved choices",
   openingCaptains(l);
   assert.deepEqual(club.leaders, { captain: null, alternates: [] });
 });
+
+test("leadership tenure changes the existing room effect once and keeps player personality intact", async () => {
+  const x = await load(),
+    l = started(x),
+    club = x.clubOf(l, l.user),
+    { captain, alternates } = mine(x, l),
+    players = [captain, ...alternates].map((id) => l.players[id]);
+  const dates = (days) =>
+    Object.fromEntries(players.map(({ id }) => [id, x.addDays(l.date, -days)]));
+  const profiles = players.map((p) => x.leadership(l, p));
+  const values = [0, 365, 730, 1095].map((days) => {
+    club.leaders.tenure = dates(days);
+    return x.leadOf(l, club);
+  });
+  assert.ok(values[0] < values[1] && values[1] < values[2]);
+  assert.ok(values[1] - values[0] <= 0.040001);
+  assert.ok(values[2] - values[1] <= 0.040001);
+  assert.equal(values[2], values[3]);
+  assert.deepEqual(
+    players.map((p) => x.leadership(l, p)),
+    profiles,
+  );
+  assert.equal(says(x, l, players[0], "Wears the C"), 5);
+  assert.equal(says(x, l, players[1], "Wears an A"), 3);
+
+  club.leaders.alternates = [captain, ...alternates, alternates[0]];
+  assert.equal(x.leadOf(l, club), values[3]);
+});
+
+test("a promoted alternate keeps room tenure, while a removed and reappointed alternate starts anew", async () => {
+  const x = await load();
+  let l = started(x);
+  const {
+    captain,
+    alternates: [promoted, removed],
+  } = mine(x, l);
+  const current = () => x.clubOf(l, l.user).leaders;
+  const firstDate = l.date;
+  l.date = "2027-01-14";
+  l = x.nameCaptain(l, promoted);
+  assert.equal(current().since, l.date);
+  assert.equal(current().tenure[promoted], firstDate);
+  assert.equal(current().tenure[captain], undefined);
+  assert.equal(current().tenure[removed], firstDate);
+  l = x.toggleAlternate(l, removed);
+  assert.equal(current().tenure[removed], undefined);
+  l = x.toggleAlternate(l, removed);
+  assert.equal(current().tenure[removed], l.date);
+  const restored = x.upgrade(JSON.parse(JSON.stringify(l)));
+  x.checkLeague(restored);
+  assert.deepEqual(x.clubOf(restored, restored.user).leaders, current());
+  assert.equal(
+    x.roomOf(restored, x.clubOf(restored, restored.user)),
+    x.roomOf(l, x.clubOf(l, l.user)),
+  );
+});
+
+test("settlement preserves a legacy captain's known start and drops departed alternates", async () => {
+  const x = await load(),
+    l = started(x),
+    club = x.clubOf(l, l.user),
+    {
+      captain,
+      alternates: [departed, continuing],
+    } = mine(x, l);
+  delete club.leaders.tenure;
+  club.leaders.since = "2025-11-02";
+  x.checkLeague(x.upgrade(structuredClone(l)));
+  l.players[departed].clubId = l.clubs.find((c) => c.id !== l.user).id;
+  l.date = "2026-11-09";
+  x.settleLeaders(l);
+  assert.equal(club.leaders.tenure[captain], "2025-11-02");
+  assert.equal(club.leaders.tenure[continuing], l.date);
+  assert.equal(club.leaders.tenure[departed], undefined);
+  const damaged = structuredClone(l);
+  damaged.clubs.find((c) => c.id === l.user).leaders.tenure[captain] = "2025-02-31";
+  assert.throws(() => x.checkLeague(damaged), /captains are damaged/);
+});
