@@ -1,3 +1,6 @@
+import { groupDates, secondPhase } from "./czechGroups.mts";
+import { recordHome } from "./czechHome.mts";
+import { czechELJ } from "./czechELJ.mts";
 import { registerJunior, reviewCover } from "./domesticSelection.mts";
 import { collegeRecorder } from "./collegeSeason.mts";
 import { destination } from "./draftEligibility.mts";
@@ -19,6 +22,7 @@ export function backgroundRecorder(data: WorldData = {}) {
   const fields = new Map<string, string>();
   const claims = new Map<string, { league: string; team: string } | null>();
   let season: number | undefined;
+  let elj: ReturnType<typeof options>[number]["field"];
   const calendar = new Map<string, ReturnType<typeof options>>();
   return (l: League) => {
     if (
@@ -30,6 +34,7 @@ export function backgroundRecorder(data: WorldData = {}) {
     college(l);
     if (season !== l.season) {
       calendar.clear();
+      elj = undefined;
       fields.clear();
       season = l.season;
       // Resolve cross-league conflicts before selecting today's fixtures. A
@@ -53,15 +58,18 @@ export function backgroundRecorder(data: WorldData = {}) {
             claims.set(p.id, claims.has(p.id) || !team ? null : { league: e.name, team });
           }
       for (const e of loaded(options(sources, true), l)) {
+        if (e.field?.name === czechELJ) elj = e.field;
         if (!e.field || e.trimmed) continue;
         fields.set(e.name, e.id);
-        for (const date of backgroundCalendar(season, e.field).dates) {
+        const dates = backgroundCalendar(season, e.field, l.eljHome).dates;
+        for (const date of e.name === czechELJ ? [...dates, ...groupDates(season)] : dates) {
           const group = calendar.get(date) ?? [];
           group.push(e);
           calendar.set(date, group);
         }
       }
     }
+    if (elj && l.date === season + 1 + "-02-20") recordHome(l, elj);
     const due = calendar.get(l.date);
     if (!due) return reviewCover(l, claims);
     const away = atCup(l, l.date);
@@ -73,7 +81,11 @@ export function backgroundRecorder(data: WorldData = {}) {
         c.players.filter((r) => r.link?.career === l.id && r.link.season === String(l.season)),
       );
       if (!linked.length) continue;
-      const { stats } = backgroundSeason(l, eligible, true);
+      const later = field.name === czechELJ && l.date > season + 1 + "-02-20";
+      const stats = later
+        ? secondPhase(l, eligible, backgroundSeason(l, eligible), true)?.stats
+        : backgroundSeason(l, eligible, true).stats;
+      if (!stats) continue;
       for (const r of linked) {
         const id = r.link!.player,
           s = stats.get(r.id),

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { seasonLabel, shortDate } from "../franchise/core.mts";
 import {
   placeName,
@@ -167,10 +167,31 @@ const leadersOf = (people: Listed[], limit: number) => {
   ] as const;
 };
 function Standings({ l, e, view }: ViewProps) {
+  const [group, setGroup] = useState(-1);
+  const table = view.groups?.[group] ?? view.table;
   return (
     <div className="fx-fill">
       {view.table.length ? (
-        <StandingsTable l={l} e={e} view={view} />
+        <>
+          {view.groups && (
+            <label>
+              Standings{" "}
+              <select
+                aria-label="ELJ standings"
+                value={group}
+                onChange={(event) => setGroup(Number(event.target.value))}
+              >
+                <option value={-1}>First phase</option>
+                {["Group A", "Group B", "Group C", "Bottom four"].map((name, i) => (
+                  <option key={name} value={i}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <StandingsTable l={l} e={e} view={view} rows={table} />
+        </>
       ) : (
         <Empty>No standings are available for this season.</Empty>
       )}

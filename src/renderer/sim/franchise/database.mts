@@ -1,3 +1,4 @@
+import { czechELJ } from "./czechELJ.mts";
 import type { Entry } from "./hockeyWorld.mts";
 import type { League } from "./types.mts";
 
@@ -77,6 +78,7 @@ export function sizeOf(list: Entry[], data: Database | undefined): Size {
 /** Games in a full season of one league */
 export const gamesIn = (e: Entry) => {
   const n = e.teams.length;
+  if (e.name === czechELJ && n === 16) return 51 * 8;
   return n < 2 ? 0 : ((e.field?.simulatedGames ?? 2 * (n - 1)) * n) / 2;
 };
 export function totals(list: Entry[], data: Database | undefined) {

@@ -867,6 +867,8 @@ export type League = {
   regionalDepthFrom?: number;
   worldWatch?: import("./worldWatch.mts").Watch[];
   database?: import("./database.mts").Database;
+  /** Simulated ELJ first-phase top eight, by the season receiving extra home games. */
+  eljHome?: Record<string, string[]>;
   world?: {
     season: number;
     date: string;
