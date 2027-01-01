@@ -1,7 +1,7 @@
 import { fixedEntryYears } from "../franchise/worldEntry.mts";
 import { publicUnits } from "../franchise/proKnowledge.mts";
 import { contractLimit, maxTerm } from "../franchise/market.mts";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ageOf,
   dollars,
@@ -526,6 +526,27 @@ export function Talks({ l, p }: { l: League; p: Player }) {
   const { mood, gap, ends, patience: left } = talksWith(l, p, offer);
   const busy = useFranchise((s) => s.busy);
   const extension = p.clubId === l.user && !!p.contract;
+  const terms = useRef<HTMLDivElement>(null);
+  // Measure the newly rendered fields against the sticky footer, including a reused counter.
+  function revealTerms(fromCounter = false) {
+    if (!extension) return;
+    requestAnimationFrame(() => {
+      const pair = terms.current;
+      if (!pair) return;
+      if (fromCounter) pair.querySelector("select")?.focus({ preventScroll: true });
+      const form = pair.closest("form");
+      const send = form?.querySelector(".fx-send");
+      const fields = form?.querySelectorAll(".fx-field");
+      const last = fields?.[fields.length - 1];
+      if (
+        send &&
+        last &&
+        last.getBoundingClientRect().bottom >
+          Math.min(innerHeight, send.getBoundingClientRect().top)
+      )
+        pair.scrollIntoView({ block: "start" });
+    });
+  }
   const initialAhl = twoWay && !entry && seekingNhl(p);
   const ahlBlock = initialAhl ? affiliateSigningBlock(l, p, salary, minorSalary) : null;
   const cap = !entry && seekingNhl(p) ? payroll(l, l.user) : null;
@@ -580,6 +601,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                 key={o.years + (o.clause ?? "")}
                 onClick={() => {
                   setSalary(o.salary);
+                  revealTerms(true);
                   setAffiliate(!!o.twoWay);
                   setRate(o.minorSalary ?? null);
                   setAssign(!!o.assign);
@@ -599,6 +621,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
         <p className="fx-muted">{stop}</p>
       ) : (
         <form
+          className={extension ? "fx-extension" : undefined}
           onSubmit={(e) => {
             e.preventDefault();
             if (busy || destinationBlock) return;
@@ -635,7 +658,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               </span>
             </div>
             <div data-ok={ready || undefined}>
-              <small>You offer</small>
+              <small>{extension && twoWay ? "Two-way offer" : "You offer"}</small>
               <strong>{money(salary)}</strong>
               <span>
                 {years} year{years > 1 ? "s" : ""}
@@ -653,7 +676,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
               {left === 1 ? "Last offer" : `${left} offers left`}
             </b>
           </div>
-          <div className="fx-pair">
+          <div className="fx-pair" ref={terms}>
             <Pick
               label="Years"
               value={String(years)}
@@ -675,6 +698,7 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                     list={["One-way", "Two-way"] as const}
                     onChange={(v) => {
                       setAffiliate(v === "Two-way");
+                      revealTerms();
                       setClause("none");
                       setPromise("none");
                       setAssign(
@@ -689,9 +713,9 @@ export function Talks({ l, p }: { l: League; p: Player }) {
             )}
           </div>
           <div className="fx-field">
-            <span>NHL salary per season</span>
+            <span>{extension ? "NHL cap hit per season" : "NHL salary per season"}</span>
             <MoneyInput
-              label="Salary a season"
+              label={extension ? "NHL cap hit per season" : "Salary a season"}
               min={l.config.minimum}
               max={fixed ? offerLimit(l, p) : Math.floor(l.config.cap * 0.2)}
               value={salary}
@@ -734,8 +758,9 @@ export function Talks({ l, p }: { l: League; p: Player }) {
                 </>
               )}
               <p className="fx-muted">
-                NHL cap hit {dollars(salary)}. AHL pay {dollars(minorSalary)}.
-                {extension ? " Assignment stays unchanged." : ""}
+                {extension
+                  ? "Assignment stays unchanged. Two-way pay does not change waiver rules."
+                  : `NHL cap hit ${dollars(salary)}. AHL pay ${dollars(minorSalary)}.`}
               </p>
             </>
           )}

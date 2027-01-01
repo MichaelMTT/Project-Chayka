@@ -76,6 +76,24 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
     };
     // Visiting a player and leaving without an offer must not mark him reviewed.
     const untouched = await open(index + 3);
+    const type = document.querySelector(".fx-pair option[value='Two-way']").parentElement;
+    const choose = async value => {
+      type.focus();
+      type.value = value;
+      type.dispatchEvent(new Event("change", { bubbles: true }));
+      await wait(120);
+    };
+    await choose("Two-way");
+    const pay = [...document.querySelectorAll(".fx-talks .fx-field input")];
+    if (pay.length !== 2 || pay[0].ariaLabel !== "NHL cap hit per season" || pay[1].ariaLabel !== "AHL salary")
+      throw Error("Expected NHL and AHL terms in reading order");
+    for (const field of [type, ...pay]) {
+      const r = field.getBoundingClientRect();
+      if (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== field)
+        throw Error("Extension field obscured");
+    }
+    await choose("One-way");
+    if (pay[1].isConnected || document.activeElement !== type) throw Error("One-way focus or fields changed");
     await press("Back");
     await until(() => document.activeElement === untouched);
     const focusReturned = document.activeElement === untouched;
@@ -84,7 +102,7 @@ req.onsuccess=()=>{const tx=req.result.transaction("careers","readwrite");tx.obj
     await until(() => button("Take off the trade block"));
     await press("Back");
     await open(index + 2);
-    const salary = document.querySelector('input[aria-label="Salary a season"]');
+    const salary = document.querySelector('input[aria-label="NHL cap hit per season"]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(salary, "${l.config.minimum}");
     salary.dispatchEvent(new Event("input", { bubbles: true }));
     await press("Send offer");

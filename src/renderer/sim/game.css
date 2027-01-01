@@ -938,3 +938,38 @@
 .pro-attribute-estimates dt small {
   display: block;
 }
+
+/* Keep the type and both salaries together in the extension panel. */
+#root .fx-playerpage .fx-offerbox .fx-extension .fx-money {
+  grid-template-columns: auto minmax(0, 1fr) auto 6.5rem;
+}
+#root .fx-playerpage .fx-extension .fx-money button {
+  padding-inline: 0.45rem;
+}
+#root .fx-playerpage .fx-offerbox .fx-extension .fx-money select {
+  grid-column: 4;
+}
+#root .fx-playerpage .fx-extension .fx-send {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#root .fx-playerpage .fx-extension .fx-send :is(small, p) {
+  grid-column: 1/-1;
+}
+
+@media (max-width: 1150px), (max-height: 800px) {
+  #root .fx-playerpage .fx-offerbox form.fx-extension {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  #root .fx-playerpage .fx-extension > * {
+    grid-column: span 3;
+  }
+  #root .fx-playerpage .fx-extension > :is(.fx-pair, .fx-field, .fx-field + .fx-pick) {
+    grid-column: span 2;
+  }
+  #root .fx-playerpage .fx-extension > :is(p, .fx-pick + .fx-pick) {
+    grid-column: 1/-1;
+  }
+  #root .fx-playerpage .fx-offerbox .fx-extension .fx-money {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
