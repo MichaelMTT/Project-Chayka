@@ -78,4 +78,25 @@ export function registerEngine(engine: SimulationEngine) {
 export const engine = () => active;
 /** The engine that played a recorded game, or undefined when that version is not in this build. */
 export const engineFor = (played: { id: string; version: string }) =>
-  [active, ...known].find((e) => e.info.id === played.id && e.info.version === played.version);
+  [active, ...known, ...previews.values()].find(
+    (e) => e.info.id === played.id && e.info.version === played.version,
+  );
+
+// An explicitly installed preview is discoverable by version only. A career
+// must still choose it. Never replace a released engine or change the default.
+import { isDraw } from "./drawPreview.mts";
+const previews = new Map<string, SimulationEngine>();
+export function installPreview(candidate: SimulationEngine) {
+  const { id, version, contract, preview } = candidate.info;
+  if (
+    !preview ||
+    id !== liveEngine.info.id ||
+    !SUPPORTED_CONTRACTS.includes(contract) ||
+    !isDraw(candidate.info) ||
+    engineFor(candidate.info)
+  )
+    throw Error("Unsupported or duplicate engine preview");
+  const pinned = Object.freeze({ ...candidate, info: Object.freeze({ ...candidate.info }) });
+  previews.set(version, pinned);
+  return pinned;
+}

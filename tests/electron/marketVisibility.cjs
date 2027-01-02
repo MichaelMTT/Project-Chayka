@@ -74,7 +74,11 @@ app
       const wc = win.webContents,
         run = (code) => wc.executeJavaScript("(async()=>{" + code + "})()");
       async function load() {
-        await win.loadFile(path.join(root, "dist", "franchise", "franchise.html"));
+        await win.loadFile(
+          process.argv.includes("--span")
+            ? path.join(root, "trials", "career238", "franchise.html")
+            : path.join(root, "dist", "franchise", "franchise.html"),
+        );
         await run(bootstrap);
         await run(
           'await until(()=>button("Continue")||document.body.innerText.includes("No careers yet"),"career screen")',

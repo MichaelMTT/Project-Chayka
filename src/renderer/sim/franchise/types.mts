@@ -706,6 +706,8 @@ export type PastTrade = {
   note?: string;
 };
 export type League = {
+  /** Explicit per-career opt-in only. Absent in normal careers. */
+  previewEngine?: Archive["engine"];
   openingMarket?: {
     rows: number;
     held: { reason: string; name: string; source: string }[];

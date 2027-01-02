@@ -14,6 +14,7 @@ export function pooled(
   engine: SimulationEngine,
   make: () => Worker,
   size = Math.min(6, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)),
+  receipt?: (report: MatchReport, before?: string) => void,
 ): SimulationEngine {
   const free: Worker[] = [],
     queue: Job[] = [];
@@ -40,10 +41,14 @@ export function pooled(
       }
       const worker = w,
         job = queue.shift()!;
-      worker.onmessage = ({ data }: MessageEvent<{ report?: MatchReport; error?: string }>) => {
+      worker.onmessage = ({
+        data,
+      }: MessageEvent<{ report?: MatchReport; error?: string; before?: string }>) => {
         free.push(worker);
-        if (data.report) job.done(data.report);
-        else job.fail(Error(data.error));
+        if (data.report) {
+          receipt?.(data.report, data.before);
+          job.done(data.report);
+        } else job.fail(Error(data.error));
         run();
       };
       // The worker file itself could not run. The game is not lost.
