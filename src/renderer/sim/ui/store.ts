@@ -23,7 +23,7 @@ import {
 } from "../franchise/affiliate.mts";
 import { canTalk } from "../franchise/market.mts";
 import { setupFor } from "../franchise/lines.mts";
-import { archive, verify } from "../franchise/replay.mts";
+import { archive, bindRecording, matchesRecording, verify } from "../franchise/replay.mts";
 import { backupDue, type BackupInfo } from "../franchise/backups.mts";
 import {
   appointment,
@@ -845,7 +845,11 @@ export async function moveOn(target: Target) {
         set({ busy: l.date });
       },
       () => stop,
-      (l, game, setup, report) => kept.push(archive(l, game, setup, [], report)),
+      (l, game, setup, report) => {
+        const a = archive(l, game, setup, [], report);
+        bindRecording(l, a);
+        kept.push(a);
+      },
     );
     if (changing || get().league !== league || !publish(withCurrentDirectory(r.league))) return;
     set({ note: r.note });
@@ -899,17 +903,19 @@ export async function finishGame() {
   const { open, league } = get();
   if (!open?.game || !open.match.report || !league) return;
   const { match, game } = open;
+  const recording = archive(league, game, match.setup, match.log, match.report!);
   if (
-    !act(
-      (l) => recordWatched(l, game.id, match.report!, coached(match.setup, match.log)),
-      "Result recorded.",
-    )
+    !act((l) => {
+      const n = recordWatched(l, game.id, match.report!, coached(match.setup, match.log));
+      bindRecording(n, recording);
+      return n;
+    }, "Result recorded.")
   )
     return;
   const { league: next } = get();
   closeMatch();
   try {
-    await saveGame(archive(next!, game, match.setup, match.log, match.report!));
+    await saveGame(recording);
   } catch (e) {
     set({ error: "The result is saved, but not the replay. " + message(e) });
   } finally {
@@ -925,6 +931,8 @@ export async function reopen(
   const a = await loadGame(l.id, gameId);
   if (!a)
     throw Error("This game has no recording. Only your own games and the world juniors keep one.");
+  if (a.gameId !== gameId || !matchesRecording(l, a))
+    throw Error("Replay unavailable. The recording differs from the saved result.");
   return MatchController.open(await verify(a, engineFor), a.setup, {
     log: a.log,
     ...playbackOptions(),

@@ -167,3 +167,46 @@ test("#169 a saved coached game rejects a missing timeout even when the score ma
   );
   assert.deepEqual(restored, recording);
 });
+test("a rewind cannot revive a different recording under the same key", async () => {
+  const x = await load();
+  const { l, setups } = games(x);
+  const g = l.schedule[0];
+  const r = await x.engine().result(setups[0]);
+  const a = x.archive(l, g, setups[0], [], r);
+  assert.equal(x.matchesRecording(l, a), false, "unplayed after restore");
+  g.result = { score: r.score, engine: r.engine.id + " " + r.engine.version };
+  assert.ok(x.matchesRecording(l, { ...a, digest: undefined }), "legacy result");
+  assert.equal(x.matchesRecording(l, { ...a, score: [100, 0] }), false);
+  const legacy = { ...a, digest: undefined };
+  assert.equal(
+    x.matchesRecording(l, { ...legacy, engine: { ...a.engine, version: "other" } }),
+    false,
+  );
+  assert.equal(x.matchesRecording(l, { ...legacy, engine: { ...a.engine, id: "other" } }), false);
+  assert.equal(x.matchesRecording(l, { ...legacy, score: [0, 100] }), false);
+  const b = { ...a, digest: "1:other" };
+  x.bindRecording(l, b);
+  const reopened = JSON.parse(JSON.stringify(l));
+  assert.equal(x.matchesRecording(reopened, a), false, "failed replacement, even at equal score");
+  assert.equal(x.matchesRecording(reopened, { ...b, digest: undefined }), false);
+  assert.ok(x.matchesRecording(reopened, b), "successful replacement");
+  assert.equal(x.matchesRecording(reopened, { ...b, key: "other/" + g.id }), false);
+  assert.equal(x.matchesRecording(reopened, { ...b, date: "other" }), false);
+  assert.equal(
+    x.matchesRecording(reopened, { ...b, setup: { ...b.setup, matchId: "other" } }),
+    false,
+  );
+  for (const location of ["affiliate", "preseason", "cup"]) {
+    const n = structuredClone(l);
+    n.schedule = [];
+    const game = structuredClone(g);
+    delete game.result.replayDigest;
+    if (location === "affiliate") n.affiliate.schedule = [game];
+    if (location === "preseason") n.preseason = { games: [game] };
+    if (location === "cup")
+      n.cup = { games: [{ id: g.id, date: g.date, stage: "Group", score: r.score }] };
+    x.bindRecording(n, b);
+    assert.ok(x.matchesRecording(n, b), location);
+    assert.equal(x.matchesRecording(n, a), false, location);
+  }
+});

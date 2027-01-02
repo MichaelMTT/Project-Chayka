@@ -27,6 +27,45 @@ export const archive = (
   ...(report.pressureTrace && { pressureTrace: structuredClone(report.pressureTrace) }),
   ...(report.slotTime && { slotTime: structuredClone(report.slotTime) }),
 });
+// A rewind can reuse the slot and game IDs. The career holds the expected
+// digest independently of the archive so a failed replacement cannot revive an old game.
+function filedGame(l: League, id: string) {
+  return (
+    l.schedule.find((g) => g.id === id) ??
+    l.preseason?.games.find((g) => g.id === id) ??
+    l.affiliate.schedule.find((g) => g.id === id) ??
+    l.cup?.games.find((g) => g.id === id)
+  );
+}
+
+/** Only on the newly filed career, before publishing it. */
+export function bindRecording(l: League, a: Archive) {
+  const game = filedGame(l, a.gameId);
+  const result = game && ("stage" in game ? game : game.result);
+  if (result && a.digest) result.replayDigest = a.digest;
+}
+
+export function matchesRecording(l: League, a: Archive) {
+  const game = filedGame(l, a.gameId);
+  if (
+    !game ||
+    a.setup.matchId !== game.id ||
+    game.date !== a.date ||
+    a.key !== l.id + "/" + a.gameId
+  )
+    return false;
+  const result = "stage" in game ? game : game.result;
+  // Older results have no digest. Still check the score and the recorded engine.
+  return (
+    !!result?.score &&
+    result.score[0] === a.score[0] &&
+    result.score[1] === a.score[1] &&
+    (!("engine" in result) || result.engine === a.engine.id + " " + a.engine.version) &&
+    (result.replayDigest === undefined ||
+      (!!result.replayDigest && result.replayDigest === a.digest))
+  );
+}
+
 /**
  * Plays a recording again and throws unless it is the same game. Recordings from before digests
  * are checked by score alone. Returns the engine to watch it on. It never changes a career.
