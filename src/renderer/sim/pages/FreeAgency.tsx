@@ -47,7 +47,7 @@ function Snapshot({ info }: { info: NonNullable<League["openingMarket"]> }) {
           roster assumption. An empty team field does not verify real-world contract status. Offers
           and ratings without source data are estimates.
         </p>
-        <h3>Unavailable at the start ({info.held.length})</h3>
+        <h3>Outside the opening free-agent pool ({info.held.length})</h3>
         {Array.from(new Set(info.held.map((x) => x.reason))).map((reason) => {
           const rows = info.held.filter((x) => x.reason === reason);
           return (

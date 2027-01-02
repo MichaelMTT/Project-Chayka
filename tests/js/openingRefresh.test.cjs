@@ -338,3 +338,76 @@ test("unassigned source rows replace opening depth once and retain exclusions ac
   assert.equal(generated.openingMarket, undefined);
   assert.equal(Object.values(generated.players).filter((p) => p.status === "free").length, 96);
 });
+
+test("December snapshot separates Iowa employment from Dallas NHL rights and preserves identity", async () => {
+  const { x, tables } = await setup();
+  const [header, ...rows] = tables.players.split("\n");
+  const joey = "19972,1998-06-19,Joey,Anderson,RW,19,,,exhibitionplayerbiotable";
+  const make = (extra, base = rows) =>
+    x.artFrom({
+      ...tables,
+      clubs: tables.clubs.replace("MIN,Test,MIN", "Minnesota,Wild,MIN"),
+      players: [header + ",source_table,rights", ...base, ...extra].join("\n"),
+    });
+  const art = make([joey]);
+  const l = x.createLeague(
+    { ...x.defaultConfig(), seed: 279 },
+    undefined,
+    [...art.teams.values()],
+    art.freeAgents,
+  );
+  const min = l.clubs.find((c) => c.short === "MIN").id,
+    dal = l.clubs.find((c) => c.short === "DAL").id;
+  const players = Object.values(l.players),
+    a = players.filter((p) => p.name === "Joey Anderson"),
+    b = players.filter((p) => p.name === "Cal Petersen" && p.birth === "1994-10-19");
+  assert.equal(a.length, 1);
+  assert.equal(b.length, 1);
+  const [j] = a,
+    [c] = b;
+  assert.equal(j.status, "affiliate");
+  assert.equal(j.clubId, null);
+  assert.deepEqual(j.ahlDeal, { clubId: min });
+  assert.ok(!j.drafted && !j.contract && !j.firstDeal);
+  assert.equal(l.openingMarket.assumed.length, 0);
+  assert.match(l.openingMarket.held.find((r) => r.source === "19972").reason, /Iowa AHL/);
+  assert.equal(c.clubId, dal);
+  assert.equal(c.status, "minors");
+  assert.equal(c.contract.salary, 850000);
+  assert.equal(c.contract.minorSalary, 300000);
+  assert.ok(!c.ahlDeal);
+  l.user = l.clubs.find(
+    (t) => t.id !== min && t.id !== dal && x.payroll(l, t.id).contracts < 50,
+  ).id;
+  assert.match(x.canTalk(l, c, l.user), /under contract/);
+  assert.equal(x.canTalk(l, j, l.user), null);
+  const reload = (s) => x.checkLeague(JSON.parse(JSON.stringify(s)));
+  const before = reload(l);
+  assert.deepEqual(before.players[j.id].ahlDeal, j.ahlDeal);
+  assert.throws(() => x.callUp({ ...before, user: min }, j.id), /NHL contract/);
+  const cap = x.payroll(before, before.user),
+    parent = x.payroll(before, min);
+  before.config.roster = cap.count + 1;
+  before.config.cap = Math.max(before.config.cap, cap.used + 4000000);
+  const offer = { salary: 3000000, years: 1, assign: false };
+  const signed = x.offerContract(before, j.id, offer);
+  assert.equal(signed.reply.answer, "accept");
+  const after = reload(signed.league);
+  assert.equal(after.players[j.id].status, "club");
+  assert.equal(after.players[j.id].clubId, before.user);
+  assert.equal(after.players[j.id].ahlDeal, undefined);
+  assert.equal(x.payroll(after, min).contracts, parent.contracts);
+  assert.equal(x.payroll(after, before.user).contracts, cap.contracts + 1);
+  assert.equal(x.payroll(after, before.user).used, cap.used + offer.salary);
+  assert.equal(Object.values(after.players).filter((p) => p.name === j.name).length, 1);
+  assert.deepEqual(after.players[c.id].contract, c.contract);
+  for (const other of [
+    make([joey, joey]),
+    make([joey + ",CHI"]),
+    make([joey.replace("19972", "999972")]),
+    make([joey.replace("06-19", "06-20")]),
+    make([joey], rows.slice(0, -1)),
+  ]) {
+    assert.ok(!other.freeAgents.some((p) => p.openingAffiliate));
+  }
+});

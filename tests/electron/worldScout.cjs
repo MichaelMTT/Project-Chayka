@@ -65,7 +65,7 @@ async function main() {
   );
   if (part === "college") {
     await run(
-      'await press("Free Agents & Waivers");await until(()=>document.querySelector(".fx-frenzy-board")?.innerText.includes("210 imported"));await press("Opening pool (293)");await until(()=>document.querySelector("dialog[open]")?.innerText.includes("5 verified free agents and 205"));document.querySelector("dialog[open]").close();await league("NCAA");await press("Players")',
+      'await press("Free Agents & Waivers");await until(()=>document.querySelector(".fx-frenzy-board")?.innerText.includes("209 imported"));await press("Opening pool (293)");await until(()=>document.querySelector("dialog[open]")?.innerText.includes("5 verified free agents and 204") && document.querySelector("dialog[open]").textContent.includes("Iowa AHL contract"));document.querySelector("dialog[open]").close();await league("NCAA");await press("Players")',
     );
     const details =
       await run(`await until(()=>document.querySelector("main").innerText.includes("1716 players"));const report=()=>document.querySelector("[data-college]").innerText;
@@ -77,8 +77,8 @@ async function main() {
     await fill(input,"Verhoeff");await until(()=>report().includes("2008-06-19"));await until(()=>document.querySelector("[data-college] img.fx-face")?.naturalWidth>0);const before=report();
     await press("Add to college watchlist");await fill(input,"");await press("College watchlist (1)");await until(()=>report()===before.replace("Add to college watchlist","Remove from college watchlist"));
     return [document.querySelector('[aria-label="College scouting"]').innerText.slice(0,330),before]`);
-    assert.match(details[0], /62 schools.*1716 players.*4 dated NHL links.*4 confirmed birthdays/);
-    assert.match(details[1], /SJS/);
+    assert.match(details[0], /62 schools.*1716 players.*4 dated NHL links.*6 confirmed birthdays/);
+    assert.match(details[1], /NHL rights San Jose Sharks/);
     assert.match(details[1], /League OVR [0-9]+/);
     assert.doesNotMatch(details[1], /Projected NHL OVR/);
     assert.match(details[1], /Negotiate entry contract/);

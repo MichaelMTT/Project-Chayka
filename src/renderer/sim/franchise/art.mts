@@ -32,7 +32,7 @@ export type Look = {
 export type Identity = Pick<Player, "name" | "birth" | "number" | "position" | "nation"> &
   Partial<LocalRatings> & { rookieEligible?: true };
 /** Import-only scope. Never stored on a career player. */
-export type FreeAgentIdentity = Identity & { openingOnly?: true };
+export type FreeAgentIdentity = Identity & { openingOnly?: true; openingAffiliate?: "MIN" };
 export type OpeningPlayer = Identity & {
   assignment?: "club" | "minors";
   minorSalary?: number;
@@ -247,6 +247,16 @@ export function artFrom(t: Tables): Art {
       !!r.game_id &&
       ["exhibitionplayerbiotable", "customplayerbiotable"].includes(r.source_table);
     const verified = verifiedOpeningUfa(r.game_id, id);
+    // The Dec 30 snapshot includes Iowa's Nov 13 AHL signing. Keep this
+    // import in its unassigned source slot for deterministic player IDs.
+    // https://www.iowawild.com/news/detail/iowa-wild-signs-forward-joey-anderson
+    const iowa =
+      supplied &&
+      r.source_table === "exhibitionplayerbiotable" &&
+      !status &&
+      r.game_id === "19972" &&
+      id === "joeyanderson1998-06-19" &&
+      r.position === "RW";
     const openingOnly = !r.team && !status && (verified || supplied);
     if (supplied) {
       register.rows++;
@@ -280,7 +290,13 @@ export function artFrom(t: Tables): Art {
       if (reason) {
         register.held.push({ reason, name: r.first_name + " " + r.last_name, source: r.game_id });
         if (!known) continue;
-      } else (verified ? register.verified : register.assumed).push(id);
+      } else if (iowa)
+        register.held.push({
+          reason: "Iowa AHL contract, eligible for NHL talks",
+          name: r.first_name + " " + r.last_name,
+          source: r.game_id,
+        });
+      else (verified ? register.verified : register.assumed).push(id);
     }
     const market =
       !team &&
@@ -321,7 +337,12 @@ export function artFrom(t: Tables): Art {
       !duplicateIds.has(r.game_id) &&
       photoKey(r)
     )
-      unsigned.set(id, openingOnly ? { ...bio, openingOnly: true } : bio);
+      unsigned.set(
+        id,
+        openingOnly
+          ? { ...bio, openingOnly: true, ...(iowa && { openingAffiliate: "MIN" as const }) }
+          : bio,
+      );
     if (!seen.has(id) && (!market || known)) {
       seen.add(id);
       if (league === "nhl") team?.players.push(bio);
