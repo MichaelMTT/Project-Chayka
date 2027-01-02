@@ -22,14 +22,3 @@ export function registerDraw(candidate: SimulationEngine) {
   }
   return Object.freeze({ resolve, route: entries.get(version)! });
 }
-
-// Exact event capabilities only. Recorded xG >= .12 for on-net goalie shots,
-// sides reverse each period, total entries = carries + crossing passes + dump releases.
-// This split does not measure retained control.
-export const drawAnalytics = [
-  [
-    "const minor = Number(",
-    'if (engine.version === "' + drawVersion + '") return 35;\n  const minor = Number(',
-  ],
-  ['["0.31.0",', '["' + drawVersion + '", "0.31.0",'],
-];

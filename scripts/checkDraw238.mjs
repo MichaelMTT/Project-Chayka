@@ -1,12 +1,13 @@
 // Run after sprintBuild238.mjs --draw204. Historical and lab expectations are independent.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { engine, engineFor } from "../src/renderer/sim/engine/registry.mts";
 import { synthetic } from "./sprintSkills238.mts";
 import { digest, setupOf } from "./realism-moments-169.mjs";
 import { startOf } from "./realism-situation-moments-169.mjs";
 import { registry, route, prepare } from "../trials/sprint238/transport238.mts";
-import { drawAnalytics, registerDraw } from "./registerDraw238.mts";
+import { registerDraw } from "./registerDraw238.mts";
+import { shotAttempts, flowRows } from "../src/renderer/sim/analytics/attempts.mts";
 const stock = engine();
 assert.equal(stock.info.version, "0.35.0");
 assert.equal(engineFor(route.info), undefined);
@@ -15,18 +16,6 @@ assert.equal(registry.resolve(route.info), route);
 const other = { ...route.info, version: route.info.version + "x" };
 assert.equal(registry.resolve(other), undefined);
 assert.throws(() => registerDraw({ ...route, info: other }));
-let code = readFileSync("src/renderer/sim/analytics/attempts.mts", "utf8");
-for (const [from, to] of drawAnalytics) {
-  assert.equal(code.split(from).length, 2);
-  code = code.replace(from, to);
-}
-writeFileSync(
-  "trials/sprint238/analytics.mts",
-  code
-    .replace("./derive.mts", "../../src/renderer/sim/analytics/derive.mts")
-    .replace("../engine/contract.mts", "../../src/renderer/sim/engine/contract.mts"),
-);
-const { shotAttempts, flowRows } = await import("../trials/sprint238/analytics.mts");
 let n = 0,
   changed = 0,
   attempts = 0,

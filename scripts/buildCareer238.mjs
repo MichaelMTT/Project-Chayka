@@ -2,9 +2,8 @@
 import { build } from "vite";
 import base from "../vite.config.mjs";
 import "./sprintBuild238.mjs";
-import { drawAnalytics } from "./registerDraw238.mts";
+
 const patches = {
-  ...(process.argv.includes("--draw204") ? { "analytics/attempts.mts": drawAnalytics } : {}),
   "ui/bits.tsx": [
     [
       "export const basicCols = <T extends P>(l: League): Col<T>[] => [",
@@ -36,28 +35,14 @@ const patches = {
     ],
   ],
   "ui/store.ts": [
-    ["const kept: Archive[] = [];", "const kept=[];const lab=session(league);"],
-    ["engine(),\n      target,", "lab.runner,\n      target,"],
     [
-      "const a = archive(l, game, setup, [], report);\n        bindRecording(l, a);\n        kept.push(a);",
-      "kept.push(lab.save(l,game,setup,report));",
+      "league.previewEngine === undefined ? undefined : await selectedPreview(league)",
+      "session(league)",
     ],
+    ["main.previewEngine === undefined ? undefined : await selectedPreview(main)", "session(l)"],
     [
-      "if (changing || get().league !== league || !publish(withCurrentDirectory(r.league))) return;",
-      "const sealed=await Promise.all(kept);for(const a of sealed)bindRecording(r.league,a);if (changing || get().league !== league || !publish(withCurrentDirectory(r.league))) return;",
-    ],
-    ["for (const a of kept) await saveGame(a);", "for (const a of sealed) await saveGame(a);"],
-    [
-      "MatchController.open(engine(), setupFor(l, game), playbackOptions())",
-      "MatchController.open(session(l).runner, setupFor(l,game),playbackOptions())",
-    ],
-    [
-      "const recording = archive(league, game, match.setup, match.log, match.report!);",
-      "const recording=await watched(league,game,match);if(changing||get().open!==open||get().league!==league)return;",
-    ],
-    [
-      "return MatchController.open(await verify(a, engineFor), a.setup, {",
-      "if(isLab(a))return reopenLab(a,{...playbackOptions(),...options});return MatchController.open(await verify(a, engineFor), a.setup, {",
+      "if (isDraw(a.engine)) {",
+      "if(isLab(a))return reopenLab(a,{...playbackOptions(),...options});if (isDraw(a.engine)) {",
     ],
   ],
 };
@@ -78,7 +63,7 @@ const extra = {
     if (key === "ui/store.ts" && process.argv.includes("--orders-qa"))
       code += "\nwindow.ordersQA={get,watchGame,finishGame,reopen,loadGame};";
     if (key === "ui/store.ts")
-      return 'import {session,watched,isLab,reopenLab} from "/scripts/careerUi238.mjs";' + code;
+      return 'import {session,isLab,reopenLab} from "/scripts/careerUi238.mjs";' + code;
     return 'import {SkillReview,fitScore} from "/scripts/SkillReview238.jsx";' + code;
   },
   buildEnd(error) {

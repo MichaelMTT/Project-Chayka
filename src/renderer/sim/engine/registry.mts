@@ -84,6 +84,7 @@ export const engineFor = (played: { id: string; version: string }) =>
 
 // An explicitly installed preview is discoverable by version only. A career
 // must still choose it. Never replace a released engine or change the default.
+import { isDraw } from "./drawPreview.mts";
 const previews = new Map<string, SimulationEngine>();
 export function installPreview(candidate: SimulationEngine) {
   const { id, version, contract, preview } = candidate.info;
@@ -91,7 +92,7 @@ export function installPreview(candidate: SimulationEngine) {
     !preview ||
     id !== liveEngine.info.id ||
     !SUPPORTED_CONTRACTS.includes(contract) ||
-    !/^0\.36\.0-lab\.draw204-9c1b65ecd851b8d9$/.test(version) ||
+    !isDraw(candidate.info) ||
     engineFor(candidate.info)
   )
     throw Error("Unsupported or duplicate engine preview");
