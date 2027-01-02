@@ -1,3 +1,4 @@
+import { viewerKnowledge, visibleOverall } from "../franchise/viewerKnowledge.mts";
 import { ageOf, overall, seasonLabel, shortDate } from "../franchise/core.mts";
 import { draftDay, movedInAll, peakYears, type PeakYear } from "../franchise/peaks.mts";
 import type { League, Player } from "../franchise/types.mts";
@@ -50,7 +51,7 @@ type Line = { p: Player; years: PeakYear[] };
 /** Every young player of the club, with the estimate of each camp in its own column */
 export function PeakTable({ l, list }: { l: League; list: Player[] }) {
   const rows = list
-    .map((p) => ({ p, years: peakYears(l, p) }))
+    .map((p) => ({ p, years: viewerKnowledge(l, p) ? [] : peakYears(l, p) }))
     .filter((r) => r.years.length || draftDay(l, r.p));
   const seasons = [...new Set(rows.flatMap((r) => r.years.map((y) => y.season)))]
     .sort((a, b) => a - b)
@@ -60,7 +61,13 @@ export function PeakTable({ l, list }: { l: League; list: Player[] }) {
     nameCol(l),
     { key: "pos", label: "Pos", text: true, value: (r) => r.p.position },
     { key: "age", label: "Age", value: (r) => ageOf(l, r.p) },
-    { key: "ovr", label: "OVR", title: "Overall now", value: (r) => overall(r.p) },
+    {
+      key: "ovr",
+      label: "OVR",
+      title: "Overall now",
+      value: (r) => visibleOverall(l, r.p),
+      show: (r) => viewerKnowledge(l, r.p)?.label ?? overall(r.p),
+    },
     {
       key: "draft",
       label: "Draft day",

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { agentFor, agentsOf, viewOf, type Agent, type View } from "../franchise/agents.mts";
-import { overall, shortDate } from "../franchise/core.mts";
+import { byVisibleOverall } from "../franchise/viewerKnowledge.mts";
+import { shortDate } from "../franchise/core.mts";
 import type { League, Player } from "../franchise/types.mts";
 import { styles } from "../franchise/wants.mts";
 import { Person } from "../ui/bits";
@@ -25,7 +26,7 @@ export function Agents({ l }: { l: League }) {
       row.clients++;
       if (p.clubId === l.user) row.mine.push(p);
     }
-    for (const r of all.values()) r.mine.sort((a, b) => overall(b) - overall(a));
+    for (const r of all.values()) r.mine.sort((a, b) => byVisibleOverall(l, a, b));
     return [...all.values()];
   }, [l]);
   const [id, setId] = useState("");
