@@ -1,0 +1,116 @@
+{
+  "seeds": "9284001-9284256",
+  "pairsPerContrast": 1024,
+  "span8": {
+    "joint": {
+      "goals": {
+        "percent": -0.31,
+        "low": -3.97,
+        "high": 3.35
+      },
+      "shots": {
+        "percent": -0.13,
+        "low": -1.46,
+        "high": 1.21
+      },
+      "hits": {
+        "percent": 0.53,
+        "low": -0.95,
+        "high": 2.02
+      },
+      "entries": {
+        "percent": 0.51,
+        "low": -0.07,
+        "high": 1.08
+      },
+      "pim": {
+        "percent": -1.75,
+        "low": -6.03,
+        "high": 2.53
+      }
+    },
+    "mix": {
+      "goals": {
+        "percent": -1.27,
+        "low": -4.77,
+        "high": 2.22
+      },
+      "shots": {
+        "percent": -0.59,
+        "low": -1.84,
+        "high": 0.67
+      },
+      "hits": {
+        "percent": -1.4,
+        "low": -2.86,
+        "high": 0.07
+      },
+      "entries": {
+        "percent": 0.18,
+        "low": -0.39,
+        "high": 0.74
+      },
+      "pim": {
+        "percent": -3.15,
+        "low": -7.21,
+        "high": 0.92
+      }
+    }
+  },
+  "cue7": {
+    "joint": {
+      "goals": {
+        "percent": 2.14,
+        "low": -1.54,
+        "high": 5.82
+      },
+      "shots": {
+        "percent": 0.8,
+        "low": -0.4,
+        "high": 2.01
+      },
+      "hits": {
+        "percent": -1.11,
+        "low": -2.58,
+        "high": 0.35
+      },
+      "entries": {
+        "percent": 0.15,
+        "low": -0.41,
+        "high": 0.72
+      },
+      "pim": {
+        "percent": -2.29,
+        "low": -6.35,
+        "high": 1.77
+      }
+    },
+    "mix": {
+      "goals": {
+        "percent": 3.02,
+        "low": -0.55,
+        "high": 6.58
+      },
+      "shots": {
+        "percent": 0.21,
+        "low": -0.96,
+        "high": 1.38
+      },
+      "hits": {
+        "percent": -0.33,
+        "low": -1.87,
+        "high": 1.2
+      },
+      "entries": {
+        "percent": -0.82,
+        "low": -1.35,
+        "high": -0.3
+      },
+      "pim": {
+        "percent": 0.18,
+        "low": -4.04,
+        "high": 4.4
+      }
+    }
+  }
+}
