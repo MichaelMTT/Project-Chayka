@@ -1,5 +1,5 @@
 // Lab only. No changes to recorded stock games or puck physics.
-export function sight(source, budget=false) {
+export function sight(source, budget = false) {
   const swap = (from, to) => {
     if (source.split(from).length !== 2) throw Error("Sight anchor " + from);
     source = source.replace(from, () => to);
@@ -48,10 +48,16 @@ export function sight(source, budget=false) {
     "const ready=(a.sight?.distance??Math.hypot(dx,dy)*u)/98",
   );
   if (budget) {
-    swap("const block=1-clamp(ready*9,0,1);",`
+    swap(
+      "const block=1-clamp(ready*9,0,1);",
+      `
     const available=a.sight ? Math.max(0,time-this.delay(a,g)) : Infinity;
-    const block=1-clamp(Math.min(ready,available)*9,0,1);`);
-    swap("*9)-wrong);","*9)-Math.max(0,wrong-(a.sight?Math.min(.31*wrong,Math.max(0,available*9-1)):0)));");
+    const block=1-clamp(Math.min(ready,available)*9,0,1);`,
+    );
+    swap(
+      "*9)-wrong);",
+      "*9)-Math.max(0,wrong-(a.sight?Math.min(.31*wrong,Math.max(0,available*9-1)):0)));",
+    );
   }
   const start = source.indexOf("      const u=clamp((g.x-f.from.x)"),
     end = source.indexOf("\n    }", start);

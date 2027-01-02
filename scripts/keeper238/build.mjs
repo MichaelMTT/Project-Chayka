@@ -1,6 +1,5 @@
 // Writes the keeper candidate from the frozen draw204 files. Nothing in the game can pick it.
-// node scripts/keeper238/build.mjs           trials/keeper238-<k>, one for each allowed k
-// node scripts/keeper238/build.mjs --panel   trials/sprint238 with the chosen k, for the panel
+// node scripts/keeper238/build.mjs   trials/keeper238-<k> for each allowed k, and trials/sprint238
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -88,5 +87,8 @@ export function write(folder, { version, files }) {
   for (const [n, body] of Object.entries(files)) writeFileSync(new URL(n, dir), body);
   return version;
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href)
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const k of allowed) console.log(k, write(`trials/keeper238-${k}/`, unregistered(build(k))));
+  // Where the existing #238 panel and focused checks look for the engine under test
+  console.log("trials/sprint238", write("trials/sprint238/", unregistered(build(chosen))));
+}

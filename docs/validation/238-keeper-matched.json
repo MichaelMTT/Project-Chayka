@@ -1,0 +1,102 @@
+{
+  "version": "0.36.0-lab.keeper1-5d484471fb7022ed",
+  "gamesInEachArm": 512,
+  "candidate": {
+    "against": {
+      "at55": 4.459,
+      "at95": 2.7188,
+      "change": -1.7402,
+      "range": [-1.959, -1.5117]
+    },
+    "scored": {
+      "at55": 3.0957,
+      "at95": 3.0039,
+      "change": -0.0918,
+      "range": [-0.3027, 0.1172]
+    },
+    "shotsAgainst": {
+      "at55": 28.9102,
+      "at95": 28.918,
+      "change": 0.0078,
+      "range": [-0.582, 0.627]
+    },
+    "shotsFor": {
+      "at55": 29.3359,
+      "at95": 29.3008,
+      "change": -0.0352,
+      "range": [-0.6523, 0.6074]
+    },
+    "hits": {
+      "at55": 34.7285,
+      "at95": 34.9805,
+      "change": 0.252,
+      "range": [-0.4766, 0.9707]
+    },
+    "pim": {
+      "at55": 13.209,
+      "at95": 13.2969,
+      "change": 0.0879,
+      "range": [-0.6758, 0.8418]
+    },
+    "powerPlayAgainst": {
+      "at55": 0.5898,
+      "at95": 0.3828,
+      "change": -0.207,
+      "range": [-0.2832, -0.127]
+    }
+  },
+  "stock": {
+    "against": {
+      "at55": 4.5371,
+      "at95": 2.6758,
+      "change": -1.8613,
+      "range": [-2.0879, -1.6445]
+    },
+    "scored": {
+      "at55": 3.0488,
+      "at95": 3.0918,
+      "change": 0.043,
+      "range": [-0.1836, 0.25]
+    },
+    "shotsAgainst": {
+      "at55": 29.6289,
+      "at95": 29.9688,
+      "change": 0.3398,
+      "range": [-0.3965, 1.1504]
+    },
+    "shotsFor": {
+      "at55": 29.5859,
+      "at95": 29.707,
+      "change": 0.1211,
+      "range": [-0.7148, 0.9395]
+    },
+    "hits": {
+      "at55": 35.293,
+      "at95": 34.9355,
+      "change": -0.3574,
+      "range": [-1.0469, 0.3633]
+    },
+    "pim": {
+      "at55": 13.2051,
+      "at95": 14.0332,
+      "change": 0.8281,
+      "range": [0.1055, 1.5527]
+    },
+    "powerPlayAgainst": {
+      "at55": 0.7988,
+      "at95": 0.5391,
+      "change": -0.2598,
+      "range": [-0.3594, -0.1582]
+    }
+  },
+  "share": 0.9349,
+  "gates": {
+    "C1 fewer goals against": true,
+    "C2 share of 0.35.0": true,
+    "C3 shotsAgainst": true,
+    "C3 shotsFor": true,
+    "C3 hits": true,
+    "C3 pim": true
+  },
+  "passed": true
+}

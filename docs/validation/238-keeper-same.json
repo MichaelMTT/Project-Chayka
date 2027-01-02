@@ -1,0 +1,213 @@
+{
+  "version": "0.36.0-lab.keeper1-5d484471fb7022ed",
+  "shots": 7421,
+  "groups": {
+    "all": {
+      "shots": 7421,
+      "goals55": 0.1512,
+      "goals95": 0.0907,
+      "fall": 0.0605,
+      "range": [0.0556, 0.0652],
+      "share": 0.9547
+    },
+    "band 0": {
+      "shots": 1266,
+      "goals55": 0.2291,
+      "goals95": 0.1596,
+      "fall": 0.0695,
+      "range": [0.0575, 0.082],
+      "share": 0.7268
+    },
+    "band 1": {
+      "shots": 1700,
+      "goals55": 0.2071,
+      "goals95": 0.1306,
+      "fall": 0.0765,
+      "range": [0.0663, 0.0873],
+      "share": 0.8953
+    },
+    "band 2": {
+      "shots": 1951,
+      "goals55": 0.1287,
+      "goals95": 0.0748,
+      "fall": 0.0538,
+      "range": [0.042, 0.0656],
+      "share": 0.9688
+    },
+    "band 3": {
+      "shots": 2504,
+      "goals55": 0.0915,
+      "goals95": 0.0411,
+      "fall": 0.0503,
+      "range": [0.0411, 0.0599],
+      "share": 1.3624
+    },
+    "clear": {
+      "shots": 6129,
+      "goals55": 0.1449,
+      "goals95": 0.0868,
+      "fall": 0.0581,
+      "range": [0.0528, 0.0636],
+      "share": 0.9535
+    },
+    "even": {
+      "shots": 6186,
+      "goals55": 0.1668,
+      "goals95": 0.1052,
+      "fall": 0.0616,
+      "range": [0.0565, 0.0667],
+      "share": 0.8737
+    },
+    "first": {
+      "shots": 7280,
+      "goals55": 0.151,
+      "goals95": 0.0901,
+      "fall": 0.0609,
+      "range": [0.0559, 0.0656],
+      "share": 0.9616
+    },
+    "net left": {
+      "shots": 3674,
+      "goals55": 0.1543,
+      "goals95": 0.0904,
+      "fall": 0.064,
+      "range": [0.0572, 0.0707],
+      "share": 1.0002
+    },
+    "net right": {
+      "shots": 3747,
+      "goals55": 0.1481,
+      "goals95": 0.091,
+      "fall": 0.0571,
+      "range": [0.0507, 0.0636],
+      "share": 0.9094
+    },
+    "overtime": {
+      "shots": 139,
+      "goals55": 0.1223,
+      "goals95": 0.0647,
+      "fall": 0.0576,
+      "range": [0.0241, 0.0886],
+      "share": 1.1458
+    },
+    "power play": {
+      "shots": 1048,
+      "goals55": 0.0592,
+      "goals95": 0.0067,
+      "fall": 0.0525,
+      "range": [0.0378, 0.0664],
+      "share": 3.6782
+    },
+    "rebound": {
+      "shots": 141,
+      "goals55": 0.1631,
+      "goals95": 0.1206,
+      "fall": 0.0426,
+      "range": [0.0134, 0.0797],
+      "share": 0.5722
+    },
+    "regulation": {
+      "shots": 7282,
+      "goals55": 0.1517,
+      "goals95": 0.0912,
+      "fall": 0.0606,
+      "range": [0.0557, 0.0652],
+      "share": 0.952
+    },
+    "screened": {
+      "shots": 1292,
+      "goals55": 0.1811,
+      "goals95": 0.1091,
+      "fall": 0.072,
+      "range": [0.0572, 0.0883],
+      "share": 0.9614
+    },
+    "short-handed": {
+      "shots": 187,
+      "goals55": 0.1497,
+      "goals95": 0.0802,
+      "fall": 0.0695,
+      "range": [0.0366, 0.1022],
+      "share": 1.1492
+    }
+  },
+  "skills": {
+    "55,tracking": {
+      "fall": 0.0628,
+      "range": [0.056, 0.0697]
+    },
+    "55,glove": {
+      "fall": 0.0399,
+      "range": [0.0362, 0.0432]
+    },
+    "55,blocker": {
+      "fall": 0.0407,
+      "range": [0.0356, 0.0464]
+    },
+    "55,lowCoverage": {
+      "fall": 0.0922,
+      "range": [0.0858, 0.0988]
+    },
+    "88,tracking": {
+      "fall": 0.0476,
+      "range": [0.042, 0.0532]
+    },
+    "88,glove": {
+      "fall": 0.0337,
+      "range": [0.0301, 0.0372]
+    },
+    "88,blocker": {
+      "fall": 0.0393,
+      "range": [0.0344, 0.0447]
+    },
+    "88,lowCoverage": {
+      "fall": 0.0581,
+      "range": [0.0533, 0.0629]
+    },
+    "95,tracking": {
+      "fall": 0.043,
+      "range": [0.0381, 0.0482]
+    },
+    "95,glove": {
+      "fall": 0.0311,
+      "range": [0.0276, 0.0346]
+    },
+    "95,blocker": {
+      "fall": 0.0372,
+      "range": [0.0328, 0.0421]
+    },
+    "95,lowCoverage": {
+      "fall": 0.0492,
+      "range": [0.0448, 0.0536]
+    }
+  },
+  "standInAgrees": 0.9988,
+  "gates": {
+    "B1 all": true,
+    "B1 band 0": true,
+    "B1 band 1": true,
+    "B1 band 2": true,
+    "B1 band 3": true,
+    "B1 even": true,
+    "B1 net left": true,
+    "B1 net right": true,
+    "B1 power play": true,
+    "B1 short-handed": true,
+    "B2 no save lost": true,
+    "B3 share of the formula": true,
+    "B4 55,tracking": true,
+    "B4 55,glove": true,
+    "B4 55,blocker": true,
+    "B4 55,lowCoverage": true,
+    "B4 88,tracking": true,
+    "B4 88,glove": true,
+    "B4 88,blocker": true,
+    "B4 88,lowCoverage": true,
+    "B4 95,tracking": true,
+    "B4 95,glove": true,
+    "B4 95,blocker": true,
+    "B4 95,lowCoverage": true,
+    "B4 own part only": true
+  },
+  "passed": true
+}

@@ -3,12 +3,16 @@ import { LiveMatch } from "../../trials/sprint238/live.mts";
 import { prepare } from "../../trials/sprint238/transport238.mts";
 import { synthetic } from "../sprintSkills238.mts";
 import { games } from "./play.mjs";
+import { played } from "../../src/renderer/engine/curve.mts";
 
 export function stage() {
   const seed = 9110001,
     { setup } = games(seed, 1).next().value;
   const m = new LiveMatch(prepare(setup, synthetic(setup, { seed, arm: "neutral" })), true);
   Object.assign(m, { phase: "play", tick: 500, clock: 10000 });
+  // A usual keeper. Since keeper1 his broad rating counts, and before it changed nothing here.
+  for (const t of m.teams)
+    t.goalie.effective.goaltending = played({ goaltending: 88 }, "G").goaltending;
   for (const t of m.teams) for (const p of t.ice) Object.assign(p, { x: 0, y: 40, vx: 0, vy: 0 });
   return m;
 }

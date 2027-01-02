@@ -13,7 +13,8 @@ const m = stage(),
   all = [...cases()];
 // Draw204 changes draw selection only. Test the entire pinned span8 save grid without regenerating it.
 import { drawVersion } from "../registerDraw238.mts";
-const draw = route.info.version === drawVersion;
+// keeper1 must give a usual keeper the same grid.
+const draw = route.info.version === drawVersion || route.info.version.includes("keeper1-");
 const file = new URL(
   `../../tests/fixtures/close238/${draw || route.info.version.includes("span8-") ? "span8" : "posture"}.json`,
   import.meta.url,
@@ -74,11 +75,15 @@ test("a save that leaves a rebound costs movement, and the recovery grade shorte
 });
 
 // What has to stay true.
-test("no rule by shot type, and the old goaltending rating does nothing", () => {
+test("no rule by shot type, and the broad rating counts from keeper1 on only", () => {
   const base = saves();
   for (const type of ["One-timer", "Slap shot", "Snap shot", "Tip"])
     assert.deepEqual(saves({ type }), base);
-  for (const old of [35, 95]) assert.deepEqual(saves({ old }), base);
+  const [low, high] = [35, 95].map((old) => saves({ old }));
+  if (route.info.version.includes("keeper1-")) {
+    low.forEach((v, i) => assert.ok(v <= base[i] && base[i] <= high[i]));
+    assert.ok(sum(low) < sum(base) && sum(base) < sum(high));
+  } else for (const v of [low, high]) assert.deepEqual(v, base);
 });
 test("both nets play the same", () => assert.deepEqual(saves({ end: 1 }), saves()));
 test("higher grades never lose a save, gain some, and stay in their own area", () => {

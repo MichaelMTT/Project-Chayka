@@ -9,7 +9,7 @@ assert.ok(
     "0.36.0-lab.cue6-3caf5c5c0802b265",
     "0.36.0-lab.cue7-071586654c142ff3",
     "0.36.0-lab.span8-533291db50f32d0c",
-  ].includes(route.info.version),
+  ].includes(route.info.version) || route.info.version.includes("keeper1-"),
 );
 
 // Mirror the flight with one draw in fire, no changes to its cover or timing.
