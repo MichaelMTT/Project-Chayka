@@ -11,6 +11,7 @@ import {
   extensionCounter,
   offerLimit,
   payroll,
+  reserveListBlock,
   seekingNhl,
   talksWith,
   twoWayEligible,
@@ -265,5 +266,51 @@ export function contractAdvice(l: League, p: Player, counter?: Terms): ContractA
     range,
     blocked: null,
     adviser: `Agent asks ${money(demand.salary)} × ${demand.years}. Priority · ${priority}. ${rationale} Acceptance uncertain.`,
+  };
+}
+
+// The new limits are set after the playoffs. In July contracts have already
+// rolled forward, so looking one year ahead again would drop a season of pay.
+export function openingPlan(l: League) {
+  if (l.level || !l.config.nhlRules || !["Draft", "Free agency", "Training camp"].includes(l.phase))
+    return null;
+  const before = l.phase === "Draft";
+  const cap = payroll(l, l.user);
+  const floor = l.config.floor;
+  const projected = before ? signedPayroll(l, l.user, 1) : cap.used + cap.relief;
+  if (projected >= floor) return null;
+  const summary = { projected, floor, ceiling: l.config.cap, gap: floor - projected };
+  if (before) {
+    // Rank by disclosed salary at risk, never private potential. Respect
+    // current negotiations and let staff validate any new opening terms.
+    const ending = Object.values(l.players)
+      .filter(
+        (p) =>
+          p.clubId === l.user &&
+          p.status === "club" &&
+          p.contract?.years === 1 &&
+          !p.contract.next &&
+          !canTalk(l, p, l.user),
+      )
+      .sort((a, b) => b.contract!.salary - a.contract!.salary || a.id.localeCompare(b.id));
+    const link = ({ id, name }: Player) => ({ id, name });
+    const counter = ending.find((p) => extensionCounter(l, p));
+    if (counter) return { ...summary, player: link(counter), action: "Review counter" as const };
+    for (const p of ending) {
+      const advice = contractAdvice(l, p);
+      if (advice.terms && !advice.warning)
+        return { ...summary, player: link(p), action: "Review extension" as const };
+    }
+  }
+  const crowded =
+    before ||
+    cap.count >= l.config.roster ||
+    cap.contracts >= contractLimit ||
+    !!reserveListBlock(l, cap);
+  return {
+    ...summary,
+    player: null,
+    crowded,
+    action: crowded ? ("Review payroll" as const) : ("Compare free agents" as const),
   };
 }
