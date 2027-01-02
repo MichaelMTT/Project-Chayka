@@ -339,6 +339,8 @@ export type Game = {
     shots: [number, number];
     engine: string;
     preview: boolean;
+    /** Identifies the expected recording even if its separate write fails. */
+    replayDigest?: string;
     goals: { player: string; clubId: string; period: number; clock: number; assists: string[] }[];
     stars: string[];
     byPeriod: [number[], number[]];
@@ -532,6 +534,7 @@ export type Bench = {
 };
 /** A game of the world juniors, between nations */
 export type CupGame = {
+  replayDigest?: string;
   standout?: { playerId: string; goals: number; assists: number };
   id: string;
   date: string;

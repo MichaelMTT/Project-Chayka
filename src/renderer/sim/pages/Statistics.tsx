@@ -6,6 +6,7 @@ import { Reports } from "../analytics/charts";
 import { isAffiliateGame } from "../franchise/affiliate.mts";
 import { clubName, clubOf, seasonLabel, shortDate } from "../franchise/core.mts";
 import { num, percent, savePct, share } from "../franchise/records.mts";
+import { matchesRecording } from "../franchise/replay.mts";
 import { listGames } from "../franchise/storage.mts";
 import type { Archive, League, Player, SeasonLine } from "../franchise/types.mts";
 import { advancedCols, TeamLink, clubCol, goalieCols, nameCol } from "../ui/bits";
@@ -235,7 +236,9 @@ function Games({ l }: { l: League }) {
       </Empty>
     );
   const name = (a: Archive) =>
-    `${shortDate(a.date)}: ${a.setup.teams[1].short} ${a.score[1]}, ${a.setup.teams[0].short} ${a.score[0]}`;
+    !matchesRecording(l, a)
+      ? shortDate(a.date) + " · Replay unavailable"
+      : `${shortDate(a.date)}: ${a.setup.teams[1].short} ${a.score[1]}, ${a.setup.teams[0].short} ${a.score[0]}`;
   const game = l.schedule.find((g) => g.id === chosen.gameId);
   return (
     <div className="fx-fill">
@@ -247,7 +250,11 @@ function Games({ l }: { l: League }) {
           names={Object.fromEntries(list.map((a) => [a.gameId, name(a)]))}
           onChange={setId}
         />
-        {game && <button onClick={() => void replayGame(game)}>Watch the game</button>}
+        {game && (
+          <button disabled={!match} onClick={() => void replayGame(game)}>
+            Watch the game
+          </button>
+        )}
       </div>
       {match ? (
         <Reports
