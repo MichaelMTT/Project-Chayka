@@ -460,3 +460,72 @@ test("#155 an active NHL role blocks automatic assignment even with a waiver exe
   assert.ok(!x.rosterPlan(n).steps.some((step) => step.playerId === p.id));
   assert.deepEqual(n.players[p.id].promise, p.promise);
 });
+test("an exempt healthy scratch outside quality surplus can avoid waivers without breaking lines", async () => {
+  const x = await load(),
+    l = make(x),
+    c = x.clubOf(l, l.user);
+  const f = x.roster(l, l.user, "minors").find(forward);
+  f.status = "club";
+  const active = x.roster(l, l.user);
+  l.config.roster = active.length - 1;
+  l.config.floor = 0;
+  l.config.cap = 200000000;
+  for (const p of active) veteran(l, p);
+  const top = own(x, l, (p) => forward(p) && p.position !== "C")[0];
+  top.firstDeal = { season: l.season, age: 18 };
+  top.contract.entry = true;
+  top.birth = l.season - 19 + "-01-01";
+  c.lines = x.autoLines(active.filter((p) => p !== top));
+  assert.ok(c.lines);
+  assert.ok(!x.surplus(active).includes(top));
+  assert.ok(!x.needsWaivers(l, top));
+  const kept = x.toggleKeep(structuredClone(l), top.id);
+  assert.deepEqual(x.tend(kept), []);
+  const nearFloor = structuredClone(l);
+  nearFloor.config.floor = x.payroll(l, l.user).used;
+  assert.deepEqual(x.tend(nearFloor), []);
+  const lines = structuredClone(c.lines);
+  assert.deepEqual(
+    x.tend(l).map((s) => [s.kind, s.playerId]),
+    [["down", top.id]],
+  );
+  assert.equal(top.status, "minors");
+  assert.deepEqual(c.lines, lines);
+  assert.equal(l.waivers.length, 0);
+  assert.deepEqual(x.tend(l), []);
+});
+test("at the roster limit a legal injury cover does not trigger a recall and waiver cycle", async () => {
+  const x = await load(),
+    l = make(x),
+    c = x.clubOf(l, l.user);
+  const forwards = own(x, l, forward);
+  for (const p of forwards.slice(12)) p.status = "minors";
+  const defenders = x.roster(l, l.user, "minors").filter((p) => p.position.endsWith("D"));
+  for (const p of defenders.slice(0, 2)) p.status = "club";
+  c.lines = x.autoLines(x.roster(l, l.user));
+  const out = forwards.slice(0, 12).find((p) => p.position !== "C");
+  out.injury = { description: "Ankle", until: x.addDays(l.date, 2) };
+  l.config.roster = x.payroll(l, l.user).count;
+  assert.ok(x.shortText(l));
+  assert.ok(x.repairLines(l, c).lines);
+  assert.deepEqual(x.tend(l), []);
+  assert.equal(l.waivers.length, 0);
+});
+test("automatic injury cover for the last spot prefers a reversible assignment", async () => {
+  const x = await load(),
+    l = make(x);
+  const all = own(x, l, forward);
+  for (const p of all.slice(12)) p.status = "minors";
+  const farm = own2(x, l);
+  for (const p of farm) veteran(l, p);
+  const safe = farm.at(-1);
+  safe.firstDeal = { age: 18, season: l.season };
+  safe.contract.entry = true;
+  safe.birth = l.season - 19 + "-01-01";
+  assert.ok(x.quality(farm[0]) - x.quality(safe) > 2);
+  l.config.roster = x.roster(l, l.user).length + 1;
+  l.config.cap = 200000000;
+  hurt(x, l, 1);
+  assert.equal(x.tend(l)[0]?.playerId, safe.id);
+  assert.equal(l.waivers.length, 0);
+});
