@@ -1,3 +1,5 @@
+import { finnishDraw } from "./finnishDraw.mts";
+import { finnishU20 } from "./finnishU20.mts";
 import { eligibility } from "./worldEligibility.mts";
 import { hash } from "./affiliate.mts";
 import { addDays, between, daysBetween, pick, roll } from "./core.mts";
@@ -135,6 +137,10 @@ function swedenDraw(season: number, clubs: readonly Club[]): Draw | undefined {
 }
 
 export function backgroundCalendar(season: number, league: Field, home?: League["eljHome"]) {
+  if (league.name === finnishU20) {
+    const draw = finnishDraw(season, league.clubs);
+    return { games: draw?.dates.length ?? 0, dates: draw?.dates ?? [], draw };
+  }
   if (league.name === czechELJ && league.draw)
     return { games: league.draw.dates.length, dates: league.draw.dates, draw: league.draw };
   if (league.name === swedenU20 || league.name === czechELJ) {
@@ -185,7 +191,7 @@ export function backgroundSeason(
     return { row, skaters, goalies, overage };
   });
   const { games, dates, draw } = backgroundCalendar(l.season, league, l.eljHome);
-  const threePoints = league.name === czechELJ;
+  const threePoints = league.name === czechELJ || league.name === finnishU20;
   // Fix one club, rotate the rest, then repeat with venues reversed. Odd fields rotate a bye.
   const ring: (Side | undefined)[] = [...sides];
   if (ring.length % 2) ring.push(undefined);
@@ -232,7 +238,11 @@ export function backgroundSeason(
     .map((s) => s.row)
     .sort(
       (a, b) =>
-        b.pts - a.pts || b.w - a.w || b.gf - b.ga - (a.gf - a.ga) || (a.team < b.team ? -1 : 1),
+        b.pts - a.pts ||
+        (league.name === finnishU20
+          ? b.gf - b.ga - (a.gf - a.ga) || b.gf - a.gf
+          : b.w - a.w || b.gf - b.ga - (a.gf - a.ga)) ||
+        (a.team < b.team ? -1 : 1),
     );
   return { games, table, stats };
 }

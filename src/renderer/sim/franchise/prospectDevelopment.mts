@@ -1,3 +1,4 @@
+import { finnishU20 } from "./finnishU20.mts";
 import { czechELJ } from "./czechELJ.mts";
 import { domesticPlace, domesticMinutes, selectionNote } from "./domesticSelection.mts";
 import { campus } from "./collegePath.mts";
@@ -119,7 +120,9 @@ export function developmentSeasons(l: League, p: Player) {
   // A dated stint survives signing or a change of school. Never infer games
   // from the current roster or treat a legacy date-only line as zero scoring.
   if (
-    (p.collegePath || p.domestic || p.appearances?.some((a) => a[1] === czechELJ)) &&
+    (p.collegePath ||
+      p.domestic ||
+      p.appearances?.some((a) => a[1] === czechELJ || a[1] === finnishU20)) &&
     validAppearances(p.appearances, l.season, l.date)
   ) {
     const goalie = p.position === "G";
@@ -185,13 +188,15 @@ export function prospectDevelopment(
   const team = playingTeam(l, p),
     school = !team ? campus(l, p) : undefined,
     listing = !team && !school ? resolve(p) : null;
-  const junior = p.appearances?.find((a) => a[0] === l.season && a[1] === czechELJ);
+  const junior = p.appearances?.find(
+    (a) => a[0] === l.season && (a[1] === czechELJ || a[1] === finnishU20),
+  );
   const local =
     !team && !school && !listing
       ? p.domestic
         ? domesticPlace(l, p)
         : junior && !p.contract && (p.status === "pool" || p.status === "rights")
-          ? { league: czechELJ, team: junior[2] }
+          ? { league: junior[1], team: junior[2] }
           : undefined
       : undefined;
   const assignment = team
