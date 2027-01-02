@@ -1,5 +1,6 @@
 import { cannotMoveDown } from "./clauses.mts";
 import { available, clubOf, logPlayers, overall, quality, roster } from "./core.mts";
+import { repairLines } from "./lines.mts";
 import { promisesNow } from "./promises.mts";
 import { planOf } from "./plans.mts";
 import {
@@ -60,7 +61,37 @@ function assignment(l: League, keep: Set<string>, alone: boolean) {
     (a, b) => Number(dressed.has(a.id)) - Number(dressed.has(b.id)) || quality(a) - quality(b),
   );
   const safe = list.find((p) => !needsWaivers(l, p) && !dressed.has(p.id));
-  return safe ?? (alone ? undefined : list[0]);
+  if (safe) return safe;
+  // Quality-based surplus can protect an exempt healthy scratch over a veteran
+  // who needs waivers. Only use this fallback with an actual saved lineup.
+  if (lineup && dressed.size >= 20) {
+    const fit = roster(l, l.user).filter((p) => available(l, p));
+    const scratch = fit
+      .filter(
+        (p) =>
+          p.contract &&
+          !dressed.has(p.id) &&
+          !keep.has(p.id) &&
+          !cannotMoveDown(l, p) &&
+          !needsWaivers(l, p) &&
+          !l.waivers.some((w) => w.playerId === p.id),
+      )
+      .sort((a, b) => quality(a) - quality(b))
+      .find((p) => {
+        const after = {
+          ...l,
+          players: { ...l.players, [p.id]: { ...p, status: "minors" as const } },
+        };
+        const cap = payroll(after, l.user);
+        // The same legality test as the calendar. A short natural-position
+        // group can still dress a legal skater from another position.
+        return (
+          !cap.floorShortfall && cap.space >= 0 && !!repairLines(after, clubOf(after, l.user)).lines
+        );
+      });
+    if (scratch) return scratch;
+  }
+  return alone ? undefined : list[0];
 }
 export function rosterAdvice(l: League) {
   const keep = new Set(l.assistant?.keep);
@@ -84,7 +115,10 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
     const kind = shortOf(ready());
     if (!kind) break;
     const reason = `You are short of ${word[kind]} who can play.`;
-    const { space } = payroll(l, l.user);
+    const { space, count } = payroll(l, l.user);
+    // A preferred 12F/6D split is not a reason to exceed the roster limit.
+    // Keep legal injury cover when an extra specialist would force a cut.
+    if (alone && count >= l.config.roster && repairLines(l, clubOf(l, l.user)).lines) break;
     const all = roster(l, l.user, "minors")
       .filter((p) => available(l, p) && !refused.has(p.id) && surplusKind(p, kind))
       .sort((a, b) => quality(b) - quality(a));
@@ -94,8 +128,16 @@ function work(l: League, refused: Set<string>, alone: boolean): Omit<Plan, "afte
     // A preview can show a shortfall. Automatic recalls must fit immediately.
     const fits = farm.filter((p) => recallCost(l, p) <= space);
     const list = fits.length || alone ? fits : farm;
+    // Filling the final spot for injury cover should be reversible when
+    // regulars return. Respect the existing plan and cap filters above.
+    const temporary =
+      alone &&
+      roster(l, l.user).length >= l.config.roster - 1 &&
+      roster(l, l.user).some((p) => p.injury);
     const best =
-      list.find((p) => !needsWaivers(l, p) && quality(p) >= quality(list[0]) - close) ?? list[0];
+      list.find(
+        (p) => !needsWaivers(l, p) && (temporary || quality(p) >= quality(list[0]) - close),
+      ) ?? list[0];
     if (best) {
       best.status = "club";
       logPlayers(l, best, "Recall", `${best.name} recalled`, l.user);
