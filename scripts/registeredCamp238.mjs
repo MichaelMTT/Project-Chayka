@@ -1,6 +1,7 @@
 // Generated-only calendar validation using the normal application worker via a Node message bridge.
 // Predeclared GM policy: use weekly advance (normal injury assistance),
-// no waiver or spending consent; halt on a roster/cap stop. Auto-draft
+// halt on roster/cap stops. Optional synthetic GM fixture approves only
+// the dated named waiver below, never a signing or a trade. Auto-draft
 // all picks. No discretionary offers. Stay at the current club and advance
 // one day at the final camp deadline, surrendering any still-unsigned rights.
 import { Worker } from "node:worker_threads";
@@ -15,7 +16,9 @@ import { startPreseason } from "../src/renderer/sim/franchise/preseason.mts";
 import { onClock, runDraft } from "../src/renderer/sim/franchise/scouting.mts";
 import { createLeague, defaultConfig, seasonDates } from "../src/renderer/sim/franchise/create.mts";
 import { addDays } from "../src/renderer/sim/franchise/core.mts";
-assert.deepEqual(process.argv.slice(2), ["--generated"]);
+import { rosterPlan, applyRosterPlan } from "../src/renderer/sim/franchise/assistant.mts";
+const gmFixture = process.argv[3] === "--with-gm";
+assert.deepEqual(process.argv.slice(2), gmFixture ? ["--generated", "--with-gm"] : ["--generated"]);
 const opening = createLeague({
   ...defaultConfig(),
   seed: 23844,
@@ -65,7 +68,19 @@ try {
       log("auto-draft", picks);
     }
     const stop = blocker(l);
-    if (stop) {
+    if (stop && gmFixture && stop.page === "Roster" && l.date === "2026-11-01") {
+      const plan = rosterPlan(l);
+      const [step] = plan.steps;
+      log(
+        "review",
+        plan.steps.map((s) => [s.kind, l.players[s.playerId]?.name]),
+      );
+      assert.equal(plan.steps.length, 1);
+      assert.equal(step.kind, "waivers");
+      assert.equal(l.players[step.playerId].name, "Caleb Strand");
+      l = applyRosterPlan(l, [], plan, [step.playerId]);
+      assert.equal(blocker(l)?.text, undefined);
+    } else if (stop) {
       throw Error(l.date + " " + stop.page + " " + stop.text);
     }
     const files = [];
