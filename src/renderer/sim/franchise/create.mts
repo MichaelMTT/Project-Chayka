@@ -691,8 +691,16 @@ export function createLeague(
         )
       )
         continue;
-      const { ratings, rookieEligible, openingOnly, ...bio } = identity;
+      const { ratings, rookieEligible, openingOnly, openingAffiliate, ...bio } = identity;
       if (openingOnly && !current) continue;
+      const parent =
+        openingAffiliate && current
+          ? clubs.find(
+              (c) =>
+                c.short === openingAffiliate && c.city === "Minnesota" && c.nickname === "Wild",
+            )
+          : undefined;
+      if (openingAffiliate && !parent) continue;
       const age = ageOn(bio.birth, l.date);
       // Preserve supplied ratings. Otherwise estimate from the same pool as fictional depth.
       const p = makePlayer(
@@ -704,6 +712,11 @@ export function createLeague(
         ratings,
       );
       Object.assign(p, bio, { real: true }, !ratings && { estimatedRating: true });
+      // AHL employment alone grants no NHL rights, cap hit or recall.
+      if (parent) {
+        p.status = "affiliate";
+        p.ahlDeal = { clubId: parent.id };
+      }
       if (rookieEligible) p.openingRookie = l.season;
       l.players[p.id] = p;
     }
