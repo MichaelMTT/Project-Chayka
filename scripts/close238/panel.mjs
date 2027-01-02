@@ -101,6 +101,8 @@ if (!isMainThread) {
           pim: team("pim"),
           hits: team("hits"),
           attempts: team("attempts"),
+          ppGoals: team("ppGoals"),
+          ppChances: team("ppChances"),
         });
         if (flying.size) add("voidRelease", flying.size);
         // The rows are the report: nothing is counted twice or left out.
@@ -148,6 +150,15 @@ if (!isMainThread) {
       [9351001, 9352024, true, "stock", "unknown", "neutral", "profile"],
     );
   }
+  // The same play, once, for the keeper candidate: docs/validation/238-keeper-protocol.md
+  const keeper = process.argv.includes("--confirm-keeper1");
+  if (keeper) {
+    assert.equal(route.info.version, "0.36.0-lab.keeper1-5d484471fb7022ed");
+    assert.deepEqual(
+      [first, last, posture, ...arms],
+      [9650001, 9651024, true, "stock", "unknown", "neutral", "profile"],
+    );
+  }
   const leagues = (
     await Promise.all(
       Array.from(
@@ -156,7 +167,7 @@ if (!isMainThread) {
           new Promise((ok, no) =>
             new Worker(new URL(import.meta.url), {
               workerData: {
-                confirm: process.argv.includes("--confirm204"),
+                confirm: keeper || process.argv.includes("--confirm204"),
                 first: first + k,
                 last,
                 step,
@@ -209,6 +220,11 @@ if (!isMainThread) {
     rebound: [(a) => a.reboundOn / a.games],
     hits: [per("hits")],
     attempts: [per("attempts")],
+    ppGoals: [per("ppGoals")],
+    ppChances: [per("ppChances")],
+    ppRate: [(a) => a.ppGoals / a.ppChances],
+    slotShots: [per("slotOn")],
+    slotSaves: [(a) => 1 - ratio("slot")(a)],
   };
   const mean = (a) => a.reduce((n, x) => n + x, 0) / a.length;
   const results = {};
