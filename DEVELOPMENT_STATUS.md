@@ -1,5 +1,9 @@
 # Development status
 
+## Shootout trial, parked (#238, #169)
+
+Review branch on d23113bc. A shootout decided by aim and keeper movement passes its order, accounting and replay tests but failed its balance gates, so it is not registered and no app file changed. The report also shows that draw204 ignores broad goaltending in open play. Code is in `scripts/shootout238`. Next: settle the goaltending gap, then a keeper model for a lone attack under a new protocol. See [results](docs/validation/238-shootout-results.md). No Electron or Windows check was run.
+
 ## JSIM · Hockey World (#271)
 
 The presentation branch follows v1.0.4 at a5a9cb4. Main navigation and search open the existing catalogue. Favorites are local preferences, and game details read the same game records as the standings. Built-in NCAA and NCAA D3 retain their roster and scouting pages. No league management, eligibility, simulation or career schema changes.

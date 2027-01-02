@@ -31,14 +31,14 @@ export function load(setup, seed, { arm = "cohort", grades = [], ratings = [] } 
       if ((p.position === "G") === goalie) p.ratings[key] = value;
   return { ...s, lab: { schema: 1, recipe: "sprint-1", version: "lab", vector } };
 }
-/** Plays the shootout only. tweak(m) may change the staged match before the first attempt. */
-export function shootout(LiveMatch, input, { trace = false, tweak } = {}) {
+/** Plays the shootout only, or its first attempts. tweak(m) may change the staged match before the first attempt. */
+export function shootout(LiveMatch, input, { trace = false, tweak, attempts = Infinity } = {}) {
   const m = new LiveMatch(structuredClone(input), false);
   Object.assign(m, { period: 4, clock: 0, tick: 36000, started: true });
   m.openPeriod();
   tweak?.(m);
   const path = [];
-  while (!m.done) {
+  while (!m.done && m.so.round < attempts) {
     m.step();
     if (m.tick > 36000 + 60000) throw Error("Endless shootout");
     if (trace) {

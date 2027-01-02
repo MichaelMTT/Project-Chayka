@@ -1,0 +1,355 @@
+{
+ "all": {
+  "attempts": 7139,
+  "goals": 2410,
+  "missed": 3144,
+  "saved": 1585,
+  "goalsPerAttempt": 0.3376,
+  "missesPerAttempt": 0.4404,
+  "savesPerOnNet": 0.3967
+ },
+ "goalInterval": [
+  0.3248,
+  0.35
+ ],
+ "firstWins": 0.4961,
+ "homeWins": 0.5039,
+ "shootouts": 1024,
+ "kinds": {
+  "Wrist shot": {
+   "attempts": 4505,
+   "goals": 1552,
+   "missed": 1949,
+   "saved": 1004,
+   "goalsPerAttempt": 0.3445,
+   "missesPerAttempt": 0.4326,
+   "savesPerOnNet": 0.3928
+  },
+  "Snap shot": {
+   "attempts": 1269,
+   "goals": 327,
+   "missed": 534,
+   "saved": 408,
+   "goalsPerAttempt": 0.2577,
+   "missesPerAttempt": 0.4208,
+   "savesPerOnNet": 0.5551
+  },
+  "Backhand": {
+   "attempts": 1365,
+   "goals": 531,
+   "missed": 661,
+   "saved": 173,
+   "goalsPerAttempt": 0.389,
+   "missesPerAttempt": 0.4842,
+   "savesPerOnNet": 0.2457
+  }
+ },
+ "changes": {
+  "shooter accuracy": {
+   "effect": 0.0109,
+   "range": [
+    0.002,
+    0.0199
+   ],
+   "pairs": 512,
+   "paths": 117,
+   "results": 81,
+   "low": {
+    "attempts": 1840,
+    "goals": 607,
+    "missed": 834,
+    "saved": 399,
+    "goalsPerAttempt": 0.3299,
+    "missesPerAttempt": 0.4533,
+    "savesPerOnNet": 0.3966
+   },
+   "high": {
+    "attempts": 1828,
+    "goals": 623,
+    "missed": 797,
+    "saved": 408,
+    "goalsPerAttempt": 0.3408,
+    "missesPerAttempt": 0.436,
+    "savesPerOnNet": 0.3957
+   }
+  },
+  "broad shooting": {
+   "effect": 0.0495,
+   "range": [
+    0.0307,
+    0.0689
+   ],
+   "pairs": 512,
+   "paths": 512,
+   "results": 332,
+   "low": {
+    "attempts": 1862,
+    "goals": 533,
+    "missed": 939,
+    "saved": 390,
+    "goalsPerAttempt": 0.2863,
+    "missesPerAttempt": 0.5043,
+    "savesPerOnNet": 0.4225
+   },
+   "high": {
+    "attempts": 1802,
+    "goals": 605,
+    "missed": 779,
+    "saved": 418,
+    "goalsPerAttempt": 0.3357,
+    "missesPerAttempt": 0.4323,
+    "savesPerOnNet": 0.4086
+   }
+  },
+  "keeper tracking": {
+   "effect": -0.1549,
+   "range": [
+    -0.1761,
+    -0.1341
+   ],
+   "pairs": 512,
+   "paths": 218,
+   "results": 219,
+   "low": {
+    "attempts": 1773,
+    "goals": 726,
+    "missed": 782,
+    "saved": 265,
+    "goalsPerAttempt": 0.4095,
+    "missesPerAttempt": 0.4411,
+    "savesPerOnNet": 0.2674
+   },
+   "high": {
+    "attempts": 1917,
+    "goals": 488,
+    "missed": 853,
+    "saved": 576,
+    "goalsPerAttempt": 0.2546,
+    "missesPerAttempt": 0.445,
+    "savesPerOnNet": 0.5414
+   }
+  },
+  "keeper positioning": {
+   "effect": 0,
+   "range": [
+    -0.0058,
+    0.0067
+   ],
+   "pairs": 512,
+   "paths": 11,
+   "results": 16,
+   "low": {
+    "attempts": 1831,
+    "goals": 606,
+    "missed": 811,
+    "saved": 414,
+    "goalsPerAttempt": 0.331,
+    "missesPerAttempt": 0.4429,
+    "savesPerOnNet": 0.4059
+   },
+   "high": {
+    "attempts": 1828,
+    "goals": 605,
+    "missed": 809,
+    "saved": 414,
+    "goalsPerAttempt": 0.331,
+    "missesPerAttempt": 0.4426,
+    "savesPerOnNet": 0.4063
+   }
+  },
+  "keeper lateral speed": {
+   "effect": -0.0022,
+   "range": [
+    -0.0048,
+    0
+   ],
+   "pairs": 512,
+   "paths": 3,
+   "results": 3,
+   "low": {
+    "attempts": 1835,
+    "goals": 607,
+    "missed": 812,
+    "saved": 416,
+    "goalsPerAttempt": 0.3308,
+    "missesPerAttempt": 0.4425,
+    "savesPerOnNet": 0.4066
+   },
+   "high": {
+    "attempts": 1844,
+    "goals": 606,
+    "missed": 819,
+    "saved": 419,
+    "goalsPerAttempt": 0.3286,
+    "missesPerAttempt": 0.4441,
+    "savesPerOnNet": 0.4088
+   }
+  },
+  "keeper saves": {
+   "effect": -0.1632,
+   "range": [
+    -0.1863,
+    -0.1374
+   ],
+   "pairs": 512,
+   "paths": 225,
+   "results": 226,
+   "low": {
+    "attempts": 1762,
+    "goals": 718,
+    "missed": 777,
+    "saved": 267,
+    "goalsPerAttempt": 0.4075,
+    "missesPerAttempt": 0.441,
+    "savesPerOnNet": 0.2711
+   },
+   "high": {
+    "attempts": 1920,
+    "goals": 469,
+    "missed": 836,
+    "saved": 615,
+    "goalsPerAttempt": 0.2443,
+    "missesPerAttempt": 0.4354,
+    "savesPerOnNet": 0.5673
+   }
+  },
+  "broad goaltending": {
+   "effect": -0.1056,
+   "range": [
+    -0.12,
+    -0.0906
+   ],
+   "pairs": 512,
+   "paths": 153,
+   "results": 153,
+   "low": {
+    "attempts": 1787,
+    "goals": 747,
+    "missed": 790,
+    "saved": 250,
+    "goalsPerAttempt": 0.418,
+    "missesPerAttempt": 0.4421,
+    "savesPerOnNet": 0.2508
+   },
+   "high": {
+    "attempts": 1850,
+    "goals": 578,
+    "missed": 826,
+    "saved": 446,
+    "goalsPerAttempt": 0.3124,
+    "missesPerAttempt": 0.4465,
+    "savesPerOnNet": 0.4355
+   }
+  },
+  "puck control": {
+   "effect": 0.0167,
+   "range": [
+    0.0107,
+    0.0241
+   ],
+   "pairs": 512,
+   "paths": 413,
+   "results": 45,
+   "low": {
+    "attempts": 1847,
+    "goals": 599,
+    "missed": 818,
+    "saved": 430,
+    "goalsPerAttempt": 0.3243,
+    "missesPerAttempt": 0.4429,
+    "savesPerOnNet": 0.4179
+   },
+   "high": {
+    "attempts": 1833,
+    "goals": 625,
+    "missed": 812,
+    "saved": 396,
+    "goalsPerAttempt": 0.341,
+    "missesPerAttempt": 0.443,
+    "savesPerOnNet": 0.3879
+   }
+  },
+  "skating": {
+   "effect": 0.0068,
+   "range": [
+    -0.0009,
+    0.0143
+   ],
+   "pairs": 512,
+   "paths": 402,
+   "results": 81,
+   "low": {
+    "attempts": 1822,
+    "goals": 598,
+    "missed": 811,
+    "saved": 413,
+    "goalsPerAttempt": 0.3282,
+    "missesPerAttempt": 0.4451,
+    "savesPerOnNet": 0.4085
+   },
+   "high": {
+    "attempts": 1842,
+    "goals": 617,
+    "missed": 821,
+    "saved": 404,
+    "goalsPerAttempt": 0.335,
+    "missesPerAttempt": 0.4457,
+    "savesPerOnNet": 0.3957
+   }
+  },
+  "shot power": {
+   "effect": 0.0073,
+   "range": [
+    0.003,
+    0.0116
+   ],
+   "pairs": 512,
+   "paths": 95,
+   "results": 32,
+   "low": {
+    "attempts": 1830,
+    "goals": 598,
+    "missed": 809,
+    "saved": 423,
+    "goalsPerAttempt": 0.3268,
+    "missesPerAttempt": 0.4421,
+    "savesPerOnNet": 0.4143
+   },
+   "high": {
+    "attempts": 1832,
+    "goals": 612,
+    "missed": 812,
+    "saved": 408,
+    "goalsPerAttempt": 0.3341,
+    "missesPerAttempt": 0.4432,
+    "savesPerOnNet": 0.4
+   }
+  }
+ },
+ "gates": {
+  "1 goals per attempt": true,
+  "2 misses per attempt": false,
+  "3 saves per on-net attempt": false,
+  "4 first and home wins": true,
+  "5 shooter accuracy": true,
+  "6 shooter accuracy": true,
+  "5 broad shooting": true,
+  "6 broad shooting": true,
+  "5 keeper tracking": true,
+  "6 keeper tracking": false,
+  "5 keeper positioning": false,
+  "6 keeper positioning": true,
+  "5 keeper lateral speed": false,
+  "6 keeper lateral speed": true,
+  "5 keeper saves": true,
+  "6 keeper saves": false,
+  "5 broad goaltending": true,
+  "6 broad goaltending": true,
+  "6 puck control": true,
+  "7 puck control": true,
+  "6 skating": true,
+  "7 skating": true,
+  "6 shot power": true
+ },
+ "passed": false
+}
