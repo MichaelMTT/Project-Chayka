@@ -1,3 +1,4 @@
+import { openingPlan } from "../franchise/contractAdvice.mts";
 import { calendarGames, isExhibition } from "../franchise/preseason.mts";
 import { affiliateToday } from "../franchise/affiliate.mts";
 import { SeriesResult } from "../ui/SeriesResult";
@@ -81,6 +82,7 @@ function MainHome({ l }: { l: League }) {
   const mine = l.schedule.filter((g) => [g.home, g.away].includes(l.user));
   const own = clubOf(l, l.user);
   const cap = payroll(l, l.user);
+  const plan = useMemo(() => openingPlan(l), [l]);
   const staff = staffAdvisory(l);
   const notices = [];
   if (!staff.scouts.length)
@@ -124,6 +126,33 @@ function MainHome({ l }: { l: League }) {
         <p className="fx-alert" role="alert">
           {stop.page === "Contracts" && <strong>Required to advance. </strong>}
           {stop.text}
+        </p>
+      )}
+      {plan && (
+        <p className="fx-alert" aria-label="Opening payroll estimate">
+          <strong>Projected opening payroll {money(plan.projected)}</strong> at current assignments,{" "}
+          {money(plan.gap)} below the {money(plan.floor)} floor. Cap {money(plan.ceiling)}.{" "}
+          {plan.player ? (
+            <>
+              Check contract advice before July. Terms are uncertain.
+              <button onClick={() => openPlayer(plan.player.id)}>
+                {plan.action} · {plan.player.name}
+              </button>
+            </>
+          ) : (
+            <>
+              Review recalls or replacements.
+              <button
+                onClick={() =>
+                  plan.crowded
+                    ? openPage("Contracts", "Payroll")
+                    : openPage("Free agents", "Available")
+                }
+              >
+                {plan.action}
+              </button>
+            </>
+          )}
         </p>
       )}
       <div className="fx-summary-links" role="group" aria-label="Team overview">

@@ -582,3 +582,81 @@ test("staff renewals and scout vacancies stay visible without displacing weekly 
     await server.close();
   }
 });
+test("Home projects next season's floor before July and leaves every renewal to the GM", async () => {
+  const server = await briefingServer();
+  try {
+    const { Home } = await server.ssrLoadModule("/src/renderer/sim/pages/Home.tsx");
+    const { openingPlan } = await import(sim + "franchise/contractAdvice.mts");
+    const x = await load();
+    const l = x.createLeague({
+      ...x.defaultConfig(),
+      clubs: 8,
+      playoffClubs: 4,
+      games: 28,
+      seed: 9354101,
+    });
+    l.phase = "Draft";
+    l.date = "2027-06-10";
+    const before = structuredClone(l),
+      plan = openingPlan(l);
+    assert.equal(plan.projected, 70450000);
+    assert.equal(plan.gap, 6450000);
+    assert.equal(x.payroll(l, l.user).floorShortfall, 0);
+    const player = l.players[plan.player.id];
+    const counter = x.offerContract(l, player.id, { salary: l.config.minimum, years: 1 });
+    assert.equal(counter.reply.answer, "counter");
+    const saved = JSON.parse(JSON.stringify(counter.league));
+    const talks = structuredClone(saved.talks);
+    assert.equal(openingPlan(saved).action, "Review counter");
+    assert.deepEqual(saved.talks, talks);
+    assert.equal(x.canTalk(l, player, l.user), null);
+    const render = (league) => renderToStaticMarkup(createElement(Home, { l: league }));
+    const html = render(l);
+    assert.equal(html.split("Projected opening payroll").length, 2);
+    for (const s of [
+      player.name,
+      x.money(plan.gap),
+      x.money(plan.ceiling),
+      x.money(plan.floor),
+      "Review extension",
+    ])
+      assert.ok(html.includes(s), s);
+    assert.deepEqual(openingPlan(JSON.parse(JSON.stringify(l))), plan);
+    assert.deepEqual(l, before);
+    const blocked = structuredClone(l);
+    blocked.players[player.id].request = { reason: "Wants a trade", date: l.date };
+    assert.notEqual(openingPlan(blocked).player?.id, player.id);
+    const r = x.offerContract(l, player.id, x.talksWith(l, player).demand);
+    assert.equal(r.reply.answer, "accept");
+    assert.equal(openingPlan(r.league), null);
+    assert.ok(!render(r.league).includes("Projected opening payroll"));
+    assert.equal(x.payroll(r.league, l.user).used, x.payroll(l, l.user).used);
+    for (const floor of [plan.projected - 1, plan.projected])
+      assert.equal(openingPlan({ ...l, config: { ...l.config, floor } }), null);
+    assert.equal(openingPlan({ ...l, level: "AHL" }), null);
+    assert.equal(openingPlan({ ...l, config: { ...l.config, nhlRules: false } }), null);
+    assert.equal(openingPlan({ ...l, phase: "Regular season" }), null);
+  } finally {
+    await server.close();
+  }
+});
+test("summer floor advice uses current charges and respects roster capacity", async () => {
+  const x = await load(),
+    l = small(x);
+  const { openingPlan } = await import(sim + "franchise/contractAdvice.mts");
+  l.phase = "Free agency";
+  l.date = "2027-07-02";
+  const cap = x.payroll(l, l.user);
+  l.config.floor = cap.used + cap.relief + 1000000;
+  l.config.roster = cap.count;
+  const plan = openingPlan(l);
+  assert.equal(plan.gap, 1000000);
+  assert.equal(plan.player, null);
+  assert.equal(plan.action, "Review payroll");
+  l.config.roster++;
+  assert.equal(openingPlan(l).action, "Compare free agents");
+  l.phase = "Training camp";
+  l.season++;
+  l.date = "2027-09-21";
+  assert.equal(openingPlan(l).gap, 1000000);
+});
