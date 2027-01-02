@@ -6,6 +6,14 @@ import { historyPlaces } from "./tableHistory.mts";
 import { newSeriesOutcome } from "../franchise/events.mts";
 import { create } from "zustand";
 import type { MatchSetup, Side } from "../engine/contract.mts";
+import { isDraw } from "../engine/drawPreview.mts";
+import type { previewCareer } from "../engine/previewCareer.mts";
+type Preview = ReturnType<typeof previewCareer>;
+const livePreviews = new WeakMap<MatchController, Preview>();
+async function selectedPreview(l: League) {
+  if (!isDraw(l.previewEngine)) throw Error("This preview version is unavailable.");
+  return (await import("../engine/previewCareer.mts")).previewCareer(l);
+}
 import { engine, engineFor } from "../engine/registry.mts";
 import { alertsOf, type Alert } from "../franchise/alerts.mts";
 import { recapOf, type Recap } from "../franchise/recap.mts";
@@ -834,9 +842,11 @@ export async function moveOn(target: Target) {
   try {
     const { background: tables, sports } = useArt.getState();
     const observe = backgroundRecorder({ tables, sports });
+    const preview = league.previewEngine === undefined ? undefined : await selectedPreview(league);
+    const pending: (() => Promise<Archive>)[] = [];
     const r = await advance(
       reconcileDepthWatches(league, { tables, sports }),
-      engine(),
+      preview?.runner ?? engine(),
       target,
       (l) => {
         observe(l);
@@ -846,11 +856,20 @@ export async function moveOn(target: Target) {
       },
       () => stop,
       (l, game, setup, report) => {
+        if (preview) {
+          pending.push(() => preview.save(l, game, setup, report));
+          return;
+        }
         const a = archive(l, game, setup, [], report);
         bindRecording(l, a);
         kept.push(a);
       },
     );
+    if (preview)
+      for (const a of await Promise.all(pending.map((seal) => seal()))) {
+        bindRecording(r.league, a);
+        kept.push(a);
+      }
     if (changing || get().league !== league || !publish(withCurrentDirectory(r.league))) return;
     set({ note: r.note });
     try {
@@ -891,7 +910,13 @@ export const watchGame = (game: Game) =>
     const main = get().league!,
       l = isAffiliateGame(game.id) ? viewOf(main) : main;
     const side: Side | null = game.home === l.user ? "home" : game.away === l.user ? "away" : null;
-    const match = await MatchController.open(engine(), setupFor(l, game), playbackOptions());
+    const preview = main.previewEngine === undefined ? undefined : await selectedPreview(main);
+    const match = await MatchController.open(
+      preview?.runner ?? engine(),
+      setupFor(l, game),
+      playbackOptions(),
+    );
+    if (preview) livePreviews.set(match, preview);
     return { match, title: titleOf(l, game), side, game };
   });
 /** A game with the league it belongs to: the career, or its affiliates */
@@ -903,7 +928,18 @@ export async function finishGame() {
   const { open, league } = get();
   if (!open?.game || !open.match.report || !league) return;
   const { match, game } = open;
-  const recording = archive(league, game, match.setup, match.log, match.report!);
+  const preview = livePreviews.get(match);
+  let recording: Archive;
+  try {
+    if (isDraw(match.engine) && !preview) throw Error("Missing preview recording context");
+    recording = preview
+      ? await preview.save(league, game, match.setup, match.report!)
+      : archive(league, game, match.setup, match.log, match.report!);
+  } catch (error) {
+    fail(error);
+    return;
+  }
+  if (preview && (changing || get().open !== open || get().league !== league)) return;
   if (
     !act((l) => {
       const n = recordWatched(l, game.id, match.report!, coached(match.setup, match.log));
@@ -933,6 +969,15 @@ export async function reopen(
     throw Error("This game has no recording. Only your own games and the world juniors keep one.");
   if (a.gameId !== gameId || !matchesRecording(l, a))
     throw Error("Replay unavailable. The recording differs from the saved result.");
+  if (isDraw(a.engine)) {
+    const v = await (await import("../engine/previewCareer.mts")).previewRecording(a);
+    return MatchController.open(v.engine, v.setup, {
+      log: v.log,
+      ...playbackOptions(),
+      ...options,
+    });
+  }
+  if ("lab" in a.setup || "binding" in a) throw Error("Incompatible preview recording");
   return MatchController.open(await verify(a, engineFor), a.setup, {
     log: a.log,
     ...playbackOptions(),

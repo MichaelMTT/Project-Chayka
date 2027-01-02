@@ -376,7 +376,12 @@ export type Played = (
   setup: MatchSetup,
   report: MatchReport,
 ) => void;
-export async function playGames(l: League, engine: SimulationEngine, played?: Played) {
+// Optional career adapter. Resolve private inputs from this simulation day
+// after roster preparation, without attaching the league to a worker setup.
+export type CalendarEngine = SimulationEngine & {
+  resultForLeague?(current: League, setup: MatchSetup): Promise<MatchReport>;
+};
+export async function playGames(l: League, engine: CalendarEngine, played?: Played) {
   // Nobody plays twice in a day, so the games can run side by side. They are filed in order.
   const today = gamesOn(l, l.date).filter((g) => !g.result);
   // A cap trade may also change another team playing today.
@@ -387,10 +392,12 @@ export async function playGames(l: League, engine: SimulationEngine, played?: Pl
     farmSetups = farm.map((g) => affiliateSetup(l, g, view));
   const cup = cupGames(l),
     cupSetups = cup.map((g) => cupSetup(l, g));
+  const result = (setup: MatchSetup) =>
+    engine.resultForLeague ? engine.resultForLeague(l, setup) : engine.result(setup);
   const [reports, farmReports, cupReports] = await Promise.all([
-    Promise.all(setups.map((s) => engine.result(s))),
-    Promise.all(farmSetups.map((s) => engine.result(s))),
-    Promise.all(cupSetups.map((s) => engine.result(s))),
+    Promise.all(setups.map(result)),
+    Promise.all(farmSetups.map(result)),
+    Promise.all(cupSetups.map(result)),
   ]);
   farm.forEach((g, i) => {
     recordFarm(l, g, farmReports[i], farmSetups[i], view);
