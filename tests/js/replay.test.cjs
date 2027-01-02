@@ -210,3 +210,54 @@ test("a rewind cannot revive a different recording under the same key", async ()
     assert.equal(x.matchesRecording(n, a), false, location);
   }
 });
+
+test("#169 a line swap sent on the paused opening frame replays in the saved order", async () => {
+  const x = await load();
+  const {
+    l,
+    setups: [setup],
+  } = games(x);
+  const engine = x.engine();
+  const original = structuredClone(setup);
+  const lines = structuredClone(setup.teams[1].lines);
+  const [one, two] = lines.forwards;
+  [one[0], two[0]] = [two[0], one[0]];
+  const live = await engine.open(setup);
+  const first = await live.advance(0);
+  const log = [];
+  for (const command of [
+    { type: "lines", lines },
+    { type: "tactics", tactics: {} },
+  ]) {
+    const { at, side, status } = await live.send("away", command);
+    assert.equal(status, "accepted");
+    assert.equal(at, 0);
+    log.push({ at, side, command });
+  }
+  await live.advance(60);
+  const later = await live.send("home", { type: "timeout" });
+  assert.equal(later.status, "accepted");
+  log.push({ at: later.at, side: later.side, command: later.command });
+  await live.advance(Infinity);
+  const report = live.report();
+  live.close();
+  const a = JSON.parse(JSON.stringify(x.archive(l, l.schedule[0], setup, log, report)));
+  const standard = await engine.result(setup, log);
+  assert.notEqual(x.digest(standard), a.digest);
+  const scripted = x.archive(l, l.schedule[0], setup, log, standard);
+  assert.equal(await x.verify(scripted, x.engineFor), engine);
+  assert.equal(await x.verify({ ...scripted, digest: undefined }, x.engineFor), engine);
+  const route = await x.verify(a, x.engineFor);
+  const replay = await route.open(a.setup, a.log);
+  const start = await replay.advance(0);
+  assert.deepEqual(start.frames, first.frames);
+  assert.deepEqual(start.states, first.states);
+  const end = await replay.advance(Infinity);
+  assert.deepEqual([...start.events, ...end.events], report.events);
+  assert.equal(x.digest(replay.report()), a.digest);
+  replay.close();
+  assert.deepEqual(a.setup, original);
+  assert.deepEqual(a.log, log);
+  await assert.rejects(x.verify({ ...a, digest: a.digest + "x" }, x.engineFor), /different game/);
+  await assert.rejects(x.verify({ ...a, score: [100, 0] }, x.engineFor), /different game/);
+});
