@@ -13,16 +13,21 @@ export type ShotAttempt = {
   spot: { x: number; y: number } | null;
 };
 
+import { isDraw } from "../engine/drawPreview.mts";
 const liveRules = (engine?: AnalyticsEngine) => {
   if (engine?.id !== "blue-line-live") return null;
+  // Draw204 also alternates ends and charges HDSA on goalie shots at xG >= .12.
+  if (isDraw(engine)) return 35;
   const minor = Number(/^0\.(\d+)\.0$/.exec(engine.version)?.[1]);
   // Recorded live engines through 0.35 alternate ends. The first used a different danger rule.
   return minor >= 2 && minor <= 35 ? minor : null;
 };
 
+// These include legal in-flight pass crossings, not necessarily retained possession.
 const confirmedEntrySplit = (engine?: AnalyticsEngine) =>
-  engine?.id === "blue-line-live" &&
-  ["0.31.0", "0.32.0", "0.33.0", "0.34.0", "0.35.0"].includes(engine.version);
+  isDraw(engine) ||
+  (engine?.id === "blue-line-live" &&
+    ["0.31.0", "0.32.0", "0.33.0", "0.34.0", "0.35.0"].includes(engine.version));
 
 function strengthOf(event: MatchEvent) {
   if (!event.side) return null;

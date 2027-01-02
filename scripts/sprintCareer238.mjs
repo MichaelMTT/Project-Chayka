@@ -1,0 +1,90 @@
+import { linkedSkills } from "./linkedSkills238.mjs";
+import { profile } from "./firstProfile238.mjs";
+import { synthetic } from "./sprintSkills238.mts";
+import { binding, prepare, route, seal, job } from "../trials/sprint238/transport238.mts";
+import { pack } from "../trials/sprint238/transportCodec238.mjs";
+
+// Explicit test-only choice. The current league, including any real or unlinked
+// player identity, is consulted every time. Never export a private vector to UI.
+export function careerRoute(league, arm = "unknown", send = job, records) {
+  if (!["neutral", "unknown", "cohort", "profile", "linked"].includes(arm))
+    throw Error("Unsupported career arm");
+  const pending = new WeakMap();
+  function snapshot(raw) {
+    const current = league();
+    const seed = current.config.seed;
+    const vector = synthetic(raw, {
+      seed,
+      arm: ["profile", "linked"].includes(arm) ? "unknown" : arm,
+    });
+    const fallback = synthetic(raw, { seed, arm: "unknown" });
+    const players = vector.players.map((p, i) => {
+      const known = current.players[p.player];
+      if (arm === "linked") {
+        const skills = linkedSkills(current, known, records);
+        return Object.keys(skills).length ? { player: p.player, skills } : fallback.players[i];
+      }
+      if (arm === "profile") {
+        const prior = profile(current, known);
+        return prior ? { player: p.player, skills: prior.skills } : fallback.players[i];
+      }
+      return current.source?.kind === "original" && known?.id === p.player && !known.real
+        ? p
+        : fallback.players[i];
+    });
+    return prepare(raw, { ...vector, players });
+  }
+  const runner = {
+    info: route.info,
+    async result(raw, log = []) {
+      const setup = snapshot(raw);
+      const data = { engine: { id: route.info.id, version: route.info.version }, setup, log };
+      const hash = await binding(data);
+      const response = await send(structuredClone(data));
+      if (
+        response.error ||
+        response.before !== hash ||
+        response.report?.engine.version !== route.info.version
+      )
+        throw Error(response.error || "Wrong worker response");
+      pending.set(raw, { setup, log: structuredClone(log), report: response.report });
+      return response.report;
+    },
+    async open(raw, log = []) {
+      const setup = snapshot(raw);
+      // This is a live career. Rewind supplies an accepted prefix to replay
+      // before the next order. Sealed recordings use playback() instead.
+      const accepted = structuredClone(log);
+      const lastPriorTick = accepted.at(-1)?.at;
+      const session = await route.open(setup, structuredClone(accepted));
+      return {
+        ...session,
+        async send(side, command) {
+          // A command at time T runs before advancing beyond T.
+          if (lastPriorTick !== undefined && session.time <= lastPriorTick)
+            throw Error("Live command history has not finished replaying.");
+          const r = await session.send(side, command);
+          if (r.status === "accepted")
+            accepted.push(structuredClone({ at: r.at, side: r.side, command: r.command }));
+          return r;
+        },
+        report() {
+          const report = session.report();
+          pending.set(raw, { setup, log: structuredClone(accepted), report });
+          return report;
+        },
+        setup: raw,
+        get time() {
+          return session.time;
+        },
+      };
+    },
+  };
+  async function save(l, g, raw, r) {
+    const match = pending.get(raw);
+    if (!match || match.report !== r) throw Error("Missing or mismatched calendar game");
+    pending.delete(raw);
+    return pack(await seal(l, g, match.setup, match.log, r));
+  }
+  return { runner, save };
+}
